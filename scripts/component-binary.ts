@@ -1,12 +1,12 @@
 /**
- * `bun run test:component-binary`: the compiled server runs a component. Compiles `audit` with
- * `bun build --compile`, builds the probe test component into a COMPONENTS_DIR, starts the binary
- * on a throwaway database, sets the owner's password through the one-time link `create-owner`
- * prints, installs the probe through the API and calls one of its routes. Everything is removed
- * afterwards. Exits 0 when the route answers as the probe does, 1 otherwise.
+ * `bun run test:component-binary`: the compiled server runs components. Compiles `audit` with
+ * `bun build --compile`, builds the probe test component and Mail into a COMPONENTS_DIR, starts the
+ * binary on a throwaway database, sets the owner's password through the one-time link
+ * `create-owner` prints, installs both through the API and calls one route of each. Everything is
+ * removed afterwards. Exits 0 when the routes answer as expected, 1 otherwise.
  */
-import { buildComponent } from "../packages/component-sdk/src/build.ts"
-import { join } from "node:path"
+import { buildComponent, type BuiltPackage } from "../packages/component-sdk/src/build.ts"
+import { basename, join } from "node:path"
 import {
   appEnv,
   createDatabase,
@@ -57,11 +57,12 @@ try {
   )
   if (compiled.exitCode !== 0) throw new Error("bun build --compile failed")
 
-  step("build the probe component")
-  const built = await buildComponent({
+  step("build the probe and mail components")
+  const probe = await buildComponent({
     dir: join(root, "apps/server/test/fixtures/components/probe"),
     outDir: components,
   })
+  const mail = await buildComponent({ dir: join(root, "components/mail"), outDir: components })
 
   await createDatabase(database)
   const port = freePort()
@@ -115,28 +116,36 @@ try {
     .map((value) => value.split(";")[0])
     .join("; ")
 
-  step(`install ${built.file.slice(built.file.lastIndexOf("/") + 1)} through the API`)
-  await expectStatus(
-    await fetch(`${origin}/api/admin/components/install`, {
-      method: "POST",
-      headers: { ...json, cookie },
-      body: JSON.stringify({ file: `probe-${built.manifest.version}.zip`, password: PASSWORD }),
-    }),
-    200,
-    "installing the probe",
-  )
-
-  step("call a route of the component")
-  const info = await expectStatus(
-    await fetch(`${origin}/api/components/probe/info`, { headers: { cookie } }),
-    200,
-    "GET /api/components/probe/info",
-  )
-  const body = (await info.json()) as { id?: string; version?: string }
-  if (body.id !== "probe" || body.version !== built.manifest.version) {
-    throw new Error(`unexpected answer: ${JSON.stringify(body)}`)
+  /** Installs a package and returns what `path`, one of its routes, answers. */
+  const installAndCall = async (built: BuiltPackage, path: string) => {
+    const { id } = built.manifest
+    const file = basename(built.file)
+    step(`install ${file} through the API and call its ${path}`)
+    await expectStatus(
+      await fetch(`${origin}/api/admin/components/install`, {
+        method: "POST",
+        headers: { ...json, cookie },
+        body: JSON.stringify({ file, password: PASSWORD }),
+      }),
+      200,
+      `installing ${id}`,
+    )
+    const response = await expectStatus(
+      await fetch(`${origin}/api/components/${id}${path}`, { headers: { cookie } }),
+      200,
+      `GET /api/components/${id}${path}`,
+    )
+    return JSON.stringify(await response.json())
   }
-  console.log(`probe ${body.version} answered from the compiled binary`)
+
+  const info = JSON.parse(await installAndCall(probe, "/info")) as Record<string, unknown>
+  if (info.id !== "probe" || info.version !== probe.manifest.version) {
+    throw new Error(`unexpected answer: ${JSON.stringify(info)}`)
+  }
+  // Reads Mail's own table, so its migrations and grants are in place.
+  const accounts = await installAndCall(mail, "/accounts")
+  if (accounts !== '{"accounts":[]}') throw new Error(`unexpected answer: ${accounts}`)
+  console.log("probe and mail answered from the compiled binary")
 } catch (error) {
   failed = true
   console.error(error instanceof Error ? error.message : String(error))

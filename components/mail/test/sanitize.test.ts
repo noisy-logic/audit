@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import { parse, type DefaultTreeAdapterMap } from "parse5"
-import { sanitizeStyleSheet } from "../server/html/css.ts"
+import { sanitizeStyleSheet } from "../src/html/css.ts"
 import {
   type ImageRewrite,
   mailDocument,
   parserDifferential,
   sanitizeMailHtml,
-} from "../server/html/sanitize.ts"
+} from "../src/html/sanitize.ts"
 
 const ORIGIN = "https://app.example.test/hooks/mail/"
 

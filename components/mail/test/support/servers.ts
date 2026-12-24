@@ -8,7 +8,7 @@
 import { join } from "node:path"
 import hoodiecrow, { type HoodiecrowServer } from "hoodiecrow-imap"
 import { SMTPServer } from "smtp-server"
-import type { Dial } from "../../server/options.ts"
+import type { Dial } from "../../src/options.ts"
 import type { TestHost } from "./host.ts"
 
 const fixtures = join(import.meta.dir, "../fixtures")
