@@ -258,7 +258,7 @@ export const messageRoutes = (ctx: MailContext): void => {
     const rows = await host.db.query<MessageRow>(
       `select ${SUMMARY_COLUMNS} from messages m join accounts a on a.id = m.account_id
         where m.thread_id = $1 and a.user_id = $2 and not m.hidden
-        order by coalesce(m.sent_at, m.received_at), m.id limit 500`,
+        order by m.received_at, m.id limit 500`,
       [threadId, user.id],
     )
     const first = rows[0]

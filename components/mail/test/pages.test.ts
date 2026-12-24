@@ -482,3 +482,66 @@ describe("member contacts", () => {
     ])
   })
 })
+
+// Header dates run backwards against the INTERNALDATEs.
+const receivedOn = (day: number) => new Date(Date.UTC(2024, 0, day, 12))
+
+const dated = (id: string, receivedDay: number, headerDay: number, inReplyTo?: string) => ({
+  raw: raw({
+    id,
+    subject: inReplyTo === undefined ? id : `Re: a`,
+    date: new Date(Date.UTC(2023, 11, headerDay, 12)),
+    text: "orderly",
+    ...(inReplyTo === undefined ? {} : { inReplyTo, references: ["a"] }),
+  }),
+  internaldate: receivedOn(receivedDay),
+})
+
+describe("list order", () => {
+  test("follows when the server received each message, not the Date header", async () => {
+    harness = await startHarness({
+      imap: {
+        inbox: [
+          dated("a", 1, 30),
+          dated("b", 2, 20, "a"),
+          dated("c", 3, 10, "a"),
+          dated("s1", 4, 5),
+          dated("s2", 5, 1),
+        ],
+      },
+    })
+    const h = harness
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 5)
+    const [inboxFolder] = (await h.host
+      .sql`select id from mail.folders where path = 'INBOX'`) as Array<{
+      id: string
+    }>
+    const idOf = new Map(
+      (
+        (await h.host.sql`select id, message_id from mail.messages`) as Array<{
+          id: string
+          message_id: string
+        }>
+      ).map((row) => [row.id, row.message_id]),
+    )
+    type Summary = { id: string; threadId: string; receivedAt: string }
+    const ids = (messages: Array<Summary>) => messages.map((entry) => idOf.get(entry.id))
+    const listed = await h.json<{ messages: Array<Summary> }>(
+      h.host.call(h.alice, "GET", `/folders/${inboxFolder!.id}/messages`),
+    )
+    expect(ids(listed.messages)).toEqual(["s2", "s1", "c", "b", "a"])
+    const threads = await h.json<{ threads: Array<{ latest: Summary }> }>(
+      h.host.call(h.alice, "GET", `/folders/${inboxFolder!.id}/threads`),
+    )
+    expect(ids(threads.threads.map((thread) => thread.latest))).toEqual(["s2", "s1", "c"])
+    const thread = await h.json<{ messages: Array<Summary> }>(
+      h.host.call(h.alice, "GET", `/threads/${threads.threads[2]!.latest.threadId}`),
+    )
+    expect(ids(thread.messages)).toEqual(["a", "b", "c"])
+    const found = await h.json<{ messages: Array<Summary> }>(
+      h.host.call(h.alice, "GET", "/search?q=orderly"),
+    )
+    expect(ids(found.messages)).toEqual(["s2", "s1", "c", "b", "a"])
+  })
+})
