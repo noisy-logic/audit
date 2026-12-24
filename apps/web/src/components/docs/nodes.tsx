@@ -36,7 +36,10 @@ export const TaskEmbedCard = ({ taskId }: { readonly taskId: TaskId }) => {
       </Link>{" "}
       {data.title}
       <div className="text-fg-muted mt-1 text-xs">
-        {data.dueAt === null ? t`No due date` : t`Due ${data.dueAt.toLocaleDateString()}`}
+        {data.dueAt === null
+          ? t`No due date`
+          : // A due date is a day, stored as its UTC midnight.
+            t`Due ${data.dueAt.toLocaleDateString(undefined, { timeZone: "UTC" })}`}
       </div>
     </div>
   )

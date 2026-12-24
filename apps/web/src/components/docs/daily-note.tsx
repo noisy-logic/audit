@@ -10,6 +10,7 @@ import { Button } from "@audit/ui/button.tsx"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
 import { callApi } from "../../lib/api.ts"
+import { allDayDate } from "../../lib/calendar.ts"
 import { docHref, taskHref } from "../../lib/entity-links.ts"
 import { myTasksQuery } from "../../lib/queries.ts"
 import { ErrorMessage } from "../feedback.tsx"
@@ -98,21 +99,19 @@ export const DailyNoteButton = ({
   )
 }
 
-/** Tasks of the caller due on the note's day, in the person's time zone. */
+/** Tasks of the caller due on the note's day. A due date is a day, stored as its UTC midnight. */
 export const dueOn = <T extends { readonly dueAt: Date | null }>(
   tasks: ReadonlyArray<T>,
   date: string,
-  timezone: string,
 ): ReadonlyArray<T> =>
-  tasks.filter((task) => task.dueAt !== null && clockVars(task.dueAt, timezone).date === date)
+  tasks.filter((task) => task.dueAt !== null && allDayDate(task.dueAt) === date)
 
 /** On a daily note: the day in the calendar and the caller's tasks due that day. */
 export const DailyNotePanel = ({ doc }: { readonly doc: DocNode }) => {
   const { t } = useLingui()
-  const me = useMe()
   const tasks = useQuery(myTasksQuery)
   if (doc.dailyDate === null) return null
-  const due = dueOn(tasks.data ?? [], doc.dailyDate, me.timezone)
+  const due = dueOn(tasks.data ?? [], doc.dailyDate)
   return (
     <section
       aria-label={t`This day`}
