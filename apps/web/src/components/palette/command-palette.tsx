@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import {
   CommandDialog,
   CommandEmpty,
@@ -66,9 +66,37 @@ const matchesQuery = (entry: NavEntry, query: string): boolean => {
     .every((part) => words.some((word) => word.startsWith(part)))
 }
 
+/** Keys with which the person moves the highlighted row themselves. */
+const MOVE_KEYS: Readonly<Record<string, true>> = {
+  ArrowDown: true,
+  ArrowUp: true,
+  Home: true,
+  End: true,
+  PageDown: true,
+  PageUp: true,
+}
+
+/**
+ * Which row is highlighted when the person has not moved it: a command whose name is exactly the
+ * query, else the first search result, else cmdk's own pick (`undefined`, the first row).
+ */
+export const preferredRow = (
+  query: string,
+  commands: ReadonlyArray<{ readonly value: string; readonly label: string }>,
+  firstHit: string | undefined,
+): string | undefined => {
+  const wanted = query.trim().toLocaleLowerCase()
+  if (wanted === "") return firstHit
+  return commands.find((command) => command.label.toLocaleLowerCase() === wanted)?.value ?? firstHit
+}
+
 /**
  * Global command palette, opened with Ctrl/⌘K or `openCommandPalette()`. Quick find lists recent
  * items when the query is empty and matching items otherwise; actions navigate or change preferences.
+ *
+ * Results arrive after the commands, so the highlight follows them: when results come in, the
+ * first one is highlighted unless the person moved the highlight or typed a command's exact name.
+ * Enter pressed while the results for the current query are still loading waits for them.
  */
 export function CommandPalette({ me }: { readonly me: Me }) {
   const { t } = useLingui()
@@ -83,6 +111,18 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   const hits = useQuery({ ...quickFindQuery(query.trim()), enabled: open })
   const changeLocale = useChangeLocale(me)
   const openDaily = useOpenDailyNote()
+  // The row the person moved to for this query; cleared whenever the query changes.
+  const [moved, setMoved] = useState<{ readonly query: string; readonly value: string } | null>(
+    null,
+  )
+  const moving = useRef(false)
+  // cmdk's own pick (the first row after a search), mirrored so the highlight is always controlled.
+  const [pick, setPick] = useState("")
+  // cmdk re-reads `value` only when the prop changes; a trailing space (it trims) forces that
+  // after it picked a row on its own over the one we want.
+  const [resync, setResync] = useState(false)
+  const [enterPending, setEnterPending] = useState(false)
+  const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -97,7 +137,10 @@ export function CommandPalette({ me }: { readonly me: Me }) {
 
   const onOpenChange = (next: boolean) => {
     setCommandPaletteOpen(next)
-    if (!next) setQuery("")
+    if (!next) {
+      setQuery("")
+      setEnterPending(false)
+    }
   }
 
   /** Closes the palette before running the chosen action so focus returns to the page. */
@@ -131,6 +174,54 @@ export function CommandPalette({ me }: { readonly me: Me }) {
     ["settings", t`Settings`],
     ["admin", t`Admin console`],
   ]
+  const actions: ReadonlyArray<{ readonly value: string; readonly label: string }> = [
+    { value: "action-create-task", label: t`Create task` },
+    { value: "action-new-doc", label: t`New doc` },
+    { value: "action-daily-note", label: t`Open today's daily note` },
+    { value: "action-open-doc", label: t`Open a doc…` },
+    { value: "action-new-event", label: t`New event` },
+    { value: "action-new-project", label: t`New project` },
+    { value: "action-my-tasks", label: t`Go to My tasks` },
+    { value: "action-inbox", label: t`Inbox` },
+    { value: "action-toggle-sidebar", label: t`Toggle sidebar` },
+  ]
+  const label = Object.fromEntries(actions.map((action) => [action.value, action.label]))
+  const firstHit = hits.data?.[0]
+  const preferred = preferredRow(
+    query,
+    [
+      ...navEntries.map((entry) => ({ value: `nav-${entry.id}`, label: entry.label() })),
+      ...actions,
+    ],
+    firstHit === undefined ? undefined : `hit-${firstHit.entityId}`,
+  )
+  const userRow = moved?.query === query ? moved.value : undefined
+  const wanted = userRow ?? preferred
+  const exactCommand = preferred !== undefined && !preferred.startsWith("hit-")
+  // Results for this query are on their way: Enter should open the first of them, not whatever
+  // happens to be first before they arrive.
+  const waiting = !emptyQuery && hits.isFetching && userRow === undefined && !exactCommand
+
+  // Runs a deferred Enter on the row highlighted once the results are in.
+  const target = wanted ?? pick
+  useEffect(() => {
+    if (!enterPending || waiting) return
+    setEnterPending(false)
+    // By value, not by `data-selected`: cmdk repaints the highlight after this effect runs.
+    listRef.current
+      ?.querySelector<HTMLElement>(`[cmdk-item][data-value="${CSS.escape(target)}"]`)
+      ?.click()
+  }, [enterPending, waiting, target])
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (MOVE_KEYS[event.key] === true || (event.ctrlKey && /^[jknp]$/.test(event.key))) {
+      moving.current = true
+    } else if (event.key === "Enter" && waiting) {
+      event.preventDefault()
+      setEnterPending(true)
+    }
+  }
+
   const hitTypeLabel = (type: SearchHit["type"]): string => {
     const labels: Record<SearchHit["type"], string> = {
       task: t`Task`,
@@ -151,13 +242,36 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   }
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title={t`Command palette`}>
-      <Command label={t`Search or run a command`} shouldFilter={false}>
+      <Command
+        label={t`Search or run a command`}
+        shouldFilter={false}
+        loop
+        value={`${wanted ?? pick}${resync ? " " : ""}`}
+        onValueChange={(value) => {
+          // cmdk also reports its own picks; only a key or the pointer is the person's choice.
+          if (moving.current) {
+            moving.current = false
+            setMoved({ query, value })
+          } else if (wanted !== undefined && value !== wanted) setResync((flag) => !flag)
+          else setPick(value)
+        }}
+        onKeyDown={onKeyDown}
+      >
         <CommandInput
           placeholder={t`Search or run a command…`}
           value={query}
-          onValueChange={setQuery}
+          onValueChange={(next) => {
+            moving.current = false
+            setQuery(next)
+          }}
         />
-        <CommandList>
+        <CommandList
+          ref={listRef}
+          aria-busy={waiting || undefined}
+          onPointerMoveCapture={() => {
+            moving.current = true
+          }}
+        >
           <CommandEmpty>{t`No matches.`}</CommandEmpty>
           {(hits.data ?? []).length > 0 && (
             <CommandGroup heading={emptyQuery ? t`Recent` : t`Results`}>
@@ -222,26 +336,26 @@ export function CommandPalette({ me }: { readonly me: Me }) {
                 })
               }
             >
-              {t`Create task`}
+              {label["action-create-task"]}
             </CommandItem>
             <CommandItem
               value="action-new-doc"
               onSelect={() => choose(() => void navigate({ to: "/docs", search: { new: "1" } }))}
             >
-              {t`New doc`}
+              {label["action-new-doc"]}
             </CommandItem>
             <CommandItem
               value="action-daily-note"
               onSelect={() => choose(() => openDaily.mutate({ date: todayIn(me.timezone) }))}
             >
-              {t`Open today's daily note`}
+              {label["action-daily-note"]}
               <CommandShortcut>{modKey()}+Shift+D</CommandShortcut>
             </CommandItem>
             <CommandItem
               value="action-open-doc"
               onSelect={() => choose(() => setQuickSwitcherOpen(true))}
             >
-              {t`Open a doc…`}
+              {label["action-open-doc"]}
               <CommandShortcut>{modKey()}+O</CommandShortcut>
             </CommandItem>
             <CommandItem
@@ -250,7 +364,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
                 choose(() => void navigate({ to: "/calendar", search: { new: "1" } }))
               }
             >
-              {t`New event`}
+              {label["action-new-event"]}
             </CommandItem>
             <CommandItem
               value="action-new-project"
@@ -258,25 +372,25 @@ export function CommandPalette({ me }: { readonly me: Me }) {
                 choose(() => void navigate({ to: "/projects", search: { new: "1" } }))
               }
             >
-              {t`New project`}
+              {label["action-new-project"]}
             </CommandItem>
             <CommandItem
               value="action-my-tasks"
               onSelect={() => choose(() => void navigate({ to: "/my-tasks" }))}
             >
-              {t`Go to My tasks`}
+              {label["action-my-tasks"]}
             </CommandItem>
             <CommandItem
               value="action-inbox"
               onSelect={() => choose(() => void navigate({ to: "/inbox" }))}
             >
-              {t`Inbox`}
+              {label["action-inbox"]}
             </CommandItem>
             <CommandItem
               value="action-toggle-sidebar"
               onSelect={() => choose(() => toggleSidebar())}
             >
-              {t`Toggle sidebar`}
+              {label["action-toggle-sidebar"]}
               <CommandShortcut>{modKey()}+\</CommandShortcut>
             </CommandItem>
           </CommandGroup>

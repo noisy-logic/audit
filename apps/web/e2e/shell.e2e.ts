@@ -162,6 +162,45 @@ test("/ opens search and g then d goes to Docs, but not while typing", async ({ 
   await expect(page).toHaveURL(/\/$/)
 })
 
+test("Enter in the palette opens the first result, even when results come slowly", async ({
+  page,
+}) => {
+  const project = await createProject(page, "Palette project")
+  const boards = await api<ReadonlyArray<{ readonly id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  const title = unique("Palette target")
+  await api(page.request, "POST", `/api/boards/${boards[0]!.id}/tasks`, { title })
+  // The search index catches up asynchronously; wait until quick find knows the task.
+  await expect
+    .poll(async () => {
+      const hits = await api<ReadonlyArray<{ readonly title: string }>>(
+        page.request,
+        "GET",
+        `/api/search/quick?q=${encodeURIComponent(title)}`,
+      )
+      return hits.some((hit) => hit.title === title)
+    })
+    .toBe(true)
+
+  // Slow answers: each quick-find response arrives 800 ms late.
+  await page.route("**/api/search/quick*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    await route.continue()
+  })
+  await page.goto("/inbox")
+  await page.keyboard.press("Control+k")
+  const search = page.getByRole("combobox", { name: "Search or run a command" })
+  await expect(search).toBeFocused()
+  // Typed at a normal pace and Enter pressed at once, before the results are back.
+  await search.pressSequentially(title, { delay: 40 })
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/t/\\d+$`))
+  await expect(page.getByText(title).first()).toBeVisible()
+})
+
 test.describe("mobile shell", () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
