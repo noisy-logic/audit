@@ -12,6 +12,7 @@ import {
   SearchResults,
 } from "@audit/domain/search/schema"
 import { DocSwitchHit, DocSwitchQuery } from "@audit/domain/docs/schema"
+import { ComponentSearchGroup, ComponentSearchQuery } from "@audit/domain/components/schema"
 
 /** Full-text search with filters, quick find for the palette, the doc switcher and recent items. */
 export const SearchApi = HttpApiGroup.make("search")
@@ -33,6 +34,13 @@ export const SearchApi = HttpApiGroup.make("search")
     HttpApiEndpoint.get("docs", "/api/search/docs", {
       query: DocSwitchQuery,
       success: Schema.Array(DocSwitchHit),
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("components", "/api/search/components", {
+      query: ComponentSearchQuery,
+      success: Schema.Array(ComponentSearchGroup),
       error: CommandErrors,
     }),
   )

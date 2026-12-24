@@ -61,6 +61,11 @@ export const readAppConfig = Effect.gen(function* () {
     logLevel: yield* Config.String("LOG_LEVEL").pipe(Config.withDefault("info")),
     otelEndpoint: yield* Config.String("OTEL_EXPORTER_OTLP_ENDPOINT").pipe(Config.option),
     webDist: yield* Config.String("WEB_DIST").pipe(Config.withDefault("./apps/web/dist")),
+    components: yield* Config.Boolean("COMPONENTS").pipe(Config.withDefault(true)),
+    componentUploads: yield* Config.Boolean("COMPONENT_UPLOADS").pipe(Config.withDefault(false)),
+    componentsDir: yield* Config.String("COMPONENTS_DIR").pipe(
+      Config.withDefault("./components/dist"),
+    ),
   }
   return config
 })

@@ -39,6 +39,13 @@ import {
   resolveSession,
 } from "./presentation/realtime/socket-tracker.ts"
 import { makeTrailWriter } from "./composition/trail-writer.ts"
+import { startComponents } from "@audit/application/components/commands"
+import {
+  ComponentGateway,
+  type ComponentLimits,
+  componentRuntimeLayer,
+} from "@audit/infrastructure/components/runtime"
+import pkg from "../package.json" with { type: "json" }
 
 const isRpcSocket = (ws: ServerWebSocket<SocketData>): ws is ServerWebSocket<RpcSocketData> =>
   ws.data.kind === "rpc"
@@ -58,6 +65,8 @@ export interface ServerOptions {
    * before its body was read), so it must not be awaited unbounded.
    */
   readonly gracefulStopMs?: number
+  /** Time limits for calls into components; tests shorten them. */
+  readonly componentLimits?: Partial<ComponentLimits>
 }
 
 /** Staged upload files untouched this long belong to no running upload. */
@@ -65,7 +74,7 @@ const STALE_STAGING_MS = 60 * 60 * 1000
 
 export const startServer = async (
   config: AppConfigShape,
-  { gracefulStopMs = 10_000 }: ServerOptions = {},
+  { gracefulStopMs = 10_000, componentLimits }: ServerOptions = {},
 ): Promise<RunningServer> => {
   await Effect.runPromise(migrateDatabase(config.databaseMigratorUrl))
   await Effect.runPromise(
@@ -136,16 +145,25 @@ export const startServer = async (
     rateLimiterLayer({
       join: { max: 20, windowMs: 10 * 60_000 },
       signup: { max: 10, windowMs: 60 * 60_000 },
+      // Password confirmations for component changes, per signed-in owner.
+      reauth: { max: 10, windowMs: 15 * 60_000 },
     }),
     Presence.layer,
     Realtime.layer,
     jobWorkersLayer,
+    componentRuntimeLayer({
+      version: pkg.version,
+      ...(componentLimits === undefined ? {} : { limits: componentLimits }),
+    }),
   ).pipe(Layer.provideMerge(liveDocuments), Layer.provideMerge(infrastructure))
 
   const serverRuntime = ManagedRuntime.make(rpcLayer.pipe(Layer.provideMerge(serverLayer)), {
     memoMap: runtime.memoMap,
   })
   const upgrade = await serverRuntime.runPromise(Effect.service(RpcUpgrade))
+  // Each enabled component starts, or is marked failed; none can keep the server from starting.
+  await serverRuntime.runPromise(startComponents)
+  const components = await serverRuntime.runPromise(Effect.service(ComponentGateway))
   await collab.start()
   await tracker.start()
 
@@ -160,6 +178,7 @@ export const startServer = async (
         (status) => status.ready,
         () => false,
       ),
+    components,
   })
 
   /** Tracks an RPC socket for the access sweep once its session resolves. */

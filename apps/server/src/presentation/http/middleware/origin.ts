@@ -27,10 +27,21 @@ export const isSameOriginRequest = (request: Request, expectedOrigin: string): b
   return request.headers.get("sec-fetch-site") === "same-origin"
 }
 
+/**
+ * Component hooks (`/hooks/<id>/…`) take calls from other servers: they use no session, so a
+ * cross-site request carries nothing to abuse, and each hook verifies its caller itself. They are
+ * the only exemption.
+ */
+const isComponentHook = (path: string): boolean => path.startsWith("/hooks/")
+
 export const originGuard =
   (expectedOrigin: string): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
-    if (needsOriginCheck(c.req.raw) && !isSameOriginRequest(c.req.raw, expectedOrigin)) {
+    if (
+      needsOriginCheck(c.req.raw) &&
+      !isComponentHook(c.req.path) &&
+      !isSameOriginRequest(c.req.raw, expectedOrigin)
+    ) {
       return c.text("Forbidden", 403)
     }
     await next()

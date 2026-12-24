@@ -148,8 +148,18 @@ export const pgBossLayer = (options: {
               ),
             )
           }),
-        schedule: (job, cron, data) =>
-          Effect.promise(() => boss.schedule(job.name, cron, encode(job, data), { tz: "UTC" })),
+        schedule: (job, cron, data, scheduleOptions) =>
+          Effect.promise(() =>
+            boss.schedule(job.name, cron, encode(job, data), {
+              tz: "UTC",
+              ...(scheduleOptions?.key === undefined ? {} : { key: scheduleOptions.key }),
+            }),
+          ),
+        unschedule: (job, key) => Effect.promise(() => boss.unschedule(job.name, key)),
+        scheduleKeys: (job) =>
+          Effect.promise(() => boss.getSchedules(job.name)).pipe(
+            Effect.map((schedules) => schedules.map((schedule) => schedule.key)),
+          ),
       })
     }),
   )
@@ -175,6 +185,8 @@ export const recordingJobs = (): RecordingJobs => {
         Effect.sync(() => void enqueued.push({ name: job.name, data, options })),
       work: () => Effect.void,
       schedule: () => Effect.void,
+      unschedule: () => Effect.void,
+      scheduleKeys: () => Effect.succeed([]),
     }),
   )
   return { enqueued, layer }
