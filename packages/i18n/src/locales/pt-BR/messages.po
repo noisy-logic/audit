@@ -483,6 +483,10 @@ msgstr "Adicionar um comentário"
 msgid "Add a description…"
 msgstr "Adicionar uma descrição…"
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Add a filter"
+msgstr "Adicionar um filtro"
+
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 msgid "Add a property"
 msgstr "Adicionar uma propriedade"
@@ -913,6 +917,10 @@ msgstr "Aprovar automaticamente estas ações"
 msgid "Back to {backLabel}"
 msgstr "Voltar para {backLabel}"
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Back to all filters"
+msgstr "Voltar para todos os filtros"
+
 #: ../../apps/web/src/routes/_app._chat.tsx
 msgid "Back to channel"
 msgstr "Voltar ao canal"
@@ -1306,6 +1314,7 @@ msgid "Clear"
 msgstr "Limpar"
 
 #: ../../apps/web/src/components/board/filters-bar.tsx
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Clear filters"
 msgstr "Limpar filtros"
@@ -2596,10 +2605,19 @@ msgstr "Arquivos"
 msgid "Files to review"
 msgstr "Arquivos para revisar"
 
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Filter"
 msgstr "Filtrar"
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Filter by"
+msgstr "Filtrar por"
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Filter by…"
+msgstr "Filtrar por…"
 
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 msgid "Filter conversations"
@@ -3987,6 +4005,7 @@ msgid "No matches"
 msgstr "Nenhum resultado"
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "No matches."
 msgstr "Nenhuma correspondência."
@@ -5023,6 +5042,10 @@ msgstr "Remover"
 msgid "Remove {key}"
 msgstr "Remover {key}"
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Remove filter: {label}"
+msgstr "Remover filtro: {label}"
+
 #: ../../apps/web/src/components/chat/message-item.tsx
 #~ msgid "Remove from saved"
 #~ msgstr "Remover dos salvos"
@@ -5442,6 +5465,10 @@ msgstr "Selecionar ou desselecionar o cartão em foco"
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 msgid "Select some text first."
 msgstr "Selecione um texto primeiro."
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Selected"
+msgstr "Selecionado"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Semantic search"

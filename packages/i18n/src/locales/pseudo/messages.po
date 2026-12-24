@@ -457,6 +457,10 @@ msgstr ""
 msgid "Add a description…"
 msgstr ""
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Add a filter"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 msgid "Add a property"
 msgstr ""
@@ -862,6 +866,10 @@ msgstr ""
 msgid "Back to {backLabel}"
 msgstr ""
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Back to all filters"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app._chat.tsx
 msgid "Back to channel"
 msgstr ""
@@ -1242,6 +1250,7 @@ msgid "Clear"
 msgstr ""
 
 #: ../../apps/web/src/components/board/filters-bar.tsx
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Clear filters"
 msgstr ""
@@ -2515,9 +2524,18 @@ msgstr ""
 msgid "Files to review"
 msgstr ""
 
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Filter"
+msgstr ""
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Filter by"
+msgstr ""
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Filter by…"
 msgstr ""
 
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -3882,6 +3900,7 @@ msgid "No matches"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "No matches."
 msgstr ""
@@ -4865,6 +4884,10 @@ msgstr ""
 msgid "Remove {key}"
 msgstr ""
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Remove filter: {label}"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 msgid "Remove orphaned files"
 msgstr ""
@@ -5270,6 +5293,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 msgid "Select some text first."
+msgstr ""
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Selected"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx

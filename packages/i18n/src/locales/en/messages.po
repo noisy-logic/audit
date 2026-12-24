@@ -483,6 +483,10 @@ msgstr "Add a comment"
 msgid "Add a description…"
 msgstr "Add a description…"
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Add a filter"
+msgstr "Add a filter"
+
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 msgid "Add a property"
 msgstr "Add a property"
@@ -913,6 +917,10 @@ msgstr "Auto-approve these actions"
 msgid "Back to {backLabel}"
 msgstr "Back to {backLabel}"
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Back to all filters"
+msgstr "Back to all filters"
+
 #: ../../apps/web/src/routes/_app._chat.tsx
 msgid "Back to channel"
 msgstr "Back to channel"
@@ -1306,6 +1314,7 @@ msgid "Clear"
 msgstr "Clear"
 
 #: ../../apps/web/src/components/board/filters-bar.tsx
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Clear filters"
 msgstr "Clear filters"
@@ -2596,10 +2605,19 @@ msgstr "Files"
 msgid "Files to review"
 msgstr "Files to review"
 
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Filter"
 msgstr "Filter"
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Filter by"
+msgstr "Filter by"
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Filter by…"
+msgstr "Filter by…"
 
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 msgid "Filter conversations"
@@ -3987,6 +4005,7 @@ msgid "No matches"
 msgstr "No matches"
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
+#: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "No matches."
 msgstr "No matches."
@@ -5027,6 +5046,10 @@ msgstr "Remove"
 msgid "Remove {key}"
 msgstr "Remove {key}"
 
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Remove filter: {label}"
+msgstr "Remove filter: {label}"
+
 #: ../../apps/web/src/components/chat/message-item.tsx
 #~ msgid "Remove from saved"
 #~ msgstr "Remove from saved"
@@ -5446,6 +5469,10 @@ msgstr "Select or deselect the focused card"
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 msgid "Select some text first."
 msgstr "Select some text first."
+
+#: ../../apps/web/src/components/filter-bar.tsx
+msgid "Selected"
+msgstr "Selected"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Semantic search"
