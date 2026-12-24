@@ -27,7 +27,7 @@ export const searchMessages = async (
   if (query === null) return []
   return db.query<MessageRow>(
     `select ${SUMMARY_COLUMNS} from messages m join accounts a on a.id = m.account_id
-      where a.user_id = $1 and ($2::uuid is null or m.account_id = $2)
+      where a.user_id = $1 and ($2::uuid is null or m.account_id = $2) and not m.hidden
         and m.search @@ to_tsquery('simple', $3)
         and ($4::timestamptz is null or (m.received_at, m.id) < ($4::timestamptz, $5::uuid))
       order by m.received_at desc, m.id desc limit $6`,

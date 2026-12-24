@@ -7,6 +7,8 @@ export interface MessageRow {
   id: string
   account_id: string
   folder_id: string
+  /** Where the page shows it: its folder, or where a pending move takes it. */
+  view_folder_id: string
   uid: string | number | null
   message_id: string | null
   in_reply_to: string | null
@@ -31,7 +33,7 @@ export interface MessageRow {
 }
 
 /** Columns of a summary; bodies stay in the database until a message is opened. */
-export const SUMMARY_COLUMNS = `m.id, m.account_id, m.folder_id, m.uid, m.message_id, m.in_reply_to, m.refs, m.thread_id,
+export const SUMMARY_COLUMNS = `m.id, m.account_id, m.folder_id, m.view_folder_id, m.uid, m.message_id, m.in_reply_to, m.refs, m.thread_id,
   m.subject, m.from_name, m.from_address, m.recipients, m.sent_at, m.received_at, m.size, m.seen, m.flagged,
   m.answered, m.draft, m.has_attachments, m.snippet, m.body_fetched, null as body_text, null as body_html`
 
@@ -79,7 +81,7 @@ export const summaryOf = (row: MessageRow): MessageSummary => {
   return {
     id: row.id,
     accountId: row.account_id,
-    folderId: row.folder_id,
+    folderId: row.view_folder_id,
     threadId: row.thread_id,
     subject: row.subject,
     from: { name: row.from_name, address: row.from_address },
@@ -104,7 +106,7 @@ export const ownedMessage = async (
 ): Promise<MessageRow> => {
   if (!isUuid(id)) throw notFound()
   const [row] = await db.query<MessageRow>(
-    `select m.* from messages m join accounts a on a.id = m.account_id where m.id = $1 and a.user_id = $2`,
+    `select m.* from messages m join accounts a on a.id = m.account_id where m.id = $1 and a.user_id = $2 and not m.hidden`,
     [id, userId],
   )
   if (row === undefined) throw notFound()
@@ -140,16 +142,16 @@ export const folderThreads = async (
   >(
     `with latest as (
        select distinct on (m.thread_id) ${SUMMARY_COLUMNS}
-         from messages m where m.folder_id = $1
+         from messages m where m.view_folder_id = $1 and not m.hidden
         order by m.thread_id, m.received_at desc, m.id desc
      )
      select l.*,
-            (select count(*) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id) as message_count,
-            (select count(*) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.seen) as unread_count,
-            (select coalesce(bool_or(t.flagged), false) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id) as any_flagged,
+            (select count(*) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.hidden) as message_count,
+            (select count(*) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.hidden and not t.seen) as unread_count,
+            (select coalesce(bool_or(t.flagged), false) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.hidden) as any_flagged,
             (select coalesce(jsonb_agg(p), '[]') from (
                select distinct on (t.from_address) jsonb_build_object('name', t.from_name, 'address', t.from_address) as p
-                 from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id limit 5) s) as participants
+                 from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.hidden limit 5) s) as participants
        from latest l
       where ($2::timestamptz is null or (l.received_at, l.id) < ($2::timestamptz, $3::uuid))
       order by l.received_at desc, l.id desc
