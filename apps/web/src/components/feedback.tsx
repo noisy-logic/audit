@@ -16,19 +16,25 @@ import { errorKind } from "../lib/errors.ts"
 export interface ErrorMessageProps {
   readonly error: unknown
   /**
-   * Shows a "Try again" button that calls this, and turns a permission error into a "no access"
-   * panel without the button (trying again cannot help). Without it, the message is one line of
-   * red text, as before.
+   * For a region that failed to load: shows the error card with a "Try again" button that calls
+   * this, or a "no access" card without it when the person lacks permission (trying again cannot
+   * help). Without it, the message is one line of red text, for a failed save or action under its
+   * form.
    */
   readonly onRetry?: () => void
+  /**
+   * `default` for a page or a main column; `sm` for narrow columns and panels (file tree, tag
+   * list, channel list): a compact card with the same text and button.
+   */
+  readonly size?: "default" | "sm"
 }
 
 /**
- * Maps a failed API or auth call to a translated, user-facing message. With `onRetry` it becomes a
- * panel for a region that failed to load: the message, and either a retry button or, when the
- * person lacks permission, a "no access" explanation.
+ * Maps a failed API or auth call to a translated, user-facing message. With `onRetry` it becomes
+ * the app's one load-error card: the message and a retry button, or, when the person lacks
+ * permission, a "no access" explanation.
  */
-export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
+export function ErrorMessage({ error, onRetry, size = "default" }: ErrorMessageProps) {
   const { t } = useLingui()
   const kind = errorKind(error)
   const message = (() => {
@@ -47,6 +53,8 @@ export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
         return t`Too many attempts. Wait a moment and try again.`
       case "network":
         return t`Cannot reach the server. Check your connection.`
+      case "server":
+        return t`The server ran into a problem. Try again in a moment.`
       case "unknown":
         return t`Something went wrong. Try again.`
     }
@@ -60,16 +68,43 @@ export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
   }
   const forbidden = kind === "forbidden"
   const Icon = forbidden ? Lock : CircleAlert
+  const title = forbidden ? t`No access` : t`This did not load`
+  const description = forbidden
+    ? t`Ask a workspace owner or admin if you need to see this.`
+    : message
+  if (size === "sm") {
+    return (
+      <div
+        role="alert"
+        className="m-2 flex flex-col items-start gap-2 rounded-lg border border-hairline bg-surface p-3 text-sm"
+      >
+        <div className="flex min-w-0 gap-2">
+          <Icon
+            aria-hidden="true"
+            className={`mt-px size-4 shrink-0 ${forbidden ? "text-fg-muted" : "text-danger"}`}
+          />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-medium text-fg-strong">{title}</p>
+            <p className="text-fg-muted">{description}</p>
+          </div>
+        </div>
+        {!forbidden && (
+          <Button variant="outline" size="sm" className="ms-6" onClick={onRetry}>
+            <RotateCw aria-hidden="true" />
+            {t`Try again`}
+          </Button>
+        )}
+      </div>
+    )
+  }
   return (
     <Empty role="alert" className="border border-solid border-hairline bg-surface">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Icon aria-hidden="true" className={forbidden ? undefined : "text-danger"} />
         </EmptyMedia>
-        <EmptyTitle>{forbidden ? t`No access` : t`This did not load`}</EmptyTitle>
-        <EmptyDescription>
-          {forbidden ? t`Ask a workspace owner or admin if you need to see this.` : message}
-        </EmptyDescription>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
       {!forbidden && (
         <EmptyContent>
@@ -231,8 +266,13 @@ export function LoadingRows({ rows = 3 }: { readonly rows?: number }) {
 }
 
 /**
- * Shared empty state. `default` is a page or section block with icon, title, optional description
- * and primary action. `sm` is a compact inline hint for panels: a muted one-liner with an icon.
+ * The app's one empty state, in the kit's three sizes:
+ * - `sm`: a muted one-line hint with an icon, for panels and narrow columns (an action, if any,
+ *   follows on the next line);
+ * - `default`: a dashed block with icon tile, title, description and action, for a
+ *   section, table or list inside a page;
+ * - `lg`: the same without the frame and with more room, when it is the whole page (404, a
+ *   workspace with nothing in it yet).
  */
 export function EmptyState({
   icon: Icon,
@@ -245,18 +285,25 @@ export function EmptyState({
   readonly title: string
   readonly description?: string
   readonly action?: ReactNode
-  readonly size?: "default" | "sm"
+  readonly size?: "sm" | "default" | "lg"
 }) {
   if (size === "sm") {
-    return (
+    const hint = (
       <p className="flex items-center gap-2 py-2 text-sm text-fg-muted">
         {Icon !== undefined && <Icon aria-hidden="true" className="size-4 shrink-0" />}
         <span>{title}</span>
       </p>
     )
+    if (action === undefined) return hint
+    return (
+      <div className="pb-2">
+        {hint}
+        {action}
+      </div>
+    )
   }
   return (
-    <Empty className="border">
+    <Empty size={size} className={size === "default" ? "border" : undefined}>
       <EmptyHeader>
         {Icon !== undefined && (
           <EmptyMedia variant="icon">
