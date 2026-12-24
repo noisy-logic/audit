@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@audit/ui/alert-dialog.tsx"
 import { Badge } from "@audit/ui/badge.tsx"
+import { StatusBadge } from "../../settings/parts.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@audit/ui/menu.tsx"
 import {
@@ -138,25 +139,21 @@ function TrustWarning() {
   )
 }
 
-function StatusBadge({ component }: { readonly component: InstalledComponent }) {
+function ComponentStatus({ component }: { readonly component: InstalledComponent }) {
   const { t } = useLingui()
   switch (component.status) {
     case "enabled":
       return component.active ? (
-        // The same tinted scale as the other statuses; the dot tells it apart.
-        <Badge variant="secondary">
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
-          {t`Running`}
-        </Badge>
+        <StatusBadge tone="success">{t`Running`}</StatusBadge>
       ) : (
-        <Badge variant="outline">{t`On, not running here`}</Badge>
+        <StatusBadge tone="warning">{t`On, not running here`}</StatusBadge>
       )
     case "failed":
-      return <Badge variant="destructive">{t`Failed`}</Badge>
+      return <StatusBadge tone="danger">{t`Failed`}</StatusBadge>
     case "disabled":
-      return <Badge variant="secondary">{t`Turned off`}</Badge>
+      return <StatusBadge tone="neutral">{t`Turned off`}</StatusBadge>
     case "uninstalled":
-      return <Badge variant="outline">{t`Uninstalled, data kept`}</Badge>
+      return <StatusBadge tone="neutral">{t`Uninstalled, data kept`}</StatusBadge>
   }
 }
 
@@ -237,7 +234,7 @@ function InstalledTable({
                   )}
                 </TableCell>
                 <TableCell label={t`Status`}>
-                  <StatusBadge component={component} />
+                  <ComponentStatus component={component} />
                 </TableCell>
                 <TableCell
                   label={t`Permissions`}
