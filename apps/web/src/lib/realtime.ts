@@ -284,7 +284,7 @@ export const patchBoardView = (view: BoardView, event: TaskChangedEvent): BoardV
   if (source === undefined || card === undefined) return undefined
   // A replayed event the view already reflects, or one older than it: nothing to apply. Replays
   // can deliver an event twice (see `resumeFrom`), so the patch must not apply it again.
-  if (event.version !== undefined && card.version >= event.version) {
+  if (event.version !== undefined && event.version !== null && card.version >= event.version) {
     return event.kind === "moved" ? view : undefined
   }
 
