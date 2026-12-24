@@ -38,6 +38,8 @@ describe("the mail page", () => {
     fake.on("GET", "/accounts", () => json({ accounts: [], limits: {} }))
     renderPage(<MailApp />)
     await waitFor(() => expect(fake.navigations).toEqual(["/accounts"]))
+    // With no account there are no folders to ask for.
+    expect(fake.calls.map((call) => call.path)).not.toContain("/accounts//folders")
   })
 
   test("lists the inbox with unread, attachments and snippets, and opens a conversation", async () => {

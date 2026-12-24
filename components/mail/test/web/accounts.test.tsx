@@ -63,6 +63,8 @@ describe("the accounts page", () => {
     })
     renderPage(<AccountsPage />)
     expect(await page().findByText("Connect your mailbox")).toBeDefined()
+    // One first-run block: the form card says what Mail does.
+    expect(page().queryByText("Connect an account")).toBeNull()
     await fill("ana@fastmail.com", "secret")
     expect(await page().findByText("Settings for Fastmail found")).toBeDefined()
     await userEvent.click(page().getByRole("button", { name: "Connect" }))

@@ -177,6 +177,8 @@ export const useFolders = (host: WebHost, accountId: string) =>
     queryFn: async () =>
       (await request<{ folders: ReadonlyArray<Folder> }>(host, `/accounts/${accountId}/folders`))
         .folders,
+    // No account yet (the first visit): nothing to ask for.
+    enabled: accountId !== "",
   })
 
 export const useMessage = (host: WebHost, id: string, images: boolean) =>

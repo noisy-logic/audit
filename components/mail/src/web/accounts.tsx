@@ -2,13 +2,7 @@
  * Mail accounts: connecting one (settings found from the address, confirmed when they came from
  * DNS, or typed in), and each account's name, signature, images, servers and removal.
  */
-import {
-  EmptyState,
-  LoadingRows,
-  PageHeader,
-  SettingsCard,
-  useHost,
-} from "@audit/component-sdk/web"
+import { LoadingRows, PageHeader, SettingsCard, useHost } from "@audit/component-sdk/web"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -776,11 +770,12 @@ export function AccountsPage() {
         </Notice>
       ) : (
         <>
-          {first && (
-            <EmptyState icon={MailPlus} title={t("welcomeTitle")} description={t("welcomeBody")} />
-          )}
           {(first || adding) && (
-            <SettingsCard title={t("connectTitle")} description={t("connectDescription")}>
+            // The first visit says what Mail does in the form's own card, not in a second block.
+            <SettingsCard
+              title={first ? t("welcomeTitle") : t("connectTitle")}
+              description={first ? t("welcomeBody") : t("connectDescription")}
+            >
               <ConnectForm
                 onConnected={() => {
                   setAdding(false)
