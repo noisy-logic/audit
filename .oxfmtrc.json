@@ -3,6 +3,7 @@
   "printWidth": 100,
   "semi": false,
   "ignorePatterns": [
+    ".claude/**",
     "packages/db/drizzle/**",
     "apps/web/src/routeTree.gen.ts",
     "bun.lock",

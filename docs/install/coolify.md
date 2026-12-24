@@ -50,7 +50,7 @@ to pull it. To stay on one release, set `AUDIT_IMAGE_TAG` in the resource enviro
 | `2.0`             | the newest 2.0.x patch release      |
 | `2.0.0`           | exactly 2.0.0; change it to upgrade |
 
-Every release is listed on the [GitHub releases page](https://github.com/dark1zinn/audit/releases)
+Every release is listed on the [GitHub releases page](https://github.com/noisy-logic/audit/releases)
 with its image digest and the command that verifies the image signature. Take a backup before
 moving to a new minor or major version; see [backups and upgrades](/operations/backups-and-upgrades).
 

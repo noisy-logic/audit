@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "context7": {
+      "command": "bunx",
+      "args": ["--bun", "@upstash/context7-mcp@4.9.19"]
+    },
+    "playwright": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec bunx --bun @playwright/mcp@0.0.88 --isolated ${PW_CHROMIUM:+--executable-path \"$PW_CHROMIUM\"}"
+      ]
+    },
+    "chrome-devtools": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec bunx --bun chrome-devtools-mcp@1.17.0 --isolated ${PW_CHROMIUM:+--executablePath \"$PW_CHROMIUM\"}"
+      ]
+    }
+  }
+}

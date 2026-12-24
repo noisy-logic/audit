@@ -13,6 +13,11 @@ coverage
 !.env.example
 # Local file storage (DATA_DIR defaults to ./data)
 data/
+!.claude/skills/**/data/
 playwright-report
 test-results
 apps/web/e2e/.auth/
+
+# Per-developer agent settings
+.claude/settings.local.json
+.impeccable/config.local.json

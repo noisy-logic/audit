@@ -42,7 +42,7 @@ Version 2.0. What changed in each release, with upgrade notes, is in
 ## Quick start with Docker Compose
 
 ```sh
-git clone https://github.com/dark1zinn/audit.git
+git clone https://github.com/noisy-logic/audit.git
 cd audit
 cat > deploy/.env <<EOF
 AUDIT_URL=https://audit.example.com

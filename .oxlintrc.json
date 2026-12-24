@@ -19,5 +19,10 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["**/dist/**", "packages/db/drizzle/**", "apps/web/src/routeTree.gen.ts"]
+  "ignorePatterns": [
+    ".claude/**",
+    "**/dist/**",
+    "packages/db/drizzle/**",
+    "apps/web/src/routeTree.gen.ts"
+  ]
 }
