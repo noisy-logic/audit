@@ -64,6 +64,11 @@ export interface ActionResult {
   /** Accounts with pending actions to send to the server. */
   readonly accountIds: ReadonlyArray<string>
   readonly folderIds: ReadonlyArray<string>
+  /**
+   * Messages deleted for good on a server that can only mark them deleted (no UIDPLUS): they
+   * stay there, marked, until another mail app removes them.
+   */
+  readonly markedOnly: number
 }
 
 const queue = async (
@@ -150,6 +155,7 @@ export const applyLocally = async (
     if (targets.length !== unique.length) throw notFound()
     const folderIds = new Set(targets.map((target) => target.view_folder_id))
     const flag = FLAG_CHANGES[action]
+    let markedOnly = 0
     for (const [accountId, ofAccount] of groupBy(targets, (target) => target.account_id)) {
       const ids = ofAccount.map((target) => target.id)
       if (flag !== undefined) {
@@ -181,6 +187,11 @@ export const applyLocally = async (
         const removedIds = removed.map((target) => target.id)
         await tx.query(`update messages set hidden = true where id = any($1::uuid[])`, [removedIds])
         await queue(tx, accountId, removedIds, "delete", {})
+        const [account] = await tx.query<{ expunges: boolean | null }>(
+          `select expunges from accounts where id = $1`,
+          [accountId],
+        )
+        if (account?.expunges === false) markedOnly += removedIds.length
       }
       if (destination === null) continue
       const moved = ofAccount.filter(
@@ -200,6 +211,7 @@ export const applyLocally = async (
     return {
       accountIds: [...new Set(targets.map((target) => target.account_id))],
       folderIds: [...folderIds],
+      markedOnly,
     }
   })
 }
@@ -227,6 +239,7 @@ interface Located {
   readonly id: string
   readonly folder_id: string
   readonly uid: string | number | null
+  readonly message_id: string | null
 }
 
 const parseData = <T>(data: unknown): T => (typeof data === "string" ? JSON.parse(data) : data) as T
@@ -234,20 +247,68 @@ const parseData = <T>(data: unknown): T => (typeof data === "string" ? JSON.pars
 /** The connection failed under a command: the action stays queued. */
 export class ConnectionLost extends Error {}
 
+/** A NO or BAD answer on a working connection: the server refused, the connection is fine. */
+const isRefusal = (client: ImapFlow, error: unknown): boolean => {
+  const status =
+    typeof error === "object" && error !== null && "responseStatus" in error
+      ? error.responseStatus
+      : undefined
+  return client.usable && (status === "NO" || status === "BAD")
+}
+
 /**
  * Moves messages without a plain EXPUNGE: MOVE where the server has it; otherwise COPY and
  * `\Deleted`, with UID EXPUNGE of exactly these messages only where UIDPLUS allows it, so
- * messages another client marked deleted are never expunged here.
+ * messages another client marked deleted are never expunged here. `copy` is the part of `range`
+ * still to copy (an earlier attempt may have copied the rest).
  */
-const moveUids = async (client: ImapFlow, range: string, target: string) => {
+const moveUids = async (
+  client: ImapFlow,
+  range: string,
+  copy: string,
+  target: string,
+): Promise<{ readonly uidMap?: Map<number, number> | undefined } | false> => {
   if (client.capabilities.has("MOVE")) return client.messageMove(range, target, { uid: true })
-  const copied = await client.messageCopy(range, target, { uid: true })
+  const copied = copy === "" ? {} : await client.messageCopy(copy, target, { uid: true })
   if (copied === false) return false
   if (!(await client.messageFlagsAdd(range, ["\\Deleted"], { uid: true }))) return false
   if (client.capabilities.has("UIDPLUS") && !(await client.messageDelete(range, { uid: true }))) {
     return false
   }
   return copied
+}
+
+/**
+ * Messages of `rows` the target already holds, by Message-ID: what an earlier COPY whose answer
+ * was lost put there. Runs before the source folder is locked.
+ */
+const alreadyIn = async (
+  client: ImapFlow,
+  target: Folder,
+  rows: ReadonlyArray<Located>,
+): Promise<Set<string>> => {
+  const found = new Set<string>()
+  if (!rows.some((row) => row.message_id !== null)) return found
+  let lock: Awaited<ReturnType<ImapFlow["getMailboxLock"]>>
+  try {
+    lock = await client.getMailboxLock(target.path, { description: "copy check" })
+  } catch (error) {
+    if (isRefusal(client, error)) return found
+    throw error
+  }
+  try {
+    for (const row of rows) {
+      if (row.message_id === null) continue
+      const uids = await client.search(
+        { header: { "message-id": `<${row.message_id}>` } },
+        { uid: true, strict: true },
+      )
+      if (Array.isArray(uids) && uids.length > 0) found.add(row.id)
+    }
+  } finally {
+    lock.release()
+  }
+  return found
 }
 
 /**
@@ -261,6 +322,7 @@ const applyOnServer = async (
   folder: Folder,
   target: Folder | undefined,
   group: ReadonlyArray<Located & { readonly uid: string | number }>,
+  copied: ReadonlySet<string>,
 ): Promise<boolean> => {
   const range = group.map((row) => row.uid).join(",")
   const ids = group.map((row) => row.id)
@@ -282,18 +344,29 @@ const applyOnServer = async (
     return true
   }
   if (target === undefined) return false
-  const result = await moveUids(client, range, target.path)
+  if (!client.capabilities.has("MOVE")) {
+    // A retry after this point first looks in the target for what the COPY already put there.
+    await deps.db.query(
+      `update pending_actions set data = data || '{"copyStarted": true}'::jsonb where id = $1`,
+      [action.id],
+    )
+  }
+  const copy = group
+    .filter((row) => !copied.has(row.id))
+    .map((row) => row.uid)
+    .join(",")
+  const result = await moveUids(client, range, copy, target.path)
   if (result === false) return false
   await deps.db.transaction(async (tx) => {
     for (const row of group) {
       const newUid = result.uidMap?.get(Number(row.uid))
-      if (newUid === undefined && client.capabilities.has("UIDPLUS")) {
+      if (newUid === undefined && client.capabilities.has("UIDPLUS") && !copied.has(row.id)) {
         // The server reports new UIDs and has none for this one: it no longer had the message.
         await tx.query(`delete from messages where id = $1`, [row.id])
         continue
       }
       if (newUid === undefined) {
-        // The new UID is unknown (no UIDPLUS): the row waits in the target until its sync finds
+        // The new UID is unknown (no UIDPLUS, or copied by an earlier attempt): the row waits in the target until its sync finds
         // the message by Message-ID, so later actions on it still apply.
         await tx.query(
           `update messages
@@ -324,7 +397,7 @@ const applyOnServer = async (
 /** Undoes the local side of a refused action: the server's state stands. */
 const revert = async (
   deps: SyncDeps,
-  client: ImapFlow,
+  client: ImapFlow | null,
   action: PendingRow,
   folder: Folder,
   target: Folder | undefined,
@@ -339,7 +412,7 @@ const revert = async (
     )
   } else if (action.kind === "delete") {
     await deps.db.query(`update messages set hidden = false where id = any($1::uuid[])`, [ids])
-  } else {
+  } else if (client !== null) {
     const current = await client.fetchAll(
       group.map((row) => row.uid).join(","),
       { uid: true, flags: true },
@@ -367,7 +440,8 @@ export const flushActions = async (
   const folders = await foldersOf(deps.db, account.id)
   for (const action of pending) {
     const rows = await deps.db.query<Located>(
-      `select id, folder_id, uid from messages where id = any($1::uuid[]) and account_id = $2`,
+      `select id, folder_id, uid, message_id from messages
+        where id = any($1::uuid[]) and account_id = $2`,
       [action.message_ids, account.id],
     )
     // A message whose new UID a sync has yet to find: this action and the later ones wait.
@@ -398,21 +472,40 @@ export const flushActions = async (
         )
         continue
       }
-      const lock = await client.getMailboxLock(folder.path, { description: "action" })
+      const copied =
+        action.kind === "move" &&
+        target !== undefined &&
+        !client.capabilities.has("MOVE") &&
+        parseData<{ copyStarted?: boolean }>(action.data).copyStarted === true
+          ? await alreadyIn(client, target, group)
+          : new Set<string>()
+      let lock: Awaited<ReturnType<ImapFlow["getMailboxLock"]>>
+      try {
+        lock = await client.getMailboxLock(folder.path, { description: "action" })
+      } catch (error) {
+        if (!isRefusal(client, error)) {
+          if (!client.usable) throw new ConnectionLost("The connection closed during an action")
+          throw error
+        }
+        // The folder cannot be opened (deleted elsewhere, say): the action cannot apply. Its local
+        // side is undone; the folder list sync removes the folder.
+        deps.log.warn("A folder with pending actions could not be opened; dropping them", {
+          accountId: account.id,
+          kind: action.kind,
+        })
+        await revert(deps, null, action, folder, target, group)
+        continue
+      }
       try {
         // After a UIDVALIDITY change the UIDs mean other messages; the sync refetches the folder.
         const uidValidity = (client.mailbox as MailboxObject).uidValidity
         if (folder.uidvalidity !== null && uidValidity !== folder.uidvalidity) continue
         let accepted: boolean
         try {
-          accepted = await applyOnServer(deps, client, action, folder, target, group)
+          accepted = await applyOnServer(deps, client, action, folder, target, group, copied)
         } catch (error) {
           // A NO or BAD answer is a refusal like a `false` result; anything else is not.
-          const status =
-            typeof error === "object" && error !== null && "responseStatus" in error
-              ? error.responseStatus
-              : undefined
-          if (!client.usable || (status !== "NO" && status !== "BAD")) throw error
+          if (!isRefusal(client, error)) throw error
           accepted = false
         }
         if (!client.usable) throw new ConnectionLost("The connection closed during an action")

@@ -105,7 +105,11 @@ export interface SessionDeps extends SyncDeps {
 export const PERMANENT = new Set(["auth_failed", "tls_failed", "host_not_allowed"])
 
 export interface TaskOptions {
-  /** How long the task may wait for its turn before it gives up with `Busy`. */
+  /**
+   * How long the caller waits for the task's answer, its turn and the connection included,
+   * before it gets `Busy`. The task itself still runs to its end (bounded by `operationMs`).
+   * Without it, the caller waits as long as the task takes.
+   */
   readonly waitMs?: number
 }
 
@@ -166,6 +170,14 @@ export class AccountSession {
     const { promise: value, resolve, reject } = Promise.withResolvers<T>()
     const waitMs = options.waitMs ?? this.deps.timings.operationMs
     const deadline = Date.now() + waitMs
+    // A request answers busy before the host's own route limit, whatever the task is doing.
+    const answerTimer =
+      options.waitMs === undefined
+        ? undefined
+        : setTimeout(
+            () => reject(new Busy("The mail server is busy for this account; try again")),
+            options.waitMs,
+          )
     const slot = this.chain.then(async () => {
       let free: (() => void) | null = null
       try {
@@ -193,6 +205,7 @@ export class AccountSession {
       } catch (error) {
         reject(error)
       } finally {
+        clearTimeout(answerTimer)
         free?.()
       }
     })
@@ -331,7 +344,10 @@ export class AccountSession {
     let client: ImapFlow
     try {
       const auth = await loadAuth(this.deps.secrets, account)
-      client = await openImap(this.deps.dialer, account.imap, auth, { id: account.id })
+      client = await openImap(this.deps.dialer, account.imap, auth, {
+        id: account.id,
+        deadlineMs: this.deps.timings.connectMs,
+      })
     } catch (error) {
       const failure =
         error instanceof MissingCredentials
@@ -365,6 +381,16 @@ export class AccountSession {
     })
     this.client = client
     if (account.state !== "ok") await this.setState("ok", null)
+    // Without UIDPLUS a delete can only mark messages; the person is told so.
+    const expunges = client.capabilities.has("UIDPLUS")
+    if (account.expunges !== expunges) {
+      await this.deps.db.query(`update accounts set expunges = $2 where id = $1`, [
+        account.id,
+        expunges,
+      ])
+      this.account = { ...this.account, expunges }
+      await this.deps.accountChanged(this.account)
+    }
     return client
   }
 
@@ -392,6 +418,8 @@ export class AccountSession {
   private async backToInbox(): Promise<void> {
     const client = this.client
     if (client === null || !client.usable || this.stopped) return
+    // A server that answers too slowly loses the connection; the close handler reconnects.
+    const timer = setTimeout(() => client.close(), this.deps.timings.connectMs)
     try {
       const box = client.mailbox as MailboxObject | false
       if (box !== false && box.path.toUpperCase() === "INBOX") return
@@ -400,6 +428,8 @@ export class AccountSession {
       if (inbox !== null && opened.uidNext - 1 > inbox.topUid) this.requestInboxSync()
     } catch {
       // The close handler reconnects.
+    } finally {
+      clearTimeout(timer)
     }
   }
 

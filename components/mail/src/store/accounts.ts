@@ -25,6 +25,8 @@ export interface Account {
   readonly lastError: string | null
   readonly lastSyncAt: Date | null
   readonly stateChangedAt: Date
+  /** Whether the IMAP server removes deleted messages (UIDPLUS); null until it was seen. */
+  readonly expunges: boolean | null
   readonly createdAt: Date
 }
 
@@ -44,6 +46,7 @@ interface AccountRow {
   last_error: string | null
   last_sync_at: Date | string | null
   state_changed_at: Date | string
+  expunges: boolean | null
   created_at: Date | string
 }
 
@@ -61,6 +64,7 @@ const toAccount = (row: AccountRow): Account => ({
   lastError: row.last_error,
   lastSyncAt: row.last_sync_at === null ? null : new Date(row.last_sync_at),
   stateChangedAt: new Date(row.state_changed_at),
+  expunges: row.expunges,
   createdAt: new Date(row.created_at),
 })
 
@@ -76,6 +80,11 @@ export interface AccountView {
   readonly state: AccountState
   readonly lastError: string | null
   readonly lastSyncAt: string | null
+  /**
+   * False when the server can only mark deleted messages: they stay on the server, marked, until
+   * another mail app removes them. Null until Mail has connected.
+   */
+  readonly deletesPermanently: boolean | null
   readonly createdAt: string
 }
 
@@ -90,6 +99,7 @@ export const accountView = (account: Account): AccountView => ({
   state: account.state,
   lastError: account.lastError,
   lastSyncAt: account.lastSyncAt?.toISOString() ?? null,
+  deletesPermanently: account.expunges,
   createdAt: account.createdAt.toISOString(),
 })
 
@@ -126,7 +136,10 @@ export const allAccounts = async (db: ComponentQueries): Promise<Array<Account>>
 
 export const insertAccount = async (
   db: ComponentQueries,
-  account: Omit<Account, "state" | "lastError" | "lastSyncAt" | "stateChangedAt" | "createdAt">,
+  account: Omit<
+    Account,
+    "state" | "lastError" | "lastSyncAt" | "stateChangedAt" | "expunges" | "createdAt"
+  >,
 ): Promise<Account> => {
   const [row] = await db.query<AccountRow>(
     `insert into accounts (id, user_id, email, display_name, username, auth_kind, imap_host, imap_port,
