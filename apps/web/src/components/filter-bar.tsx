@@ -62,7 +62,8 @@ function SearchInput({ label, value, onChange }: NonNullable<FilterBarProps["sea
       onChange={(event) => setText(event.target.value)}
       placeholder={label}
       aria-label={label}
-      className="min-w-0 flex-1 sm:max-w-64"
+      // Never narrower than its placeholder in any language; the row wraps instead.
+      className="min-w-44 flex-[1_1_11rem] sm:max-w-64"
     />
   )
 }
@@ -94,7 +95,7 @@ function AddFilter({ filters }: { readonly filters: ReadonlyArray<FilterDefiniti
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0" aria-label={t`Add a filter`}>
         {picked === undefined ? (
-          <Command>
+          <Command label={t`Add a filter`}>
             <CommandInput placeholder={t`Filter by…`} aria-label={t`Filter by`} />
             <CommandList>
               <CommandEmpty>{t`No matches.`}</CommandEmpty>

@@ -18,12 +18,13 @@ export const buttonVariants = cva(
         link: "h-auto! px-0! text-link underline-offset-4 hover:underline",
       },
       size: {
-        xs: "h-(--control-xs) gap-1 rounded-md px-1.5 text-xs max-md:min-h-11 [&_svg:not([class*='size-'])]:size-3",
+        // The 20 px sizes reach the 24 px minimum target through an invisible 2 px hit margin.
+        xs: "relative h-(--control-xs) gap-1 rounded-md after:absolute after:-inset-y-0.5 after:inset-x-0 px-1.5 text-xs max-md:min-h-11 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-(--control-sm) gap-1 rounded-md px-2 text-sm max-md:min-h-11 [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-(--control-md) px-3 text-base max-md:min-h-11",
         lg: "h-(--control-lg) px-4 text-base max-md:min-h-11",
         "icon-xs":
-          "size-(--control-xs) rounded-md max-md:size-11 [&_svg:not([class*='size-'])]:size-3",
+          "relative size-(--control-xs) rounded-md after:absolute after:-inset-0.5 max-md:size-11 [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-(--control-sm) rounded-md max-md:size-11",
         icon: "size-(--control-md) max-md:size-11",
         "icon-lg": "size-(--control-lg) max-md:size-11",

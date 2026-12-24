@@ -151,7 +151,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   }
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title={t`Command palette`}>
-      <Command shouldFilter={false}>
+      <Command label={t`Search or run a command`} shouldFilter={false}>
         <CommandInput
           placeholder={t`Search or run a command…`}
           value={query}

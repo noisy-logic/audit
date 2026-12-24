@@ -55,6 +55,7 @@ export function ContextMenuContent({
       <ContextMenuPrimitive.Positioner className="z-50 outline-none">
         <ContextMenuPrimitive.Popup
           ref={focusFirstItem}
+          data-slot="menu-popup"
           className={cn(
             popupClass,
             "max-h-(--available-height) min-w-44 overflow-y-auto p-1",

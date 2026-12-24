@@ -37,6 +37,7 @@ export function MenuContent({
         alignOffset={alignOffset}
       >
         <MenuPrimitive.Popup
+          data-slot="menu-popup"
           className={cn(
             popupClass,
             "max-h-(--available-height) min-w-44 overflow-y-auto p-1",

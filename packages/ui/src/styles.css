@@ -110,3 +110,14 @@
     }
   }
 }
+
+@layer components {
+  /*
+   * In a menu where some items lead with an icon, items without one start at the same x as the
+   * icon items' labels (8 px padding + 16 px icon + 8 px gap), so labels form one column.
+   */
+  [data-slot="menu-popup"]:has([role^="menuitem"] > svg:first-child)
+    [role^="menuitem"]:not(:has(> svg:first-child)) {
+    padding-inline-start: 2rem;
+  }
+}
