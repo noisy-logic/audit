@@ -4,10 +4,15 @@
  * shown; navigation comes from the manifest, so an unused component costs nothing.
  *
  * A bundle must not contain its own React. The package builder replaces React, TanStack Query and
- * the UI kit (`@audit/ui/*`) with the app's copies, which the app publishes before it loads any
- * component. The rest of a component's imports are bundled.
+ * the UI kit (`@audit/ui/*`, see `SHARED_MODULES`) with the app's copies, which the app publishes
+ * before it loads any component. The rest of a component's imports are bundled.
+ *
+ * Everything a component renders sits inside an element marked `data-audit-component="<id>"`. Its
+ * own classes carry the `x:` prefix (`x:flex x:gap-2 x:text-fg-muted`); the builder generates
+ * them into its stylesheet, scoped to that element.
  */
-import type { ComponentType } from "react"
+import { createElement, type ComponentType, type ReactNode } from "react"
+import { RUNTIME_KEY } from "./shared.ts"
 
 export interface WebHostUser {
   readonly id: string
@@ -77,18 +82,78 @@ export interface ComponentWeb {
 /** Types a component's web module; returns it unchanged. */
 export const defineWeb = (web: ComponentWeb): ComponentWeb => web
 
-/** Where the app publishes itself to component bundles. */
-export const RUNTIME_KEY = "__auditComponentRuntime"
+export { RUNTIME_KEY } from "./shared.ts"
+
+/** The top of a page, as the app's own pages have it. */
+export interface PageHeaderProps {
+  readonly title: ReactNode
+  /** One line under the title saying what the page is for. */
+  readonly description?: ReactNode
+  /** Small status next to the title. */
+  readonly badges?: ReactNode
+  /** Buttons on the right; they wrap under the title on narrow screens. */
+  readonly actions?: ReactNode
+  /** A tab row below the title. */
+  readonly tabs?: ReactNode
+}
+
+/** One topic of a settings panel: title and description beside its fields. */
+export interface SettingsCardProps {
+  readonly title: string
+  readonly description?: ReactNode
+  readonly children: ReactNode
+  /** The save action, right-aligned in the card footer. */
+  readonly footer?: ReactNode
+  readonly footerNote?: ReactNode
+  readonly tone?: "default" | "danger"
+}
+
+export interface EmptyStateProps {
+  /** A Lucide icon component the component bundles itself. */
+  readonly icon?: ComponentType<{ readonly className?: string }>
+  readonly title: string
+  readonly description?: string
+  readonly action?: ReactNode
+  readonly size?: "default" | "sm"
+}
+
+/** The app's page parts, so a component's pages look like the app's. */
+export interface ComponentLayout {
+  readonly PageHeader: ComponentType<PageHeaderProps>
+  readonly SettingsCard: ComponentType<SettingsCardProps>
+  readonly EmptyState: ComponentType<EmptyStateProps>
+  /** Placeholder rows while something loads. */
+  readonly LoadingRows: ComponentType<{ readonly rows?: number }>
+}
 
 export interface ComponentRuntime {
   /** The app's copies of the shared modules, by import name. */
   readonly modules: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   readonly useHost: () => WebHost
+  readonly layout: ComponentLayout
+}
+
+const runtime = (): ComponentRuntime => {
+  const value = (globalThis as { [RUNTIME_KEY]?: ComponentRuntime })[RUNTIME_KEY]
+  if (value === undefined) throw new Error("This component runs only inside the audit app")
+  return value
 }
 
 /** The host of the component being rendered. Call it from the component's own React components. */
-export const useHost = (): WebHost => {
-  const runtime = (globalThis as { [RUNTIME_KEY]?: ComponentRuntime })[RUNTIME_KEY]
-  if (runtime === undefined) throw new Error("useHost needs the audit app")
-  return runtime.useHost()
+export const useHost = (): WebHost => runtime().useHost()
+
+export function PageHeader(props: PageHeaderProps) {
+  return createElement(runtime().layout.PageHeader, props)
+}
+
+export function SettingsCard(props: SettingsCardProps) {
+  return createElement(runtime().layout.SettingsCard, props)
+}
+
+export function EmptyState(props: EmptyStateProps) {
+  return createElement(runtime().layout.EmptyState, props)
+}
+
+export function LoadingRows(props: { readonly rows?: number }) {
+  return createElement(runtime().layout.LoadingRows, props)
 }
