@@ -140,8 +140,12 @@
         "sanitize-html": "2.19.0",
       },
       "devDependencies": {
+        "@audit/domain": "workspace:*",
         "@audit/infrastructure": "workspace:*",
+        "@audit/server": "workspace:*",
+        "@audit/testkit": "workspace:*",
         "@types/sanitize-html": "2.16.2",
+        "effect": "4.1.4",
         "hoodiecrow-imap": "3.3.1",
         "smtp-server": "3.23.1",
       },
