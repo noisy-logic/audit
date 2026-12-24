@@ -1,0 +1,26 @@
+{
+  "name": "@audit/component-mail",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "bun build server/index.ts --target=bun --format=esm --outfile=dist/server.js"
+  },
+  "dependencies": {
+    "@audit/component-sdk": "workspace:*",
+    "htmlparser2": "12.0.0",
+    "imapflow": "2.15.2",
+    "nodemailer": "11.1.0",
+    "parse5": "8.1.1",
+    "postal-mime": "4.3.0",
+    "postcss": "8.5.33",
+    "sanitize-html": "2.19.0"
+  },
+  "devDependencies": {
+    "@audit/infrastructure": "workspace:*",
+    "@types/sanitize-html": "2.16.2",
+    "hoodiecrow-imap": "3.3.1",
+    "smtp-server": "3.23.1"
+  }
+}
