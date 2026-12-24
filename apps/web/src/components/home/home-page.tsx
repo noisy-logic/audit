@@ -1,7 +1,7 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import {
   AtSign,
   CalendarDays,
@@ -39,7 +39,6 @@ import {
 } from "@audit/ui/menu.tsx"
 import { Progress } from "@audit/ui/progress.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
-import { readHomeLayout, saveHomeLayout, splitSections, type HomeLayout } from "./home-layout.ts"
 import { useHitTitle } from "../chat/hit-title.ts"
 import { useWideScreen } from "../chat/use-wide-screen.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
@@ -93,6 +92,11 @@ interface SectionSpec {
  * Home: what needs attention today first (tasks due, today's events, unread notifications), then
  * what was recent or comes next. Sections with nothing to show take one line under the cards, so
  * no empty box stands beside a full one. Owners and admins of a new workspace also get first steps.
+ *
+ * Below the header, the page shows a placeholder until every section and the first steps have
+ * answered, then all of it at once: each answer changes the shape of what follows it (a card
+ * becomes a line, a grid loses a column, first steps appear above), so showing them one by one
+ * moved the rest of the page several times on every load.
  */
 export function HomePage({ me }: { readonly me: Me }) {
   const { t, i18n } = useLingui()
@@ -118,6 +122,10 @@ export function HomePage({ me }: { readonly me: Me }) {
   const titleOf = useHitTitle()
   const space = useQuery(spaceTreeQuery)
   const projects = useQuery(projectsQuery)
+  const admin = isWorkspaceAdmin(me.role)
+  const members = useQuery({ ...membersQuery, enabled: admin })
+  // Any doc the person can see, in the workspace space or a project.
+  const anyDoc = useQuery({ ...searchResultsQuery({ types: "doc", limit: 1 }), enabled: admin })
 
   const partsOf = useNotificationParts()
   const typeLabel = useEntityTypeLabel()
@@ -368,14 +376,9 @@ export function HomePage({ me }: { readonly me: Me }) {
     now,
   )
 
-  // The shape of the last load, read once: placeholders take it while this load is pending.
-  const [remembered] = useState(readHomeLayout)
-  const settled = [...todaySections, ...laterSections].every((section) => !section.query.isPending)
-  useEffect(() => {
-    if (settled) saveHomeLayout([...todaySections, ...laterSections])
-    // Saved once per load, when every section has answered.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled])
+  const settled =
+    [...todaySections, ...laterSections].every((section) => !section.query.isPending) &&
+    (!admin || [projects, members, anyDoc].every((query) => !query.isPending))
 
   return (
     <PageBody>
@@ -384,22 +387,52 @@ export function HomePage({ me }: { readonly me: Me }) {
         description={`${longDate} · ${me.workspace.name}`}
         actions={<QuickActions projects={projects.data ?? []} />}
       />
-      <div className="space-y-8">
-        {isWorkspaceAdmin(me.role) && <FirstSteps me={me} />}
-        <SectionGroup
-          title={t`Today`}
-          sections={todaySections}
-          columns={3}
-          remembered={remembered}
-        />
-        <SectionGroup
-          title={t`Recent and coming up`}
-          sections={laterSections}
-          columns={2}
-          remembered={remembered}
-        />
-      </div>
+      {settled ? (
+        <div className="space-y-8">
+          {admin &&
+            projects.data !== undefined &&
+            members.data !== undefined &&
+            anyDoc.data !== undefined && (
+              <FirstSteps
+                me={me}
+                hasProject={projects.data.length > 0}
+                hasTeam={members.data.length > 1}
+                hasDoc={anyDoc.data.hits.length > 0}
+              />
+            )}
+          <SectionGroup title={t`Today`} sections={todaySections} columns={3} />
+          <SectionGroup title={t`Recent and coming up`} sections={laterSections} columns={2} />
+        </div>
+      ) : (
+        <HomeSkeleton />
+      )}
     </PageBody>
+  )
+}
+
+/** Home while its sections load: blocks only, no titles, so nothing in it reads as content. */
+function HomeSkeleton() {
+  return (
+    <div aria-busy="true" className="space-y-8">
+      {[3, 2].map((cards) => (
+        <div
+          key={cards}
+          className={`grid gap-4 ${cards === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}
+        >
+          {Array.from({ length: cards }, (_, card) => (
+            <div
+              key={card}
+              className="space-y-3 rounded-lg bg-surface p-4 shadow-xs ring-1 ring-line"
+            >
+              <Skeleton className="h-4 w-1/2" />
+              {Array.from({ length: 3 }, (_, row) => (
+                <Skeleton key={row} className="h-4" />
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -498,22 +531,18 @@ function QuickActions({
   )
 }
 
-/**
- * Cards for the sections that have rows, side by side, and one line each for those that do not.
- * While loading, each section takes the shape it had last time (`remembered`) with placeholders.
- */
+/** Cards for the sections that have rows (or an error), side by side; one line each for the rest. */
 function SectionGroup({
   title,
   sections,
   columns,
-  remembered,
 }: {
   readonly title: string
   readonly sections: ReadonlyArray<SectionSpec>
   readonly columns: 2 | 3
-  readonly remembered: HomeLayout
 }) {
-  const { cards: full, lines: empty } = splitSections(sections, remembered)
+  const full = sections.filter((section) => section.query.isError || section.rows.length > 0)
+  const empty = sections.filter((section) => !section.query.isError && section.rows.length === 0)
   const grid =
     columns === 3 && full.length >= 3 ? "lg:grid-cols-3" : full.length >= 2 ? "lg:grid-cols-2" : ""
   return (
@@ -565,28 +594,13 @@ function SectionHeader({ section }: { readonly section: SectionSpec }) {
 function SectionCard({ section }: { readonly section: SectionSpec }) {
   const { query } = section
   return (
-    <div
-      className="min-w-0 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-line"
-      aria-busy={query.isPending ? "true" : undefined}
-    >
+    <div className="min-w-0 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-line">
       <SectionHeader section={section} />
-      {query.isPending && (
-        <ul aria-hidden="true">
-          {Array.from({ length: 3 }, (_, index) => (
-            <li key={index} className="flex min-h-10 items-center gap-3 px-4 py-2">
-              <Skeleton className="size-4" />
-              <Skeleton className="h-4 flex-1" />
-              <Skeleton className="h-3 w-12" />
-            </li>
-          ))}
-        </ul>
-      )}
-      {query.isError && (
+      {query.isError ? (
         <div className="p-3">
           <ErrorMessage error={query.error} onRetry={() => void query.refetch()} />
         </div>
-      )}
-      {!query.isPending && !query.isError && (
+      ) : (
         <ul className="divide-y divide-hairline py-0.5">{section.rows}</ul>
       )}
     </div>
@@ -595,19 +609,11 @@ function SectionCard({ section }: { readonly section: SectionSpec }) {
 
 function EmptyLine({ section }: { readonly section: SectionSpec }) {
   const Icon = section.icon
-  const pending = section.query.isPending
   return (
-    <li
-      aria-busy={pending ? "true" : undefined}
-      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5"
-    >
+    <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5">
       <Icon aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
       <h3 className="text-base font-medium text-fg-strong">{section.title}</h3>
-      {pending ? (
-        <Skeleton className="h-4 min-w-0 max-w-64 flex-1" />
-      ) : (
-        <p className="min-w-0 flex-1 text-base text-fg-muted">{section.empty}</p>
-      )}
+      <p className="min-w-0 flex-1 text-base text-fg-muted">{section.empty}</p>
       <div className="flex items-center gap-1">
         {section.emptyAction !== undefined && (
           <Button variant="outline" size="sm" render={<Link {...linkTo(section.emptyAction.to)} />}>
@@ -673,21 +679,20 @@ function Row({
  * First steps for the owners and admins of a new workspace: each step links to where it is done
  * and ticks itself once it is. Hidden once every step is done, or when dismissed.
  */
-function FirstSteps({ me }: { readonly me: Me }) {
+function FirstSteps({
+  me,
+  hasProject,
+  hasTeam,
+  hasDoc,
+}: {
+  readonly me: Me
+  readonly hasProject: boolean
+  readonly hasTeam: boolean
+  readonly hasDoc: boolean
+}) {
   const { t } = useLingui()
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(SETUP_KEY) === "dismissed")
-  const projects = useQuery(projectsQuery)
-  const members = useQuery(membersQuery)
-  // Any doc the person can see, in the workspace space or a project.
-  const docs = useQuery(searchResultsQuery({ types: "doc", limit: 1 }))
-  if (
-    dismissed ||
-    projects.data === undefined ||
-    members.data === undefined ||
-    docs.data === undefined
-  ) {
-    return null
-  }
+  if (dismissed) return null
   const steps: ReadonlyArray<{
     readonly id: string
     readonly icon: LucideIcon
@@ -704,7 +709,7 @@ function FirstSteps({ me }: { readonly me: Me }) {
       description: t`Projects hold a board, a list, docs and a calendar for one piece of work.`,
       to: "/projects?new=1",
       action: t`New project`,
-      done: projects.data.length > 0,
+      done: hasProject,
     },
     {
       id: "invite",
@@ -713,7 +718,7 @@ function FirstSteps({ me }: { readonly me: Me }) {
       description: t`Send invite links so people can join ${me.workspace.name}.`,
       to: "/admin/invites",
       action: t`Invite people`,
-      done: members.data.length > 1,
+      done: hasTeam,
     },
     {
       id: "doc",
@@ -722,7 +727,7 @@ function FirstSteps({ me }: { readonly me: Me }) {
       description: t`Notes, specs and handbooks live in docs, linked to tasks and chats.`,
       to: "/docs?new=1",
       action: t`New doc`,
-      done: docs.data.hits.length > 0,
+      done: hasDoc,
     },
     {
       id: "brand",
