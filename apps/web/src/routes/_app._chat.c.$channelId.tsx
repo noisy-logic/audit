@@ -2,13 +2,9 @@ import { useEffect } from "react"
 import { createFileRoute, Outlet, useMatchRoute } from "@tanstack/react-router"
 import type { ChannelId } from "@audit/domain/ids"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@audit/ui/resizable.tsx"
-import {
-  ChannelDetails,
-  DETAILS_TABS,
-  type DetailsTab,
-} from "../components/chat/channel-details.tsx"
+import { ChannelDetails } from "../components/chat/channel-details.tsx"
 import { ChannelView } from "../components/chat/channel-view.tsx"
-import { writeLastChannel } from "../components/chat/chat-model.ts"
+import { DETAILS_TABS, writeLastChannel, type DetailsTab } from "../components/chat/chat-model.ts"
 import { readPanelLayout, writePanelLayout } from "../components/chat/panel-layout.ts"
 import { useWideScreen } from "../components/chat/use-wide-screen.ts"
 

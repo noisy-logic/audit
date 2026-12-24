@@ -62,3 +62,10 @@ export const writeLastChannel = (channelId: string): void => {
     // Storage can be unavailable (private mode); the landing then falls back to the first channel.
   }
 }
+
+/**
+ * Tabs of a conversation's details pane, also its `?pane=` values. Kept here, not with the pane:
+ * the route reads them to validate the URL, and route options load with the app shell.
+ */
+export const DETAILS_TABS = ["about", "members", "pins"] as const
+export type DetailsTab = (typeof DETAILS_TABS)[number]

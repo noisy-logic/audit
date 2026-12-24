@@ -21,8 +21,7 @@ import { ChannelSettingsDialog } from "./dialogs.tsx"
 import { formatMessageTime } from "./format-time.ts"
 import { useWideScreen } from "./use-wide-screen.ts"
 
-export const DETAILS_TABS = ["about", "members", "pins"] as const
-export type DetailsTab = (typeof DETAILS_TABS)[number]
+import { DETAILS_TABS, type DetailsTab } from "./chat-model.ts"
 
 /** The header of a side pane: Back on phones, Close beside the conversation. */
 export function SidePaneHeader({
