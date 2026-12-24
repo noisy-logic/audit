@@ -80,6 +80,11 @@ export interface ComponentLimits {
   readonly searchMs: number
   /** One `host.db` statement, and a transaction left idle. */
   readonly statementMs: number
+  /**
+   * How long a job run that passed its limit keeps its component's job slot while it winds down.
+   * With `jobMaxMs` it stays under pg-boss's 15-minute expiry.
+   */
+  readonly jobOverrunMs: number
 }
 
 export const defaultComponentLimits: ComponentLimits = {
@@ -91,6 +96,7 @@ export const defaultComponentLimits: ComponentLimits = {
   jobMaxMs: 10 * 60_000,
   searchMs: 2_000,
   statementMs: 30_000,
+  jobOverrunMs: 4 * 60_000,
 }
 
 /** Request bodies a route takes unless it sets its own limit; hooks take far less. */
@@ -221,6 +227,12 @@ const match = (routes: ReadonlyArray<Route>, method: string, path: string) => {
   return undefined
 }
 
+interface JobHandler {
+  readonly run: (data: unknown, context: { readonly signal: AbortSignal }) => Promise<void>
+  /** Its time limit. */
+  readonly ms: number
+}
+
 interface Running {
   readonly id: ComponentId
   readonly version: string
@@ -228,10 +240,9 @@ interface Running {
   readonly dir: string
   readonly routes: Array<Route>
   readonly hooks: Array<Route>
-  readonly jobs: Map<
-    string,
-    { readonly run: (data: unknown) => Promise<void>; readonly ms: number }
-  >
+  readonly jobs: Map<string, JobHandler>
+  /** The signals of its runs in progress, aborted when it stops. */
+  readonly runs: Set<AbortController>
   readonly events: Map<string, Array<(event: ComponentEvent) => Promise<void>>>
   search:
     | ((input: {
@@ -568,6 +579,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         headers = headersOf(running.values())
         const stop = entry.stop
         entry.closed = true
+        for (const controller of entry.runs) controller.abort(new Error(`${id} stopped`))
         entry.routes.length = 0
         entry.hooks.length = 0
         entry.jobs.clear()
@@ -633,6 +645,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           search: undefined,
           stop: undefined,
           closed: false,
+          runs: new Set(),
         }
         if (component.manifest.server !== undefined) {
           entry.stop = await startServer(entry, join(dir, component.manifest.server))
@@ -659,6 +672,38 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         }
         running.set(component.id, entry)
         headers = headersOf(running.values())
+      }
+
+      /**
+       * Runs one job. At its time limit, or when the component stops, its signal is aborted; the
+       * run still holds the component's job slot (the worker waits for it) until it settles, so a
+       * retry cannot run beside it. One that has not settled `jobOverrunMs` later is left behind:
+       * logged, and noted on the component for the owner.
+       */
+      const runJob = async (entry: Running, name: string, handler: JobHandler, data: unknown) => {
+        const controller = new AbortController()
+        entry.runs.add(controller)
+        const pending = Promise.resolve().then(() =>
+          handler.run(data, { signal: controller.signal }),
+        )
+        try {
+          return await withTimeout(() => pending, handler.ms, `job ${name}`)
+        } catch (error) {
+          if (!(error instanceof TimedOut)) throw error
+          controller.abort(error)
+          const settled = await withTimeout(() => pending, limits.jobOverrunMs, "").then(
+            () => true,
+            (late: unknown) => !(late instanceof TimedOut),
+          )
+          if (!settled) {
+            const message = `Job ${name} kept running ${limits.jobOverrunMs} ms past its ${handler.ms} ms limit after it was told to stop`
+            log(entry.id, "error", message)
+            await runEffect(store.setStatus(entry.id, "enabled", message)).catch(() => undefined)
+          }
+          throw error
+        } finally {
+          entry.runs.delete(controller)
+        }
       }
 
       const dispatch = async (
@@ -791,8 +836,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               )
             }
             yield* Effect.tryPromise({
-              try: () =>
-                withTimeout(() => handler.run(payload.data), handler.ms, `job ${payload.job}`),
+              try: () => runJob(entry, payload.job, handler, payload.data),
               catch: (error) => {
                 log(entry.id, "error", `Component job ${payload.job} failed`, messageOf(error))
                 return error
