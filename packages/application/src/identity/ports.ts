@@ -53,6 +53,8 @@ export type ReauthOutcome = "ok" | "wrong" | "unavailable"
 export interface ReauthenticationShape {
   /** Checks a password against the account's own credential. */
   readonly password: (userId: UserId, password: string) => Effect.Effect<ReauthOutcome>
+  /** Whether the account has a password at all. */
+  readonly hasPassword: (userId: UserId) => Effect.Effect<boolean>
   /** Checks a current code from the account's enrolled authenticator app. */
   readonly totp: (userId: UserId, code: string) => Effect.Effect<ReauthOutcome>
 }
