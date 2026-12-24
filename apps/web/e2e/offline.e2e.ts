@@ -26,7 +26,7 @@ test("an app route opens offline from the service worker's shell, a server path 
   }
 })
 
-test("a doc offline says its edits stay on this device, and saved again once back", async ({
+test("a doc offline says its edits stay in this tab, and saved again once back", async ({
   page,
   context,
 }) => {
