@@ -122,7 +122,7 @@ function NoteBlock({ source, editable, onChange }: ComponentDocBlockProps) {
     >
       <span>Probe block: {source.trim()}</span>
       {editable && (
-        <Button size="sm" variant="outline" onClick={() => onChange(`${source.trim()}!\n`)}>
+        <Button size="sm" variant="outline" onClick={() => onChange(`${source.trim()}!`)}>
           Shout
         </Button>
       )}

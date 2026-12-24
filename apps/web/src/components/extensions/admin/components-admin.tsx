@@ -502,9 +502,10 @@ function ManageComponents({ data }: { readonly data: ComponentAdminList }) {
           )
       }
     },
+    // A package that installed but did not start is in the list as failed: show it either way.
+    onSettled: () => refresh(),
     onSuccess: (component) => {
       setPending(null)
-      refresh()
       if (component.status === "enabled") toast.success(t`${component.name} is running`)
       else toast.error(t`${component.name} did not start: ${component.lastError ?? ""}`)
     },

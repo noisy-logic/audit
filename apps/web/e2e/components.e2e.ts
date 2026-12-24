@@ -75,6 +75,9 @@ test("the owner installs components through the admin page, after a plain warnin
   const second = page.getByRole("dialog", { name: "Install Broken 1.0.0" })
   await second.getByLabel("Your password").fill(OWNER.password)
   await second.getByRole("button", { name: "Install" }).click()
+  // It installed but did not start: the dialog says why, the list shows it failed.
+  await expect(second.getByText(/broken on purpose/)).toBeVisible()
+  await second.getByRole("button", { name: "Cancel" }).click()
   const broken = page.locator('tr[data-component="broken"]')
   await expect(broken.getByText("Failed")).toBeVisible()
   await expect(broken.getByText(/Last error: .*broken on purpose/)).toBeVisible()
@@ -127,7 +130,8 @@ test("the probe's page, note page, badge, settings, palette and search results w
   await page.keyboard.press("Control+k")
   const palette = page.getByRole("dialog", { name: "Command palette" })
   await palette.getByRole("combobox").fill(text)
-  await palette.getByRole("option", { name: text }).click()
+  await expect(palette.getByRole("option", { name: text })).toHaveAttribute("aria-selected", "true")
+  await palette.getByRole("combobox").press("Enter")
   await expect(page).toHaveURL(/\/x\/probe\/notes\/\d+$/)
 })
 
@@ -135,7 +139,7 @@ test("its notification opens its page", async ({ page }) => {
   await page.goto("/x/probe")
   await page.getByRole("button", { name: "Notify me" }).click()
   await page.goto("/inbox")
-  await page.getByText("Probe says hello").first().click()
+  await page.getByRole("button", { name: "Open Probe says hello" }).first().click()
   await expect(page).toHaveURL(/\/x\/probe\/notes\/1$/)
 })
 
@@ -165,10 +169,11 @@ test("its slash command inserts its block; turned off, everything is gone and th
   await expect(editor).toHaveAttribute("contenteditable", "true")
   await editor.click()
   await page.keyboard.type("/probe", { delay: 20 })
-  await page.getByRole("option", { name: "Probe note" }).click()
+  await page.getByRole("button", { name: "Probe note", exact: true }).click()
   const block = page.getByTestId("probe-block")
   await expect(block).toContainText("Probe block: hello from the probe")
   await block.getByRole("button", { name: "Shout" }).click()
+  await expect(editor.locator("pre").first()).toContainText("hello from the probe!")
   await expect(block).toContainText("hello from the probe!")
   await expect
     .poll(async () => (await page.request.get(`/api/docs/${doc.id}/export/md`)).text(), {

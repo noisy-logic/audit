@@ -62,7 +62,7 @@ export function ConfirmOwnerDialog({
       }}
     >
       <DialogContent size="md">
-        <form onSubmit={submit} className="grid gap-4">
+        <form onSubmit={submit} className="grid min-w-0 gap-4">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
@@ -100,7 +100,7 @@ export function ConfirmOwnerDialog({
           <Button
             type="button"
             variant="link"
-            className="justify-self-start px-0"
+            className="h-auto justify-self-start px-0 text-start whitespace-normal"
             onClick={() => {
               setWithCode(!withCode)
               setSecret("")

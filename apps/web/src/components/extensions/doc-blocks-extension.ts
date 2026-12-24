@@ -1,7 +1,8 @@
 /**
  * Component blocks in the doc editor: a code block whose language is `<component id>.<type>` of an
- * enabled component shows that component's block after it, and hides its source until the caret
- * enters it (as Mermaid diagrams do). Only decorations: the document, so the stored Markdown, is
+ * enabled component shows that component's block after it, and hides its source while the caret is
+ * outside it. Unlike Mermaid diagrams, focus does not matter: a click into the block (a button, a
+ * field) must not move the layout under the pointer. Only decorations: the document, so the stored Markdown, is
  * the fence whatever happens. While the component is missing, turned off, loading or failed, the
  * source shows. A block's `onChange` replaces the fence's text in one transaction.
  */
@@ -15,8 +16,7 @@ import { blockComponent } from "./doc-block.tsx"
 import { mountDocBlock, unmountDocBlock } from "./doc-block-portals.tsx"
 import { knownWebState, loadComponentWeb, onWebStateChange } from "./loader.ts"
 
-/** Plugin state: whether the editor has focus. */
-const key = new PluginKey<boolean>("componentBlocks")
+const key = new PluginKey("componentBlocks")
 const REDRAW = "componentBlocksRedraw"
 
 let nextPortal = 0
@@ -71,7 +71,7 @@ const blockWidget = (
     },
   )
 
-const decorate = (state: EditorState, focused: boolean, editable: boolean): DecorationSet => {
+const decorate = (state: EditorState, editable: boolean): DecorationSet => {
   const components = knownComponents()
   if (components.length === 0) return DecorationSet.empty
   const decorations: Decoration[] = []
@@ -88,7 +88,7 @@ const decorate = (state: EditorState, focused: boolean, editable: boolean): Deco
     }
     if (loaded.status === "failed") return false
     const end = pos + node.nodeSize
-    if (!(focused && editable && holdsSelection(state, pos, node))) {
+    if (!(editable && holdsSelection(state, pos, node))) {
       decorations.push(Decoration.node(pos, end, { class: "hidden" }))
     }
     decorations.push(blockWidget(end, component, language, node.textContent, editable))
@@ -101,17 +101,9 @@ export const ComponentBlocks = Extension.create({
   name: "componentBlocks",
   addProseMirrorPlugins() {
     const { editor } = this
-    const focusChanged = (view: EditorView, focused: boolean) => {
-      if (key.getState(view.state) !== focused) view.dispatch(view.state.tr.setMeta(key, focused))
-      return false
-    }
     return [
-      new Plugin<boolean>({
+      new Plugin({
         key,
-        state: {
-          init: () => false,
-          apply: (tr, focused) => (tr.getMeta(key) as boolean | undefined) ?? focused,
-        },
         // Redraw when a component is turned on or off, or its module loads or fails.
         view: (view) => {
           const redraw = () => {
@@ -128,11 +120,7 @@ export const ComponentBlocks = Extension.create({
         },
         props: {
           decorations(state) {
-            return decorate(state, key.getState(state) === true, editor.isEditable)
-          },
-          handleDOMEvents: {
-            focus: (view) => focusChanged(view, true),
-            blur: (view) => focusChanged(view, false),
+            return decorate(state, editor.isEditable)
           },
         },
       }),
