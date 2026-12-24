@@ -14,6 +14,9 @@ const SINGLE_KEYS = [
   "audit.sidebar.pins",
 ] as const
 
+/** The last signed-in person, kept so an offline reload still opens the app (`sessionQuery`). */
+export const LAST_PERSON_KEY = "audit.me"
+
 /** Prefix of the chat drafts; each draft has its own key after it. */
 const DRAFT_BASE = "audit.chatDraft"
 
@@ -118,4 +121,6 @@ export const forgetPersonContent = (id: string): void => {
   if (store === undefined) return
   for (const key of draftKeysOf(store, id)) store.removeItem(key)
   store.removeItem(`audit.unsavedSource.${id}`)
+  // Without this, going offline right after signing out would open the app as them.
+  store.removeItem(LAST_PERSON_KEY)
 }

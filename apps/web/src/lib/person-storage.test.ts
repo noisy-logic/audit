@@ -77,6 +77,12 @@ describe("two people on one browser", () => {
     expect(everything()).not.toContain("Ana's edit")
   })
 
+  test("after sign-out the browser no longer opens the app offline as that person", () => {
+    localStorage.setItem("audit.me", JSON.stringify({ displayName: "Ana's name" }))
+    forgetPersonContent(ANA)
+    expect(everything()).not.toContain("Ana's")
+  })
+
   test("tabs, pins, the last channel and Back stay with their owner across sign-out", () => {
     setStoragePerson(ANA)
     openTab({ id: DOC, projectKey: null })

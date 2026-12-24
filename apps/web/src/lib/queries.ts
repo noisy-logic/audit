@@ -9,6 +9,7 @@ import type {
   TaskFilter,
 } from "@audit/domain/tasks/schema"
 import { callApi } from "./api.ts"
+import { LAST_PERSON_KEY } from "./person-storage.ts"
 import { appendColumnPage } from "./board-view.ts"
 import { errorKind } from "./errors.ts"
 
@@ -55,11 +56,9 @@ export const keys = {
 }
 
 /** The last signed-in person seen in this browser, so a reload while offline keeps the shell. */
-const LAST_ME_KEY = "audit.me"
-
 const lastMe = (): Me | undefined => {
   try {
-    const raw = localStorage.getItem(LAST_ME_KEY)
+    const raw = localStorage.getItem(LAST_PERSON_KEY)
     return raw === null ? undefined : Option.getOrUndefined(decodeMe(JSON.parse(raw)))
   } catch {
     return undefined
@@ -68,8 +67,8 @@ const lastMe = (): Me | undefined => {
 
 const rememberMe = (me: Me | null): void => {
   try {
-    if (me === null) localStorage.removeItem(LAST_ME_KEY)
-    else localStorage.setItem(LAST_ME_KEY, JSON.stringify(me))
+    if (me === null) localStorage.removeItem(LAST_PERSON_KEY)
+    else localStorage.setItem(LAST_PERSON_KEY, JSON.stringify(me))
   } catch {
     // Without storage an offline reload goes to the sign-in page, as before.
   }
