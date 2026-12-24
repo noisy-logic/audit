@@ -48,9 +48,13 @@ yet. So:
   when the provider does not. A temporary failure is retried for a while; then the message is
   marked failed and you are told. When the connection drops after the server had the whole
   message, it is marked "may not have been sent" and not sent again unless you send it yourself.
-  Recipients the server refused are listed on the message.
+  The same happens when the app stops in the middle of a send and Mail cannot tell from your Sent
+  folder whether the message left (always so when Mail itself files Sent copies). A send that
+  takes longer than 90 seconds is ended. Recipients the server refused are listed on the message.
 - Marks messages read or unread, starred, archived, moved, deleted or as spam, at once on the page
-  and then on the server. When the server disagrees, the server wins.
+  and then on the server. When the server disagrees, the server wins. Some servers (those without
+  UIDPLUS) can only mark a message deleted: it stays on the server, marked, until another mail app
+  removes it. The account says so, and so does the answer to the deletion.
 - Searches stored mail, also from the app's search.
 - Notifies about new inbox mail, folded per account.
 
