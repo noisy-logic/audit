@@ -20,6 +20,7 @@ import {
 } from "@audit/component-sdk/rules"
 import type {
   ComponentEvent,
+  ComponentJobContext,
   ComponentJobOptions,
   ComponentMethod,
   ComponentNotification,
@@ -211,7 +212,10 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
   const trailEntries: Array<{ action: string; userId: string | null; details: unknown }> = []
   const routes: Array<Route<ComponentUserRequest>> = []
   const hooks: Array<Route<ComponentRequest>> = []
-  const handlers = new Map<string, { run: (data: unknown) => Promise<void>; limitMs: number }>()
+  const handlers = new Map<
+    string,
+    { run: (data: unknown, context: ComponentJobContext) => Promise<void>; limitMs: number }
+  >()
   const eventHandlers = new Map<string, Array<(event: ComponentEvent) => Promise<void>>>()
   const jobQueue: Array<Job> = []
   const scheduled: Array<{ name: string; cron: string }> = []
@@ -420,7 +424,10 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
         const handler = handlers.get(job.name)
         try {
           if (handler === undefined) throw new Error(`No handler for job ${job.name}`)
-          await withTimeout(() => handler.run(job.data), handler.limitMs)
+          await withTimeout(
+            () => handler.run(job.data, { signal: new AbortController().signal }),
+            handler.limitMs,
+          )
         } catch (error) {
           errors.push(error)
           job.attempts++

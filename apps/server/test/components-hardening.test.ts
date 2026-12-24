@@ -27,7 +27,13 @@ let cookie: string
 let email: string
 let bundled: string
 
-const LIMITS = { activateMs: 1_500, routeMs: 5_000, statementMs: 1_000 } as const
+const LIMITS = {
+  activateMs: 1_500,
+  routeMs: 5_000,
+  statementMs: 1_000,
+  jobOverrunMs: 5_000,
+  stopMs: 500,
+} as const
 
 /** What components in this file report back: they run in this process. */
 const probe = globalThis as unknown as Record<string, unknown>
@@ -274,6 +280,55 @@ describe("jobs", () => {
     })
     expect(states.filter((row) => row.n === "1" && row.state !== "completed")).toEqual([])
   })
+
+  const overrun = () =>
+    buildCustom(
+      bundled,
+      "overrun",
+      `export default { activate: async (host) => {
+        const log = (globalThis.overrunLog ??= [])
+        host.jobs.handle("stubborn", async (_data, { signal }) => {
+          log.push(["stubborn-start", Date.now()])
+          await new Promise((resolve) => setTimeout(resolve, 3000))
+          log.push(["stubborn-end", Date.now(), signal.aborted])
+        }, { timeLimitMs: 300 })
+        host.jobs.handle("endless", async () => {
+          log.push(["endless-start", Date.now()])
+          await new Promise(() => {})
+        }, { timeLimitMs: 300 })
+        host.jobs.handle("next", async (data) => { log.push(["next-" + data.n, Date.now()]) })
+        host.http.route("POST", "/run/:job", async ({ params, request }) => {
+          await host.jobs.enqueue(params.job, await request.json())
+          return new Response(null, { status: 202 })
+        })
+      } }`,
+    )
+
+  const logged = (name: string) =>
+    eventually(async () =>
+      ((probe.overrunLog ?? []) as Array<[string, number, boolean?]>).find(([event]) => event === name),
+    )
+
+  test("a job past its limit is told to stop, and keeps its slot until it does", async () => {
+    expect((await install(await overrun())).status).toBe(200)
+    await api.post("/api/components/overrun/run/stubborn", cookie, {})
+    await logged("stubborn-start")
+    await api.post("/api/components/overrun/run/next", cookie, { n: 1 })
+    const [, ended, aborted] = (await logged("stubborn-end"))!
+    const [, nextStarted] = (await logged("next-1"))!
+    expect(aborted).toBe(true)
+    expect(nextStarted).toBeGreaterThanOrEqual(ended)
+  }, 20_000)
+
+  test("one that never stops gives the slot back after the cap, and the owner is told", async () => {
+    await api.post("/api/components/overrun/run/endless", cookie, {})
+    const [, started] = (await logged("endless-start"))!
+    await api.post("/api/components/overrun/run/next", cookie, { n: 2 })
+    const [, nextStarted] = (await logged("next-2"))!
+    // Its 300 ms limit, then the 5 s cap, before the slot is given back.
+    expect(nextStarted - started).toBeGreaterThanOrEqual(5_000)
+    expect((await statusOf("overrun"))?.lastError).toContain("Job endless kept running")
+  }, 20_000)
 
   test("the queue retries with backoff", async () => {
     const [queue] = await sql<{ retry_limit: number; retry_backoff: boolean }>(

@@ -93,6 +93,16 @@ export interface ComponentHttp {
   ) => void
 }
 
+/** What a job run gets besides its data. */
+export interface ComponentJobContext {
+  /**
+   * Aborted when the run passes its time limit or the component stops. Stop the work then: until
+   * the handler settles the component's job slot stays taken (up to 4 minutes past the limit),
+   * so no other job of the component, nor a retry of this one, runs beside it.
+   */
+  readonly signal: AbortSignal
+}
+
 export interface ComponentJobHandlerOptions {
   /**
    * How long one run may take before it fails and is retried, in milliseconds: 2 minutes by
@@ -119,7 +129,7 @@ export interface ComponentJobs {
   /** Runs jobs called `name`. A rejection marks the job failed and it is retried. */
   readonly handle: (
     name: string,
-    handler: (data: unknown) => Promise<void>,
+    handler: (data: unknown, context: ComponentJobContext) => Promise<void>,
     options?: ComponentJobHandlerOptions,
   ) => void
   /** `data` must be JSON. */
