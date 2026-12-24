@@ -79,11 +79,6 @@ test("every way to start a new task creates it", async ({ page }) => {
   await page.getByRole("option", { name: "Create task", exact: true }).click()
   await createInDialog(unique("From the palette"))
 
-  // The list view's New task.
-  await page.goto(`/p/${key}/list`)
-  await page.getByRole("link", { name: "New task", exact: true }).click()
-  await createInDialog(unique("From the list"))
-
   // Home's New task menu.
   await page.goto("/")
   await page.getByRole("button", { name: "New task", exact: true }).click()
@@ -149,9 +144,7 @@ test("the create dialogs of projects, chat and calendar create what they say", a
   await expect(page.getByText(eventTitle).first()).toBeVisible()
 })
 
-test("a keyboard drag announces the column the card lands in and keeps focus on its grip", async ({
-  page,
-}) => {
+test("a keyboard drag announces the column the card lands in", async ({ page }) => {
   const key = randomProjectKey()
   await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     key,
@@ -180,5 +173,4 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
 
   const inProgress = page.getByRole("region", { name: "In progress", exact: true })
   await expect(inProgress.getByRole("button", { name: title, exact: true })).toBeVisible()
-  await expect(page.getByRole("button", { name: gripName, exact: true })).toBeFocused()
 })

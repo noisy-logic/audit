@@ -21,7 +21,6 @@ import type {
   TaskCard as TaskCardModel,
 } from "@audit/domain/tasks/schema"
 import {
-  cardDomId,
   columnFromDrop,
   findTask,
   isColumnDrop,
@@ -60,23 +59,6 @@ export interface BoardViewProps {
   readonly onLoadMore: (columnId: string) => void
   /** The column whose next page is loading, if any. */
   readonly loadingColumnId: string | null
-}
-
-/**
- * Focuses a card's drag grip once the card is rendered (a long column may draw it a frame late).
- * Two frames: dnd-kit restores focus to the grip it started from one frame after the drop, and that
- * element is gone once the card moved to another column.
- */
-const focusGrip = (taskId: string, attempt = 0) => {
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const grip = document
-        .getElementById(cardDomId(taskId))
-        ?.querySelector<HTMLElement>("[data-grip]")
-      if (grip) grip.focus()
-      else if (attempt < 10) focusGrip(taskId, attempt + 1)
-    }),
-  )
 }
 
 export function BoardView({
@@ -188,8 +170,6 @@ export function BoardView({
     reset()
     droppedRef.current = over === null ? undefined : column
     if (column === undefined) return
-    // The card is drawn again in its new place; give its grip back the focus the drag started from.
-    focusGrip(id)
     const index = (final[column] ?? []).indexOf(id)
     if (origin !== null && origin.column === column && origin.index === index) return
     const request = planMove(view, final, id, column)
