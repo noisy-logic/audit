@@ -120,6 +120,24 @@ describe("WikilinkChip", () => {
     expect(await within(document.body).findByText("Ship the beta in May")).toBeTruthy()
   })
 
+  test("right-click offers Copy link, which copies the link to the heading", async () => {
+    const copied: Array<string> = []
+    const spy = spyOn(navigator.clipboard, "writeText").mockImplementation(async (text) => {
+      copied.push(text)
+    })
+    const view = await renderWithProviders(
+      <WikilinkChip attrs={link({ targetId: roadmap, title: "Roadmap", anchor: "goals1" })} />,
+    )
+    const chip = await view.findByRole("link", { name: "Roadmap 2027 › Goals, revised" })
+    fireEvent.contextMenu(chip)
+    const menu = await within(document.body).findByRole("menu")
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Copy link" }))
+    await waitFor(() =>
+      expect(copied).toEqual([new URL(`/docs/${roadmap}?anchor=goals1`, location.origin).href]),
+    )
+    spy.mockRestore()
+  })
+
   test("an alias replaces the title", async () => {
     const view = await renderWithProviders(
       <WikilinkChip attrs={link({ targetId: roadmap, title: "Roadmap", alias: "the plan" })} />,

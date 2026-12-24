@@ -1,5 +1,5 @@
 import "../../../test/dom.ts"
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
 import { Editor } from "@tiptap/core"
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -251,6 +251,28 @@ describe("tags pane", () => {
     )
     expect(view.getByRole("link", { name: "Ship it" }).getAttribute("href")).toBe("/p/ENG/t/7")
     expect(view.getByText("ENG-7")).toBeTruthy()
+
+    // Right-click on a tag row and on a result gives Copy link.
+    const copied: string[] = []
+    const clipboard = spyOn(navigator.clipboard, "writeText").mockImplementation(async (text) => {
+      copied.push(text)
+    })
+    const copyLinkOf = async (element: HTMLElement) => {
+      fireEvent.contextMenu(element)
+      const menus = await within(document.body).findAllByRole("menu")
+      fireEvent.click(
+        within(menus.at(-1) as HTMLElement).getByRole("menuitem", { name: "Copy link" }),
+      )
+    }
+    await copyLinkOf(sub)
+    await copyLinkOf(view.getByRole("link", { name: "Ship it" }))
+    await waitFor(() =>
+      expect(copied).toEqual([
+        new URL("/tags?tag=area%2Fsub", location.origin).href,
+        new URL("/p/ENG/t/7", location.origin).href,
+      ]),
+    )
+    clipboard.mockRestore()
   })
 
   test("a viewer with no visible tagged items sees an empty state", async () => {

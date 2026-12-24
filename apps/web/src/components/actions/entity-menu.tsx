@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from "react"
+import { useState, type MouseEvent, type ReactElement, type ReactNode } from "react"
 import { MoreHorizontal } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
 import { Button } from "@audit/ui/button.tsx"
@@ -129,26 +129,50 @@ const ConfirmHost = ({ pending, onClose }: ConfirmHostProps) => {
   )
 }
 
-export interface EntityContextMenuProps {
-  readonly target: EntityTarget
+export type EntityContextMenuProps = {
   /** The element that opens the menu; it receives the trigger's props. */
   readonly children: ReactElement
-}
+} & (
+  | { readonly target: EntityTarget; readonly targetAt?: undefined }
+  | {
+      readonly target?: undefined
+      /**
+       * One trigger over many items drawn without elements of their own (the graph canvas): the
+       * item the menu opens for, picked from the opening event; `null` (nothing there) opens none.
+       */
+      readonly targetAt: (event: MouseEvent<HTMLElement>) => EntityTarget | null
+    }
+)
 
 /**
  * Right-click (or long-press) menu for an entity. The only place that intercepts `contextmenu`;
  * the browser's native menu stays everywhere else. Keyboard users have `EntityActionsButton`.
  */
-export const EntityContextMenu = ({ target, children }: EntityContextMenuProps) => {
+export const EntityContextMenu = ({ target, targetAt, children }: EntityContextMenuProps) => {
   const [open, setOpen] = useState(false)
-  const groups = useEntityActions(target, open)
+  const [picked, setPicked] = useState<EntityTarget | null>(null)
+  const groups = useEntityActions(targetAt === undefined ? target : picked, open)
   const confirm = useConfirmRequest()
-  if (groups.length === 0) return <>{children}</>
+  // A picking trigger stays mounted whatever it last picked, so its element is never replaced.
+  if (targetAt === undefined && groups.length === 0) return <>{children}</>
   const request: Request = (action) => confirm.request(action, runAction)
   return (
     <>
       <ContextMenu onOpenChange={setOpen}>
-        <ContextMenuTrigger render={children} />
+        <ContextMenuTrigger
+          render={children}
+          {...(targetAt === undefined
+            ? {}
+            : {
+                onContextMenu: (
+                  event: MouseEvent<HTMLElement> & { readonly preventBaseUIHandler: () => void },
+                ) => {
+                  const next = targetAt(event)
+                  if (next === null) event.preventBaseUIHandler()
+                  else setPicked(next)
+                },
+              })}
+        />
         <ContextMenuContent>{menuItems(groups, request)}</ContextMenuContent>
       </ContextMenu>
       <ConfirmHost pending={confirm.pending} onClose={() => confirm.setPending(null)} />

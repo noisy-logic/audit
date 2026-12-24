@@ -22,6 +22,7 @@ import { docAnchorHref, entityHref } from "../../lib/entity-links.ts"
 import { anchorBlockId, scrollToAnchor } from "../docs/anchor-scroll.ts"
 import { anchorsQuery, entityRefQuery } from "../docs/queries.ts"
 import { ICON_BY_TYPE } from "./entity-chip.tsx"
+import { EntityContextMenu } from "../actions/entity-menu.tsx"
 
 // Loaded on first hover: the preview renders rich text, whose renderer shows this chip.
 const LinkPreview = lazy(() =>
@@ -198,16 +199,25 @@ function ResolvedChip({
       {content}
     </a>
   )
-  if (!isDoc) return link
+  // Right-click gives Open and Copy link (of the heading or block, for an anchor), in reading view
+  // and in the editor alike; the editor's own menu stays out.
   return (
-    <PreviewCard>
-      <PreviewCardTrigger render={link} />
-      <PreviewCardContent className="w-80 text-sm">
-        <Suspense fallback={null}>
-          <LinkPreview docId={targetId as DocId} anchor={attrs.anchor} />
-        </Suspense>
-      </PreviewCardContent>
-    </PreviewCard>
+    <EntityContextMenu target={{ kind: "entity", ref: live, linkHref: href }}>
+      <span className="inline-flex max-w-full" onContextMenu={(event) => event.stopPropagation()}>
+        {isDoc ? (
+          <PreviewCard>
+            <PreviewCardTrigger render={link} />
+            <PreviewCardContent className="w-80 text-sm">
+              <Suspense fallback={null}>
+                <LinkPreview docId={targetId as DocId} anchor={attrs.anchor} />
+              </Suspense>
+            </PreviewCardContent>
+          </PreviewCard>
+        ) : (
+          link
+        )}
+      </span>
+    </EntityContextMenu>
   )
 }
 

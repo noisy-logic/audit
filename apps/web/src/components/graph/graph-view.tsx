@@ -8,18 +8,10 @@ import { useRouter } from "@tanstack/react-router"
 import { lazy, Suspense } from "react"
 import type { Graph, GraphNode, GraphNodeType } from "@audit/domain/graph/schema"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
-import { entityHref } from "../../lib/entity-links.ts"
+import { nodeHref } from "./node-target.ts"
 import { NODE_COLORS } from "./node-colors.ts"
 
 const GraphCanvas = lazy(() => import("./graph-canvas.tsx"))
-
-/** Where a node opens, or `undefined` when it has no page. */
-export const nodeHref = (node: GraphNode): string | undefined =>
-  node.type === "tag"
-    ? `/tags?tag=${encodeURIComponent(node.title)}`
-    : node.ref === undefined
-      ? undefined
-      : entityHref(node.ref)
 
 export interface GraphViewProps {
   readonly data: Graph

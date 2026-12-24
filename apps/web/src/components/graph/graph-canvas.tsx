@@ -8,7 +8,16 @@
  */
 import { useLingui } from "@lingui/react/macro"
 import Graph from "graphology"
-import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import type { Attributes } from "graphology-types"
 import { DEFAULT_STYLES, Sigma } from "sigma"
 import type { Graph as GraphData, GraphNode, GraphNodeType } from "@audit/domain/graph/schema"
@@ -23,6 +32,9 @@ import {
   seedPositions,
 } from "./layout-protocol.ts"
 import { NODE_COLORS } from "./node-colors.ts"
+import { nodeMenuTarget } from "./node-target.ts"
+import { EntityContextMenu } from "../actions/entity-menu.tsx"
+import type { EntityTarget } from "../actions/types.ts"
 
 export interface GraphCanvasProps {
   readonly data: GraphData
@@ -63,6 +75,16 @@ const LABEL = { light: "#18181b", dark: "#f4f4f5" }
 /** Nodes the no-WebGL list shows. */
 const FALLBACK_ROWS = 500
 
+/** A row with its node's menu (Open, Copy link), or the bare row for a node without a page. */
+const NodeMenu = ({
+  target,
+  children,
+}: {
+  readonly target: EntityTarget | null
+  readonly children: ReactElement
+}) =>
+  target === null ? children : <EntityContextMenu target={target}>{children}</EntityContextMenu>
+
 export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvasProps) {
   const { t } = useLingui()
   const dark = useTheme().resolvedTheme === "dark"
@@ -70,6 +92,8 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
   const helpId = useId()
   const sigma = useRef<GraphRenderer | null>(null)
   const focusedRef = useRef<string | null>(null)
+  /** The node under the pointer at the last right click, which the canvas menu acts on. */
+  const rightClicked = useRef<string | null>(null)
   const [focused, setFocused] = useState<string | null>(null)
   /** The graph whose layout finished. */
   const [settledFor, setSettledFor] = useState<GraphData | null>(null)
@@ -230,6 +254,13 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
     })
     renderer.on("leaveNode", () => {
       if (!gate.moving) hover(null)
+    })
+    // Sigma listens on the container itself, so these run before the menu opens.
+    renderer.on("rightClickNode", ({ node }) => {
+      rightClicked.current = node
+    })
+    renderer.on("rightClickStage", () => {
+      rightClicked.current = null
     })
     renderer.on("clickNode", ({ node }) => {
       const target = byId.get(node)
@@ -396,6 +427,12 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
     file: t`File`,
     tag: t`Tag`,
   }
+  const menuTargetAt = (event: MouseEvent) => {
+    // A pointer opens the menu of the node under it; the keyboard (button 0), the focused node's.
+    const id = event.button === 2 ? rightClicked.current : focused
+    const node = id === null ? undefined : byId.get(id)
+    return node === undefined ? null : nodeMenuTarget(node)
+  }
   const current = focused === null ? undefined : byId.get(focused)
   const links = focused === null ? 0 : (degree.get(focused) ?? 0)
 
@@ -408,13 +445,15 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
         <ul aria-label={label} className="space-y-1">
           {data.nodes.slice(0, FALLBACK_ROWS).map((node) => (
             <li key={node.id}>
-              <button
-                type="button"
-                className="text-start hover:underline"
-                onClick={() => callbacks.current.onOpen(node)}
-              >
-                {t`${typeLabel[node.type]}: ${node.title}, ${degree.get(node.id) ?? 0} links`}
-              </button>
+              <NodeMenu target={nodeMenuTarget(node)}>
+                <button
+                  type="button"
+                  className="text-start hover:underline"
+                  onClick={() => callbacks.current.onOpen(node)}
+                >
+                  {t`${typeLabel[node.type]}: ${node.title}, ${degree.get(node.id) ?? 0} links`}
+                </button>
+              </NodeMenu>
             </li>
           ))}
         </ul>
@@ -424,22 +463,25 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
 
   return (
     <>
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- the graph is one keyboard-operated widget (role application). */}
-      <div
-        ref={container}
-        role="application"
-        aria-roledescription={t`graph`}
-        aria-label={label}
-        aria-describedby={helpId}
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focusable graph widget.
-        tabIndex={0}
-        data-node-count={data.nodes.length}
-        data-edge-count={data.edges.length}
-        data-layout={settledFor === data ? "done" : "running"}
-        data-focused={focused ?? ""}
-        onKeyDown={onKeyDown}
-        className="focus-visible:ring-focus relative h-full w-full rounded-md focus-visible:ring-2 focus-visible:outline-none"
-      />
+      {/* Right-click on a node, or Shift+F10 on the focused one, gives its menu. */}
+      <EntityContextMenu targetAt={menuTargetAt}>
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- the graph is one keyboard-operated widget (role application). */}
+        <div
+          ref={container}
+          role="application"
+          aria-roledescription={t`graph`}
+          aria-label={label}
+          aria-describedby={helpId}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focusable graph widget.
+          tabIndex={0}
+          data-node-count={data.nodes.length}
+          data-edge-count={data.edges.length}
+          data-layout={settledFor === data ? "done" : "running"}
+          data-focused={focused ?? ""}
+          onKeyDown={onKeyDown}
+          className="focus-visible:ring-focus relative h-full w-full rounded-md focus-visible:ring-2 focus-visible:outline-none"
+        />
+      </EntityContextMenu>
       <p id={helpId} className="sr-only">
         {t`Arrow keys move between nodes, Enter opens the selected one, Home returns to the start, plus and minus zoom.`}
       </p>
