@@ -257,13 +257,13 @@ test("dragging a folder with its selected child moves only the folder, child ins
   await page.goto(`/p/${project.key}/docs/${target.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   const row = (title: string) =>
-    tree.getByRole("treeitem", { name: title, exact: true }).getByRole("button", {
+    tree.getByRole("treeitem", { name: title, exact: true }).getByRole("link", {
       name: title,
       exact: true,
     })
   await row(folder.title).click({ modifiers: ["Alt"] })
   await row(child.title).click({ modifiers: ["Shift"] })
-  await expect(tree.getByRole("treeitem", { selected: true })).toHaveCount(3)
+  await expect(tree.getByRole("treeitem", { selected: true })).toHaveCount(2)
 
   // Drag the folder onto the middle of the target row.
   const from = (await row(folder.title).boundingBox())!
@@ -293,7 +293,7 @@ test("dragging two selected docs moves both, in order, as one change", async ({ 
   await page.goto(`/p/${project.key}/docs/${target.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   const row = (title: string) =>
-    tree.getByRole("treeitem", { name: title, exact: true }).getByRole("button", {
+    tree.getByRole("treeitem", { name: title, exact: true }).getByRole("link", {
       name: title,
       exact: true,
     })
@@ -336,14 +336,14 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
   await expect(editor).toHaveAttribute("contenteditable", "true")
 
   // Enter on a tree row opens the note with focus in its text.
-  await tree.getByRole("button", { name: second.title, exact: true }).focus()
+  await tree.getByRole("treeitem", { name: second.title, exact: true }).focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(second.id))
   await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
 
   // Enter on a tab does the same. Ctrl/⌘-click opens the first note in a tab of its own.
   await tree
-    .getByRole("button", { name: first.title, exact: true })
+    .getByRole("link", { name: first.title, exact: true })
     .click({ modifiers: ["ControlOrMeta"] })
   await expect(page).toHaveURL(new RegExp(first.id))
   const tabs = page.getByRole("navigation", { name: "Open documents" })
@@ -451,4 +451,76 @@ test("the breadcrumb leaves the note's name to its tab and title, and keeps the 
   await crumbs.getByRole("button", { name: "Switch to a doc in this folder" }).click()
   await page.getByRole("menuitem", { name: sibling.title }).click()
   await expect(page).toHaveURL(new RegExp(`/docs/${sibling.id}$`))
+})
+
+test("the docs tree is one tab stop with the tree keys, and focus stays on its rows", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const folder = await createDoc(page, project.id, unique("Keys folder"))
+  const child = await createDoc(page, folder.id, unique("Keys child"))
+  const zulu = await createDoc(page, project.id, unique("Zulu note"))
+  const last = await createDoc(page, project.id, unique("Keys last"))
+
+  await page.goto(`/p/${project.key}/docs`)
+  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const item = (title: string) => tree.getByRole("treeitem", { name: title, exact: true })
+  await expect(item(child.title)).toBeVisible()
+
+  // One stop: a single row is tabbable and nothing inside the rows is.
+  await expect(tree.locator('[tabindex="0"]')).toHaveCount(1)
+  await expect(
+    tree.locator('a[href]:not([tabindex="-1"]), button:not([tabindex="-1"])'),
+  ).toHaveCount(0)
+
+  await item(folder.title).focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(item(child.title)).toBeFocused()
+  await page.keyboard.press("ArrowLeft")
+  await expect(item(folder.title)).toBeFocused()
+  await page.keyboard.press("ArrowLeft")
+  await expect(item(folder.title)).toHaveAttribute("aria-expanded", "false")
+  await expect(item(child.title)).toHaveCount(0)
+  await page.keyboard.press("ArrowRight")
+  await expect(item(folder.title)).toHaveAttribute("aria-expanded", "true")
+  await page.keyboard.press("ArrowRight")
+  await expect(item(child.title)).toBeFocused()
+  await page.keyboard.press("End")
+  await expect(item(last.title)).toBeFocused()
+  await page.keyboard.press("Home")
+  await expect(item(folder.title)).toBeFocused()
+  // Typing finds a row by the start of its name.
+  await page.keyboard.type("zu")
+  await expect(item(zulu.title)).toBeFocused()
+
+  // Space selects, Shift+arrow extends, Escape clears.
+  await page.keyboard.press("Home")
+  await page.keyboard.press("Space")
+  await expect(item(folder.title)).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("Shift+ArrowDown")
+  await expect(tree.getByRole("treeitem", { selected: true })).toHaveCount(2)
+  await page.keyboard.press("Escape")
+  await expect(tree.getByRole("treeitem", { selected: true })).toHaveCount(0)
+
+  // F2 renames in place; focus comes back to the renamed row.
+  await item(last.title).focus()
+  await page.keyboard.press("F2")
+  const renamed = unique("Keys renamed")
+  await expect(tree.getByRole("textbox", { name: "Rename document" })).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.type(renamed)
+  await page.keyboard.press("Enter")
+  await expect(item(renamed)).toBeFocused()
+
+  // Delete asks first, then focus moves to the row at its place.
+  await page.keyboard.press("Delete")
+  const confirm = page.getByRole("alertdialog")
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click()
+  await expect(item(renamed)).toHaveCount(0)
+  await expect(tree.getByRole("treeitem").and(page.locator(":focus"))).toHaveCount(1)
+
+  // Enter opens the focused doc.
+  await item(zulu.title).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(zulu.id))
 })

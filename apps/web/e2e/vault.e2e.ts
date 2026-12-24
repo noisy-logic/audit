@@ -50,18 +50,17 @@ test("a vault zip imports with a report, its links open their docs, and a folder
   await expect(dialog).toHaveCount(0)
   const tree = page.getByRole("tree", { name: "Documents" })
   await expect(tree.getByRole("treeitem", { name: vault, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
+    "aria-current",
+    "page",
   )
-  // The row's link is draggable, so it is exposed as a button named after the doc.
-  await tree.getByRole("button", { name: "A", exact: true }).click()
+  await tree.getByRole("link", { name: "A", exact: true }).click()
   const editorA = page.locator(".ProseMirror").first()
   await expect(editorA).toContainText("See")
   await expect(editorA.locator("img")).toHaveCount(1)
   await editorA.locator("a[data-link-chip]").filter({ hasText: /^B$/ }).first().click()
   await expect(tree.getByRole("treeitem", { name: "B", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
+    "aria-current",
+    "page",
   )
   await expect(
     page.locator(".ProseMirror").first().getByRole("heading", { name: "Heading" }),

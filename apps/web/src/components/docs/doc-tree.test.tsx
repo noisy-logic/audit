@@ -39,7 +39,7 @@ test("clicking a row opens its doc through the router, not a page reload", async
     />,
     { route: "/docs/A" },
   )
-  const row = view.getByRole("button", { name: "B" })
+  const row = view.getByRole("link", { name: "B" })
   // A real click: the press, the release, then the click, with no movement in between.
   fireEvent.pointerDown(row, { button: 0, isPrimary: true, pointerType: "mouse" })
   fireEvent.pointerUp(row, { button: 0, isPrimary: true, pointerType: "mouse" })
