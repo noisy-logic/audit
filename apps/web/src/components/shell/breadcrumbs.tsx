@@ -20,7 +20,7 @@ import { channelHref, docHref } from "../../lib/entity-links.ts"
 import { projectsQuery } from "../../lib/queries.ts"
 import { channelTitle } from "../chat/channel-title.ts"
 import { docQuery, docTreeQuery } from "../docs/queries.ts"
-import { useKnownComponents } from "../../lib/extensions/enabled.ts"
+import { useKnownComponents } from "../../lib/extensions/known.ts"
 import type { Crumb, CrumbSwitcher } from "./crumbs.ts"
 import { isEntryActive, navEntriesFor, useNavigationEntries } from "./navigation.tsx"
 

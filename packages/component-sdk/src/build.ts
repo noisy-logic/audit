@@ -292,7 +292,9 @@ const zipBytes = (files: ReadonlyArray<ZipFile>) =>
     const archive = yield* ZipArchive
     const chunks = yield* Stream.runCollect(archive.write(Stream.fromIterable(files)))
     return new Uint8Array(
-      yield* Effect.promise(() => new Blob(chunks as ConstructorParameters<typeof Blob>[0]).arrayBuffer()),
+      yield* Effect.promise(() =>
+        new Blob(chunks as ConstructorParameters<typeof Blob>[0]).arrayBuffer(),
+      ),
     )
   }).pipe(Effect.provide(zipArchiveLayer), Effect.runPromise)
 

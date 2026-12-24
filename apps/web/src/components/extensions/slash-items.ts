@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro"
 import { toast } from "sonner"
-import { i18n } from "../../i18n.ts"
-import { knownComponents } from "../../lib/extensions/enabled.ts"
+// Lingui's global instance, the one the app activates (see `src/i18n.ts`).
+import { i18n } from "@lingui/core"
+import { knownComponents } from "../../lib/extensions/known.ts"
 import { localized } from "../../lib/extensions/text.ts"
 import type { SlashItem } from "../docs/slash.ts"
 import { markdownForPaste } from "../editor/markdown-clipboard.ts"
