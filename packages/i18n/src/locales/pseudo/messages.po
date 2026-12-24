@@ -74,6 +74,16 @@ msgstr ""
 msgid "{0, plural, one {# open task} other {# open tasks}}"
 msgstr ""
 
+#. placeholder {0}: data.storage.orphanedFiles
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
+msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "{0, plural, one {# project} other {# projects}}"
+msgstr ""
+
 #. placeholder {0}: message.replyCount
 #. placeholder {0}: replies.length
 #. placeholder {0}: thread.root.replyCount
@@ -83,14 +93,29 @@ msgstr ""
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr ""
 
+#. placeholder {0}: signups.data?.length ?? 0
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{0, plural, one {# sign-up request is waiting} other {# sign-up requests are waiting}}"
+msgstr ""
+
 #. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 msgid "{0, plural, one {# task selected} other {# tasks selected}}"
 msgstr ""
 
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "{0, plural, one {# team} other {# teams}}"
+msgstr ""
+
 #. placeholder {0}: thread.unreadReplies
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "{0, plural, one {# unread reply} other {# unread replies}}"
+msgstr ""
+
+#. placeholder {0}: cleanup.data?.purged ?? 0
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "{0, plural, one {Removed # file.} other {Removed # files.}}"
 msgstr ""
 
 #. placeholder {0}: taskIds.length
@@ -176,6 +201,42 @@ msgstr ""
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 msgid "{0} new replies"
 msgstr ""
+
+#. placeholder {0}: grants.length
+#. placeholder {1}: person.data.grants.length
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "{0} of {1, plural, one {# container} other {# containers}}"
+msgstr ""
+
+#. placeholder {0}: filtered.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "{0} of {1, plural, one {# invite} other {# invites}}"
+msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "{0} of {1, plural, one {# member} other {# members}}"
+msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "{0} of {1, plural, one {# project} other {# projects}}"
+msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "{0} of {1, plural, one {# team} other {# teams}}"
+msgstr ""
+
+#. placeholder {0}: grants.length
+#. placeholder {1}: person.data.grants.length
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+#~ msgid "{0} of {1} containers"
+#~ msgstr ""
 
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
@@ -420,6 +481,18 @@ msgstr ""
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "{unseen, plural, one {# new message} other {# new messages}}"
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "{used} of {quota} used"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{withoutTwoFactor, plural, one {# active member has no two-factor} other {# active members have no two-factor}}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+#~ msgid "{withoutTwoFactor} active members have no two-factor"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/tags/tag-filter.tsx
 msgid "#tag"
@@ -1520,6 +1593,10 @@ msgstr ""
 msgid "Checkbox"
 msgstr ""
 
+#: ../../apps/web/src/routes/join.$token.tsx
+msgid "Checking your invite…"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/docs/slash-items.ts
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
@@ -2365,7 +2442,17 @@ msgid "Description"
 msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "Details"
+msgstr ""
+
+#. placeholder {0}: event.action
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Details of {0}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Device"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
@@ -2813,6 +2900,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/chat/composer.tsx
 msgid "Enter to send · Shift+Enter for a new line · / for commands"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Enter your current password."
 msgstr ""
 
 #: ../../apps/web/src/routes/forgot-password.tsx
@@ -3513,6 +3604,26 @@ msgstr ""
 msgid "Invites"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Invites and password resets must be copied and sent by hand."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Invites you create above are listed here with their status, so you can revoke one that is no longer needed."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Invites, password resets and notifications are sent by email."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "IP address"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
+msgstr ""
+
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
 msgstr ""
@@ -3562,6 +3673,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/join.$token.tsx
 msgid "Join workspace"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Joined"
 msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
@@ -3652,6 +3767,10 @@ msgstr ""
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "Last reply {0}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Last seen"
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -4572,6 +4691,10 @@ msgstr ""
 msgid "No containers are shared with this person."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "No containers match."
+msgstr ""
+
 #. placeholder {0}: filter.trim()
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 msgid "No conversations match “{0}”."
@@ -4711,12 +4834,12 @@ msgstr ""
 #~ msgid "No messages yet. Say hello."
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-msgid "No one matches that name."
-msgstr ""
-
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "No name given"
+msgstr ""
+
+#: ../../apps/web/src/components/chat/dialogs.tsx
+msgid "No one matches that name."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.index.tsx
@@ -4828,6 +4951,14 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "No team selected"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "No teams match these filters."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "No teams yet"
 msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
@@ -5881,6 +6012,10 @@ msgstr ""
 msgid "Remove filter: {label}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Remove from team"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/composer.tsx
 msgid "Remove link"
 msgstr ""
@@ -6260,6 +6395,7 @@ msgstr ""
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/chat/message-item.tsx
+#: ../../apps/web/src/components/settings/parts.tsx
 msgid "Saved"
 msgstr ""
 
@@ -6334,6 +6470,10 @@ msgstr ""
 #. placeholder {0}: reindexStatus.data.updated ?? 0
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 msgid "Search index rebuilt for {0} items."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "Search may be slow while it runs."
 msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-header.tsx
@@ -7630,6 +7770,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/board/board-ai-menu.tsx
 msgid "Triage backlog"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Try a wider date range or remove a filter."
 msgstr ""
 
 #: ../../apps/web/src/components/chat/chat-nav.tsx
