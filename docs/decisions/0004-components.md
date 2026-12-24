@@ -81,7 +81,14 @@ Jobs of all components share one pg-boss queue, with retries and backoff. A few 
 at most one per component, so one component's slow jobs hold up only itself. A job of a component
 that is not running is put back for later (marked `parked`, and only those are released when it
 returns, so a job's own `startAfter` holds); a run its schedule sent is dropped instead, so
-schedules of a stopped component do not pile up.
+schedules of a stopped component do not pile up. A parked copy keeps the job's singleton key, and
+its id is derived from the job's: parking happens before pg-boss marks the job done, so if the
+process dies in between, the retry parks under the same id and pg-boss adds nothing.
+
+A time limit cannot stop a promise, so a handler gets an `AbortSignal`, aborted at its limit and
+when the component stops. Until the handler settles it keeps the component's job slot, so no retry
+of it runs beside it; one that ignores the signal is let go 4 minutes later (well within pg-boss's
+15-minute expiry), logged and noted on the component for the owner, since only a restart ends it.
 
 Lifecycle changes take a lock and, once they hold it, run to the end even if the owner's browser
 goes away: a half-done enable could otherwise leave a disabled component running, and a half-done
@@ -94,11 +101,13 @@ never waits for them, and the engine range is checked again at every start.
 A component's own timers and sockets run outside any call the host makes, so `withTimeout` cannot
 catch their errors, and an unhandled rejection or exception would end the process. With a restart
 policy the same component would load again and end it again, and only shell access (to set
-`COMPONENTS=false`) would break the loop. So while components may load, the server registers
-`unhandledRejection` and `uncaughtException` listeners that log the error and keep running. With
-`COMPONENTS=false` it does not: an unhandled error is then a fault in the app itself, whose state
-can no longer be trusted, and ending the process is the safe answer there. The trade-off is that
-with components enabled an app fault of that kind no longer restarts the server; the log names it.
+`COMPONENTS=false`) would break the loop. So while some component's server code is loaded
+(starting, running, or still settling after a timed-out activation), the server registers
+`unhandledRejection` and `uncaughtException` listeners that log the error and keep running, and it
+removes them when the last one stops. With none loaded, or with `COMPONENTS=false`, it does not: an
+unhandled error is then a fault in the app itself, whose state can no longer be trusted, and ending
+the process is the safe answer. The trade-off is that while a component runs, an app fault of that
+kind no longer restarts the server; the log names it.
 
 ### Per instance
 
