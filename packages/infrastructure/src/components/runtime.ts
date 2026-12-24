@@ -50,17 +50,20 @@ import {
   isPackagePath,
 } from "@audit/domain/components/manifest"
 import { COMPONENT_MAX_ENTRIES, type ComponentSearchGroup } from "@audit/domain/components/schema"
+import { jobNameProblem } from "@audit/domain/components/host-rules"
+import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
 import type { UserId } from "@audit/domain/ids"
 import { Cause, Context, Effect, Exit, Layer, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises"
+import { mkdir, readdir, rename, rm } from "node:fs/promises"
 import { dirname, join, resolve, sep } from "node:path"
+import { isIP } from "node:net"
 import {
-  hostAddresses,
   isLocalName,
   isPublicAddress,
   normalizeHost,
+  type Resolve,
   resolveHost,
 } from "../address.ts"
 
@@ -70,8 +73,13 @@ export interface ComponentLimits {
   readonly stopMs: number
   readonly routeMs: number
   readonly eventMs: number
+  /** A job's time limit unless its handler sets its own. */
   readonly jobMs: number
+  /** The most a handler may set: under pg-boss's 15-minute expiry, so a hung job fails here. */
+  readonly jobMaxMs: number
   readonly searchMs: number
+  /** One `host.db` statement, and a transaction left idle. */
+  readonly statementMs: number
 }
 
 export const defaultComponentLimits: ComponentLimits = {
@@ -79,10 +87,19 @@ export const defaultComponentLimits: ComponentLimits = {
   stopMs: 10_000,
   routeMs: 30_000,
   eventMs: 30_000,
-  // Under pg-boss's 15-minute expiry, so a hung job fails here first.
-  jobMs: 10 * 60_000,
+  jobMs: 2 * 60_000,
+  jobMaxMs: 10 * 60_000,
   searchMs: 2_000,
+  statementMs: 30_000,
 }
+
+/** Request bodies a route takes unless it sets its own limit; hooks take far less. */
+const ROUTE_BODY_BYTES = 10 * 1024 * 1024
+const HOOK_BODY_BYTES = 1024 * 1024
+const MAX_BODY_BYTES = 100 * 1024 * 1024
+
+/** Jobs handled at once on this instance across components; each component runs one at a time. */
+const JOB_CONCURRENCY = 4
 
 /** A job of a component that is not running waits this long before it is looked at again. */
 const PARK_MS = 60 * 60_000
@@ -107,11 +124,9 @@ const withTimeout = <A>(work: () => Promise<A>, ms: number, what: string): Promi
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** Job names go into schedule keys, which pg-boss limits to these characters. */
 const jobName = (name: string): string => {
-  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(name)) {
-    throw new Error(`Job names are 1 to 100 letters, digits, "_", "." or "-": ${name}`)
-  }
+  const problem = jobNameProblem(name)
+  if (problem !== null) throw new Error(problem)
   return name
 }
 
@@ -119,15 +134,72 @@ interface Route {
   readonly method: ComponentMethod
   readonly segments: ReadonlyArray<string>
   readonly handler: (request: never) => Promise<Response>
+  readonly maxBodyBytes: number
 }
 
-const compile = (method: string, path: string, handler: Route["handler"]): Route => {
+const compile = (
+  method: string,
+  path: string,
+  handler: Route["handler"],
+  maxBodyBytes: number | undefined,
+  fallback: number,
+): Route => {
   if (!METHODS.includes(method as ComponentMethod)) throw new Error(`Unknown method ${method}`)
   if (!/^\/[A-Za-z0-9:._~/-]*$/.test(path)) throw new Error(`Route paths start with /: ${path}`)
+  if (
+    maxBodyBytes !== undefined &&
+    (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 0 || maxBodyBytes > MAX_BODY_BYTES)
+  ) {
+    throw new Error(`maxBodyBytes is a whole number of bytes up to ${MAX_BODY_BYTES}`)
+  }
   return {
     method: method as ComponentMethod,
     segments: path.split("/").filter((segment) => segment.length > 0),
     handler,
+    maxBodyBytes: maxBodyBytes ?? fallback,
+  }
+}
+
+class BodyTooLarge extends Error {}
+
+interface LimitedRequest {
+  readonly request: Request
+  /** Whether the body went past the limit, whatever the handler made of its failed read. */
+  readonly overflowed: () => boolean
+}
+
+/**
+ * The request with its body cut off at `limit` bytes: a declared length over it is refused at
+ * once, and a body that streams past it fails the handler's read and answers 413.
+ */
+const limitBody = (request: Request, limit: number): LimitedRequest | "too-large" => {
+  const declared = Number(request.headers.get("content-length") ?? "0")
+  if (declared > limit) return "too-large"
+  let seen = 0
+  const overflowed = () => seen > limit
+  if (request.body === null) return { request, overflowed }
+  const counted = request.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform: (chunk, controller) => {
+        seen += chunk.byteLength
+        if (seen > limit) controller.error(new BodyTooLarge(`The body is over ${limit} bytes`))
+        else controller.enqueue(chunk)
+      },
+    }),
+  )
+  return {
+    request: new Request(request, { body: counted, duplex: "half" } as RequestInit),
+    overflowed,
+  }
+}
+
+/** What `host.net.resolvePublic` rejects with; `code` says whether a retry may help. */
+class NetError extends Error {
+  constructor(
+    message: string,
+    readonly code: "unresolved" | "not_public",
+  ) {
+    super(message)
   }
 }
 
@@ -156,7 +228,10 @@ interface Running {
   readonly dir: string
   readonly routes: Array<Route>
   readonly hooks: Array<Route>
-  readonly jobs: Map<string, (data: unknown) => Promise<void>>
+  readonly jobs: Map<
+    string,
+    { readonly run: (data: unknown) => Promise<void>; readonly ms: number }
+  >
   readonly events: Map<string, Array<(event: ComponentEvent) => Promise<void>>>
   search:
     | ((input: {
@@ -166,6 +241,8 @@ interface Running {
       }) => Promise<ReadonlyArray<ComponentSearchHit>>)
     | undefined
   stop: (() => Promise<void>) | undefined
+  /** Set when it stops or fails to start: every host call from then on is refused. */
+  closed: boolean
 }
 
 export interface ComponentHeaders {
@@ -243,9 +320,13 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       const running = new Map<string, Running>()
       let headers = emptyHeaders
       const cacheRoot = join(config.dataDir, "components")
+      /** Packages unpacked by this process: an earlier process's folder is never trusted. */
+      const unpacked = new Set<string>()
+      /** Set once the layer shuts down: an activation finishing later is stopped at once. */
+      let disposed = false
 
       /** Runs a use case for a component; a failure rejects with its message. */
-      const run = async <A, E>(
+      const runEffect = async <A, E>(
         effect: Effect.Effect<A, E, ApplicationServices | SqlClient.SqlClient>,
       ): Promise<A> => {
         const exit = await Effect.runPromiseExitWith(context)(effect)
@@ -269,17 +350,15 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           ).pipe(Effect.annotateLogs({ component: id })),
         )
 
-      /** The unpacked package, checked against its stored hash the first time it is unpacked. */
+      /**
+       * The unpacked package. Each process unpacks it again from the stored bytes, checked against
+       * the stored hash, the first time it runs it: files left in DATA_DIR are never imported
+       * unchecked. Rehashing them would read as much as unpacking does.
+       */
       const unpack = async (component: ComponentToRun): Promise<string> => {
         const dir = join(cacheRoot, component.sha256)
-        if (
-          await stat(join(dir, ".complete")).then(
-            () => true,
-            () => false,
-          )
-        )
-          return dir
-        const bytes = await run(store.readPackage(component.id))
+        if (unpacked.has(component.sha256)) return dir
+        const bytes = await runEffect(store.readPackage(component.id))
         if (bytes === undefined) throw new Error("Its package is not stored")
         if (sha256Hex(bytes) !== component.sha256) {
           throw new Error("Its stored package does not match its SHA-256; reinstall it")
@@ -287,7 +366,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         const zip = new Blob([bytes])
         const staging = `${dir}.${randomUUID()}.tmp`
         try {
-          const entries = await run(archive.list(zip, { maxEntries: COMPONENT_MAX_ENTRIES }))
+          const entries = await runEffect(archive.list(zip, { maxEntries: COMPONENT_MAX_ENTRIES }))
           for (const entry of entries) {
             const name = entry.directory ? entry.name.slice(0, -1) : entry.name
             if (entry.symlink || !isPackagePath(name)) throw new Error(`Unsafe entry ${entry.name}`)
@@ -299,14 +378,14 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               continue
             }
             await mkdir(dirname(target), { recursive: true })
-            await Bun.write(target, await run(archive.read(zip, entry)))
+            await Bun.write(target, await runEffect(archive.read(zip, entry)))
           }
-          await Bun.write(join(staging, ".complete"), component.sha256)
           await rm(dir, { recursive: true, force: true })
           await rename(staging, dir)
         } finally {
           await rm(staging, { recursive: true, force: true })
         }
+        unpacked.add(component.sha256)
         return dir
       }
 
@@ -315,19 +394,29 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           .unsafe<Row>(text, (params ?? []) as Array<never>)
           .pipe(Effect.map((rows) => rows as ReadonlyArray<Row>))
 
-      const host = (entry: Running, open: () => boolean): ServerHost => {
+      const host = (entry: Running): ServerHost => {
         const id = entry.id
         const searchPath = `"${componentSchemaName(id)}", public`
+        const timeout = `${limits.statementMs}ms`
         const scoped = <A, E, R>(work: Effect.Effect<A, E, R>) =>
           sql.withTransaction(
             Effect.gen(function* () {
-              // Local to the transaction: the path never outlives it on a pooled connection.
-              yield* sql`select set_config('search_path', ${searchPath}, true)`
+              // Local to the transaction: none of it outlives it on a pooled connection. The
+              // timeouts keep a hung statement or an abandoned transaction from holding one.
+              yield* sql`
+                select set_config('search_path', ${searchPath}, true),
+                  set_config('statement_timeout', ${timeout}, true),
+                  set_config('idle_in_transaction_session_timeout', ${timeout}, true)`
               return yield* work
             }),
           )
+        const stopped = () => new Error(`${id} has stopped; its host no longer answers`)
+        /** A use case for the component, refused once it stopped (or never started). */
+        const run = <A, E>(
+          effect: Effect.Effect<A, E, ApplicationServices | SqlClient.SqlClient>,
+        ): Promise<A> => (entry.closed ? Promise.reject(stopped()) : runEffect(effect))
         const register = (what: string, add: () => void) => {
-          if (!open()) throw new Error(`${what} after the component stopped`)
+          if (entry.closed) throw new Error(`${what} after the component stopped`)
           add()
         }
         return {
@@ -375,14 +464,28 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             can: (userId, action, entityId) => run(memberCan(userId, action, entityId)),
           },
           http: {
-            route: (method, path, handler) =>
-              register("route", () => entry.routes.push(compile(method, path, handler))),
-            hook: (method, path, handler) =>
-              register("hook", () => entry.hooks.push(compile(method, path, handler))),
+            route: (method, path, handler, routeOptions) =>
+              register("route", () =>
+                entry.routes.push(
+                  compile(method, path, handler, routeOptions?.maxBodyBytes, ROUTE_BODY_BYTES),
+                ),
+              ),
+            hook: (method, path, handler, hookOptions) =>
+              register("hook", () =>
+                entry.hooks.push(
+                  compile(method, path, handler, hookOptions?.maxBodyBytes, HOOK_BODY_BYTES),
+                ),
+              ),
           },
           jobs: {
-            handle: (name, handler) =>
-              register("job handler", () => entry.jobs.set(jobName(name), handler)),
+            handle: (name, handler, handlerOptions) =>
+              register("job handler", () => {
+                const ms = handlerOptions?.timeLimitMs ?? limits.jobMs
+                if (!Number.isInteger(ms) || ms <= 0 || ms > limits.jobMaxMs) {
+                  throw new Error(`timeLimitMs is a whole number of ms up to ${limits.jobMaxMs}`)
+                }
+                entry.jobs.set(jobName(name), { run: handler, ms })
+              }),
             enqueue: (name, data, jobOptions) =>
               run(
                 jobs.enqueue(
@@ -393,6 +496,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                     data: JSON.parse(JSON.stringify(data ?? null)),
                   },
                   {
+                    // The worker runs one job of a group at a time.
+                    group: id,
                     ...(jobOptions?.startAfter === undefined
                       ? {}
                       : { startAfter: jobOptions.startAfter }),
@@ -411,8 +516,10 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                     component: id,
                     job: jobName(name),
                     data: JSON.parse(JSON.stringify(data ?? null)),
+                    // A run that finds the component stopped is dropped, not kept.
+                    scheduled: true,
                   },
-                  { key: componentScheduleKey(id, name) },
+                  { key: componentScheduleKey(id, name), group: id },
                 ),
               ),
           },
@@ -448,25 +555,70 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         }
       }
 
+      /** Calls a stop function, bounded and logged; it never throws. */
+      const callStop = (id: string, stop: () => Promise<void>) =>
+        withTimeout(stop, limits.stopMs, "Stopping").catch((error: unknown) =>
+          log(id, "error", "Component failed to stop cleanly", messageOf(error)),
+        )
+
       const deactivate = async (id: string) => {
         const entry = running.get(id)
         if (entry === undefined) return
         running.delete(id)
         headers = headersOf(running.values())
         const stop = entry.stop
+        entry.closed = true
         entry.routes.length = 0
         entry.hooks.length = 0
         entry.jobs.clear()
         entry.events.clear()
         entry.search = undefined
         entry.stop = undefined
-        if (stop === undefined) return
-        await withTimeout(stop, limits.stopMs, "Stopping").catch((error: unknown) =>
-          log(id, "error", "Component failed to stop cleanly", messageOf(error)),
-        )
+        if (stop !== undefined) await callStop(id, stop)
+      }
+
+      /**
+       * Imports the server module and runs `activate`. When either takes too long the component is
+       * reported failed and its host closed, and a stop function `activate` returns later is still
+       * called, so work it started does not outlive the failure.
+       */
+      const startServer = async (entry: Running, path: string) => {
+        const module = (await withTimeout(
+          // Runtime-selected by design: the installed package's own server bundle.
+          () => import(path),
+          limits.activateMs,
+          "Loading the server module",
+        )) as { readonly default?: Partial<ComponentServer> }
+        const server = module.default
+        if (typeof server?.activate !== "function") {
+          throw new Error("The server module must default-export defineServer({ activate })")
+        }
+        const activateServer = server.activate
+        const pending = Promise.resolve().then(() => activateServer(host(entry)))
+        try {
+          const stop = await withTimeout(() => pending, limits.activateMs, "activate")
+          return typeof stop === "function" ? stop : undefined
+        } catch (error) {
+          entry.closed = true
+          if (error instanceof TimedOut) {
+            void pending.then(
+              (late) => (typeof late === "function" ? callStop(entry.id, late) : undefined),
+              () => undefined,
+            )
+          }
+          throw error
+        }
       }
 
       const activate = async (component: ComponentToRun) => {
+        // The stored package may predate an upgrade of the server it no longer fits.
+        const version = parseVersion(options.version)
+        const range = parseRange(component.manifest.engines.audit)
+        if (version === null || range === null || !satisfies(version, range)) {
+          throw new Error(
+            `It needs audit ${component.manifest.engines.audit}; this server is ${options.version}`,
+          )
+        }
         await deactivate(component.id)
         const dir = await unpack(component)
         const entry: Running = {
@@ -480,44 +632,33 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           events: new Map(),
           search: undefined,
           stop: undefined,
+          closed: false,
         }
         if (component.manifest.server !== undefined) {
-          let open = true
-          try {
-            // Runtime-selected by design: the installed package's own server bundle.
-            const path = join(dir, component.manifest.server)
-            const module = (await withTimeout(
-              () => import(path),
-              limits.activateMs,
-              "Loading the server module",
-            )) as {
-              readonly default?: Partial<ComponentServer>
-            }
-            const server = module.default
-            if (typeof server?.activate !== "function") {
-              throw new Error("The server module must default-export defineServer({ activate })")
-            }
-            const activateServer = server.activate
-            const stop = await withTimeout(
-              () => activateServer(host(entry, () => open)),
-              limits.activateMs,
-              "activate",
-            )
-            entry.stop = typeof stop === "function" ? stop : undefined
-          } catch (error) {
-            open = false
-            throw error
-          }
+          entry.stop = await startServer(entry, join(dir, component.manifest.server))
+        }
+        try {
+          // Jobs put back while it was not running are due again; delayed ones keep their time.
+          await runEffect(
+            sql`
+              update pgboss.job set start_after = now()
+              where name = ${componentJob.name} and state = 'created'
+                and data->>'component' = ${component.id} and data->>'parked' = 'true'
+                and start_after > now()`,
+          )
+        } catch (error) {
+          entry.closed = true
+          if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          throw error
+        }
+        if (disposed) {
+          // The server stopped while this one was starting.
+          entry.closed = true
+          if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          return
         }
         running.set(component.id, entry)
         headers = headersOf(running.values())
-        // Jobs put back while it was not running are due again.
-        await run(
-          sql`
-            update pgboss.job set start_after = now()
-            where name = ${componentJob.name} and state = 'created'
-              and data->>'component' = ${component.id} and start_after > now()`,
-        )
       }
 
       const dispatch = async (
@@ -529,8 +670,10 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       ): Promise<Response | undefined> => {
         const found = match(routes, request.method, path)
         if (found === undefined) return undefined
+        const limited = limitBody(request, found.route.maxBodyBytes)
+        if (limited === "too-large") return new Response(null, { status: 413 })
         const input: ComponentRequest = {
-          request,
+          request: limited.request,
           params: found.params,
           query: new URL(request.url).searchParams,
         }
@@ -545,10 +688,12 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             limits.routeMs,
             `${request.method} ${path}`,
           )
+          if (limited.overflowed()) return new Response(null, { status: 413 })
           if (!(response instanceof Response))
             throw new Error("The handler did not return a Response")
           return response
         } catch (error) {
+          if (limited.overflowed()) return new Response(null, { status: 413 })
           log(
             entry.id,
             "error",
@@ -563,7 +708,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         route: async (id, path, request, userId) => {
           const entry = running.get(id)
           if (entry === undefined) return undefined
-          const member = await run(findMember(userId))
+          const member = await runEffect(findMember(userId))
           if (member === null) return new Response(null, { status: 403 })
           return dispatch(entry, entry.routes, path, request, member)
         },
@@ -620,36 +765,48 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         Effect.forkScoped,
       )
 
-      // Jobs: one queue for every component. A job of a component not running here waits.
-      yield* jobs.work(componentJob, (payload) =>
-        Effect.gen(function* () {
-          const entry = running.get(payload.component)
-          if (entry === undefined) {
-            const row = yield* store.find(payload.component as ComponentId)
-            if (row === undefined || row.status === "uninstalled") return
-            yield* jobs.enqueue(componentJob, payload, {
-              startAfter: new Date(Date.now() + PARK_MS),
+      // Jobs: one queue for every component, run a few at a time with at most one per component,
+      // so a slow component holds up only itself. A job of a component not running here is put
+      // back for later, unless a schedule sent it: the schedule sends the next one.
+      yield* jobs.work(
+        componentJob,
+        (payload) =>
+          Effect.gen(function* () {
+            const entry = running.get(payload.component)
+            if (entry === undefined) {
+              if (payload.scheduled === true) return
+              const row = yield* store.find(payload.component as ComponentId)
+              if (row === undefined || row.status === "uninstalled") return
+              yield* jobs.enqueue(
+                componentJob,
+                { ...payload, parked: true },
+                { startAfter: new Date(Date.now() + PARK_MS), group: payload.component },
+              )
+              return
+            }
+            const handler = entry.jobs.get(payload.job)
+            if (handler === undefined) {
+              return yield* Effect.fail(
+                new Error(`${payload.component} has no handler for job ${payload.job}`),
+              )
+            }
+            yield* Effect.tryPromise({
+              try: () =>
+                withTimeout(() => handler.run(payload.data), handler.ms, `job ${payload.job}`),
+              catch: (error) => {
+                log(entry.id, "error", `Component job ${payload.job} failed`, messageOf(error))
+                return error
+              },
             })
-            return
-          }
-          const handler = entry.jobs.get(payload.job)
-          if (handler === undefined) {
-            return yield* Effect.fail(
-              new Error(`${payload.component} has no handler for job ${payload.job}`),
-            )
-          }
-          yield* Effect.tryPromise({
-            try: () => withTimeout(() => handler(payload.data), limits.jobMs, `job ${payload.job}`),
-            catch: (error) => {
-              log(entry.id, "error", `Component job ${payload.job} failed`, messageOf(error))
-              return error
-            },
-          })
-        }),
+          }),
+        { concurrency: JOB_CONCURRENCY, perGroup: 1 },
       )
 
       yield* Effect.addFinalizer(() =>
-        Effect.promise(() => Promise.all([...running.keys()].map(deactivate))),
+        Effect.promise(() => {
+          disposed = true
+          return Promise.all([...running.keys()].map(deactivate))
+        }),
       )
 
       const runtime = ComponentRuntime.of({
@@ -724,12 +881,29 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
   )
 
 /** The public addresses of a host name; rejects when any is private, loopback or link-local. */
-const resolvePublic = async (hostname: string): Promise<ReadonlyArray<string>> => {
-  const host = normalizeHost(hostname)
-  if (host.length === 0 || isLocalName(host)) throw new Error(`${hostname} is not a public host`)
-  const addresses = await hostAddresses(host, resolveHost)
-  if (addresses.length === 0) throw new Error(`${hostname} does not resolve`)
-  if (!addresses.every(isPublicAddress))
-    throw new Error(`${hostname} resolves to a private address`)
-  return addresses
-}
+/**
+ * The public addresses of a host name. A name that does not resolve, or a lookup that fails,
+ * rejects with `unresolved` (worth retrying); `localhost` or any private, loopback or link-local
+ * address rejects with `not_public`.
+ */
+export const resolvePublicWith =
+  (lookup: Resolve) =>
+  async (hostname: string): Promise<ReadonlyArray<string>> => {
+    const host = normalizeHost(hostname)
+    if (host.length === 0 || isLocalName(host)) {
+      throw new NetError(`${hostname} is not a public host`, "not_public")
+    }
+    let addresses: ReadonlyArray<string>
+    try {
+      addresses = isIP(host) === 0 ? await lookup(host) : [host]
+    } catch (error) {
+      throw new NetError(`${hostname} could not be looked up: ${messageOf(error)}`, "unresolved")
+    }
+    if (addresses.length === 0) throw new NetError(`${hostname} does not resolve`, "unresolved")
+    if (!addresses.every(isPublicAddress)) {
+      throw new NetError(`${hostname} resolves to a private address`, "not_public")
+    }
+    return addresses
+  }
+
+const resolvePublic = resolvePublicWith(resolveHost)

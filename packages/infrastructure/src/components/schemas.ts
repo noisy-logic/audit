@@ -13,6 +13,13 @@ import { APP_ROLE } from "../database.ts"
 
 const lockKey = (id: string) => `audit:component:${id}`
 
+/**
+ * Bounds for the owner's transaction: a table lock it waits for (another session holding the
+ * component's tables) fails it after 10 seconds, and a migration may run 10 minutes. Without
+ * them a blocked change would hold the lifecycle lock for good.
+ */
+const BOUNDS = "set local lock_timeout = '10s'; set local statement_timeout = '10min'"
+
 /** What the app role may do in a component's schema: use its data, never change its shape. */
 const grants = (schema: string) => [
   `grant usage on schema "${schema}" to ${APP_ROLE}`,
@@ -47,6 +54,7 @@ export const componentSchemasLayer = Layer.effect(
           try: () =>
             asOwner((db) =>
               db.begin(async (tx) => {
+                await tx.unsafe(BOUNDS)
                 await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
                 await tx.unsafe(`create schema if not exists "${schema}"`)
                 const applied = new Map(
@@ -87,6 +95,7 @@ export const componentSchemasLayer = Layer.effect(
         Effect.promise(() =>
           asOwner((db) =>
             db.begin(async (tx) => {
+              await tx.unsafe(BOUNDS)
               await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
               await tx.unsafe(`drop schema if exists "${componentSchemaName(id)}" cascade`)
               // Its migrations and secrets go with the row.
