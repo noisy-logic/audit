@@ -45,6 +45,8 @@ interface SocketConnection {
 export interface CollabSocketData {
   readonly kind: "collab"
   readonly request: Request
+  /** The upgrade request's session headers (`sessionHeaders`). */
+  readonly session: Headers
   connection?: SocketConnection | undefined
   /** Access granted per doc at authentication. `true` means read-only. */
   readonly grants: Map<DocId, boolean>
@@ -68,8 +70,11 @@ export interface CollabOptions {
 }
 
 export interface Collab {
-  /** Upgrades `/collab` websocket requests. Returns false for any other request. */
-  handleUpgrade(request: Request, server: Bun.Server<unknown>): boolean
+  /**
+   * Upgrades `/collab` websocket requests; `session` are the headers its session is resolved from.
+   * Returns false for any other request.
+   */
+  handleUpgrade(request: Request, server: Bun.Server<unknown>, session: Headers): boolean
   readonly open: (ws: ServerWebSocket<CollabSocketData>) => void
   readonly message: (ws: ServerWebSocket<CollabSocketData>, message: string | Buffer) => void
   readonly close: (ws: ServerWebSocket<CollabSocketData>, code: number, reason: string) => void
@@ -198,7 +203,7 @@ export const createCollab = (options: CollabOptions): Collab => {
 
   /** Re-checks a socket's session and every doc grant. Any mismatch means the socket must close. */
   const socketStillAllowed = async (socket: CollabSocketData) => {
-    const session = await recheckSession(runtime, socket.request.headers)
+    const session = await recheckSession(runtime, socket.session)
     if (session._tag === "None" || session.value.twoFactorRequired) return false
     for (const [docId, readOnly] of socket.grants) {
       const access = await runtime.runPromise(docAccess(session.value.actor.userId, docId))
@@ -213,7 +218,9 @@ export const createCollab = (options: CollabOptions): Collab => {
 
     async onAuthenticate(data: onAuthenticatePayload) {
       const docId = docIdOf(data.documentName)
-      const session = await resolveSession(runtime, data.requestHeaders)
+      const socket = socketsByRequest.get(data.request)
+      if (socket === undefined) throw rejected("unauthenticated")
+      const session = await resolveSession(runtime, socket.session)
       if (session._tag === "None") throw rejected("unauthenticated")
       // Two-factor sessions are not complete until the second factor is verified.
       if (session.value.twoFactorRequired) throw rejected("two-factor-required")
@@ -224,8 +231,7 @@ export const createCollab = (options: CollabOptions): Collab => {
       // Viewers and commenters receive updates, but their Sync writes are discarded.
       data.connectionConfig.readOnly = access.readOnly
 
-      const socket = socketsByRequest.get(data.request)
-      if (socket !== undefined && socket.closed !== true) {
+      if (socket.closed !== true) {
         socket.grants.set(docId, access.readOnly)
         socket.userId = actor.userId
         socket.untrack ??= tracker.track({
@@ -366,10 +372,10 @@ export const createCollab = (options: CollabOptions): Collab => {
   let restoreFiber: Fiber.Fiber<void, unknown> | undefined
 
   return {
-    handleUpgrade(request, server) {
+    handleUpgrade(request, server, session) {
       if (new URL(request.url).pathname !== "/collab") return false
       if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return false
-      const data: CollabSocketData = { kind: "collab", request, grants: new Map() }
+      const data: CollabSocketData = { kind: "collab", request, session, grants: new Map() }
       socketsByRequest.set(request, data)
       return server.upgrade(request, { data })
     },

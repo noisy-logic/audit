@@ -26,6 +26,7 @@ import { Sessions } from "@audit/application/identity/sessions"
 import { requestMeta } from "../contract/authenticate.ts"
 import type { AppEnv } from "../env.ts"
 import { MULTIPART_OVERHEAD_BYTES, stagingDir } from "../body.ts"
+import { sessionHeaders } from "../middleware/client-ip.ts"
 import { type StagedForm, stageMultipart } from "../multipart.ts"
 import { runResponse } from "../run.ts"
 import type { ServerServices } from "../services.ts"
@@ -54,7 +55,7 @@ export const route = <E extends RouteError>(
     span,
     Effect.gen(function* () {
       const sessions = yield* Sessions
-      const resolved = yield* sessions.resolve(c.req.raw.headers)
+      const resolved = yield* sessions.resolve(sessionHeaders(c.req.raw.headers, c.var.clientIp))
       if (resolved.twoFactorRequired) {
         return yield* new Unauthorized({ message: "two_factor_required" })
       }

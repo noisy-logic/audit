@@ -28,12 +28,11 @@ const signIn = async (): Promise<string> => {
     .join("; ")
 }
 
-/** Makes every session of the owner look as if it was last used `age` ago. */
+/** Makes every session of the owner look as if it was last used `age` ago (`updated_at`). */
 const lastUsed = (age: string) =>
   db.superuser`
     update session
-    set updated_at = now() - ${age}::interval,
-      expires_at = now() + interval '365 days' - ${age}::interval
+    set updated_at = now() - ${age}::interval
     where user_id = ${owner.userId}`
 
 beforeAll(async () => {

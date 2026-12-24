@@ -10,3 +10,6 @@ enterDom()
 
 mock.module("@lingui/react/macro", () => lingui)
 mock.module("@lingui/core/macro", () => ({ t: lingui.t }))
+// The app keeps the first Mermaid it loads, so the stand-in must be there before any diagram is
+// drawn, whichever test file runs first. After `enterDom`: it patches happy-dom's `Node`.
+await import("./mermaid.ts")
