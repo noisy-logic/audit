@@ -110,7 +110,8 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
   const channels: ReadonlyArray<{ readonly id: NotificationChannel; readonly label: string }> = [
     { id: "in_app", label: t`In app` },
     { id: "push", label: t`Push` },
-    { id: "email", label: t`Email` },
+    // Without mail delivery the column would be boxes nobody can tick; the note says why.
+    ...(settings.emailEnabled ? [{ id: "email" as const, label: t`Email` }] : []),
   ]
 
   return (
@@ -120,17 +121,17 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
       onSubmit={onSubmit}
       footerNote={<SaveStatus dirty={draft.dirty} saved={save.isSuccess} failed={save.isError} />}
       footer={<SaveActions dirty={draft.dirty} pending={save.isPending} onDiscard={draft.reset} />}
-      className="lg:[&>div:first-child]:grid-cols-1"
+      stacked
     >
       {!settings.emailEnabled && (
-        <p className="rounded-md bg-recessed p-3 text-fg-muted" id="email-disabled">
+        <p className="rounded-md bg-recessed p-3 text-fg-muted">
           <Trans>
             Email notifications are unavailable because this server has no mail delivery configured.
           </Trans>
         </p>
       )}
       <div className="overflow-hidden rounded-md border border-hairline">
-        <Table>
+        <Table aria-label={t`Delivery`}>
           <TableHeader>
             <TableRow>
               <TableHead className="w-full">
@@ -150,8 +151,7 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
                 {channels.map((channel) => {
                   const label = t`${kindText(kind)}: ${channel.label}`
                   const fixed = channel.id === "in_app"
-                  const disabled =
-                    fixed || (channel.id === "email" && !settings.emailEnabled) || save.isPending
+                  const disabled = fixed || save.isPending
                   const checked =
                     channel.id === "in_app" ? true : draft.value[cell(kind, channel.id)] === true
                   return (
@@ -163,11 +163,6 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
                         <Checkbox
                           id={`notify-${kind}-${channel.id}`}
                           aria-label={label}
-                          aria-describedby={
-                            channel.id === "email" && !settings.emailEnabled
-                              ? "email-disabled"
-                              : undefined
-                          }
                           checked={checked}
                           disabled={disabled}
                           onCheckedChange={(enabled) => {

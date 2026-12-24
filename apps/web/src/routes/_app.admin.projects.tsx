@@ -169,7 +169,7 @@ function AdminProjectsPage() {
               />
             </div>
           ) : (
-            <Table stacked>
+            <Table stacked aria-label={t`Projects`}>
               <TableHeader>
                 <TableRow>
                   <TableHead>

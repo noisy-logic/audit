@@ -34,6 +34,7 @@ import {
   type SearchPatch,
   type StatusTone,
 } from "../components/settings/parts.tsx"
+import { formatDate, formatDateTime } from "../lib/format.ts"
 import { callApi } from "../lib/api.ts"
 import { relativeTime } from "../lib/inbox.ts"
 import { invitesQuery, keys } from "../lib/queries.ts"
@@ -189,7 +190,7 @@ function InvitesPage() {
                 </>
               }
             >
-              <Table stacked>
+              <Table stacked aria-label={t`Invites`}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>
@@ -260,11 +261,11 @@ function InviteRow({ invite }: { readonly invite: Invite }) {
       <TableCell className="hidden tabular-nums md:table-cell">
         {`${invite.useCount} / ${invite.maxUses}`}
       </TableCell>
-      <TableCell className="hidden md:table-cell" title={invite.expiresAt.toLocaleString()}>
+      <TableCell className="hidden md:table-cell" title={formatDateTime(invite.expiresAt)}>
         {invite.status === "active" ? relativeTime(invite.expiresAt) : "—"}
       </TableCell>
       <TableCell className="hidden text-fg-muted lg:table-cell">
-        {invite.createdAt.toLocaleDateString()}
+        {formatDate(invite.createdAt)}
       </TableCell>
       <TableActionsCell>
         {invite.status === "active" && (

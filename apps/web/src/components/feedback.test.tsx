@@ -12,7 +12,12 @@ const page = () => within(document.body)
 describe("ErrorMessage", () => {
   test("offers a retry for a failed load and calls it", async () => {
     const retry = mock(() => {})
-    render(<ErrorMessage error={{ _tag: "HttpClientError" }} onRetry={retry} />)
+    render(
+      <ErrorMessage
+        error={{ _tag: "HttpClientError", reason: { _tag: "TransportError" } }}
+        onRetry={retry}
+      />,
+    )
     expect(page().getByRole("alert").textContent).toContain("Cannot reach the server")
     await userEvent.click(page().getByRole("button", { name: "Try again" }))
     expect(retry).toHaveBeenCalledTimes(1)

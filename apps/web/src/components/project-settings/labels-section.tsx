@@ -49,7 +49,7 @@ export function LabelsSection({ projectId }: { readonly projectId: ProjectId }) 
       {labels.isPending && <LoadingRows />}
       {labels.isError && <ErrorMessage error={labels.error} />}
       {labels.data !== undefined && (
-        <Table className="max-sm:block">
+        <Table className="max-sm:block" aria-label={t`Labels`}>
           <TableHeader className="max-sm:hidden">
             <TableRow>
               <TableHead>

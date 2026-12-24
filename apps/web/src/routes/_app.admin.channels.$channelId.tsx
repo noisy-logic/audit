@@ -9,6 +9,7 @@ import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
 import { initials } from "../components/shell/path.ts"
+import { formatDateTime } from "../lib/format.ts"
 import { adminChannelQuery, adminMessagesQuery } from "../lib/chat.ts"
 
 export const Route = createFileRoute("/_app/admin/channels/$channelId")({
@@ -20,11 +21,10 @@ export const Route = createFileRoute("/_app/admin/channels/$channelId")({
  * member's row on the members page. Every open is recorded as `admin.read_private`.
  */
 function AdminChannelPage() {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const channelId = Route.useParams().channelId as ChannelId
   const header = useQuery(adminChannelQuery(channelId))
   const timeline = useInfiniteQuery(adminMessagesQuery(channelId))
-  const stamp = new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium", timeStyle: "short" })
 
   const title = header.data === undefined ? t`Channel` : `#${header.data.channel.name}`
   const messages = timeline.data?.pages.flatMap((page) => page.messages) ?? []
@@ -103,7 +103,7 @@ function AdminChannelPage() {
                       className="text-xs text-fg-muted"
                       dateTime={new Date(message.createdAt).toISOString()}
                     >
-                      {stamp.format(new Date(message.createdAt))}
+                      {formatDateTime(new Date(message.createdAt))}
                     </time>
                   </div>
                   {message.deletedAt === null ? (

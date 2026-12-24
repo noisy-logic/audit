@@ -32,6 +32,7 @@ import { EmptyState, ErrorMessage, PageHeader } from "../components/feedback.tsx
 import { FilterBar, FilterOptions } from "../components/filter-bar.tsx"
 import { EntityChip } from "../components/mentions/entity-chip.tsx"
 import { applySearchPatch, TableSkeleton, type SearchPatch } from "../components/settings/parts.tsx"
+import { formatDateTime } from "../lib/format.ts"
 import { callApi } from "../lib/api.ts"
 import { relativeTime } from "../lib/inbox.ts"
 import { adminProjectsQuery, membersQuery } from "../lib/queries.ts"
@@ -350,7 +351,7 @@ function AuditPage() {
             {trail.isPending ? (
               <TableSkeleton rows={8} label={t`Loading the audit log`} />
             ) : (
-              <Table stacked>
+              <Table stacked aria-label={t`Audit events`}>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-0">
@@ -527,7 +528,7 @@ function EventRow({
             />
           </Button>
         </TableCell>
-        <TableCell label={t`When`} className="text-fg-muted" title={event.at.toLocaleString()}>
+        <TableCell label={t`When`} className="text-fg-muted" title={formatDateTime(event.at)}>
           <time dateTime={event.at.toISOString()}>{relativeTime(event.at)}</time>
         </TableCell>
         <TableCell label={t`Actor`} className="max-w-56">
@@ -536,7 +537,7 @@ function EventRow({
         <TableCell label={t`Action`}>
           <code className="font-mono text-sm text-fg-strong">{event.action}</code>
         </TableCell>
-        <TableCell label={t`Target`} className="max-w-72">
+        <TableCell label={t`Target`} showLabel className="max-w-72">
           {event.entityType === null && event.entityId === null ? (
             <span className="text-fg-muted">—</span>
           ) : (
@@ -559,7 +560,7 @@ function EventRow({
                 <dt className="text-fg-muted">{t`Sequence`}</dt>
                 <dd className="font-mono">{event.seq}</dd>
                 <dt className="text-fg-muted">{t`Time`}</dt>
-                <dd>{event.at.toLocaleString()}</dd>
+                <dd>{formatDateTime(event.at)}</dd>
                 {event.entityId !== null && (
                   <>
                     <dt className="text-fg-muted">{t`Target`}</dt>

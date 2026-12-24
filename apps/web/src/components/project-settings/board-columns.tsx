@@ -50,7 +50,7 @@ export function BoardColumns({ board }: { readonly board: Board }) {
       <h3 className="text-sm font-medium">
         <Trans>Columns</Trans>
       </h3>
-      <Table className="max-sm:block">
+      <Table className="max-sm:block" aria-label={t`Columns`}>
         <TableHeader className="max-sm:hidden">
           <TableRow>
             <TableHead>

@@ -37,6 +37,7 @@ import {
   applySearchPatch,
   type SearchPatch,
 } from "../components/settings/parts.tsx"
+import { formatDate } from "../lib/format.ts"
 import { callApi } from "../lib/api.ts"
 import { relativeTime } from "../lib/inbox.ts"
 import { membersQuery, keys } from "../lib/queries.ts"
@@ -204,7 +205,6 @@ function MembersPage() {
         <ErrorMessage error={members.error} onRetry={() => void members.refetch()} />
       ) : (
         <TableCard
-          aria-label={t`Members`}
           footer={
             members.data === undefined ? undefined : (
               <span>
@@ -245,7 +245,7 @@ function MembersPage() {
               />
             </div>
           ) : (
-            <Table stacked>
+            <Table stacked aria-label={t`Members`}>
               <TableHeader>
                 <TableRow>
                   <TableHead>
@@ -307,7 +307,7 @@ function MembersPage() {
                           {status}
                         </TableCell>
                         <TableCell className="hidden text-fg-muted lg:table-cell">
-                          {member.joinedAt.toLocaleDateString()}
+                          {formatDate(member.joinedAt)}
                         </TableCell>
                         <TableCell className="hidden text-fg-muted xl:table-cell">
                           {member.lastSeenAt === null ? t`Never` : relativeTime(member.lastSeenAt)}
@@ -454,7 +454,7 @@ function PendingSignups({ membersFailed }: { readonly membersFailed: boolean }) 
       )}
       {requests.length > 0 && (
         <TableCard>
-          <Table stacked>
+          <Table stacked aria-label={t`Pending sign-ups`}>
             <TableHeader>
               <TableRow>
                 <TableHead>

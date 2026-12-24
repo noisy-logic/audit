@@ -194,7 +194,7 @@ function ItemAccess({
                 <Trans>No grants on this item or its containers.</Trans>
               </p>
             ) : (
-              <Table stacked>
+              <Table stacked aria-label={t`Grants`}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>
@@ -232,7 +232,7 @@ function ItemAccess({
                 <Trans>No active member can reach this item.</Trans>
               </p>
             ) : (
-              <Table stacked>
+              <Table stacked aria-label={t`Effective access`}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>
@@ -372,7 +372,7 @@ function PersonAccess({
               {grants.length === 0 ? (
                 <p className="p-4 text-fg-muted">{t`No containers match.`}</p>
               ) : (
-                <Table stacked>
+                <Table stacked aria-label={t`Containers this person can reach`}>
                   <TableHeader>
                     <TableRow>
                       <TableHead>

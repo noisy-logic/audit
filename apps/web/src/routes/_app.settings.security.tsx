@@ -29,6 +29,7 @@ import {
 import { TextField } from "../components/form.tsx"
 import { StatusBadge } from "../components/settings/parts.tsx"
 import { useMe } from "../components/use-me.ts"
+import { formatDate } from "../lib/format.ts"
 import { authClient } from "../lib/auth.ts"
 import { relativeTime } from "../lib/inbox.ts"
 import { keys } from "../lib/queries.ts"
@@ -540,7 +541,7 @@ function PasskeysCard() {
                 <span className="min-w-0">
                   <span className="block truncate">{label}</span>
                   <span className="block text-sm text-fg-muted">
-                    {t`Added ${new Date(passkey.createdAt).toLocaleDateString()}`}
+                    {t`Added ${formatDate(new Date(passkey.createdAt))}`}
                   </span>
                 </span>
                 <Button
@@ -670,29 +671,34 @@ function SessionsCard() {
             const agent = describeAgent(session.userAgent ?? "")
             const mine = session.token === current
             const Icon = agent.mobile ? Smartphone : Laptop
+            const device = agent.label === "" ? t`Unknown device` : agent.label
+            const lastActive = mine
+              ? t`Active now`
+              : t`Last active ${relativeTime(new Date(session.updatedAt))}`
             return (
               <li key={session.token} className="flex items-center gap-3 py-2 ps-3 pe-1">
                 <Icon aria-hidden="true" className="size-5 shrink-0 text-fg-muted" />
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="truncate font-medium" title={session.userAgent ?? undefined}>
-                      {agent.label === "" ? t`Unknown device` : agent.label}
+                      {device}
                     </span>
                     {mine && <StatusBadge tone="success">{t`This device`}</StatusBadge>}
                   </p>
                   <p className="text-sm text-fg-muted">
-                    {[
-                      session.ipAddress,
-                      mine
-                        ? t`Active now`
-                        : t`Last active ${relativeTime(new Date(session.updatedAt))}`,
-                    ]
+                    {[session.ipAddress, lastActive]
                       .filter((part) => part !== null && part !== undefined && part !== "")
                       .join(" · ")}
                   </p>
                 </div>
                 {!mine && (
-                  <Button variant="ghost" size="sm" onClick={() => void revoke(session.token)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    // Several rows say "Sign out"; the name says which device.
+                    aria-label={t`Sign out ${device} (${lastActive})`}
+                    onClick={() => void revoke(session.token)}
+                  >
                     <Trans>Sign out</Trans>
                   </Button>
                 )}
