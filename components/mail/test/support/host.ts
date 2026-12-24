@@ -261,15 +261,17 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     const size =
       body === undefined ? 0 : typeof body === "string" ? Buffer.byteLength(body) : body.byteLength
     if (size > limit) return null
-    return new Request(`${url}${path}`, {
-      method,
-      // BodyInit under DOM types too (the web e2e checks this file with them).
-      ...(body === undefined
-        ? {}
-        : { body: body as NonNullable<ConstructorParameters<typeof Request>[1]>["body"] }),
-      headers:
-        init.headers ?? (init.body === undefined ? {} : { "content-type": "application/json" }),
-    })
+    const headers =
+      init.headers ?? (init.body === undefined ? {} : { "content-type": "application/json" })
+    // Two literal inits, so this also type-checks under DOM types with exact optional properties
+    // (the web e2e imports this file).
+    return body === undefined
+      ? new Request(`${url}${path}`, { method, headers })
+      : new Request(`${url}${path}`, {
+          method,
+          headers,
+          body: body as NonNullable<RequestInit["body"]>,
+        })
   }
 
   const host: TestHost = {
