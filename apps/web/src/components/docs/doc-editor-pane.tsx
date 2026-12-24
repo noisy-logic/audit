@@ -270,8 +270,6 @@ const DocPaneBody = ({
   // a rename returned, as the doc query may not have refetched before the next rename.
   const sentTitle = useRef<string | null>(null)
   const renamedVersion = useRef(0)
-  const docVersion = useRef(doc.version)
-  docVersion.current = doc.version
 
   // The workspace switch (or the person's opt-in) went off: every source tab returns to live preview.
   useEffect(() => {
@@ -287,7 +285,10 @@ const DocPaneBody = ({
           params: { docId },
           payload: {
             title: next,
-            version: Math.max(docVersion.current, renamedVersion.current),
+            version: Math.max(
+              queryClient.getQueryData(docQuery(docId).queryKey)?.version ?? doc.version,
+              renamedVersion.current,
+            ),
           },
         }),
       ),
