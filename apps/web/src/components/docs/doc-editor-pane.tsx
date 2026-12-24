@@ -273,6 +273,27 @@ const DocPaneBody = ({
   const sentTitle = useRef<string | null>(null)
   const renamedVersion = useRef(0)
 
+  // Enter in the title before the note could take a caret: it goes to the note's start once it can,
+  // unless focus moved somewhere else meanwhile.
+  const caretToStart = useRef(false)
+  useEffect(() => {
+    if (editor === null) return
+    const settle = () => {
+      if (!caretToStart.current || !editor.isEditable) return
+      caretToStart.current = false
+      const focused = document.activeElement
+      if (focused === document.body || focused === editor.view.dom) {
+        editor.view.focus()
+        editor.commands.focus("start")
+      }
+    }
+    settle()
+    editor.on("update", settle)
+    return () => {
+      editor.off("update", settle)
+    }
+  }, [editor])
+
   // The workspace switch (or the person's opt-in) went off: every source tab returns to live preview.
   useEffect(() => {
     if (!me.sourceMode) clearTabSources()
@@ -629,7 +650,19 @@ const DocPaneBody = ({
                   // As in Obsidian: Enter or ↓ in the title goes on to the note's first line.
                   event.preventDefault()
                   commitTitle()
-                  editorRef.current?.commands.focus("start")
+                  const current = editorRef.current
+                  if (current !== null && current.isEditable) {
+                    // Tiptap moves focus on the next frame; a key typed before it (a slow device,
+                    // a fast typist) would still land in the title. Focus moves now.
+                    current.view.focus()
+                    current.commands.focus("start")
+                  } else {
+                    // Still loading: the caret goes to the start once the note can take it, and
+                    // keys typed meanwhile never land in the title.
+                    caretToStart.current = true
+                    if (current !== null) focusEditor(current)
+                    else event.currentTarget.blur()
+                  }
                 } else if (event.key === "Escape") {
                   setTitle(doc.title)
                   event.currentTarget.blur()
