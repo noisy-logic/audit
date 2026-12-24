@@ -3,11 +3,14 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { MessageSquare } from "lucide-react"
 import type { DocComment } from "@audit/domain/docs/schema"
+import type { RichDoc } from "@audit/domain/tasks/schema"
 import type { CommentId, DocId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
-import { Textarea } from "@audit/ui/textarea.tsx"
 import { callApi } from "../../lib/api.ts"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { RichText } from "../rich-text/rich-text.tsx"
+import { RichEditor } from "../task-panel/rich-editor.tsx"
+import { emptyDoc, richText } from "../task-panel/rich-text.ts"
 import { commentsQuery } from "./queries.ts"
 
 /** A selection the user wants to comment on, encoded as Yjs anchors plus the quoted text. */
@@ -28,13 +31,18 @@ interface CommentsPanelProps {
   readonly onPendingDone: () => void
 }
 
-/** Plain text as the minimal Tiptap doc the comment body is stored in. */
-const richFromText = (text: string): DocComment["body"] => ({
-  type: "doc",
-  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-})
+/** Whether a draft holds anything: text, a mention or a link. */
+const isBlank = (doc: RichDoc) => {
+  if (richText(doc).trim() !== "") return false
+  const json = JSON.stringify(doc)
+  return !json.includes('"type":"mention"') && !json.includes('"type":"wikilink"')
+}
 
-/** Anchored comment threads with replies, resolve/reopen and delete. */
+/**
+ * Anchored comment threads with replies, resolve/reopen and delete. Comments use the shared
+ * rich-text field (`@` mentions notify, `[[` links are references); old plain comments render as
+ * their text.
+ */
 export const CommentsPanel = ({
   docId,
   comments,
@@ -47,19 +55,21 @@ export const CommentsPanel = ({
 }: CommentsPanelProps) => {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState("")
+  const [draft, setDraft] = useState<RichDoc>(emptyDoc)
   const [replyTo, setReplyTo] = useState<CommentId | null>(null)
-  const [replyDraft, setReplyDraft] = useState("")
+  const [replyDraft, setReplyDraft] = useState<RichDoc>(emptyDoc)
+  // Remounts a composer after a send: the editor reads its content once.
+  const [composerKey, setComposerKey] = useState(0)
   const [error, setError] = useState<unknown>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: commentsQuery(docId).queryKey })
 
   const create = useMutation({
-    mutationFn: (input: { readonly text: string; readonly parent: CommentId | null }) =>
+    mutationFn: (input: { readonly body: RichDoc; readonly parent: CommentId | null }) =>
       callApi((api) =>
         api.docs.createComment({
           params: { docId },
           payload: {
-            body: richFromText(input.text),
+            body: input.body,
             anchor:
               input.parent === null && pending !== null
                 ? { from: pending.from, to: pending.to, quote: pending.quote }
@@ -71,12 +81,13 @@ export const CommentsPanel = ({
     onSuccess: (_comment, input) => {
       setError(null)
       if (input.parent === null) {
-        setDraft("")
+        setDraft(emptyDoc)
         onPendingDone()
       } else {
-        setReplyDraft("")
+        setReplyDraft(emptyDoc)
         setReplyTo(null)
       }
+      setComposerKey((value) => value + 1)
       void refresh()
     },
     onError: setError,
@@ -120,8 +131,7 @@ export const CommentsPanel = ({
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault()
-            const text = draft.trim()
-            if (text !== "") create.mutate({ text, parent: null })
+            if (!isBlank(draft)) create.mutate({ body: draft, parent: null })
           }}
         >
           {pending !== null && (
@@ -132,17 +142,13 @@ export const CommentsPanel = ({
               </button>
             </p>
           )}
-          <label htmlFor="comment-draft" className="sr-only">
-            {t`New comment`}
-          </label>
-          <Textarea
-            id="comment-draft"
-            value={draft}
-            maxLength={5000}
-            placeholder={t`Add a comment`}
-            onChange={(event) => setDraft(event.target.value)}
+          <RichEditor
+            key={`new-${composerKey}`}
+            value={emptyDoc}
+            label={t`New comment`}
+            onChange={setDraft}
           />
-          <Button type="submit" size="sm" disabled={create.isPending || draft.trim() === ""}>
+          <Button type="submit" size="sm" disabled={create.isPending || isBlank(draft)}>
             <Trans>Comment</Trans>
           </Button>
         </form>
@@ -159,9 +165,9 @@ export const CommentsPanel = ({
               {typeof quote === "string" && quote !== "" && (
                 <q className="mb-2 block text-xs text-fg-muted">{quote}</q>
               )}
-              <p className={resolved ? "text-fg-muted line-through" : undefined}>
-                {comment.bodyText}
-              </p>
+              <div className={resolved ? "text-fg-muted line-through" : undefined}>
+                <RichText doc={comment.body} variant="compact" />
+              </div>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 {canComment && (
                   <button
@@ -197,7 +203,7 @@ export const CommentsPanel = ({
                 <ul className="mt-3 space-y-2 border-l pl-3">
                   {repliesOf(comment.id).map((reply) => (
                     <li key={reply.id} className="text-sm">
-                      {reply.bodyText}
+                      <RichText doc={reply.body} variant="compact" />
                       {(canManage || reply.authorId === currentUserId) && (
                         <button
                           type="button"
@@ -216,18 +222,15 @@ export const CommentsPanel = ({
                   className="mt-3 space-y-2"
                   onSubmit={(event) => {
                     event.preventDefault()
-                    const text = replyDraft.trim()
-                    if (text !== "") create.mutate({ text, parent: comment.id })
+                    if (!isBlank(replyDraft))
+                      create.mutate({ body: replyDraft, parent: comment.id })
                   }}
                 >
-                  <label htmlFor={`reply-${comment.id}`} className="sr-only">
-                    {t`Reply`}
-                  </label>
-                  <Textarea
-                    id={`reply-${comment.id}`}
-                    value={replyDraft}
-                    maxLength={5000}
-                    onChange={(event) => setReplyDraft(event.target.value)}
+                  <RichEditor
+                    key={`reply-${comment.id}-${composerKey}`}
+                    value={emptyDoc}
+                    label={t`Reply`}
+                    onChange={setReplyDraft}
                   />
                   <Button type="submit" size="sm" disabled={create.isPending}>
                     <Trans>Reply</Trans>
