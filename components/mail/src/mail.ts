@@ -131,7 +131,10 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
     draftRoutes(ctx)
     hookRoutes(ctx)
 
-    host.jobs.handle(SEND_JOB, (data) => runSendJob(outbox, data), { timeLimitMs: 5 * 60_000 })
+    // Inside the lease: the time limit plus the host's grace after it is shorter than `sendLeaseMs`.
+    host.jobs.handle(SEND_JOB, (data, { signal }) => runSendJob(outbox, data, signal), {
+      timeLimitMs: 2 * 60_000,
+    })
 
     /** Whether the account's owner is still an active member. */
     const active = async (account: Account): Promise<boolean> =>
