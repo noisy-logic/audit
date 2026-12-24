@@ -486,7 +486,7 @@ describe("messages without text", () => {
 
 describe("threads", () => {
   test("the Threads badge counts unread replies in one query, over the channels still readable", async () => {
-    const gus = await addPerson(database, owner, "Gus", "member")
+    const gus = await addPerson(database, owner, "Badge Reader", "member")
     const as = (person: Person) => runAs(database, person.actor)
     const open = [await newChannel("badge-a", "public"), await newChannel("badge-b", "public")]
     const closed = await newChannel("badge-private", "private")
