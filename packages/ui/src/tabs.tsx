@@ -53,5 +53,13 @@ export function TabsContent({
   className,
   ...props
 }: Omit<TabsPrimitive.Panel.Props, "className"> & { readonly className?: string }) {
-  return <TabsPrimitive.Panel className={cn("min-w-0 flex-1 outline-none", className)} {...props} />
+  return (
+    <TabsPrimitive.Panel
+      className={cn(
+        "min-w-0 flex-1 rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        className,
+      )}
+      {...props}
+    />
+  )
 }

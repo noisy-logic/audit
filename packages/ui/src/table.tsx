@@ -153,7 +153,7 @@ export function TableCell({
  */
 export function TableActionsHead({ label }: { readonly label: string }) {
   return (
-    <TableHead className="sticky end-0 w-0 bg-elevated text-end">
+    <TableHead className="sticky end-0 w-0 bg-elevated text-end shadow-[inset_1px_0_0_var(--hairline)]">
       <span className="sr-only">{label}</span>
     </TableHead>
   )
@@ -163,7 +163,11 @@ export function TableActionsCell({ className, ...props }: React.ComponentProps<"
   return (
     <TableCell
       data-slot="table-actions"
-      className={cn("sticky end-0 w-0 bg-surface text-end", className)}
+      className={cn(
+        // A line at its start edge shows that columns scroll under it.
+        "sticky end-0 w-0 bg-surface text-end shadow-[inset_1px_0_0_var(--hairline)] max-sm:shadow-none",
+        className,
+      )}
       {...props}
     />
   )

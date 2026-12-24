@@ -121,3 +121,46 @@
     padding-inline-start: 2rem;
   }
 }
+
+/*
+ * Forced colours (Windows contrast themes). The browser drops backgrounds and shadows, so fills
+ * that mark state and `ring`-drawn outlines vanish. Unlayered, so they win over utilities.
+ */
+@media (forced-colors: active) {
+  /* Focus as a real outline, also on controls that draw their ring as a shadow. */
+  :focus-visible {
+    outline-style: solid;
+    outline-color: Highlight;
+  }
+
+  /* Popups and dialogs keep an edge against the page behind them. */
+  [role="dialog"],
+  [role="alertdialog"],
+  [role="menu"],
+  [role="listbox"],
+  [role="tooltip"],
+  [data-side][data-open] {
+    outline: 1px solid CanvasText;
+  }
+
+  /* The item the keyboard or pointer is on, in menus and lists. */
+  [data-highlighted],
+  [role="option"][aria-selected="true"],
+  [cmdk-item][data-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* Chosen items: the current page or tab, pressed toggles, selected rows and cards. */
+  [aria-current="page"]:not(span),
+  [data-active]:not([role="option"]),
+  [aria-pressed="true"],
+  [role="treeitem"][aria-selected="true"],
+  [role="row"][aria-selected="true"],
+  [data-selected=""] {
+    forced-color-adjust: none;
+    background: SelectedItem;
+    color: SelectedItemText;
+  }
+}

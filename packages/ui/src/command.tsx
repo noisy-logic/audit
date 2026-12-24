@@ -45,7 +45,7 @@ export function CommandDialog({
       <DialogContent
         showCloseButton={false}
         // Capped so it ends above the viewport bottom at any zoom; the list scrolls inside.
-        className="top-[15vh] flex max-h-[calc(100dvh-15vh-1rem)] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
+        className="top-[15vh] my-0 flex max-h-[calc(100dvh-15vh-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         {description !== undefined && (

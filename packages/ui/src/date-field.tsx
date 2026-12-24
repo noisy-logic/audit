@@ -1,0 +1,234 @@
+import { useLingui } from "@lingui/react/macro"
+import { cn } from "cn"
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
+import { useRef, useState, type KeyboardEvent } from "react"
+import { Button } from "./button.tsx"
+import { fieldClass } from "./input.tsx"
+import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
+
+const DAY_MS = 86_400_000
+
+/** `YYYY-MM-DD` as a UTC midnight, so day arithmetic never meets a clock change. */
+const parse = (value: string): Date | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return match === null ? null : new Date(Date.UTC(+match[1]!, +match[2]! - 1, +match[3]!))
+}
+const format = (date: Date) => date.toISOString().slice(0, 10)
+const addDays = (date: Date, days: number) => new Date(date.getTime() + days * DAY_MS)
+/** The same day `months` later, or that month's last day when it is shorter. */
+const addMonths = (date: Date, months: number) => {
+  const target = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1))
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0))
+  target.setUTCDate(Math.min(date.getUTCDate(), last.getUTCDate()))
+  return target
+}
+
+/** First day of the week in the locale, 1 (Monday) to 7 (Sunday). */
+const weekStart = (locale: string): number => {
+  try {
+    const info = new Intl.Locale(locale) as Intl.Locale & {
+      getWeekInfo?: () => { firstDay: number }
+      weekInfo?: { firstDay: number }
+    }
+    return info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay ?? 1
+  } catch {
+    return 1
+  }
+}
+
+export interface DateFieldProps {
+  /** `YYYY-MM-DD`, or `""` for none. */
+  readonly value: string
+  readonly onValueChange: (value: string) => void
+  readonly id?: string
+  readonly disabled?: boolean
+  readonly placeholder?: string
+  readonly className?: string
+  readonly "aria-label"?: string
+  readonly "aria-labelledby"?: string
+  readonly "aria-describedby"?: string
+  readonly "aria-invalid"?: boolean
+}
+
+/**
+ * A date picker in place of the browser's: a button with the date in the reader's language that
+ * opens a month grid. In the grid the arrows move by day and week, Page Up and Page Down by
+ * month, Home and End to the week's ends, Enter or Space picks, Escape closes.
+ */
+export function DateField({
+  value,
+  onValueChange,
+  id,
+  disabled,
+  placeholder,
+  className,
+  ...aria
+}: DateFieldProps) {
+  const { t, i18n } = useLingui()
+  const locale = i18n.locale
+  const [open, setOpen] = useState(false)
+  const chosen = parse(value)
+  const [focused, setFocused] = useState<Date>(() => chosen ?? parse(format(new Date()))!)
+  const grid = useRef<HTMLTableElement>(null)
+
+  const label =
+    chosen === null
+      ? (placeholder ?? t`Choose a date`)
+      : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(chosen)
+  const first = weekStart(locale) % 7
+  const monthStart = new Date(Date.UTC(focused.getUTCFullYear(), focused.getUTCMonth(), 1))
+  const gridStart = addDays(monthStart, -((monthStart.getUTCDay() - first + 7) % 7))
+  const days = Array.from({ length: 42 }, (_, index) => addDays(gridStart, index))
+  const [today] = useState(() => format(new Date()))
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
+  const weekdayLong = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" })
+  const dayName = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" })
+  const monthName = new Intl.DateTimeFormat(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(monthStart)
+
+  const moveTo = (next: Date) => {
+    setFocused(next)
+    // The cell exists once the month it is in has rendered.
+    requestAnimationFrame(() =>
+      grid.current?.querySelector<HTMLElement>(`[data-date="${format(next)}"]`)?.focus(),
+    )
+  }
+  const pick = (date: Date) => {
+    onValueChange(format(date))
+    setOpen(false)
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    const column = (focused.getUTCDay() - first + 7) % 7
+    const step: Record<string, () => Date> = {
+      ArrowLeft: () => addDays(focused, -1),
+      ArrowRight: () => addDays(focused, 1),
+      ArrowUp: () => addDays(focused, -7),
+      ArrowDown: () => addDays(focused, 7),
+      PageUp: () => addMonths(focused, event.shiftKey ? -12 : -1),
+      PageDown: () => addMonths(focused, event.shiftKey ? 12 : 1),
+      Home: () => addDays(focused, -column),
+      End: () => addDays(focused, 6 - column),
+    }
+    const next = step[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    moveTo(next())
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) setFocused(chosen ?? parse(today)!)
+      }}
+    >
+      <PopoverTrigger
+        id={id}
+        disabled={disabled}
+        {...aria}
+        className={cn(
+          fieldClass,
+          "flex h-(--control-md) cursor-pointer items-center justify-between gap-2 pe-2 text-start whitespace-nowrap select-none data-popup-open:border-focus max-md:h-11",
+          className,
+        )}
+      >
+        <span className={cn("min-w-0 truncate", chosen === null && "text-fg-muted")}>{label}</span>
+        <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-auto p-2"
+        aria-label={t`Choose a date`}
+        initialFocus={() =>
+          grid.current?.querySelector<HTMLElement>('[tabindex="0"]') ?? grid.current ?? true
+        }
+      >
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t`Previous month`}
+            onClick={() => setFocused(addMonths(focused, -1))}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <span aria-live="polite" className="text-sm font-medium capitalize">
+            {monthName}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t`Next month`}
+            onClick={() => setFocused(addMonths(focused, 1))}
+          >
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+        {/* The days' buttons take focus; the grid itself only gathers their keys. */}
+        <table
+          ref={grid}
+          role="grid"
+          tabIndex={-1}
+          aria-label={monthName}
+          onKeyDown={onKeyDown}
+          className="border-collapse outline-none"
+        >
+          <thead>
+            <tr>
+              {days.slice(0, 7).map((day) => (
+                <th
+                  key={day.getUTCDay()}
+                  scope="col"
+                  abbr={weekdayLong.format(day)}
+                  className="py-1 text-center text-xs font-normal text-fg-muted"
+                >
+                  {weekday.format(day)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[0, 1, 2, 3, 4, 5].map((week) => (
+              <tr key={week}>
+                {days.slice(week * 7, week * 7 + 7).map((day) => {
+                  const key = format(day)
+                  const inMonth = day.getUTCMonth() === monthStart.getUTCMonth()
+                  const isChosen = key === value
+                  return (
+                    <td key={key} aria-selected={isChosen} className="p-0">
+                      <button
+                        type="button"
+                        data-date={key}
+                        tabIndex={key === format(focused) ? 0 : -1}
+                        aria-label={dayName.format(day)}
+                        aria-current={key === today ? "date" : undefined}
+                        onClick={() => pick(day)}
+                        onFocus={() => {
+                          if (key !== format(focused)) setFocused(day)
+                        }}
+                        className={cn(
+                          "flex size-8 items-center justify-center rounded-md text-sm tabular-nums hover:bg-tint max-md:size-11",
+                          !inMonth && "text-fg-muted",
+                          key === today && "font-semibold underline underline-offset-4",
+                          isChosen && "bg-accent text-accent-fg hover:bg-accent/90",
+                        )}
+                      >
+                        {day.getUTCDate()}
+                      </button>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </PopoverContent>
+    </Popover>
+  )
+}
