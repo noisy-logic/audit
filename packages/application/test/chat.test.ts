@@ -427,6 +427,33 @@ describe("channels and unread state", () => {
   })
 })
 
+describe("messages without text", () => {
+  test("a message of only an image or a file is posted and named by it; an empty one is refused", async () => {
+    const channel = await newChannel("files-only", "public")
+    const post = (content: ReadonlyArray<unknown>) =>
+      exitAs(
+        database,
+        owner.actor,
+      )(chat.postMessage.execute({ channelId: channel.id, body: { type: "doc", content } }))
+    const image = await post([
+      {
+        type: "image",
+        attrs: { src: "/files/00000000-0000-4000-8000-0000000000f1", alt: "chart.png" },
+      },
+      { type: "paragraph" },
+    ])
+    expect(Exit.isSuccess(image) && image.value.bodyText).toBe("chart.png")
+    const file = await post([
+      {
+        type: "fileAttachment",
+        attrs: { fileId: "00000000-0000-4000-8000-0000000000f2", name: "notes.txt", size: 3 },
+      },
+    ])
+    expect(Exit.isSuccess(file) && file.value.bodyText).toBe("notes.txt")
+    expect(failureTag(await post([{ type: "paragraph" }]))).toBe("ValidationError")
+  })
+})
+
 describe("threads", () => {
   test("a reply bumps the root's reply count and auto-follows the thread for its author", async () => {
     const channel = await newChannel("threads", "public")
