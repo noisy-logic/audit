@@ -2,6 +2,7 @@
  * Limits, timings and the few seams tests need. Production uses the defaults; tests shorten the
  * timings, add their own certificate authority and map the standard mail ports to local ones.
  */
+import type { ComponentNet } from "@audit/component-sdk/server"
 import type { Discovery } from "./accounts/discovery.ts"
 
 export interface MailLimits {
@@ -21,6 +22,8 @@ export interface MailLimits {
   readonly storedBodyChars: number
   /** Concurrent IMAP operations (syncs, actions, downloads) across all accounts. */
   readonly concurrentOperations: number
+  /** Concurrent IMAP operations for one person, across their accounts. */
+  readonly operationsPerUser: number
   /** Remote image size, in bytes. */
   readonly imageBytes: number
   /** Remote image fetch time, in milliseconds. */
@@ -47,6 +50,16 @@ export interface MailTimings {
   readonly imageUrlSeconds: number
   /** How long a send attempt holds its draft before another attempt may take over. */
   readonly sendLeaseMs: number
+  /** Longest an IMAP operation may run before its connection is closed. */
+  readonly operationMs: number
+  /** Longest a request waits for its account's connection before answering busy. */
+  readonly requestWaitMs: number
+  /** First delay before sending again after a temporary failure; doubles up to 10 minutes. */
+  readonly sendRetryMs: number
+  /** A download nobody reads from for this long is ended. */
+  readonly streamIdleMs: number
+  /** Refused accounts (password, certificate, host) are tried again after this long. */
+  readonly refusedRetryMs: number
 }
 
 /** Maps an address and port to the socket actually opened. */
@@ -65,6 +78,11 @@ export interface MailOptions {
    * documentation addresses their fake DNS returns at local servers.
    */
   readonly dial?: Dial
+  /**
+   * Replaces `host.net`, for tests against the real server, whose `resolvePublic` refuses the
+   * loopback test servers. Only `createMailServer` takes it; the package entry never passes it.
+   */
+  readonly net?: ComponentNet
   /** DNS lookups for provider discovery. */
   readonly discovery?: Discovery
   /** Whether IMAP sessions start (and IDLE) when the component activates. */
@@ -75,11 +93,12 @@ export const DEFAULT_LIMITS: MailLimits = {
   accountsPerUser: 10,
   initialMessages: 300,
   olderBatch: 200,
-  syncChunk: 50,
+  syncChunk: 25,
   syncBodyBytes: 1024 * 1024,
   messageBytes: 40 * 1024 * 1024,
   storedBodyChars: 512 * 1024,
   concurrentOperations: 8,
+  operationsPerUser: 3,
   imageBytes: 5 * 1024 * 1024,
   imageTimeoutMs: 10_000,
   draftAttachmentBytes: 25 * 1024 * 1024,
@@ -95,4 +114,9 @@ export const DEFAULT_TIMINGS: MailTimings = {
   syncCron: "*/5 * * * *",
   imageUrlSeconds: 24 * 60 * 60,
   sendLeaseMs: 2 * 60_000,
+  operationMs: 5 * 60_000,
+  requestWaitMs: 20_000,
+  sendRetryMs: 30_000,
+  streamIdleMs: 60_000,
+  refusedRetryMs: 6 * 60 * 60_000,
 }

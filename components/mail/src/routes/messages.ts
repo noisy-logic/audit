@@ -1,5 +1,5 @@
 /** Reading: thread lists, threads, messages with their safe document, attachments, actions, search. */
-import { Readable } from "node:stream"
+import { htmlText } from "../mail/parse.ts"
 import type { ImapFlow, MailboxObject } from "imapflow"
 import { ACTIONS, applyLocally } from "../actions.ts"
 import type { MailContext } from "../context.ts"
@@ -53,9 +53,13 @@ export const attachmentDisposition = (kind: "attachment" | "inline", filename: s
   return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`
 }
 
+/** The longest a download may keep its account's connection, whatever the reader does. */
+const STREAM_MAX_MS = 30 * 60_000
+
 /**
- * Streams one body part from IMAP. The account's connection stays with the download until the
- * stream ends or the reader goes away.
+ * Streams one body part from IMAP, failing (not cutting short) one larger than `maxBytes`. The
+ * account's connection stays with the download until the stream ends, the reader cancels or
+ * stops reading for `streamIdleMs`, the session stops, or 30 minutes pass.
  */
 export const streamPart = async (
   ctx: MailContext,
@@ -70,42 +74,86 @@ export const streamPart = async (
   const account = await accountById(ctx.host.db, message.account_id)
   const folder = await folderById(ctx.host.db, message.folder_id)
   if (account === null || folder === null || message.uid === null) return null
-  return ctx.sessions.of(account).runHeld(async (client: ImapFlow) => {
-    const lock = await client.getMailboxLock(folder.path, { description: "download" })
-    let released = false
-    const release = () => {
-      if (!released) lock.release()
-      released = true
-    }
-    try {
-      if ((client.mailbox as MailboxObject).uidValidity !== folder.uidvalidity) {
-        release()
-        return { value: null, hold: Promise.resolve() }
+  const session = ctx.sessions.of(account)
+  return session.runHeld(
+    async (client: ImapFlow) => {
+      const lock = await client.getMailboxLock(folder.path, { description: "download" })
+      let released = false
+      const release = () => {
+        if (!released) lock.release()
+        released = true
       }
-      const download = await client.download(String(message.uid), part, {
-        uid: true,
-        decodeText: false,
-        maxBytes,
-      })
-      if (download.content === undefined) {
+      try {
+        if ((client.mailbox as MailboxObject).uidValidity !== folder.uidvalidity) {
+          release()
+          return { value: null, hold: Promise.resolve() }
+        }
+        // One byte over the limit tells a part that is too large from one that fits exactly.
+        const download = await client.download(String(message.uid), part, {
+          uid: true,
+          decodeText: false,
+          maxBytes: maxBytes + 1,
+        })
+        if (download.content === undefined) {
+          release()
+          return { value: null, hold: Promise.resolve() }
+        }
+        const content = download.content
+        const chunks = content[Symbol.asyncIterator]() as AsyncIterator<Buffer>
+        const { promise: hold, resolve } = Promise.withResolvers<void>()
+        const started = Date.now()
+        let lastRead = started
+        let sent = 0
+        let ended = false
+        const end = () => {
+          if (ended) return
+          ended = true
+          clearInterval(watch)
+          forget()
+          content.destroy()
+          release()
+          resolve()
+        }
+        const forget = session.whenStopped(end)
+        const watch = setInterval(
+          () => {
+            const now = Date.now()
+            if (now - lastRead > ctx.timings.streamIdleMs || now - started > STREAM_MAX_MS) end()
+          },
+          Math.min(ctx.timings.streamIdleMs / 2, 5_000),
+        )
+        const stream = new ReadableStream<Uint8Array>({
+          pull: async (controller) => {
+            lastRead = Date.now()
+            try {
+              const next = await chunks.next()
+              if (next.done === true || ended) {
+                controller.close()
+                end()
+                return
+              }
+              sent += next.value.byteLength
+              if (sent > maxBytes) {
+                controller.error(new Error("The part is larger than the limit"))
+                end()
+                return
+              }
+              controller.enqueue(new Uint8Array(next.value))
+            } catch (error) {
+              controller.error(error)
+              end()
+            }
+          },
+          cancel: () => end(),
+        })
+        return { value: stream, hold }
+      } catch (error) {
         release()
-        return { value: null, hold: Promise.resolve() }
+        throw error
       }
-      const content = download.content
-      const { promise: hold, resolve } = Promise.withResolvers<void>()
-      const done = () => {
-        release()
-        resolve()
-      }
-      content.once("end", done)
-      content.once("error", done)
-      content.once("close", done)
-      return { value: Readable.toWeb(content) as ReadableStream<Uint8Array>, hold }
-    } catch (error) {
-      release()
-      throw error
-    }
-  })
+    },
+    { waitMs: ctx.timings.requestWaitMs },
+  )
 }
 
 export const RASTER = /^image\/(png|jpeg|gif|webp|avif|bmp)$/
@@ -134,7 +182,7 @@ export const messageRoutes = (ctx: MailContext): void => {
     const cursor = cursorParam(query)
     const rows = await host.db.query<MessageRow>(
       `select ${SUMMARY_COLUMNS} from messages m
-        where m.folder_id = $1 and ($2::timestamptz is null or (m.received_at, m.id) < ($2::timestamptz, $3::uuid))
+        where m.view_folder_id = $1 and not m.hidden and ($2::timestamptz is null or (m.received_at, m.id) < ($2::timestamptz, $3::uuid))
         order by m.received_at desc, m.id desc limit $4`,
       [folder.id, cursor?.at ?? null, cursor?.id ?? null, limit],
     )
@@ -153,7 +201,7 @@ export const messageRoutes = (ctx: MailContext): void => {
     if (!isUuid(threadId)) throw notFound()
     const rows = await host.db.query<MessageRow>(
       `select ${SUMMARY_COLUMNS} from messages m join accounts a on a.id = m.account_id
-        where m.thread_id = $1 and a.user_id = $2
+        where m.thread_id = $1 and a.user_id = $2 and not m.hidden
         order by coalesce(m.sent_at, m.received_at), m.id limit 500`,
       [threadId, user.id],
     )
@@ -172,7 +220,9 @@ export const messageRoutes = (ctx: MailContext): void => {
         const uid = Number(row.uid)
         await ctx.sessions
           .of(account)
-          .run((client) => fetchBody(ctx.sync, client, folder, { id: row.id, uid }))
+          .run((client) => fetchBody(ctx.sync, client, folder, { id: row.id, uid }), {
+            waitMs: ctx.timings.requestWaitMs,
+          })
         row = await ownedMessage(host.db, userId, row.id)
       }
     }
@@ -186,34 +236,44 @@ export const messageRoutes = (ctx: MailContext): void => {
         .filter((entry) => entry.content_id !== null)
         .map((entry) => [entry.content_id!, entry]),
     )
-    const sanitized =
-      row.body_html === null
-        ? null
-        : sanitizeMailHtml(
-            row.body_html,
-            {
-              cid: (contentId) => {
-                const attachment = byCid.get(contentId)
-                if (attachment === undefined || !RASTER.test(attachment.mime_type)) return null
-                const token = signToken(
-                  ctx.signingKey,
-                  { kind: "cid", userId, messageId: row.id, attachmentId: attachment.id },
-                  expires,
-                )
-                return `${ctx.imageOrigin}cid/${token}`
-              },
-              remote: (url) =>
-                allowImages
-                  ? `${ctx.imageOrigin}img/${signToken(ctx.signingKey, { kind: "remote", userId, messageId: row.id, url }, expires)}`
-                  : null,
+    const sanitize = (html: string) => {
+      try {
+        return sanitizeMailHtml(
+          html,
+          {
+            cid: (contentId) => {
+              const attachment = byCid.get(contentId)
+              if (attachment === undefined || !RASTER.test(attachment.mime_type)) return null
+              const token = signToken(
+                ctx.signingKey,
+                { kind: "cid", userId, messageId: row.id, attachmentId: attachment.id },
+                expires,
+              )
+              return `${ctx.imageOrigin}cid?t=${token}`
             },
-            ctx.imageOrigin,
-          )
+            remote: (url) =>
+              allowImages
+                ? `${ctx.imageOrigin}img?t=${signToken(ctx.signingKey, { kind: "remote", userId, messageId: row.id, url }, expires)}`
+                : null,
+          },
+          ctx.imageOrigin,
+        )
+      } catch (error) {
+        // Whatever a crafted message does to the sanitiser, it opens, as text.
+        host.log.warn("Mail HTML could not be sanitised; showing the text", {
+          messageId: row.id,
+          error: String(error),
+        })
+        return null
+      }
+    }
+    const sanitized = row.body_html === null ? null : sanitize(row.body_html)
+    const text = row.body_text ?? (row.body_html === null ? null : htmlText(row.body_html))
     const document =
       sanitized === null
-        ? row.body_text === null
+        ? text === null
           ? null
-          : textDocument(row.body_text, ctx.imageOrigin)
+          : textDocument(text, ctx.imageOrigin)
         : mailDocument(sanitized, ctx.imageOrigin)
     return { row, attachments, sanitized, document }
   }

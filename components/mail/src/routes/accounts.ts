@@ -83,6 +83,15 @@ export const accountRoutes = (ctx: MailContext): void => {
         "No settings are known for this address; enter the servers",
       )
     }
+    // SRV answers are unauthenticated DNS: the password goes there only once the person has seen
+    // the servers and sent them back (from GET /discovery).
+    if (found?.source === "srv") {
+      throw new HttpError(
+        422,
+        "confirm_settings",
+        `Check the servers found for this address: IMAP ${imap.host}:${imap.port}, SMTP ${smtp.host}:${smtp.port}`,
+      )
+    }
     const auth: MailAuth = {
       kind: "password",
       username: body.username ?? email,
@@ -126,6 +135,13 @@ export const accountRoutes = (ctx: MailContext): void => {
       body.smtp !== undefined
     const imap = body.imap ?? account.imap
     const smtp = body.smtp ?? account.smtp
+    // The stored password goes only to the servers it was saved for: a new host needs it again.
+    const hostChanged =
+      (body.imap !== undefined && body.imap.host !== account.imap.host) ||
+      (body.smtp !== undefined && body.smtp.host !== account.smtp.host)
+    if (hostChanged && body.password === undefined) {
+      throw new HttpError(400, "password_required", "Enter the password to use other servers")
+    }
     let auth: MailAuth | null = null
     if (connectionChanged) {
       const stored = body.password === undefined ? await loadAuth(host.secrets, account) : null
@@ -171,9 +187,10 @@ export const accountRoutes = (ctx: MailContext): void => {
 
   route("DELETE", "/accounts/:accountId", async ({ user, params }) => {
     const account = await ownedAccount(host.db, user.id, params["accountId"])
-    await ctx.sessions.stop(account.id)
+    // Row and password first: a session started meanwhile finds no account and does not connect.
     await host.db.query(`delete from accounts where id = $1`, [account.id])
     await deleteAuth(host.secrets, account.id)
+    await ctx.sessions.stop(account.id)
     await host.trail.record({
       action: "account.remove",
       userId: user.id,
@@ -200,8 +217,10 @@ export const accountRoutes = (ctx: MailContext): void => {
     const account = await ownedAccount(host.db, user.id, folder.accountId)
     const loaded = await ctx.sessions
       .of(account)
-      .run((client) =>
-        syncOlder(ctx.sync, client, account, folder, body.count ?? ctx.limits.olderBatch),
+      .run(
+        (client) =>
+          syncOlder(ctx.sync, client, account, folder, body.count ?? ctx.limits.olderBatch),
+        { waitMs: ctx.timings.requestWaitMs },
       )
     if (loaded) await ctx.publish.folders(user.id, account.id, [folder.id])
     const [state] = await host.db.query<{ history_complete: boolean }>(

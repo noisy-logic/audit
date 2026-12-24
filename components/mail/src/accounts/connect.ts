@@ -31,7 +31,18 @@ export interface Dialer {
   readonly dial?: Dial
 }
 
-/** The address to connect to: the first public one, or `host_not_allowed`. */
+/**
+ * Whether `resolvePublic` refused because the name does not resolve (a DNS outage passes) rather
+ * than because it names a private address. The host says so in `code`; a host that predates the
+ * codes says it in the message.
+ */
+const unresolved = (error: unknown): boolean => {
+  if (typeof error !== "object" || error === null) return false
+  if ("code" in error && typeof error.code === "string") return error.code === "unresolved"
+  return "message" in error && /does not resolve/i.test(String(error.message))
+}
+
+/** The address to connect to: the first public one, or why there is none. */
 export const publicAddress = async (
   dialer: Dialer,
   host: string,
@@ -40,7 +51,9 @@ export const publicAddress = async (
   let addresses: ReadonlyArray<string>
   try {
     addresses = await dialer.net.resolvePublic(host)
-  } catch {
+  } catch (error) {
+    if (unresolved(error))
+      throw new ConnectError("unreachable", service, `${host} does not resolve`)
     throw new ConnectError("host_not_allowed", service, `${host} is not a public host`)
   }
   const address = addresses[0]
@@ -56,15 +69,23 @@ const tlsOptions = (dialer: Dialer, servername: string) => ({
   ...(dialer.ca === undefined ? {} : { ca: [...dialer.ca] }),
 })
 
+/** IMAP response codes (RFC 5530) of a refused login that say the server, not the password, failed. */
+const TRANSIENT_LOGIN = new Set(["UNAVAILABLE", "SERVERBUG", "LIMIT", "INUSE", "OVERQUOTA"])
+
 const describe = (error: unknown): { code: string; text: string; auth: boolean } => {
   const value = (error ?? {}) as {
     code?: unknown
     message?: unknown
     authenticationFailed?: unknown
+    serverResponseCode?: unknown
     responseCode?: unknown
     responseText?: unknown
     response?: unknown
   }
+  const transient =
+    (typeof value.serverResponseCode === "string" &&
+      TRANSIENT_LOGIN.has(value.serverResponseCode.toUpperCase())) ||
+    value.responseCode === 454
   const text = [value.responseText, value.response, value.message].find(
     (entry) => typeof entry === "string",
   )
@@ -72,7 +93,8 @@ const describe = (error: unknown): { code: string; text: string; auth: boolean }
     code: typeof value.code === "string" ? value.code : "",
     text: typeof text === "string" ? text.replace(/\s+/g, " ").slice(0, 200) : "",
     auth:
-      value.authenticationFailed === true || value.code === "EAUTH" || value.responseCode === 535,
+      !transient &&
+      (value.authenticationFailed === true || value.code === "EAUTH" || value.responseCode === 535),
   }
 }
 
