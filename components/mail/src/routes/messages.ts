@@ -160,6 +160,21 @@ export const RASTER = /^image\/(png|jpeg|gif|webp|avif|bmp)$/
 
 const ROLES: ReadonlyArray<string> = ["inbox", "sent", "drafts", "archive", "trash", "junk"]
 
+/**
+ * The message document's sandbox. Scripts, forms and top navigation are never allowed; links
+ * open in a new tab outside the sandbox. Only in the app's own frame does the document keep the
+ * app's origin, so the page can read its size; opened directly or framed anywhere else it gets
+ * an opaque origin.
+ */
+const sandboxFor = (request: Request): string => {
+  const framedByApp =
+    request.headers.get("sec-fetch-dest") === "iframe" &&
+    request.headers.get("sec-fetch-site") === "same-origin"
+  return framedByApp
+    ? "sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+    : "sandbox allow-popups allow-popups-to-escape-sandbox"
+}
+
 export const messageRoutes = (ctx: MailContext): void => {
   const { host } = ctx
   const route = router(host)
@@ -351,17 +366,18 @@ export const messageRoutes = (ctx: MailContext): void => {
 
   // The same document as a page, for `<iframe sandbox src>`: its policy also arrives as a header,
   // so it does not inherit the app's policy the way a `srcdoc` document would.
-  route("GET", "/messages/:messageId/document", async ({ user, params, query }) => {
+  route("GET", "/messages/:messageId/document", async ({ request, user, params, query }) => {
     const { document } = await render(user.id, params["messageId"], query.get("images") === "allow")
     if (document === null) throw new HttpError(409, "no_body", "The message body is not available")
     return new Response(document, {
       headers: {
         "content-type": "text/html; charset=utf-8",
         // Only the app itself may frame the message; this policy replaces the app's own.
-        "content-security-policy": `${documentPolicy(ctx.imageOrigin)}; frame-ancestors 'self'; sandbox`,
+        "content-security-policy": `${documentPolicy(ctx.imageOrigin)}; frame-ancestors 'self'; ${sandboxFor(request)}`,
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",
         "cache-control": "private, no-store",
+        vary: "sec-fetch-dest, sec-fetch-site",
       },
     })
   })
