@@ -62,15 +62,21 @@ export interface BoardViewProps {
   readonly loadingColumnId: string | null
 }
 
-/** Focuses a card's drag grip once the card is rendered (a long column may draw it a frame late). */
+/**
+ * Focuses a card's drag grip once the card is rendered (a long column may draw it a frame late).
+ * Two frames: dnd-kit restores focus to the grip it started from one frame after the drop, and that
+ * element is gone once the card moved to another column.
+ */
 const focusGrip = (taskId: string, attempt = 0) => {
-  requestAnimationFrame(() => {
-    const grip = document
-      .getElementById(cardDomId(taskId))
-      ?.querySelector<HTMLElement>("[data-grip]")
-    if (grip) grip.focus()
-    else if (attempt < 10) focusGrip(taskId, attempt + 1)
-  })
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const grip = document
+        .getElementById(cardDomId(taskId))
+        ?.querySelector<HTMLElement>("[data-grip]")
+      if (grip) grip.focus()
+      else if (attempt < 10) focusGrip(taskId, attempt + 1)
+    }),
+  )
 }
 
 export function BoardView({

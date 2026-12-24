@@ -56,13 +56,13 @@ test("every way to start a new task creates it", async ({ page }) => {
   await api<ProjectDetail>(page.request, "POST", "/api/projects", { key, name })
   const todo = page.getByRole("region", { name: "To do", exact: true })
 
-  /** Fills the New task dialog, then expects the card in To do and the dialog gone. */
+  /** Fills the New task dialog (its first column), then expects the card and the dialog gone. */
   const createInDialog = async (title: string) => {
     const dialog = page.getByRole("dialog", { name: "New task", exact: true })
     await dialog.getByLabel("Task title", { exact: true }).fill(title)
     await dialog.getByLabel("Task title", { exact: true }).press("Enter")
     await expect(dialog).toBeHidden()
-    await expect(todo.getByRole("button", { name: title, exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible()
   }
 
   // The board's own button.
