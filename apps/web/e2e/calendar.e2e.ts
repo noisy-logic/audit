@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { api, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
@@ -189,4 +189,88 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
   await page.goto(`/calendar?event=${event.eventId}`)
   // The link opens the event in its details sheet.
   await expect(page.getByRole("dialog").getByRole("heading", { name: linkedTitle })).toBeVisible()
+})
+
+/** Holds a finger on an element long enough to open its context menu, then lifts it. */
+const longPress = async (page: Page, target: Locator) => {
+  await target.scrollIntoViewIfNeeded()
+  const box = await target.boundingBox()
+  if (box === null) throw new Error("nothing to press")
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
+  await page.waitForTimeout(800)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await cdp.detach()
+}
+
+test.describe("the event menu acts on the event, not the grid behind it", () => {
+  test.use({ hasTouch: true })
+
+  for (const view of ["month", "week", "day"] as const) {
+    test(`Copy link and Open in ${view} view, by mouse and by touch`, async ({ page }) => {
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+      const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
+        page.request,
+        "GET",
+        "/api/calendars",
+      )
+      const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
+      const calendar = calendars[0]
+      if (calendar === undefined) throw new Error("no calendar for the owner")
+      const date = new Date().toISOString().slice(0, 10)
+      const title = unique(`Menu ${view}`)
+      const event = await api<{ readonly eventId: string }>(
+        page.request,
+        "POST",
+        `/api/calendars/${calendar.id}/events`,
+        {
+          calendarId: calendar.id,
+          title,
+          startsAt: `${date}T12:00:00.000Z`,
+          endsAt: `${date}T13:00:00.000Z`,
+          allDay: false,
+          timezone: "UTC",
+          rrule: null,
+          location: "",
+          description: null,
+          attendees: [],
+          reminders: [],
+        },
+      )
+
+      await page.goto(`/calendar?view=${view}&date=${date}`)
+      const chip = page
+        .locator("[data-calendar-board]")
+        .getByRole("button", { name: new RegExp(`^${title}, `) })
+      const newEvent = page.getByRole("heading", { name: "New event", exact: true })
+      const details = page.getByRole("dialog").getByRole("heading", { name: title })
+      const copied = () => page.evaluate(() => navigator.clipboard.readText())
+
+      // Mouse: a click on a menu item used to reach the grid and open New event.
+      await chip.click({ button: "right" })
+      await page.getByRole("menuitem", { name: "Copy link", exact: true }).click()
+      await expect.poll(copied).toContain(`/calendar?event=${event.eventId}`)
+      await chip.click({ button: "right" })
+      await page.getByRole("menuitem", { name: "Open", exact: true }).click()
+      await expect(details).toBeVisible()
+      await expect(newEvent).toHaveCount(0)
+      await page.keyboard.press("Escape")
+      await expect(details).toHaveCount(0)
+
+      // Touch: a long press opens the menu (and nothing else); taps run its items.
+      await page.evaluate(() => navigator.clipboard.writeText(""))
+      await longPress(page, chip)
+      const copyItem = page.getByRole("menuitem", { name: "Copy link", exact: true })
+      await expect(copyItem).toBeVisible()
+      await expect(details).toHaveCount(0)
+      await copyItem.tap()
+      await expect.poll(copied).toContain(`/calendar?event=${event.eventId}`)
+      await expect(newEvent).toHaveCount(0)
+      await longPress(page, chip)
+      await page.getByRole("menuitem", { name: "Open", exact: true }).tap()
+      await expect(details).toBeVisible()
+      await expect(newEvent).toHaveCount(0)
+    })
+  }
 })

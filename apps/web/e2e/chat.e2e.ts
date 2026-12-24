@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test"
-import { OWNER, api, paragraph, signIn, unique } from "./helpers.ts"
+import { expect, test, type Locator, type Page } from "@playwright/test"
+import { BASE_URL, OWNER, api, paragraph, signIn, unique } from "./helpers.ts"
 
 interface Channel {
   readonly id: string
@@ -166,4 +166,231 @@ test("files attached in the composer are all in the sent message, with the text"
   await expect(sent).toContainText(first)
   await expect(sent).toContainText(second)
   await expect(sent).toContainText(third)
+})
+
+/** A 1×1 PNG, small enough to inline. */
+const PIXEL_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
+interface FileSpec {
+  readonly name: string
+  readonly type: string
+  /** The bytes in base64. */
+  readonly data: string
+}
+
+const textFile = (label: string): FileSpec => ({
+  name: `${unique(label).replaceAll(" ", "-")}.txt`,
+  type: "text/plain",
+  data: Buffer.from(label).toString("base64"),
+})
+
+/** Pastes files into an editor as the browser does for a copied file or screenshot. */
+const pasteFiles = (target: Locator, files: ReadonlyArray<FileSpec>) =>
+  target.evaluate((element, specs) => {
+    const transfer = new DataTransfer()
+    for (const spec of specs) {
+      const bytes = Uint8Array.from(atob(spec.data), (char) => char.charCodeAt(0))
+      transfer.items.add(new File([bytes], spec.name, { type: spec.type }))
+    }
+    element.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }),
+    )
+  }, files)
+
+/** Drops files on an element as a drag from the desktop does. */
+const dropFiles = async (page: Page, target: Locator, files: ReadonlyArray<FileSpec>) => {
+  const dataTransfer = await page.evaluateHandle((specs) => {
+    const transfer = new DataTransfer()
+    for (const spec of specs) {
+      const bytes = Uint8Array.from(atob(spec.data), (char) => char.charCodeAt(0))
+      transfer.items.add(new File([bytes], spec.name, { type: spec.type }))
+    }
+    return transfer
+  }, files)
+  await target.dispatchEvent("dragover", { dataTransfer })
+  await target.dispatchEvent("drop", { dataTransfer })
+}
+
+test("pasted images and files reach the message, alone, with text and in an edit", async ({
+  page,
+}) => {
+  const channelName = unique("paste room").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: channelName,
+    kind: "public",
+  })
+  await page.goto(`/c/${channel.id}`)
+  const composer = page.getByRole("textbox", { name: /^Message / })
+  const messages = page.getByRole("article", { name: /^Olivia Owner, / })
+
+  // An image alone.
+  const image = {
+    name: `${unique("pixel").replaceAll(" ", "-")}.png`,
+    type: "image/png",
+    data: PIXEL_PNG,
+  }
+  await composer.click()
+  await pasteFiles(composer, [image])
+  await expect(composer.locator(`img[alt="${image.name}"]`)).toBeVisible()
+  await page.keyboard.press("Enter")
+  await expect(messages.locator(`img[alt="${image.name}"]`)).toBeVisible()
+  await expect(composer.locator("img")).toHaveCount(0)
+
+  // A file with text.
+  const text = unique("Pasted with text")
+  const file = textFile("pasted")
+  await composer.click()
+  await page.keyboard.type(text)
+  await pasteFiles(composer, [file])
+  await expect(composer).toContainText(file.name)
+  await page.keyboard.press("Enter")
+  const sent = messages.filter({ hasText: text })
+  await expect(sent).toContainText(file.name)
+
+  // One more, pasted while editing that message.
+  const later = textFile("pasted in edit")
+  await sent.hover()
+  await sent.getByRole("button", { name: "More actions", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  const editor = page.getByRole("textbox", { name: "Edit message", exact: true })
+  await expect(editor).toBeFocused()
+  await pasteFiles(editor, [later])
+  await expect(editor).toContainText(later.name)
+  await page.keyboard.press("Enter")
+  await expect(sent).toContainText(later.name)
+  await expect(sent).toContainText(file.name)
+  await expect(sent).toContainText(text)
+})
+
+test("files picked and dropped in a thread are all in the reply", async ({ page }) => {
+  const channelName = unique("thread files").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: channelName,
+    kind: "public",
+  })
+  const rootText = unique("Root for files")
+  const root = await api<Message>(
+    page.request,
+    "POST",
+    `/api/chat/channels/${channel.id}/messages`,
+    {
+      body: paragraph(rootText),
+    },
+  )
+  await page.goto(`/c/${channel.id}/t/${root.id}`)
+  const thread = page.getByRole("complementary", { name: "Thread", exact: true })
+  const composer = thread.getByRole("textbox", { name: "Reply in thread", exact: true })
+  await composer.click()
+  const text = unique("Reply with files")
+  await page.keyboard.type(text)
+  const picked = textFile("picked")
+  await thread
+    .locator("input[type=file]")
+    .setInputFiles([{ name: picked.name, mimeType: picked.type, buffer: Buffer.from("picked") }])
+  await expect(composer).toContainText(picked.name)
+  // Dropped on the composer's toolbar, not the text: it still joins the message.
+  const dropped = textFile("dropped")
+  await dropFiles(page, thread.getByRole("button", { name: "Attach file", exact: true }), [dropped])
+  await expect(composer).toContainText(dropped.name)
+  await page.keyboard.press("Enter")
+
+  const reply = thread.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: text })
+  await expect(reply).toContainText(picked.name)
+  await expect(reply).toContainText(dropped.name)
+})
+
+test("Threads and Saved rows have a menu with Copy link", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  const channelName = unique("menu room").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: channelName,
+    kind: "public",
+  })
+  const rootText = unique("Followed and saved")
+  const root = await api<Message>(
+    page.request,
+    "POST",
+    `/api/chat/channels/${channel.id}/messages`,
+    {
+      body: paragraph(rootText),
+    },
+  )
+  // Replying follows the thread; saving puts the root in Saved.
+  await api(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+    body: paragraph(unique("A reply")),
+    threadRootId: root.id,
+  })
+  await api(page.request, "POST", `/api/chat/messages/${root.id}/save`)
+  const link = `/c/${channel.id}/t/${root.id}`
+
+  await page.goto("/threads")
+  await page.getByRole("link").filter({ hasText: rootText }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy link", exact: true }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(link)
+
+  await page.evaluate(() => navigator.clipboard.writeText(""))
+  await page.goto("/saved")
+  await page.getByRole("article").filter({ hasText: rootText }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy link", exact: true }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(link)
+})
+
+test("a new message from someone else and joining a channel are said once in the live region", async ({
+  page,
+  playwright,
+}) => {
+  // Ana joins the workspace through an invite, then creates a channel Olivia is not in.
+  const email = `${unique("ana").replaceAll(" ", ".")}@e2e.test`
+  const invite = await api<{ url: string }>(page.request, "POST", "/api/invites", {
+    email,
+    role: "member",
+  })
+  const token = new URL(invite.url).pathname.split("/").at(-1) ?? ""
+  // A context of her own: without an empty state it would carry the owner session.
+  const ana = await playwright.request.newContext({
+    baseURL: BASE_URL,
+    storageState: { cookies: [], origins: [] },
+  })
+  try {
+    const name = unique("Ana Speaker")
+    const password = "a fresh password 123"
+    const joined = await ana.post("/api/join", {
+      data: { token, name, password },
+      headers: { origin: BASE_URL },
+    })
+    expect(joined.ok()).toBe(true)
+    const signedIn = await ana.post("/api/auth/sign-in/email", {
+      data: { email, password },
+      headers: { origin: BASE_URL },
+    })
+    expect(signedIn.ok()).toBe(true)
+    const anaId = (await api<{ userId: string }>(ana, "GET", "/api/me")).userId
+    const ownerId = (await api<{ userId: string }>(page.request, "GET", "/api/me")).userId
+    expect(anaId).not.toBe(ownerId)
+    const channelName = unique("live room").toLowerCase().replaceAll(" ", "-")
+    const channel = await api<Channel>(ana, "POST", "/api/chat/channels", {
+      name: channelName,
+      kind: "public",
+    })
+
+    // Owners may be added to new public channels: leave first, so there is something to join.
+    await page.request.fetch(`/api/chat/channels/${channel.id}/leave`, {
+      method: "POST",
+      headers: { origin: BASE_URL },
+    })
+    await page.goto(`/c/${channel.id}`)
+    const live = page.locator("output[aria-live=polite]")
+    await page.getByRole("button", { name: "Join channel", exact: true }).click()
+    await expect(live).toHaveText(`You joined #${channelName}`)
+
+    const text = unique("Hello from Ana")
+    await api(ana, "POST", `/api/chat/channels/${channel.id}/messages`, { body: paragraph(text) })
+    await expect(page.getByRole("article").filter({ hasText: text })).toBeVisible()
+    await expect(live).toHaveText(`${name}: ${text}`)
+    // One region speaks: the channel keeps no live region of its own.
+    await expect(page.locator("[aria-live]").filter({ hasText: text })).toHaveCount(1)
+  } finally {
+    await ana.dispose()
+  }
 })
