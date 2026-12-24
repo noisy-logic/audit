@@ -65,8 +65,18 @@ test("the owner installs components through the admin page, after a plain warnin
   await dialog.getByLabel("Your password").fill(OWNER.password)
   await dialog.getByRole("button", { name: "Install" }).click()
   await expect(dialog).toBeHidden()
-  const row = page.locator('tr[data-component="probe"]')
+  const row = page
+    .getByRole("table", { name: "Installed components" })
+    .locator('tr[data-component="probe"]')
   await expect(row.getByText("Running")).toBeVisible()
+  // At 768 px the permissions move under the description instead of squeezing it.
+  const width = page.viewportSize()
+  await page.setViewportSize({ width: 768, height: 900 })
+  await expect(
+    page.getByRole("table", { name: "Installed components" }).getByRole("columnheader"),
+  ).toHaveText(["Component", "Version", "Status", "Actions"])
+  await expect(row.getByText("Contacts other servers").filter({ visible: true })).toHaveCount(1)
+  if (width !== null) await page.setViewportSize(width)
 
   await page
     .locator('[data-bundle="broken-1.0.0.zip"]')

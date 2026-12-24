@@ -143,7 +143,11 @@ function StatusBadge({ component }: { readonly component: InstalledComponent }) 
   switch (component.status) {
     case "enabled":
       return component.active ? (
-        <Badge>{t`Running`}</Badge>
+        // The same tinted scale as the other statuses; the dot tells it apart.
+        <Badge variant="secondary">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+          {t`Running`}
+        </Badge>
       ) : (
         <Badge variant="outline">{t`On, not running here`}</Badge>
       )
@@ -186,13 +190,13 @@ function InstalledTable({
   }
   return (
     <TableCard>
-      <Table stacked>
+      <Table stacked aria-label={t`Installed components`}>
         <TableHeader>
           <TableRow>
             <TableHead>{t`Component`}</TableHead>
             <TableHead>{t`Version`}</TableHead>
             <TableHead>{t`Status`}</TableHead>
-            <TableHead>{t`Permissions`}</TableHead>
+            <TableHead className="hidden lg:table-cell">{t`Permissions`}</TableHead>
             <TableActionsHead label={t`Actions`} />
           </TableRow>
         </TableHeader>
@@ -221,6 +225,10 @@ function InstalledTable({
                       {t`Last error: ${component.lastError}`}
                     </p>
                   )}
+                  {/* Below 1024 px a column of its own would squeeze the description. */}
+                  <div className="mt-2 lg:hidden">
+                    <PermissionList permissions={component.permissions} />
+                  </div>
                 </TableCell>
                 <TableCell label={t`Version`}>
                   {component.version}
@@ -231,7 +239,10 @@ function InstalledTable({
                 <TableCell label={t`Status`}>
                   <StatusBadge component={component} />
                 </TableCell>
-                <TableCell label={t`Permissions`} className="whitespace-normal">
+                <TableCell
+                  label={t`Permissions`}
+                  className="hidden whitespace-normal lg:table-cell"
+                >
                   <PermissionList permissions={component.permissions} />
                 </TableCell>
                 <TableActionsCell>

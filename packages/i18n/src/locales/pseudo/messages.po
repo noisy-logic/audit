@@ -4307,6 +4307,10 @@ msgid "Installed"
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
+msgid "Installed components"
+msgstr ""
+
+#: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Installing, updating, turning on and off take effect on the server instance that handled them. Other instances pick the change up when they restart: restart them afterwards. \"On, not running here\" marks a component this instance has not started."
 msgstr ""
 
