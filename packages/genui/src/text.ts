@@ -14,7 +14,7 @@ import { propOrder, REFERENCE_KINDS } from "./library.ts"
 import { linkHost, safeLink } from "./links.ts"
 import { MAX_DEPTH, MAX_ELEMENTS, MAX_TEXT_CHARS } from "./limits.ts"
 import { entryOf, isActionCall, readStatements } from "./program.ts"
-import { splitAnswer } from "./segments.ts"
+import { hasGeneratedBlocks, splitAnswer } from "./segments.ts"
 
 type Value =
   | string
@@ -350,11 +350,30 @@ export const programToMarkdown = (program: string): string => {
   )
 }
 
-/** An answer with every generated block replaced by its text version: plain Markdown. */
-export const textVersion = (answer: string): string =>
-  splitAnswer(answer)
+/** A program shown as code: a fence longer than any backtick run inside it. */
+const asCode = (program: string): string => {
+  const longest = Math.max(2, ...(program.match(/`+/g) ?? []).map((run) => run.length))
+  const fence = "`".repeat(longest + 1)
+  return `${fence}text\n${program}\n${fence}`
+}
+
+const versionAt = (answer: string, depth: number): string => {
+  const text = splitAnswer(answer)
     .map((segment) =>
-      segment.kind === "markdown" ? segment.text.trim() : programToMarkdown(segment.program),
+      segment.kind === "markdown"
+        ? segment.text.trim()
+        : depth < MAX_DEPTH
+          ? programToMarkdown(segment.program)
+          : asCode(segment.program),
     )
-    .filter((text) => text !== "")
+    .filter((part) => part !== "")
     .join("\n\n")
+  // A program's strings may hold another block, which the text version would bring out.
+  return hasGeneratedBlocks(text) ? versionAt(text, depth + 1) : text
+}
+
+/**
+ * An answer with every generated block replaced by its text version: plain Markdown, with no block
+ * left even when a program's strings hold one (past `MAX_DEPTH` such levels, it stays as code).
+ */
+export const textVersion = (answer: string): string => versionAt(answer, 0)
