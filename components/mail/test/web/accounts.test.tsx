@@ -107,6 +107,29 @@ describe("the accounts page", () => {
     })
   })
 
+  test("moves focus to the server fields the button asked for, each named apart", async () => {
+    firstRun(found({}))
+    renderPage(<AccountsPage />)
+    await page().findByText("Connect your mailbox")
+    await fill("ana@fastmail.com", "secret")
+    await page().findByText("Settings for Fastmail found")
+    await userEvent.click(page().getByRole("button", { name: "Enter servers myself" }))
+    expect(document.activeElement).toBe(page().getByLabelText("User name"))
+    expect(page().getByLabelText("Incoming port")).not.toBe(page().getByLabelText("Outgoing port"))
+  })
+
+  test("moves focus to the servers when the ones found are to be changed", async () => {
+    firstRun(found({ id: "custom", name: "example.org" }, "srv"))
+    fake.on("POST", "/accounts", () => refusal(422, "confirm_settings", "Check the servers"))
+    renderPage(<AccountsPage />)
+    await page().findByText("Connect your mailbox")
+    await fill("ana@example.org", "secret")
+    await page().findByText("Servers found for your domain")
+    await userEvent.click(page().getByRole("button", { name: "Connect" }))
+    await userEvent.click(await page().findByRole("button", { name: "Change them" }))
+    expect(document.activeElement).toBe(page().getByLabelText("User name"))
+  })
+
   test("explains a refused password at a provider that needs an app password", async () => {
     firstRun(found({ id: "gmail", name: "Gmail", passwords: "app-password" }))
     fake.on("POST", "/accounts", () => refusal(422, "imap_auth_failed", "Invalid credentials"))

@@ -38,7 +38,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react"
-import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react"
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { ApiError, keys, request, send, useAccounts } from "./api.ts"
 import { ADDRESS, relativeTime } from "./format.ts"
 import { type TextKey, type Translate, useT } from "./i18n.ts"
@@ -130,7 +130,7 @@ function ServerFields({
         />
       </Field>
       <Field>
-        <FieldLabel htmlFor={`${id}-imap-port`}>{t("port")}</FieldLabel>
+        <FieldLabel htmlFor={`${id}-imap-port`}>{t("imapPort")}</FieldLabel>
         <Select
           id={`${id}-imap-port`}
           options={IMAP_PORTS}
@@ -152,7 +152,7 @@ function ServerFields({
         />
       </Field>
       <Field>
-        <FieldLabel htmlFor={`${id}-smtp-port`}>{t("port")}</FieldLabel>
+        <FieldLabel htmlFor={`${id}-smtp-port`}>{t("smtpPort")}</FieldLabel>
         <Select
           id={`${id}-smtp-port`}
           options={SMTP_PORTS}
@@ -276,6 +276,17 @@ export function ConnectForm({
   const imap = imapTyped ?? discovery?.settings.imap ?? { host: "", port: 993 }
   const smtp = smtpTyped ?? discovery?.settings.smtp ?? { host: "", port: 465 }
   const confirming = toConfirm?.email === typed ? toConfirm.found : null
+  // The button that asked for the server fields is gone once they show: focus moves to the first.
+  const focusServers = useRef(false)
+  const chooseManual = () => {
+    focusServers.current = true
+    setManual(true)
+  }
+  useEffect(() => {
+    if (!manual || confirming !== null || !focusServers.current) return
+    focusServers.current = false
+    document.getElementById(`${id}-username`)?.focus()
+  }, [confirming, id, manual])
 
   const blocked = discovery?.settings.passwords === "oauth-only"
 
@@ -364,7 +375,7 @@ export function ConnectForm({
             onClick={() => {
               setImap(confirming.settings.imap)
               setSmtp(confirming.settings.smtp)
-              setManual(true)
+              chooseManual()
               setConfirming(null)
             }}
           >
@@ -440,7 +451,7 @@ export function ConnectForm({
           variant="link"
           size="sm"
           className="x:self-start"
-          onClick={() => setManual(true)}
+          onClick={chooseManual}
         >
           {t("enterServers")}
         </Button>
