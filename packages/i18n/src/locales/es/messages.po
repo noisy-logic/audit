@@ -751,6 +751,10 @@ msgstr "Un componente se ejecuta con todo el acceso del servidor"
 msgid "A component runs with the server's full access, so only the owner installs, updates or turns one off."
 msgstr "Un componente se ejecuta con todo el acceso del servidor, así que solo el propietario lo instala, lo actualiza o lo desactiva."
 
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "A document changed elsewhere, so none were moved. Try again."
+msgstr "Un documento cambió en otro lugar, así que no se movió ninguno. Inténtalo de nuevo."
+
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 msgid "A JSON file with what the workspace keeps about you."
 msgstr "Un archivo JSON con lo que el espacio de trabajo guarda sobre ti."
@@ -2591,8 +2595,12 @@ msgid "Could not load more tasks."
 msgstr "No se pudieron cargar más tareas."
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "Could not move every document."
-msgstr "No se pudieron mover todos los documentos."
+#~ msgid "Could not move every document."
+#~ msgstr "No se pudieron mover todos los documentos."
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Could not move the documents; none were moved."
+msgstr "No se pudieron mover los documentos; no se movió ninguno."
 
 #: ../../apps/web/src/components/board/board-mutations.ts
 msgid "Could not move the task."
@@ -3286,7 +3294,7 @@ msgstr "Soltado."
 msgid "Due"
 msgstr "Vence"
 
-#. placeholder {0}: data.dueAt.toLocaleDateString()
+#. placeholder {0}: data.dueAt.toLocaleDateString(undefined, { timeZone: "UTC" })
 #: ../../apps/web/src/components/docs/nodes.tsx
 msgid "Due {0}"
 msgstr "Vence {0}"

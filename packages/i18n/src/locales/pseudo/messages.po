@@ -733,6 +733,10 @@ msgstr ""
 msgid "A component runs with the server's full access, so only the owner installs, updates or turns one off."
 msgstr ""
 
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "A document changed elsewhere, so none were moved. Try again."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 msgid "A JSON file with what the workspace keeps about you."
 msgstr ""
@@ -2531,7 +2535,11 @@ msgid "Could not load more tasks."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "Could not move every document."
+#~ msgid "Could not move every document."
+#~ msgstr ""
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Could not move the documents; none were moved."
 msgstr ""
 
 #: ../../apps/web/src/components/board/board-mutations.ts
@@ -3213,7 +3221,7 @@ msgstr ""
 msgid "Due"
 msgstr ""
 
-#. placeholder {0}: data.dueAt.toLocaleDateString()
+#. placeholder {0}: data.dueAt.toLocaleDateString(undefined, { timeZone: "UTC" })
 #: ../../apps/web/src/components/docs/nodes.tsx
 msgid "Due {0}"
 msgstr ""

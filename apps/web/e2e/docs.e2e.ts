@@ -245,3 +245,80 @@ test("Ctrl+. hides the sidebar and tree, and Escape restores them", async ({ pag
   await page.keyboard.press("Escape")
   await expect(tree).toBeVisible()
 })
+
+test("dragging a folder with its selected child moves only the folder, child inside", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const folder = await createDoc(page, project.id, unique("Folder"))
+  const child = await createDoc(page, folder.id, unique("Child"))
+  const target = await createDoc(page, project.id, unique("Target"))
+
+  await page.goto(`/p/${project.key}/docs/${target.id}`)
+  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const row = (title: string) =>
+    tree.getByRole("treeitem", { name: title, exact: true }).getByRole("button", {
+      name: title,
+      exact: true,
+    })
+  await row(folder.title).click({ modifiers: ["Alt"] })
+  await row(child.title).click({ modifiers: ["Shift"] })
+  await expect(tree.getByRole("treeitem", { selected: true })).toHaveCount(3)
+
+  // Drag the folder onto the middle of the target row.
+  const from = (await row(folder.title).boundingBox())!
+  const to = (await tree.getByRole("treeitem", { name: target.title, exact: true }).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 })
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 })
+  await page.mouse.up()
+
+  await expect
+    .poll(
+      async () =>
+        (await api<{ parentId: string }>(page.request, "GET", `/api/docs/${folder.id}`)).parentId,
+    )
+    .toBe(target.id)
+  const moved = await api<{ parentId: string }>(page.request, "GET", `/api/docs/${child.id}`)
+  expect(moved.parentId).toBe(folder.id)
+})
+
+test("dragging two selected docs moves both, in order, as one change", async ({ page }) => {
+  const project = await createProject(page)
+  const first = await createDoc(page, project.id, unique("First"))
+  const second = await createDoc(page, project.id, unique("Second"))
+  const target = await createDoc(page, project.id, unique("Target"))
+
+  await page.goto(`/p/${project.key}/docs/${target.id}`)
+  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const row = (title: string) =>
+    tree.getByRole("treeitem", { name: title, exact: true }).getByRole("button", {
+      name: title,
+      exact: true,
+    })
+  await row(first.title).click({ modifiers: ["Alt"] })
+  await row(second.title).click({ modifiers: ["Alt"] })
+
+  const from = (await row(first.title).boundingBox())!
+  const to = (await tree.getByRole("treeitem", { name: target.title, exact: true }).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 })
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 })
+  await page.mouse.up()
+
+  await expect
+    .poll(async () =>
+      (
+        await api<ReadonlyArray<{ id: string; parentId: string }>>(
+          page.request,
+          "GET",
+          `/api/projects/${project.id}/docs`,
+        )
+      )
+        .filter((doc) => doc.parentId === target.id)
+        .map((doc) => doc.id),
+    )
+    .toEqual([first.id, second.id])
+})

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
+import { errorKind } from "../../lib/errors.ts"
 import { openTab } from "./doc-tabs.ts"
 import { invalidateDoc } from "./queries.ts"
 import { useLingui } from "@lingui/react/macro"
@@ -170,26 +171,28 @@ export const DocTree = ({
     if (revealRequest !== undefined && revealRequest > 0) onReveal()
   }, [revealRequest])
 
+  /** Moves `ids` together, in this order, as one change: all of them or none. */
   const moveMany = async (ids: ReadonlyArray<DocId>, plan: MoveTarget) => {
-    let after = plan.afterId
     try {
-      for (const id of ids) {
-        const doc = byId.get(id)
-        await callApi((api) =>
-          api.docs.move({
-            params: { docId: id },
-            payload: {
-              parentId: plan.parentId,
-              ...(after === undefined ? {} : { afterId: after }),
-              ...(doc === undefined ? {} : { version: doc.version }),
-            },
-          }),
-        )
-        after = id
-      }
+      await callApi((api) =>
+        api.docs.moveMany({
+          payload: {
+            docs: ids.map((id) => {
+              const version = byId.get(id)?.version
+              return version === undefined ? { docId: id } : { docId: id, version }
+            }),
+            parentId: plan.parentId,
+            ...(plan.afterId === undefined ? {} : { afterId: plan.afterId }),
+          },
+        }),
+      )
       toast.success(t`Moved ${ids.length} documents.`)
-    } catch {
-      toast.error(t`Could not move every document.`)
+    } catch (error) {
+      toast.error(
+        errorKind(error) === "conflict"
+          ? t`A document changed elsewhere, so none were moved. Try again.`
+          : t`Could not move the documents; none were moved.`,
+      )
     }
     void queryClient.invalidateQueries({ queryKey: ["docs"] })
   }
@@ -242,19 +245,18 @@ export const DocTree = ({
     const placement: DropPlacement = ratio < 0.25 ? "before" : ratio > 0.75 ? "after" : "inside"
     const docId = String(active.id) as DocId
     const targetId = String(over.id) as DocId
-    const group = selected.has(docId)
-      ? rows.map((row) => row.doc.id as DocId).filter((id) => selected.has(id))
-      : [docId]
+    // A selected doc inside another selected doc travels with it, so only the roots move.
+    const group = selected.has(docId) ? selectedRoots() : [docId]
     // Nothing moves into itself or below itself.
-    if (group.includes(targetId)) return
-    const plan = moveFor(docs, docId, targetId, placement)
+    if (group.some((id) => subtreeIds(docs, id).has(targetId))) return
+    const lead = group.includes(docId) ? docId : group[0]!
+    const plan = moveFor(docs, lead, targetId, placement)
     if (plan === undefined) return
     if (group.length === 1) {
       setAnnouncement(t`Moved document.`)
-      move(docId, plan, t`Moved document.`)
+      move(lead, plan, t`Moved document.`)
       return
     }
-    if (group.some((id) => moveFor(docs, id, targetId, "inside") === undefined)) return
     setAnnouncement(t`Moved ${group.length} documents.`)
     void moveMany(group, plan)
   }
