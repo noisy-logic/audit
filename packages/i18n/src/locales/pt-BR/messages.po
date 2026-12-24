@@ -1035,7 +1035,7 @@ msgstr "Adicionar etiqueta, ex.: area/sub"
 msgid "Add to team"
 msgstr "Adicionar à equipe"
 
-#. placeholder {0}: new Date(passkey.createdAt).toLocaleDateString()
+#. placeholder {0}: formatDate(new Date(passkey.createdAt))
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Added {0}"
 msgstr "Adicionada em {0}"
@@ -1444,7 +1444,7 @@ msgstr "Atribuir, rotular ou mover o cartão em foco"
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Assigned labels"
-msgstr "Etiquetas atribuídas"
+msgstr "Rótulos atribuídos"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "assigned you"
@@ -1520,6 +1520,7 @@ msgstr "Anexos"
 msgid "Attendees"
 msgstr "Participantes"
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Audit events"
 msgstr "Eventos de auditoria"
@@ -2450,6 +2451,10 @@ msgstr "Se comunica com outros servidores"
 msgid "Container"
 msgstr "Contêiner"
 
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Containers this person can reach"
+msgstr "Contêineres que esta pessoa pode acessar"
+
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Continue in background"
 msgstr "Continuar em segundo plano"
@@ -3154,7 +3159,7 @@ msgstr "Revisão de documento vencida"
 #: ../../apps/web/src/routes/_app.p.$key.docs.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Docs"
-msgstr "Docs"
+msgstr "Documentos"
 
 #: ../../apps/web/src/routes/_app.tags.tsx
 msgid "Docs and tasks tagged #{tag} or a tag nested under it."
@@ -4379,6 +4384,11 @@ msgstr "No seletor rápido, abrir em uma nova aba"
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Inbox"
 msgstr "Caixa de entrada"
+
+#: ../../apps/web/src/components/shell/navigation.tsx
+msgctxt "phone tab, one short word"
+msgid "Inbox"
+msgstr "Entrada"
 
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 msgid "Indent"
@@ -5938,7 +5948,7 @@ msgstr "Sem chave"
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "No labels yet."
-msgstr "Ainda não há etiquetas."
+msgstr "Ainda não há rótulos."
 
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 msgid "No lead"
@@ -7136,6 +7146,10 @@ msgstr "Projeto não encontrado."
 msgid "Project restored"
 msgstr "Projeto restaurado"
 
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "Project settings"
+msgstr "Configurações do projeto"
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Project teams"
 #~ msgstr "Equipes de projeto"
@@ -8089,6 +8103,10 @@ msgstr "Opções de busca"
 #~ msgstr "Pesquisar ou ir para…"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
+msgid "Search or run a command"
+msgstr "Buscar ou executar um comando"
+
+#: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Search or run a command…"
 msgstr "Buscar ou executar um comando…"
 
@@ -8419,9 +8437,9 @@ msgstr "Mostrando os primeiros {0} nós. Refine os filtros para ver o restante."
 #~ msgid "Shown to the side"
 #~ msgstr "Aberto ao lado"
 
-#: ../ui/src/sidebar.tsx
-#~ msgid "Sidebar"
-#~ msgstr "Barra lateral"
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sidebar"
+msgstr "Barra lateral"
 
 #: ../../apps/web/src/routes/login.tsx
 msgid "Sign in"
@@ -8443,6 +8461,10 @@ msgstr "Entre com seu dispositivo, sem senha."
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out"
 msgstr "Sair"
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Sign out {device} ({lastActive})"
+msgstr "Sair de {device} ({lastActive})"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out all other sessions?"

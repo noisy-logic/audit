@@ -1009,7 +1009,7 @@ msgstr ""
 msgid "Add to team"
 msgstr ""
 
-#. placeholder {0}: new Date(passkey.createdAt).toLocaleDateString()
+#. placeholder {0}: formatDate(new Date(passkey.createdAt))
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Added {0}"
 msgstr ""
@@ -1473,6 +1473,7 @@ msgstr ""
 msgid "Attendees"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Audit events"
 msgstr ""
@@ -2388,6 +2389,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Container"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Containers this person can reach"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
@@ -4296,6 +4301,11 @@ msgstr ""
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
+msgid "Inbox"
+msgstr ""
+
+#: ../../apps/web/src/components/shell/navigation.tsx
+msgctxt "phone tab, one short word"
 msgid "Inbox"
 msgstr ""
 
@@ -6990,6 +7000,10 @@ msgstr ""
 msgid "Project restored"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "Project settings"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Project teams"
 #~ msgstr ""
@@ -7934,6 +7948,10 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
+msgid "Search or run a command"
+msgstr ""
+
+#: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Search or run a command…"
 msgstr ""
 
@@ -8260,9 +8278,9 @@ msgstr ""
 #~ msgid "Shown to the side"
 #~ msgstr ""
 
-#: ../ui/src/sidebar.tsx
-#~ msgid "Sidebar"
-#~ msgstr ""
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sidebar"
+msgstr ""
 
 #: ../../apps/web/src/routes/login.tsx
 msgid "Sign in"
@@ -8283,6 +8301,10 @@ msgstr ""
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Sign out {device} ({lastActive})"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx

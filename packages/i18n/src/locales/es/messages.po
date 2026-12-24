@@ -1035,7 +1035,7 @@ msgstr "Añadir etiqueta, p. ej. area/sub"
 msgid "Add to team"
 msgstr "Añadir al equipo"
 
-#. placeholder {0}: new Date(passkey.createdAt).toLocaleDateString()
+#. placeholder {0}: formatDate(new Date(passkey.createdAt))
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Added {0}"
 msgstr "Añadida el {0}"
@@ -1520,6 +1520,7 @@ msgstr "Adjuntos"
 msgid "Attendees"
 msgstr "Asistentes"
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Audit events"
 msgstr "Eventos de auditoría"
@@ -2450,6 +2451,10 @@ msgstr "Se comunica con otros servidores"
 msgid "Container"
 msgstr "Contenedor"
 
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Containers this person can reach"
+msgstr "Contenedores a los que esta persona tiene acceso"
+
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Continue in background"
 msgstr "Continuar en segundo plano"
@@ -3154,7 +3159,7 @@ msgstr "Revisión de documento pendiente"
 #: ../../apps/web/src/routes/_app.p.$key.docs.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Docs"
-msgstr "Docs"
+msgstr "Documentos"
 
 #: ../../apps/web/src/routes/_app.tags.tsx
 msgid "Docs and tasks tagged #{tag} or a tag nested under it."
@@ -4379,6 +4384,11 @@ msgstr "En el selector rápido, abrir en una pestaña nueva"
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Inbox"
 msgstr "Bandeja de entrada"
+
+#: ../../apps/web/src/components/shell/navigation.tsx
+msgctxt "phone tab, one short word"
+msgid "Inbox"
+msgstr "Entrada"
 
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 msgid "Indent"
@@ -7136,6 +7146,10 @@ msgstr "Proyecto no encontrado."
 msgid "Project restored"
 msgstr "Proyecto restaurado"
 
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "Project settings"
+msgstr "Configuración del proyecto"
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Project teams"
 #~ msgstr "Equipos de proyecto"
@@ -8089,6 +8103,10 @@ msgstr "Opciones de búsqueda"
 #~ msgstr "Buscar o ir a…"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
+msgid "Search or run a command"
+msgstr "Busca o ejecuta un comando"
+
+#: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Search or run a command…"
 msgstr "Busca o ejecuta un comando…"
 
@@ -8419,9 +8437,9 @@ msgstr "Se muestran los primeros {0} nodos. Acota los filtros para ver el resto.
 #~ msgid "Shown to the side"
 #~ msgstr "Abierto al lado"
 
-#: ../ui/src/sidebar.tsx
-#~ msgid "Sidebar"
-#~ msgstr "Barra lateral"
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sidebar"
+msgstr "Barra lateral"
 
 #: ../../apps/web/src/routes/login.tsx
 msgid "Sign in"
@@ -8443,6 +8461,10 @@ msgstr "Inicia sesión con tu dispositivo, sin contraseña."
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out"
 msgstr "Cerrar sesión"
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Sign out {device} ({lastActive})"
+msgstr "Cerrar sesión en {device} ({lastActive})"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out all other sessions?"

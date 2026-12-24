@@ -1035,7 +1035,7 @@ msgstr "Add tag, e.g. area/sub"
 msgid "Add to team"
 msgstr "Add to team"
 
-#. placeholder {0}: new Date(passkey.createdAt).toLocaleDateString()
+#. placeholder {0}: formatDate(new Date(passkey.createdAt))
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Added {0}"
 msgstr "Added {0}"
@@ -1520,6 +1520,7 @@ msgstr "Attachments"
 msgid "Attendees"
 msgstr "Attendees"
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Audit events"
 msgstr "Audit events"
@@ -2449,6 +2450,10 @@ msgstr "Contacts other servers"
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Container"
 msgstr "Container"
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Containers this person can reach"
+msgstr "Containers this person can reach"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Continue in background"
@@ -4381,6 +4386,11 @@ msgstr "In the quick switcher, open in a new tab"
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
+msgid "Inbox"
+msgstr "Inbox"
+
+#: ../../apps/web/src/components/shell/navigation.tsx
+msgctxt "phone tab, one short word"
 msgid "Inbox"
 msgstr "Inbox"
 
@@ -7144,6 +7154,10 @@ msgstr "Project not found."
 msgid "Project restored"
 msgstr "Project restored"
 
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "Project settings"
+msgstr "Project settings"
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Project teams"
 #~ msgstr "Project teams"
@@ -8097,6 +8111,10 @@ msgstr "Search options"
 #~ msgstr "Search or jump to…"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
+msgid "Search or run a command"
+msgstr "Search or run a command"
+
+#: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Search or run a command…"
 msgstr "Search or run a command…"
 
@@ -8427,9 +8445,9 @@ msgstr "Showing the first {0} nodes. Narrow the filters to see the rest."
 #~ msgid "Shown to the side"
 #~ msgstr "Shown to the side"
 
-#: ../ui/src/sidebar.tsx
-#~ msgid "Sidebar"
-#~ msgstr "Sidebar"
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sidebar"
+msgstr "Sidebar"
 
 #: ../../apps/web/src/routes/login.tsx
 msgid "Sign in"
@@ -8451,6 +8469,10 @@ msgstr "Sign in with your device, without a password."
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out"
 msgstr "Sign out"
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Sign out {device} ({lastActive})"
+msgstr "Sign out {device} ({lastActive})"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out all other sessions?"
