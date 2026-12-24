@@ -54,7 +54,7 @@ import { COMPONENT_MAX_ENTRIES, type ComponentSearchGroup } from "@audit/domain/
 import { jobNameProblem } from "@audit/domain/components/host-rules"
 import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
 import type { UserId } from "@audit/domain/ids"
-import { Cause, Context, Effect, Exit, Layer, Stream } from "effect"
+import { Cause, Context, Data, Effect, Exit, Layer, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { mkdir, readdir, rename, rm } from "node:fs/promises"
@@ -325,6 +325,14 @@ export interface ComponentRuntimeOptions {
   readonly limits?: Partial<ComponentLimits>
 }
 
+/** An error thrown by a component's own code; `cause` is what it threw. */
+class ComponentCodeFailed extends Data.TaggedError("ComponentCodeFailed")<{
+  readonly message: string
+  readonly cause?: unknown
+}> {}
+
+const codeFailed = (cause: unknown) => new ComponentCodeFailed({ message: messageOf(cause), cause })
+
 /** `ComponentRuntime` and `ComponentGateway` over one set of running components. */
 export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
   Layer.effectContext(
@@ -351,7 +359,9 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       ): Promise<A> => {
         const exit = await Effect.runPromiseExitWith(context)(effect)
         if (Exit.isSuccess(exit)) return exit.value
-        const error = Cause.squash(exit.cause)
+        const failure = Cause.squash(exit.cause)
+        // A component gets back the error its own code threw, not our wrapper.
+        const error = failure instanceof ComponentCodeFailed ? failure.cause : failure
         throw error instanceof Error ? error : new Error(messageOf(error))
       }
 
@@ -497,7 +507,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                               },
                             ),
                         }),
-                      catch: (error) => error,
+                      catch: codeFailed,
                     })
                   }),
                 ),
@@ -892,15 +902,15 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             }
             const handler = entry.jobs.get(payload.job)
             if (handler === undefined) {
-              return yield* Effect.fail(
-                new Error(`${payload.component} has no handler for job ${payload.job}`),
-              )
+              return yield* new ComponentCodeFailed({
+                message: `${payload.component} has no handler for job ${payload.job}`,
+              })
             }
             yield* Effect.tryPromise({
               try: () => runJob(entry, payload.job, handler, payload.data),
               catch: (error) => {
                 log(entry.id, "error", `Component job ${payload.job} failed`, messageOf(error))
-                return error
+                return codeFailed(error)
               },
             })
           }),
