@@ -43,7 +43,7 @@ export const snippetOf = (text: string): string => {
 
 /** Text of an HTML body, for previews and search. */
 export const htmlText = (html: string): string =>
-  sanitizeHtml(html.replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, "$&\n"), {
+  sanitizeHtml(html.replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^<>]*>/gi, "$&\n"), {
     allowedTags: [],
     allowedAttributes: {},
     nonTextTags: ["script", "style", "title", "head", "noscript", "template", "svg", "math"],

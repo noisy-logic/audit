@@ -153,8 +153,11 @@ const cleanContainer = (container: Container<ChildNode>, depth: number): void =>
       if (!isSafeDeclaration(declaration.prop.toLowerCase(), declaration.value))
         declaration.remove()
     } else if (node.type === "rule") {
-      if (!SAFE_SELECTOR.test(node.selector) || node.selector.length > 1000) node.remove()
-      else {
+      // Rules nest at most inside one `@media` and one parent rule; deeper ones are dropped
+      // rather than walked, so the walk's depth stays bounded.
+      if (depth > 2 || !SAFE_SELECTOR.test(node.selector) || node.selector.length > 1000) {
+        node.remove()
+      } else {
         cleanContainer(node, depth + 1)
         if (node.nodes.length === 0) node.remove()
       }
