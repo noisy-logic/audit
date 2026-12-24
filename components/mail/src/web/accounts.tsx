@@ -14,7 +14,14 @@ import {
 } from "@audit/ui/alert-dialog.tsx"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@audit/ui/field.tsx"
+import {
+  checkForm,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@audit/ui/field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Spinner } from "@audit/ui/spinner.tsx"
@@ -96,19 +103,71 @@ export const connectErrorText = (
   return error.message === "" ? t("serverError") : error.message
 }
 
+/**
+ * Our own check of a form with `noValidate`: the browser's rules in Mail's words, each error
+ * under its field, focus on the first wrong one.
+ */
+interface FieldCheck {
+  /** Checks the form and shows its errors; `true` when it may be sent. */
+  readonly check: (form: HTMLFormElement) => boolean
+  readonly clear: (id: string) => void
+  /** The control's props and the error line below it. */
+  readonly field: (id: string) => {
+    readonly props: { readonly "aria-invalid"?: true; readonly "aria-describedby"?: string }
+    readonly error: ReactNode
+  }
+}
+
+const useFieldCheck = (): FieldCheck => {
+  const { t } = useT()
+  const [errors, setErrors] = useState<ReadonlyMap<string, string>>(new Map())
+  return {
+    check: (form: HTMLFormElement) => {
+      const next = checkForm(form, (problem, { label }) =>
+        problem === "missing"
+          ? t("fieldMissing", { label })
+          : problem === "email"
+            ? t("fieldEmail")
+            : t("fieldFormat", { label }),
+      )
+      setErrors(next)
+      return next.size === 0
+    },
+    clear: (id: string) => {
+      if (!errors.has(id)) return
+      const next = new Map(errors)
+      next.delete(id)
+      setErrors(next)
+    },
+    field: (id: string) => {
+      const error = errors.get(id)
+      return error === undefined
+        ? { props: {}, error: null }
+        : {
+            props: { "aria-invalid": true, "aria-describedby": `${id}-error` },
+            error: <FieldError id={`${id}-error`}>{error}</FieldError>,
+          }
+    },
+  }
+}
+
 function ServerFields({
   imap,
   smtp,
   onImap,
   onSmtp,
+  check,
 }: {
   readonly imap: Endpoint
   readonly smtp: Endpoint
   readonly onImap: (value: Endpoint) => void
   readonly onSmtp: (value: Endpoint) => void
+  readonly check: FieldCheck
 }) {
   const { t } = useT()
   const id = useId()
+  const imapField = check.field(`${id}-imap`)
+  const smtpField = check.field(`${id}-smtp`)
   return (
     <div className="x:grid x:gap-3 x:sm:grid-cols-[1fr_11rem]">
       <Field>
@@ -120,8 +179,13 @@ function ServerFields({
           autoCapitalize="none"
           spellCheck={false}
           placeholder="imap.example.com"
-          onChange={(event) => onImap({ ...imap, host: event.target.value })}
+          {...imapField.props}
+          onChange={(event) => {
+            check.clear(`${id}-imap`)
+            onImap({ ...imap, host: event.target.value })
+          }}
         />
+        {imapField.error}
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-imap-port`}>{t("imapPort")}</FieldLabel>
@@ -142,8 +206,13 @@ function ServerFields({
           autoCapitalize="none"
           spellCheck={false}
           placeholder="smtp.example.com"
-          onChange={(event) => onSmtp({ ...smtp, host: event.target.value })}
+          {...smtpField.props}
+          onChange={(event) => {
+            check.clear(`${id}-smtp`)
+            onSmtp({ ...smtp, host: event.target.value })
+          }}
         />
+        {smtpField.error}
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-smtp-port`}>{t("smtpPort")}</FieldLabel>
@@ -322,9 +391,12 @@ export function ConnectForm({
     }
   }
 
-  const submit = (event: FormEvent) => {
+  const check = useFieldCheck()
+  const emailField = check.field(`${id}-email`)
+  const passwordField = check.field(`${id}-password`)
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (blocked) return
+    if (blocked || !check.check(event.currentTarget)) return
     void connect(
       manual
         ? { imap: { ...imap, host: imap.host.trim() }, smtp: { ...smtp, host: smtp.host.trim() } }
@@ -380,7 +452,7 @@ export function ConnectForm({
     )
 
   return (
-    <form onSubmit={submit} className="x:flex x:flex-col x:gap-4" aria-busy={busy}>
+    <form onSubmit={submit} noValidate className="x:flex x:flex-col x:gap-4" aria-busy={busy}>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor={`${id}-email`}>{t("emailAddress")}</FieldLabel>
@@ -390,8 +462,13 @@ export function ConnectForm({
             autoComplete="username"
             required
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            {...emailField.props}
+            onChange={(event) => {
+              check.clear(`${id}-email`)
+              setEmail(event.target.value)
+            }}
           />
+          {emailField.error}
         </Field>
         {validEmail && discovery !== undefined && (
           <ProviderHint discovery={discovery} email={email.trim()} />
@@ -407,8 +484,13 @@ export function ConnectForm({
             required
             disabled={blocked}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            {...passwordField.props}
+            onChange={(event) => {
+              check.clear(`${id}-password`)
+              setPassword(event.target.value)
+            }}
           />
+          {passwordField.error}
           <FieldDescription>{t("passwordKept")}</FieldDescription>
         </Field>
         <Field>
@@ -436,7 +518,7 @@ export function ConnectForm({
             />
             <FieldDescription>{t("usernameHelp")}</FieldDescription>
           </Field>
-          <ServerFields imap={imap} smtp={smtp} onImap={setImap} onSmtp={setSmtp} />
+          <ServerFields imap={imap} smtp={smtp} onImap={setImap} onSmtp={setSmtp} check={check} />
           <p className="x:m-0 x:text-xs x:text-fg-muted">{t("encryptedOnly")}</p>
         </fieldset>
       ) : (
@@ -512,9 +594,11 @@ function AccountCard({ account }: { readonly account: Account }) {
     signature !== account.signature ||
     images !== account.remoteImages
 
-  const save = async (event: FormEvent) => {
+  const check = useFieldCheck()
+  const passwordField = check.field(`${id}-password`)
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (hostChanged && password === "") return setError(t("passwordRequired"))
+    if (!check.check(event.currentTarget)) return
     setSaving(true)
     setError(null)
     try {
@@ -613,6 +697,7 @@ function AccountCard({ account }: { readonly account: Account }) {
       <form
         id={`${id}-form`}
         onSubmit={(event) => void save(event)}
+        noValidate
         className="x:flex x:flex-col x:gap-4"
       >
         {account.state !== "ok" && status}
@@ -669,7 +754,7 @@ function AccountCard({ account }: { readonly account: Account }) {
                 onChange={(event) => setUsername(event.target.value)}
               />
             </Field>
-            <ServerFields imap={imap} smtp={smtp} onImap={setImap} onSmtp={setSmtp} />
+            <ServerFields imap={imap} smtp={smtp} onImap={setImap} onSmtp={setSmtp} check={check} />
             <Field>
               <FieldLabel htmlFor={`${id}-password`}>{t("newPassword")}</FieldLabel>
               <Input
@@ -678,8 +763,13 @@ function AccountCard({ account }: { readonly account: Account }) {
                 autoComplete="new-password"
                 value={password}
                 required={hostChanged}
-                onChange={(event) => setPassword(event.target.value)}
+                {...passwordField.props}
+                onChange={(event) => {
+                  check.clear(`${id}-password`)
+                  setPassword(event.target.value)
+                }}
               />
+              {passwordField.error}
               <FieldDescription>
                 {hostChanged ? t("passwordRequired") : t("newPasswordHelp")}
               </FieldDescription>

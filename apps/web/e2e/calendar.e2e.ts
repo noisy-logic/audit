@@ -274,3 +274,35 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
     })
   }
 })
+
+test("a new event from ?new=1 starts in Title; the attendee list keeps the active option in view", async ({
+  page,
+}) => {
+  const stamp = Date.now().toString(36)
+  for (let n = 0; n < 12; n++) {
+    await api(page.request, "POST", "/api/teams", {
+      name: `Pick ${stamp} ${String(n).padStart(2, "0")}`,
+      slug: `pick-${stamp}-${n}`,
+    })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/calendar?new=1")
+  const dialog = page.getByRole("dialog")
+  const title = dialog.getByRole("textbox", { name: "Title", exact: true })
+  await expect(title).toBeFocused()
+
+  // Our own check, not the browser's: the error sits under Title, which takes focus.
+  await dialog.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(dialog.getByText("Fill in “Title”.")).toBeVisible()
+  await expect(title).toBeFocused()
+  await expect(title).toHaveAttribute("aria-invalid", "true")
+
+  const attendees = dialog.getByRole("combobox", { name: "Attendees" })
+  await attendees.fill(`Pick ${stamp}`)
+  for (let n = 0; n < 9; n++) await attendees.press("ArrowDown")
+  const activeId = await attendees.getAttribute("aria-activedescendant")
+  expect(activeId).not.toBeNull()
+  const active = page.locator(`[id="${activeId}"]`)
+  await expect(active).toHaveText(new RegExp(`Pick ${stamp} 09`))
+  await expect(active).toBeInViewport({ ratio: 1 })
+})

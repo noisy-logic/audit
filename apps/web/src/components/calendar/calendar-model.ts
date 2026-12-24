@@ -310,3 +310,23 @@ export const instantAt = (date: string, minute: number, timeZone: string): Date 
   const time = `${String(Math.floor(within / 60)).padStart(2, "0")}:${String(within % 60).padStart(2, "0")}`
   return fromWall(day, time, timeZone)
 }
+
+/** Minutes a new event's start rounds up to. */
+const NEW_EVENT_STEP = 30
+
+/**
+ * Where a new event starts: on the day in view, at the next half hour when that day is today,
+ * else at 9:00, in `timezone`.
+ */
+export const newEventStart = (day: string, now: number, timezone: string): Date => {
+  const zoned = Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(timezone)
+  const start =
+    zoned.toPlainDate().toString() === day
+      ? zoned.round({
+          smallestUnit: "minute",
+          roundingIncrement: NEW_EVENT_STEP,
+          roundingMode: "ceil",
+        })
+      : Temporal.PlainDate.from(day).toZonedDateTime({ timeZone: timezone, plainTime: "09:00" })
+  return new Date(start.epochMilliseconds)
+}

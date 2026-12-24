@@ -4,6 +4,7 @@ import type { CalendarId, EventId } from "@audit/domain/ids"
 import {
   eventEntry,
   layoutDay,
+  newEventStart,
   layoutSpans,
   stepAnchor,
   viewDays,
@@ -147,5 +148,21 @@ describe("views", () => {
 
   test("stepping a month from the 31st lands in the next month", () => {
     expect(stepAnchor("month", "2026-01-31", 1)).toBe("2026-02-01")
+  })
+})
+
+describe("newEventStart", () => {
+  const now = Date.parse("2026-06-10T14:07:30Z")
+  test("today starts at the next half hour in the viewer's zone", () => {
+    expect(newEventStart("2026-06-10", now, "UTC").toISOString()).toBe("2026-06-10T14:30:00.000Z")
+    // 19:37 in Kathmandu (+05:45) rounds to 20:00 there, not to a UTC half hour.
+    expect(newEventStart("2026-06-10", now, "Asia/Kathmandu").toISOString()).toBe(
+      "2026-06-10T14:15:00.000Z",
+    )
+  })
+  test("another day in view starts at 9:00 on that day", () => {
+    expect(newEventStart("2026-06-12", now, "America/Sao_Paulo").toISOString()).toBe(
+      "2026-06-12T12:00:00.000Z",
+    )
   })
 })

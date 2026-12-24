@@ -1,6 +1,8 @@
+import { useLingui } from "@lingui/react/macro"
+import { checkForm, FieldError } from "@audit/ui/field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
-import type { ComponentProps, ReactNode } from "react"
+import { useState, type ComponentProps, type ReactNode } from "react"
 
 /**
  * Width scale for inputs and select triggers. Inputs stay fluid by default
@@ -76,6 +78,88 @@ export function TextField({
       )}
     </div>
   )
+}
+
+/**
+ * Our own validation for a form with `noValidate`: `check(form)` words what the browser's rules
+ * refuse, shows it under each field through `errorFor(id)`, focuses the first wrong field and
+ * says whether the form may be sent. `clear(id)` drops a field's error once it is edited;
+ * `fail(id, message)` reports a check of our own (an end before the start) the same way, and
+ * `invalid(id)` gives the control its `aria-invalid` and `aria-describedby`, and
+ * `FormFieldError` shows the message under it.
+ */
+export interface FormCheck {
+  /** Checks the form with the browser's rules; `true` when it may be sent. */
+  readonly check: (form: HTMLFormElement) => boolean
+  readonly clear: (id: string) => void
+  readonly fail: (id: string, message: string) => void
+  readonly invalid: (id: string) => {
+    readonly "aria-invalid"?: true
+    readonly "aria-describedby"?: string
+  }
+  readonly errorFor: (id: string) => string | undefined
+}
+
+export const useFormCheck = (): FormCheck => {
+  const { t } = useLingui()
+  const [errors, setErrors] = useState<ReadonlyMap<string, string>>(new Map())
+  const check = (form: HTMLFormElement) => {
+    const next = checkForm(form, (problem, { label, element }) => {
+      switch (problem) {
+        case "missing":
+          return element instanceof HTMLSelectElement ||
+            (element instanceof HTMLInputElement && element.type === "radio")
+            ? t`Choose an option for “${label}”.`
+            : t`Fill in “${label}”.`
+        case "email":
+          return t`Enter an email address, like name@example.com.`
+        case "url":
+          return t`Enter a web address that starts with https://.`
+        case "short": {
+          const min = (element as HTMLInputElement).minLength
+          return t`Use at least ${min} characters.`
+        }
+        case "long": {
+          const max = (element as HTMLInputElement).maxLength
+          return t`Use at most ${max} characters.`
+        }
+        case "range": {
+          const { min, max } = element as HTMLInputElement
+          return min !== "" && max !== ""
+            ? t`Enter a value from ${min} to ${max}.`
+            : t`Enter a value in the allowed range.`
+        }
+        case "format":
+          return element.title === "" ? t`Check the format of “${label}”.` : element.title
+      }
+    })
+    setErrors(next)
+    return next.size === 0
+  }
+  const clear = (id: string) => {
+    if (!errors.has(id)) return
+    const next = new Map(errors)
+    next.delete(id)
+    setErrors(next)
+  }
+  const fail = (id: string, message: string) => {
+    setErrors(new Map([[id, message]]))
+    document.getElementById(id)?.focus()
+  }
+  const invalid = (id: string) =>
+    errors.has(id) ? { "aria-invalid": true as const, "aria-describedby": `${id}-error` } : {}
+  return { check, clear, fail, invalid, errorFor: (id: string) => errors.get(id) }
+}
+
+/** The error under a field checked with `useFormCheck`, or nothing. */
+export function FormFieldError({
+  id,
+  error,
+}: {
+  readonly id: string
+  readonly error: string | undefined
+}) {
+  return error === undefined ? null : <FieldError id={`${id}-error`}>{error}</FieldError>
 }
 
 /** Reads a named string field from a submitted form. */

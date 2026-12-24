@@ -378,4 +378,7 @@ export const table: Table = {
   offline: "No se pudo contactar con el servidor. Revisa tu conexión.",
   notFound: "Ya no existe. Puede que se haya movido o eliminado.",
   serverError: "Algo falló en el servidor. Inténtalo de nuevo.",
+  fieldMissing: "Rellena «{label}».",
+  fieldEmail: "Escribe una dirección de correo, como nombre@ejemplo.com.",
+  fieldFormat: "Revisa el formato de «{label}».",
 }

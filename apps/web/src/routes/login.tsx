@@ -7,7 +7,7 @@ import { Label } from "@audit/ui/label.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { KeyRound } from "lucide-react"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
-import { formValue, TextField } from "../components/form.tsx"
+import { formValue, TextField, useFormCheck } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
 import { sessionQuery, setupStatusQuery } from "../lib/queries.ts"
 
@@ -29,6 +29,10 @@ function LoginPage() {
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const setup = useQuery(setupStatusQuery)
+  const fields = useFormCheck()
+  // A refused sign-in shows under the last field, where the field's own error would be.
+  const codeError = failed ?? fields.errorFor("code")
+  const passwordError = failed ?? fields.errorFor("password")
 
   // Whatever is cached belongs to the session before this one, possibly another person's.
   const finish = async () => {
@@ -69,6 +73,7 @@ function LoginPage() {
   const onCredentials = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
+    if (!fields.check(form)) return
     const nextEmail = formValue(form, "email")
     const nextPassword = formValue(form, "password")
     setPending(true)
@@ -93,6 +98,7 @@ function LoginPage() {
 
   const onTotp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!fields.check(event.currentTarget)) return
     const code = formValue(event.currentTarget, "code")
     if (await run(() => authClient.twoFactor.verifyTotp({ code }))) await finish()
   }
@@ -137,7 +143,7 @@ function LoginPage() {
           </button>
         }
       >
-        <form className="space-y-4" onSubmit={(event) => void onTotp(event)}>
+        <form className="space-y-4" noValidate onSubmit={(event) => void onTotp(event)}>
           <div className="space-y-2">
             <Label htmlFor="code">
               <Trans>Code</Trans>
@@ -152,13 +158,14 @@ function LoginPage() {
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- the only field of this step, reached by submitting the previous one
               autoFocus
               required
-              aria-invalid={failed !== null || undefined}
-              aria-describedby={failed === null ? undefined : "code-error"}
+              aria-invalid={codeError !== undefined || undefined}
+              aria-describedby={codeError === undefined ? undefined : "code-error"}
               className="font-mono tracking-widest"
+              onChange={() => fields.clear("code")}
             />
-            {failed !== null && (
+            {codeError !== undefined && (
               <p id="code-error" role="alert" className="text-sm text-danger">
-                {failed}
+                {codeError}
               </p>
             )}
           </div>
@@ -183,7 +190,7 @@ function LoginPage() {
         </span>
       }
     >
-      <form className="space-y-4" onSubmit={(event) => void onCredentials(event)}>
+      <form className="space-y-4" noValidate onSubmit={(event) => void onCredentials(event)}>
         <TextField
           name="email"
           type="email"
@@ -192,7 +199,9 @@ function LoginPage() {
           autoCapitalize="off"
           spellCheck={false}
           required
-          aria-invalid={failed !== null || undefined}
+          error={fields.errorFor("email")}
+          aria-invalid={failed !== null || fields.errorFor("email") !== undefined || undefined}
+          onChange={() => fields.clear("email")}
         />
         <div className="space-y-2">
           <Label htmlFor="password">
@@ -204,12 +213,13 @@ function LoginPage() {
             type="password"
             autoComplete="current-password"
             required
-            aria-invalid={failed !== null || undefined}
-            aria-describedby={failed === null ? undefined : "signin-error"}
+            aria-invalid={passwordError !== undefined || undefined}
+            aria-describedby={passwordError === undefined ? undefined : "signin-error"}
+            onChange={() => fields.clear("password")}
           />
-          {failed !== null && (
+          {passwordError !== undefined && (
             <p id="signin-error" role="alert" className="text-sm text-danger">
-              {failed}
+              {passwordError}
             </p>
           )}
         </div>

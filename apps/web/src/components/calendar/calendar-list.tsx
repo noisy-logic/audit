@@ -57,7 +57,7 @@ export function CalendarList({
         </Tooltip>
       </div>
 
-      <ul className="grid gap-0.5">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
         {calendars.map((calendar) => (
           <CalendarRow
             key={calendar.id}
@@ -116,9 +116,10 @@ function CalendarRow({
     onImport: () => onImport(calendar),
   }
   return (
-    <li className="grid gap-1">
+    // Each row stays inside the list, so the key and the menu never slide past its edge.
+    <li className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
       <EntityContextMenu target={target}>
-        <div className="flex min-h-8 items-center gap-2.5 max-md:min-h-11">
+        <div className="flex min-h-8 min-w-0 items-center gap-2.5 max-md:min-h-11">
           <Checkbox
             aria-label={t`Show ${subject}`}
             checked={visible}

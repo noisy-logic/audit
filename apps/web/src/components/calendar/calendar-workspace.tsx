@@ -56,6 +56,7 @@ import {
   eventEntry,
   fetchRange,
   instantAt,
+  newEventStart,
   shiftedDue,
   stepAnchor,
   taskEntry,
@@ -156,7 +157,9 @@ export function CalendarWorkspace({
   const dueWindow = useMemo(() => dueRange(first, count), [first, count])
 
   const [createTarget, setCreateTarget] = useState<EventDialogTarget | null>(() =>
-    newRequest === undefined ? null : { kind: "create", start: new Date(), allDay: false },
+    newRequest === undefined
+      ? null
+      : { kind: "create", start: newEventStart(anchor, now, timezone), allDay: false },
   )
   const [editing, setEditing] = useState<EventOccurrence | null>(null)
   const [detailKey, setDetailKey] = useState<string | null>(null)
@@ -433,7 +436,12 @@ export function CalendarWorkspace({
     onLocationChange({ ...location, view: next })
   }
   const newEvent = canCreate
-    ? () => setCreateTarget({ kind: "create", start: new Date(), allDay: false })
+    ? () =>
+        setCreateTarget({
+          kind: "create",
+          start: newEventStart(anchor, Date.now(), timezone),
+          allDay: false,
+        })
     : undefined
 
   const dailyNote = useOpenDailyNote()

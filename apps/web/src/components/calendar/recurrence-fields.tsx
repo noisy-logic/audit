@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
@@ -10,6 +11,7 @@ import {
   type RecurrenceState,
   type Weekday,
 } from "../../lib/calendar.ts"
+import { FormFieldError, type FormCheck } from "../form.tsx"
 
 /** Weekday labels from a fixed UTC week (2024-01-01 is a Monday), in the UI locale. */
 const weekdayName = (locale: string, index: number, style: "short" | "long") =>
@@ -23,11 +25,14 @@ export function RecurrenceFields({
   value,
   locale,
   onChange,
+  check,
 }: {
   readonly id: string
   readonly value: RecurrenceState
   readonly locale: string
   readonly onChange: (next: RecurrenceState) => void
+  /** The form's checks, so the rule's own fields show their errors. */
+  readonly check: FormCheck
 }) {
   const { t } = useLingui()
 
@@ -126,13 +131,17 @@ export function RecurrenceFields({
               <Label htmlFor={`${id}-until`}>
                 <span>{t`End date`}</span>
               </Label>
-              <Input
+              <DateField
                 id={`${id}-until`}
-                type="date"
-                required
                 value={value.until}
-                onChange={(event) => onChange({ ...value, until: event.currentTarget.value })}
+                className="w-full"
+                {...check.invalid(`${id}-until`)}
+                onValueChange={(until) => {
+                  check.clear(`${id}-until`)
+                  onChange({ ...value, until })
+                }}
               />
+              <FormFieldError id={`${id}-until`} error={check.errorFor(`${id}-until`)} />
             </div>
           )}
           {value.end === "count" && (
@@ -147,10 +156,13 @@ export function RecurrenceFields({
                 max={1000}
                 required
                 value={value.count}
-                onChange={(event) =>
+                {...check.invalid(`${id}-count`)}
+                onChange={(event) => {
+                  check.clear(`${id}-count`)
                   onChange({ ...value, count: Number(event.currentTarget.value) })
-                }
+                }}
               />
+              <FormFieldError id={`${id}-count`} error={check.errorFor(`${id}-count`)} />
             </div>
           )}
         </div>
@@ -166,8 +178,13 @@ export function RecurrenceFields({
             required
             value={value.custom}
             placeholder="FREQ=WEEKLY;BYDAY=MO,WE"
-            onChange={(event) => onChange({ ...value, custom: event.currentTarget.value })}
+            {...check.invalid(`${id}-custom`)}
+            onChange={(event) => {
+              check.clear(`${id}-custom`)
+              onChange({ ...value, custom: event.currentTarget.value })
+            }}
           />
+          <FormFieldError id={`${id}-custom`} error={check.errorFor(`${id}-custom`)} />
         </div>
       )}
     </div>

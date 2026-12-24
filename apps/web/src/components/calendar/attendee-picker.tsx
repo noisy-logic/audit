@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro"
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { Users, X } from "lucide-react"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { fieldClass } from "@audit/ui/input.tsx"
@@ -66,6 +66,17 @@ export function AttendeePicker({
   const expanded = open && shown.length > 0
   const optionId = (key: string) => `${listId}-${key.replace(":", "-")}`
   const nameOf = (key: string) => byKey.get(key)?.label ?? labelOf(key)
+  const activeId = expanded && current !== undefined ? optionId(current.key) : undefined
+  // An opened list comes into view whole in the scrolling dialog, and the active option stays
+  // in view as the arrows move it.
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (expanded) listRef.current?.scrollIntoView({ block: "nearest" })
+  }, [expanded])
+  useEffect(() => {
+    if (activeId !== undefined)
+      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" })
+  }, [activeId])
 
   const add = (option: AttendeeOption) => {
     onChange([...value, option.key])
@@ -163,9 +174,7 @@ export function AttendeePicker({
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}
-        aria-activedescendant={
-          expanded && current !== undefined ? optionId(current.key) : undefined
-        }
+        aria-activedescendant={activeId}
         placeholder={t`Add people or teams`}
         value={query}
         onChange={(event) => {
@@ -180,6 +189,7 @@ export function AttendeePicker({
         className={`${fieldClass} h-(--control-md) py-1 max-md:h-11`}
       />
       <div
+        ref={listRef}
         id={listId}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- focus stays in the search field, which a <select> cannot allow
         role="listbox"

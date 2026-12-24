@@ -396,6 +396,9 @@ const en = {
   offline: "The server could not be reached. Check your connection.",
   notFound: "It no longer exists. It may have been moved or deleted.",
   serverError: "Something went wrong on the server. Try again.",
+  fieldMissing: "Fill in “{label}”.",
+  fieldEmail: "Enter an email address, like name@example.com.",
+  fieldFormat: "Check the format of “{label}”.",
 } satisfies Readonly<Record<string, Entry>>
 
 export type TextKey = keyof typeof en
