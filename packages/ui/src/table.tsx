@@ -38,13 +38,15 @@ export function TableCard({
 /**
  * Below 640 px a stacked table drops its header row and shows each row as a block: cells one under
  * the other, the actions cell pinned to the row's top end. Give cells a `label` so their column
- * name is still read out; hide minor cells with `max-sm:hidden`.
+ * name is still read out; hide minor cells with `max-sm:hidden`. A cell whose classes contain
+ * "hidden" keeps its own `display`, so those classes win over the stacked layout.
  */
 const stackedClass = [
   "max-sm:block max-sm:[&>thead]:hidden max-sm:[&>tbody]:block",
   "max-sm:[&_tr]:relative max-sm:[&_tr]:flex max-sm:[&_tr]:flex-col max-sm:[&_tr]:gap-1 max-sm:[&_tr]:px-3 max-sm:[&_tr]:py-3",
   "max-sm:[&_tr:has(>[data-slot=table-actions])]:pe-14",
-  "max-sm:[&_td]:block max-sm:[&_td]:p-0 max-sm:[&_td]:whitespace-normal",
+  // Cells hidden by the caller (`max-sm:hidden`, `hidden lg:table-cell`) keep their `display`.
+  "max-sm:[&_td:not([class*=hidden])]:block max-sm:[&_tbody_th:not([class*=hidden])]:block max-sm:[&_td]:p-0 max-sm:[&_td]:whitespace-normal",
   "max-sm:[&_[data-slot=table-actions]]:absolute max-sm:[&_[data-slot=table-actions]]:end-1.5 max-sm:[&_[data-slot=table-actions]]:top-1.5 max-sm:[&_[data-slot=table-actions]]:w-auto max-sm:[&_[data-slot=table-actions]]:bg-transparent",
 ].join(" ")
 
