@@ -58,6 +58,7 @@ import {
 } from "./queries.ts"
 import { ChannelStore, ChatReads, MessageStore, type ChannelRow, type MessageRow } from "./ports.ts"
 import { newId } from "../shared/ids.ts"
+import { childrenOf, isJsonNode, stringAttr, type JsonNode } from "@audit/editor/json"
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
 const MENTION_BROADCAST_MIN = 20
@@ -689,6 +690,38 @@ const isMuted = (member: MemberNotify, now: Date) =>
 const wantsEveryMessage = (member: MemberNotify, now: Date) =>
   member.notifyLevel === "all" && !isMuted(member, now)
 
+/** Nodes that are content without text of their own, with the attribute that names them. */
+const NAMED_NODES: Readonly<Record<string, string>> = {
+  image: "alt",
+  fileAttachment: "name",
+}
+
+/** Content without a name everyone may see: the title of what they point at can be restricted. */
+const LINK_NODES: ReadonlySet<string> = new Set(["mention", "wikilink", "embed"])
+
+/**
+ * A message's text for search, previews and the empty check. A message of only a file or an
+ * image is named by it, one of only links has an empty text; `null` when it holds nothing at all.
+ */
+const messageText = (body: JsonNode): string | null => {
+  const text = plainText(body).trim()
+  if (text !== "") return text
+  const names: string[] = []
+  let holds = false
+  const walk = (node: JsonNode) => {
+    const named = NAMED_NODES[node.type ?? ""]
+    if (named !== undefined) {
+      holds = true
+      const name = stringAttr(node, named).trim()
+      if (name !== "") names.push(name)
+    }
+    if (LINK_NODES.has(node.type ?? "")) holds = true
+    for (const child of childrenOf(node)) walk(child)
+  }
+  if (isJsonNode(body)) walk(body)
+  return holds ? names.join(" ") : null
+}
+
 /**
  * A thread follower gets every reply unless they silenced the channel (`none`) or muted it. A
  * follower who is not a channel member (the channel was left) keeps following the thread.
@@ -706,8 +739,8 @@ const postMessageRun = (input: Schema.Schema.Type<typeof PostMessageInput>, chan
     yield* requireWritable(channel)
     yield* ensureMember(channel, userId)
     const body = yield* storedRichDoc(input.body, "body", "message")
-    const bodyText = plainText(body).trim()
-    if (bodyText === "") return yield* invalid("Message is empty", "body")
+    const bodyText = messageText(body)
+    if (bodyText === null) return yield* invalid("Message is empty", "body")
     let root: MessageRow | null = null
     if (input.threadRootId) {
       const candidate = yield* visibleMessageRow(input.threadRootId)
@@ -840,8 +873,8 @@ export const editMessage = Command.make("message.edit", {
       yield* checkVersion(lock, input.version, { message: input.messageId })
       const previous = yield* messageStore.findMessageContent(input.messageId)
       const body = yield* storedRichDoc(input.body, "body", "message", previous?.body)
-      const bodyText = plainText(body).trim()
-      if (bodyText === "") return yield* invalid("Message is empty", "body")
+      const bodyText = messageText(body)
+      if (bodyText === null) return yield* invalid("Message is empty", "body")
       yield* messageStore.updateMessageBody(input.messageId, body, bodyText, new Date())
       yield* syncMentions(
         {

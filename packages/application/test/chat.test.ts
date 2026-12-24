@@ -452,6 +452,35 @@ describe("messages without text", () => {
     expect(Exit.isSuccess(file) && file.value.bodyText).toBe("notes.txt")
     expect(failureTag(await post([{ type: "paragraph" }]))).toBe("ValidationError")
   })
+
+  test("a message of only a link is posted, and its shared text does not quote the title", async () => {
+    const channel = await newChannel("links-only", "public")
+    const targetId = "00000000-0000-4000-8000-0000000000f3"
+    const link = {
+      type: "wikilink",
+      attrs: {
+        targetType: "doc",
+        targetId,
+        anchor: null,
+        alias: "the plan",
+        title: "Layoffs plan",
+      },
+    }
+    const mention = { type: "mention", attrs: { id: targetId, type: "doc", label: "Layoffs plan" } }
+    for (const node of [link, mention]) {
+      const posted = await exitAs(
+        database,
+        owner.actor,
+      )(
+        chat.postMessage.execute({
+          channelId: channel.id,
+          body: { type: "doc", content: [{ type: "paragraph", content: [node] }] },
+        }),
+      )
+      expect(Exit.isSuccess(posted)).toBe(true)
+      if (Exit.isSuccess(posted)) expect(posted.value.bodyText).not.toContain("Layoffs")
+    }
+  })
 })
 
 describe("threads", () => {

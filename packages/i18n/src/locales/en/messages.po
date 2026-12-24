@@ -3735,6 +3735,7 @@ msgstr "Event reminder"
 msgid "Event saved"
 msgstr "Event saved"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx

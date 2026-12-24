@@ -3731,6 +3731,7 @@ msgstr "Recordatorio de evento"
 msgid "Event saved"
 msgstr "Evento guardado"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
