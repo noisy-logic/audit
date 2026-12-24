@@ -170,6 +170,9 @@ export const DocTree = ({
         : (rows[Math.min(focusIndex, rows.length - 1)]?.doc.id ?? null)
   // Whether focus was in the tree when its row went away, so it comes back after the refetch.
   const ownsFocus = useRef(false)
+  // Set by Delete: its confirm takes focus away, and when it closes without a trigger to return
+  // to, focus falls to the page; the tree takes it back once the row is gone.
+  const restoreAfterDelete = useRef(false)
   const typed = useRef({ text: "", at: 0 })
   // Delete on a row; the count keys a fresh prompt for each press.
   const [deleteRequest, setDeleteRequest] = useState({ id: "", n: 0 })
@@ -222,9 +225,10 @@ export const DocTree = ({
   // A refetch, a move or a delete can take the focused row out of the page; focus then lands on
   // the body. Put it back on the tree's stop, as Obsidian keeps it in the file explorer.
   useEffect(() => {
-    if (!ownsFocus.current || tabId === null) return
+    if (!(ownsFocus.current || restoreAfterDelete.current) || tabId === null) return
     const current = document.activeElement
     if (current !== null && current !== document.body) return
+    restoreAfterDelete.current = false
     // The row's own focus handler records it as the tree's stop.
     listRef.current
       ?.querySelector<HTMLElement>(`[${ROW_ATTR}="${CSS.escape(tabId)}"]`)
@@ -308,6 +312,7 @@ export const DocTree = ({
         setRenamingId(id)
         break
       case "Delete":
+        restoreAfterDelete.current = true
         if (selected.size > 0) setBulk("delete")
         else setDeleteRequest((current) => ({ id, n: current.n + 1 }))
         break
@@ -511,6 +516,7 @@ export const DocTree = ({
       onPointerDownCapture={(event) => pickRow(event.target)}
       onFocusCapture={(event) => {
         ownsFocus.current = true
+        restoreAfterDelete.current = false
         pickRow(event.target)
       }}
       onBlurCapture={(event) => {
