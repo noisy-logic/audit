@@ -1,4 +1,4 @@
-import "../test/dom.ts"
+import "../../../apps/web/test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
 import { cleanup, render, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
