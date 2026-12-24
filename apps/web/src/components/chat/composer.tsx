@@ -558,7 +558,13 @@ export function Composer({
         const node = ref.mime.startsWith("image/")
           ? { type: "image", attrs: { src: `/files/${ref.id}`, alt: ref.name } }
           : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } }
-        editor.chain().focus().insertContent(node).insertContent(" ").run()
+        // Both are blocks: inserted alone they stay selected, and the next insert (a space, the
+        // next file, typed text) would replace them. An empty paragraph after takes the caret.
+        editor
+          .chain()
+          .focus()
+          .insertContentAt(editor.state.selection.to, [node, { type: "paragraph" }])
+          .run()
       } catch (caught) {
         setError(caught)
       } finally {

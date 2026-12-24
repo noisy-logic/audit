@@ -128,3 +128,42 @@ test("editing a message puts focus in the editor and back on More actions after"
   await page.keyboard.press("Escape")
   await expect(more).toBeFocused()
 })
+
+test("files attached in the composer are all in the sent message, with the text", async ({
+  page,
+}) => {
+  const channelName = unique("files room").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: channelName,
+    kind: "public",
+  })
+  await page.goto(`/c/${channel.id}`)
+  const composer = page.getByRole("textbox", { name: /^Message / })
+  await composer.click()
+  const text = unique("Two files")
+  await page.keyboard.type(text)
+  const first = `${unique("first").replaceAll(" ", "-")}.txt`
+  const second = `${unique("second").replaceAll(" ", "-")}.txt`
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles([
+      { name: first, mimeType: "text/plain", buffer: Buffer.from("one") },
+      { name: second, mimeType: "text/plain", buffer: Buffer.from("two") },
+    ])
+  await expect(composer).toContainText(first)
+  await expect(composer).toContainText(second)
+  // A third, alone, after the others are in.
+  const third = `${unique("third").replaceAll(" ", "-")}.txt`
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles([{ name: third, mimeType: "text/plain", buffer: Buffer.from("three") }])
+  await expect(composer).toContainText(third)
+  await page.keyboard.press("Enter")
+
+  const sent = page.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: text })
+  await expect(sent).toContainText(first)
+  await expect(sent).toContainText(second)
+  await expect(sent).toContainText(third)
+})
