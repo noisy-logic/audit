@@ -25,7 +25,9 @@ export function ComponentSettings({
 
   if (enabled.isPending) return <LoadingRows />
   if (component === undefined || !(component.contributes.settings ?? []).includes(panel)) {
-    const name = seen
+    // "Turned off" only when it was here and went; an enabled component without this panel is a
+    // page that does not exist.
+    const name = component === undefined ? seen : null
     return (
       <EmptyState
         icon={Settings}
