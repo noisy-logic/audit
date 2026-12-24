@@ -110,6 +110,12 @@ const JOB_CONCURRENCY = 4
 /** A job of a component that is not running waits this long before it is looked at again. */
 const PARK_MS = 60 * 60_000
 
+/** The id of the parked copy of job `id`: the same for every attempt of that job. */
+const parkedId = (id: string) => {
+  const hex = sha256Hex(`parked:${id}`)
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
+
 const METHODS: ReadonlyArray<ComponentMethod> = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -815,17 +821,24 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       // back for later, unless a schedule sent it: the schedule sends the next one.
       yield* jobs.work(
         componentJob,
-        (payload) =>
+        (payload, run) =>
           Effect.gen(function* () {
             const entry = running.get(payload.component)
             if (entry === undefined) {
               if (payload.scheduled === true) return
               const row = yield* store.find(payload.component as ComponentId)
               if (row === undefined || row.status === "uninstalled") return
+              // The copy's id comes from this job's, so if the process dies before this job is
+              // marked done, its retry parks under the same id and adds nothing.
               yield* jobs.enqueue(
                 componentJob,
                 { ...payload, parked: true },
-                { startAfter: new Date(Date.now() + PARK_MS), group: payload.component },
+                {
+                  startAfter: new Date(Date.now() + PARK_MS),
+                  group: payload.component,
+                  id: parkedId(run.id),
+                  ...(run.singletonKey === undefined ? {} : { singletonKey: run.singletonKey }),
+                },
               )
               return
             }

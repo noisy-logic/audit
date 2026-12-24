@@ -281,6 +281,52 @@ describe("jobs", () => {
     expect(states.filter((row) => row.n === "1" && row.state !== "completed")).toEqual([])
   })
 
+  test("a parked job keeps its key, and parking it again after a crash adds nothing", async () => {
+    const boss = new PgBoss({
+      connectionString: Redacted.value(db.config.databaseUrl),
+      schema: "pgboss",
+      supervise: false,
+      schedule: false,
+    })
+    await boss.start()
+    const originals: Array<string | null> = []
+    try {
+      originals.push(
+        await boss.send(
+          "component.job",
+          { component: "quick-jobs", job: "work", data: { n: 3 } },
+          { singletonKey: "quick-jobs:work:k3" },
+        ),
+        await boss.send("component.job", { component: "quick-jobs", job: "work", data: { n: 4 } }),
+      )
+    } finally {
+      await boss.stop({ graceful: false, close: true })
+    }
+    const parkedCopies = () =>
+      sql<{ n: string; key: string | null }>(`
+        select data->'data'->>'n' as n, singleton_key as key from pgboss.job
+        where name = 'component.job' and data->'data'->>'n' in ('3', '4')
+          and data->>'parked' = 'true' order by n`)
+    const done = () =>
+      sql<{ state: string }>(
+        `select state from pgboss.job where id in ('${originals.join("', '")}')`,
+      ).then((rows) =>
+        rows.length === 2 && rows.every((row) => row.state === "completed") ? true : undefined,
+      )
+    const copies = [
+      { n: "3", key: "quick-jobs:work:k3" },
+      { n: "4", key: null },
+    ]
+    await eventually(done)
+    expect(await parkedCopies()).toEqual(copies)
+    // As if the process died after parking it and before marking it done: pg-boss runs it again.
+    await sql(
+      `update pgboss.job set state = 'retry', start_after = now() where id in ('${originals.join("', '")}')`,
+    )
+    await eventually(done)
+    expect(await parkedCopies()).toEqual(copies)
+  })
+
   const overrun = () =>
     buildCustom(
       bundled,
@@ -306,7 +352,9 @@ describe("jobs", () => {
 
   const logged = (name: string) =>
     eventually(async () =>
-      ((probe.overrunLog ?? []) as Array<[string, number, boolean?]>).find(([event]) => event === name),
+      ((probe.overrunLog ?? []) as Array<[string, number, boolean?]>).find(
+        ([event]) => event === name,
+      ),
     )
 
   test("a job past its limit is told to stop, and keeps its slot until it does", async () => {
