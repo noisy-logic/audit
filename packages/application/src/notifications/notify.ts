@@ -110,14 +110,14 @@ const quietHoursOf = (userId: UserId) =>
     return profile ?? { timezone: "UTC", quietStart: null, quietEnd: null }
   })
 
-/** Writes a notification if the recipient can see `entityId`. Returns whether it was written or folded. */
-export const notify = (input: NotifyInput) =>
+/** A notification about an entity, or a `component` one, which has none. */
+type Delivery = Omit<NotifyInput, "entityId"> & { readonly entityId: EntityId | null }
+
+/** Writes or folds a notification the recipient may receive, and queues its delivery. */
+const deliverToInbox = (input: Delivery) =>
   Effect.gen(function* () {
     const store = yield* NotificationStore
-    const authz = yield* Authz
     const jobs = yield* Jobs
-    const role = yield* authz.roleOn(input.userId, input.entityId)
-    if (role === null) return false
     if (!(yield* channelEnabled(input.userId, input.kind, "in_app"))) return false
 
     const now = new Date()
@@ -178,6 +178,51 @@ export const notify = (input: NotifyInput) =>
       )
     }
     return true
+  })
+
+/** Writes a notification if the recipient can see `entityId`. Returns whether it was written or folded. */
+export const notify = (input: NotifyInput) =>
+  Effect.gen(function* () {
+    const authz = yield* Authz
+    const role = yield* authz.roleOn(input.userId, input.entityId)
+    if (role === null) return false
+    return yield* deliverToInbox(input)
+  })
+
+export interface ComponentNotifyInput {
+  readonly componentId: string
+  readonly userId: UserId
+  readonly title: string
+  readonly body: string | null
+  /** Page path below `/x/<componentId>`. */
+  readonly path: string
+  /** Folds notifications within the burst window; scoped to the component. */
+  readonly groupKey: string
+}
+
+/**
+ * Writes a `component` notification, which names no entity: the recipient only has to be an
+ * active member. Every other kind still needs an entity the recipient can see (the database
+ * refuses a `component` row with an entity and any other row without one).
+ */
+export const notifyComponent = (input: ComponentNotifyInput) =>
+  Effect.gen(function* () {
+    const authz = yield* Authz
+    if ((yield* authz.workspaceRole(input.userId)) === null) return false
+    return yield* deliverToInbox({
+      userId: input.userId,
+      kind: "component",
+      entityId: null,
+      projectId: null,
+      actorId: null,
+      payload: {
+        componentId: input.componentId,
+        title: input.title,
+        ...(input.body === null ? {} : { body: input.body }),
+        path: input.path,
+      },
+      groupKey: `component:${input.componentId}:${input.groupKey}`,
+    })
   })
 
 /** Follows an entity's changes. Idempotent. */

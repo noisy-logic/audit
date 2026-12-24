@@ -44,6 +44,24 @@ export class PasswordHasher extends Context.Service<PasswordHasher, PasswordHash
   "@audit/application/PasswordHasher",
 ) {}
 
+/**
+ * `ok`: the proof is right. `wrong`: it is not. `unavailable`: the account has no such factor (no
+ * password, or no two-factor enrolment), so it cannot prove itself that way.
+ */
+export type ReauthOutcome = "ok" | "wrong" | "unavailable"
+
+export interface ReauthenticationShape {
+  /** Checks a password against the account's own credential. */
+  readonly password: (userId: UserId, password: string) => Effect.Effect<ReauthOutcome>
+  /** Checks a current code from the account's enrolled authenticator app. */
+  readonly totp: (userId: UserId, code: string) => Effect.Effect<ReauthOutcome>
+}
+
+/** Asks someone already signed in to prove it is them again, before a dangerous change. */
+export class Reauthentication extends Context.Service<Reauthentication, ReauthenticationShape>()(
+  "@audit/application/Reauthentication",
+) {}
+
 export interface AuthCipherShape {
   /**
    * Encrypts the way the authentication provider stores its own secrets at rest (TOTP secrets and

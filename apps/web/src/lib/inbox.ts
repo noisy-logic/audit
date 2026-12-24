@@ -51,7 +51,7 @@ export const snippetOf = (notification: Notification): string =>
   text(notification.payload, "title") ??
   ""
 
-/** Notifications for one item (entity), newest first. */
+/** Notifications for one item (entity, or a component's group key), newest first. */
 export interface InboxGroup {
   readonly key: string
   readonly items: ReadonlyArray<Notification>
@@ -59,12 +59,16 @@ export interface InboxGroup {
   readonly unread: number
 }
 
-/** Groups already-sorted notifications (newest first) by the item they point at. */
+/**
+ * Groups already-sorted notifications (newest first) by the item they point at. A component
+ * notification names no entity: it groups by its group key, so folded ones stay together.
+ */
 export const groupByItem = (notifications: ReadonlyArray<Notification>): InboxGroup[] => {
   const byItem = new Map<string, Notification[]>()
   for (const notification of notifications) {
-    const bucket = byItem.get(notification.entityId)
-    if (bucket === undefined) byItem.set(notification.entityId, [notification])
+    const key = notification.entityId ?? notification.groupKey
+    const bucket = byItem.get(key)
+    if (bucket === undefined) byItem.set(key, [notification])
     else bucket.push(notification)
   }
   return [...byItem].flatMap(([key, items]) => {

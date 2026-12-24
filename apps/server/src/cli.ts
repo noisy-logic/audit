@@ -52,8 +52,9 @@ Commands:
   restore <path> [--force] [--age-identity <file>]
                                Restore a backup (--force replaces existing data)
   seed --demo [--force]        Fill an empty workspace with demo data (--force adds to a workspace with members)
-  rotate-secret                Re-encrypt AI keys, the trail and VAPID keys and 2FA secrets from the previous
-                               AUDIT_SECRET_KEY, read from AUDIT_PREVIOUS_SECRET_KEY or the first line on stdin
+  rotate-secret                Re-encrypt AI keys, the trail and VAPID keys, component secrets and 2FA secrets
+                               from the previous AUDIT_SECRET_KEY, read from AUDIT_PREVIOUS_SECRET_KEY or the
+                               first line on stdin
   trail verify                 Re-check the audit log hash chain
 
 Exit codes: 0 ok, 1 error or refusal, 2 integrity failure (checksum, trail, migrations).`
@@ -173,7 +174,7 @@ const rotateSecret = async () => {
         .pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" })),
     )
     console.log(
-      `Re-encrypted ${result.aiKeys} AI provider key(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}.`,
+      `Re-encrypted ${result.aiKeys} AI provider key(s), ${result.componentSecrets} component secret(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}.`,
     )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

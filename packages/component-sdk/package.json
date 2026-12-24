@@ -3,11 +3,21 @@
   "version": "2.1.0",
   "private": true,
   "license": "Apache-2.0",
+  "bin": {
+    "audit-component-build": "./src/build.ts"
+  },
   "type": "module",
   "exports": {
     "./manifest": "./src/manifest.ts",
     "./server": "./src/server.ts",
+    "./build": "./src/build.ts",
     "./web": "./src/web.ts"
+  },
+  "dependencies": {
+    "@audit/application": "workspace:*",
+    "@audit/domain": "workspace:*",
+    "@audit/infrastructure": "workspace:*",
+    "effect": "4.1.4"
   },
   "devDependencies": {
     "@types/react": "19.3.0"

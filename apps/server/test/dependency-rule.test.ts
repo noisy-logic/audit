@@ -2,7 +2,8 @@
  * The layer dependency rule: domain ← contracts / application ← infrastructure / presentation.
  * Domain, contracts and application list what they may import; infrastructure and presentation
  * list what they must not. Relative imports must stay inside the file's package, and `Bun.` marks
- * runtime-specific code.
+ * runtime-specific code. A computed `import()` cannot be checked, so it is refused everywhere but
+ * infrastructure, where the component runtime loads an installed bundle by its path at run time.
  *
  * Around the layers:
  * - Composition roots (`apps/server/src` outside `presentation/`: `main.ts`, `cli.ts`,
@@ -31,6 +32,8 @@ interface Scope {
    */
   readonly violates: (specifier: string, target: string | undefined) => string | undefined
   readonly forbidBun: boolean
+  /** The one layer that may `import()` a computed path: a component's unpacked bundle. */
+  readonly allowsComputedImport?: true
   /** Files under `dir` the scope does not cover. */
   readonly excludes?: (path: string) => boolean
 }
@@ -137,6 +140,7 @@ const scopes: ReadonlyArray<Scope> = [
     dir: "packages/infrastructure/src",
     packageDir: "packages/infrastructure",
     forbidBun: false,
+    allowsComputedImport: true,
     violates: (specifier) => firstMatch(specifier, INFRASTRUCTURE_FORBIDDEN),
   },
   {
@@ -254,7 +258,8 @@ const violationsIn = (scope: Scope, file: string, text: string): ReadonlyArray<s
     const rule = scope.violates(specifier, target)
     if (rule !== undefined) found.add(rule)
   }
-  if (COMPUTED_IMPORT.test(text)) found.add("computed import")
+  if (scope.allowsComputedImport !== true && COMPUTED_IMPORT.test(text))
+    found.add("computed import")
   if (scope.forbidBun && /\bBun\s*[.[]/.test(text)) found.add("Bun.")
   return [...found].toSorted()
 }
@@ -312,6 +317,21 @@ describe("layer dependency rule", () => {
     const file = join(root, "packages/domain/src/probe.ts")
     const source = "const m = await import(`./${name}.ts`)\nconst id = Bun.randomUUIDv7()"
     expect(violationsIn(scopeNamed("domain"), file, source)).toEqual(["Bun.", "computed import"])
+  })
+
+  test("only infrastructure may import a computed path", () => {
+    const source = "const bundle = await import(path)\nconst again = require(`./${name}`)"
+    for (const [scope, file] of [
+      ["presentation", "apps/server/src/presentation/http/app.ts"],
+      ["composition", "apps/server/src/main.ts"],
+      ["application", "packages/application/src/probe.ts"],
+      ["contracts", "packages/contracts/src/probe.ts"],
+      ["editor", "packages/editor/src/probe.ts"],
+    ] as const) {
+      expect(violationsIn(scopeNamed(scope), join(root, file), source)).toEqual(["computed import"])
+    }
+    const runtime = join(root, "packages/infrastructure/src/components/runtime.ts")
+    expect(violationsIn(scopeNamed("infrastructure"), runtime, source)).toEqual([])
   })
 
   test("contracts accept only effect and the domain", () => {

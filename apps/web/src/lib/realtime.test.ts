@@ -19,7 +19,7 @@ import {
 import { docKeys } from "../components/docs/queries.ts"
 import { keys } from "./queries.ts"
 // Loaded after dom.ts: the realtime module reads `window` when it is evaluated.
-const { applyMessage } = await import("./realtime.ts")
+const { applyMessage, componentsKey } = await import("./realtime.ts")
 
 type TaskChanged = Extract<DomainEvent, { _tag: "TaskChanged" }>
 
@@ -209,6 +209,37 @@ describe("realtime events for docs and backlinks", () => {
     for (const query of queryClient.getQueryCache().getAll()) {
       expect(query.state.isInvalidated).toBe(true)
     }
+  })
+})
+
+describe("realtime events for components", () => {
+  const base = { entityId: null, projectId: null, actorId: null, version: null } as const
+
+  test("ComponentsChanged reloads the enabled components only", () => {
+    const queryClient = cacheWith((client) => {
+      client.setQueryData(componentsKey, [])
+      client.setQueryData(keys.session, {})
+    })
+    deliver(queryClient, { _tag: "ComponentsChanged", componentId: "mail", ...base })
+    expect(stale(queryClient, componentsKey)).toBe(true)
+    expect(stale(queryClient, keys.session)).toBe(false)
+  })
+
+  test("ComponentRealtime leaves every app query alone", () => {
+    const queryClient = cacheWith((client) => {
+      client.setQueryData(componentsKey, [])
+      client.setQueryData(keys.notifications, [])
+    })
+    deliver(queryClient, {
+      _tag: "ComponentRealtime",
+      userId: "00000000-0000-4000-8000-0000000000e1" as UserId,
+      componentId: "mail",
+      topic: "inbox",
+      data: { messageId: "m1" },
+      ...base,
+    })
+    expect(stale(queryClient, componentsKey)).toBe(false)
+    expect(stale(queryClient, keys.notifications)).toBe(false)
   })
 })
 
