@@ -18,7 +18,8 @@ import {
 } from "../entities.ts"
 import { plainText } from "../notifications/notify.ts"
 import { emit, record } from "../trail.ts"
-import { boundAnchor, cleanRichDoc } from "../rich-text.ts"
+import { boundAnchor, storedRichDoc } from "../rich-text.ts"
+import { maskRichFields } from "../references.ts"
 import { assertWritable } from "../projects/read.ts"
 import { DocsReads, DocsStore } from "./ports.ts"
 import { loadDoc } from "./read.ts"
@@ -39,7 +40,7 @@ const loadDocComment = (commentId: CommentId) =>
     const reads = yield* DocsReads
     const comment = yield* reads.findComment(commentId)
     if (comment === undefined) return yield* new NotFound({ entity: "comment", id: commentId })
-    return comment
+    return (yield* maskRichFields([comment], ["body", "anchor"]))[0]!
   })
 
 /** The doc and author a comment belongs to, for authorization. */
@@ -88,7 +89,7 @@ export const createDocComment = Command.make("doc.comment.create", {
           })
         }
       }
-      const body = yield* cleanRichDoc(input.body, "body", "message")
+      const body = yield* storedRichDoc(input.body, "body", "message")
       const id = (yield* createEntity({
         type: "comment",
         title: "",
@@ -149,7 +150,7 @@ export const updateDocComment = Command.make("doc.comment.update", {
       const lock = yield* lockEntity(input.commentId, "comment")
       yield* checkVersion(lock, input.version, { comment: input.commentId })
       const body =
-        input.body === undefined ? undefined : yield* cleanRichDoc(input.body, "body", "message")
+        input.body === undefined ? undefined : yield* storedRichDoc(input.body, "body", "message")
       if (doc.projectId !== null) yield* assertWritable(doc.projectId)
       if (body !== undefined) {
         yield* store.updateComment(input.commentId, {

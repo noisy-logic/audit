@@ -269,7 +269,7 @@ function TaskView({
             <References task={task} />
           </Section>
           <Section id={`backlinks-${task.id}`} title={t`Linked from`}>
-            <BacklinksPanel entityId={task.id as EntityId} projectKey={task.projectKey} />
+            <BacklinksPanel entityId={task.id as EntityId} />
           </Section>
           <Section id={`files-${task.id}`} title={t`Files`}>
             <Files task={task} />

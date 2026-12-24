@@ -16,6 +16,7 @@ import { sliceSection } from "@audit/editor/section"
 import { EMPTY_DOC } from "@audit/editor/ydoc"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
+import { maskRichFields, maskRichText } from "../references.ts"
 import { writeTrail } from "../trail.ts"
 import { exportDoc as exportContent } from "./content.ts"
 import { DocsReads } from "./ports.ts"
@@ -73,7 +74,7 @@ export const getVersion = (docId: DocId, versionId: DocVersionId) =>
     if (row === undefined) {
       return yield* new NotFound({ entity: "doc_version", id: versionId })
     }
-    return toVersionContent(row)
+    return (yield* maskRichFields([toVersionContent(row)], ["content"]))[0]!
   })
 
 /** Exports a doc as Markdown (portable or lossless) or HTML. */
@@ -107,7 +108,7 @@ export const adminReadDoc = (docId: DocId) =>
     })
     const exported = yield* exportContent(docId, "md")
     const stored = (yield* reads.findDocContent(docId))?.content
-    const content = Schema.is(RichDoc)(stored) ? stored : null
+    const content = yield* maskRichText(Schema.is(RichDoc)(stored) ? stored : null)
     return { ...toNode(row), content, markdown: exported.body } satisfies AdminDocRead
   })
 
@@ -161,7 +162,7 @@ export const previewDoc = (docId: DocId, anchor: string | null) =>
     const reads = yield* DocsReads
     const row = yield* reads.findDocContent(docId)
     if (row === undefined) return yield* new NotFound({ entity: "doc", id: docId })
-    const section = sliceSection(row.content ?? EMPTY_DOC, anchor)
+    const section = yield* maskRichText(sliceSection(row.content ?? EMPTY_DOC, anchor))
     return {
       docId,
       title: row.title,

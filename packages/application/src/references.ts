@@ -8,6 +8,9 @@ import { type Actor, actorUserId, CurrentActor } from "@audit/domain/actor"
 import type { BacklinkGroup, Backlink, EntityRef } from "@audit/domain/docs/schema"
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
 import type { EntityId, UserId } from "@audit/domain/ids"
+import { isJsonNode } from "@audit/editor/json"
+import { extractLinks, privateRefIds, relabelRefs } from "@audit/editor/links"
+import { extractMentions } from "@audit/editor/mentions"
 import { Context, Effect } from "effect"
 import { emit } from "./trail.ts"
 
@@ -64,6 +67,35 @@ export interface BacklinkSource {
   readonly kind: ReferenceKind
   readonly snippet: string | null
   readonly updatedAt: Date
+  /** The project of the source, or of the task or doc a comment is on. */
+  readonly projectKey: string | null
+  /** A task source's number, or that of the task a comment is on. */
+  readonly number: number | null
+  /** A message's channel, and its name (null for direct messages). */
+  readonly channelId: EntityId | null
+  readonly channelName: string | null
+  /** Who wrote a message or a comment. */
+  readonly authorName: string | null
+  /** The task or doc a comment is on. */
+  readonly parentId: EntityId | null
+  readonly parentType: EntityType | null
+  readonly parentTitle: string | null
+}
+
+/**
+ * What a wikilink names besides docs: a task by key, a person, a channel or an event by name (as
+ * the portable export writes them: `[[ENG-1]]`, `[[@Name]]`, `[[~channel]]`, `[[Event title]]`).
+ */
+export type NamedTargetType = "task" | "user" | "channel" | "event"
+
+/** An entity a written `[[ENG-142]]`, `[[@name]]`, `[[~channel]]` or event title may point at. */
+export interface NamedTarget {
+  readonly id: EntityId
+  readonly type: NamedTargetType
+  /** What the link names it by: the task key, the person's, channel's or event's name. */
+  readonly name: string
+  /** The entity's title, which the link stores as its last known title. */
+  readonly title: string
 }
 
 export interface ReferenceStoreShape {
@@ -109,6 +141,14 @@ export interface ReferenceStoreShape {
     viewer: Actor,
     title: string,
   ) => Effect.Effect<ReadonlyArray<EntityId>>
+  /**
+   * Live entities `viewer` can see that a wikilink names: tasks by key (`ENG-142`), people,
+   * channels (not DMs) and event series by name, compared ignoring case.
+   */
+  readonly listNamedTargets: (
+    viewer: Actor,
+    names: ReadonlyArray<{ readonly type: NamedTargetType; readonly name: string }>,
+  ) => Effect.Effect<ReadonlyArray<NamedTarget>>
 }
 
 export class ReferenceStore extends Context.Service<ReferenceStore, ReferenceStoreShape>()(
@@ -203,6 +243,51 @@ export const syncReferences = (
     ]
   })
 
+/** `@channel` and `@here`: their id is their name, not an entity. */
+const isBroadcast = (mention: { readonly id: string; readonly type: string }) =>
+  mention.id === mention.type
+
+/**
+ * Makes `sourceId`'s mention, wikilink and embed references exactly the ones in `json` (rich text:
+ * a doc, a message, a description or a comment; `null` removes them all), each with its snippet.
+ * Links into the source itself name no other entity and are left out. Unresolved links (a title,
+ * no target) are recorded only for docs (`unresolved`), where creating a doc of that title resolves
+ * them. Returns the newly mentioned target ids, for mention notifications.
+ */
+export const syncContentReferences = (
+  sourceId: EntityId,
+  json: unknown,
+  options: { readonly unresolved?: boolean } = {},
+) =>
+  Effect.gen(function* () {
+    const added = yield* syncReferences(
+      sourceId,
+      "mention",
+      extractMentions(json)
+        .filter((mention) => !isBroadcast(mention))
+        .map((mention) => ({ targetId: mention.id as EntityId, snippet: mention.snippet })),
+    )
+    const links = extractLinks(json).filter(
+      (link) =>
+        link.targetId !== sourceId && (link.targetId !== null || options.unresolved === true),
+    )
+    for (const kind of ["wikilink", "embed"] as const) {
+      yield* syncReferences(
+        sourceId,
+        kind,
+        links
+          .filter((link) => link.kind === kind)
+          .map((link) => ({
+            targetId: link.targetId as EntityId | null,
+            anchor: link.anchor,
+            title: link.title,
+            snippet: link.snippet,
+          })),
+      )
+    }
+    return added
+  })
+
 /**
  * Entity refs for the given ids, keyed by id. Ids the caller cannot see and ids that do not exist
  * get the same `restricted` ref, so the answer never tells whether an invisible id exists.
@@ -259,6 +344,26 @@ export const resolveEntities = (ids: ReadonlyArray<EntityId>) =>
   })
 
 /**
+ * What a backlink row is called. Messages and comments have no title of their own: a message is
+ * `#channel · author` (the author alone in a direct message), a comment the task (`KEY-n title`)
+ * or doc it is on.
+ */
+const backlinkTitle = (row: BacklinkSource): string => {
+  if (row.sourceType === "message") {
+    const author = row.authorName ?? ""
+    return row.channelName === null || row.channelName === ""
+      ? author
+      : `#${row.channelName}${author === "" ? "" : ` · ${author}`}`
+  }
+  if (row.sourceType === "comment" && row.parentTitle !== null) {
+    return row.parentType === "task" && row.projectKey !== null && row.number !== null
+      ? `${row.projectKey}-${row.number} ${row.parentTitle}`
+      : row.parentTitle
+  }
+  return row.sourceTitle
+}
+
+/**
  * Live sources the caller can see that reference `entityId`, grouped by source type. Each source is
  * listed once, with every kind of reference it makes (a doc that links and embeds the target is one
  * item with both kinds) and the snippet of its most recent one.
@@ -284,12 +389,91 @@ export const backlinks = (entityId: EntityId) =>
       const item: Backlink = {
         sourceId: row.sourceId,
         sourceType: row.sourceType,
-        sourceTitle: row.sourceTitle,
+        sourceTitle: backlinkTitle(row),
         kinds,
         snippet: row.snippet ?? "",
         updatedAt: row.updatedAt,
+        ...(row.projectKey === null ? {} : { projectKey: row.projectKey }),
+        ...(row.number === null ? {} : { number: row.number }),
+        ...(row.channelId === null ? {} : { channelId: row.channelId }),
+        ...(row.authorName === null ? {} : { authorName: row.authorName }),
+        ...(row.parentId === null ? {} : { parentId: row.parentId }),
+        ...(row.parentType === null ? {} : { parentType: row.parentType }),
       }
       groups.set(row.sourceType, [...(groups.get(row.sourceType) ?? []), item])
     }
     return [...groups].map(([type, items]): BacklinkGroup => ({ type, items }))
+  })
+
+/** What exported files show for a link or mention whose target the exporter may not see. */
+export const HIDDEN_TITLE = "Restricted item"
+
+/**
+ * The ids among `ids` whose titles the actor may not see: entities they cannot see now and could
+ * not see before deletion, and ids naming nothing. The rule entity chips follow (`resolveEntities`).
+ */
+const hiddenAmong = (ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (ids.length === 0) return new Set<string>()
+    const store = yield* ReferenceStore
+    const actor = yield* CurrentActor
+    const seen = new Set<string>(yield* store.filterFormerlyVisible(actor, ids as EntityId[]))
+    return new Set(ids.filter((id) => !seen.has(id)))
+  })
+
+/**
+ * Rich text as the actor may read it: every mention, wikilink and embed whose target they may not
+ * see (`hiddenAmong`) keeps its target id but shows no alias and `placeholder` as its title or
+ * label (empty for the API, whose chips read "Restricted item"; `HIDDEN_TITLE` in files). Every
+ * read that returns stored rich text passes through here; values that are not documents are
+ * returned as they are. One visibility query for the whole batch.
+ */
+export const maskRichTexts = <T>(values: ReadonlyArray<T>, placeholder = "") =>
+  Effect.gen(function* () {
+    const hidden = yield* hiddenAmong([...new Set(values.flatMap(privateRefIds))])
+    if (hidden.size === 0) return values
+    return values.map((value) =>
+      isJsonNode(value)
+        ? (relabelRefs(value, (ref) => (hidden.has(ref.id) ? placeholder : undefined)) as T)
+        : value,
+    )
+  })
+
+/** One rich text as the actor may read it (`maskRichTexts`). */
+export const maskRichText = <T>(value: T, placeholder = "") =>
+  maskRichTexts([value], placeholder).pipe(Effect.map((masked) => masked[0] as T))
+
+/** `items` with their rich text fields `keys` as the actor may read them, in one query. */
+export const maskRichFields = <T, K extends keyof T>(
+  items: ReadonlyArray<T>,
+  keys: ReadonlyArray<K>,
+) =>
+  Effect.gen(function* () {
+    const values = items.flatMap((item) => keys.map((key) => item[key]))
+    const masked = yield* maskRichTexts(values)
+    if (masked === values) return items
+    return items.map((item, index) => {
+      const out: Record<PropertyKey, unknown> = { ...(item as object) }
+      keys.forEach((key, at) => {
+        out[key] = masked[index * keys.length + at]
+      })
+      return out as T
+    })
+  })
+
+/**
+ * Rich text a writer sent, with the titles they could not see put back: a mention or link to a
+ * target hidden from them came to them untitled (`maskRichTexts`), so it is stored with the
+ * target's current title, never with what the writer sent. Runs before the text is cleaned.
+ */
+export const restoreHiddenTitles = (raw: unknown) =>
+  Effect.gen(function* () {
+    if (!isJsonNode(raw)) return raw
+    const hidden = yield* hiddenAmong(privateRefIds(raw))
+    if (hidden.size === 0) return raw
+    const store = yield* ReferenceStore
+    const titles = new Map<string, string>(
+      (yield* store.findEntities([...hidden] as EntityId[])).map((row) => [row.id, row.title]),
+    )
+    return relabelRefs(raw, (ref) => (hidden.has(ref.id) ? titles.get(ref.id) : undefined))
   })

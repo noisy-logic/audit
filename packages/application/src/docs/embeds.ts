@@ -11,7 +11,7 @@ import { sliceSection } from "@audit/editor/section"
 import { jsonToText } from "@audit/editor/text"
 import { Effect } from "effect"
 import { FileReads } from "../files/ports.ts"
-import { ReferenceStore } from "../references.ts"
+import { maskRichText, ReferenceStore } from "../references.ts"
 import { DocsReads } from "./ports.ts"
 
 /**
@@ -50,7 +50,7 @@ export const readEmbeds = (targets: ReadonlyArray<EmbedTarget>) =>
             const found = yield* docs.findDocContent(targetId as DocId)
             contents.set(targetId, found?.content ?? null)
           }
-          const section = sliceSection(contents.get(targetId), anchor)
+          const section = yield* maskRichText(sliceSection(contents.get(targetId), anchor))
           const first = section === null ? undefined : childrenOf(section)[0]
           const embed: EmbedContent = {
             _tag: "DocEmbed",

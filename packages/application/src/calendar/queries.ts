@@ -8,6 +8,7 @@ import * as S from "@audit/domain/calendar/schema"
 import { createHash } from "node:crypto"
 import { Effect } from "effect"
 import { currentUser } from "../current-user.ts"
+import { maskRichFields } from "../references.ts"
 import { renderIcs, type IcsEvent } from "./ics.ts"
 import { CalendarReads, type EventRow } from "./ports.ts"
 import { occurrenceStarts, type SeriesTiming } from "./recurrence.ts"
@@ -141,7 +142,7 @@ export const occurrencesIn = (userId: UserId, from: Date, to: Date) =>
       }
     }
     out.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
-    return out
+    return yield* maskRichFields(out, ["description"])
   })
 
 const overrideOccurrence = (

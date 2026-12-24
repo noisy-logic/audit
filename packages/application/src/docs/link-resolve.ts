@@ -15,7 +15,7 @@ import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { ReferenceStore } from "../references.ts"
-import { emit, record } from "../trail.ts"
+import { emit, nothingChanged, record } from "../trail.ts"
 import { insertNewDoc } from "./commands.ts"
 import { closeness, headingAnchor, syncDocLinks } from "./links.ts"
 import { LiveDocuments } from "./live-documents.ts"
@@ -124,12 +124,15 @@ const resolveDocLinkCommand = Command.make("doc.link.resolve", {
         ...((yield* references.listUnresolvedSources(actor, input.title)) as DocId[]),
       ])
       const sources: DocId[] = []
+      let rewritten = false
       for (const docId of candidates) {
         if (!(yield* authz.can("doc.update", docId))) continue
         if ((yield* reads.findDocProjectStatus(docId)) === "archived") continue
         sources.push(docId)
-        yield* rewriteStored(docId, change, input.title)
+        if (yield* rewriteStored(docId, change, input.title)) rewritten = true
       }
+      // A save already resolved the stored links (`resolveLinks`); live sessions still take it.
+      if (!rewritten && existing !== undefined) yield* nothingChanged
       return { docId: target.id, title: target.title, created: existing === undefined, sources }
     }),
 })

@@ -28,7 +28,7 @@ import {
   rebalanceAllBoards,
   rebalanceBoard,
 } from "@audit/application/projects/rebalance"
-import { reindexJob, reindexSearch } from "@audit/application/search/reindex"
+import { queueDerivedUpgrade, reindexJob, reindexSearch } from "@audit/application/search/reindex"
 import {
   dueSoonJob,
   overdueJob,
@@ -80,6 +80,8 @@ export const jobWorkersLayer = Layer.effectDiscard(
       rebalanceAllBoards.execute({}).pipe(asSystem, Effect.provide(context)),
     )
     yield* jobs.work(reindexJob, () => reindexSearch.pipe(asSystem, Effect.provide(context)))
+    // An upgrade whose derived data must be rebuilt queues one reindex when the server starts.
+    yield* queueDerivedUpgrade.pipe(asSystem, Effect.provide(context))
     yield* jobs.work(dueSoonJob, () =>
       remindDueSoon.execute({}).pipe(asSystem, Effect.provide(context)),
     )

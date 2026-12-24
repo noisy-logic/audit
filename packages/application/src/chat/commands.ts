@@ -20,7 +20,7 @@ import {
   UpdateChannelInput,
 } from "@audit/domain/chat/schema"
 import { Conflict, Forbidden, ValidationError } from "@audit/domain/errors"
-import { cleanRichDoc } from "../rich-text.ts"
+import { storedRichDoc } from "../rich-text.ts"
 import type {
   BoardId,
   ChannelId,
@@ -40,7 +40,7 @@ import type { UniqueViolation } from "../shared/persistence.ts"
 import { currentUser } from "../current-user.ts"
 import { checkVersion, createEntity, lockEntity, touchEntity } from "../entities.ts"
 import { assertWritable } from "../projects/read.ts"
-import { ReferenceStore, syncReferences } from "../references.ts"
+import { ReferenceStore, syncContentReferences, syncReferences } from "../references.ts"
 import { channelSearchText } from "../search/text.ts"
 import { createTask } from "../tasks/commands.ts"
 import { notify, plainText } from "../notifications/notify.ts"
@@ -623,9 +623,10 @@ export const openDm = Command.make("dm.open", {
 type MentionTarget = { readonly id: string; readonly type: string; readonly snippet: string }
 
 /**
- * Syncs mention references for a message and notifies the people it newly mentions: a person, the
- * members of a mentioned team, and on creation every member for `@channel`/`@here`. `notify` only
- * writes for recipients who can see the channel, so the returned set is who was actually notified.
+ * Syncs a message's mention, wikilink and embed references and notifies the people it newly
+ * mentions: a person, the members of a mentioned team, and on creation every member for
+ * `@channel`/`@here`. `notify` only writes for recipients who can see the channel, so the
+ * returned set is who was actually notified.
  */
 const syncMentions = (
   message: { id: MessageId; channelId: ChannelId; projectId: ProjectId | null },
@@ -649,13 +650,7 @@ const syncMentions = (
       }
     }
     const refs = mentions.filter((m) => !BROADCAST_TYPES.has(m.type))
-    const added = new Set(
-      (yield* syncReferences(
-        entityOf(message.id),
-        "mention",
-        refs.map((m) => ({ targetId: entityOf(m.id), snippet: m.snippet })),
-      )).map(String),
-    )
+    const added = new Set((yield* syncContentReferences(entityOf(message.id), body)).map(String))
     const targets = new Set<string>()
     for (const m of refs) {
       if (!added.has(m.id)) continue
@@ -710,7 +705,7 @@ const postMessageRun = (input: Schema.Schema.Type<typeof PostMessageInput>, chan
     const channel = yield* channelRow(channelId)
     yield* requireWritable(channel)
     yield* ensureMember(channel, userId)
-    const body = yield* cleanRichDoc(input.body, "body", "message")
+    const body = yield* storedRichDoc(input.body, "body", "message")
     const bodyText = plainText(body).trim()
     if (bodyText === "") return yield* invalid("Message is empty", "body")
     let root: MessageRow | null = null
@@ -843,7 +838,7 @@ export const editMessage = Command.make("message.edit", {
       yield* requireWritable(channel)
       const lock = yield* lockEntity(entityOf(input.messageId), "message")
       yield* checkVersion(lock, input.version, { message: input.messageId })
-      const body = yield* cleanRichDoc(input.body, "body", "message")
+      const body = yield* storedRichDoc(input.body, "body", "message")
       const bodyText = plainText(body).trim()
       if (bodyText === "") return yield* invalid("Message is empty", "body")
       yield* messageStore.updateMessageBody(input.messageId, body, bodyText, new Date())
@@ -911,7 +906,7 @@ export const deleteMessage = Command.make("message.delete", {
       yield* messageStore.deleteReactions(input.messageId)
       yield* messageStore.deletePins(input.messageId)
       yield* messageStore.deleteSaves(input.messageId)
-      yield* syncReferences(entityOf(input.messageId), "mention", [])
+      yield* syncContentReferences(entityOf(input.messageId), null)
       // The deleted text must not stay searchable or quoted in notifications.
       const version = yield* touchEntity(entityOf(input.messageId), { searchText: "" })
       yield* notificationStore.clearPreviews([entityOf(input.messageId)])

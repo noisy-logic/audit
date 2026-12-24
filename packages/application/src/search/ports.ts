@@ -39,9 +39,20 @@ export type IndexSource =
       readonly description: unknown
       readonly location: string
     }
-  | { readonly kind: "message"; readonly id: string; readonly bodyText: string }
-  | { readonly kind: "comment"; readonly id: string; readonly bodyText: string }
-  | { readonly kind: "doc"; readonly id: string; readonly contentText: string }
+  | {
+      readonly kind: "message"
+      readonly id: string
+      readonly bodyText: string
+      /** Null once the message is deleted. */
+      readonly body: unknown
+    }
+  | {
+      readonly kind: "comment"
+      readonly id: string
+      readonly bodyText: string
+      readonly body: unknown
+    }
+  | { readonly kind: "doc"; readonly id: string; readonly content: unknown }
 
 export interface SearchStoreShape {
   /** `entityId` when it exists, is not deleted and `viewer` can see it. */
@@ -59,6 +70,12 @@ export interface SearchStoreShape {
   ) => Effect.Effect<ReadonlyArray<IndexSource>>
   /** Writes `entities.search_text`; the search trigger recomputes the tsvector. */
   readonly updateSearchText: (entityId: string, searchText: string) => Effect.Effect<void>
+  /** Writes a doc's stored plain text (`docs.content_text`). */
+  readonly updateDocText: (docId: string, contentText: string) => Effect.Effect<void>
+  /** Whether the derived-data rebuild `name` has run (`derived_upgrades`). */
+  readonly hasDerivedUpgrade: (name: string) => Effect.Effect<boolean>
+  /** Records that the derived-data rebuild `name` has run. */
+  readonly markDerivedUpgrade: (name: string) => Effect.Effect<void>
 }
 
 export class SearchStore extends Context.Service<SearchStore, SearchStoreShape>()(

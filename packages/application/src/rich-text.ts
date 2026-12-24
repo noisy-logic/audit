@@ -12,6 +12,7 @@ import {
   sanitizeRichDoc,
 } from "@audit/editor/sanitize"
 import { Effect } from "effect"
+import { restoreHiddenTitles } from "./references.ts"
 
 export const cleanRichDoc = (input: unknown, field: string, kind: RichDocKind) =>
   Effect.try({
@@ -22,6 +23,13 @@ export const cleanRichDoc = (input: unknown, field: string, kind: RichDocKind) =
         field,
       }),
   })
+
+/**
+ * Rich text a person wrote, as it is stored: the titles of targets hidden from them restored
+ * (`restoreHiddenTitles`, they read them masked), then cleaned.
+ */
+export const storedRichDoc = (input: unknown, field: string, kind: RichDocKind) =>
+  restoreHiddenTitles(input).pipe(Effect.flatMap((raw) => cleanRichDoc(raw, field, kind)))
 
 /**
  * A clean doc (or message body, `kind`) from Markdown. Markdown longer than the stored JSON may be

@@ -3,6 +3,7 @@
  * one block, as a `doc` node the read-only renderer takes.
  */
 import { attr, childrenOf, isJsonNode, stringAttr, type JsonNode } from "./json.ts"
+import { jsonToText } from "./text.ts"
 
 const LIST_TYPES: Readonly<Record<string, string>> = {
   listItem: "bulletList",
@@ -40,8 +41,9 @@ const standalone = (node: JsonNode, parent: JsonNode): JsonNode => {
 
 /**
  * The content `anchor` names in `doc`: the whole doc when `anchor` is null; for a heading id, the
- * heading and its section; for a block id (with or without the leading `^`), that block. Null when
- * no heading or block has the id.
+ * heading and its section; for a block id (with or without the leading `^`), that block. An anchor
+ * no block has as its id that names a heading by its text (ignoring case; links into docs imported
+ * before their headings had ids) gives that heading's section. Null when nothing matches.
  */
 export const sliceSection = (doc: unknown, anchor: string | null): JsonNode | null => {
   if (!isJsonNode(doc)) return null
@@ -61,6 +63,18 @@ export const sliceSection = (doc: unknown, anchor: string | null): JsonNode | nu
     }
     return null
   }
-  const found = find(doc)
+  const byText = (parent: JsonNode): JsonNode[] | null => {
+    const children = childrenOf(parent)
+    for (const [index, child] of children.entries()) {
+      if (child.type === "heading" && jsonToText(child).toLowerCase() === text) {
+        return headingSection(children, index)
+      }
+      const inner = byText(child)
+      if (inner !== null) return inner
+    }
+    return null
+  }
+  const text = anchor.trim().toLowerCase()
+  const found = find(doc) ?? (anchor.startsWith("^") ? null : byText(doc))
   return found === null ? null : { type: "doc", content: found }
 }

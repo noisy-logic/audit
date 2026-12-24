@@ -13,9 +13,9 @@ import {
 import type { DocChanged } from "@audit/domain/events"
 import { Forbidden } from "@audit/domain/errors"
 import { DocId, type EntityId, ProjectId, type UserId } from "@audit/domain/ids"
-import { newBlockId } from "@audit/editor/extensions"
+import { withBlockIds } from "@audit/editor/links"
 import type { JsonNode } from "@audit/editor/json"
-import { jsonToText } from "@audit/editor/text"
+import { jsonToSharedText } from "@audit/editor/text"
 import { applyTemplateVars, clockVars } from "@audit/editor/template-vars"
 import { DAILY_NOTE } from "@audit/editor/templates"
 import { jsonToState } from "@audit/editor/ydoc"
@@ -62,7 +62,7 @@ const createDailyDoc = (args: {
     const store = yield* DocsStore
     const projectId = args.scope.projectId ?? null
     const personal = args.scope.ownerId !== undefined
-    const text = args.content === null ? "" : jsonToText(args.content)
+    const text = args.content === null ? "" : jsonToSharedText(args.content)
     const id = yield* createEntity<DocId>({
       type: "doc",
       title: args.title,
@@ -102,15 +102,6 @@ const createDailyDoc = (args: {
     if (args.content !== null) yield* syncDocLinks(id, args.content as JsonNode)
     return yield* loadDoc(id)
   })
-
-/** The template with an id on every heading, so a new note's sections are link targets at once. */
-const withHeadingIds = (node: JsonNode): JsonNode => ({
-  ...node,
-  ...(node.type === "heading" && typeof node.attrs?.id !== "string"
-    ? { attrs: { ...node.attrs, id: newBlockId() } }
-    : {}),
-  ...(node.content === undefined ? {} : { content: node.content.map(withHeadingIds) }),
-})
 
 /** Creates the daily note of `date` (see `openDailyNote`, which callers use). */
 export const createDailyNote = Command.make("doc.daily.create", {
@@ -175,12 +166,14 @@ export const createDailyNote = Command.make("doc.daily.create", {
       }
 
       const timezone = yield* reads.findTimezone(userId)
-      const content = withHeadingIds(
+      // Headings carry ids at once, so the new note's sections are link targets.
+      const content = withBlockIds(
         applyTemplateVars(DAILY_NOTE, {
           title: input.date,
           date: input.date,
           time: clockVars(new Date(), timezone).time,
         }),
+        ["heading"],
       ) as Record<string, unknown>
       const note = yield* createDailyDoc({
         scope,

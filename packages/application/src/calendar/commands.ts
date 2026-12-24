@@ -20,7 +20,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
-import { cleanRichDoc } from "../rich-text.ts"
+import { storedRichDoc } from "../rich-text.ts"
 import { currentUser } from "../current-user.ts"
 import {
   checkVersion,
@@ -32,7 +32,7 @@ import {
 } from "../entities.ts"
 import { notify } from "../notifications/notify.ts"
 import { diff, emit, record } from "../trail.ts"
-import { ReferenceStore, syncReferences } from "../references.ts"
+import { ReferenceStore, syncContentReferences, syncReferences } from "../references.ts"
 import { eventSearchText } from "../search/text.ts"
 import {
   isBoundedRule,
@@ -221,7 +221,7 @@ const insertEvent = (input: {
     const description =
       input.description === null || input.description === undefined
         ? input.description
-        : yield* cleanRichDoc(input.description, "description", "doc")
+        : yield* storedRichDoc(input.description, "description", "doc")
     yield* createEntity({
       id: input.id,
       type: "event",
@@ -244,16 +244,19 @@ const insertEvent = (input: {
       location: input.location,
       description,
     })
+    yield* syncContentReferences(input.id, description ?? null)
   })
 
 /**
- * Touches an event entity after its row changed. Its search text follows the stored description
- * and location, so the row is read back here rather than trusting each caller's patch.
+ * Touches an event entity after its row changed. Its search text and its description's mention,
+ * wikilink and embed references follow the stored description and location, so the row is read
+ * back here rather than trusting each caller's patch.
  */
 const touchEvent = (id: EventId, changes: EntityChanges = {}) =>
   Effect.gen(function* () {
     const store = yield* CalendarStore
     const row = yield* store.findEventText(id)
+    yield* syncContentReferences(id, row?.description ?? null)
     return yield* touchEntity(id, {
       ...changes,
       searchText: eventSearchText(row?.description, row?.location ?? ""),
@@ -805,7 +808,7 @@ export const updateEvent = Command.make("event.update", {
         ...rawPatch,
         ...(rawPatch.description === null || rawPatch.description === undefined
           ? {}
-          : { description: yield* cleanRichDoc(rawPatch.description, "description", "doc") }),
+          : { description: yield* storedRichDoc(rawPatch.description, "description", "doc") }),
         ...(rawPatch.attendees === undefined
           ? {}
           : { attendees: distinctAttendees(rawPatch.attendees) }),

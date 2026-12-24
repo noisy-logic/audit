@@ -17,6 +17,7 @@ import {
 import {
   channels,
   comments,
+  derivedUpgrades,
   docs,
   entities,
   events,
@@ -231,7 +232,11 @@ export const SearchStoreLive = Layer.effect(
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "message":
               return db
-                .select({ id: messages.id, bodyText: messages.bodyText })
+                .select({
+                  id: messages.id,
+                  bodyText: messages.bodyText,
+                  body: sql<unknown>`case when ${messages.deletedAt} is null then ${messages.body} end`,
+                })
                 .from(messages)
                 .where(after(messages.id))
                 .orderBy(asc(messages.id))
@@ -239,7 +244,7 @@ export const SearchStoreLive = Layer.effect(
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "comment":
               return db
-                .select({ id: comments.id, bodyText: comments.bodyText })
+                .select({ id: comments.id, bodyText: comments.bodyText, body: comments.body })
                 .from(comments)
                 .where(after(comments.id))
                 .orderBy(asc(comments.id))
@@ -247,7 +252,7 @@ export const SearchStoreLive = Layer.effect(
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "doc":
               return db
-                .select({ id: docs.id, contentText: docs.contentText })
+                .select({ id: docs.id, content: docs.content })
                 .from(docs)
                 .where(after(docs.id))
                 .orderBy(asc(docs.id))
@@ -262,6 +267,27 @@ export const SearchStoreLive = Layer.effect(
           .update(entities)
           .set({ searchText })
           .where(eq(entities.id, entityId))
+          .pipe(Effect.asVoid, Effect.orDie),
+      updateDocText: (docId, contentText) =>
+        db
+          .update(docs)
+          .set({ contentText })
+          .where(eq(docs.id, docId))
+          .pipe(Effect.asVoid, Effect.orDie),
+      hasDerivedUpgrade: (name) =>
+        db
+          .select({ name: derivedUpgrades.name })
+          .from(derivedUpgrades)
+          .where(eq(derivedUpgrades.name, name))
+          .pipe(
+            Effect.map((rows) => rows.length > 0),
+            Effect.orDie,
+          ),
+      markDerivedUpgrade: (name) =>
+        db
+          .insert(derivedUpgrades)
+          .values({ name })
+          .onConflictDoNothing()
           .pipe(Effect.asVoid, Effect.orDie),
     })
   }),

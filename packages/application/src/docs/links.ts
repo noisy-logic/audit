@@ -9,7 +9,12 @@ import type { JsonNode } from "@audit/editor/json"
 import { extractAnchors, extractLinks, mapLinks } from "@audit/editor/links"
 import { extractMentions, unlinkMentions } from "@audit/editor/mentions"
 import { Effect } from "effect"
-import { ReferenceStore, syncReferences } from "../references.ts"
+import {
+  type NamedTarget,
+  type NamedTargetType,
+  ReferenceStore,
+  syncContentReferences,
+} from "../references.ts"
 import { syncDocTags } from "../tags/tags.ts"
 import { DocsReads, DocsStore, type DocRow } from "./ports.ts"
 
@@ -44,30 +49,7 @@ const syncAnchors = (docId: DocId, anchors: ReadonlyArray<DocAnchor>) =>
  */
 export const syncDocLinks = (docId: DocId, json: JsonNode) =>
   Effect.gen(function* () {
-    yield* syncReferences(
-      docId,
-      "mention",
-      extractMentions(json).map((mention) => ({
-        targetId: mention.id as EntityId,
-        snippet: mention.snippet,
-      })),
-    )
-    // Links into the doc itself (same-note `[[#…]]`) name no other entity: no reference row.
-    const links = extractLinks(json).filter((link) => link.targetId !== docId)
-    for (const kind of ["wikilink", "embed"] as const) {
-      yield* syncReferences(
-        docId,
-        kind,
-        links
-          .filter((link) => link.kind === kind)
-          .map((link) => ({
-            targetId: link.targetId as EntityId | null,
-            anchor: link.anchor,
-            title: link.title,
-            snippet: link.snippet,
-          })),
-      )
-    }
+    yield* syncContentReferences(docId, json, { unresolved: true })
     yield* syncAnchors(docId, extractAnchors(json))
     yield* syncDocTags(docId, json)
   })
@@ -168,47 +150,133 @@ export const visibleDocTitled = (title: string, placement: Placement) =>
     return closestTitled(candidates, title, placement)
   })
 
+/** Rich text whose unresolved links `resolveLinksIn` resolves, from where it is placed. */
+export interface LinkSource {
+  readonly json: JsonNode
+  readonly placement: Placement
+  /** The doc-link titles that may resolve (a vault: those no note in it answers); all if omitted. */
+  readonly titles?: ReadonlySet<string>
+}
+
+export interface ResolvedLinks {
+  /** `json` itself when nothing resolved. */
+  readonly json: JsonNode
+  /** The text of each link several visible items answer to (`Title` or `Title#anchor`). */
+  readonly ambiguous: ReadonlyArray<string>
+  /** How many links resolved. */
+  readonly resolved: number
+}
+
+const NAMED_TYPES: Readonly<Record<string, true>> = { task: true, user: true, channel: true }
+const nameKey = (type: string, name: string) => `${type}\u0000${name.toLowerCase()}`
+const linkText = (title: string, anchor: string | null) =>
+  anchor === null ? title : `${title}#${anchor}`
+
 /**
- * Resolves unresolved doc links in `json` by title or alias, among the docs the actor can see
- * (the link then carries the doc's real title): a doc in the same folder wins, then one in the
- * same project, then any. Several equally close docs leave the link unresolved. A resolved link's anchor that names a heading by its text becomes that
- * heading's id. Returns `json` itself when nothing resolved.
+ * Resolves the unresolved links of each source among what the actor can see, as the portable
+ * export writes them. `[[Title]]` is a doc by title or alias, the closest to the source winning (a
+ * doc in the same folder, then the same project, then any), or else the one event of that name;
+ * `[[ENG-1]]` is a task by key, `[[@Name]]` a person and `[[~name]]` a channel. A link takes the
+ * target's title, and an anchor naming a doc heading by its text that heading's id. A name that
+ * several items answer equally (two docs as close, two people called Ana, two events) stays
+ * unresolved and is listed in `ambiguous`; a name nothing answers stays unresolved. One lookup for
+ * all sources.
  */
-export const resolveLinkTitles = (json: JsonNode, placement: Placement) =>
+export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
+    const store = yield* ReferenceStore
     const actor = yield* CurrentActor
-    const titles = [
+    const open = sources.map((source) =>
+      extractLinks(source.json).filter(
+        (link) =>
+          link.targetId === null &&
+          link.title.length > 0 &&
+          (link.targetType !== "doc" || (source.titles?.has(link.title) ?? true)),
+      ),
+    )
+    const docTitles = [
       ...new Set(
-        extractLinks(json)
-          .filter((link) => link.targetId === null && link.targetType === "doc")
-          .map((link) => link.title.toLowerCase())
-          .filter((title) => title.length > 0),
+        open.flatMap((links) =>
+          links.filter((link) => link.targetType === "doc").map((link) => link.title.toLowerCase()),
+        ),
       ),
     ]
-    if (titles.length === 0) return json
-    const candidates = yield* reads.listVisibleDocsTitled(actor, titles)
-    const chosen = new Map<string, DocRow>()
-    for (const title of titles) {
-      const closest = closestTitled(candidates, title, placement)
-      if (closest !== undefined) chosen.set(title, closest)
+    const candidates =
+      docTitles.length === 0 ? [] : yield* reads.listVisibleDocsTitled(actor, docTitles)
+    const titledDocs = (title: string) => {
+      const lower = title.toLowerCase()
+      return candidates.filter(
+        (doc) =>
+          doc.title.toLowerCase() === lower ||
+          doc.aliases.some((alias) => alias.toLowerCase() === lower),
+      )
+    }
+    // Doc titles no visible doc has may name an event.
+    const names = open.flatMap((links) =>
+      links.flatMap((link) =>
+        NAMED_TYPES[link.targetType] === true
+          ? [{ type: link.targetType as NamedTargetType, name: link.title }]
+          : link.targetType === "doc" && titledDocs(link.title).length === 0
+            ? [{ type: "event" as const, name: link.title }]
+            : [],
+      ),
+    )
+    const named = new Map<string, NamedTarget | null>()
+    for (const target of names.length === 0 ? [] : yield* store.listNamedTargets(actor, names)) {
+      const key = nameKey(target.type, target.name)
+      const seen = named.get(key)
+      named.set(key, seen === undefined || seen?.id === target.id ? target : null)
     }
     const anchors = new Map<string, ReadonlyArray<DocAnchor>>()
-    for (const doc of new Set(chosen.values())) {
-      anchors.set(doc.id, yield* reads.listAnchors(doc.id))
-    }
-    return mapLinks(json, (target) => {
-      if (target.targetId !== null || target.targetType !== "doc") return target
-      const doc = chosen.get(target.title.toLowerCase())
-      if (doc === undefined) return target
-      return {
-        ...target,
-        targetId: doc.id,
-        title: doc.title,
-        anchor: headingAnchor(target.anchor, anchors.get(doc.id) ?? []),
-      }
-    })
+    return yield* Effect.forEach(sources, (source, at) =>
+      Effect.gen(function* () {
+        const ambiguous = new Set<string>()
+        let resolved = 0
+        const chosen = new Map<string, DocRow>()
+        for (const link of open[at]!) {
+          if (link.targetType !== "doc" || chosen.has(link.title)) continue
+          const docs = titledDocs(link.title)
+          if (docs.length === 0) continue
+          const doc = closestTitled(docs, link.title, source.placement)
+          if (doc === undefined) {
+            ambiguous.add(linkText(link.title, link.anchor))
+            continue
+          }
+          chosen.set(link.title, doc)
+          if (!anchors.has(doc.id)) anchors.set(doc.id, yield* reads.listAnchors(doc.id))
+        }
+        const wanted = new Set(open[at]!.map((link) => nameKey(link.targetType, link.title)))
+        const json = mapLinks(source.json, (target) => {
+          if (target.targetId !== null || !wanted.has(nameKey(target.targetType, target.title))) {
+            return target
+          }
+          const doc = target.targetType === "doc" ? chosen.get(target.title) : undefined
+          if (doc !== undefined) {
+            resolved += 1
+            return {
+              ...target,
+              targetId: doc.id,
+              title: doc.title,
+              anchor: headingAnchor(target.anchor, anchors.get(doc.id) ?? []),
+            }
+          }
+          if (target.targetType === "doc" && titledDocs(target.title).length > 0) return target
+          const type = target.targetType === "doc" ? "event" : target.targetType
+          const hit = named.get(nameKey(type, target.title))
+          if (hit === null) ambiguous.add(linkText(target.title, target.anchor))
+          if (hit == null) return target
+          resolved += 1
+          return { ...target, targetType: type, targetId: hit.id, title: hit.title, anchor: null }
+        })
+        return { json, ambiguous: [...ambiguous], resolved } satisfies ResolvedLinks
+      }),
+    )
   })
+
+/** The unresolved links of one rich text resolved from `placement` (`resolveLinksIn`). */
+export const resolveLinks = (json: JsonNode, placement: Placement) =>
+  resolveLinksIn([{ json, placement }]).pipe(Effect.map(([resolved]) => resolved!))
 
 /** An anchor naming a heading by its text becomes the heading's id; others stay as they are. */
 export const headingAnchor = (anchor: string | null, anchors: ReadonlyArray<DocAnchor>) => {

@@ -1,0 +1,87 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "84776085-fe28-403d-a4ec-e2bb9719c942",
+  "prevIds": [
+    "c41f84a3-f335-48b4-a3b3-681f50689d8f",
+    "8f754a2a-b131-4596-9bcb-79e876c8b3ae"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "derived_upgrades"
+      ],
+      "writes": [
+        "s|tbl|public.derived_upgrades",
+        "n|tbl|public.derived_upgrades",
+        "e|tbl|public.derived_upgrades",
+        "n|rel|public.derived_upgrades",
+        "n|type|public.derived_upgrades",
+        "n|rel|public.derived_upgrades_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "derived_upgrades",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "derived_upgrades",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "derived_upgrades",
+        "name": "completed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "derived_upgrades",
+        "name": "derived_upgrades_pkey",
+        "columns": [
+          "name"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

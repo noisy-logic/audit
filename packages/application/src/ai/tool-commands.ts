@@ -37,7 +37,7 @@ import { AiReads, type EntityLabel } from "./ports.ts"
 import type { ProposalDraft, ProposalPreview } from "./proposals.ts"
 import { writtenMarkdown } from "./links.ts"
 import { jsonToMarkdown } from "@audit/editor/markdown"
-import { jsonToText } from "@audit/editor/text"
+import { jsonToSharedText, jsonToText } from "@audit/editor/text"
 
 // ---- read tools ----
 
@@ -409,7 +409,7 @@ export const upkeepEditRequest = (
         { label: "Document", value: doc.title },
         { label: "Reason", value: finding.reason },
       ],
-      diff: { before: jsonToText(located.block), after: jsonToText(after) },
+      diff: { before: jsonToSharedText(located.block), after: jsonToSharedText(after) },
     },
     target: doc.id,
   })

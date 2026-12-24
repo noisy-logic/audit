@@ -534,19 +534,6 @@ export interface EntityLabel {
   readonly projectId: ProjectId | null
 }
 
-/** What a wikilink names besides docs: a task by key, a person or a channel by name. */
-export type NamedTargetType = "task" | "user" | "channel"
-
-/** An entity a written `[[ENG-142]]`, `[[@name]]` or `[[~channel]]` may point at. */
-export interface NamedTarget {
-  readonly id: EntityId
-  readonly type: NamedTargetType
-  /** What the link names it by: the task key, the person's or the channel's name. */
-  readonly name: string
-  /** The entity's title, which the link stores as its last known title. */
-  readonly title: string
-}
-
 export interface AiReadsShape {
   /**
    * Chunks of entities `viewer` can see whose entity matches `query` in full text, best first.
@@ -597,14 +584,6 @@ export interface AiReadsShape {
   ) => Effect.Effect<
     { readonly title: string; readonly text: string; readonly content: unknown } | undefined
   >
-  /**
-   * Live entities `viewer` can see that a wikilink names: tasks by key (`ENG-142`), people and
-   * channels (not DMs) by name, compared ignoring case.
-   */
-  readonly listNamedTargets: (
-    viewer: Actor,
-    names: ReadonlyArray<{ readonly type: NamedTargetType; readonly name: string }>,
-  ) => Effect.Effect<ReadonlyArray<NamedTarget>>
 }
 
 export class AiReads extends Context.Service<AiReads, AiReadsShape>()(

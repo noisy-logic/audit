@@ -18,6 +18,7 @@ import { Forbidden, NotFound } from "@audit/domain/errors"
 import type { ChannelId, EntityId, MessageId, UserId } from "@audit/domain/ids"
 import { Effect } from "effect"
 import { Authz } from "../authz.ts"
+import { maskRichFields } from "../references.ts"
 import { writeTrail } from "../trail.ts"
 import {
   ChatReads,
@@ -184,7 +185,7 @@ const decorate = (rows: ReadonlyArray<MessageRecord>, viewerId: UserId) =>
       list.push({ emoji: r.emoji, count: r.count, mine: r.mine })
       reactionsBy.set(r.messageId, list)
     }
-    return rows.map((r): Message => ({
+    const messages = rows.map((r): Message => ({
       id: r.id,
       channelId: r.channelId,
       threadRootId: r.threadRootId,
@@ -201,6 +202,7 @@ const decorate = (rows: ReadonlyArray<MessageRecord>, viewerId: UserId) =>
       createdAt: r.createdAt,
       version: r.version,
     }))
+    return yield* maskRichFields(messages, ["body"])
   })
 
 const loadMessages = (

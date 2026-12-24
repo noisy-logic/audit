@@ -16,6 +16,7 @@ import {
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { currentUser } from "../current-user.ts"
+import { maskRichFields, maskRichText } from "../references.ts"
 import { NotFound, ValidationError } from "@audit/domain/errors"
 import { filterConditions, taskRows, toCards } from "./cards.ts"
 import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./ports.ts"
@@ -284,7 +285,7 @@ export const taskDetail = (taskId: TaskId) =>
     if (!card) return yield* new NotFound({ entity: "task", id: taskId })
 
     const watcherIds = yield* reads.listWatchers(taskId)
-    const description = yield* reads.findDescription(taskId)
+    const description = yield* maskRichText(yield* reads.findDescription(taskId))
 
     const targets = yield* reads.listRelations(taskId)
     const visibleTargets =
@@ -305,7 +306,7 @@ export const taskDetail = (taskId: TaskId) =>
       })
     }
 
-    const comments = yield* reads.listComments(taskId)
+    const comments = yield* maskRichFields(yield* reads.listComments(taskId), ["body", "anchor"])
     const activity = yield* reads.listActivity(taskId, 50)
 
     const myRole = (yield* authz.roleOn(me, taskId)) ?? "viewer"

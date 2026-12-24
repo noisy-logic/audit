@@ -133,10 +133,11 @@ describe("doc links and anchors", () => {
       {
         anchor_id: "p1",
         kind: "block",
-        text: "See Roadmap and Roadmap and Not yet written",
+        // Anchors are listed to every reader of the doc: only titles all of them may see.
+        text: "See and and Not yet written",
         position: 1,
       },
-      { anchor_id: "e1", kind: "block", text: "Roadmap", position: 2 },
+      { anchor_id: "e1", kind: "block", text: "", position: 2 },
     ])
 
     // The target lists the source once, with both kinds, though it links three times.

@@ -24,7 +24,7 @@ import { AUDIT_ID_KEY, AUDIT_TITLE_KEY, exportFrontMatter } from "../docs/front-
 import { type DocRow, DocsReads } from "../docs/ports.ts"
 import { FileReads } from "../files/ports.ts"
 import { ProjectReads } from "../projects/ports.ts"
-import { ReferenceStore, resolveEntities } from "../references.ts"
+import { HIDDEN_TITLE, maskRichText, ReferenceStore, resolveEntities } from "../references.ts"
 import { BlobStore } from "../shared/blob-store.ts"
 import { record } from "../trail.ts"
 import { joinPath, uniqueName, vaultName } from "./paths.ts"
@@ -202,11 +202,13 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
     }
     lay(topLevel, "", topTaken)
 
-    // Content, and the files it uses that the requester may read.
+    // Content (links and mentions of targets hidden from the requester masked), and the files it
+    // uses that the requester may read.
     const contents = new Map<string, JsonNode>()
     for (const doc of placed) {
       const row = yield* reads.findDocContent(doc.row.id)
-      contents.set(doc.row.id, isJsonNode(row?.content) ? row.content : EMPTY_DOC)
+      const json = isJsonNode(row?.content) ? row.content : EMPTY_DOC
+      contents.set(doc.row.id, yield* maskRichText(json, HIDDEN_TITLE))
     }
     const wanted = [...new Set([...contents.values()].flatMap(fileIdsOf))]
     const readable =

@@ -1,4 +1,4 @@
-import { jsonToText } from "./text.ts"
+import { jsonToSharedText } from "./text.ts"
 import { type JsonNode, childrenOf, isJsonNode, stringAttr } from "./json.ts"
 
 export const SNIPPET_MAX = 140
@@ -6,12 +6,15 @@ export const SNIPPET_MAX = 140
 export interface Mention {
   readonly id: string
   readonly type: string
-  /** The text of the block the mention sits in, at most `SNIPPET_MAX` characters. */
+  /**
+   * The text of the block the mention sits in, at most `SNIPPET_MAX` characters, with only the
+   * labels every reader may see and the mention's own (`jsonToSharedText`).
+   */
   readonly snippet: string
 }
 
-const snippetOf = (block: JsonNode): string => {
-  const text = jsonToText(block)
+const snippetOf = (block: JsonNode, own: string): string => {
+  const text = jsonToSharedText(block, own)
   return text.length > SNIPPET_MAX ? text.slice(0, SNIPPET_MAX) : text
 }
 
@@ -20,7 +23,8 @@ const walk = (node: JsonNode, block: JsonNode, found: Map<string, Mention>): voi
     const id = stringAttr(node, "id")
     const type = stringAttr(node, "type", "user")
     const key = `${type}:${id}`
-    if (id.length > 0 && !found.has(key)) found.set(key, { id, type, snippet: snippetOf(block) })
+    if (id.length > 0 && !found.has(key))
+      found.set(key, { id, type, snippet: snippetOf(block, id) })
     return
   }
   // The nearest ancestor holding inline content supplies the snippet.
