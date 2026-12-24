@@ -5,9 +5,9 @@ import {
   GripVertical,
   ListChecks,
   MessageSquare,
-  SignalHigh,
-  SignalLow,
-  SignalMedium,
+  ArrowDown,
+  ArrowUp,
+  Equal,
   TriangleAlert,
 } from "lucide-react"
 import type { DraggableAttributes } from "@dnd-kit/core"
@@ -28,10 +28,10 @@ export interface CardHandlers {
   readonly onOpen: (card: TaskCardModel) => void
 }
 
-const PRIORITY_ICON: Readonly<Record<Exclude<Priority, "none">, typeof SignalHigh>> = {
-  low: SignalLow,
-  medium: SignalMedium,
-  high: SignalHigh,
+const PRIORITY_ICON: Readonly<Record<Exclude<Priority, "none">, typeof ArrowUp>> = {
+  low: ArrowDown,
+  medium: Equal,
+  high: ArrowUp,
   urgent: TriangleAlert,
 }
 
@@ -107,14 +107,7 @@ export const TaskCardBody = memo(function TaskCardBody({
       data-selected={selected ? "" : undefined}
       className="group/card relative flex flex-col gap-1.5 overflow-hidden rounded-lg border border-hairline bg-surface p-2.5 text-base text-fg shadow-xs hover:border-line data-selected:border-accent data-selected:ring-1 data-selected:ring-accent"
     >
-      <div className="flex h-5 items-center gap-1.5 text-xs text-fg-muted">
-        {grip === undefined ? null : (
-          <Grip
-            activator={grip.activator}
-            attributes={grip.attributes}
-            label={t`Drag ${card.key}`}
-          />
-        )}
+      <div className="flex h-5 items-center gap-1.5 text-xs text-fg-muted [@media(pointer:coarse)]:h-11">
         <span className="font-mono tabular-nums">{card.key}</span>
         {priority !== null && PriorityIcon !== null && (
           <span className={`inline-flex items-center gap-1 ${PRIORITY_TONE[priority]}`}>
@@ -123,6 +116,13 @@ export const TaskCardBody = memo(function TaskCardBody({
           </span>
         )}
         <span className="ms-auto -me-1 flex items-center">
+          {grip === undefined ? null : (
+            <Grip
+              activator={grip.activator}
+              attributes={grip.attributes}
+              label={t`Drag ${card.key}`}
+            />
+          )}
           <span
             className={`relative z-10 inline-flex size-6 items-center justify-center [@media(pointer:coarse)]:size-11 ${reveal}`}
             role="presentation"
@@ -179,7 +179,7 @@ export const TaskCardBody = memo(function TaskCardBody({
         </ul>
       )}
       {footer && (
-        <div className="flex min-h-5 items-center gap-3 text-xs text-fg-muted">
+        <div className="flex min-h-6 items-center gap-3 text-xs text-fg-muted">
           {card.dueAt === null ? null : (
             <span
               className={`inline-flex items-center gap-1 ${overdue ? "font-medium text-danger" : ""}`}
@@ -212,12 +212,12 @@ export const TaskCardBody = memo(function TaskCardBody({
             </span>
           )}
           {card.assignees.length === 0 ? null : (
-            <ul aria-label={t`Assignees`} className="ms-auto flex items-center -space-x-1.5">
+            <ul aria-label={t`Assignees`} className="ms-auto flex items-center -space-x-1">
               {shown.map((userId) => {
                 const name = members.get(userId)?.displayName ?? t`Unknown user`
                 return (
                   <li key={userId} title={name}>
-                    <Avatar className="size-5 ring-2 ring-surface">
+                    <Avatar className="size-6 bg-tint ring-2 ring-surface">
                       <AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback>
                     </Avatar>
                     <span className="sr-only">{name}</span>
@@ -225,7 +225,7 @@ export const TaskCardBody = memo(function TaskCardBody({
                 )
               })}
               {hidden > 0 && (
-                <li className="inline-flex size-5 items-center justify-center rounded-full bg-recessed text-[10px] font-medium text-fg ring-2 ring-surface">
+                <li className="inline-flex size-6 items-center justify-center rounded-full bg-recessed text-[10px] font-medium text-fg ring-2 ring-surface">
                   <span aria-hidden="true">+{hidden}</span>
                   <span className="sr-only">{t`and ${hidden} more`}</span>
                 </li>
@@ -266,7 +266,7 @@ function Grip({
       ref={activator}
       {...attributes}
       aria-label={label}
-      className={`relative z-10 -ms-1 inline-flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing [@media(pointer:coarse)]:size-11 ${REVEAL}`}
+      className={`relative z-10 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing [@media(pointer:coarse)]:size-11 ${REVEAL}`}
     >
       <GripVertical aria-hidden="true" className="size-3.5" />
     </button>

@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
-import { memo } from "react"
+import { memo, useEffect, useRef } from "react"
+import { useVirtualizer } from "@tanstack/react-virtual"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core"
 import { ChevronsLeftRight, ChevronsRightLeft } from "lucide-react"
@@ -13,6 +14,11 @@ import { SortableTaskCard, type CardHandlers } from "./task-card.tsx"
 
 type BoardColumnModel = BoardView["columns"][number]
 
+/** Columns longer than this render only the cards in view. */
+const VIRTUAL_FROM = 80
+/** A typical card's height with its gap, before it is measured. */
+const CARD_ESTIMATE = 100
+
 export interface BoardColumnProps extends CardHandlers {
   readonly column: BoardColumnModel
   readonly columns: ReadonlyArray<MoveColumn>
@@ -24,6 +30,8 @@ export interface BoardColumnProps extends CardHandlers {
   readonly selected: ReadonlySet<string>
   readonly reduced: boolean
   readonly collapsed: boolean
+  /** The card that has focus or was last stepped to; a long column scrolls it into view. */
+  readonly focusedId: string | null
   readonly onCollapsedChange: (columnId: string, collapsed: boolean) => void
   readonly onFocus: (taskId: string) => void
   /** Omitted for people who cannot create tasks. */
@@ -46,6 +54,7 @@ export const BoardColumn = memo(function BoardColumn({
   selected,
   reduced,
   collapsed,
+  focusedId,
   onCollapsedChange,
   onFocus,
   onQuickAdd,
@@ -62,6 +71,43 @@ export const BoardColumn = memo(function BoardColumn({
     data: { type: "column", columnId: column.id },
   })
   const over = column.wipLimit !== null && count > column.wipLimit
+
+  // Long columns render only the cards in view (plus a few), so 400 cards stay smooth to drag.
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const virtual = !collapsed && laneIds.length > VIRTUAL_FROM
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns memo-unsafe functions
+  const virtualizer = useVirtualizer({
+    count: virtual ? laneIds.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => CARD_ESTIMATE,
+    overscan: 6,
+    getItemKey: (index) => laneIds[index] ?? index,
+  })
+  const focusedIndex = focusedId === null ? -1 : laneIds.indexOf(focusedId)
+  useEffect(() => {
+    if (virtual && focusedIndex >= 0) virtualizer.scrollToIndex(focusedIndex, { align: "auto" })
+  }, [virtual, focusedIndex, virtualizer])
+
+  const renderCard = (id: string | undefined) => {
+    const card = id === undefined ? undefined : tasksById.get(id)
+    if (card === undefined) return null
+    return (
+      <SortableTaskCard
+        key={card.id}
+        card={card}
+        columns={columns}
+        columnId={column.id}
+        labels={labels}
+        members={members}
+        selected={selected.has(card.id)}
+        selecting={selected.size > 0}
+        reduced={reduced}
+        onFocus={onFocus}
+        onToggle={onToggle}
+        onOpen={onOpen}
+      />
+    )
+  }
   const countText = column.wipLimit === null ? `${count}` : `${count}/${column.wipLimit}`
   const countLabel =
     column.wipLimit === null
@@ -127,30 +173,36 @@ export const BoardColumn = memo(function BoardColumn({
         </Button>
       </header>
       <div
-        ref={setNodeRef}
+        ref={(element) => {
+          setNodeRef(element)
+          scrollRef.current = element
+        }}
         className={`mx-1.5 flex min-h-16 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-md p-0.5 ${isOver ? "ring-2 ring-focus" : ""}`}
       >
+        {laneIds.length === 0 && column.nextCursor === null ? (
+          <p className="px-2 py-6 text-center text-sm text-fg-muted">{t`No tasks`}</p>
+        ) : null}
         <SortableContext items={laneIds as string[]} strategy={verticalListSortingStrategy}>
-          {laneIds.map((id) => {
-            const card = tasksById.get(id)
-            if (card === undefined) return null
-            return (
-              <SortableTaskCard
-                key={id}
-                card={card}
-                columns={columns}
-                columnId={column.id}
-                labels={labels}
-                members={members}
-                selected={selected.has(id)}
-                selecting={selected.size > 0}
-                reduced={reduced}
-                onFocus={onFocus}
-                onToggle={onToggle}
-                onOpen={onOpen}
-              />
-            )
-          })}
+          {virtual ? (
+            <div
+              className="relative w-full shrink-0"
+              style={{ height: virtualizer.getTotalSize() }}
+            >
+              {virtualizer.getVirtualItems().map((item) => (
+                <div
+                  key={item.key}
+                  data-index={item.index}
+                  ref={virtualizer.measureElement}
+                  className="absolute inset-x-0 top-0 pb-1.5"
+                  style={{ transform: `translateY(${item.start}px)` }}
+                >
+                  {renderCard(laneIds[item.index])}
+                </div>
+              ))}
+            </div>
+          ) : (
+            laneIds.map(renderCard)
+          )}
         </SortableContext>
         {column.nextCursor === null ? null : (
           <Button

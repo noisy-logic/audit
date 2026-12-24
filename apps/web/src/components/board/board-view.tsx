@@ -45,6 +45,8 @@ export interface BoardViewProps {
   readonly members: ReadonlyMap<string, Member>
   readonly selected: ReadonlySet<string>
   readonly reduced: boolean
+  /** The focused card, which a long (virtual) column keeps in view. */
+  readonly focusedId?: string | null
   /** Shows each column's quick-add field; off for people who cannot create tasks. */
   readonly canAdd?: boolean
   readonly onToggle: (taskId: string) => void
@@ -65,6 +67,7 @@ export function BoardView({
   selected,
   reduced,
   canAdd = true,
+  focusedId = null,
   onToggle,
   onOpen,
   onFocus,
@@ -233,6 +236,7 @@ export function BoardView({
             selected={selected}
             reduced={reduced}
             collapsed={collapsed.has(column.id)}
+            focusedId={focusedId}
             onCollapsedChange={onCollapsedChange}
             onFocus={onFocus}
             onToggle={onToggle}
