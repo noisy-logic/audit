@@ -353,6 +353,11 @@ export const moveDocs = Command.make("doc.move_many", {
     Effect.gen(function* () {
       const store = yield* DocsStore
       yield* store.lockChildren([input.parentId])
+      // Every row before the first move, in id order: two bulk moves of the same docs in
+      // different orders then wait for each other instead of deadlocking.
+      for (const docId of input.docs.map((doc) => doc.docId).toSorted()) {
+        yield* lockEntity(docId, "doc")
+      }
       const moved: Array<DocNode> = []
       let afterId = input.afterId
       for (const doc of input.docs) {

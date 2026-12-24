@@ -125,6 +125,42 @@ describe("moving several docs", () => {
     expect(await childTitles(projectId, target)).toEqual(["Anchor", "Y", "X", "Tail"])
   })
 
+  test("two moves of the same docs in opposite orders wait for each other, never deadlock", async () => {
+    const projectId = await newProject()
+    const left = await newDoc(projectId, "Left")
+    const right = await newDoc(projectId, "Right")
+    const docs = await Promise.all(["A", "B", "C", "D", "E", "F"].map((t) => newDoc(projectId, t)))
+    const deadlocks = async () =>
+      Number(
+        (
+          await database.superuser<Array<{ n: string }>>`
+            select deadlocks as n from pg_stat_database where datname = current_database()`
+        )[0]?.n,
+      )
+    const before = await deadlocks()
+    for (let round = 0; round < 4; round++) {
+      const exits = await Promise.all([
+        exitAs(
+          database,
+          owner.actor,
+        )(moveDocs.execute({ docs: docs.map((docId) => ({ docId })), parentId: left })),
+        exitAs(
+          database,
+          owner.actor,
+        )(
+          moveDocs.execute({
+            docs: docs.toReversed().map((docId) => ({ docId })),
+            parentId: right,
+          }),
+        ),
+      ])
+      expect(exits.map((exit) => exit._tag)).toEqual(["Success", "Success"])
+    }
+    // Postgres resolves a deadlock by failing one side (which a retry may hide): none may occur.
+    await database.superuser`select pg_stat_force_next_flush()`
+    expect(await deadlocks()).toBe(before)
+  })
+
   test("one stale doc leaves every doc where it was", async () => {
     const projectId = await newProject()
     const target = await newDoc(projectId, "Target")
