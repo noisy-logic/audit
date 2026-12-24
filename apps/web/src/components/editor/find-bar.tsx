@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { useEditorState } from "@tiptap/react"
 import type { Editor } from "@tiptap/core"
@@ -10,7 +10,7 @@ import { findKey } from "./find-replace.ts"
 export interface FindBarProps {
   readonly editor: Editor
   readonly replace: boolean
-  /** The editor accepts edits; replacing is offered only then. */
+  /** The view accepts edits; replacing is offered only then, and while the editor is unlocked. */
   readonly editable: boolean
   readonly onReplaceChange: (replace: boolean) => void
   readonly onClose: () => void
@@ -38,6 +38,19 @@ export const FindBar = ({
   const [caseSensitive, setCaseSensitive] = useState(false)
   const [replacement, setReplacement] = useState("")
   const queryRef = useRef<HTMLInputElement>(null)
+  // The editor locks itself (read-only access, not yet synced) apart from the view's mode.
+  const unlocked = useSyncExternalStore(
+    (listener) => {
+      editor.on("update", listener)
+      editor.on("transaction", listener)
+      return () => {
+        editor.off("update", listener)
+        editor.off("transaction", listener)
+      }
+    },
+    () => editor.isEditable,
+  )
+  const canReplace = editable && unlocked
   const counts = useEditorState({
     editor,
     selector: ({ editor: current }) => {
@@ -73,7 +86,7 @@ export const FindBar = ({
 
   return (
     <search
-      aria-label={replace ? t`Find and replace in note` : t`Find in note`}
+      aria-label={replace && canReplace ? t`Find and replace in note` : t`Find in note`}
       className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-hairline bg-surface/95 px-3 py-1.5 backdrop-blur print:hidden"
     >
       <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -133,7 +146,7 @@ export const FindBar = ({
         >
           <ArrowDown aria-hidden="true" />
         </Button>
-        {editable && (
+        {canReplace && (
           <Button
             type="button"
             variant="ghost"
@@ -156,7 +169,7 @@ export const FindBar = ({
           <X aria-hidden="true" />
         </Button>
       </div>
-      {replace && editable && (
+      {replace && canReplace && (
         <div className="flex w-full items-center gap-1">
           <Input
             aria-label={t`Replace with`}

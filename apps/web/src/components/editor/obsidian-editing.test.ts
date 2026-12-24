@@ -89,6 +89,25 @@ describe("find and replace in a note", () => {
     editor.destroy()
   })
 
+  test("a replacement also covers combining accents written after the letter", () => {
+    const decomposed = "Un cafe\u0301, un CAFE\u0301S."
+    const { editor } = makeEditor(`<p>${decomposed}</p>`)
+    editor.commands.setFindQuery("cafe")
+    editor.commands.replaceAllMatches("tea")
+    expect(lines(editor)).toEqual(["Un tea, un teaS."])
+    editor.destroy()
+  })
+
+  test("nothing is replaced while the editor is locked", () => {
+    const { editor } = makeEditor("<p>one two one</p>")
+    editor.commands.setFindQuery("one")
+    editor.setEditable(false)
+    expect(editor.commands.replaceMatch("1")).toBe(false)
+    expect(editor.commands.replaceAllMatches("1")).toBe(false)
+    expect(lines(editor)).toEqual(["one two one"])
+    editor.destroy()
+  })
+
   test("replacing one match moves on to the next; an empty query clears the highlights", () => {
     const { editor } = makeEditor("<p>one two one</p>")
     editor.commands.setTextSelection(1)

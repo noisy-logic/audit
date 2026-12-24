@@ -47,7 +47,12 @@ const fold = (raw: string, caseSensitive: boolean) => {
   return { text, source }
 }
 
-/** Every match of `query` in the text blocks of `doc`, in document order. */
+const MARK = /\p{M}/u
+
+/**
+ * Every match of `query` in the text blocks of `doc`, in document order. A match takes the
+ * combining marks after its last letter, so replacing `cafe` in a decomposed `café` drops the accent.
+ */
 export const findMatches = (
   doc: ProseMirrorNode,
   query: string,
@@ -64,7 +69,8 @@ export const findMatches = (
     let at = text.indexOf(needle)
     while (at !== -1) {
       const start = source[at] ?? 0
-      const end = (source[at + needle.length - 1] ?? start) + 1
+      let end = (source[at + needle.length - 1] ?? start) + 1
+      while (end < raw.length && MARK.test(raw[end] ?? "")) end++
       out.push({ from: pos + 1 + start, to: pos + 1 + end })
       at = text.indexOf(needle, at + needle.length)
     }
@@ -171,10 +177,10 @@ export const FindReplace = Extension.create({
         },
       replaceMatch:
         (replacement) =>
-        ({ state, tr, dispatch }) => {
+        ({ editor, state, tr, dispatch }) => {
           const find = findKey.getState(state)
           const match = find?.matches[find.current]
-          if (find === undefined || match === undefined) return false
+          if (!editor.isEditable || find === undefined || match === undefined) return false
           if (dispatch) {
             tr.insertText(replacement, match.from, match.to)
             const next = nearest(
@@ -191,9 +197,9 @@ export const FindReplace = Extension.create({
         },
       replaceAllMatches:
         (replacement) =>
-        ({ state, tr, dispatch }) => {
+        ({ editor, state, tr, dispatch }) => {
           const find = findKey.getState(state)
-          if (find === undefined || find.matches.length === 0) return false
+          if (!editor.isEditable || find === undefined || find.matches.length === 0) return false
           if (dispatch) {
             for (const match of find.matches.toReversed()) {
               tr.insertText(replacement, match.from, match.to)
