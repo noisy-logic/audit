@@ -47,15 +47,39 @@ const isShared = (path: string): path is SharedModule =>
   (SHARED_MODULES as ReadonlyArray<string>).includes(path)
 
 /**
+ * A package's exports, listed by a process of its own: React and TanStack Query decide on import
+ * whether they run in a browser, and would keep that answer for the rest of the caller's process.
+ */
+const packageExportNames = async (spec: string): Promise<ReadonlyArray<string>> => {
+  const list = `console.log(JSON.stringify(Object.keys(await import(${JSON.stringify(spec)}))))`
+  const child = Bun.spawn([process.execPath, "-e", list], {
+    cwd: import.meta.dir,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [names, problem, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  if (code !== 0) throw new Error(`Could not list the exports of ${spec}: ${problem}`)
+  return JSON.parse(names) as ReadonlyArray<string>
+}
+
+const packageExports = new Map<string, Promise<ReadonlyArray<string>>>()
+
+/**
  * The exports a shared module has, as this repository's copy has them: kit modules are read from
- * their source, packages are imported.
+ * their source, packages are loaded once.
  */
 export const sharedExportNames = async (spec: SharedModule): Promise<ReadonlyArray<string>> => {
   if (spec.startsWith("@audit/ui/")) {
     const source = await Bun.file(fileURLToPath(import.meta.resolve(spec))).text()
     return new Bun.Transpiler({ loader: "tsx" }).scan(source).exports
   }
-  return Object.keys((await import(spec)) as Record<string, unknown>)
+  const known = packageExports.get(spec) ?? packageExportNames(spec)
+  packageExports.set(spec, known)
+  return known
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
