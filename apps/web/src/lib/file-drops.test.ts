@@ -1,9 +1,10 @@
 import "../../test/dom.ts"
-import { describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "bun:test"
 import { refuseStrayFileDrops } from "./file-drops.ts"
 
 const app = document.body.appendChild(document.createElement("main"))
 refuseStrayFileDrops(app)
+afterAll(() => app.remove())
 
 /** A drag event over `target` carrying `types`; returns whether the browser's default was stopped. */
 const drag = (type: "dragover" | "drop", target: Element, types: string[], taken = false) => {
