@@ -148,3 +148,37 @@ test("the create dialogs of projects, chat and calendar create what they say", a
   await expect(eventDialog).toBeHidden()
   await expect(page.getByText(eventTitle).first()).toBeVisible()
 })
+
+test("a keyboard drag announces the column the card lands in and keeps focus on its grip", async ({
+  page,
+}) => {
+  const key = randomProjectKey()
+  await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Keyboard drag"),
+  })
+  await page.goto(`/p/${key}/board`)
+  const title = unique("Carry me")
+  const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  await add.fill(title)
+  await add.press("Enter")
+  const todo = page.getByRole("region", { name: "To do", exact: true })
+  const card = todo
+    .locator("[id^='board-card-']")
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) })
+  const grip = card.getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
+  const gripName = (await grip.getAttribute("aria-label")) ?? ""
+  const taskKey = gripName.replace("Drag ", "")
+
+  await grip.focus()
+  await page.keyboard.press("Space")
+  await page.keyboard.press("ArrowRight")
+  const live = page.locator("[id^='DndLiveRegion']")
+  await expect(live).toContainText(`${taskKey} is over In progress.`)
+  await page.keyboard.press("Space")
+  await expect(live).toContainText(`${taskKey} was dropped in In progress.`)
+
+  const inProgress = page.getByRole("region", { name: "In progress", exact: true })
+  await expect(inProgress.getByRole("button", { name: title, exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: gripName, exact: true })).toBeFocused()
+})

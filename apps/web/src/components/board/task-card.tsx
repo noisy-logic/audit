@@ -271,6 +271,7 @@ function Grip({
       type="button"
       ref={activator}
       {...attributes}
+      data-grip
       aria-label={label}
       className={`relative z-10 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing [@media(pointer:coarse)]:size-11 ${REVEAL}`}
     >

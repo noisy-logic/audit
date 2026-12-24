@@ -21,6 +21,7 @@ import type {
   TaskCard as TaskCardModel,
 } from "@audit/domain/tasks/schema"
 import {
+  cardDomId,
   columnFromDrop,
   findTask,
   isColumnDrop,
@@ -59,6 +60,17 @@ export interface BoardViewProps {
   readonly onLoadMore: (columnId: string) => void
   /** The column whose next page is loading, if any. */
   readonly loadingColumnId: string | null
+}
+
+/** Focuses a card's drag grip once the card is rendered (a long column may draw it a frame late). */
+const focusGrip = (taskId: string, attempt = 0) => {
+  requestAnimationFrame(() => {
+    const grip = document
+      .getElementById(cardDomId(taskId))
+      ?.querySelector<HTMLElement>("[data-grip]")
+    if (grip) grip.focus()
+    else if (attempt < 10) focusGrip(taskId, attempt + 1)
+  })
 }
 
 export function BoardView({
@@ -105,20 +117,23 @@ export function BoardView({
 
   const columnName = (columnId: string | undefined) =>
     view.columns.find((column) => column.id === columnId)?.name ?? ""
-  const columnOfDropId = (id: string) => (isColumnDrop(id) ? columnFromDrop(id) : locate(lanes, id))
   const keyOf = (active: Active) => tasksById.get(String(active.id))?.key ?? ""
+  // The column the card is drawn in now (the drag preview), and where the last drop put it: the
+  // announcements run after the drag handlers, so they must not read the lanes from before it.
+  const droppedRef = useRef<string | undefined>(undefined)
+  const columnOfActive = (active: Active) => locate(previewRef.current ?? lanes, String(active.id))
 
   const announcements = {
     onDragStart: ({ active }: DragStartEvent) =>
-      t`Picked up ${keyOf(active)} in ${columnName(columnOfDropId(String(active.id)))}.`,
+      t`Picked up ${keyOf(active)} in ${columnName(columnOfActive(active))}.`,
     onDragOver: ({ active, over }: DragOverEvent) =>
       over === null
         ? t`${keyOf(active)} is no longer over a column.`
-        : t`${keyOf(active)} is over ${columnName(columnOfDropId(String(over.id)))}.`,
+        : t`${keyOf(active)} is over ${columnName(columnOfActive(active))}.`,
     onDragEnd: ({ active, over }: DragEndEvent) =>
-      over === null
+      over === null || droppedRef.current === undefined
         ? t`${keyOf(active)} was dropped without moving.`
-        : t`${keyOf(active)} was dropped in ${columnName(columnOfDropId(String(over.id)))}.`,
+        : t`${keyOf(active)} was dropped in ${columnName(droppedRef.current)}.`,
     onDragCancel: ({ active }: { readonly active: Active }) =>
       t`Moving ${keyOf(active)} was cancelled.`,
   }
@@ -165,7 +180,10 @@ export function BoardView({
       }
     }
     reset()
+    droppedRef.current = over === null ? undefined : column
     if (column === undefined) return
+    // The card is drawn again in its new place; give its grip back the focus the drag started from.
+    focusGrip(id)
     const index = (final[column] ?? []).indexOf(id)
     if (origin !== null && origin.column === column && origin.index === index) return
     const request = planMove(view, final, id, column)
