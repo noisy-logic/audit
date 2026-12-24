@@ -27,7 +27,8 @@ function AdminChannelPage() {
   const timeline = useInfiniteQuery(adminMessagesQuery(channelId))
 
   const title = header.data === undefined ? t`Channel` : `#${header.data.channel.name}`
-  const messages = timeline.data?.pages.flatMap((page) => page.messages) ?? []
+  // Newest page first, each page oldest message first.
+  const messages = timeline.data?.pages.toReversed().flatMap((page) => page.messages) ?? []
 
   return (
     <PageBody width="form">
@@ -74,13 +75,13 @@ function AdminChannelPage() {
       ) : null}
       {timeline.data !== undefined && messages.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-hairline bg-surface">
-          {timeline.hasPreviousPage ? (
+          {timeline.hasNextPage ? (
             <div className="flex justify-center border-b border-hairline bg-elevated px-4 py-2">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={timeline.isFetchingPreviousPage}
-                onClick={() => void timeline.fetchPreviousPage()}
+                disabled={timeline.isFetchingNextPage}
+                onClick={() => void timeline.fetchNextPage()}
               >
                 <Trans>Load older messages</Trans>
               </Button>

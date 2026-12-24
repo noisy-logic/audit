@@ -394,3 +394,97 @@ test("a new message from someone else and joining a channel are said once in the
     await ana.dispose()
   }
 })
+
+test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the row read as pages load", async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const name = unique("long history").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  const post = (text: string) =>
+    api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+      body: paragraph(text),
+    })
+  await post("History first message")
+  // All on one day: each older page moves the day's divider to its own top.
+  for (let batch = 0; batch < 37; batch++) {
+    await Promise.all(
+      Array.from({ length: 27 }, (_, index) => post(`History ${batch * 27 + index + 2}`)),
+    )
+  }
+
+  const timeline = page.getByRole("region", { name: `Messages in #${name}`, exact: true })
+  const first = page.getByRole("article").filter({ hasText: "History first message" })
+  const open = async () => {
+    await page.goto(`/c/${channel.id}`)
+    await expect(page.getByRole("article").first()).toBeVisible()
+  }
+  /** Repeats `step` until the first message is on screen; a stalled history never gets there. */
+  const reachStart = async (step: () => Promise<void>) => {
+    await expect(async () => {
+      await step()
+      await expect(first).toBeInViewport({ timeout: 250 })
+    }).toPass({ timeout: 90_000, intervals: [0] })
+    await expect(
+      page.getByText(`This is the very beginning of #${name}.`, { exact: true }),
+    ).toHaveCount(1)
+  }
+
+  await open()
+  await timeline.hover()
+  await reachStart(() => page.mouse.wheel(0, -4000))
+
+  await open()
+  await timeline.focus()
+  await reachStart(() => page.keyboard.press("PageUp"))
+
+  // Home, with the next older page held back until the view is measured: the message at the top
+  // when the page is asked for is at the same place once it is in (its name and time may go, as
+  // it joins the group above).
+  const held = Promise.withResolvers<void>()
+  await page.route(/\/messages\?(.*&)?before=/, async (route) => {
+    await held.promise
+    await route.continue()
+  })
+  await open()
+  await timeline.focus()
+  const loading = page.getByText("Loading older messages…", { exact: true })
+  // The first message starting in view; not one cut by the top edge, which a pixel of rounding
+  // could take out of view.
+  const topRow = () =>
+    timeline.evaluate((element) => {
+      const top = element.getBoundingClientRect().top
+      const row = [...element.querySelectorAll("article")].find(
+        (article) => article.getBoundingClientRect().top >= top + 4,
+      )
+      return row === undefined
+        ? null
+        : {
+            text: /History (\d+|first message)/.exec(row.textContent ?? "")?.[0],
+            y: row.getBoundingClientRect().top - top,
+          }
+    })
+  await page.keyboard.press("Home")
+  await expect(loading).toBeVisible()
+  // Home scrolls smoothly, and rows measured on the way keep the row read in place: measure once
+  // the view is still (the page is held, so nothing else moves it).
+  const scrollTop = () => timeline.evaluate((element) => element.scrollTop)
+  await expect
+    .poll(async () => {
+      const first = await scrollTop()
+      await page.waitForTimeout(300)
+      return (await scrollTop()) === first
+    })
+    .toBe(true)
+  const before = await topRow()
+  expect(before?.text).toBeDefined()
+  held.resolve()
+  await expect(loading).toBeHidden()
+  const after = await topRow()
+  expect(after?.text).toBe(before?.text)
+  expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1)
+  await reachStart(() => page.keyboard.press("Home"))
+})

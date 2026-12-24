@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react"
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -87,8 +87,12 @@ interface MessageItemProps {
  * One chat message: avatar and name (unless it continues a group), body, reactions, the thread's
  * reply summary, and an action row that floats in on hover, focus or tap. The same actions are
  * on right-click (or long-press) and in the "…" menu. Own messages can be edited and deleted.
+ *
+ * Memoized: a list renders a row again only when its message (kept by the query client's
+ * structural sharing while unchanged) or one of its other props changes, so callers pass stable
+ * callbacks.
  */
-export function MessageItem({
+export const MessageItem = memo(function MessageItem({
   message,
   channelId,
   meId,
@@ -394,4 +398,4 @@ export function MessageItem({
   )
   if (editing) return article
   return <EntityContextMenu target={actionTarget}>{article}</EntityContextMenu>
-}
+})
