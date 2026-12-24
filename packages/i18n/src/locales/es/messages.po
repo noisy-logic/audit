@@ -167,7 +167,7 @@ msgstr "{0, plural, one {Esto elimina # tarea. No se puede deshacer.} other {Est
 #. placeholder {0}: update.version ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "{0} available"
-msgstr ""
+msgstr "{0} disponible"
 
 #. placeholder {0}: card.commentCount
 #: ../../apps/web/src/components/board/task-card.tsx
@@ -178,7 +178,7 @@ msgstr "{0} comentarios"
 #. placeholder {1}: component.lastError ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "{0} did not start: {1}"
-msgstr ""
+msgstr "{0} no se inició: {1}"
 
 #. placeholder {0}: node.docs
 #: ../../apps/web/src/components/tags/tags-pane.tsx
@@ -193,7 +193,7 @@ msgstr "{0} documentos"
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/component-page.tsx
 msgid "{0} has no page at this address."
-msgstr ""
+msgstr "{0} no tiene ninguna página en esta dirección."
 
 #. placeholder {0}: keyOf(active)
 #: ../../apps/web/src/components/board/board-view.tsx
@@ -209,17 +209,17 @@ msgstr "{0} está sobre {1}."
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "{0} is running"
-msgstr ""
+msgstr "{0} está en marcha"
 
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "{0} is turned off"
-msgstr ""
+msgstr "{0} está desactivado"
 
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "{0} is uninstalled; its data is kept"
-msgstr ""
+msgstr "{0} está desinstalado; sus datos se conservan"
 
 #. placeholder {0}: viewer.name
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
@@ -440,7 +440,7 @@ msgstr "{chat} mensajes sin leer"
 
 #: ../../apps/web/src/components/extensions/bridge.tsx
 msgid "{count} new"
-msgstr ""
+msgstr "{count} nuevos"
 
 #: ../../apps/web/src/components/shell/mobile-tab-bar.tsx
 msgid "{count} unread"
@@ -498,16 +498,16 @@ msgstr "{more, plural, one {Y # problema más.} other {Y # problemas más.}}"
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 msgid "{name} could not load"
-msgstr ""
+msgstr "{name} no se pudo cargar"
 
 #: ../../apps/web/src/components/extensions/slash-items.ts
 msgid "{name} returned text this doc cannot hold."
-msgstr ""
+msgstr "{name} devolvió un texto que este documento no admite."
 
 #: ../../apps/web/src/components/extensions/component-page.tsx
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "{name} was turned off"
-msgstr ""
+msgstr "{name} se desactivó"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "{phase}: {done} of {total}"
@@ -516,7 +516,7 @@ msgstr "{phase}: {done} de {total}"
 #. placeholder {0}: messageOf(error)
 #: ../../apps/web/src/components/extensions/slash-items.ts
 msgid "{title} ({name}) failed: {0}"
-msgstr ""
+msgstr "{title} ({name}) falló: {0}"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
@@ -661,15 +661,15 @@ msgstr "Código de 6 dígitos"
 
 #: ../../apps/web/src/components/extensions/host-context.tsx
 msgid "A component path starts with a single \"/\": {path}"
-msgstr ""
+msgstr "La ruta de un componente empieza con una sola \"/\": {path}"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "A component runs with the server's full access"
-msgstr ""
+msgstr "Un componente se ejecuta con todo el acceso del servidor"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "A component runs with the server's full access, so only the owner installs, updates or turns one off."
-msgstr ""
+msgstr "Un componente se ejecuta con todo el acceso del servidor, así que solo el propietario lo instala, lo actualiza o lo desactiva."
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 msgid "A JSON file with what the workspace keeps about you."
@@ -681,7 +681,7 @@ msgstr "Un archivo JSON con lo que el espacio de trabajo guarda sobre ti."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "A package is at most {MAX_UPLOAD_MB} MB."
-msgstr ""
+msgstr "Un paquete ocupa como máximo {MAX_UPLOAD_MB} MB."
 
 #: ../../apps/web/src/components/docs/daily-note.tsx
 msgid "A shared note for each day, in the project's Daily notes folder, visible to everyone with access to the project. Personal daily notes stay private either way."
@@ -1130,7 +1130,7 @@ msgstr "Un administrador revisa las nuevas solicitudes. Al aprobarla, recibirás
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "An uploaded package. The server checks it before installing it."
-msgstr ""
+msgstr "Un paquete subido. El servidor lo revisa antes de instalarlo."
 
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any assignee"
@@ -1439,7 +1439,7 @@ msgstr "Aprobar automáticamente estas acciones"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Available packages"
-msgstr ""
+msgstr "Paquetes disponibles"
 
 #: ../../apps/web/src/components/task-panel/rich-editor.tsx
 #~ msgid "B"
@@ -1660,7 +1660,7 @@ msgstr "Lista con viñetas"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Bundled"
-msgstr ""
+msgstr "Incluido"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "By feature"
@@ -1736,7 +1736,7 @@ msgstr "Cancelada"
 #. placeholder {0}: bundle.problem
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Cannot be installed: {0}"
-msgstr ""
+msgstr "No se puede instalar: {0}"
 
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 #: ../../apps/web/src/components/feedback.tsx
@@ -1786,7 +1786,7 @@ msgstr "Cambiar contraseña"
 #. placeholder {0}: dateFormat.format(component.updatedAt)
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Changed {0}"
-msgstr ""
+msgstr "Modificado el {0}"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "Changes"
@@ -2112,7 +2112,7 @@ msgstr "Bloque de código"
 
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 msgid "Code from your authenticator app"
-msgstr ""
+msgstr "Código de tu app de autenticación"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "Collapse"
@@ -2253,7 +2253,7 @@ msgstr "Finalización"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Component"
-msgstr ""
+msgstr "Componente"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
@@ -2280,7 +2280,7 @@ msgstr "Confirmar eliminación"
 
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 msgid "Confirm with your password instead"
-msgstr ""
+msgstr "Confirmar con tu contraseña"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Connected"
@@ -2297,7 +2297,7 @@ msgstr "La conexión funciona ({0} ms)"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Contacts other servers"
-msgstr ""
+msgstr "Se comunica con otros servidores"
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Container"
@@ -2610,7 +2610,7 @@ msgstr "Creó la tarea"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Creates or changes projects, tasks, docs, chats or events"
-msgstr ""
+msgstr "Crea o modifica proyectos, tareas, documentos, chats o eventos"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #~ msgid "Ctrl+K"
@@ -3432,7 +3432,7 @@ msgstr "Escribe tu correo y te enviaremos un enlace para restablecer la contrase
 
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "Enter your password."
-msgstr ""
+msgstr "Escribe tu contraseña."
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Entity"
@@ -4243,29 +4243,29 @@ msgstr "Insertar bloque"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Install"
-msgstr ""
+msgstr "Instalar"
 
 #. placeholder {0}: pending.file.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Install {0}"
-msgstr ""
+msgstr "Instalar {0}"
 
 #. placeholder {0}: bundle.version ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Install {name} {0}"
-msgstr ""
+msgstr "Instalar {name} {0}"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Install one of the packages below."
-msgstr ""
+msgstr "Instala uno de los paquetes de abajo."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Installed"
-msgstr ""
+msgstr "Instalados"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Installing, updating, turning on and off take effect on the server instance that handled them. Other instances pick the change up when they restart: restart them afterwards. \"On, not running here\" marks a component this instance has not started."
-msgstr ""
+msgstr "Instalar, actualizar, activar y desactivar surten efecto en la instancia del servidor que atendió la acción. Las demás instancias aplican el cambio al reiniciarse: reinícialas después. \"Activado, no se ejecuta aquí\" señala un componente que esta instancia no ha iniciado."
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Invite"
@@ -4312,19 +4312,19 @@ msgstr "Invitaciones"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "It can read and change every project, doc, chat and account, read the server's secrets and contact any host. It is only as trustworthy as its author: install only what you would trust as much as the server itself. The permissions it lists are what its author says it does; they inform you and do not restrict it."
-msgstr ""
+msgstr "Puede leer y modificar todos los proyectos, documentos, chats y cuentas, leer los secretos del servidor y comunicarse con cualquier host. Solo es tan confiable como su autor: instala únicamente lo que confiarías tanto como al propio servidor. Los permisos que enumera son lo que su autor dice que hace; te informan, no lo restringen."
 
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "It changed meanwhile. Refresh."
-msgstr ""
+msgstr "Cambió mientras tanto. Actualiza la página."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "It could not be turned off. Try again."
-msgstr ""
+msgstr "No se pudo desactivar. Inténtalo de nuevo."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "It could not be uninstalled. Try again."
-msgstr ""
+msgstr "No se pudo desinstalar. Inténtalo de nuevo."
 
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Italic"
@@ -4344,15 +4344,15 @@ msgstr "Tipo de elemento"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Its author lists nothing it does."
-msgstr ""
+msgstr "Su autor no indica nada de lo que hace."
 
 #: ../../apps/web/src/components/extensions/loader.ts
 msgid "Its code did not load within {seconds} seconds."
-msgstr ""
+msgstr "Su código no se cargó en {seconds} segundos."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Its code is removed and its waiting background jobs are dropped. Its data (the database schema <0>{schema}</0> and its secrets) stays, in case you install it again; purge it afterwards to delete it."
-msgstr ""
+msgstr "Se elimina su código y se descartan sus tareas en segundo plano pendientes. Sus datos (el esquema de base de datos <0>{schema}</0> y sus secretos) se conservan por si lo vuelves a instalar; púrgalos después para borrarlos."
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
 msgid "Its events are deleted with it."
@@ -4360,29 +4360,29 @@ msgstr "Sus eventos se eliminan con él."
 
 #: ../../apps/web/src/components/extensions/loader.ts
 msgid "Its web module does not default-export defineWeb({ … })."
-msgstr ""
+msgstr "Su módulo web no exporta por defecto defineWeb({ … })."
 
 #: ../../apps/web/src/components/extensions/doc-block.tsx
 msgid "Its web module has no {type} block."
-msgstr ""
+msgstr "Su módulo web no tiene un bloque {type}."
 
 #. placeholder {0}: command.id
 #: ../../apps/web/src/components/extensions/slash-items.ts
 msgid "Its web module has no command {0}."
-msgstr ""
+msgstr "Su módulo web no tiene el comando {0}."
 
 #. placeholder {0}: match.page.path
 #: ../../apps/web/src/components/extensions/component-page.tsx
 msgid "Its web module has no page for {0}."
-msgstr ""
+msgstr "Su módulo web no tiene una página para {0}."
 
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "Its web module has no personal settings panel."
-msgstr ""
+msgstr "Su módulo web no tiene un panel de ajustes personales."
 
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "Its web module has no workspace settings panel."
-msgstr ""
+msgstr "Su módulo web no tiene un panel de ajustes del espacio de trabajo."
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "Join"
@@ -4436,7 +4436,7 @@ msgstr "Conservar las conversaciones con la IA durante (días)"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Keeps passwords or tokens, encrypted"
-msgstr ""
+msgstr "Guarda contraseñas o tokens, cifrados"
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -4513,7 +4513,7 @@ msgstr "Última edición"
 #. placeholder {0}: component.lastError
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Last error: {0}"
-msgstr ""
+msgstr "Último error: {0}"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Last updated"
@@ -4742,7 +4742,7 @@ msgstr "Cargando"
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 msgid "Loading {name}…"
-msgstr ""
+msgstr "Cargando {name}…"
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "Loading older messages…"
@@ -5582,7 +5582,7 @@ msgstr "Sin comentarios todavía."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "No components installed"
-msgstr ""
+msgstr "No hay componentes instalados"
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "No containers are shared with this person."
@@ -5624,11 +5624,11 @@ msgstr "Sin fecha de vencimiento"
 
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "No enabled component has these settings."
-msgstr ""
+msgstr "Ningún componente activado tiene estos ajustes."
 
 #: ../../apps/web/src/components/extensions/component-page.tsx
 msgid "No enabled component has this page."
-msgstr ""
+msgstr "Ningún componente activado tiene esta página."
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "No events match these filters"
@@ -5824,7 +5824,7 @@ msgstr "Aún no hay claves de acceso. Añade una para iniciar sesión con tu hue
 
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 msgid "No password on this account? Use an authenticator code"
-msgstr ""
+msgstr "¿Esta cuenta no tiene contraseña? Usa un código de autenticación"
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "No personal notes."
@@ -5914,7 +5914,7 @@ msgstr "Sin subtareas todavía."
 
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "No such settings"
-msgstr ""
+msgstr "No existen estos ajustes"
 
 #: ../../apps/web/src/components/tags/tag-field.tsx
 msgid "No tags yet."
@@ -6213,7 +6213,7 @@ msgstr "Activado"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "On, not running here"
-msgstr ""
+msgstr "Activado, no se ejecuta aquí"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
 msgid "On:"
@@ -6261,7 +6261,7 @@ msgstr "Solo las personas y equipos listados abajo pueden ver un proyecto restri
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Only the workspace owner manages components"
-msgstr ""
+msgstr "Solo el propietario del espacio de trabajo gestiona los componentes"
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/actions/doc-actions.ts
@@ -6564,11 +6564,11 @@ msgstr "Propiedad transferida"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Packages shipped with this server, in its components folder."
-msgstr ""
+msgstr "Paquetes que vienen con este servidor, en su carpeta de componentes."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Packages that add features to the workspace, such as a mail client."
-msgstr ""
+msgstr "Paquetes que añaden funciones al espacio de trabajo, como un cliente de correo."
 
 #: ../../apps/web/src/components/extensions/component-page.tsx
 #: ../../apps/web/src/routes/__root.tsx
@@ -6664,7 +6664,7 @@ msgstr "Personas de este espacio de trabajo y sus accesos."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Permissions"
-msgstr ""
+msgstr "Permisos"
 
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
@@ -6993,16 +6993,16 @@ msgstr "Cualquier persona del espacio de trabajo puede encontrar y unirse a los 
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Purge"
-msgstr ""
+msgstr "Purgar"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Purge its data"
-msgstr ""
+msgstr "Purgar sus datos"
 
 #. placeholder {0}: component?.name ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Purge the data of {0}?"
-msgstr ""
+msgstr "¿Purgar los datos de {0}?"
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "Push"
@@ -7105,11 +7105,11 @@ msgstr "Leyendo la bóveda"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Reads names, emails and roles of members"
-msgstr ""
+msgstr "Lee nombres, correos y roles de los miembros"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Reads projects, tasks, docs, chats or events"
-msgstr ""
+msgstr "Lee proyectos, tareas, documentos, chats o eventos"
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 msgid "Rebalance all boards"
@@ -7634,11 +7634,11 @@ msgstr "Runbook"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Running"
-msgstr ""
+msgstr "En marcha"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Safe mode: no component is running"
-msgstr ""
+msgstr "Modo seguro: ningún componente está en marcha"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/board/task-quick-edit.tsx
@@ -7972,7 +7972,7 @@ msgstr "Enviar correo de prueba"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Sends notifications"
-msgstr ""
+msgstr "Envía notificaciones"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Seq"
@@ -8043,7 +8043,7 @@ msgstr "Configuración"
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "Settings of {0} for everyone in the workspace."
-msgstr ""
+msgstr "Ajustes de {0} para todo el espacio de trabajo."
 
 #: ../../apps/web/src/routes/setup.tsx
 msgid "Setup token"
@@ -8055,7 +8055,7 @@ msgstr "Varias personas están escribiendo…"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Several server instances"
-msgstr ""
+msgstr "Varias instancias del servidor"
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
@@ -8717,7 +8717,7 @@ msgstr "Hay un conflicto con los datos actuales. Actualiza e inténtalo de nuevo
 #. placeholder {0}: serverMessage(error) ?? t`the password or code is not correct.`
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "That did not confirm it is you: {0}"
-msgstr ""
+msgstr "No se pudo confirmar que eres tú: {0}"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "That did not work. Check your password or code and try again."
@@ -8745,7 +8745,7 @@ msgstr "El .zip supera 1 GiB."
 
 #: ../../apps/web/src/components/extensions/loader.ts
 msgid "The app's shared modules did not load within {seconds} seconds."
-msgstr ""
+msgstr "Los módulos compartidos de la app no se cargaron en {seconds} segundos."
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "The assistant is turned off for this workspace."
@@ -8789,7 +8789,7 @@ msgstr "El enlace actual del feed deja de funcionar."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "The data of {name} is deleted"
-msgstr ""
+msgstr "Se borraron los datos de {name}"
 
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 msgid "The doc was imported, but some of its front matter could not be kept:"
@@ -8905,7 +8905,7 @@ msgstr "La ocurrencia elegida y todas las posteriores."
 
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "the package is not valid."
-msgstr ""
+msgstr "el paquete no es válido."
 
 #: ../../apps/web/src/routes/__root.tsx
 #: ../../apps/web/src/routes/_app.$.tsx
@@ -8922,7 +8922,7 @@ msgstr "No se pudo quitar la clave de acceso."
 
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "the password or code is not correct."
-msgstr ""
+msgstr "la contraseña o el código no son correctos."
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "The project and its boards and tasks become visible again."
@@ -8959,15 +8959,15 @@ msgstr "La fecha final de la repetición es anterior al inicio."
 #. placeholder {0}: serverMessage(error) ?? t`the package is not valid.`
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "The server refused it: {0}"
-msgstr ""
+msgstr "El servidor lo rechazó: {0}"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "The server was started with <0>COMPONENTS=false</0>, so no component loads. You can still turn off or uninstall the one causing trouble here; then start the server without that setting."
-msgstr ""
+msgstr "El servidor se inició con <0>COMPONENTS=false</0>, así que no se carga ningún componente. Aun así puedes desactivar o desinstalar aquí el que causa problemas; luego inicia el servidor sin ese ajuste."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "The server's components folder (COMPONENTS_DIR) holds no packages."
-msgstr ""
+msgstr "La carpeta de componentes del servidor (COMPONENTS_DIR) no contiene paquetes."
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 msgid "The task will be removed from its board."
@@ -8999,11 +8999,11 @@ msgstr "Toda la serie."
 
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "The workspace owner turned this component off while you had it open."
-msgstr ""
+msgstr "El propietario del espacio de trabajo desactivó este componente mientras lo tenías abierto."
 
 #: ../../apps/web/src/components/extensions/component-page.tsx
 msgid "The workspace owner turned this component off while you had it open. Its pages come back when it is turned on again."
-msgstr ""
+msgstr "El propietario del espacio de trabajo desactivó este componente mientras lo tenías abierto. Sus páginas vuelven cuando se active de nuevo."
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "The workspace's storage is full."
@@ -9082,7 +9082,7 @@ msgstr "Este día"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "This deletes for good, and no backup taken later has it: the database schema <0>{schema}</0> with every table and row in it, the record of its migrations, and the secrets it stored (passwords and tokens). It also leaves this list. Entries in the audit log stay."
-msgstr ""
+msgstr "Esto borra para siempre, y ninguna copia de seguridad posterior lo tendrá: el esquema de base de datos <0>{schema}</0> con todas sus tablas y filas, el registro de sus migraciones y los secretos que guardó (contraseñas y tokens). También sale de esta lista. Las entradas del registro de auditoría se conservan."
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "This device"
@@ -9390,12 +9390,12 @@ msgstr "Desactivar dos factores"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Turn on"
-msgstr ""
+msgstr "Activar"
 
 #. placeholder {0}: pending.component.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Turn on {0}"
-msgstr ""
+msgstr "Activar {0}"
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "Turn on push on this device"
@@ -9403,7 +9403,7 @@ msgstr "Activar push en este dispositivo"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Turned off"
-msgstr ""
+msgstr "Desactivado"
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Two-factor"
@@ -9453,7 +9453,7 @@ msgstr "Escribe {0} para confirmar"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Type {id} to confirm"
-msgstr ""
+msgstr "Escribe {id} para confirmar"
 
 #: ../../apps/web/src/components/actions/entity-menu.tsx
 msgid "Type {required} to confirm"
@@ -9461,7 +9461,7 @@ msgstr "Escribe {required} para confirmar"
 
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "Type the component's id exactly to confirm."
-msgstr ""
+msgstr "Escribe exactamente el id del componente para confirmar."
 
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Types"
@@ -9510,16 +9510,16 @@ msgstr "Desplegar {label}"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Uninstall"
-msgstr ""
+msgstr "Desinstalar"
 
 #. placeholder {0}: component?.name ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Uninstall {0}?"
-msgstr ""
+msgstr "¿Desinstalar {0}?"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Uninstalled, data kept"
-msgstr ""
+msgstr "Desinstalado, datos conservados"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -9635,12 +9635,12 @@ msgstr "Arriba"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Update"
-msgstr ""
+msgstr "Actualizar"
 
 #. placeholder {0}: bundle.version ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Update {name} to {0}"
-msgstr ""
+msgstr "Actualizar {name} a {0}"
 
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 msgid "Update task"
@@ -9650,7 +9650,7 @@ msgstr "Actualizar tarea"
 #. placeholder {0}: update.version ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Update to {0}"
-msgstr ""
+msgstr "Actualizar a {0}"
 
 #: ../../apps/web/src/routes/_app.index.tsx
 #~ msgid "Update your name, language, time zone and appearance."
@@ -9674,7 +9674,7 @@ msgstr "Actualizado hasta"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Upload a package"
-msgstr ""
+msgstr "Subir un paquete"
 
 #. placeholder {0}: formatBytes(i18n.locale, data.storage.uploadLimitBytes)
 #: ../../apps/web/src/routes/_app.admin.index.tsx
@@ -9696,7 +9696,7 @@ msgstr "Subir logotipo"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Uploaded"
-msgstr ""
+msgstr "Subido"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
@@ -9705,7 +9705,7 @@ msgstr "Subiendo…"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Uploads are on (COMPONENT_UPLOADS=true). A .zip of at most 25 MB."
-msgstr ""
+msgstr "Las subidas están activadas (COMPONENT_UPLOADS=true). Un .zip de 25 MB como máximo."
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
@@ -9752,7 +9752,7 @@ msgstr "Usado"
 
 #: ../../apps/web/src/components/extensions/host-context.tsx
 msgid "useHost() works only inside a component's page, panel or block."
-msgstr ""
+msgstr "useHost() solo funciona dentro de una página, un panel o un bloque de un componente."
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Uses"
@@ -9760,7 +9760,7 @@ msgstr "Usos"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Uses the camera, microphone or screen in the browser"
-msgstr ""
+msgstr "Usa la cámara, el micrófono o la pantalla en el navegador"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Vault .zip file"
@@ -9914,7 +9914,7 @@ msgstr "Lo que los propietarios y administradores pueden ver de tus conversacion
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "What its author says it does"
-msgstr ""
+msgstr "Lo que su autor dice que hace"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "When"
@@ -10194,11 +10194,11 @@ msgstr "Tu nombre (opcional)"
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "Your own settings for {0}."
-msgstr ""
+msgstr "Tus ajustes de {0}."
 
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 msgid "Your password"
-msgstr ""
+msgstr "Tu contraseña"
 
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Your password was changed. You can now sign in with it."
