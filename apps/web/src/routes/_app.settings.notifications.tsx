@@ -1,17 +1,17 @@
 import { t as tMacro } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
-import type { FormEvent } from "react"
-import { useState } from "react"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { useState, type FormEvent } from "react"
 import type { NotificationChannel, NotificationSettings } from "@audit/domain/notifications/schema"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
-import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
-import { formValue, TextField } from "../components/form.tsx"
+import { BellOff, BellRing } from "lucide-react"
+import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
+import { TextField } from "../components/form.tsx"
 import { NOTIFICATION_KINDS, useKindText } from "../components/inbox/kind.tsx"
+import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
 import { keys, notificationSettingsQuery } from "../lib/queries.ts"
 import { urlBase64ToBytes } from "../lib/push.ts"
@@ -31,19 +31,33 @@ function NotificationSettingsPage() {
         title={t`Notifications`}
         description={t`Choose what you hear about and where it reaches you.`}
       />
-      {settings.isError && <ErrorMessage error={settings.error} />}
-      {settings.data === undefined && !settings.isError && <LoadingRows />}
-      {settings.data !== undefined && (
+      {settings.isPending ? (
+        <LoadingRows rows={8} />
+      ) : settings.isError ? (
+        <ErrorMessage error={settings.error} onRetry={() => void settings.refetch()} />
+      ) : (
         <div className="space-y-6">
           <DeliveryCard settings={settings.data} />
           <QuietHoursCard settings={settings.data} />
           <PushCard settings={settings.data} />
-          <ModerationCard />
+          <p className="text-sm text-fg-muted">
+            <Trans>
+              Who can read your messages is explained under{" "}
+              <Link to="/settings/privacy" className="text-link underline">
+                privacy
+              </Link>
+              .
+            </Trans>
+          </p>
         </div>
       )}
     </>
   )
 }
+
+/** The channels a person can switch; in-app is always on. */
+const SWITCHABLE = ["push", "email"] as const
+type Switchable = (typeof SWITCHABLE)[number]
 
 /** Explicit prefs win; pairs without a row are enabled (server default). */
 function prefEnabled(settings: NotificationSettings, kind: string, channel: NotificationChannel) {
@@ -52,24 +66,46 @@ function prefEnabled(settings: NotificationSettings, kind: string, channel: Noti
   )
 }
 
+type Grid = Readonly<Record<string, boolean>>
+
+const cell = (kind: string, channel: Switchable) => `${kind}:${channel}`
+
 function DeliveryCard({ settings }: { readonly settings: NotificationSettings }) {
   const { t } = useLingui()
   const kindText = useKindText()
   const queryClient = useQueryClient()
-  const [error, setError] = useState<unknown>(null)
+  const server: Grid = Object.fromEntries(
+    NOTIFICATION_KINDS.flatMap((kind) =>
+      SWITCHABLE.map((channel) => [cell(kind, channel), prefEnabled(settings, kind, channel)]),
+    ),
+  )
+  const draft = useDraft(server)
 
-  const update = useMutation({
-    mutationFn: (input: {
-      readonly kind: string
-      readonly channel: NotificationChannel
-      readonly enabled: boolean
-    }) => callApi((api) => api.notifications.updatePref({ payload: input })),
-    onSuccess: () => {
-      setError(null)
-      return queryClient.invalidateQueries({ queryKey: keys.notificationSettings })
+  // One request per changed box; the API takes a single preference at a time.
+  const save = useMutation({
+    mutationFn: async (next: Grid) => {
+      for (const kind of NOTIFICATION_KINDS) {
+        for (const channel of SWITCHABLE) {
+          const key = cell(kind, channel)
+          const enabled = next[key] === true
+          if (enabled === server[key]) continue
+          await callApi((api) =>
+            api.notifications.updatePref({ payload: { kind, channel, enabled } }),
+          )
+        }
+      }
     },
-    onError: setError,
+    onSuccess: async (_, sent) => {
+      draft.saved(sent)
+      await queryClient.invalidateQueries({ queryKey: keys.notificationSettings })
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: keys.notificationSettings }),
   })
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    save.mutate(draft.value)
+  }
 
   const channels: ReadonlyArray<{ readonly id: NotificationChannel; readonly label: string }> = [
     { id: "in_app", label: t`In app` },
@@ -78,28 +114,26 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
   ]
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Delivery</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>In-app notifications are always on.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {!settings.emailEnabled && (
-          <p className="text-sm text-fg-muted" id="email-disabled">
-            <Trans>
-              Email notifications are unavailable because this server has no mail delivery
-              configured.
-            </Trans>
-          </p>
-        )}
+    <SettingsCard
+      title={t`Delivery`}
+      description={t`Pick where each kind of notification reaches you. In-app notifications are always on, so nothing is missed.`}
+      onSubmit={onSubmit}
+      footerNote={<SaveStatus dirty={draft.dirty} saved={save.isSuccess} failed={save.isError} />}
+      footer={<SaveActions dirty={draft.dirty} pending={save.isPending} onDiscard={draft.reset} />}
+      className="lg:[&>div:first-child]:grid-cols-1"
+    >
+      {!settings.emailEnabled && (
+        <p className="rounded-md bg-recessed p-3 text-fg-muted" id="email-disabled">
+          <Trans>
+            Email notifications are unavailable because this server has no mail delivery configured.
+          </Trans>
+        </p>
+      )}
+      <div className="overflow-hidden rounded-md border border-hairline">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>
+              <TableHead className="w-full">
                 <Trans>Notification</Trans>
               </TableHead>
               {channels.map((channel) => (
@@ -112,30 +146,35 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
           <TableBody>
             {NOTIFICATION_KINDS.map((kind) => (
               <TableRow key={kind}>
-                <TableCell>{kindText(kind)}</TableCell>
+                <TableCell className="whitespace-normal">{kindText(kind)}</TableCell>
                 {channels.map((channel) => {
                   const label = t`${kindText(kind)}: ${channel.label}`
+                  const fixed = channel.id === "in_app"
                   const disabled =
-                    channel.id === "in_app" ||
-                    (channel.id === "email" && !settings.emailEnabled) ||
-                    update.isPending
+                    fixed || (channel.id === "email" && !settings.emailEnabled) || save.isPending
+                  const checked =
+                    channel.id === "in_app" ? true : draft.value[cell(kind, channel.id)] === true
                   return (
-                    <TableCell key={channel.id} className="text-center">
+                    <TableCell key={channel.id} className="py-0 text-center">
                       <label
                         htmlFor={`notify-${kind}-${channel.id}`}
-                        className="mx-auto flex size-11 cursor-pointer items-center justify-center sm:size-6"
+                        className={`mx-auto flex size-11 items-center justify-center md:size-9 ${disabled ? "" : "cursor-pointer"}`}
                       >
                         <Checkbox
                           id={`notify-${kind}-${channel.id}`}
                           aria-label={label}
-                          aria-describedby={channel.id === "email" ? "email-disabled" : undefined}
-                          checked={
-                            channel.id === "in_app" || prefEnabled(settings, kind, channel.id)
+                          aria-describedby={
+                            channel.id === "email" && !settings.emailEnabled
+                              ? "email-disabled"
+                              : undefined
                           }
+                          checked={checked}
                           disabled={disabled}
-                          onCheckedChange={(enabled) =>
-                            update.mutate({ kind, channel: channel.id, enabled: enabled === true })
-                          }
+                          onCheckedChange={(enabled) => {
+                            if (channel.id !== "in_app") {
+                              draft.set({ [cell(kind, channel.id)]: enabled === true })
+                            }
+                          }}
                         />
                       </label>
                     </TableCell>
@@ -145,83 +184,88 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
             ))}
           </TableBody>
         </Table>
-        {error !== null && <ErrorMessage error={error} />}
-      </CardContent>
-    </Card>
+      </div>
+      {save.error !== null && <ErrorMessage error={save.error} />}
+    </SettingsCard>
   )
 }
 
 function QuietHoursCard({ settings }: { readonly settings: NotificationSettings }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const [problem, setProblem] = useState<string | null>(null)
-  const [error, setError] = useState<unknown>(null)
+  const draft = useDraft({ start: settings.quietStart ?? "", end: settings.quietEnd ?? "" })
+  const [checked, setChecked] = useState(false)
+  // Both times or neither: a lone start or end would leave the window undefined.
+  const half = (draft.value.start === "") !== (draft.value.end === "")
 
   const save = useMutation({
-    mutationFn: (input: { readonly quietStart: string | null; readonly quietEnd: string | null }) =>
-      callApi((api) => api.notifications.updateQuietHours({ payload: input })),
-    onSuccess: () => {
-      setError(null)
-      return queryClient.invalidateQueries({ queryKey: keys.notificationSettings })
+    mutationFn: (input: { readonly start: string; readonly end: string }) =>
+      callApi((api) =>
+        api.notifications.updateQuietHours({
+          payload: {
+            quietStart: input.start === "" ? null : input.start,
+            quietEnd: input.end === "" ? null : input.end,
+          },
+        }),
+      ),
+    onSuccess: async (_, sent) => {
+      draft.saved(sent)
+      await queryClient.invalidateQueries({ queryKey: keys.notificationSettings })
     },
-    onError: setError,
   })
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const start = formValue(event.currentTarget, "quietStart")
-    const end = formValue(event.currentTarget, "quietEnd")
-    if ((start === "") !== (end === "")) {
-      setProblem(t`Set both a start and an end time, or clear both.`)
-      return
-    }
-    setProblem(null)
-    save.mutate({ quietStart: start === "" ? null : start, quietEnd: end === "" ? null : end })
+    setChecked(true)
+    if (half) return
+    save.mutate(draft.value)
   }
+  const problem = checked && half ? t`Set both a start and an end time, or clear both.` : undefined
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Quiet hours</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>
-            Push and email are held during these hours. Times use your time zone:{" "}
-            {settings.timezone}.
-          </Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="grid gap-4 sm:grid-cols-3" onSubmit={onSubmit}>
-          <TextField
-            name="quietStart"
-            width="xs"
-            type="time"
-            label={t`Start`}
-            defaultValue={settings.quietStart ?? ""}
-          />
-          <TextField
-            name="quietEnd"
-            width="xs"
-            type="time"
-            label={t`End`}
-            defaultValue={settings.quietEnd ?? ""}
-          />
-          <div className="flex items-end">
-            <Button type="submit" disabled={save.isPending}>
-              <Trans>Save quiet hours</Trans>
+    <SettingsCard
+      title={t`Quiet hours`}
+      description={t`Push and email are held during these hours. Times use your time zone: ${settings.timezone}.`}
+      onSubmit={onSubmit}
+      footerNote={<SaveStatus dirty={draft.dirty} saved={save.isSuccess} failed={save.isError} />}
+      footer={
+        <>
+          {(draft.value.start !== "" || draft.value.end !== "") && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={save.isPending}
+              onClick={() => draft.set({ start: "", end: "" })}
+            >
+              <Trans>Clear times</Trans>
             </Button>
-          </div>
-        </form>
-        {problem !== null && (
-          <p role="alert" className="mt-3 text-sm text-danger">
-            {problem}
-          </p>
-        )}
-        {error !== null && <ErrorMessage error={error} />}
-      </CardContent>
-    </Card>
+          )}
+          <SaveActions dirty={draft.dirty} pending={save.isPending} onDiscard={draft.reset} />
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          name="quietStart"
+          width="xs"
+          type="time"
+          label={t`Start`}
+          value={draft.value.start}
+          error={problem !== undefined && draft.value.start === "" ? problem : undefined}
+          onChange={(event) => draft.set({ start: event.currentTarget.value })}
+        />
+        <TextField
+          name="quietEnd"
+          width="xs"
+          type="time"
+          label={t`End`}
+          value={draft.value.end}
+          error={problem !== undefined && draft.value.end === "" ? problem : undefined}
+          onChange={(event) => draft.set({ end: event.currentTarget.value })}
+        />
+      </div>
+      {save.error !== null && <ErrorMessage error={save.error} />}
+    </SettingsCard>
   )
 }
 
@@ -301,27 +345,15 @@ function PushCard({ settings }: { readonly settings: NotificationSettings }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Push on this device</Trans>
-        </CardTitle>
-        <CardDescription>
-          {settings.pushSubscribed ? (
-            <Trans>Push notifications are on for this device.</Trans>
-          ) : (
-            <Trans>Push notifications are off for this device.</Trans>
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {state !== "ready" && <p className="text-sm text-fg-muted">{message[state]}</p>}
-        {state === "ready" && settings.pushSubscribed && (
+    <SettingsCard
+      title={t`Push on this device`}
+      description={t`Notifications from this browser, even when the app is closed.`}
+      footer={
+        state !== "ready" ? undefined : settings.pushSubscribed ? (
           <Button variant="outline" disabled={busy} onClick={() => unsubscribe.mutate()}>
             <Trans>Turn off push on this device</Trans>
           </Button>
-        )}
-        {state === "ready" && !settings.pushSubscribed && (
+        ) : (
           <Button
             disabled={busy}
             onClick={() => {
@@ -330,32 +362,25 @@ function PushCard({ settings }: { readonly settings: NotificationSettings }) {
           >
             <Trans>Turn on push on this device</Trans>
           </Button>
+        )
+      }
+    >
+      <p className="flex items-center gap-2 font-medium">
+        {settings.pushSubscribed ? (
+          <BellRing aria-hidden="true" className="size-4 text-success" />
+        ) : (
+          <BellOff aria-hidden="true" className="size-4 text-fg-muted" />
         )}
-        {error !== null && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function ModerationCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Who can read what</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>
-            Owners and admins can read private channels for moderation, and every read is recorded
-            in the audit log. They cannot read direct messages or group direct messages. Other
-            members see only what they are part of.
-          </Trans>
-        </CardDescription>
-      </CardHeader>
-    </Card>
+        {settings.pushSubscribed
+          ? t`Push notifications are on for this device.`
+          : t`Push notifications are off for this device.`}
+      </p>
+      {state !== "ready" && <p className="text-fg-muted">{message[state]}</p>}
+      {error !== null && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </SettingsCard>
   )
 }
