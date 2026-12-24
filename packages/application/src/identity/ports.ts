@@ -353,10 +353,15 @@ export interface IdentityReadsShape {
   /** Ordered by display name. */
   readonly listMembers: () => Effect.Effect<ReadonlyArray<MemberRecord>>
   /**
-   * Active members whose display name or email contains `text` (ignoring case), those starting
-   * with it first, then by display name; at most `limit`.
+   * Active members whose display name, or email where `emailsOf` allows, contains `text` (ignoring
+   * case), those starting with it first, then by display name; at most `limit`. `emailsOf` is
+   * `"all"`, or the one member whose email may be matched.
    */
-  readonly searchMembers: (text: string, limit: number) => Effect.Effect<ReadonlyArray<MemberMatch>>
+  readonly searchMembers: (
+    text: string,
+    limit: number,
+    emailsOf: "all" | UserId,
+  ) => Effect.Effect<ReadonlyArray<MemberMatch>>
   /** Newest first. */
   readonly listInvites: () => Effect.Effect<ReadonlyArray<InviteRecord>>
   readonly findInviteByTokenHash: (tokenHash: string) => Effect.Effect<InviteRecord | undefined>

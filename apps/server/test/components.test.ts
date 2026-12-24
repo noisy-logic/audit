@@ -29,6 +29,7 @@ let origin: string
 let api: ReturnType<typeof client>
 let owner: Person
 let member: Person
+let admin: Person
 let ownerCookie: string
 let adminCookie: string
 let memberCookie: string
@@ -56,7 +57,7 @@ beforeAll(async () => {
   )
   owner = await setupWorkspace(db)
   member = await addPerson(db, owner, "Mia", "member")
-  const admin = await addPerson(db, owner, "Ada", "admin")
+  admin = await addPerson(db, owner, "Ada", "admin")
   ownerCookie = await signIn(origin, owner.email)
   adminCookie = await signIn(origin, admin.email)
   memberCookie = await signIn(origin, member.email)
@@ -498,7 +499,7 @@ describe("the host API", () => {
     const gone = await addPerson(db, owner, "Miles Gone", "member")
     await runAs(db, owner.actor)(identity.deactivateMember.execute(gone.userId))
     const search = async (viewer: string, q: string, limit = 10) =>
-      json<ReadonlyArray<{ id: string; name: string }> | { error: string }>(
+      json<ReadonlyArray<{ id: string; name: string; email: string | null }> | { error: string }>(
         await api.get(
           `/api/components/probe/users-search?${new URLSearchParams({ viewer, q, limit: String(limit) })}`,
           memberCookie,
@@ -506,13 +507,37 @@ describe("the host API", () => {
       )
     const names = (result: Awaited<ReturnType<typeof search>>) =>
       Array.isArray(result) ? result.map((user) => user.name) : result
+    const emails = (result: Awaited<ReturnType<typeof search>>) =>
+      Array.isArray(result) ? result.map((user) => [user.name, user.email]) : result
     // By name, ignoring case; a deactivated member is left out.
     expect(names(await search(member.userId, "mi"))).toEqual(["Mia"])
-    // By email; a guest sees whom the app's directory shows a guest: every active member.
-    expect(names(await search(guest.userId, "OWNER@example"))).toEqual(["Owner"])
-    expect(names(await search(guest.userId, ""))).toEqual(["Ada", "Gus Guest", "Mia", "Owner"])
+    // Everyone active is listed to every viewer, guests included, as the app's directory does;
+    // emails only to admins and the owner, and each person's own.
+    expect(emails(await search(guest.userId, ""))).toEqual([
+      ["Ada", null],
+      ["Gus Guest", guest.email],
+      ["Mia", null],
+      ["Owner", null],
+    ])
+    expect(emails(await search(member.userId, ""))).toEqual([
+      ["Ada", null],
+      ["Gus Guest", null],
+      ["Mia", member.email],
+      ["Owner", null],
+    ])
+    expect(emails(await search(admin.userId, ""))).toEqual([
+      ["Ada", admin.email],
+      ["Gus Guest", guest.email],
+      ["Mia", member.email],
+      ["Owner", owner.email],
+    ])
+    // Emails match only where they are shown.
+    expect(names(await search(admin.userId, "OWNER@example"))).toEqual(["Owner"])
+    expect(names(await search(guest.userId, "owner@example"))).toEqual([])
+    expect(names(await search(member.userId, "owner@example"))).toEqual([])
+    expect(names(await search(member.userId, "@example"))).toEqual(["Mia"])
     // Those starting with the text come first; `limit` caps the list.
-    expect(names(await search(member.userId, "a", 2))).toEqual(["Ada", "Gus Guest"])
+    expect(names(await search(member.userId, "a", 2))).toEqual(["Ada", "Mia"])
     // LIKE wildcards are literal.
     expect(names(await search(member.userId, "%"))).toEqual([])
     // An unknown, malformed or deactivated viewer gets nobody.

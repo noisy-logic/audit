@@ -12,6 +12,8 @@ import {
   secretNameProblem,
   secretValueProblem,
   topicProblem,
+  emailVisible,
+  seesAllEmails,
   trailActionProblem,
   userSearchProblem,
 } from "@audit/domain/components/host-rules"
@@ -115,23 +117,35 @@ export const findMember = (userId: string) =>
     } satisfies ComponentMember
   })
 
+/** A member found by a search: `email` only where the viewer may see it. */
+export interface ComponentMemberMatch extends Omit<ComponentMember, "email"> {
+  readonly email: string | null
+}
+
 /**
  * Active members matching `query`, as the app's member directory shows them to `viewerId`: every
- * active member to any active member, guests included. An unknown or deactivated viewer gets none.
+ * active member to any active member, guests included, with emails (shown and matched) only where
+ * the viewer may see them. An unknown or deactivated viewer gets none.
  */
 export const searchMembers = (viewerId: string, query: string, limit: number) =>
   Effect.gen(function* () {
     yield* check(userSearchProblem(query, limit))
     if (!Schema.is(UserId)(viewerId)) return []
     const authz = yield* Authz
-    if ((yield* authz.workspaceRole(viewerId)) === null) return []
-    const rows = yield* (yield* IdentityReads).searchMembers(query.trim(), limit)
+    const role = yield* authz.workspaceRole(viewerId)
+    if (role === null) return []
+    const viewer = { id: viewerId, role }
+    const rows = yield* (yield* IdentityReads).searchMembers(
+      query.trim(),
+      limit,
+      seesAllEmails(role) ? "all" : viewerId,
+    )
     if (rows.length === 0) return []
     const fallback = yield* workspaceLocale
-    return rows.map((row): ComponentMember => ({
+    return rows.map((row): ComponentMemberMatch => ({
       id: row.userId,
       name: row.displayName,
-      email: row.email,
+      email: emailVisible(viewer, row.userId) ? row.email : null,
       role: row.role,
       locale: Schema.is(Locale)(row.locale) ? row.locale : fallback,
     }))

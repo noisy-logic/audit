@@ -3,6 +3,7 @@
  * hosts: each `…Problem` returns why the host would refuse a value, or `null` when it accepts it.
  */
 export {
+  emailVisible,
   jobNameProblem,
   MAX_NOTIFICATION_BODY,
   MAX_NOTIFICATION_TITLE,
@@ -15,6 +16,7 @@ export {
   realtimeDataProblem,
   secretNameProblem,
   secretValueProblem,
+  seesAllEmails,
   topicProblem,
   trailActionProblem,
   userMatches,
