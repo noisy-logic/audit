@@ -265,6 +265,8 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
         ) : (
           <Composer
             key={rootId}
+            // Opening a thread is for replying: typing goes straight into it.
+            focusOnMount
             channelId={channelId}
             draftKey={`thread:${rootId}`}
             docParentId={channel?.projectId ?? null}

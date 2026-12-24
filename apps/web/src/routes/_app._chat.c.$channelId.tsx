@@ -10,13 +10,15 @@ import { useWideScreen } from "../components/chat/use-wide-screen.ts"
 
 const SIDE_LAYOUT_KEY = "audit.chatSidePanel"
 /** Frames to wait for a side panel's content (a thread still loading) before giving up. */
-const FOCUS_FRAMES = 60
+const FOCUS_FRAMES = 120
 
 /**
  * Moves focus into a side panel that just opened: a thread's reply composer, else the panel's
  * heading (made focusable for it). Tries each frame while the content loads.
  */
 const focusInto = (panel: HTMLElement | null, frame = 0) => {
+  // A thread's composer focuses itself as it mounts; nothing to do once focus is inside.
+  if (panel !== null && panel.contains(document.activeElement)) return
   const target =
     panel?.querySelector<HTMLElement>("[contenteditable='true']") ??
     panel?.querySelector<HTMLElement>("h1, h2, h3")
@@ -92,8 +94,14 @@ function ChannelRoute() {
   }, [sideKey])
   const closeOnEscape = (event: KeyboardEvent<HTMLDivElement>) => {
     // Popups inside the panel render elsewhere in the page; their Escape is theirs.
-    if (event.key !== "Escape" || event.defaultPrevented) return
-    if (!(event.target instanceof Node) || sideRef.current?.contains(event.target) !== true) return
+    if (event.key !== "Escape") return
+    const panelEl = sideRef.current
+    if (!(event.target instanceof Element) || panelEl?.contains(event.target) !== true) return
+    // The editor marks every key it sees as handled; an open suggestion list is what Escape
+    // closes there, and that list sits inside the panel.
+    const inEditor = event.target.closest("[contenteditable='true']") !== null
+    const listOpen = panelEl.querySelector("[role='listbox']:not([hidden])") !== null
+    if (event.defaultPrevented && !(inEditor && !listOpen)) return
     event.preventDefault()
     void navigate({ to: "/c/$channelId", params: { channelId } })
   }
