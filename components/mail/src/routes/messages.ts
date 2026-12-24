@@ -316,7 +316,8 @@ export const messageRoutes = (ctx: MailContext): void => {
     return new Response(document, {
       headers: {
         "content-type": "text/html; charset=utf-8",
-        "content-security-policy": `${documentPolicy(ctx.imageOrigin)}; sandbox`,
+        // Only the app itself may frame the message; this policy replaces the app's own.
+        "content-security-policy": `${documentPolicy(ctx.imageOrigin)}; frame-ancestors 'self'; sandbox`,
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",
         "cache-control": "private, no-store",
@@ -351,7 +352,7 @@ export const messageRoutes = (ctx: MailContext): void => {
 
   route("POST", "/messages/actions", async ({ request, user }) => {
     const body = await readJson(request, actionBody)
-    if (body.messageIds.length === 0) return json({ applied: 0 })
+    if (body.messageIds.length === 0) return json({ applied: 0, markedOnly: 0 })
     const result = await applyLocally(host.db, user.id, body.messageIds, body.action, body.folderId)
     for (const accountId of result.accountIds) {
       const account = await accountById(host.db, accountId)
@@ -364,7 +365,7 @@ export const messageRoutes = (ctx: MailContext): void => {
           host.log.warn("Mail actions wait for the server", { accountId, error: String(error) }),
         )
     }
-    return json({ applied: body.messageIds.length })
+    return json({ applied: body.messageIds.length, markedOnly: result.markedOnly })
   })
 
   route("GET", "/search", async ({ user, query }) => {
