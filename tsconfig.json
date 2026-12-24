@@ -12,5 +12,12 @@
     "packages/*/*.ts",
     "apps/server/*.ts"
   ],
-  "exclude": ["**/node_modules", "**/dist", "packages/ui", "apps/server/src/notify-messages.ts"]
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "packages/ui",
+    // Browser code: checked with apps/web, because React's types redefine DOM globals here.
+    "packages/component-sdk/src/web.ts",
+    "apps/server/src/notify-messages.ts"
+  ]
 }

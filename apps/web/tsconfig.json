@@ -13,6 +13,7 @@
     "test",
     "../../packages/ui/src",
     "../../packages/i18n/src",
+    "../../packages/component-sdk/src/web.ts",
     "vite.config.ts",
     "playwright.config.ts",
     "e2e"
