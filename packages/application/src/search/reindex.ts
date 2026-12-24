@@ -11,7 +11,13 @@ import { syncContentReferences } from "../references.ts"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Transactions } from "../shared/transactions.ts"
 import { CommandScope, record } from "../trail.ts"
-import { INDEX_SOURCE_KINDS, type IndexSource, SearchReads, SearchStore } from "./ports.ts"
+import {
+  DERIVED_UPGRADE,
+  INDEX_SOURCE_KINDS,
+  type IndexSource,
+  SearchReads,
+  SearchStore,
+} from "./ports.ts"
 import { channelSearchText, eventSearchText, projectSearchText, taskSearchText } from "./text.ts"
 
 const Reindexed = Schema.Struct({ updated: Schema.Number })
@@ -70,13 +76,6 @@ const rederive = (source: IndexSource, text: string) =>
         return
     }
   })
-
-/**
- * The rebuild the current version needs once: shared search text and snippets (no titles a reader
- * may not see) and the references of chat, comment and event rich text. A finished reindex records
- * it; the server queues a reindex at start while it is missing (`queueDerivedUpgrade`).
- */
-export const DERIVED_UPGRADE = "references-shared-text-1"
 
 /** Records a finished reindex; its own short transaction, after every batch committed. */
 const recordReindex = Command.make("search.reindex", {

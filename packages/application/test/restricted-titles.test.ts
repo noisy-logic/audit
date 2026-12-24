@@ -248,6 +248,10 @@ describe("titles of targets a reader may not see", () => {
     await database.superuser`update "references" set snippet = ${`quartz ${SECRET} Roadmap`}
       where source_id = ${notes} and target_id = ${roadmap}`
     await database.superuser`delete from derived_upgrades`
+    // Until the rebuild has run, old rows may quote hidden titles: search shows no snippets.
+    const before = (await runAs(database, ana.actor)(search({ q: "quartz" }))).hits
+    expect(before.length).toBeGreaterThan(0)
+    expect(before.every((hit) => hit.snippet === "")).toBe(true)
 
     await runAs(database, system)(reindexSearch)
 

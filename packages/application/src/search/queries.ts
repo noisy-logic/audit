@@ -17,7 +17,9 @@ import {
   type SearchHitRow,
   type SearchKeyset,
   type SearchMatch,
+  DERIVED_UPGRADE,
   SearchReads,
+  SearchStore,
   type SearchWindowRow,
   SNIPPET_MARK_END,
   SNIPPET_MARK_START,
@@ -154,14 +156,20 @@ export const search = (query: SearchQuery) =>
 
     const need = limit + 1
 
-    /** Hits for `ids`, in the order given; ids that no longer resolve are dropped. */
+    /**
+     * Hits for `ids`, in the order given; ids that no longer resolve are dropped. Until the
+     * upgrade rebuild has run (`DERIVED_UPGRADE`), old rows may quote hidden titles: no snippets.
+     */
     const hydrate = (ids: ReadonlyArray<string>) =>
       Effect.gen(function* () {
+        if (ids.length === 0) return []
         const rows = yield* reads.listHits(ids, q)
+        const rebuilt = yield* (yield* SearchStore).hasDerivedUpgrade(DERIVED_UPGRADE)
         const byId = new Map(rows.map((row) => [row.id, row]))
         return ids.flatMap((id) => {
           const hit = byId.get(id)
-          return hit === undefined ? [] : [toHit(hit)]
+          if (hit === undefined) return []
+          return [toHit(rebuilt ? hit : { ...hit, snippet: null })]
         })
       })
 
