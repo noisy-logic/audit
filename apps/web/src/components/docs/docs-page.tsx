@@ -91,6 +91,8 @@ interface DocsWorkspaceProps {
   readonly onSplitChange: (split: DocId | undefined) => void
   /** Template chosen when the doc was created; applied by the editor on first open. */
   readonly template?: string | undefined
+  /** The template was applied, or the doc turned out not to need it: the route drops `template`. */
+  readonly onTemplateDone?: (() => void) | undefined
   /** Heading to scroll the main doc to once it loads (route search `heading`). */
   readonly heading?: string | undefined
   readonly onHeadingDone?: (() => void) | undefined
@@ -155,6 +157,7 @@ export const DocsWorkspace = ({
   split,
   onSplitChange,
   template,
+  onTemplateDone,
   heading,
   onHeadingDone,
   anchor,
@@ -831,6 +834,7 @@ export const DocsWorkspace = ({
         key={id}
         {...common}
         template={template}
+        onTemplateDone={onTemplateDone}
         primary
         onEditor={setMainEditor}
         onSelectionComment={(selection, quote) => {

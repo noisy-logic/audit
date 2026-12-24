@@ -28,6 +28,7 @@ import { errorKind } from "../../lib/errors.ts"
 import { uploadVault } from "../../lib/upload.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { ImportIssueList } from "./import-issues.tsx"
+import { docQuery } from "./queries.ts"
 
 interface VaultImportDialogProps {
   /** The folder (a project, the space or a doc) to import under; `null` keeps the dialog closed. */
@@ -234,7 +235,7 @@ const VaultImportStatus = ({ job }: { readonly job: VaultImport }) => {
   }
 
   if (job.status === "done" && job.report !== null) {
-    return <VaultImportReportView name={name} report={job.report} />
+    return <VaultImportReportView name={name} rootDocId={job.rootDocId} report={job.report} />
   }
 
   const { done, total } = job
@@ -253,12 +254,17 @@ const VaultImportStatus = ({ job }: { readonly job: VaultImport }) => {
 
 const VaultImportReportView = ({
   name,
+  rootDocId,
   report,
 }: {
   readonly name: string
+  /** The doc the vault became; named after the folder inside the zip, not the zip. */
+  readonly rootDocId: DocId | null
   readonly report: VaultImportReport
 }) => {
   const { t } = useLingui()
+  const root = useQuery({ ...docQuery(rootDocId ?? ("" as DocId)), enabled: rootDocId !== null })
+  const title = root.data?.title ?? name
   const counts: ReadonlyArray<readonly [string, number]> = [
     [t`Notes`, report.notes],
     [t`Folders`, report.folders],
@@ -268,7 +274,10 @@ const VaultImportReportView = ({
   ]
   return (
     <div className="space-y-3">
-      <output className="block text-sm font-medium">{t`Imported “${name}”.`}</output>
+      {/* Announced once, with the created doc's name rather than the zip's. */}
+      {rootDocId !== null && root.isPending ? null : (
+        <output className="block text-sm font-medium">{t`Imported “${title}”.`}</output>
+      )}
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
         {counts.map(([label, value]) => (
           <div key={label} className="contents">

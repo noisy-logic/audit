@@ -403,3 +403,17 @@ test("a new note's title, Enter and typing straight away save both, with no conf
     page.getByText("That conflicts with the current data", { exact: false }),
   ).toHaveCount(0)
 })
+
+test("a project doc opened at /docs/<id> moves to its project address; ?template= leaves after use", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Canonical doc"))
+  await page.goto(`/docs/${doc.id}`)
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${doc.id}$`))
+
+  const fresh = await createDoc(page, project.id, unique("Meeting from template"))
+  await page.goto(`/p/${project.key}/docs/${fresh.id}?template=meeting-notes`)
+  await expect(page.locator(".ProseMirror").first().locator("h2").first()).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${fresh.id}$`))
+})

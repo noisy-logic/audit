@@ -22,6 +22,13 @@ function ProjectDocPage() {
           projectKey={key}
           docId={docId as DocId}
           template={template}
+          onTemplateDone={() =>
+            void navigate({
+              search: (prev) => ({ ...prev, template: undefined }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
           heading={heading}
           // Clearing the jump target must keep the scroll the jump just made.
           onHeadingDone={() =>

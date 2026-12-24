@@ -35,6 +35,29 @@ const serveImport = (polls: ReadonlyArray<Record<string, unknown>>) => {
   serveApi(({ method, url }) => {
     if (method === "POST" && url.pathname === "/api/vault/import")
       return Response.json(job({}), { status: 202 })
+    // The root doc is named after the folder inside the zip, not the zip.
+    if (method === "GET" && url.pathname === `/api/docs/${ROOT}`)
+      return Response.json({
+        id: ROOT,
+        parentId: PARENT,
+        projectId: null,
+        title: "Garden notes",
+        icon: null,
+        position: "a",
+        restricted: false,
+        reviewEveryDays: null,
+        ownerUserId: null,
+        verifiedAt: null,
+        lastEditedAt: null,
+        updatedAt: new Date(0).toISOString(),
+        createdBy: null,
+        version: 1,
+        dailyDate: null,
+        personal: false,
+        properties: {},
+        aliases: [],
+        myRole: "editor",
+      })
     if (method === "GET" && url.pathname === `/api/vault/imports/${IMPORT_ID}`) {
       const next = polls[Math.min(poll, polls.length - 1)]
       poll += 1
@@ -104,7 +127,7 @@ describe("VaultImportDialog", () => {
     expect(upload.url.searchParams.get("parentId")).toBe(PARENT)
     expect((upload.body as FormData).get("file")).toBeInstanceOf(File)
 
-    await waitFor(() => expect(within(dialog).getByText("Imported “Garden”.")).toBeTruthy())
+    await waitFor(() => expect(within(dialog).getByText("Imported “Garden notes”.")).toBeTruthy())
     expect(within(dialog).getByLabelText("Notes: 3")).toBeTruthy()
     expect(within(dialog).getByLabelText("Unresolved links: 2")).toBeTruthy()
     const issues = within(dialog).getByRole("list", { name: "Import issues" })

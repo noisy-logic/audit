@@ -92,6 +92,7 @@ export interface DocEditorPaneProps {
   readonly projectId: ProjectId | null
   readonly projectKey: string | null
   readonly template?: string | undefined
+  readonly onTemplateDone?: (() => void) | undefined
   /** The main pane reports its comment selections to the workspace and offers focus mode. */
   readonly primary: boolean
   readonly onEditor?: ((editor: Editor | null) => void) | undefined
@@ -195,6 +196,7 @@ const DocPaneBody = ({
   projectId,
   projectKey,
   template,
+  onTemplateDone,
   primary,
   onEditor,
   onSelectionComment,
@@ -693,6 +695,7 @@ const DocPaneBody = ({
               foldKey={`audit.folds.${me.id}.${docId}`}
               comments={anchors}
               template={template}
+              onTemplateDone={onTemplateDone}
               templateVars={() => ({
                 ...clockVars(new Date(), me.timezone),
                 title: doc.title,

@@ -123,6 +123,8 @@ interface DocEditorProps {
     quote: string,
   ) => void
   readonly template?: string | undefined
+  /** Called once the template was applied or found not to apply (the doc has content). */
+  readonly onTemplateDone?: (() => void) | undefined
   /** Values for the template's variables (`{{date}}`, `{{title}}`…), read when it is applied. */
   readonly templateVars?: (() => TemplateVars) | undefined
   /** Lets the surrounding page act on the live editor (AI insert, selection reads). */
@@ -453,16 +455,20 @@ const LiveEditor = (
   const appliedTemplate = useRef(false)
   // Read when the template is applied, so the variables carry the values of that moment.
   const readTemplateVars = useEffectEvent(() => props.templateVars?.() ?? {})
+  const templateDone = useEffectEvent(() => props.onTemplateDone?.())
   useEffect(() => {
     if (editor === null || props.template === undefined || !writable) return
     const seed = () => {
-      if (appliedTemplate.current || !editor.isEmpty) return
-      const found = findTemplate(props.template ?? "")
-      if (found === undefined) return
+      if (appliedTemplate.current) return
       appliedTemplate.current = true
-      editor.commands.setContent(
-        applyTemplateVars(found.content, readTemplateVars()) as JSONContent,
-      )
+      const found = editor.isEmpty ? findTemplate(props.template ?? "") : undefined
+      if (found !== undefined)
+        editor.commands.setContent(
+          applyTemplateVars(found.content, readTemplateVars()) as JSONContent,
+        )
+      // Once applied (or not needed) the hint leaves the address, so a reload or a shared link
+      // never offers it again.
+      templateDone()
     }
     if (provider.isSynced) seed()
     provider.on("synced", seed)
