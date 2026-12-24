@@ -1,6 +1,6 @@
 /**
  * The connection to the shared document: loading, sending edits, everything saved, offline (edits
- * stay on this device), or refusing this person's edits.
+ * stay in this tab), or refusing this person's edits.
  */
 export type SyncState = "connecting" | "saving" | "synced" | "offline" | "unsaved"
 

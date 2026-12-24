@@ -55,6 +55,7 @@ import { selectionDoc } from "../editor/markdown-clipboard.ts"
 import { useCopyMarkdown, useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { Folding } from "../blocks/folding.ts"
 import { syncState, type SyncState } from "./sync-state.ts"
+import { setUnsynced } from "./unsynced-docs.ts"
 import { useOnline } from "../../lib/connection.ts"
 import { ObsidianKeys } from "../editor/obsidian-keys.ts"
 import { FindReplace } from "../editor/find-replace.ts"
@@ -169,15 +170,19 @@ export const DocEditor = (props: DocEditorProps) => {
     if (live === null) return
     const { provider } = live
     let disconnected = false
-    const update = () =>
-      report(
-        syncState({
-          unsaved,
-          online: online && !disconnected,
-          synced: provider.isSynced,
-          pending: provider.hasUnsyncedChanges,
-        }),
+    const update = () => {
+      const state = syncState({
+        unsaved,
+        online: online && !disconnected,
+        synced: provider.isSynced,
+        pending: provider.hasUnsyncedChanges,
+      })
+      setUnsynced(
+        props.docId,
+        provider.hasUnsyncedChanges && (state === "offline" || state === "connecting"),
       )
+      report(state)
+    }
     const onStatus = ({ status }: { status: string }) => {
       disconnected = status === "disconnected"
       update()
@@ -190,8 +195,10 @@ export const DocEditor = (props: DocEditorProps) => {
       provider.off("status", onStatus)
       provider.off("synced", update)
       provider.off("unsyncedChanges", update)
+      // The provider goes with the editor, and the edits it held with it.
+      setUnsynced(props.docId, false)
     }
-  }, [live, unsaved, online])
+  }, [live, unsaved, online, props.docId])
   if (failed)
     return (
       <p role="alert" className="text-danger text-sm">

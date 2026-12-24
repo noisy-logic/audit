@@ -112,7 +112,7 @@ export const StatusBar = ({
     connecting: t`Connecting…`,
     saving: t`Saving…`,
     synced: t`All changes saved`,
-    offline: t`Offline: your edits are kept on this device and sync when you reconnect`,
+    offline: t`Offline: your edits are kept in this tab and sync when you reconnect`,
     unsaved: t`Your latest changes were not saved`,
   }
   const SyncIcon =

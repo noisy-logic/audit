@@ -3,6 +3,10 @@
 Docs are collaborative documents. Several people can edit at once; changes sync live over the
 collaboration connection at `/collab`.
 
+Without a connection you can keep editing an open document. The edits are kept in the browser tab
+only, never written to the device, and sync when the connection is back. Until then the browser asks
+before the tab closes or reloads, and signing out asks before discarding them.
+
 ## Roles
 
 | Role      | Can                                    |

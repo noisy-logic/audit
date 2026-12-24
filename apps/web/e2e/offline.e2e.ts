@@ -47,10 +47,10 @@ test("a doc offline says its edits stay on this device, and saved again once bac
   await context.setOffline(true)
   const typed = unique("written offline")
   try {
-    await expect(status).toHaveAccessibleName(/kept on this device/)
+    await expect(status).toHaveAccessibleName(/kept in this tab/)
     await editor.click()
     await page.keyboard.type(typed)
-    await expect(status).toHaveAccessibleName(/kept on this device/)
+    await expect(status).toHaveAccessibleName(/kept in this tab/)
     await expect(status).not.toHaveAccessibleName(/All changes saved/)
   } finally {
     await context.setOffline(false)
@@ -80,4 +80,46 @@ test("a heavy page never opened says it is not available offline instead of brea
   } finally {
     await context.setOffline(false)
   }
+})
+
+test("leaving a doc with edits made offline asks first; a quick reload online does not", async ({
+  page,
+  context,
+}) => {
+  const key = randomProjectKey()
+  const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Offline leave"),
+  })
+  const doc = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
+    parentId: project.id,
+    title: unique("Offline leave doc"),
+  })
+  const dialogs: string[] = []
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.type())
+    void dialog.accept()
+  })
+  await page.goto(`/p/${key}/docs/${doc.id}`)
+  const status = page.getByRole("region", { name: "Status bar" }).getByRole("status")
+  const editor = page.locator(".ProseMirror").first()
+  await expect(status).toHaveAccessibleName(/All changes saved/)
+
+  // Online, an edit on its way to the server does not hold the reload back.
+  await editor.click()
+  await page.keyboard.type(unique("typed online"))
+  await page.reload()
+  await expect(status).toHaveAccessibleName(/All changes saved/)
+  expect(dialogs).toEqual([])
+
+  await context.setOffline(true)
+  await expect(status).toHaveAccessibleName(/kept in this tab/)
+  await editor.click()
+  await page.keyboard.type(unique("typed offline"))
+  // Nothing of the doc is written to the device.
+  expect(
+    await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name)),
+  ).not.toContainEqual(expect.stringMatching(/doc/i))
+  await page.close({ runBeforeUnload: true })
+  await expect.poll(() => dialogs).toEqual(["beforeunload"])
 })

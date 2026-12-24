@@ -56,6 +56,7 @@ import {
 } from "./navigation.tsx"
 import { initials } from "./path.ts"
 import { signOut } from "./shell-hooks.ts"
+import { unsyncedDocCount } from "../docs/unsynced-docs.ts"
 import { SidebarViews } from "./sidebar-views.tsx"
 
 /** Workspace name; its menu holds invites, the admin console, workspace settings and shortcuts. */
@@ -143,7 +144,8 @@ function AccountMenu({ me }: { readonly me: Me }) {
     signOut(me.userId).catch(() => setLeaving(false))
   }
   const requestSignOut = () => {
-    const work = unsentWorkOf(me.userId)
+    const stored = unsentWorkOf(me.userId)
+    const work = { ...stored, docs: stored.docs + unsyncedDocCount() }
     if (work.drafts + work.docs > 0) setUnsent(work)
     else leave()
   }
