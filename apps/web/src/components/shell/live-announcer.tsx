@@ -10,9 +10,9 @@ import { useCrumbs } from "./breadcrumbs.tsx"
 export function LiveAnnouncer() {
   const { text, id } = useAnnouncement()
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+    <output aria-live="polite" aria-atomic="true" className="sr-only">
       <span key={id}>{text}</span>
-    </div>
+    </output>
   )
 }
 
