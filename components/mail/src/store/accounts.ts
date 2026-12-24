@@ -24,6 +24,7 @@ export interface Account {
   readonly state: AccountState
   readonly lastError: string | null
   readonly lastSyncAt: Date | null
+  readonly stateChangedAt: Date
   readonly createdAt: Date
 }
 
@@ -42,6 +43,7 @@ interface AccountRow {
   state: AccountState
   last_error: string | null
   last_sync_at: Date | string | null
+  state_changed_at: Date | string
   created_at: Date | string
 }
 
@@ -58,6 +60,7 @@ const toAccount = (row: AccountRow): Account => ({
   state: row.state,
   lastError: row.last_error,
   lastSyncAt: row.last_sync_at === null ? null : new Date(row.last_sync_at),
+  stateChangedAt: new Date(row.state_changed_at),
   createdAt: new Date(row.created_at),
 })
 
@@ -123,7 +126,7 @@ export const allAccounts = async (db: ComponentQueries): Promise<Array<Account>>
 
 export const insertAccount = async (
   db: ComponentQueries,
-  account: Omit<Account, "state" | "lastError" | "lastSyncAt" | "createdAt">,
+  account: Omit<Account, "state" | "lastError" | "lastSyncAt" | "stateChangedAt" | "createdAt">,
 ): Promise<Account> => {
   const [row] = await db.query<AccountRow>(
     `insert into accounts (id, user_id, email, display_name, username, auth_kind, imap_host, imap_port,
@@ -153,9 +156,11 @@ export const setAccountState = async (
   state: AccountState,
   lastError: string | null,
 ): Promise<void> => {
-  await db.query(`update accounts set state = $2, last_error = $3 where id = $1`, [
-    id,
-    state,
-    lastError,
-  ])
+  await db.query(
+    `update accounts
+        set state_changed_at = case when state is distinct from $2 then now() else state_changed_at end,
+            state = $2, last_error = $3
+      where id = $1`,
+    [id, state, lastError],
+  )
 }
