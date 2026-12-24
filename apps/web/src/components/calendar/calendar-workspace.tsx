@@ -40,6 +40,7 @@ import {
   keys,
   projectsQuery,
 } from "../../lib/queries.ts"
+import { taskNumber } from "../board/board-model.ts"
 import { taskHref } from "../../lib/entity-links.ts"
 import { useOpenDailyNote } from "../docs/daily-note.tsx"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"

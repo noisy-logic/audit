@@ -90,15 +90,38 @@ msgstr "{0, plural, one {# tarea abierta} other {# tareas abiertas}}"
 msgid "{0, plural, one {# open} other {# open}}"
 msgstr "{0, plural, one {# abierta} other {# abiertas}}"
 
+#. placeholder {0}: data.storage.orphanedFiles
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
+msgstr "{0, plural, one {Se puede eliminar # archivo huérfano} other {Se pueden eliminar # archivos huérfanos}}"
+
+#. placeholder {0}: all.length
 #. placeholder {0}: visible.length
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "{0, plural, one {# project} other {# projects}}"
 msgstr "{0, plural, one {# proyecto} other {# proyectos}}"
 
+#. placeholder {0}: message.replyCount
+#. placeholder {0}: replies.length
+#. placeholder {0}: thread.root.replyCount
+#: ../../apps/web/src/components/chat/message-item.tsx
+#: ../../apps/web/src/components/chat/saved-threads.tsx
+#: ../../apps/web/src/components/chat/thread-panel.tsx
+msgid "{0, plural, one {# reply} other {# replies}}"
+msgstr "{0, plural, one {# respuesta} other {# respuestas}}"
+
+#. placeholder {0}: chosen.length
 #. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
+#: ../../apps/web/src/components/inbox/inbox-list.tsx
 msgid "{0, plural, one {# selected} other {# selected}}"
 msgstr "{0, plural, one {# seleccionada} other {# seleccionadas}}"
+
+#. placeholder {0}: signups.data?.length ?? 0
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{0, plural, one {# sign-up request is waiting} other {# sign-up requests are waiting}}"
+msgstr "{0, plural, one {# solicitud de registro en espera} other {# solicitudes de registro en espera}}"
 
 #. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
@@ -109,6 +132,21 @@ msgstr "{0, plural, one {# seleccionada} other {# seleccionadas}}"
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 msgid "{0, plural, one {# task shown} other {# tasks shown}}"
 msgstr "{0, plural, one {# tarea mostrada} other {# tareas mostradas}}"
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "{0, plural, one {# team} other {# teams}}"
+msgstr "{0, plural, one {# equipo} other {# equipos}}"
+
+#. placeholder {0}: thread.unreadReplies
+#: ../../apps/web/src/components/chat/saved-threads.tsx
+msgid "{0, plural, one {# unread reply} other {# unread replies}}"
+msgstr "{0, plural, one {# respuesta sin leer} other {# respuestas sin leer}}"
+
+#. placeholder {0}: cleanup.data?.purged ?? 0
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "{0, plural, one {Removed # file.} other {Removed # files.}}"
+msgstr "{0, plural, one {Se eliminó # archivo.} other {Se eliminaron # archivos.}}"
 
 #. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
@@ -483,6 +521,10 @@ msgstr "{more, plural, one {Y # problema más.} other {Y # problemas más.}}"
 msgid "{phase}: {done} of {total}"
 msgstr "{phase}: {done} de {total}"
 
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "{sessionDays} days"
+msgstr "{sessionDays} días"
+
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "{shown, plural, one {# task shown} other {# tasks shown}}"
 msgstr "{shown, plural, one {# tarea mostrada} other {# tareas mostradas}}"
@@ -695,6 +737,10 @@ msgstr "Cuenta"
 msgid "Action"
 msgstr "Acción"
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Action starts with"
+msgstr "La acción empieza por"
+
 #: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/access-section.tsx
@@ -704,6 +750,7 @@ msgstr "Acción"
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Actions"
 msgstr "Acciones"
@@ -718,6 +765,7 @@ msgstr "Acciones"
 #: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
@@ -1007,12 +1055,10 @@ msgstr "Todas mis tareas"
 msgid "All occurrences"
 msgstr "Todas las ocurrencias"
 
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 #: ../../apps/web/src/routes/_app.p.$key.tsx
-#: ../../apps/web/src/routes/_app.search.tsx
-#~ msgid "All projects"
-#~ msgstr "Todos los proyectos"
+msgid "All projects"
+msgstr "Todos los proyectos"
 
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "All types"
@@ -1049,6 +1095,10 @@ msgstr "También viendo"
 msgid "An administrator reviews new requests. Once approved, you receive an invite link to choose your password."
 msgstr "Un administrador revisa las nuevas solicitudes. Al aprobarla, recibirás un enlace de invitación para elegir tu contraseña."
 
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "An AI proposal is waiting for your review"
+msgstr "Una propuesta de IA espera tu revisión"
+
 #: ../../apps/web/src/components/board/task-card.tsx
 msgid "and {hidden} more"
 msgstr "y {hidden} más"
@@ -1073,9 +1123,9 @@ msgstr "y {hidden} más"
 #~ msgid "Any status"
 #~ msgstr "Cualquier estado"
 
-#: ../../apps/web/src/routes/_app.search.tsx
-msgid "Anyone"
-msgstr "Cualquiera"
+#: ../../apps/web/src/components/list/task-filter-bar.tsx
+#~ msgid "Anyone"
+#~ msgstr "Cualquiera"
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Anyone with the link"
@@ -1109,12 +1159,9 @@ msgstr "Se aplica a la app para todos. Cada persona puede elegir su propio tema 
 #~ msgid "Applies to the sign-in page and the app shell."
 #~ msgstr "Se aplica a la página de inicio de sesión y a la estructura de la aplicación."
 
+#: ../../apps/web/src/components/list/task-filter-bar.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
-msgid "Apply"
-msgstr "Aplicar"
-
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Apply"
 msgstr "Aplicar"
 
@@ -1252,6 +1299,10 @@ msgstr "Asignar, etiquetar o mover la tarjeta enfocada"
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Assigned labels"
 msgstr "Etiquetas asignadas"
+
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "assigned you"
+msgstr "te asignó"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Assignee"
@@ -1664,6 +1715,7 @@ msgstr "Cambiar responsables"
 msgid "Change or clear the filters to see more tasks."
 msgstr "Cambia o borra los filtros para ver más tareas."
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Change password"
 msgstr "Cambiar contraseña"
@@ -1893,11 +1945,21 @@ msgstr "Limpiar"
 msgid "Clear"
 msgstr "Borrar"
 
+#: ../../apps/web/src/components/chat/chat-nav.tsx
+msgid "Clear filter"
+msgstr "Borrar filtro"
+
 #: ../../apps/web/src/components/filter-bar.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
+#: ../../apps/web/src/routes/_app.search.tsx
 msgid "Clear filters"
 msgstr "Borrar filtros"
 
@@ -2863,6 +2925,10 @@ msgstr "Redactar una respuesta"
 msgid "Draft message"
 msgstr "Mensaje borrador"
 
+#: ../../apps/web/src/components/chat/channel-ai-menu.tsx
+msgid "Drafted reply"
+msgstr "Respuesta redactada"
+
 #. placeholder {0}: card.key
 #: ../../apps/web/src/components/board/task-card.tsx
 msgid "Drag {0}"
@@ -2892,6 +2958,7 @@ msgstr "Suelta para abrir al lado"
 msgid "Dropped."
 msgstr "Soltado."
 
+#: ../../apps/web/src/components/calendar/agenda-list.tsx
 #: ../../apps/web/src/components/list/task-table.tsx
 msgid "Due"
 msgstr "Vence"
@@ -3603,6 +3670,7 @@ msgid "Grant to"
 msgstr "Conceder a"
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
+#: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Grants"
 msgstr "Permisos"
 
@@ -3829,6 +3897,12 @@ msgstr "Importa una bóveda de Obsidian exportada como .zip: sus notas se convie
 msgid "In app"
 msgstr "En la app"
 
+#: ../../apps/web/src/components/chat/channel-details.tsx
+#: ../../apps/web/src/components/chat/chat-nav.tsx
+#: ../../apps/web/src/components/chat/dialogs.tsx
+msgid "In chat now"
+msgstr "En el chat ahora"
+
 #: ../../apps/web/src/components/list/task-labels.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 msgid "In progress"
@@ -3923,10 +3997,35 @@ msgstr "te invitó a"
 msgid "Invites"
 msgstr "Invitaciones"
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Invites and password resets must be copied and sent by hand."
+msgstr "Las invitaciones y los restablecimientos de contraseña se deben copiar y enviar a mano."
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Invites you create above are listed here with their status, so you can revoke one that is no longer needed."
+msgstr "Las invitaciones que crees arriba aparecen aquí con su estado, para que puedas revocar las que ya no hagan falta."
+
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Invites, password resets and notifications are sent by email."
+msgstr "Las invitaciones, los restablecimientos de contraseña y las notificaciones se envían por correo."
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "IP address"
+msgstr "Dirección IP"
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
+msgstr "Contiene tu perfil, la configuración de notificaciones, las tareas, comentarios, mensajes y eventos que creaste o se te asignaron, y las entradas del registro de actividad sobre ti. El contenido se limita a lo que puedes ver actualmente."
+
+#: ../../apps/web/src/components/chat/channel-view.tsx
+msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
+msgstr "Puede ser privada o ya no existir. Puedes unirte a canales públicos desde Explorar canales."
+
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 msgid "It may have been deleted, or you may not have access to it."
 msgstr "Puede que se haya eliminado o que no tengas acceso."
 
+#: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Italic"
 msgstr "Cursiva"
@@ -4309,6 +4408,18 @@ msgstr "Cargando miembros"
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "Loading older messages…"
 msgstr "Cargando mensajes anteriores…"
+
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "Loading projects"
+msgstr "Cargando proyectos"
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Loading teams"
+msgstr "Cargando equipos"
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Loading the audit log"
+msgstr "Cargando el registro de auditoría"
 
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 msgid "Loading the board"
@@ -4974,6 +5085,7 @@ msgid "New tag"
 msgstr "Etiqueta nueva"
 
 #: ../../apps/web/src/components/board/new-task-dialog.tsx
+#: ../../apps/web/src/components/home/home-page.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "New task"
@@ -5117,13 +5229,13 @@ msgstr "Ningún archivo elegido"
 msgid "No files uploaded yet. Files attached to tasks, docs and messages count here."
 msgstr "Aún no se han subido archivos. Aquí cuentan los archivos adjuntos a tareas, documentos y mensajes."
 
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-msgid "No grants on this item or its containers."
-msgstr "No hay permisos en este elemento ni en sus contenedores."
-
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "No files yet. Attach them in the description or a comment."
 msgstr "Aún no hay archivos. Adjúntalos en la descripción o en un comentario."
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "No grants on this item or its containers."
+msgstr "No hay permisos en este elemento ni en sus contenedores."
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
@@ -5227,6 +5339,10 @@ msgstr "Aún no hay mensajes. Saluda abajo."
 msgid "No name given"
 msgstr "Sin nombre"
 
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
+msgid "No one"
+msgstr "Nadie"
+
 #: ../../apps/web/src/components/calendar/event-details.tsx
 msgid "No one is invited yet."
 msgstr "Aún no hay nadie invitado."
@@ -5234,10 +5350,6 @@ msgstr "Aún no hay nadie invitado."
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "No one matches that name."
 msgstr "Nadie coincide con ese nombre."
-
-#: ../../apps/web/src/components/task-panel/task-fields.tsx
-msgid "No one"
-msgstr "Nadie"
 
 #: ../../apps/web/src/routes/_app.index.tsx
 #~ msgid "No open tasks"
@@ -5299,11 +5411,11 @@ msgstr "No hay canales privados."
 msgid "No projects match these filters"
 msgstr "Ningún proyecto coincide con estos filtros"
 
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "No projects match."
 msgstr "Ningún proyecto coincide."
 
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "No projects yet"
 msgstr "Aún no hay proyectos"
@@ -5727,6 +5839,22 @@ msgstr "Abrir las acciones del elemento enfocado"
 msgid "Open as page"
 msgstr "Abrir como página"
 
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "Open branding"
+msgstr "Abrir marca"
+
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "Open calendar"
+msgstr "Abrir calendario"
+
+#: ../../apps/web/src/components/chat/saved-threads.tsx
+msgid "Open chat"
+msgstr "Abrir chat"
+
+#: ../../apps/web/src/components/chat/saved-threads.tsx
+msgid "Open conversation"
+msgstr "Abrir conversación"
+
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 msgid "Open doc"
 msgstr "Abrir documento"
@@ -5913,6 +6041,7 @@ msgid "Over WIP limit"
 msgstr "Por encima del límite de WIP"
 
 #: ../../apps/web/src/components/board/task-card.tsx
+#: ../../apps/web/src/components/inbox/kind.tsx
 #: ../../apps/web/src/components/list/task-table.tsx
 msgid "Overdue"
 msgstr "Vencida"
@@ -6224,6 +6353,9 @@ msgstr "Perfil"
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
@@ -6246,11 +6378,8 @@ msgstr "Resumen del proyecto"
 msgid "Project deleted"
 msgstr "Proyecto eliminado"
 
-#: ../../apps/web/src/routes/_app.projects.index.tsx
-msgid "Project filters"
-msgstr "Filtros de proyectos"
-
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Project filters"
 msgstr "Filtros de proyectos"
 
@@ -6798,11 +6927,8 @@ msgstr "Límite restringido"
 msgid "Restricted item"
 msgstr "Elemento restringido"
 
-#: ../../apps/web/src/routes/_app.projects.index.tsx
-msgid "Restricted project"
-msgstr "Proyecto restringido"
-
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Restricted project"
 msgstr "Proyecto restringido"
 
@@ -7175,6 +7301,10 @@ msgstr "Selecciona un documento para leerlo o editarlo."
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Select a team."
 #~ msgstr "Selecciona un equipo."
+
+#: ../../apps/web/src/components/inbox/inbox-list.tsx
+msgid "Select all"
+msgstr "Seleccionar todo"
 
 #: ../../apps/web/src/components/list/task-table.tsx
 msgid "Select all tasks"
@@ -7787,6 +7917,7 @@ msgstr "ID del objetivo"
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
+#: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/task-panel/task-sheet.tsx
 msgid "Task"
 msgstr "Tarea"
@@ -7858,6 +7989,11 @@ msgstr "Tareas en {0}"
 msgid "Tasks of this project are listed here, with their status, priority and due date."
 msgstr "Aquí se listan las tareas de este proyecto, con su estado, prioridad y fecha de vencimiento."
 
+#: ../../apps/web/src/routes/_app.inbox.tsx
+msgid "Tasks someone assigns to you, or takes off you, show up here."
+msgstr "Aquí aparecen las tareas que alguien te asigna o te quita."
+
+#: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
@@ -8523,6 +8659,10 @@ msgstr "Prueba un rango de fechas más amplio o quita un filtro."
 msgid "Try again"
 msgstr "Reintentar"
 
+#: ../../apps/web/src/routes/signup.tsx
+msgid "Try another email"
+msgstr "Probar con otro correo"
+
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Try another name or key."
 msgstr "Prueba con otro nombre o clave."
@@ -9181,6 +9321,10 @@ msgstr "Puedes leer este documento. Pide a un editor que lo cambie."
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
 msgid "You can still manage labels below."
 msgstr "Aun así puedes gestionar las etiquetas abajo."
+
+#: ../../apps/web/src/components/chat/channel-view.tsx
+msgid "You can’t open this conversation"
+msgstr "No puedes abrir esta conversación"
 
 #: ../../apps/web/src/components/board/board-mutations.ts
 msgid "You cannot move this task."
