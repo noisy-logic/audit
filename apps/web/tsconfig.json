@@ -17,6 +17,7 @@
     "../../components/mail/src/web.tsx",
     "../../components/mail/src/web",
     "../../components/mail/test/web",
+    "../../components/mail/test/support/hoodiecrow.d.ts",
     "vite.config.ts",
     "playwright.config.ts",
     "e2e"

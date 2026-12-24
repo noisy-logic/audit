@@ -7,7 +7,7 @@
  * source tree, so CI can run the suite against the image it is about to publish.
  */
 import { SQL } from "bun"
-import { mkdtemp } from "node:fs/promises"
+import { cp, mkdtemp, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildComponent } from "../packages/component-sdk/src/build.ts"
@@ -59,7 +59,59 @@ const buildComponents = async (): Promise<string> => {
     `export default { activate: async () => { throw new Error("broken on purpose") } }\n`,
   )
   await buildComponent({ dir: broken, outDir: out })
+  await buildMail(out)
   return out
+}
+
+/** Where the mail spec's IMAP and SMTP servers write their ports once they listen. */
+const mailPortsFile = join(await mkdtemp(join(tmpdir(), "audit-e2e-mail-ports-")), "ports.json")
+
+/**
+ * Mail, for the mail spec. Its server talks to the spec's IMAP and SMTP servers on loopback, which
+ * the host refuses by design, so this build (and only this one) has the seam of
+ * `components/mail/test/server.test.ts`: an entry passing `createMailServer` a fixed DNS table
+ * under the same public-address rule, a `dial` to the loopback ports the spec writes to
+ * `mailPortsFile`, and the test certificate. The package's own entry passes none of them.
+ */
+const buildMail = async (out: string) => {
+  const mail = join(root, "components/mail")
+  const dir = await mkdtemp(join(tmpdir(), "audit-e2e-mail-"))
+  await cp(join(mail, "audit-component.json"), join(dir, "audit-component.json"))
+  await cp(join(mail, "migrations"), join(dir, "migrations"), { recursive: true })
+  await cp(join(mail, "src/web"), join(dir, "src/web"), { recursive: true })
+  await cp(join(mail, "src/web.tsx"), join(dir, "src/web.tsx"))
+  await cp(join(mail, "src/style.css"), join(dir, "src/style.css"))
+  // The copied web sources resolve their packages from the component's own folder.
+  await symlink(join(mail, "node_modules"), join(dir, "node_modules"))
+  const cert = await Bun.file(join(mail, "test/fixtures/cert.pem")).text()
+  await Bun.write(
+    join(dir, "src/server.ts"),
+    `import { readFileSync } from "node:fs"
+import { createMailServer } from ${JSON.stringify(join(mail, "src/mail.ts"))}
+import { isPublicAddress } from ${JSON.stringify(join(root, "packages/infrastructure/src/address.ts"))}
+const MAIL_ADDRESS = "203.0.113.10"
+const dns = { "imap.mail.test": [MAIL_ADDRESS], "smtp.mail.test": [MAIL_ADDRESS] }
+export default createMailServer({
+  ca: [${JSON.stringify(cert)}],
+  timings: { undoMs: 3000, idleDebounceMs: 50 },
+  net: {
+    resolvePublic: async (name) => {
+      const addresses = dns[name.toLowerCase()]
+      if (addresses === undefined) throw Object.assign(new Error(name + " does not resolve"), { code: "unresolved" })
+      if (!addresses.every(isPublicAddress)) throw Object.assign(new Error(name + " is private"), { code: "not_public" })
+      return addresses
+    },
+  },
+  dial: (address, port) => {
+    const ports = JSON.parse(readFileSync(${JSON.stringify(mailPortsFile)}, "utf8"))
+    return address === MAIL_ADDRESS && ports[port] !== undefined
+      ? { host: "127.0.0.1", port: ports[port] }
+      : { host: address, port }
+  },
+})
+`,
+  )
+  await buildComponent({ dir, outDir: out })
 }
 
 const runToEnd = async (cmd: string[], cwd: string, env?: Record<string, string>) => {
@@ -250,6 +302,7 @@ try {
     {
       E2E_BASE_URL: url,
       E2E_SETUP_TOKEN: setupToken,
+      E2E_MAIL_PORTS_FILE: mailPortsFile,
       ...mailEnv,
     },
   )
