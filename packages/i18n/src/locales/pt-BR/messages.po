@@ -362,9 +362,22 @@ msgstr "{actor} mencionou você em {title}"
 msgid "notify.task_unassigned"
 msgstr "{actor} removeu você de {title}"
 
+#: ../../apps/web/src/components/shell/sidebar-views.tsx
+msgid "{chat} unread messages"
+msgstr "{chat} mensagens não lidas"
+
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "{count} documents inside"
 msgstr "{count} documentos dentro"
+
+#: ../../apps/web/src/components/shell/mobile-tab-bar.tsx
+msgid "{count} unread"
+msgstr "{count} não lidas"
+
+#. placeholder {0}: steps.length
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "{done} of {0} done"
+msgstr "{done} de {0} concluídos"
 
 #: ../../apps/web/src/components/chat/typing.ts
 msgid "{first} and {second} are typing…"
@@ -665,7 +678,6 @@ msgstr "Ações"
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/list/task-rows.tsx
-#: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -674,13 +686,6 @@ msgid "Actions for {0}"
 msgstr "Ações para {0}"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "Actions for {name}"
-msgstr "Ações de {name}"
-
-#: ../../apps/web/src/components/inbox/inbox-list.tsx
-msgid "Actions for {label}"
-msgstr "Ações de {label}"
-
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 msgid "Actions for {name}"
 msgstr "Ações de {name}"
@@ -1346,6 +1351,10 @@ msgstr "Revelar o documento atual automaticamente"
 #~ msgid "B"
 #~ msgstr "N"
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Back and forward"
+msgstr "Voltar e avançar"
+
 #. placeholder {0}: back.label
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #~ msgid "Back to {0}"
@@ -1378,6 +1387,14 @@ msgstr "Voltar à conversa"
 #: ../../apps/web/src/routes/signup.tsx
 msgid "Back to sign in"
 msgstr "Voltar para o login"
+
+#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
+msgid "Back to the board"
+msgstr "Voltar ao quadro"
+
+#: ../../apps/web/src/components/shell/sidebar-views.tsx
+msgid "Back to workspace"
+msgstr "Voltar ao espaço de trabalho"
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "Backlinks"
@@ -1480,6 +1497,7 @@ msgstr "Adicionar aos favoritos"
 msgid "Bookmarks"
 msgstr "Favoritos"
 
+#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 msgid "Branding"
 msgstr "Identidade visual"
@@ -1925,6 +1943,10 @@ msgstr "Fechar {title}"
 msgid "Close find"
 msgstr "Fechar a busca"
 
+#: ../../apps/web/src/components/shell/more-drawer.tsx
+msgid "Close navigation"
+msgstr "Fechar navegação"
+
 #: ../../apps/web/src/components/actions/doc-actions.ts
 msgid "Close others"
 msgstr "Fechar as outras"
@@ -1934,8 +1956,12 @@ msgid "Close split"
 msgstr "Fechar divisão"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
-msgid "Close the active tab"
-msgstr "Fechar a aba ativa"
+#~ msgid "Close the active tab"
+#~ msgstr "Fechar a aba ativa"
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Close the active tab ({mod}+W belongs to the browser)"
+msgstr "Fechar a aba ativa ({mod}+W é do navegador)"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Close the assistant"
@@ -2813,12 +2839,12 @@ msgstr "Revisão de documento vencida"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/calendar/linked-items.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
-#: ../../apps/web/src/components/shortcuts-help.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Docs"
@@ -3057,6 +3083,10 @@ msgstr "Editar a origem do link"
 msgid "Edited a comment"
 msgstr "Editou um comentário"
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Editing"
+msgstr "Edição"
+
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 msgid "Editing features people in the workspace can turn on for themselves."
 msgstr "Recursos de edição que as pessoas do espaço de trabalho podem ativar para si."
@@ -3115,6 +3145,10 @@ msgstr "As notificações por e-mail não estão disponíveis porque este servid
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Embed"
 msgstr "Incorporar"
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Embed a doc, section, block or file"
+msgstr "Incorporar um documento, seção, bloco ou arquivo"
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Embed a task"
@@ -3537,6 +3571,10 @@ msgstr "Localizar e substituir…"
 msgid "Find in note"
 msgstr "Localizar na nota"
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Find, and find and replace, in the note"
+msgstr "Localizar, e localizar e substituir, na nota"
+
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/editor/find-bar.tsx
 msgid "Find…"
@@ -3551,7 +3589,7 @@ msgid "Fix grammar in selection"
 msgstr "Corrigir gramática da seleção"
 
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Focus mode"
 msgstr "Modo foco"
 
@@ -3559,7 +3597,7 @@ msgstr "Modo foco"
 msgid "Fold {label}"
 msgstr "Recolher {label}"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Fold or unfold the section at the cursor"
 msgstr "Recolher ou expandir a seção onde está o cursor"
 
@@ -3662,6 +3700,10 @@ msgstr "Receba avisos de novas respostas"
 msgid "Go home"
 msgstr "Ir para o início"
 
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "Go to {place}"
+msgstr "Ir para {place}"
+
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Go to file"
 msgstr "Ir para um arquivo"
@@ -3720,7 +3762,7 @@ msgstr "Permissões"
 msgid "graph"
 msgstr "grafo"
 
-#: ../../apps/web/src/components/shell/app-sidebar.tsx
+#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.graph.tsx
 #: ../../apps/web/src/routes/_app.p.$key.graph.tsx
 msgid "Graph"
@@ -3943,6 +3985,10 @@ msgstr "Importando “{name}”…"
 msgid "Imports an Obsidian vault exported as a .zip: its notes become docs, its folders parent docs, and its links and attachments are kept."
 msgstr "Importa um cofre do Obsidian exportado como .zip: as notas viram documentos, as pastas viram documentos pai, e os links e anexos são mantidos."
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "In a link: a heading, a block, then the text it shows"
+msgstr "Num link: um título, um bloco e depois o texto exibido"
+
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "In app"
 msgstr "No app"
@@ -3958,11 +4004,11 @@ msgstr "No chat agora"
 msgid "In progress"
 msgstr "Em andamento"
 
-#: ../../apps/web/src/components/home/home-page.tsx
-msgid "In project"
-msgstr "No projeto"
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "In the link list, link what you typed"
+msgstr "Na lista de links, vincular o que você digitou"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "In the quick switcher, open in a new tab"
 msgstr "No seletor rápido, abrir em uma nova aba"
 
@@ -3980,7 +4026,11 @@ msgstr "Caixa de entrada"
 msgid "Indent"
 msgstr "Aumentar recuo"
 
-#: ../../apps/web/src/routes/_app.admin.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Indent or unindent a list item"
+msgstr "Aumentar ou diminuir o recuo de um item de lista"
+
+#: ../../apps/web/src/components/shell/navigation.tsx
 msgid "Infrastructure"
 msgstr "Infraestrutura"
 
@@ -4365,7 +4415,7 @@ msgstr "Vincular a nova propriedade a"
 msgid "Link to a doc"
 msgstr "Vincular a um documento"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Link to another doc or task"
 msgstr "Vincular a outro documento ou tarefa"
 
@@ -4690,7 +4740,7 @@ msgstr "Membros podem convidar outras pessoas"
 msgid "Mention"
 msgstr "Menção"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Mention a person"
 msgstr "Mencionar uma pessoa"
 
@@ -4884,6 +4934,10 @@ msgstr "Mover tarefa"
 msgid "Move tasks to"
 msgstr "Mover tarefas para"
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Move the line or list item up or down"
+msgstr "Mover a linha ou o item de lista para cima ou para baixo"
+
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 msgid "Move to"
@@ -4979,9 +5033,10 @@ msgstr "Voltar"
 msgid "Navigate forward"
 msgstr "Avançar"
 
-#: ../../apps/web/src/components/app-shell.tsx
-#~ msgid "Navigation"
-#~ msgstr "Navegação"
+#: ../../apps/web/src/components/shell/more-drawer.tsx
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "Navigation"
+msgstr "Navegação"
 
 #: ../ui/src/sidebar.tsx
 #~ msgid "Navigation for the workspace"
@@ -5114,7 +5169,10 @@ msgstr "Nova mensagem de {actor}"
 msgid "New messages"
 msgstr "Novas mensagens"
 
-#: ../../apps/web/src/routes/_app.settings.security.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "New note ({mod}+N belongs to the browser)"
+msgstr "Nova nota ({mod}+N é do navegador)"
+
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "New password"
 msgstr "Nova senha"
@@ -5156,6 +5214,10 @@ msgstr "Título da nova subtarefa"
 msgid "New tab"
 msgstr "Nova aba"
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "New tab ({mod}+T belongs to the browser)"
+msgstr "Nova aba ({mod}+T é do navegador)"
+
 #: ../../apps/web/src/components/tags/tag-picker.tsx
 msgid "New tag"
 msgstr "Nova etiqueta"
@@ -5176,8 +5238,12 @@ msgid "Next match"
 msgstr "Próxima ocorrência"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
-msgid "Next tab"
-msgstr "Próxima aba"
+#~ msgid "Next tab"
+#~ msgstr "Próxima aba"
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Next tab; with Shift or PageUp, the previous one"
+msgstr "Próxima aba; com Shift ou PageUp, a anterior"
 
 #: ../../apps/web/src/components/ai/generated/block.tsx
 msgid "no"
@@ -5920,7 +5986,11 @@ msgstr "Abrir {0} no calendário"
 #~ msgid "Open {title}"
 #~ msgstr "Abrir {title}"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Open a doc link in a new tab"
+msgstr "Abrir um link de documento numa nova aba"
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Open a doc link in the other pane"
 msgstr "Abrir um link de documento no outro painel"
 
@@ -5968,7 +6038,7 @@ msgstr "Documentos abertos"
 msgid "Open documents beside"
 msgstr "Documentos abertos ao lado"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Open editor commands"
 msgstr "Abrir comandos do editor"
 
@@ -6037,11 +6107,15 @@ msgstr "Aqui aparecem as tarefas abertas atribuídas a você em todos os projeto
 msgid "Open the command palette"
 msgstr "Abrir a paleta de comandos"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Open the focused doc to the side"
 msgstr "Abrir ao lado o documento em foco"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Open the graph view"
+msgstr "Abrir a visualização de grafo"
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Open the last tab to the side, or close the split"
 msgstr "Abrir a última aba ao lado, ou fechar a divisão"
 
@@ -6062,8 +6136,8 @@ msgstr "Aberto para os domínios de e-mail listados"
 msgid "Open to the side"
 msgstr "Abrir ao lado"
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
-#: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Open today's daily note"
 msgstr "Abrir a nota diária de hoje"
 
@@ -6636,7 +6710,7 @@ msgstr "Busca rápida"
 msgid "Quick switcher"
 msgstr "Seletor rápido"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Quick switcher: open a doc by title, alias or heading"
 msgstr "Seletor rápido: abra um documento por título, alias ou seção"
 
@@ -6894,6 +6968,10 @@ msgstr "Renomear documento"
 #: ../../apps/web/src/components/task-panel/comments.tsx
 msgid "Reopen"
 msgstr "Reabrir"
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Reopen the last closed tab ({mod}+Shift+T belongs to the browser)"
+msgstr "Reabrir a última aba fechada ({mod}+Shift+T é do navegador)"
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
 msgid "Repeat"
@@ -7273,30 +7351,16 @@ msgid "schedules"
 msgstr "agenda"
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
-#: ../../apps/web/src/components/shell/more-drawer.tsx
+#: ../../apps/web/src/components/shell/app-header.tsx
+#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/routes/_app.$.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Search"
 msgstr "Buscar"
 
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-msgid "Search by email or note"
-msgstr "Buscar por e-mail ou nota"
-
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-msgid "Search by key or name"
-msgstr "Buscar por chave ou nome"
-
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-msgid "Search by name or email"
-msgstr "Buscar por nome ou e-mail"
-
-#: ../../apps/web/src/routes/_app.search.tsx
-msgid "Search by words or a task key such as ENG-12. Add tag:area/topic to find items with a tag."
-msgstr "Pesquise por palavras ou uma chave de tarefa como ENG-12. Adicione tag:area/tema para encontrar itens com uma tag."
-
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-msgid "Search containers"
-msgstr "Buscar contêineres"
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Search all docs"
+msgstr "Buscar em todos os documentos"
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
 msgid "Search docs to link"
@@ -7962,7 +8026,7 @@ msgstr "Resumo das mensagens não lidas"
 msgid "Swap panes"
 msgstr "Trocar painéis"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Switch between reading and editing"
 msgstr "Alternar entre leitura e edição"
 
@@ -7982,6 +8046,10 @@ msgstr "Trocar de projeto"
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Switch theme"
 msgstr "Trocar tema"
+
+#: ../../apps/web/src/components/shell/breadcrumbs.tsx
+msgid "Switch to a doc in this folder"
+msgstr "Trocar para um documento desta pasta"
 
 #. placeholder {0}: modKey()
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
@@ -8011,6 +8079,10 @@ msgstr "Tema do sistema"
 #: ../../apps/web/src/components/docs/slash-items.ts
 msgid "Table"
 msgstr "Tabela"
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Tabs and panes"
+msgstr "Abas e painéis"
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
@@ -8777,6 +8849,10 @@ msgstr "Marcar ou desmarcar a caixa"
 msgid "Toggle sidebar"
 msgstr "Alternar barra lateral"
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Toggle the checkbox, or make the line a task"
+msgstr "Marcar a caixa, ou transformar a linha em tarefa"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Tokens used in the chosen calendar month (UTC)."
 msgstr "Tokens usados no mês do calendário escolhido (UTC)."
@@ -9025,6 +9101,10 @@ msgstr "Chave de acesso sem nome"
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 msgid "Unpin"
 msgstr "Desafixar"
+
+#: ../../apps/web/src/components/shell/sidebar-views.tsx
+msgid "Unpin {name}"
+msgstr "Desafixar {name}"
 
 #: ../../apps/web/src/components/docs/tab-bar.tsx
 msgid "Unpin {title}"
