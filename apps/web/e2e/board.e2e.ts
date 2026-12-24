@@ -144,7 +144,9 @@ test("the create dialogs of projects, chat and calendar create what they say", a
   await expect(page.getByText(eventTitle).first()).toBeVisible()
 })
 
-test("a keyboard drag announces the column the card lands in", async ({ page }) => {
+test("a keyboard drag announces the column the card lands in and keeps focus on its grip", async ({
+  page,
+}) => {
   const key = randomProjectKey()
   await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     key,
@@ -173,4 +175,5 @@ test("a keyboard drag announces the column the card lands in", async ({ page }) 
 
   const inProgress = page.getByRole("region", { name: "In progress", exact: true })
   await expect(inProgress.getByRole("button", { name: title, exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: gripName, exact: true })).toBeFocused()
 })

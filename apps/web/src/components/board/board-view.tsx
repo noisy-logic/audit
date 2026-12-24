@@ -21,6 +21,7 @@ import type {
   TaskCard as TaskCardModel,
 } from "@audit/domain/tasks/schema"
 import {
+  cardDomId,
   columnFromDrop,
   findTask,
   isColumnDrop,
@@ -109,6 +110,18 @@ export function BoardView({
   // The column the card is drawn in now (the drag preview), and where the last drop put it: the
   // announcements run after the drag handlers, so they must not read the lanes from before it.
   const droppedRef = useRef<string | undefined>(undefined)
+  // The card whose grip takes focus once it is drawn in its new place after a drop.
+  const refocusRef = useRef<{ readonly id: string; readonly column: string } | null>(null)
+  useEffect(() => {
+    const target = refocusRef.current
+    // Wait until the view has the card in the column it was dropped in (the optimistic move).
+    if (target === null || preview !== null || locate(lanes, target.id) !== target.column) return
+    const id = target.id
+    const grip = document.getElementById(cardDomId(id))?.querySelector<HTMLElement>("[data-grip]")
+    if (grip === null || grip === undefined) return
+    refocusRef.current = null
+    grip.focus()
+  })
   const columnOfActive = (active: Active) => locate(previewRef.current ?? lanes, String(active.id))
 
   const announcements = {
@@ -169,6 +182,7 @@ export function BoardView({
     }
     reset()
     droppedRef.current = over === null ? undefined : column
+    refocusRef.current = column === undefined ? null : { id, column }
     if (column === undefined) return
     const index = (final[column] ?? []).indexOf(id)
     if (origin !== null && origin.column === column && origin.index === index) return
@@ -215,6 +229,9 @@ export function BoardView({
       onDragEnd={onDragEnd}
       onDragCancel={reset}
       accessibility={{
+        // dnd-kit would focus the grip the drag started from, which is gone once the card moved
+        // columns; the effect above focuses the card in its new place instead.
+        restoreFocus: false,
         announcements,
         screenReaderInstructions: {
           draggable: t`To move a task, press space or enter, use the arrow keys to choose a position, then press space or enter to drop. Press escape to cancel.`,
