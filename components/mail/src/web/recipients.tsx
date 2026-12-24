@@ -34,6 +34,9 @@ export function RecipientField({
   const { t } = useT()
   const id = useId()
   const [active, setActive] = useState(0)
+  // Whether the person moved the highlight since typing: only then does Enter pick a suggestion
+  // over a complete address they typed.
+  const [moved, setMoved] = useState(false)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   useEffect(() => {
@@ -52,10 +55,14 @@ export function RecipientField({
     enabled: query.length > 0,
     staleTime: 60_000,
   })
-  const suggestions = (contacts.data ?? []).filter(
-    (contact) => !value.some((entry) => entry.address === contact.address),
-  )
-  const showList = open && pending.trim() !== "" && suggestions.length > 0
+  // Suggestions answer the debounced query: shown only while it is still what the field holds.
+  const current = query !== "" && query === pending.trim()
+  const suggestions = current
+    ? (contacts.data ?? []).filter(
+        (contact) => !value.some((entry) => entry.address === contact.address),
+      )
+    : []
+  const showList = open && suggestions.length > 0
   const commit = (text: string) => {
     const { mailboxes, invalid } = parseAddresses(text)
     const known = new Set(value.map((entry) => entry.address.toLowerCase()))
@@ -75,9 +82,11 @@ export function RecipientField({
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (showList && event.key === "ArrowDown") {
       event.preventDefault()
+      setMoved(true)
       setActive((index) => Math.min(suggestions.length - 1, index + 1))
     } else if (showList && event.key === "ArrowUp") {
       event.preventDefault()
+      setMoved(true)
       setActive((index) => Math.max(0, index - 1))
     } else if (
       event.key === "Enter" ||
@@ -85,7 +94,15 @@ export function RecipientField({
       event.key === ";" ||
       event.key === "Tab"
     ) {
-      const chosen = showList ? suggestions[active] : undefined
+      const typed = parseAddresses(pending)
+      const complete = typed.invalid.length === 0 && typed.mailboxes.length === 1
+      const exact = complete
+        ? suggestions.find(
+            (contact) =>
+              contact.address.toLowerCase() === typed.mailboxes[0]!.address.toLowerCase(),
+          )
+        : undefined
+      const chosen = !showList ? undefined : moved || !complete ? suggestions[active] : exact
       if (chosen !== undefined && event.key !== ",") {
         event.preventDefault()
         choose(chosen)
@@ -143,6 +160,7 @@ export function RecipientField({
           onPending(event.target.value)
           setOpen(true)
           setActive(0)
+          setMoved(false)
         }}
         onKeyDown={onKeyDown}
         onPaste={(event) => {

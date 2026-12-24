@@ -1,9 +1,18 @@
 import "../../../../apps/web/test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { act, cleanup, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { Draft } from "../../src/web/types.ts"
-import { account, draft, type FakeHost, installHost, json, LIMITS, renderPage } from "./harness.tsx"
+import {
+  account,
+  draft,
+  type FakeHost,
+  installHost,
+  json,
+  LIMITS,
+  refusal,
+  renderPage,
+} from "./harness.tsx"
 
 // Kit parts use Lingui macros: loaded after dom.ts registers their stand-in.
 const { ComposePage } = await import("../../src/web/pages/compose.tsx")
@@ -69,6 +78,100 @@ describe("the composer", () => {
     await waitFor(() => expect(fake.navigations.at(-1)).toBe(`/compose/${start.id}`))
     expect(fake.callsTo("POST", `/drafts/${start.id}/undo`)).toHaveLength(1)
   })
+
+  test("adds the address typed, not a suggestion for what was typed before", async () => {
+    const start = draft()
+    serve(start)
+    fake.on("GET", "/contacts", () =>
+      json({ contacts: [{ name: "Alice Prado", address: "alice@example.org", source: "mail" }] }),
+    )
+    open(start.id)
+    const to = await page().findByRole("combobox", { name: "To" })
+    await userEvent.type(to, "al")
+    await page().findByRole("option", { name: /Alice Prado/ })
+    // Finishing the address and pressing Enter within the suggestion delay.
+    await userEvent.type(to, "bert@x.com{Enter}")
+    const chips = within(page().getByRole("list", { name: "To recipients" }))
+    expect(chips.getAllByRole("listitem").map((chip) => chip.textContent)).toEqual(["albert@x.com"])
+
+    // Enter on a partial address still takes the suggestion.
+    await userEvent.type(to, "al")
+    await page().findByRole("option", { name: /Alice Prado/ })
+    await userEvent.type(to, "{Enter}")
+    expect(chips.getAllByRole("listitem").map((chip) => chip.textContent)).toEqual([
+      "albert@x.com",
+      "Alice Prado",
+    ])
+  })
+
+  test("takes a change made elsewhere while nothing is unsaved", async () => {
+    const start = draft({ subject: "Old" })
+    serve(start)
+    const { client } = open(start.id)
+    const subject = await page().findByRole("textbox", { name: "Subject" })
+    expect((subject as HTMLInputElement).value).toBe("Old")
+    // Another tab renames it.
+    fake.on("GET", `/drafts/${start.id}`, () => json({ draft: { ...start, subject: "New" } }))
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect((subject as HTMLInputElement).value).toBe("New"))
+    await userEvent.type(page().getByRole("textbox", { name: "Message" }), "Hi")
+    expect(await page().findByText("Saved", {}, { timeout: 3000 })).toBeDefined()
+    expect(fake.callsTo("PATCH", `/drafts/${start.id}`).at(-1)?.body).toMatchObject({
+      subject: "New",
+      text: "Hi",
+    })
+  })
+
+  test("sends once however often Ctrl+Enter is pressed, and never a queued message", async () => {
+    const start = draft({ to: [{ address: "bruno@example.org" }] })
+    serve(start)
+    open(start.id)
+    const message = await page().findByRole("textbox", { name: "Message" })
+    fireEvent.keyDown(message, { key: "Enter", ctrlKey: true })
+    fireEvent.keyDown(message, { key: "Enter", ctrlKey: true })
+    await waitFor(() => expect(fake.navigations).toEqual(["/"]))
+    expect(fake.callsTo("POST", `/drafts/${start.id}/send`)).toHaveLength(1)
+    cleanup()
+
+    const queued = draft({ id: "d1d1d1d1-0000-4000-8000-000000000002", state: "queued" })
+    serve(queued)
+    open(queued.id)
+    await page().findByRole("button", { name: "Undo" })
+    fireEvent.keyDown(page().getByRole("textbox", { name: "Message" }), {
+      key: "Enter",
+      ctrlKey: true,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(fake.callsTo("POST", `/drafts/${queued.id}/send`)).toHaveLength(0)
+    expect(fake.callsTo("PATCH", `/drafts/${queued.id}`)).toHaveLength(0)
+  })
+
+  test("stops saving once the server says the message can no longer change", async () => {
+    const start = draft()
+    serve(start)
+    let state: Draft["state"] = "draft"
+    fake
+      .on("GET", `/drafts/${start.id}`, () => json({ draft: { ...start, state } }))
+      .on("PATCH", `/drafts/${start.id}`, () => {
+        state = "queued"
+        return refusal(409, "not_editable", "The message is being sent")
+      })
+    open(start.id)
+    await userEvent.type(await page().findByRole("textbox", { name: "Subject" }), "Late")
+    expect(
+      await page().findByText(
+        "This message is being sent and cannot be changed now.",
+        {},
+        {
+          timeout: 3000,
+        },
+      ),
+    ).toBeDefined()
+    await page().findByRole("button", { name: "Undo" })
+    // The retry would come after five seconds.
+    await new Promise((resolve) => setTimeout(resolve, 5_500))
+    expect(fake.callsTo("PATCH", `/drafts/${start.id}`)).toHaveLength(1)
+  }, 10_000)
 
   test("does not send without a recipient", async () => {
     const start = draft()

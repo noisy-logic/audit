@@ -10,7 +10,7 @@ import { Progress } from "@audit/ui/progress.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Spinner } from "@audit/ui/spinner.tsx"
 import { Textarea } from "@audit/ui/textarea.tsx"
-import { useQueryClient } from "@tanstack/react-query"
+import { hashKey, useQueryClient } from "@tanstack/react-query"
 import {
   Check,
   CircleAlert,
@@ -227,6 +227,8 @@ function ComposerForm({
   const [copies, setCopies] = useState(initial.cc.length > 0 || initial.bcc.length > 0)
   const [saveState, setSaveState] = useState<SaveState>("saved")
   const [sending, setSending] = useState(false)
+  // Set before the first await, so a second Ctrl+Enter in the same moment does not send again.
+  const sendingNow = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [uploads, setUploads] = useState<ReadonlyArray<Upload>>([])
   const fileInput = useRef<HTMLInputElement>(null)
@@ -258,15 +260,33 @@ function ComposerForm({
     }
   }, [client, draftId, host, refetch, t])
 
-  // Saves a moment after typing stops; a failed save is tried again.
+  // A change made elsewhere (another tab, a send that came back) reaches a form with nothing
+  // unsaved; edits not yet saved win and overwrite it on their save.
   useEffect(() => {
-    if (fields === saved.current) return
+    const hash = hashKey(keys.draft(draftId))
+    return client.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.query.queryHash !== hash) return
+      const cached = client.getQueryData<Draft>(keys.draft(draftId))
+      if (cached === undefined || latest.current !== saved.current) return
+      const remote = fieldsOf(cached)
+      if (JSON.stringify(remote) === JSON.stringify(saved.current)) return
+      saved.current = remote
+      latest.current = remote
+      setFields(remote)
+      if (remote.cc.length > 0 || remote.bcc.length > 0) setCopies(true)
+    })
+  }, [client, draftId])
+
+  // Saves a moment after typing stops; a failed save is tried again while the message can still
+  // change (a refused save refetches it, and a queued or sent one cannot).
+  useEffect(() => {
+    if (!editable || fields === saved.current) return
     const timer = setTimeout(
       () => void save(),
       saveState === "failed" ? RETRY_DELAY_MS : SAVE_DELAY_MS,
     )
     return () => clearTimeout(timer)
-  }, [fields, save, saveState])
+  }, [editable, fields, save, saveState])
 
   // Leaving with unsaved changes asks first.
   useEffect(() => {
@@ -379,7 +399,7 @@ function ComposerForm({
   }
 
   const sendNow = async () => {
-    if (limits === undefined) return
+    if (limits === undefined || !editable || sendingNow.current) return
     // Addresses still being typed count.
     let next = fields
     for (const field of ["to", "cc", "bcc"] as const) {
@@ -403,6 +423,7 @@ function ComposerForm({
       setFields(next)
       latest.current = next
     }
+    sendingNow.current = true
     setSending(true)
     try {
       if (!(await save())) {
@@ -423,6 +444,7 @@ function ComposerForm({
             : t("sendFailed"),
       )
     } finally {
+      sendingNow.current = false
       setSending(false)
     }
   }
@@ -454,9 +476,9 @@ function ComposerForm({
         <Spinner aria-hidden="true" className="x:size-3" />
         {t("saving")}
       </>
-    ) : saveState === "failed" ? (
+    ) : saveState === "failed" && editable ? (
       <span className="x:text-danger">{t("notSavedRetrying")}</span>
-    ) : saveState === "dirty" ? (
+    ) : saveState === "dirty" || saveState === "failed" ? (
       t("unsaved")
     ) : (
       <>
