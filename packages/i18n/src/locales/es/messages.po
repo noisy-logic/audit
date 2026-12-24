@@ -929,8 +929,8 @@ msgid "Add"
 msgstr "Añadir"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
-msgid "Add a comment"
-msgstr "Añadir un comentario"
+#~ msgid "Add a comment"
+#~ msgstr "Añadir un comentario"
 
 #: ../../apps/web/src/components/task-panel/description.tsx
 msgid "Add a description…"
@@ -2347,6 +2347,11 @@ msgstr "Comentario"
 msgid "Comment by {0}"
 msgstr "Comentario de {0}"
 
+#. placeholder {0}: item.sourceTitle
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
+msgid "Comment on {0}"
+msgstr "Comentario en {0}"
+
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Comment on selection"
 msgstr "Comentar selección"
@@ -2364,6 +2369,7 @@ msgstr "comentó en"
 msgid "Commenter"
 msgstr "Comentarista"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Comments"
@@ -3153,6 +3159,7 @@ msgstr "Revisión de documento pendiente"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/calendar/linked-items.tsx
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
@@ -3647,6 +3654,7 @@ msgstr "Evento no encontrado"
 msgid "Event reminder"
 msgstr "Recordatorio de evento"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
@@ -5318,6 +5326,7 @@ msgstr "Retención de mensajes (días)"
 msgid "Message the assistant"
 msgstr "Enviar mensaje al asistente"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Messages"
 msgstr "Mensajes"
@@ -8940,6 +8949,7 @@ msgid "Task unavailable"
 msgstr "Tarea no disponible"
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx

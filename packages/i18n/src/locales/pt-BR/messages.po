@@ -929,8 +929,8 @@ msgid "Add"
 msgstr "Adicionar"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
-msgid "Add a comment"
-msgstr "Adicionar um comentário"
+#~ msgid "Add a comment"
+#~ msgstr "Adicionar um comentário"
 
 #: ../../apps/web/src/components/task-panel/description.tsx
 msgid "Add a description…"
@@ -2347,6 +2347,11 @@ msgstr "Comentário"
 msgid "Comment by {0}"
 msgstr "Comentário de {0}"
 
+#. placeholder {0}: item.sourceTitle
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
+msgid "Comment on {0}"
+msgstr "Comentário em {0}"
+
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Comment on selection"
 msgstr "Comentar seleção"
@@ -2364,6 +2369,7 @@ msgstr "comentou em"
 msgid "Commenter"
 msgstr "Comentarista"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Comments"
@@ -3153,6 +3159,7 @@ msgstr "Revisão de documento vencida"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/calendar/linked-items.tsx
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
@@ -3647,6 +3654,7 @@ msgstr "Evento não encontrado"
 msgid "Event reminder"
 msgstr "Lembrete de evento"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
@@ -5318,6 +5326,7 @@ msgstr "Retenção de mensagens (dias)"
 msgid "Message the assistant"
 msgstr "Enviar mensagem ao assistente"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Messages"
 msgstr "Mensagens"
@@ -8940,6 +8949,7 @@ msgid "Task unavailable"
 msgstr "Tarefa indisponível"
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx

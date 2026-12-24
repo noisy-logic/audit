@@ -929,8 +929,8 @@ msgid "Add"
 msgstr "Add"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
-msgid "Add a comment"
-msgstr "Add a comment"
+#~ msgid "Add a comment"
+#~ msgstr "Add a comment"
 
 #: ../../apps/web/src/components/task-panel/description.tsx
 msgid "Add a description…"
@@ -2347,6 +2347,11 @@ msgstr "Comment"
 msgid "Comment by {0}"
 msgstr "Comment by {0}"
 
+#. placeholder {0}: item.sourceTitle
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
+msgid "Comment on {0}"
+msgstr "Comment on {0}"
+
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Comment on selection"
 msgstr "Comment on selection"
@@ -2364,6 +2369,7 @@ msgstr "commented on"
 msgid "Commenter"
 msgstr "Commenter"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Comments"
@@ -3153,6 +3159,7 @@ msgstr "Doc review due"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/calendar/linked-items.tsx
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
@@ -3651,6 +3658,7 @@ msgstr "Event not found"
 msgid "Event reminder"
 msgstr "Event reminder"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
@@ -5322,6 +5330,7 @@ msgstr "Message retention (days)"
 msgid "Message the assistant"
 msgstr "Message the assistant"
 
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Messages"
 msgstr "Messages"
@@ -8948,6 +8957,7 @@ msgid "Task unavailable"
 msgstr "Task unavailable"
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
+#: ../../apps/web/src/components/docs/backlinks-panel.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx

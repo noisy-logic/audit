@@ -59,6 +59,9 @@ export function RichEditor({ value, label, onChange, tags = false }: RichEditorP
     ],
     content: (value ?? emptyDoc) as JSONContent,
     immediatelyRender: false,
+    onCreate: ({ editor: instance }) => {
+      editorRef.current = instance
+    },
     editorProps: {
       attributes: {
         role: "textbox",
@@ -74,7 +77,6 @@ export function RichEditor({ value, label, onChange, tags = false }: RichEditorP
     },
   })
 
-  editorRef.current = editor
   if (editor === null) return null
 
   return (
