@@ -8,7 +8,7 @@ import {
   SidebarProvider,
 } from "@audit/ui/sidebar.tsx"
 import { useMatches } from "@tanstack/react-router"
-import type { ReactNode } from "react"
+import { lazy, Suspense, type ReactNode } from "react"
 import { AssistantDock, AssistantPanel } from "./ai/assistant-panel.tsx"
 import { AppHeader } from "./shell/app-header.tsx"
 import { AppSidebar } from "./shell/app-sidebar.tsx"
@@ -19,6 +19,9 @@ import { useNavigationShortcuts } from "./shortcuts-keys.ts"
 import { QuickSwitcher } from "./docs/quick-switcher.tsx"
 import { DailyNoteShortcut } from "./docs/daily-note.tsx"
 import { useDocFocus } from "./docs/docs-focus.ts"
+
+// Installed components: loaded after the shell, so the shell stays inside its budget.
+const ComponentBridge = lazy(() => import("./extensions/bridge.tsx"))
 
 const MAIN_CLASS =
   "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-recessed pb-[calc(4rem+env(safe-area-inset-bottom))] scroll-pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none md:scroll-pb-0"
@@ -71,6 +74,9 @@ export function AppShell({ me, children }: { readonly me: Me; readonly children:
         <QuickSwitcher />
         <DailyNoteShortcut />
         <ShortcutsHelp />
+        <Suspense>
+          <ComponentBridge me={me} />
+        </Suspense>
       </SidebarProvider>
     </TooltipProvider>
   )

@@ -13,6 +13,7 @@ import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { EntityContextMenu } from "../components/actions/entity-menu.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { ComponentSearchResults } from "../components/extensions/search-results.tsx"
 import { FilterBar, FilterOptions } from "../components/filter-bar.tsx"
 import { EntityTypeIcon, useEntityTypeLabel } from "../components/search/entity-type.tsx"
 import { linkTo } from "../lib/entity-links.ts"
@@ -344,6 +345,7 @@ function SearchPage() {
               )}
             </TableCard>
           )}
+          <ComponentSearchResults query={params.q} />
         </section>
       </div>
     </PageBody>

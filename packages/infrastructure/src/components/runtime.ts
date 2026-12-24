@@ -82,6 +82,11 @@ export interface ComponentLimits {
   readonly searchMs: number
   /** One `host.db` statement, and a transaction left idle. */
   readonly statementMs: number
+  /**
+   * How long a job run that passed its limit keeps its component's job slot while it winds down.
+   * With `jobMaxMs` it stays under pg-boss's 15-minute expiry.
+   */
+  readonly jobOverrunMs: number
 }
 
 export const defaultComponentLimits: ComponentLimits = {
@@ -93,6 +98,7 @@ export const defaultComponentLimits: ComponentLimits = {
   jobMaxMs: 10 * 60_000,
   searchMs: 2_000,
   statementMs: 30_000,
+  jobOverrunMs: 4 * 60_000,
 }
 
 /** Request bodies a route takes unless it sets its own limit; hooks take far less. */
@@ -229,6 +235,12 @@ const match = (routes: ReadonlyArray<Route>, method: string, path: string) => {
   return undefined
 }
 
+interface JobHandler {
+  readonly run: (data: unknown, context: { readonly signal: AbortSignal }) => Promise<void>
+  /** Its time limit. */
+  readonly ms: number
+}
+
 /**
  * A code-split chunk of the web bundle: a `.js` file in the `chunks` folder beside it, which the
  * package builder writes for the bundle's dynamic `import()`s.
@@ -250,10 +262,11 @@ interface Running {
   readonly dir: string
   readonly routes: Array<Route>
   readonly hooks: Array<Route>
-  readonly jobs: Map<
-    string,
-    { readonly run: (data: unknown) => Promise<void>; readonly ms: number }
-  >
+  readonly jobs: Map<string, JobHandler>
+  /** The signals of its runs in progress, aborted when it stops. */
+  readonly runs: Set<AbortController>
+  /** Unmarks its code as loaded (see `hold`); does nothing when it has no server module. */
+  release: () => void
   readonly events: Map<string, Array<(event: ComponentEvent) => Promise<void>>>
   search:
     | ((input: {
@@ -374,6 +387,35 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               : Effect.logError(message, details)
           ).pipe(Effect.annotateLogs({ component: id })),
         )
+
+      // A component's own timers and sockets run outside every call the host makes, so an error
+      // there would end the process (and, with a restart policy, loop on the same component).
+      // While some component's code is loaded, such errors are logged instead. With none, the
+      // default stays: an unhandled error is the app's own, and ending the process is safe.
+      const unhandled = (error: unknown) =>
+        log(
+          "components",
+          "error",
+          "Unhandled error outside any request, most likely in a component",
+          Cause.pretty(Cause.die(error)),
+        )
+      let live = 0
+      /** Marks one component's code loaded; the returned function, called once, unmarks it. */
+      const hold = () => {
+        if (live++ === 0) {
+          process.on("unhandledRejection", unhandled)
+          process.on("uncaughtException", unhandled)
+        }
+        let held = true
+        return () => {
+          if (!held) return
+          held = false
+          if (--live === 0) {
+            process.off("unhandledRejection", unhandled)
+            process.off("uncaughtException", unhandled)
+          }
+        }
+      }
 
       /**
        * The unpacked package. Each process unpacks it again from the stored bytes, checked against
@@ -594,6 +636,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         headers = headersOf(running.values())
         const stop = entry.stop
         entry.closed = true
+        for (const controller of entry.runs) controller.abort(new Error(`${id} stopped`))
         entry.routes.length = 0
         entry.hooks.length = 0
         entry.jobs.clear()
@@ -601,6 +644,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         entry.search = undefined
         entry.stop = undefined
         if (stop !== undefined) await callStop(id, stop)
+        entry.release()
       }
 
       /**
@@ -627,10 +671,15 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         } catch (error) {
           entry.closed = true
           if (error instanceof TimedOut) {
-            void pending.then(
-              (late) => (typeof late === "function" ? callStop(entry.id, late) : undefined),
-              () => undefined,
-            )
+            // Its code is still running: it stays held until the late stop function returns.
+            const release = entry.release
+            entry.release = () => undefined
+            void pending
+              .then(
+                (late) => (typeof late === "function" ? callStop(entry.id, late) : undefined),
+                () => undefined,
+              )
+              .finally(release)
           }
           throw error
         }
@@ -660,9 +709,17 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           search: undefined,
           stop: undefined,
           closed: false,
+          runs: new Set(),
+          release: () => undefined,
         }
         if (component.manifest.server !== undefined) {
-          entry.stop = await startServer(entry, join(dir, component.manifest.server))
+          entry.release = hold()
+          try {
+            entry.stop = await startServer(entry, join(dir, component.manifest.server))
+          } catch (error) {
+            entry.release()
+            throw error
+          }
         }
         try {
           // Jobs put back while it was not running are due again; delayed ones keep their time.
@@ -676,16 +733,50 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         } catch (error) {
           entry.closed = true
           if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          entry.release()
           throw error
         }
         if (disposed) {
           // The server stopped while this one was starting.
           entry.closed = true
           if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          entry.release()
           return
         }
         running.set(component.id, entry)
         headers = headersOf(running.values())
+      }
+
+      /**
+       * Runs one job. At its time limit, or when the component stops, its signal is aborted; the
+       * run still holds the component's job slot (the worker waits for it) until it settles, so a
+       * retry cannot run beside it. One that has not settled `jobOverrunMs` later is left behind:
+       * logged, and noted on the component for the owner.
+       */
+      const runJob = async (entry: Running, name: string, handler: JobHandler, data: unknown) => {
+        const controller = new AbortController()
+        entry.runs.add(controller)
+        const pending = Promise.resolve().then(() =>
+          handler.run(data, { signal: controller.signal }),
+        )
+        try {
+          return await withTimeout(() => pending, handler.ms, `job ${name}`)
+        } catch (error) {
+          if (!(error instanceof TimedOut)) throw error
+          controller.abort(error)
+          const settled = await withTimeout(() => pending, limits.jobOverrunMs, "").then(
+            () => true,
+            (late: unknown) => !(late instanceof TimedOut),
+          )
+          if (!settled) {
+            const message = `Job ${name} kept running ${limits.jobOverrunMs} ms past its ${handler.ms} ms limit after it was told to stop`
+            log(entry.id, "error", message)
+            await runEffect(store.setStatus(entry.id, "enabled", message)).catch(() => undefined)
+          }
+          throw error
+        } finally {
+          entry.runs.delete(controller)
+        }
       }
 
       const dispatch = async (
@@ -832,8 +923,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               )
             }
             yield* Effect.tryPromise({
-              try: () =>
-                withTimeout(() => handler.run(payload.data), handler.ms, `job ${payload.job}`),
+              try: () => runJob(entry, payload.job, handler, payload.data),
               catch: (error) => {
                 log(entry.id, "error", `Component job ${payload.job} failed`, messageOf(error))
                 return error

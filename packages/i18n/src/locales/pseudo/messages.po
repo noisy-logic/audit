@@ -164,6 +164,18 @@ msgstr ""
 msgid "{0, plural, one {This deletes # task. This cannot be undone.} other {This deletes # tasks. This cannot be undone.}}"
 msgstr ""
 
+#. placeholder {0}: reaction.emoji
+#. placeholder {1}: reaction.count
+#: ../../apps/web/src/components/chat/message-item.tsx
+msgid "{0} {1}"
+msgstr ""
+
+#. placeholder {0}: reaction.emoji
+#. placeholder {1}: reaction.count
+#: ../../apps/web/src/components/chat/message-item.tsx
+msgid "{0} {1}, including you"
+msgstr ""
+
 #. placeholder {0}: update.version ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "{0} available"
@@ -436,6 +448,20 @@ msgstr ""
 msgid "{count} new"
 msgstr ""
 
+#: ../../apps/web/src/components/board/board-column.tsx
+msgid "{count} tasks"
+msgstr ""
+
+#. placeholder {0}: column.wipLimit
+#: ../../apps/web/src/components/board/board-column.tsx
+msgid "{count} tasks, limit {0}"
+msgstr ""
+
+#. placeholder {0}: column.wipLimit
+#: ../../apps/web/src/components/board/board-column.tsx
+msgid "{count} tasks, over the limit of {0}"
+msgstr ""
+
 #: ../../apps/web/src/components/shell/mobile-tab-bar.tsx
 msgid "{count} unread"
 msgstr ""
@@ -505,6 +531,14 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "{phase}: {done} of {total}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "{sessionDays} days"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
+msgid "{shown, plural, one {# task shown} other {# tasks shown}}"
 msgstr ""
 
 #. placeholder {0}: messageOf(error)
@@ -641,6 +675,10 @@ msgstr ""
 msgid "6-digit code"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "A code from an authenticator app at every sign-in, on top of your password."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/host-context.tsx
 msgid "A component path starts with a single \"/\": {path}"
 msgstr ""
@@ -654,8 +692,12 @@ msgid "A component runs with the server's full access, so only the owner install
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
-msgid "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
+msgid "A JSON file with what the workspace keeps about you."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+#~ msgid "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "A package is at most {MAX_UPLOAD_MB} MB."
@@ -721,7 +763,12 @@ msgstr ""
 msgid "Action"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Action starts with"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
@@ -743,7 +790,7 @@ msgstr ""
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
-#: ../../apps/web/src/components/list/task-rows.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -1098,12 +1145,28 @@ msgstr ""
 msgid "An administrator reviews new requests. Once approved, you receive an invite link to choose your password."
 msgstr ""
 
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "An AI proposal is waiting for your review"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "An uploaded package. The server checks it before installing it."
 msgstr ""
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-msgid "Any label"
+#: ../../apps/web/src/components/board/task-card.tsx
+msgid "and {hidden} more"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Answers"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Answers can include tables, charts, key figures and buttons that ask a follow-up question. Turn this off to get every answer as text; earlier answers are shown as text too."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -1388,6 +1451,14 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Auto-approve these actions"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Auto-reveal current document"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Available once email is configured."
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
@@ -1724,9 +1795,29 @@ msgstr ""
 msgid "Change password"
 msgstr ""
 
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Change role"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Change sort order"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Change the password you sign in with. You need the current one."
+msgstr ""
+
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "changed"
+msgstr ""
+
 #. placeholder {0}: dateFormat.format(component.updatedAt)
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Changed {0}"
+msgstr ""
+
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "changed the event"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -2214,6 +2305,10 @@ msgstr ""
 msgid "Confirm delete"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Confirm it is you before setting up an authenticator app."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 msgid "Confirm with your password instead"
 msgstr ""
@@ -2546,6 +2641,19 @@ msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Creates or changes projects, tasks, docs, chats or events"
+msgstr ""
+
+#: ../../apps/web/src/routes/join.$token.tsx
+msgid "Creating your account…"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+#: ../../apps/web/src/routes/setup.tsx
+msgid "Creating…"
+msgstr ""
+
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Current"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
@@ -3345,12 +3453,13 @@ msgstr ""
 msgid "Enter your email and we will send you a reset link."
 msgstr ""
 
-#: ../../apps/web/src/components/extensions/admin/problems.ts
-msgid "Enter your password."
+#: ../../apps/web/src/routes/join.$token.tsx
+#: ../../apps/web/src/routes/setup.tsx
+msgid "Enter your name, up to 120 characters."
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "Entity"
+#: ../../apps/web/src/components/extensions/admin/problems.ts
+msgid "Enter your password."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -3776,6 +3885,23 @@ msgstr ""
 msgid "Generate new backup codes"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Generated answers"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Generated answers are off for this workspace. An admin must turn them on first."
+msgstr ""
+
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "Generated content"
+msgstr ""
+
+#: ../../apps/web/src/components/chat/thread-panel.tsx
+msgid "Get notified of new replies"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/component-page.tsx
 #: ../../apps/web/src/routes/__root.tsx
 #: ../../apps/web/src/routes/_app.$.tsx
@@ -4178,6 +4304,10 @@ msgstr ""
 msgid "Installing, updating, turning on and off take effect on the server instance that handled them. Other instances pick the change up when they restart: restart them afterwards. \"On, not running here\" marks a component this instance has not started."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "Invitations"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Invite"
 msgstr ""
@@ -4221,6 +4351,22 @@ msgstr ""
 msgid "Invites"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Invites and password resets must be copied and sent by hand."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Invites you create above are listed here with their status, so you can revoke one that is no longer needed."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Invites, password resets and notifications are sent by email."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "IP address"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "It can read and change every project, doc, chat and account, read the server's secrets and contact any host. It is only as trustworthy as its author: install only what you would trust as much as the server itself. The permissions it lists are what its author says it does; they inform you and do not restrict it."
 msgstr ""
@@ -4237,6 +4383,20 @@ msgstr ""
 msgid "It could not be uninstalled. Try again."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
+msgstr ""
+
+#: ../../apps/web/src/components/chat/channel-view.tsx
+msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
+msgid "It may have been deleted, or you may not have access to it."
+msgstr ""
+
+#: ../../apps/web/src/components/chat/composer.tsx
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Italic"
 msgstr ""
@@ -4251,6 +4411,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
 msgid "Item type"
+msgstr ""
+
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "Items you open show up here."
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
@@ -4349,6 +4513,7 @@ msgstr ""
 msgid "Keeps passwords or tokens, encrypted"
 msgstr ""
 
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Key"
@@ -4424,6 +4589,17 @@ msgstr ""
 #. placeholder {0}: component.lastError
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Last error: {0}"
+msgstr ""
+
+#. placeholder {0}: formatMessageTime(message.lastReplyAt, i18n.locale, "short")
+#. placeholder {0}: formatMessageTime(thread.lastReplyAt, i18n.locale, "short")
+#: ../../apps/web/src/components/chat/message-item.tsx
+#: ../../apps/web/src/components/chat/saved-threads.tsx
+msgid "Last reply {0}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Last seen"
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -4651,6 +4827,18 @@ msgstr ""
 msgid "Loading {name}…"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Loading access"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Loading invites"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Loading members"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "Loading older messages…"
 msgstr ""
@@ -4875,11 +5063,6 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Members"
 msgstr ""
-
-#. placeholder {0}: data.members.length
-#: ../../apps/web/src/components/chat/channel-header.tsx
-#~ msgid "Members ({0})"
-#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 msgid "Members can invite others"
@@ -6085,6 +6268,10 @@ msgstr ""
 msgid "On"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "On behalf of"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "On, not running here"
 msgstr ""
@@ -6135,6 +6322,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Only the workspace owner manages components"
+msgstr ""
+
+#: ../../apps/web/src/components/inbox/inbox-list.tsx
+msgid "open"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
@@ -6592,11 +6783,6 @@ msgstr ""
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #~ msgid "Pinned messages"
-#~ msgstr ""
-
-#. placeholder {0}: data.pinCount
-#: ../../apps/web/src/components/chat/channel-header.tsx
-#~ msgid "Pinned messages ({0})"
 #~ msgstr ""
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
@@ -7803,8 +7989,26 @@ msgstr ""
 msgid "Send test email"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+#: ../../apps/web/src/routes/forgot-password.tsx
+#: ../../apps/web/src/routes/signup.tsx
+msgid "Sending…"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 msgid "Sends notifications"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "Sends: “{message}”"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Sent invites"
+msgstr ""
+
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "sent you a message"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -7878,6 +8082,10 @@ msgstr ""
 msgid "Settings of {0} for everyone in the workspace."
 msgstr ""
 
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "Setup progress"
+msgstr ""
+
 #: ../../apps/web/src/routes/setup.tsx
 msgid "Setup token"
 msgstr ""
@@ -7888,6 +8096,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Several server instances"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Share it privately. It works once and expires soon."
 msgstr ""
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
@@ -8624,6 +8836,10 @@ msgstr ""
 msgid "The data of {name} is deleted"
 msgstr ""
 
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "The description links to nothing yet."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 msgid "The doc was imported, but some of its front matter could not be kept:"
 msgstr ""
@@ -8753,8 +8969,20 @@ msgstr ""
 msgid "The passkey could not be removed."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "The password could not be changed. It may not meet the workspace rules."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "the password or code is not correct."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "The passwords do not match."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "The previous state is kept as a version. Docs open right now are skipped."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/project-actions.ts
@@ -8788,6 +9016,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "The server's components folder (COMPONENTS_DIR) holds no packages."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "The slug is how people mention the team."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
@@ -8824,6 +9056,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/extensions/component-page.tsx
 msgid "The workspace owner turned this component off while you had it open. Its pages come back when it is turned on again."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "The workspace requires it; they are asked to set it up when they sign in."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
@@ -9118,6 +9354,10 @@ msgstr ""
 msgid "Tokens used in the chosen calendar month (UTC)."
 msgstr ""
 
+#: ../../apps/web/src/components/calendar/agenda-list.tsx
+msgid "Tomorrow"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 #: ../../apps/web/src/components/feedback.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
@@ -9162,6 +9402,11 @@ msgstr ""
 msgid "Triage backlog"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Try a wider date range or remove a filter."
+msgstr ""
+
+#: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/extensions/frame.tsx
 #: ../../apps/web/src/components/feedback.tsx
 msgid "Try again"
@@ -9182,6 +9427,7 @@ msgstr ""
 #: ../../apps/web/src/components/actions/calendar-actions.ts
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Turn off"
 msgstr ""
 
@@ -9201,6 +9447,10 @@ msgstr ""
 msgid "Turn off two-factor"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Turn off two-factor authentication?"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Turn on"
 msgstr ""
@@ -9212,6 +9462,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "Turn on push on this device"
+msgstr ""
+
+#: ../../apps/web/src/components/chat/thread-panel.tsx
+msgid "Turn this thread into a doc"
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
@@ -9266,6 +9520,14 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/entity-menu.tsx
 msgid "Type {required} to confirm"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Type # and a name to tag it."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.search.tsx
+msgid "Type a word or a task key such as ENG-12 to search."
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/problems.ts
@@ -9476,6 +9738,10 @@ msgstr ""
 msgid "Upload a package"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Upload limit"
+msgstr ""
+
 #. placeholder {0}: formatBytes(i18n.locale, data.storage.uploadLimitBytes)
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Upload limit {0}"
@@ -9498,6 +9764,7 @@ msgstr ""
 msgid "Uploaded"
 msgstr ""
 
+#: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 msgid "Uploading…"
@@ -9505,6 +9772,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Uploads are on (COMPONENT_UPLOADS=true). A .zip of at most 25 MB."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Uploads fail once the quota is reached."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
@@ -9550,6 +9821,10 @@ msgstr ""
 msgid "Used"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "Used sparingly: primary buttons, selection and focus."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/host-context.tsx
 msgid "useHost() works only inside a component's page, panel or block."
 msgstr ""
@@ -9585,6 +9860,12 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Verify integrity"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+#: ../../apps/web/src/routes/login.tsx
+msgid "Verifying…"
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
@@ -9699,12 +9980,12 @@ msgstr ""
 #~ msgid "Welcome back, {0}"
 #~ msgstr ""
 
-#: ../../apps/web/src/routes/_app.settings.privacy.tsx
-msgid "What owners and admins can see of your conversations."
-msgstr ""
-
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "What its author says it does"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "What owners and admins can see of your conversations."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -9976,6 +10257,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/signup.tsx
 msgid "Your name (optional)"
+msgstr ""
+
+#: ../../apps/web/src/components/chat/channel-details.tsx
+msgid "Your notifications"
 msgstr ""
 
 #. placeholder {0}: component.name

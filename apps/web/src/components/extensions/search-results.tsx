@@ -4,6 +4,7 @@
  * component provides search; a component's results link to its own pages.
  */
 import { useLingui } from "@lingui/react/macro"
+import { TableCard } from "@audit/ui/table.tsx"
 import type { ComponentSearchGroup } from "@audit/domain/components/schema"
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
@@ -40,30 +41,33 @@ export function ComponentSearchResults({ query }: { readonly query: string | und
   return groups.map((group) => {
     const title = localized(group.title, i18n.locale)
     return (
-      <section key={group.componentId} aria-label={title} className="space-y-2">
+      <section key={group.componentId} aria-label={title} className="mt-6 space-y-2">
         <h2 className="text-sm font-semibold text-fg-strong">{title}</h2>
-        <ol className="divide-y rounded-md border">
-          {group.hits.map((hit) => (
-            <li key={hit.id} className="space-y-1 p-3">
-              <div className="flex items-center justify-end text-xs text-fg-muted">
-                <span>{dateFormat.format(hit.updatedAt)}</span>
-              </div>
-              {/* A hit's path may carry a query, which the router keeps as given. */}
-              <a
-                href={componentHref(group.componentId, hit.path)}
-                className="font-medium hover:underline"
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-                  event.preventDefault()
-                  router.history.push(componentHref(group.componentId, hit.path))
-                }}
-              >
-                {hit.title}
-              </a>
-              {hit.snippet !== "" && <p className="text-sm text-fg-muted">{hit.snippet}</p>}
-            </li>
-          ))}
-        </ol>
+        <TableCard>
+          <ol className="divide-y divide-hairline">
+            {group.hits.map((hit) => (
+              <li key={hit.id} className="space-y-1 p-3">
+                <div className="flex items-center justify-end text-xs text-fg-muted">
+                  <span>{dateFormat.format(hit.updatedAt)}</span>
+                </div>
+                {/* A hit's path may carry a query, which the router keeps as given. */}
+                <a
+                  href={componentHref(group.componentId, hit.path)}
+                  className="font-medium hover:underline"
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+                      return
+                    event.preventDefault()
+                    router.history.push(componentHref(group.componentId, hit.path))
+                  }}
+                >
+                  {hit.title}
+                </a>
+                {hit.snippet !== "" && <p className="text-sm text-fg-muted">{hit.snippet}</p>}
+              </li>
+            ))}
+          </ol>
+        </TableCard>
       </section>
     )
   })
