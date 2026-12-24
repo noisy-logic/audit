@@ -180,6 +180,17 @@ any host. There is no sandbox; the permissions a manifest lists are not enforced
   Documents allow 1 MiB and 20,000 nodes; messages and comments allow 256,000 characters and
   5,000 nodes.
 - A comment anchor is limited to 4,096 characters.
+- Titles of linked or mentioned items follow the reader's access, as chips do. Search text,
+  snippets, backlink snippets, heading lists and AI retrieval are written once for every reader,
+  so they keep only the names of people and teams and, in a backlink snippet, the target's own
+  title. Rich text the server returns (descriptions, comments, messages, previews, embeds) and
+  every export show links and mentions of items the reader cannot see without a title (exports
+  write "Restricted item"); an edit by that reader keeps the stored title and alias. Limit: a
+  document open in the editor receives its shared editing state as stored, so the titles its
+  links were written with reach every reader of that document. Masking them per reader would
+  change the stored document format.
+- After an upgrade the server rebuilds search text and references once in the background; until
+  that finishes, search shows results without snippets.
 - The workspace export is `POST /api/admin/export`. A GET request is refused, so a cross-site link
   cannot start an export with the admin's cookies.
 

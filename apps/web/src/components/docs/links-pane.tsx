@@ -8,6 +8,7 @@ import { type DocId, EntityId } from "@audit/domain/ids"
 import { type DocLink, extractLinks } from "@audit/editor/links"
 import { type Mention, extractMentions } from "@audit/editor/mentions"
 import { EntityChip } from "../mentions/entity-chip.tsx"
+import { BacklinkSource } from "./backlinks-panel.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { backlinksQuery } from "./queries.ts"
 import { useEditorDoc } from "./outline-pane.tsx"
@@ -106,11 +107,7 @@ export const LinksPane = ({
               <ul className="flex flex-col items-start gap-2">
                 {linked.map((item) => (
                   <li key={item.sourceId} className="flex max-w-full items-center gap-2">
-                    <EntityChip
-                      id={item.sourceId}
-                      type={item.sourceType}
-                      label={item.sourceTitle}
-                    />
+                    <BacklinkSource item={item} />
                     <BacklinkKinds kinds={item.kinds} />
                   </li>
                 ))}
