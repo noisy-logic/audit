@@ -66,34 +66,42 @@ export function GraphView({
           />
         </Suspense>
       </div>
-      <ul
-        aria-label={t`Legend`}
-        className={`flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted ${
+      {/* Over the drawing, the legend and the cut note share one row that wraps on a phone, so
+          neither covers the other. */}
+      <div
+        className={
           fill
-            ? "absolute start-3 bottom-3 max-w-[60%] rounded-md bg-surface/80 px-2 py-1 backdrop-blur"
-            : ""
-        }`}
+            ? "pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2"
+            : "space-y-2"
+        }
       >
-        {[...counts].map(([type, count]) => (
-          <li key={type} className="flex items-center gap-1">
-            <span
-              aria-hidden="true"
-              className="inline-block size-2.5 rounded-full"
-              style={{ backgroundColor: NODE_COLORS[type] }}
-            />
-            {typeLabel[type]} {count}
-          </li>
-        ))}
-      </ul>
-      {data.truncated && (
-        <output
-          className={`block text-xs text-fg-muted ${fill ? "absolute end-3 bottom-3 rounded-md bg-surface/80 px-2 py-1" : ""}`}
+        <ul
+          aria-label={t`Legend`}
+          className={`flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted ${
+            fill ? "rounded-md bg-surface/80 px-2 py-1 backdrop-blur" : ""
+          }`}
         >
-          <Trans>
-            Showing the first {data.nodes.length} nodes. Narrow the filters to see the rest.
-          </Trans>
-        </output>
-      )}
+          {[...counts].map(([type, count]) => (
+            <li key={type} className="flex items-center gap-1">
+              <span
+                aria-hidden="true"
+                className="inline-block size-2.5 rounded-full"
+                style={{ backgroundColor: NODE_COLORS[type] }}
+              />
+              {typeLabel[type]} {count}
+            </li>
+          ))}
+        </ul>
+        {data.truncated && (
+          <output
+            className={`block text-xs text-fg-muted ${fill ? "rounded-md bg-surface/80 px-2 py-1 backdrop-blur" : ""}`}
+          >
+            <Trans>
+              Showing the first {data.nodes.length} nodes. Narrow the filters to see the rest.
+            </Trans>
+          </output>
+        )}
+      </div>
     </div>
   )
 }
