@@ -70,7 +70,10 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
   // The tag view lists both once the doc is stored (saves are debounced).
   await expect(async () => {
     await page.goto(`/tags?tag=${area}`)
-    await expect(page.getByRole("link", { name: docTitle, exact: true })).toBeVisible({
+    // Scoped to the page: the sidebar lists the doc under Recents too.
+    await expect(
+      page.locator("#main").getByRole("link", { name: docTitle, exact: true }),
+    ).toBeVisible({
       timeout: 2000,
     })
   }).toPass({ timeout: 20_000 })
@@ -80,7 +83,7 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
     "aria-current",
     "page",
   )
-  await page.getByRole("link", { name: docTitle, exact: true }).click()
+  await page.locator("#main").getByRole("link", { name: docTitle, exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/docs/${doc.id}`))
 
   // The board's tag filter keeps only the tagged task, and stays in the URL.
