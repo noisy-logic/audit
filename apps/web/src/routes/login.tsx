@@ -3,7 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
-import { AuthLayout } from "../components/auth-layout.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { KeyRound } from "lucide-react"
+import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
 import { keys, sessionQuery, setupStatusQuery } from "../lib/queries.ts"
@@ -36,7 +39,9 @@ function LoginPage() {
   const failureMessage = (error: { readonly status?: number | undefined }) =>
     error.status === 429
       ? t`Too many sign-in attempts. Wait a minute and try again.`
-      : t`Sign-in failed. Check your details and try again.`
+      : step === "totp"
+        ? t`That code did not work. Check it and try again.`
+        : t`Sign-in failed. Check your email and password and try again.`
 
   const run = async (
     action: () => Promise<{
@@ -91,8 +96,26 @@ function LoginPage() {
     if (await run(() => authClient.twoFactor.verifyTotp({ code }))) await finish()
   }
 
+  const [passkeyFailed, setPasskeyFailed] = useState<string | null>(null)
   const onPasskey = async () => {
-    if (await run(() => authClient.signIn.passkey())) await finish()
+    setPasskeyFailed(null)
+    setPending(true)
+    try {
+      const result = await authClient.signIn.passkey()
+      if (result?.error) {
+        setPasskeyFailed(
+          result.error.status === 429
+            ? t`Too many sign-in attempts. Wait a minute and try again.`
+            : t`Passkey sign-in did not finish. Try again, or use your password.`,
+        )
+        return
+      }
+      await finish()
+    } catch {
+      setPasskeyFailed(t`Cannot reach the server. Check your connection.`)
+    } finally {
+      setPending(false)
+    }
   }
 
   if (step === "totp") {
@@ -100,22 +123,46 @@ function LoginPage() {
       <AuthLayout
         title={t`Two-factor authentication`}
         description={t`Enter the 6-digit code from your authenticator app, or a backup code.`}
+        footer={
+          <button
+            type="button"
+            className={authLinkClass}
+            onClick={() => {
+              setStep("credentials")
+              setFailed(null)
+            }}
+          >
+            <Trans>Back to sign in</Trans>
+          </button>
+        }
       >
         <form className="space-y-4" onSubmit={(event) => void onTotp(event)}>
-          <TextField
-            name="code"
-            label={t`Code`}
-            inputMode="text"
-            autoComplete="one-time-code"
-            required
-          />
-          {failed !== null && (
-            <p role="alert" className="text-sm text-danger">
-              {failed}
-            </p>
-          )}
-          <Button type="submit" className="w-full" disabled={pending}>
-            <Trans>Verify</Trans>
+          <div className="space-y-2">
+            <Label htmlFor="code">
+              <Trans>Code</Trans>
+            </Label>
+            <Input
+              id="code"
+              name="code"
+              inputMode="text"
+              autoComplete="one-time-code"
+              autoCapitalize="off"
+              spellCheck={false}
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the only field of this step, reached by submitting the previous one
+              autoFocus
+              required
+              aria-invalid={failed !== null || undefined}
+              aria-describedby={failed === null ? undefined : "code-error"}
+              className="font-mono tracking-widest"
+            />
+            {failed !== null && (
+              <p id="code-error" role="alert" className="text-sm text-danger">
+                {failed}
+              </p>
+            )}
+          </div>
+          <Button type="submit" size="lg" className="w-full" disabled={pending}>
+            {pending ? t`Verifying…` : t`Verify`}
           </Button>
         </form>
       </AuthLayout>
@@ -123,49 +170,70 @@ function LoginPage() {
   }
 
   return (
-    <AuthLayout title={t`Sign in`} description={t`Sign in to your workspace.`}>
+    <AuthLayout
+      title={t`Sign in`}
+      description={t`Sign in to your workspace.`}
+      footer={
+        // Kept in place while the status loads, so the link does not push the page when it appears.
+        <span className={setup.data?.emailEnabled === true ? undefined : "invisible"}>
+          <Link to="/forgot-password" className={authLinkClass}>
+            <Trans>Forgot password?</Trans>
+          </Link>
+        </span>
+      }
+    >
       <form className="space-y-4" onSubmit={(event) => void onCredentials(event)}>
         <TextField
           name="email"
           type="email"
           label={t`Email`}
           autoComplete="username webauthn"
+          autoCapitalize="off"
+          spellCheck={false}
           required
+          aria-invalid={failed !== null || undefined}
         />
-        <TextField
-          name="password"
-          type="password"
-          label={t`Password`}
-          autoComplete="current-password"
-          required
-        />
-        {failed !== null && (
-          <p role="alert" className="text-sm text-danger">
-            {failed}
-          </p>
-        )}
-        <Button type="submit" className="w-full" disabled={pending}>
-          <Trans>Sign in</Trans>
+        <div className="space-y-2">
+          <Label htmlFor="password">
+            <Trans>Password</Trans>
+          </Label>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            aria-invalid={failed !== null || undefined}
+            aria-describedby={failed === null ? undefined : "signin-error"}
+          />
+          {failed !== null && (
+            <p id="signin-error" role="alert" className="text-sm text-danger">
+              {failed}
+            </p>
+          )}
+        </div>
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+          {pending ? t`Signing in…` : t`Sign in`}
         </Button>
       </form>
-      <div className="relative py-1 text-center text-xs text-fg-muted">
-        <span className="bg-surface px-2">
-          <Trans>or</Trans>
-        </span>
+      <div className="flex items-center gap-3 text-sm text-fg-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-hairline" />
+        <Trans>or</Trans>
+        <span className="h-px flex-1 bg-hairline" />
       </div>
       <Button
         variant="outline"
+        size="lg"
         className="w-full"
         disabled={pending}
         onClick={() => void onPasskey()}
       >
+        <KeyRound aria-hidden="true" />
         <Trans>Sign in with a passkey</Trans>
       </Button>
-      {setup.data?.emailEnabled === true && (
-        <p className="text-center text-sm">
-          <Link to="/forgot-password" className="underline underline-offset-4">
-            <Trans>Forgot password?</Trans>
-          </Link>
+      {passkeyFailed !== null && (
+        <p role="alert" className="-mt-3 text-sm text-danger">
+          {passkeyFailed}
         </p>
       )}
     </AuthLayout>

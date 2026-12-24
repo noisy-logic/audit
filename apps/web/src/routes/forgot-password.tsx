@@ -3,7 +3,8 @@ import { useMutation } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
-import { AuthLayout } from "../components/auth-layout.tsx"
+import { MailCheck } from "lucide-react"
+import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
@@ -31,17 +32,24 @@ function ForgotPasswordPage() {
     request.mutate(formValue(event.currentTarget, "email"))
   }
 
+  const backToSignIn = (
+    <Link to="/login" className={authLinkClass}>
+      <Trans>Back to sign in</Trans>
+    </Link>
+  )
+
   if (request.isSuccess) {
     return (
-      <AuthLayout title={t`Check your email`}>
-        <p className="text-sm text-fg-muted">
+      <AuthLayout title={t`Check your email`} footer={backToSignIn}>
+        <p className="flex items-start gap-3 text-fg-muted">
+          <MailCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-success" />
           <Trans>
-            If an account exists for that address, a password-reset link is on its way. The link
-            expires soon.
+            If an account exists for {request.variables}, a password-reset link is on its way. The
+            link expires soon.
           </Trans>
         </p>
-        <Button variant="outline" className="mt-4 w-full" render={<Link to="/login" />}>
-          <Trans>Back to sign in</Trans>
+        <Button variant="outline" className="w-full" onClick={() => request.reset()}>
+          <Trans>Use another email</Trans>
         </Button>
       </AuthLayout>
     )
@@ -51,18 +59,22 @@ function ForgotPasswordPage() {
     <AuthLayout
       title={t`Forgot password`}
       description={t`Enter your email and we will send you a reset link.`}
+      footer={backToSignIn}
     >
       <form className="space-y-4" onSubmit={onSubmit}>
-        <TextField name="email" type="email" label={t`Email`} autoComplete="email" required />
+        <TextField
+          name="email"
+          type="email"
+          label={t`Email`}
+          autoComplete="username"
+          autoCapitalize="off"
+          spellCheck={false}
+          required
+        />
         {request.error !== null && <ErrorMessage error={request.error} />}
-        <Button type="submit" className="w-full" disabled={request.isPending}>
-          <Trans>Send reset link</Trans>
+        <Button type="submit" size="lg" className="w-full" disabled={request.isPending}>
+          {request.isPending ? t`Sending…` : t`Send reset link`}
         </Button>
-        <p className="text-center text-sm">
-          <Link to="/login" className="underline underline-offset-4">
-            <Trans>Back to sign in</Trans>
-          </Link>
-        </p>
       </form>
     </AuthLayout>
   )
