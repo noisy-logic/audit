@@ -101,6 +101,11 @@ msgstr "{0, plural, one {# aberta} other {# abertas}}"
 msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
 msgstr "{0, plural, one {# arquivo órfão pode ser removido} other {# arquivos órfãos podem ser removidos}}"
 
+#. placeholder {0}: otherTitles.length
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0, plural, one {# other doc waiting to sync} other {# other docs waiting to sync}}"
+msgstr "{0, plural, one {# outro documento aguardando sincronização} other {# outros documentos aguardando sincronização}}"
+
 #. placeholder {0}: data.pinCount
 #: ../../apps/web/src/components/chat/channel-header.tsx
 msgid "{0, plural, one {# pinned message} other {# pinned messages}}"
@@ -10859,6 +10864,10 @@ msgstr "Você entrou em {0}"
 msgid "email.footer"
 msgstr "Você recebe este e-mail porque as notificações por e-mail estão ativas. Altere isso nas suas configurações."
 
+#: ../../apps/web/src/routes/login.tsx
+msgid "You signed out while offline. Nothing of yours is kept in this browser, and your session ends as soon as the server can be reached."
+msgstr "Você saiu sem conexão. Nada seu fica neste navegador, e sua sessão termina assim que o servidor puder ser alcançado."
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
 msgid "email.invite_subject"
@@ -10883,6 +10892,14 @@ msgstr "Você:"
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
 msgstr "Depois disso, sua conta fica protegida só pela senha. Seus códigos de backup param de funcionar."
+
+#: ../../apps/web/src/components/docs/unsynced-docs.ts
+msgid "Your edits to “{title}” could not be saved: you can no longer open this document."
+msgstr "Não foi possível salvar suas alterações em “{title}”: você não pode mais abrir este documento."
+
+#: ../../apps/web/src/components/docs/unsynced-docs.ts
+msgid "Your edits to “{title}” could not be saved."
+msgstr "Não foi possível salvar suas alterações em “{title}”."
 
 #: ../../apps/web/src/routes/_app.calendar.tsx
 #~ msgid "Your events, shared calendars and task due dates."

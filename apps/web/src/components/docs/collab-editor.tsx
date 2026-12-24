@@ -7,13 +7,12 @@ import {
   useState,
   type ChangeEvent,
 } from "react"
-import { HocuspocusProvider } from "@hocuspocus/provider"
+import type { HocuspocusProvider } from "@hocuspocus/provider"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import * as Y from "yjs"
 import type { Editor, JSONContent, Range } from "@tiptap/core"
-import { CHANGES_NOT_SAVED } from "@audit/contracts/collab"
 import type { DocId, EntityId, TaskId } from "@audit/domain/ids"
 import type { ResourceRole } from "@audit/domain/roles"
 import { Button } from "@audit/ui/button.tsx"
@@ -55,16 +54,10 @@ import { selectionDoc } from "../editor/markdown-clipboard.ts"
 import { useCopyMarkdown, useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { Folding } from "../blocks/folding.ts"
 import { syncState, type SyncState } from "./sync-state.ts"
-import { setUnsynced } from "./unsynced-docs.ts"
+import { closeLiveDoc, openLiveDoc, setLiveDocTitle, type LiveDoc } from "./unsynced-docs.ts"
 import { useOnline } from "../../lib/connection.ts"
 import { ObsidianKeys } from "../editor/obsidian-keys.ts"
 import { FindReplace } from "../editor/find-replace.ts"
-
-/** Hocuspocus endpoint on the page's own origin; the session cookie authenticates it. */
-const collabUrl = () => {
-  const scheme = window.location.protocol === "https:" ? "wss" : "ws"
-  return `${scheme}://${window.location.host}/collab`
-}
 
 export interface CollabUser {
   readonly name: string
@@ -74,39 +67,18 @@ export interface CollabUser {
 /** Viewers and commenters only ever see the document; the server enforces this too. */
 const canWrite = (role: ResourceRole) => role === "manager" || role === "editor"
 
-interface Live {
-  readonly ydoc: Y.Doc
-  readonly provider: HocuspocusProvider
-}
-
-/** Opens the Hocuspocus connection for one doc; cleaned up on unmount or doc change. */
-const useLiveDoc = (
-  docId: DocId,
-  user: CollabUser,
-  onFailed: () => void,
-  onUnsaved: () => void,
-): Live | null => {
-  const [live, setLive] = useState<Live | null>(null)
+/**
+ * Takes the live copy of one doc while the editor shows it (`unsynced-docs.ts`): one this tab kept
+ * with waiting edits, or a new connection. Leaving keeps it while edits wait for the server.
+ */
+const useLiveDoc = (docId: DocId, onFailed: () => void, onUnsaved: () => void): LiveDoc | null => {
+  const [live, setLive] = useState<LiveDoc | null>(null)
   useEffect(() => {
-    const ydoc = new Y.Doc()
-    const provider = new HocuspocusProvider({
-      url: collabUrl(),
-      name: `doc:${docId}`,
-      document: ydoc,
-      onAuthenticationFailed: onFailed,
-    })
-    provider.on("close", ({ event }: { event: CloseEvent }) => {
-      if (event.code !== CHANGES_NOT_SAVED) return
-      // The server refused this user's edits, so reconnecting would only replay them.
-      onUnsaved()
-      provider.disconnect()
-    })
-    setLive({ ydoc, provider })
-    return () => {
-      provider.destroy()
-      ydoc.destroy()
-    }
-    // user is stable for the component's lifetime; onFailed is a callback from the parent.
+    const handlers = { onFailed, onUnsaved }
+    const doc = openLiveDoc(docId, handlers)
+    setLive(doc)
+    return () => closeLiveDoc(doc, handlers)
+    // The callbacks only set this editor's state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId])
   return live
@@ -160,28 +132,28 @@ export const DocEditor = (props: DocEditorProps) => {
   const [unsaved, setUnsaved] = useState(false)
   const live = useLiveDoc(
     props.docId,
-    props.user,
     () => setFailed(true),
     () => setUnsaved(true),
   )
   const report = useEffectEvent((state: SyncState) => props.onSync?.(state))
   const online = useOnline()
+  const title = useQuery(docQuery(props.docId)).data?.title
+  useEffect(() => {
+    if (live !== null && title !== undefined) setLiveDocTitle(live.docId, title)
+  }, [live, title])
   useEffect(() => {
     if (live === null) return
     const { provider } = live
     let disconnected = false
     const update = () => {
-      const state = syncState({
-        unsaved,
-        online: online && !disconnected,
-        synced: provider.isSynced,
-        pending: provider.hasUnsyncedChanges,
-      })
-      setUnsynced(
-        props.docId,
-        provider.hasUnsyncedChanges && (state === "offline" || state === "connecting"),
+      report(
+        syncState({
+          unsaved,
+          online: online && !disconnected,
+          synced: provider.isSynced,
+          pending: provider.hasUnsyncedChanges,
+        }),
       )
-      report(state)
     }
     const onStatus = ({ status }: { status: string }) => {
       disconnected = status === "disconnected"
@@ -195,10 +167,8 @@ export const DocEditor = (props: DocEditorProps) => {
       provider.off("status", onStatus)
       provider.off("synced", update)
       provider.off("unsyncedChanges", update)
-      // The provider goes with the editor, and the edits it held with it.
-      setUnsynced(props.docId, false)
     }
-  }, [live, unsaved, online, props.docId])
+  }, [live, unsaved, online])
   if (failed)
     return (
       <p role="alert" className="text-danger text-sm">
@@ -259,7 +229,8 @@ const LiveEditor = (
   props: DocEditorProps & { readonly ydoc: Y.Doc; readonly provider: HocuspocusProvider },
 ) => {
   const { t } = useLingui()
-  const [scope, setScope] = useState<"read-write" | "readonly" | undefined>(undefined)
+  // A doc kept from an earlier visit already passed its handshake.
+  const [scope, setScope] = useState(props.provider.authorizedScope)
   const [slash, setSlash] = useState<SlashState | null>(null)
   const [taskDialog, setTaskDialog] = useState<{ range: Range } | null>(null)
   const [error, setError] = useState<string | null>(null)

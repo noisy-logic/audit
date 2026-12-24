@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { BASE_URL, OWNER, api, paragraph, signIn, unique } from "./helpers.ts"
+import { BASE_URL, OWNER, api, newMember, paragraph, signIn, unique } from "./helpers.ts"
 
 interface Channel {
   readonly id: string
@@ -298,6 +298,51 @@ test("files picked and dropped in a thread are all in the reply", async ({ page 
   const reply = thread.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: text })
   await expect(reply).toContainText(picked.name)
   await expect(reply).toContainText(dropped.name)
+})
+
+test("a plain member attaches files picked, pasted and dropped in a channel", async ({
+  page,
+  browser,
+}) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("member files").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const member = await newMember(page, browser, "Attacher")
+  try {
+    const me = await api<{ userId: string }>(member.context.request, "GET", "/api/me")
+    await api(page.request, "POST", `/api/chat/channels/${channel.id}/members`, {
+      userIds: [me.userId],
+    })
+    await member.page.goto(`/c/${channel.id}`)
+    const composer = member.page.getByRole("textbox", { name: /^Message / })
+    await composer.click()
+    const text = unique("Member files")
+    await member.page.keyboard.type(text)
+    const picked = textFile("member picked")
+    await member.page
+      .locator("input[type=file]")
+      .first()
+      .setInputFiles([{ name: picked.name, mimeType: picked.type, buffer: Buffer.from("p") }])
+    await expect(composer).toContainText(picked.name)
+    const pasted = textFile("member pasted")
+    await pasteFiles(composer, [pasted])
+    await expect(composer).toContainText(pasted.name)
+    const dropped = textFile("member dropped")
+    await dropFiles(member.page, composer, [dropped])
+    await expect(composer).toContainText(dropped.name)
+    await expect(member.page.getByText("You do not have permission to do that.")).toHaveCount(0)
+    await member.page.keyboard.press("Enter")
+
+    const sent = member.page
+      .getByRole("article", { name: new RegExp(`^${member.name}, `) })
+      .filter({ hasText: text })
+    await expect(sent).toContainText(picked.name)
+    await expect(sent).toContainText(pasted.name)
+    await expect(sent).toContainText(dropped.name)
+  } finally {
+    await member.context.close()
+  }
 })
 
 test("Threads and Saved rows have a menu with Copy link", async ({ page }) => {

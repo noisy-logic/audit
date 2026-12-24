@@ -101,6 +101,11 @@ msgstr "{0, plural, one {# open} other {# open}}"
 msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
 msgstr "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
 
+#. placeholder {0}: otherTitles.length
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0, plural, one {# other doc waiting to sync} other {# other docs waiting to sync}}"
+msgstr "{0, plural, one {# other doc waiting to sync} other {# other docs waiting to sync}}"
+
 #. placeholder {0}: data.pinCount
 #: ../../apps/web/src/components/chat/channel-header.tsx
 msgid "{0, plural, one {# pinned message} other {# pinned messages}}"
@@ -10868,6 +10873,10 @@ msgstr "You joined {0}"
 msgid "email.footer"
 msgstr "You receive this email because email notifications are on. Change this in your settings."
 
+#: ../../apps/web/src/routes/login.tsx
+msgid "You signed out while offline. Nothing of yours is kept in this browser, and your session ends as soon as the server can be reached."
+msgstr "You signed out while offline. Nothing of yours is kept in this browser, and your session ends as soon as the server can be reached."
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
 msgid "email.invite_subject"
@@ -10892,6 +10901,14 @@ msgstr "You:"
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
 msgstr "Your account is protected by your password alone afterwards. Your backup codes stop working."
+
+#: ../../apps/web/src/components/docs/unsynced-docs.ts
+msgid "Your edits to “{title}” could not be saved: you can no longer open this document."
+msgstr "Your edits to “{title}” could not be saved: you can no longer open this document."
+
+#: ../../apps/web/src/components/docs/unsynced-docs.ts
+msgid "Your edits to “{title}” could not be saved."
+msgstr "Your edits to “{title}” could not be saved."
 
 #: ../../apps/web/src/routes/_app.calendar.tsx
 #~ msgid "Your events, shared calendars and task due dates."

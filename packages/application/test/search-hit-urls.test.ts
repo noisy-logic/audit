@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createCalendar, createEvent } from "@audit/application/calendar/commands"
 import { uploadFile } from "@audit/application/files/commands"
 import { createTeam } from "@audit/application/identity/commands"
-import { createBoard, createProject, grantProjectAccess } from "@audit/application/projects/commands"
+import {
+  createBoard,
+  createProject,
+  grantProjectAccess,
+} from "@audit/application/projects/commands"
 import { quick, search } from "@audit/application/search/queries"
 import type { EntityId } from "@audit/domain/ids"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"

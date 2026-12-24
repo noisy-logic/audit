@@ -101,6 +101,11 @@ msgstr ""
 msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
 msgstr ""
 
+#. placeholder {0}: otherTitles.length
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0, plural, one {# other doc waiting to sync} other {# other docs waiting to sync}}"
+msgstr ""
+
 #. placeholder {0}: data.pinCount
 #: ../../apps/web/src/components/chat/channel-header.tsx
 msgid "{0, plural, one {# pinned message} other {# pinned messages}}"
@@ -10659,6 +10664,10 @@ msgstr ""
 msgid "email.footer"
 msgstr ""
 
+#: ../../apps/web/src/routes/login.tsx
+msgid "You signed out while offline. Nothing of yours is kept in this browser, and your session ends as soon as the server can be reached."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
 msgid "email.invite_subject"
@@ -10678,6 +10687,14 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
+msgstr ""
+
+#: ../../apps/web/src/components/docs/unsynced-docs.ts
+msgid "Your edits to “{title}” could not be saved: you can no longer open this document."
+msgstr ""
+
+#: ../../apps/web/src/components/docs/unsynced-docs.ts
+msgid "Your edits to “{title}” could not be saved."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.calendar.tsx

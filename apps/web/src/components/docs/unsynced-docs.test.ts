@@ -1,6 +1,73 @@
 import "../../../test/dom.ts"
-import { afterEach, describe, expect, test } from "bun:test"
-import { discardUnsynced, setUnsynced, unsyncedDocCount } from "./unsynced-docs.ts"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
+import { WebSocketStatus, type HocuspocusProvider } from "@hocuspocus/provider"
+import { toast } from "sonner"
+import type * as Y from "yjs"
+import { CHANGES_NOT_SAVED } from "@audit/contracts/collab"
+import type { LiveDocHandlers } from "./unsynced-docs.ts"
+// Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
+const {
+  closeLiveDoc,
+  discardUnsynced,
+  openLiveDoc,
+  otherUnsyncedTitles,
+  setLiveDocTitle,
+  unsyncedDocCount,
+} = await import("./unsynced-docs.ts")
+
+/** Stands in for the Hocuspocus connection: the test plays the server. */
+class FakeProvider {
+  readonly listeners = new Map<string, Set<(payload: never) => void>>()
+  unsyncedChanges = 0
+  isSynced = false
+  destroyed = false
+  awareness = { setLocalState: () => {} }
+  configuration = { websocketProvider: { status: WebSocketStatus.Disconnected } }
+  constructor(readonly ydoc: Y.Doc) {
+    // Like the real provider: a local edit waits for the server's confirmation.
+    ydoc.on("update", (_update: Uint8Array, origin: unknown) => {
+      if (origin === this) return
+      this.unsyncedChanges += 1
+      this.emit("unsyncedChanges", {})
+    })
+  }
+  get hasUnsyncedChanges() {
+    return this.unsyncedChanges > 0
+  }
+  on(name: string, listener: (payload: never) => void) {
+    const set = this.listeners.get(name) ?? new Set()
+    set.add(listener)
+    this.listeners.set(name, set)
+  }
+  emit(name: string, payload: unknown) {
+    for (const listener of this.listeners.get(name) ?? [])
+      (listener as (p: unknown) => void)(payload)
+  }
+  connect() {
+    this.configuration.websocketProvider.status = WebSocketStatus.Connected
+    this.isSynced = true
+    this.emit("status", { status: WebSocketStatus.Connected })
+  }
+  confirm() {
+    this.unsyncedChanges = 0
+    this.emit("unsyncedChanges", {})
+  }
+  disconnect() {}
+  destroy() {
+    this.destroyed = true
+  }
+}
+
+let created: FakeProvider[] = []
+const connect = (_docId: string, ydoc: Y.Doc) => {
+  const provider = new FakeProvider(ydoc)
+  created.push(provider)
+  return provider as unknown as HocuspocusProvider
+}
+const editor = (): LiveDocHandlers => ({ onFailed: () => {}, onUnsaved: () => {} })
+const type = (ydoc: Y.Doc, text: string) => ydoc.getText("t").insert(0, text)
+/** Lets a pending drop (queued as a microtask before this one) run. */
+const settle = () => Promise.resolve()
 
 /** Whether leaving the page now would ask first. */
 const asks = () => {
@@ -9,25 +76,106 @@ const asks = () => {
   return event.defaultPrevented
 }
 
-afterEach(discardUnsynced)
+afterEach(async () => {
+  discardUnsynced()
+  for (const provider of created) provider.confirm()
+  await settle()
+  created = []
+})
 
-describe("leaving with edits only this tab holds", () => {
-  test("asks while a doc holds them, and stops once every doc synced", () => {
-    expect(asks()).toBe(false)
-    setUnsynced("a", true)
-    setUnsynced("b", true)
-    expect(unsyncedDocCount()).toBe(2)
+describe("edits made offline outlive the editor", () => {
+  test("leaving the doc keeps them, opening it again shows them, and they go once confirmed", async () => {
+    const first = editor()
+    const doc = openLiveDoc("a", first, connect)
+    type(doc.ydoc, "offline words")
+    expect(unsyncedDocCount()).toBe(1)
+    closeLiveDoc(doc, first)
+    await settle()
+    expect(created[0]?.destroyed).toBe(false)
+    expect(unsyncedDocCount()).toBe(1)
     expect(asks()).toBe(true)
-    setUnsynced("a", false)
-    expect(asks()).toBe(true)
-    setUnsynced("b", false)
+
+    const again = editor()
+    const reopened = openLiveDoc("a", again, connect)
+    expect(reopened.ydoc.getText("t").toString()).toBe("offline words")
+    expect(created).toHaveLength(1)
+    closeLiveDoc(reopened, again)
+
+    created[0]?.connect()
+    created[0]?.confirm()
+    await settle()
+    expect(created[0]?.destroyed).toBe(true)
+    expect(unsyncedDocCount()).toBe(0)
     expect(asks()).toBe(false)
   })
 
-  test("signing out discards them without asking again", () => {
-    setUnsynced("a", true)
+  test("an edit typed just before leaving while online is sent before the connection goes", async () => {
+    const handlers = editor()
+    const doc = openLiveDoc("b", handlers, connect)
+    created[0]?.connect()
+    type(doc.ydoc, "last words")
+    closeLiveDoc(doc, handlers)
+    await settle()
+    expect(created[0]?.destroyed).toBe(false)
+    // On its way: leaving the page does not ask.
+    expect(asks()).toBe(false)
+    created[0]?.confirm()
+    await settle()
+    expect(created[0]?.destroyed).toBe(true)
+  })
+
+  test("a doc left without edits closes its connection at once", async () => {
+    const handlers = editor()
+    const doc = openLiveDoc("c", handlers, connect)
+    closeLiveDoc(doc, handlers)
+    await settle()
+    expect(created[0]?.destroyed).toBe(true)
+  })
+
+  test("the status bar names the other docs waiting", () => {
+    const one = editor()
+    const docA = openLiveDoc("a", one, connect)
+    setLiveDocTitle("a", "Plan")
+    type(docA.ydoc, "x")
+    closeLiveDoc(docA, one)
+    expect(otherUnsyncedTitles("b")).toEqual(["Plan"])
+    expect(otherUnsyncedTitles("a")).toEqual([])
+  })
+
+  test("losing access names the doc whose kept edits could not be saved", async () => {
+    const error = spyOn(toast, "error")
+    try {
+      const handlers = editor()
+      const doc = openLiveDoc("d", handlers, connect)
+      setLiveDocTitle("d", "Budget")
+      type(doc.ydoc, "x")
+      closeLiveDoc(doc, handlers)
+      created[0]?.emit("authenticationFailed", { reason: "permission-denied" })
+      expect(error.mock.calls[0]?.[0]).toContain("Budget")
+      expect(created[0]?.destroyed).toBe(true)
+      expect(unsyncedDocCount()).toBe(0)
+
+      const other = editor()
+      const refused = openLiveDoc("e", other, connect)
+      setLiveDocTitle("e", "Notes")
+      type(refused.ydoc, "x")
+      closeLiveDoc(refused, other)
+      created[1]?.emit("close", { event: { code: CHANGES_NOT_SAVED } })
+      expect(error.mock.calls[1]?.[0]).toContain("Notes")
+      expect(created[1]?.destroyed).toBe(true)
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  test("signing out discards the kept docs without asking again", async () => {
+    const handlers = editor()
+    const doc = openLiveDoc("f", handlers, connect)
+    type(doc.ydoc, "x")
+    closeLiveDoc(doc, handlers)
     discardUnsynced()
     expect(unsyncedDocCount()).toBe(0)
     expect(asks()).toBe(false)
+    expect(created[0]?.destroyed).toBe(true)
   })
 })

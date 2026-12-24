@@ -554,7 +554,13 @@ describe("edits by a person who reads hidden links masked", () => {
   test("editing one occurrence or the following ones keeps the series' stored titles", async () => {
     const description = rich(text("standup "), {
       type: "wikilink",
-      attrs: { targetType: "doc", targetId: secret, anchor: null, alias: "the plan", title: SECRET },
+      attrs: {
+        targetType: "doc",
+        targetId: secret,
+        anchor: null,
+        alias: "the plan",
+        title: SECRET,
+      },
     })
     const series = await runAs(
       database,
@@ -590,7 +596,8 @@ describe("edits by a person who reads hidden links masked", () => {
         },
       }),
     )
-    const current = await database.superuser`select version from entities where id = ${series.eventId}`
+    const current =
+      await database.superuser`select version from entities where id = ${series.eventId}`
     await runAs(
       database,
       ana.actor,

@@ -66,6 +66,8 @@ test("? on a row opens the shortcut list instead of finding a doc", async () => 
   const row = view.getByRole("link", { name: "A" })
   row.focus()
   fireEvent.keyDown(row, { key: "?" })
-  await waitFor(() => expect(view.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeDefined())
+  await waitFor(() =>
+    expect(view.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeDefined(),
+  )
   setShortcutsHelpOpen(false)
 })

@@ -19,7 +19,8 @@ const onBrowserChange = () => {
   emit()
 }
 
-const subscribe = (listener: () => void) => {
+/** Runs `listener` whenever the app goes online or offline; returns the unsubscribe. */
+export const subscribeOnline = (listener: () => void): (() => void) => {
   if (listeners.size === 0) {
     window.addEventListener("online", onBrowserChange)
     window.addEventListener("offline", onBrowserChange)
@@ -34,7 +35,8 @@ const subscribe = (listener: () => void) => {
   }
 }
 
-const isOnline = () => navigator.onLine && serverReachable
+/** `true` while the app can reach the server. */
+export const isOnline = (): boolean => navigator.onLine && serverReachable
 
 /**
  * Records whether the server just answered (`true`) or a request never reached it (`false`).
@@ -48,7 +50,7 @@ export const reportServerReachable = (reachable: boolean): void => {
 }
 
 /** `true` while the app can reach the server; re-renders when that changes. */
-export const useOnline = (): boolean => useSyncExternalStore(subscribe, isOnline, () => true)
+export const useOnline = (): boolean => useSyncExternalStore(subscribeOnline, isOnline, () => true)
 
 /**
  * Asks the server whether it is there, after a realtime connection dropped: a socket can end for

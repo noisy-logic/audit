@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { useLingui } from "@lingui/react/macro"
+import { plural } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/react-query"
 import {
   BookOpen,
@@ -25,6 +26,7 @@ import {
 import { backlinksQuery } from "./queries.ts"
 import { docStats, type TextStats } from "./doc-stats.ts"
 import type { SyncState } from "./sync-state.ts"
+import { otherUnsyncedTitles, subscribeUnsynced, unsyncedSnapshot } from "./unsynced-docs.ts"
 
 export type DocView = "read" | "edit" | "source"
 
@@ -100,6 +102,13 @@ export const StatusBar = ({
     enabled: docId !== null,
   })
   const stats = useStats(editor)
+  // Docs left with edits this tab still holds: they sync on their own once the connection is back.
+  useSyncExternalStore(subscribeUnsynced, unsyncedSnapshot)
+  const otherTitles = otherUnsyncedTitles(docId)
+  const othersLabel = plural(otherTitles.length, {
+    one: "# other doc waiting to sync",
+    other: "# other docs waiting to sync",
+  })
   const linkCount = backlinks.data?.reduce((sum, group) => sum + group.items.length, 0) ?? 0
   const number = (value: number) => new Intl.NumberFormat(i18n.locale).format(value)
   const viewLabel: Record<DocView, string> = {
@@ -211,6 +220,16 @@ export const StatusBar = ({
           <span className="sr-only">{syncLabel[sync]}</span>
         )}
       </output>
+      {otherTitles.length > 0 && (
+        <span
+          className="inline-flex h-6 items-center gap-1 px-1.5 text-fg-muted"
+          title={`${othersLabel}: ${otherTitles.join(", ")}`}
+        >
+          <CloudOff aria-hidden="true" className="size-3.5" />
+          {othersLabel}
+          <span className="sr-only">: {otherTitles.join(", ")}</span>
+        </span>
+      )}
     </section>
   )
 }

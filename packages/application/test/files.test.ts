@@ -126,10 +126,7 @@ describe("attaching files to a message", () => {
     )(chat.addMembers.execute({ channelId: channel.id, userIds: [member.userId] }))
     expect(failureTag(await attach(member, channel.id))).toBe("success")
 
-    const dm = await runAs(
-      database,
-      member.actor,
-    )(chat.openDm.execute({ userIds: [owner.userId] }))
+    const dm = await runAs(database, member.actor)(chat.openDm.execute({ userIds: [owner.userId] }))
     expect(failureTag(await attach(member, dm.id))).toBe("success")
   })
 
@@ -165,8 +162,7 @@ describe("attaching files to a message", () => {
         role: "viewer",
       }),
     )
-    const rows =
-      await database.superuser`select id from channels where project_id = ${project.id}`
+    const rows = await database.superuser`select id from channels where project_id = ${project.id}`
     const channelId = rows[0]?.id as string
     expect(failureTag(await attach(viewer, channelId))).toBe("Forbidden")
     expect(failureTag(await attach(owner, channelId))).toBe("success")
