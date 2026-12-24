@@ -2767,6 +2767,7 @@ msgstr "Direct"
 msgid "Direct links"
 msgstr "Direct links"
 
+#: ../../apps/web/src/components/chat/hit-title.ts
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "Direct message"
 msgstr "Direct message"
@@ -8878,6 +8879,7 @@ msgid "Until {0}"
 msgstr "Until {0}"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/chat/hit-title.ts
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx

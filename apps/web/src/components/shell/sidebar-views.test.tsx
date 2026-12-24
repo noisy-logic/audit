@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event"
 import { serveApi } from "../../../test/api.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
+import { channelsQuery } from "../../lib/chat.ts"
+import { quickFindQuery } from "../../lib/search.ts"
 import { admin, member, seedShell } from "./fixtures.ts"
 // Loaded after dom.ts registers the Lingui macro mock.
 const { SidebarProvider } = await import("@audit/ui/sidebar.tsx")
@@ -116,5 +118,30 @@ describe("collapsed rail", () => {
     await userEvent.hover(inbox)
     await Bun.sleep(50)
     expect(within(document.body).queryByText("Inbox (3 unread notifications)")).toBeNull()
+  })
+})
+
+describe("recents", () => {
+  test("a direct message, which has no name, shows the people in it", async () => {
+    const dm = "00000000-0000-4000-8000-0000000000d1"
+    await renderWithProviders(
+      <SidebarProvider defaultOpen>
+        <AppSidebar me={member} />
+      </SidebarProvider>,
+      {
+        route: "/",
+        seed: (queryClient) => {
+          seedShell(queryClient)
+          queryClient.setQueryData(channelsQuery.queryKey, [
+            { id: dm, kind: "dm", name: "", people: [{ id: "u2", name: "Grace Hopper" }] },
+          ] as never)
+          queryClient.setQueryData(quickFindQuery("").queryKey, [
+            { entityId: dm, type: "channel", title: "", url: `/c/${dm}`, projectId: null },
+          ] as never)
+        },
+      },
+    )
+    const recents = within(document.body).getByRole("list", { name: "Recents" })
+    expect(within(recents).getByRole("link", { name: "Grace Hopper" })).toBeDefined()
   })
 })

@@ -38,6 +38,7 @@ import {
 } from "@audit/ui/menu.tsx"
 import { Progress } from "@audit/ui/progress.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
+import { useHitTitle } from "../chat/hit-title.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
 import { spaceTreeQuery } from "../docs/queries.ts"
@@ -111,6 +112,7 @@ export function HomePage({ me }: { readonly me: Me }) {
   const calendars = useQuery(calendarsQuery)
   const inbox = useQuery(notificationsQuery(false))
   const recents = useQuery(quickFindQuery(""))
+  const titleOf = useHitTitle()
   const space = useQuery(spaceTreeQuery)
   const projects = useQuery(projectsQuery)
 
@@ -245,14 +247,14 @@ export function HomePage({ me }: { readonly me: Me }) {
         ref: {
           id: hit.entityId,
           type: hit.type,
-          title: hit.title,
+          title: titleOf(hit),
           restricted: false,
           deleted: false,
         },
         href: hit.url,
       }}
       leading={<EntityTypeIcon type={hit.type} />}
-      title={hit.title}
+      title={titleOf(hit)}
       meta={typeLabel(hit.type)}
     />
   )
