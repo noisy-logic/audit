@@ -98,7 +98,7 @@ export function Relations({ task, projectId, canEdit }: RelationsProps) {
       )}
       {canEdit && (
         <div className="space-y-3 rounded-md border border-hairline p-3">
-          <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <div className="grid gap-3 sm:grid-cols-[13rem_minmax(0,1fr)]">
             <div className="space-y-2">
               <Label htmlFor="relation-kind">{t`Relation type`}</Label>
               <Select

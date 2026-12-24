@@ -24,8 +24,9 @@ export const Route = createFileRoute("/_app/$")({
 function NotFoundPage() {
   const { t } = useLingui()
   return (
-    <PageBody width="form" className="pt-8 md:pt-16">
+    <PageBody width="form">
       <EmptyState
+        size="lg"
         icon={FileQuestion}
         title={t`Page not found`}
         description={t`The page you were looking for does not exist or was moved.`}

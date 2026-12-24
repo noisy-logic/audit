@@ -32,7 +32,10 @@ interface TaskFieldsProps {
   readonly onSave: (patch: UpdateTaskInput) => void
 }
 
-/** One property: its name on the left, its value or control on the right. */
+/**
+ * One property: its name on the left, its value or control on the right. The name sits on the
+ * value's first line, so a value that wraps (several assignees) keeps its label at the top.
+ */
 function Property({
   label,
   htmlFor,
@@ -43,15 +46,20 @@ function Property({
   readonly children: ReactNode
 }) {
   return (
-    <div className="grid min-h-(--control-md) grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3">
+    <div className="grid min-h-(--control-md) grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-x-3">
       {htmlFor === undefined ? (
-        <span className="text-sm text-fg-muted">{label}</span>
+        <span className="flex min-h-(--control-md) items-center text-sm text-fg-muted">
+          {label}
+        </span>
       ) : (
-        <Label htmlFor={htmlFor} className="text-sm font-normal text-fg-muted">
+        <Label
+          htmlFor={htmlFor}
+          className="flex min-h-(--control-md) items-center text-sm font-normal text-fg-muted"
+        >
           {label}
         </Label>
       )}
-      <div className="min-w-0">{children}</div>
+      <div className="flex min-h-(--control-md) min-w-0 items-center">{children}</div>
     </div>
   )
 }
@@ -222,11 +230,11 @@ function AssigneesField({
   )
   return (
     <Property label={t`Assignees`}>
-      <div className="flex min-h-(--control-md) flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-start gap-1.5 py-1">
         {assigned.length === 0 ? (
-          <span className="text-base text-fg-muted">{t`No one`}</span>
+          <span className="min-w-0 flex-1 py-px text-base text-fg-muted">{t`No one`}</span>
         ) : (
-          <ul aria-label={t`Assignees`} className="flex flex-wrap gap-1.5">
+          <ul aria-label={t`Assignees`} className="flex min-w-0 flex-1 flex-wrap gap-1.5">
             {assigned.map((name, index) => (
               <li
                 key={task.assignees[index]}
@@ -248,7 +256,7 @@ function AssigneesField({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="ms-auto"
+                  className="-my-0.5 shrink-0"
                   aria-label={t`Change assignees`}
                 />
               }
@@ -335,11 +343,11 @@ function LabelsField({
   const assigned = (labels.data ?? []).filter((label) => task.labels.includes(label.id))
   return (
     <Property label={t`Labels`}>
-      <div className="flex min-h-(--control-md) flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-start gap-1.5 py-1">
         {assigned.length === 0 ? (
-          <span className="text-base text-fg-muted">{t`No labels yet.`}</span>
+          <span className="min-w-0 flex-1 py-px text-base text-fg-muted">{t`No labels`}</span>
         ) : (
-          <ul aria-label={t`Assigned labels`} className="flex flex-wrap gap-1.5">
+          <ul aria-label={t`Assigned labels`} className="flex min-w-0 flex-1 flex-wrap gap-1.5">
             {assigned.map((label) => (
               <li
                 key={label.id}
@@ -363,7 +371,7 @@ function LabelsField({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="ms-auto"
+                  className="-my-0.5 shrink-0"
                   aria-label={t`Add label`}
                 />
               }

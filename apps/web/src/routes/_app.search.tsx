@@ -520,16 +520,23 @@ function ResultRow({
               )}
             </p>
           )}
+          {/* Each separator travels with the part after it, so a wrapped line never ends on "·". */}
           <p className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
             <span>{typeLabel}</span>
             {project !== undefined && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{project}</span>
-              </>
+              <span>
+                <span aria-hidden="true" className="me-2">
+                  ·
+                </span>
+                {project}
+              </span>
             )}
-            <span aria-hidden="true">·</span>
-            <span>{date}</span>
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="me-2">
+                ·
+              </span>
+              {date}
+            </span>
           </p>
         </div>
       </li>
