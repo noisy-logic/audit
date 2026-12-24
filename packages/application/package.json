@@ -10,6 +10,7 @@
   "dependencies": {
     "@audit/domain": "workspace:*",
     "@audit/editor": "workspace:*",
+    "@audit/genui": "workspace:*",
     "@audit/i18n": "workspace:*",
     "effect": "4.1.4",
     "rrule-temporal": "2.3.0"

@@ -39,6 +39,9 @@
             # Playwright's bundled Chromium cannot start on NixOS; use the Nix-built one for e2e.
             PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers;
             PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
+            # No dependency reports installs or use to a third party (OpenUI's lang-core, for one).
+            OPENUI_TELEMETRY_DISABLED = "1";
+            DO_NOT_TRACK = "1";
             shellHook = ''
               export PW_CHROMIUM="$(echo ${pkgs.playwright-driver.browsers}/chromium-*/chrome-linux64/chrome)"
             '';

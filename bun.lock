@@ -52,6 +52,7 @@
         "@audit/contracts": "workspace:*",
         "@audit/domain": "workspace:*",
         "@audit/editor": "workspace:*",
+        "@audit/genui": "workspace:*",
         "@audit/i18n": "workspace:*",
         "@audit/ui": "workspace:*",
         "@better-auth/passkey": "1.7.26",
@@ -68,6 +69,7 @@
         "@lezer/highlight": "1.2.5",
         "@lingui/core": "6.12.0",
         "@lingui/react": "6.12.0",
+        "@openuidev/react-lang": "1.4.2",
         "@replit/codemirror-vim": "6.4.0",
         "@tanstack/react-query": "5.108.0",
         "@tanstack/react-router": "1.170.46",
@@ -128,6 +130,7 @@
       "dependencies": {
         "@audit/domain": "workspace:*",
         "@audit/editor": "workspace:*",
+        "@audit/genui": "workspace:*",
         "@audit/i18n": "workspace:*",
         "effect": "4.1.4",
         "rrule-temporal": "2.3.0",
@@ -186,6 +189,14 @@
         "fast-check": "4.11.0",
       },
     },
+    "packages/genui": {
+      "name": "@audit/genui",
+      "version": "2.1.0",
+      "dependencies": {
+        "@openuidev/lang-core": "1.4.2",
+        "zod": "4.6.7",
+      },
+    },
     "packages/i18n": {
       "name": "@audit/i18n",
       "version": "2.1.0",
@@ -224,6 +235,7 @@
       },
       "devDependencies": {
         "@audit/editor": "workspace:*",
+        "@audit/genui": "workspace:*",
         "@audit/testkit": "workspace:*",
       },
     },
@@ -287,6 +299,8 @@
     "@audit/domain": ["@audit/domain@workspace:packages/domain"],
 
     "@audit/editor": ["@audit/editor@workspace:packages/editor"],
+
+    "@audit/genui": ["@audit/genui@workspace:packages/genui"],
 
     "@audit/i18n": ["@audit/i18n@workspace:packages/i18n"],
 
@@ -751,6 +765,14 @@
     "@noble/post-quantum": ["@noble/post-quantum@0.5.4", "", { "dependencies": { "@noble/curves": "~2.0.0", "@noble/hashes": "~2.0.0" } }, "sha512-leww0zzIirrvwaYMPI9fj6aRIlA/c6Y0/lifQQ1YOOyHEr0MNH3yYpjXeiVG+tWdPps4XxGclFWX2INPO3Yo5w=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
+
+    "@openuidev/devtools": ["@openuidev/devtools@0.3.2", "", { "dependencies": { "lucide-react": "^0.575.0" }, "peerDependencies": { "@openuidev/observability": ">=0.0.4 <0.1.0", "@openuidev/react-lang": ">=1.0.0 <2.0.0", "react": "^18.3.1 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["@openuidev/react-lang"] }, "sha512-ToTW6bDbCrz5pmPmtZ7tXddTBcE5R4D+pRyuyuF1cT3T2XhbwYfwMWF+Fpq+Fl9USNwUxWkMSSeiajtNbRbkOQ=="],
+
+    "@openuidev/lang-core": ["@openuidev/lang-core@1.4.2", "", { "peerDependencies": { "@modelcontextprotocol/sdk": ">=1.0.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/sdk"], "hasInstallScript": true }, "sha512-UJIh3wyQoa1Z0uT5VjB4uzY0EYc1AglJquTKOUIsFb12V3wL8xOroRDsq6f4yzfjYbJ2HqFdg5VbchnAvGGoJw=="],
+
+    "@openuidev/observability": ["@openuidev/observability@0.0.4", "", {}, "sha512-4fjIrWu3TqTlfDE/m7cG10CH1vV7wQk5GPwMOmXeF9vJtkg92dg4Bdk3AjKgud7H7Xypwwjgt52VcLGZCE2CJQ=="],
+
+    "@openuidev/react-lang": ["@openuidev/react-lang@1.4.2", "", { "dependencies": { "@openuidev/devtools": "^0.3.2", "@openuidev/lang-core": "^1.4.2", "@openuidev/observability": "^0.0.4" }, "peerDependencies": { "@modelcontextprotocol/sdk": ">=1.0.0", "react": "*", "react-dom": "*", "react-native": "*", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/sdk", "react-dom", "react-native"] }, "sha512-t3Rmm1kDz7KKP5ZUaGVmPI9bMlA+xheeGwE8gzVWRHzoXKr42YahHeNyKnCsdlOtyyqMQJCiqbywVR0aCFTdFw=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.156.0", "", {}, "sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw=="],
 
@@ -2457,6 +2479,8 @@
     "@noble/curves/@noble/hashes": ["@noble/hashes@2.0.1", "", {}, "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="],
 
     "@noble/post-quantum/@noble/hashes": ["@noble/hashes@2.0.1", "", {}, "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="],
+
+    "@openuidev/devtools/lucide-react": ["lucide-react@0.575.0", "", { "peerDependencies": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-VuXgKZrk0uiDlWjGGXmKV6MSk9Yy4l10qgVvzGn2AWBx1Ylt0iBexKOAoA6I7JO3m+M9oeovJd3yYENfkUbOeg=="],
 
     "@tailwindcss/node/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 

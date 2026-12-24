@@ -1,0 +1,14 @@
+{
+  "name": "@audit/genui",
+  "version": "2.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "1.4.2",
+    "zod": "4.6.7"
+  }
+}

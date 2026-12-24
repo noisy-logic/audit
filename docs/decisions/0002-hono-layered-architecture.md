@@ -55,8 +55,9 @@ requests, 0 differences.
 | Presentation   | `apps/server/src/presentation`                      | The Hono app, the contract adapter and route modules (`http/api/`), RPC, collaboration, job workers                                                                       |
 | Composition    | `apps/server/src/main.ts`, `cli.ts`, `composition/` | Build the runtimes and wire every layer together                                                                                                                          |
 
-Around them, `packages/db` holds the Drizzle schema and migrations, and `packages/editor` and
-`packages/i18n` are libraries shared by the web client and the server.
+Around them, `packages/db` holds the Drizzle schema and migrations, and `packages/editor`,
+`packages/genui` (the generated-answer component library) and `packages/i18n` are libraries
+shared by the web client and the server.
 
 ## The dependency rule
 
@@ -72,8 +73,8 @@ import form (scanned with `Bun.Transpiler.scanImports`), with no allowlist:
   only through application ports.
 - Composition roots may import any package but reach presentation only through its entry modules,
   and do no HTTP routing themselves.
-- `packages/db` imports only Drizzle; `packages/editor` and `packages/i18n` import no workspace
-  package and no runtime.
+- `packages/db` imports only Drizzle; `packages/editor`, `packages/genui` and `packages/i18n`
+  import no workspace package and no runtime.
 - Relative imports must stay inside their package.
 
 ## Consequences

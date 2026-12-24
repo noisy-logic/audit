@@ -3,6 +3,9 @@
 
 # ---- build: install, bundle the web app, compile one Bun binary --------------------------------
 FROM oven/bun:1.4.4 AS build
+# No dependency reports installs or use to a third party (OpenUI's lang-core, for one).
+ENV OPENUI_TELEMETRY_DISABLED=1 \
+    DO_NOT_TRACK=1
 WORKDIR /src
 COPY . .
 RUN bun install --frozen-lockfile
@@ -35,6 +38,8 @@ COPY --from=build /src/packages/db/drizzle /app/migrations
 COPY --from=build /src/apps/web/dist /app/web/dist
 
 ENV NODE_ENV=production \
+    OPENUI_TELEMETRY_DISABLED=1 \
+    DO_NOT_TRACK=1 \
     LOG_LEVEL=info \
     PORT=3000 \
     DATA_DIR=/data \
