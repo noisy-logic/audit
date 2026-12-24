@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
 import { Activity } from "lucide-react"
 import { EmptyState } from "../feedback.tsx"
+import { formatDateTime } from "../../lib/format.ts"
+import { useTimeZone } from "../use-me.ts"
 import type { ActivityEntry } from "@audit/domain/tasks/schema"
 
 interface ActivitySectionProps {
@@ -8,11 +10,8 @@ interface ActivitySectionProps {
 }
 
 export function ActivitySection({ entries }: ActivitySectionProps) {
-  const { t, i18n } = useLingui()
-  const formatter = new Intl.DateTimeFormat(i18n.locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })
+  const { t } = useLingui()
+  const timeZone = useTimeZone()
   const newestFirst = [...entries].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 
   const actionLabel = (action: string): string => {
@@ -48,7 +47,7 @@ export function ActivitySection({ entries }: ActivitySectionProps) {
           <li key={entry.id} className="flex flex-wrap gap-x-2 text-base">
             <span>{actionLabel(entry.action)}</span>
             <time className="text-fg-muted" dateTime={entry.createdAt.toISOString()}>
-              {formatter.format(entry.createdAt)}
+              {formatDateTime(entry.createdAt, timeZone)}
             </time>
           </li>
         ))}

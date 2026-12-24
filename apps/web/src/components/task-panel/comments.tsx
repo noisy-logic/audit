@@ -13,6 +13,8 @@ import { EmptyState, ErrorMessage } from "../feedback.tsx"
 import { RichEditor } from "./rich-editor.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { invalidateTask } from "./queries.ts"
+import { formatDateTime } from "../../lib/format.ts"
+import { useTimeZone } from "../use-me.ts"
 import { emptyDoc, richText } from "./rich-text.ts"
 
 interface CommentsSectionProps {
@@ -195,6 +197,7 @@ function CommentItem({
   readonly highlighted: boolean
 }) {
   const { t } = useLingui()
+  const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<RichDoc | null>(null)
   const [replying, setReplying] = useState<RichDoc | null>(null)
@@ -264,7 +267,7 @@ function CommentItem({
       <header className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{authorName(comment.authorId)}</span>
         <time className="text-fg-muted" dateTime={comment.createdAt.toISOString()}>
-          {comment.createdAt.toLocaleString()}
+          {formatDateTime(comment.createdAt, timeZone)}
         </time>
         {comment.editedAt !== null && <span className="text-fg-muted">{t`(edited)`}</span>}
         {isResolved && <Badge variant="secondary">{t`Resolved`}</Badge>}
