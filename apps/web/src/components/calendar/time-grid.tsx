@@ -61,7 +61,7 @@ export function TimeGrid({
   readonly handlers: GridHandlers
 }) {
   const { t, i18n } = useLingui()
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLElement>(null)
   const columnsRef = useRef<HTMLDivElement>(null)
   const timed = useMemo(() => entries.filter((entry) => !entry.spansDays), [entries])
   const spanning = useMemo(() => entries.filter((entry) => entry.spansDays), [entries])
@@ -84,8 +84,9 @@ export function TimeGrid({
     () => new Intl.DateTimeFormat(i18n.locale, { weekday: "short", timeZone: "UTC" }),
     [i18n.locale],
   )
-  const longDay = useMemo(
-    () => new Intl.DateTimeFormat(i18n.locale, { dateStyle: "full", timeZone: "UTC" }),
+  // Read after the visible "Mon 21", so the button's name is the whole date.
+  const monthYear = useMemo(
+    () => new Intl.DateTimeFormat(i18n.locale, { month: "long", year: "numeric", timeZone: "UTC" }),
     [i18n.locale],
   )
   const clock = (minute: number) =>
@@ -202,7 +203,6 @@ export function TimeGrid({
               key={date}
               type="button"
               onClick={() => handlers.onShowDay(date)}
-              aria-label={longDay.format(instant)}
               aria-current={isToday ? "date" : undefined}
               className="flex min-h-11 flex-col items-center justify-center gap-0.5 border-s border-hairline py-1 text-xs text-fg-muted outline-none hover:bg-tint/50 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset md:min-h-12"
             >
@@ -212,6 +212,7 @@ export function TimeGrid({
               >
                 {Number(date.slice(8))}
               </span>
+              <span className="sr-only">{monthYear.format(instant)}</span>
             </button>
           )
         })}
@@ -234,7 +235,13 @@ export function TimeGrid({
         </div>
       </div>
 
-      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <section
+        ref={scrollRef}
+        aria-label={t`Hours`}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard users scroll it
+        tabIndex={0}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
+      >
         <div className="grid" style={{ gridTemplateColumns: columns, height: GRID_PX }}>
           <div className="relative" aria-hidden="true">
             {Array.from({ length: 23 }, (_, index) => (
@@ -335,7 +342,7 @@ export function TimeGrid({
             })}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   )
 }

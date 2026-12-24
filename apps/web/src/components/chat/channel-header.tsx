@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react"
+import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronDown, Hash, Info, Lock, Pin, Search, Users } from "lucide-react"
@@ -194,7 +195,7 @@ export function ChannelHeader({
       <div className="flex shrink-0 items-center gap-0.5">
         {isDm ? null : (
           <HeaderButton
-            label={t`Members (${data.members.length})`}
+            label={plural(data.members.length, { one: "# member", other: "# members" })}
             onClick={() => onOpenPane("members")}
           >
             <Users aria-hidden />
@@ -202,7 +203,10 @@ export function ChannelHeader({
           </HeaderButton>
         )}
         <HeaderButton
-          label={t`Pinned messages (${data.pinCount})`}
+          label={plural(data.pinCount, {
+            one: "# pinned message",
+            other: "# pinned messages",
+          })}
           onClick={() => onOpenPane("pins")}
         >
           <Pin aria-hidden />

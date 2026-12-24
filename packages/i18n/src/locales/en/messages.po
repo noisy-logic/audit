@@ -66,6 +66,8 @@ msgid "{0, plural, one {# invite} other {# invites}}"
 msgstr "{0, plural, one {# invite} other {# invites}}"
 
 #. placeholder {0}: all.length
+#. placeholder {0}: data.members.length
+#: ../../apps/web/src/components/chat/channel-header.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "{0, plural, one {# member} other {# members}}"
 msgstr "{0, plural, one {# member} other {# members}}"
@@ -94,6 +96,11 @@ msgstr "{0, plural, one {# open} other {# open}}"
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
 msgstr "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
+
+#. placeholder {0}: data.pinCount
+#: ../../apps/web/src/components/chat/channel-header.tsx
+msgid "{0, plural, one {# pinned message} other {# pinned messages}}"
+msgstr "{0, plural, one {# pinned message} other {# pinned messages}}"
 
 #. placeholder {0}: all.length
 #. placeholder {0}: visible.length
@@ -3774,6 +3781,10 @@ msgstr "High"
 msgid "Home"
 msgstr "Home"
 
+#: ../../apps/web/src/components/calendar/time-grid.tsx
+msgid "Hours"
+msgstr "Hours"
+
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
 msgid "How long audit records, deleted files and messages are kept."
 msgstr "How long audit records, deleted files and messages are kept."
@@ -4627,8 +4638,8 @@ msgstr "Members"
 
 #. placeholder {0}: data.members.length
 #: ../../apps/web/src/components/chat/channel-header.tsx
-msgid "Members ({0})"
-msgstr "Members ({0})"
+#~ msgid "Members ({0})"
+#~ msgstr "Members ({0})"
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 msgid "Members can invite others"
@@ -6252,8 +6263,8 @@ msgstr "Pinned"
 
 #. placeholder {0}: data.pinCount
 #: ../../apps/web/src/components/chat/channel-header.tsx
-msgid "Pinned messages ({0})"
-msgstr "Pinned messages ({0})"
+#~ msgid "Pinned messages ({0})"
+#~ msgstr "Pinned messages ({0})"
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #~ msgid "Pinned messages stay easy to find for everyone in this channel."
