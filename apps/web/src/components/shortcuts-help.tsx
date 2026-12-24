@@ -9,6 +9,8 @@ import {
 } from "@audit/ui/dialog.tsx"
 import { Kbd, KbdGroup } from "@audit/ui/kbd.tsx"
 import { isMacPlatform, modKey } from "../lib/platform.ts"
+import { useNavigationEntries } from "./shell/navigation.tsx"
+import { isShortcutBlocked } from "./shortcuts-keys.ts"
 import {
   setShortcutsHelpOpen,
   toggleShortcutsHelp,
@@ -19,18 +21,11 @@ import {
 export function ShortcutsHelp() {
   const { t } = useLingui()
   const open = useShortcutsHelpOpen()
+  const goEntries = useNavigationEntries().filter((entry) => entry.goKey !== undefined)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key !== "?") return
-      const target = event.target
-      const editable =
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
-          target.closest('[role="dialog"], [role="listbox"], [role="menu"]') !== null)
-      if (editable) return
+      if (event.key !== "?" || isShortcutBlocked(event)) return
       event.preventDefault()
       toggleShortcutsHelp()
     }
@@ -55,6 +50,19 @@ export function ShortcutsHelp() {
             <ShortcutRow keys={["?"]} label={t`Show this list`} />
             <ShortcutRow keys={[`${modKey()}+\\`]} label={t`Collapse or expand the sidebar`} />
             <ShortcutRow keys={["Shift+F10"]} label={t`Open actions for the focused item`} />
+          </ShortcutGroup>
+          <ShortcutGroup heading={t`Navigation`}>
+            <ShortcutRow keys={["/"]} label={t`Search`} />
+            {goEntries.map((entry) => {
+              const place = entry.label()
+              return (
+                <ShortcutRow
+                  key={entry.id}
+                  keys={["g", entry.goKey ?? ""]}
+                  label={t`Go to ${place}`}
+                />
+              )
+            })}
           </ShortcutGroup>
           <ShortcutGroup heading={t`Lists`}>
             <ShortcutRow keys={["j", "k"]} label={t`Move between rows, cards, or inbox items`} />

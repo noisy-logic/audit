@@ -132,7 +132,7 @@ function SearchPage() {
   const dateFormat = new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" })
 
   return (
-    <PageBody width="wide">
+    <PageBody width="list">
       <PageHeader title={t`Search`} />
       <div className="grid gap-6 md:grid-cols-[16rem_1fr]">
         <form

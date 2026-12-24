@@ -47,7 +47,7 @@ function InboxPage() {
   ]
 
   return (
-    <PageBody width="wide">
+    <PageBody width="list">
       <PageHeader
         title={t`Inbox`}
         description={t`Mentions, assignments, due dates, and replies that concern you.`}

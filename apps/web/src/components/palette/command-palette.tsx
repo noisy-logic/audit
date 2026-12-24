@@ -17,7 +17,7 @@ import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { isWorkspaceAdmin } from "@audit/domain/roles"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { modKey } from "../../lib/platform.ts"
-import { useMe } from "../use-me.ts"
+import type { Me } from "@audit/domain/identity/schema"
 import { LOCALE_NAMES, LOCALES, useChangeLocale } from "../../lib/locale.ts"
 import { projectsQuery } from "../../lib/queries.ts"
 import { quickFindQuery } from "../../lib/search.ts"
@@ -28,25 +28,39 @@ import {
 } from "./palette-store.ts"
 import { setQuickSwitcherOpen } from "../docs/quick-switcher.tsx"
 import { todayIn, useOpenDailyNote } from "../docs/daily-note.tsx"
+import {
+  entryPath,
+  type NavEntry,
+  type NavView,
+  navEntriesFor,
+  projectKeyFromPath,
+  useNavigationEntries,
+  viewOfGroup,
+} from "../shell/navigation.tsx"
 
 const THEMES: ReadonlyArray<ThemeMode> = ["light", "dark", "system"]
 
-/** Project key from a `/p/<key>/…` path, if the user is inside a project. */
-const projectKeyFromPath = (pathname: string): string | undefined =>
-  /^\/p\/([^/]+)/.exec(pathname)?.[1]
+/** Whether every word of `query` starts a word of the entry's label or keywords. */
+const matchesQuery = (entry: NavEntry, query: string): boolean => {
+  const words = [entry.label(), ...(entry.keywords ?? [])].join(" ").toLowerCase().split(/\s+/)
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((part) => part !== "")
+    .every((part) => words.some((word) => word.startsWith(part)))
+}
 
 /**
  * Global command palette, opened with Ctrl/⌘K or `openCommandPalette()`. Quick find lists recent
  * items when the query is empty and matching items otherwise; actions navigate or change preferences.
  */
-export function CommandPalette() {
+export function CommandPalette({ me }: { readonly me: Me }) {
   const { t } = useLingui()
   const open = useCommandPaletteOpen()
   const [query, setQuery] = useState("")
   const navigate = useNavigate()
   const router = useRouter()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const me = useMe()
   const { setTheme } = useTheme()
   const projects = useQuery(projectsQuery)
   const hits = useQuery({ ...quickFindQuery(query.trim()), enabled: open })
@@ -75,7 +89,8 @@ export function CommandPalette() {
     action()
   }
 
-  const currentProjectKey = projectKeyFromPath(pathname) ?? projects.data?.[0]?.key
+  const pathProjectKey = projectKeyFromPath(pathname)
+  const currentProjectKey = pathProjectKey ?? projects.data?.[0]?.key
   const themeLabels: Record<ThemeMode, string> = {
     light: t`Light theme`,
     dark: t`Dark theme`,
@@ -83,18 +98,21 @@ export function CommandPalette() {
   }
   const emptyQuery = query.trim() === ""
 
-  const admin = isWorkspaceAdmin(me.role)
   const { toggleSidebar } = useSidebar()
-  const navItems: ReadonlyArray<{ to: string; label: string; admin?: boolean }> = [
-    { to: "/", label: t`Home` },
-    { to: "/inbox", label: t`Inbox` },
-    { to: "/my-tasks", label: t`My tasks` },
-    { to: "/chat", label: t`Chat` },
-    { to: "/docs", label: t`Docs` },
-    { to: "/calendar", label: t`Calendar` },
-    { to: "/projects", label: t`Projects` },
-    { to: "/settings/profile", label: t`Settings` },
-    { to: "/admin", label: t`Admin console`, admin: true },
+  const pathProject = projects.data?.find((project) => project.key === pathProjectKey)
+  const navEntries = navEntriesFor(useNavigationEntries(), "palette", {
+    admin: isWorkspaceAdmin(me.role),
+    manager: pathProject?.myRole === "manager",
+  }).filter(
+    (entry) =>
+      (viewOfGroup(entry.group) !== "project" || pathProjectKey !== undefined) &&
+      matchesQuery(entry, query),
+  )
+  const navGroups: ReadonlyArray<readonly [NavView, string]> = [
+    ["workspace", t`Navigate`],
+    ["project", pathProject === undefined ? t`Project` : `${pathProject.key} ${pathProject.name}`],
+    ["settings", t`Settings`],
+    ["admin", t`Admin console`],
   ]
   const hitTypeLabel = (type: SearchHit["type"]): string => {
     const labels: Record<SearchHit["type"], string> = {
@@ -144,19 +162,29 @@ export function CommandPalette() {
               })}
             </CommandGroup>
           )}
-          <CommandGroup heading={t`Navigate`}>
-            {navItems
-              .filter((item) => item.admin !== true || admin)
-              .map((item) => (
-                <CommandItem
-                  key={item.to}
-                  value={`nav-${item.to}`}
-                  onSelect={() => choose(() => void navigate({ to: item.to }))}
-                >
-                  {item.label}
-                </CommandItem>
-              ))}
-          </CommandGroup>
+          {navGroups.map(([view, heading]) => {
+            const items = navEntries.filter((entry) => viewOfGroup(entry.group) === view)
+            if (items.length === 0) return null
+            return (
+              <CommandGroup key={view} heading={heading}>
+                {items.map((entry) => {
+                  const to = entryPath(entry, pathProjectKey)
+                  return (
+                    <CommandItem
+                      key={entry.id}
+                      value={`nav-${entry.id}`}
+                      onSelect={() => choose(() => void navigate({ to }))}
+                    >
+                      {entry.label()}
+                      {entry.goKey !== undefined && (
+                        <CommandShortcut>{`G ${entry.goKey.toUpperCase()}`}</CommandShortcut>
+                      )}
+                    </CommandItem>
+                  )
+                })}
+              </CommandGroup>
+            )
+          })}
           <CommandGroup heading={t`Actions`}>
             <CommandItem
               value="action-create-task"

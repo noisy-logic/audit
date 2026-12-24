@@ -43,7 +43,7 @@ function ProjectsPage() {
     .filter((project) => showArchived || project.status !== "archived")
 
   return (
-    <PageBody width="wide" className="gap-6">
+    <PageBody width="list" className="gap-6">
       <PageHeader
         title={t`Projects`}
         description={t`Every project you can see in this workspace.`}

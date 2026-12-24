@@ -62,7 +62,7 @@ function ChatLayout() {
 
   if (wide) {
     return (
-      <PageBody width="full" className="flex min-h-0 flex-1 flex-col p-0">
+      <PageBody width="fill" className="flex min-h-0 flex-1 flex-col p-0">
         <ResizablePanelGroup
           id={PANEL_ID}
           orientation="horizontal"
@@ -103,7 +103,7 @@ function ChatLayout() {
 
   if (onList) {
     return (
-      <PageBody width="full" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+      <PageBody width="fill" className="flex min-h-0 flex-1 flex-col gap-3 p-4">
         <PageHeader title={t`Chat`} />
         <div className="flex min-h-0 flex-1 flex-col">
           <ChatNav meId={me.userId} />
@@ -115,7 +115,7 @@ function ChatLayout() {
   const threadChannelId = /^\/c\/([^/]+)\/t\//.exec(pathname)?.[1]
 
   return (
-    <PageBody width="full" className="flex min-h-0 flex-1 flex-col p-0">
+    <PageBody width="fill" className="flex min-h-0 flex-1 flex-col p-0">
       <div className="flex items-center border-b px-2 py-1">
         <Button
           variant="ghost"
