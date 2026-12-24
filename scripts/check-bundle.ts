@@ -6,7 +6,8 @@
  * injects for the entry's static imports, and the stylesheets. Route chunks and lazily imported
  * libraries (calendar, editor extras, graph, math) are left out on purpose: they load on demand,
  * and this check exists so they stay that way. The translations are budgeted apart: each reader
- * downloads one catalog, their own language. Sizes are gzip level 9, as served.
+ * downloads one catalog, their own language. Sizes are gzip level 9, the copy the server sends a
+ * browser without brotli (the build writes both; brotli is smaller still).
  *
  * Run `bun run build:web` first. `--json` prints the measurement for tooling.
  */

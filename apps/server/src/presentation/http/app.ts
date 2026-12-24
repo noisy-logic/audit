@@ -18,6 +18,7 @@ import { mountApi } from "./contract/mount.ts"
 import type { AppEnv } from "./env.ts"
 import { accessLog } from "./middleware/access-log.ts"
 import { clientIp, sessionHeaders } from "./middleware/client-ip.ts"
+import { compression } from "./middleware/compression.ts"
 import { originGuard } from "./middleware/origin.ts"
 import { requestId } from "./middleware/request-id.ts"
 import { securityHeaders } from "./middleware/security-headers.ts"
@@ -63,6 +64,7 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
     originGuard(deps.config.url.origin),
     clientIp({ trustProxy: deps.config.trustProxy, trustProxyHops: deps.config.trustProxyHops }),
     accessLog(deps.runtime),
+    compression,
   )
 
   app.on(["GET", "POST"], "/api/auth/*", (c) =>

@@ -28,6 +28,27 @@ server after changing them. Secret values are never written to logs.
 | `AI_ALLOW_PRIVATE_BASE_URL`     | `false`                       | Allow AI provider base URLs that point at private or loopback addresses (for example a local model server); plain http is then accepted for those private hosts only. Off by default to prevent server-side request forgery.                                                                                   |
 | `GIT_SHA`                       | unset                         | Optional build identifier shown in the admin overview.                                                                                                                                                                                                                                                         |
 
+### Compression
+
+Nothing to configure. The server compresses by itself:
+
+- **The web app's files** are compressed once when the app is built (`bun run build:web`, and the
+  container image), with brotli and gzip, next to each file of 1 KB or more (`app.js.br`,
+  `app.js.gz`). The server sends the copy the browser accepts, with `Vary: Accept-Encoding`, the
+  original's type and an `ETag` per encoding, so a reload gets a `304`. Hashed files under
+  `/assets/` are cached for a year. Range requests get the plain file. A build without the copies
+  is served plain.
+- **Component files** (`/components/…`) are compressed on their first request and kept in memory.
+- **API responses** (`/api/…`) of JSON or text over 1 KB are compressed on the fly at a cheap
+  level (brotli 4, gzip 5), only for requests the app's own pages make (`Sec-Fetch-Site:
+  same-origin`) and cookieless clients. Requests from other sites get them plain, so the
+  response size cannot be used to guess its content (BREACH). Never compressed: Better Auth's
+  routes (`/api/auth/…`), event streams, downloads, files and message documents served with their
+  own `Content-Security-Policy`, and component hooks (`/hooks/…`).
+
+A reverse proxy that compresses as well is fine: it leaves responses that already carry
+`Content-Encoding` alone, and compresses the rest. There is no need to turn compression on in it.
+
 ## Storage
 
 | Variable               | Default          | Description                                                                |

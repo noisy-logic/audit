@@ -11,6 +11,7 @@ import { addPerson, type Person, runAs, setupWorkspace, PASSWORD } from "@audit/
 import * as identity from "@audit/application/identity/commands"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
+import { brotliDecompressSync } from "node:zlib"
 import { PgBoss } from "pg-boss"
 import { Redacted } from "effect"
 import { type RunningServer, startServer } from "../src/main.ts"
@@ -232,6 +233,14 @@ describe("managing components", () => {
     expect(web.headers.get("cache-control")).toBe("private, max-age=31536000, immutable")
     const code = await web.text()
     expect(code).toContain("probe")
+    // Compressed once and kept; the plain file for a client that does not ask.
+    const encoded = await fetch(`${origin}/components/probe/${probeSha}/web.js`, {
+      headers: { cookie: memberCookie, "accept-encoding": "br" },
+      decompress: false,
+    })
+    expect(encoded.headers.get("content-encoding")).toBe("br")
+    expect(encoded.headers.get("vary")).toBe("Accept-Encoding")
+    expect(brotliDecompressSync(await encoded.bytes()).toString()).toBe(code)
     // Its page loaded on demand is a chunk beside it, served the same way.
     const chunk = /\.\/(chunks\/[\w.-]+\.js)/.exec(code)?.[1]
     expect(chunk).toBeDefined()

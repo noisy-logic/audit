@@ -19,6 +19,8 @@
     "../../components/mail/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts",
     "vite.config.ts",
+    "compress.ts",
+    "compress.test.ts",
     "playwright.config.ts",
     "e2e"
   ]

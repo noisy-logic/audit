@@ -14,6 +14,14 @@ import { Effect, type ManagedRuntime } from "effect"
 import type { Context, Hono } from "hono"
 import { MULTIPART_OVERHEAD_BYTES } from "../body.ts"
 import type { AppEnv } from "../env.ts"
+import {
+  acceptedEncodings,
+  appendVary,
+  compress,
+  type Encoding,
+  isCompressibleType,
+  MIN_COMPRESSED_BYTES,
+} from "../middleware/compression.ts"
 import type { ServerServices } from "../services.ts"
 import { json, route, stageForm, stagedFile } from "./files.ts"
 
@@ -42,6 +50,51 @@ export interface ComponentHttp {
 }
 
 const notFound = () => new Response(null, { status: 404 })
+
+/**
+ * Encoded component files by URL and encoding, compressed on first request and kept: the URL names
+ * the package's hash, so the content never changes. Packages are few; a full table is dropped
+ * whole rather than tracked per entry.
+ */
+const encodedAssets = new Map<string, Promise<Uint8Array>>()
+const ENCODED_ASSETS_MAX = 256
+
+const encodedAsset = (key: string, body: Blob, encoding: Encoding): Promise<Uint8Array> => {
+  const cached = encodedAssets.get(key)
+  if (cached !== undefined) return cached
+  if (encodedAssets.size >= ENCODED_ASSETS_MAX) encodedAssets.clear()
+  const encoded = body.bytes().then((bytes) => compress(bytes, encoding, "thorough"))
+  // A failed read is not kept: the next request tries again.
+  encoded.catch(() => encodedAssets.delete(key))
+  encodedAssets.set(key, encoded)
+  return encoded
+}
+
+const componentAsset = async (c: Context<AppEnv>, http: ComponentHttp): Promise<Response> => {
+  const id = c.req.param("id") ?? ""
+  const sha256 = c.req.param("sha256") ?? ""
+  const file = c.req.param("file") ?? ""
+  const asset = http.asset(id, sha256, file)
+  if (asset === undefined) return notFound()
+  const headers = new Headers({
+    "content-type": asset.contentType,
+    "x-content-type-options": "nosniff",
+    // The URL names the package's hash: its content never changes.
+    "cache-control": "private, max-age=31536000, immutable",
+  })
+  if (!isCompressibleType(asset.contentType) || asset.body.size < MIN_COMPRESSED_BYTES) {
+    return new Response(asset.body, { headers })
+  }
+  appendVary(headers, "Accept-Encoding")
+  const [encoding] = acceptedEncodings(c.req.header("accept-encoding"))
+  // A range is served from the plain file, which Bun slices.
+  if (encoding === undefined || c.req.header("range") !== undefined) {
+    return new Response(asset.body, { headers })
+  }
+  const encoded = await encodedAsset(`${id}/${sha256}/${file}:${encoding}`, asset.body, encoding)
+  headers.set("content-encoding", encoding)
+  return new Response(encoded, { headers })
+}
 
 /** The path below `<prefix>/<id>`, `/` at least. */
 const restOf = (c: Context<AppEnv>, prefix: string, id: string) =>
@@ -101,18 +154,7 @@ export const componentRoutes = (
       runtime,
       c,
       "http GET /components/:id/:sha256/:file",
-      Effect.sync(() => {
-        const asset = http.asset(c.req.param("id"), c.req.param("sha256"), c.req.param("file"))
-        if (asset === undefined) return notFound()
-        return new Response(asset.body, {
-          headers: {
-            "content-type": asset.contentType,
-            "x-content-type-options": "nosniff",
-            // The URL names the package's hash: its content never changes.
-            "cache-control": "private, max-age=31536000, immutable",
-          },
-        })
-      }),
+      Effect.promise(() => componentAsset(c, http)),
     ),
   )
 }
