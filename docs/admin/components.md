@@ -1,0 +1,67 @@
+# Components
+
+Components add features to the workspace, such as a mail client. Only the workspace **owner**
+manages them.
+
+::: danger An installed component can do anything the server can
+A component runs inside the server with its full rights: it can read and change every project,
+doc, chat and account, read the server's secrets, and contact any host. The permissions it lists
+are what its author says it does; they are not enforced. Install only components you trust as much
+as the server itself. See [0004](../decisions/0004-components.md).
+:::
+
+## Where components come from
+
+- **Bundled**: packages shipped with the server, in the folder `COMPONENTS_DIR` (`/app/components`
+  in the container image). They can always be installed.
+- **Uploaded**: a package (`.zip`, at most 25 MB) you upload. Refused unless the server sets
+  `COMPONENT_UPLOADS=true`; leave it off unless you need it.
+
+## Install and update
+
+Installing asks for your password again (an account without a password enters a code from its
+authenticator app instead). The server then:
+
+1. checks the package: no paths outside the package, links or encrypted files, at most 100 MB
+   unpacked, a valid manifest, and an `engines.audit` range this server is in;
+2. stores it in the database, so backups and every server instance have it;
+3. creates the component's own database schema (`component_<id>`) and runs its migrations;
+4. enables it and starts it.
+
+Installing a newer version of an installed component updates it: the old version stops, the new
+version's migrations run, and the new version starts. If a migration fails, nothing changes and
+the old version keeps running. If the new version fails to start after its migrations ran, it is
+left **disabled** with the error, because the old version may not work with the changed schema;
+install a fixed version. Going back to an older version is refused.
+
+A component that fails to start is marked **failed** with its error message, and is tried again at
+the next server start. The rest of the workspace keeps working.
+
+## Enable, disable, uninstall, purge
+
+- **Disable** stops it: its pages, routes, background work and schedules stop; jobs waiting for it
+  are kept and run once it is enabled again. Enabling asks for your password again.
+- **Uninstall** removes its code. Its data (its schema and secrets) stays, in case you install it
+  again.
+- **Purge** deletes an uninstalled component's schema and secrets for good. Type the component's id
+  to confirm.
+
+Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
+`component.enabled`, `component.activated`, `component.updated`, `component.failed`,
+`component.disabled`, `component.uninstalled` or `component.purged`. Entries a component writes
+itself are named `component.<id>.<action>`.
+
+## Several server instances
+
+A change takes effect on the instance that handled it; other instances apply it when they restart.
+
+## Safe mode
+
+If a component keeps the workspace from working, start the server with `COMPONENTS=false`. No
+component loads; the list still shows them, and you can disable or uninstall the culprit.
+
+## API
+
+`GET /api/admin/components` lists installed and bundled components;
+`POST /api/admin/components/install`, `/upload` and `/:id/enable|disable|uninstall|purge` manage
+them. See the [endpoint table](../api/endpoints.md).

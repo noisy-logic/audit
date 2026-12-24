@@ -28,7 +28,10 @@ export default defineConfig({
       { text: "Configuration reference", link: "/configuration" },
       {
         text: "Admin guide",
-        items: [{ text: "Admin console", link: "/admin/" }],
+        items: [
+          { text: "Admin console", link: "/admin/" },
+          { text: "Components", link: "/admin/components" },
+        ],
       },
       {
         text: "User guide",
@@ -42,6 +45,10 @@ export default defineConfig({
           { text: "Search and palette", link: "/user/search" },
           { text: "AI assistant", link: "/user/assistant" },
         ],
+      },
+      {
+        text: "Developers",
+        items: [{ text: "Writing a component", link: "/components/" }],
       },
       { text: "Security model", link: "/security" },
       {
@@ -69,6 +76,10 @@ export default defineConfig({
           {
             text: "0003 Admins read private channels, never DMs",
             link: "/decisions/0003-admin-access-to-dms",
+          },
+          {
+            text: "0004 Components: trusted packages",
+            link: "/decisions/0004-components",
           },
         ],
       },

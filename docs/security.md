@@ -137,6 +137,37 @@ reverse proxy already sets the header, or when another host under the same domai
 reachable over plain HTTP (`includeSubDomains` makes browsers refuse HTTP on every subdomain for a
 year after a visit).
 
+## Components
+
+Components extend the workspace and run **inside the server with its full rights**: an installed
+component can read and change every table, read the server's secrets and environment, and contact
+any host. There is no sandbox; the permissions a manifest lists are not enforced. See
+[0004](./decisions/0004-components.md). Around that trust decision:
+
+- Only the workspace owner (`components.manage`) installs, updates, enables, disables, uninstalls
+  and purges components, and confirms installing, updating and enabling with their password again
+  (or an authenticator code for an account without a password). Refused confirmations are limited
+  to 10 per 15 minutes per person.
+- Uploading packages is off unless `COMPONENT_UPLOADS=true`. A package is refused when it is over
+  25 MB packed or 100 MB unpacked, holds an absolute path, a `..` segment, a symbolic link or an
+  encrypted entry, or carries a manifest the server does not accept. The stored package's SHA-256
+  is checked again before it is unpacked.
+- Each component's tables live in its own schema; the app login gets data rights on it through
+  grants, and migrations run as the owner login. Its search path is set per transaction, so it
+  never stays on a connection the app reuses.
+- Component secrets are sealed under `AUDIT_SECRET_KEY` with a key per component, and
+  `audit rotate-secret` re-seals them.
+- `/api/components/<id>/…` needs a session and passes the origin check like every API route.
+  `/hooks/<id>/…` needs neither, and is the only route exempt from the origin check: the
+  component must verify the caller.
+- A component's web bundle and stylesheet are served from the app's origin to signed-in members
+  only, with `nosniff`, at a versioned URL. Enabled components may add `https:`/`wss:` origins
+  without a wildcard for every host to `connect-src`, `img-src`, `media-src` and `frame-src`, and
+  allow `camera`, `microphone` or `display-capture` for the app's own pages. `script-src` never
+  changes.
+- Every lifecycle step is recorded in the audit trail, and entries a component writes are named
+  `component.<id>.<action>`.
+
 ## Rich text and exports
 
 - Every rich-text write (documents, task and event descriptions, chat, comments) is sanitised on
