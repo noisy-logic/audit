@@ -22,13 +22,39 @@ export const peopleRoutes = (ctx: MailContext): void => {
         limit $3`,
       [user.id, like, limit],
     )
-    return json({
-      contacts: rows.map((row) => ({
-        name: row.name ?? "",
-        address: row.address,
-        source: "mail" as const,
-      })),
-    })
+    const contacts: Array<{ name: string; address: string; source: "mail" | "member" }> = rows.map(
+      (row) => ({ name: row.name ?? "", address: row.address, source: "mail" }),
+    )
+    // Members, with an address only where the app shows it to this person, or where the person's
+    // own mail already holds it: Mail never reveals an address the app hides.
+    const listed = new Set(contacts.map((contact) => contact.address))
+    const members = await host.users.search(user.id, q, limit)
+    const hidden = new Map<string, string>()
+    for (const member of members) {
+      if (member.email !== null) continue
+      const known = (await host.users.get(member.id))?.email.toLowerCase()
+      if (known !== undefined) hidden.set(member.id, known)
+    }
+    const knownHidden = new Set(
+      hidden.size === 0
+        ? []
+        : (
+            await host.db.query<{ address: string }>(
+              `select distinct c.address from contacts c join accounts a on a.id = c.account_id
+                where a.user_id = $1 and c.address = any($2::text[])`,
+              [user.id, [...hidden.values()]],
+            )
+          ).map((row) => row.address),
+    )
+    for (const member of members) {
+      const address =
+        member.email?.toLowerCase() ??
+        (knownHidden.has(hidden.get(member.id) ?? "") ? hidden.get(member.id)! : null)
+      if (address === null || listed.has(address) || contacts.length >= limit) continue
+      listed.add(address)
+      contacts.push({ name: member.name, address, source: "member" })
+    }
+    return json({ contacts })
   })
 
   // "Always show images from this sender", from a message whose sender the server verified: a

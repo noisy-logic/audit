@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { withParts } from "./support/fixtures.ts"
+import { member } from "./support/host.ts"
 import { eventually, raw, USER } from "./support/servers.ts"
 import { type Harness, startHarness } from "./support/setup.ts"
 
@@ -443,5 +444,41 @@ describe("account preferences", () => {
       (await h.host.call(h.bob, "PATCH", `/accounts/${accountId}`, { body: { signature: "x" } }))
         .status,
     ).toBe(404)
+  })
+})
+
+describe("member contacts", () => {
+  test("show a member's address only where the app shows it, or the person's mail has it", async () => {
+    harness = await startHarness({
+      imap: {
+        inbox: [
+          { raw: raw({ id: "q@x.org", subject: "Hi", from: "Someone <quinn@example.test>" }) },
+        ],
+      },
+    })
+    const h = harness
+    const quinn = { ...member("quinn"), name: "Quinn Ray" }
+    const zed = { ...member("zed"), name: "Zed Ray" }
+    const admin = member("dora", "admin")
+    for (const person of [quinn, zed, admin]) h.host.users.add(person)
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 1)
+    type Contacts = { contacts: Array<{ name: string; address: string; source: string }> }
+    // Alice may not see members' addresses; she knows Quinn's from her mail, not Zed's.
+    const forAlice = await h.json<Contacts>(h.host.call(h.alice, "GET", "/contacts?q=ray"))
+    expect(forAlice.contacts).toEqual([
+      { name: "Quinn Ray", address: "quinn@example.test", source: "member" },
+    ])
+    expect(JSON.stringify(forAlice)).not.toContain("zed@")
+    // Searching by a hidden address finds nobody.
+    expect(
+      (await h.json<Contacts>(h.host.call(h.alice, "GET", "/contacts?q=zed@"))).contacts,
+    ).toEqual([])
+    // The admin sees every address in the app, so in Mail too.
+    const forAdmin = await h.json<Contacts>(h.host.call(admin, "GET", "/contacts?q=ray"))
+    expect(forAdmin.contacts.map((contact) => contact.address).toSorted()).toEqual([
+      "quinn@example.test",
+      "zed@example.test",
+    ])
   })
 })
