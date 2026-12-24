@@ -142,8 +142,10 @@ export const MobileToolbar = ({ editor }: { readonly editor: Editor }) => {
     <div
       role="toolbar"
       aria-label={t`Formatting`}
-      style={{ bottom: inset }}
-      className="fixed inset-x-0 z-40 flex items-center gap-0.5 overflow-x-auto border-t border-hairline bg-elevated px-1 py-1 shadow-[0_-2px_8px_rgb(0_0_0/0.06)] md:hidden"
+      style={inset > 0 ? { bottom: inset } : undefined}
+      // Above the on-screen keyboard while it is open; otherwise at the foot of the note, above
+      // the status bar, so the phone tab bar never covers it.
+      className={`${inset > 0 ? "fixed inset-x-0 z-40" : "shrink-0"} flex items-center gap-0.5 overflow-x-auto border-t border-hairline bg-elevated px-1 py-1 shadow-[0_-2px_8px_rgb(0_0_0/0.06)] md:hidden`}
       // Taps must not take focus from the text, or the keyboard would close.
       onPointerDown={(event) => event.preventDefault()}
     >

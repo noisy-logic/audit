@@ -94,9 +94,19 @@ export function DocAiMenu({
   return (
     <>
       <Menu>
-        <MenuTrigger render={<Button variant="outline" size="sm" disabled={action.isPending} />}>
-          <Sparkles aria-hidden="true" className="size-4" />
-          <Trans>AI</Trans>
+        <MenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t`AI`}
+              title={t`AI`}
+              disabled={action.isPending}
+              className="text-fg-muted"
+            />
+          }
+        >
+          <Sparkles aria-hidden="true" />
         </MenuTrigger>
         <MenuContent align="end">
           <MenuItem onClick={() => run("summarize", t`Summary`, false)}>
