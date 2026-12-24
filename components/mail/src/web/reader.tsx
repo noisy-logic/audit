@@ -38,7 +38,15 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { useMailActions } from "./actions.ts"
 import { ApiError, keys, send, useFolders, useMessage, useThread } from "./api.ts"
 import { useFolderName } from "./folders.tsx"
-import { fileSize, fullAddress, fullDate, initialOf, listDate, nameOf } from "./format.ts"
+import {
+  fileSize,
+  fullAddress,
+  fullDate,
+  initialOf,
+  listDate,
+  type MailtoLink,
+  nameOf,
+} from "./format.ts"
 import { MessageFrame } from "./frame.tsx"
 import { useNarrow } from "./live.ts"
 import { useT } from "./i18n.ts"
@@ -57,7 +65,7 @@ const PREVIEWABLE = /^image\/(png|jpeg|gif|webp|avif|bmp)$/
 
 export interface ReaderCommands {
   readonly onReply: (messageId: string, mode: ComposeMode) => void
-  readonly onMailto: (address: string) => void
+  readonly onMailto: (link: MailtoLink) => void
 }
 
 function Addresses({ list }: { readonly list: ReadonlyArray<Mailbox> }) {
@@ -233,9 +241,11 @@ export function MessageBody({
   const markedRead = useRef<string | null>(null)
   const loaded = query.data
 
+  // Opening marks it read once; marking it unread while it stays open is left alone.
   useEffect(() => {
-    if (loaded === undefined || loaded.seen || markedRead.current === loaded.id) return
+    if (loaded === undefined || markedRead.current === loaded.id) return
     markedRead.current = loaded.id
+    if (loaded.seen) return
     void act({
       action: "read",
       messages: [{ id: loaded.id, folderId: loaded.folderId }],

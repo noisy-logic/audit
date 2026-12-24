@@ -93,3 +93,52 @@ export const parseAddresses = (
   }
   return { mailboxes, invalid }
 }
+
+/** What a `mailto:` link asks for (RFC 6068), as fields of a new message. */
+export interface MailtoLink {
+  readonly to: ReadonlyArray<Mailbox>
+  readonly cc: ReadonlyArray<Mailbox>
+  readonly bcc: ReadonlyArray<Mailbox>
+  readonly subject: string
+  readonly text: string
+}
+
+/** Percent-decoded, or as written when the escape is malformed (`%zz`). */
+const decodeLoose = (text: string): string => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+/**
+ * The addresses, copies, subject and body of a `mailto:` link. `+` stays a plus, as the RFC says;
+ * addresses that do not parse are left out.
+ */
+export const parseMailto = (href: string): MailtoLink => {
+  const rest = href.replace(/^mailto:/i, "")
+  const mark = rest.indexOf("?")
+  const fields = {
+    to: [decodeLoose(mark === -1 ? rest : rest.slice(0, mark))],
+    cc: [""],
+    bcc: [""],
+  }
+  let subject = ""
+  let text = ""
+  for (const pair of mark === -1 ? [] : rest.slice(mark + 1).split("&")) {
+    const equals = pair.indexOf("=")
+    const name = decodeLoose(equals === -1 ? pair : pair.slice(0, equals)).toLowerCase()
+    const value = equals === -1 ? "" : decodeLoose(pair.slice(equals + 1))
+    if (name === "to" || name === "cc" || name === "bcc") fields[name].push(value)
+    else if (name === "subject") subject = value.replace(/[\r\n]+/g, " ").slice(0, 998)
+    else if (name === "body") text = value.replace(/\r\n/g, "\n")
+  }
+  return {
+    to: parseAddresses(fields.to.join(",")).mailboxes,
+    cc: parseAddresses(fields.cc.join(",")).mailboxes,
+    bcc: parseAddresses(fields.bcc.join(",")).mailboxes,
+    subject,
+    text,
+  }
+}

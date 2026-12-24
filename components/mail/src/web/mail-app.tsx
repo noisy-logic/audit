@@ -54,6 +54,7 @@ import {
 import { type StartDraft, useComposeFlow } from "./compose-flow.ts"
 import { Composer, type ComposerProps } from "./composer.tsx"
 import { FolderPane, type MailView, useFolderName } from "./folders.tsx"
+import type { MailtoLink } from "./format.ts"
 import { HelpDialog } from "./help.tsx"
 import { useT } from "./i18n.ts"
 import { ListPane } from "./list.tsx"
@@ -152,6 +153,7 @@ function DockedComposer({
 /** The reading pane for a conversation or a message, with its toolbar. */
 function Reader({
   opened,
+  row,
   narrowOrFull,
   onBack,
   onAct,
@@ -159,16 +161,16 @@ function Reader({
   onMailto,
 }: {
   readonly opened: Opened
+  /** The open conversation or message as the caches hold it now, for the toolbar. */
+  readonly row: ListRow | null
   readonly narrowOrFull: boolean
   readonly onBack: () => void
   readonly onAct: (row: ListRow, action: MessageAction, folderId?: string) => void
   readonly onReply: (messageId: string, mode: ComposeMode) => void
-  readonly onMailto: (address: string) => void
+  readonly onMailto: (link: MailtoLink) => void
 }) {
   const host = useHost()
   const thread = useThread(host, opened.kind === "thread" ? opened.id : "")
-  const row =
-    opened.row ?? (thread.data === undefined ? null : rowFromThread(thread.data, opened.focusId))
   const commands = { onReply, onMailto }
   const replyTarget =
     opened.kind === "message" ? opened.id : (thread.data?.messages.at(-1)?.id ?? null)
@@ -285,6 +287,16 @@ export function MailApp({ threadId, messageId = null }: MailAppProps) {
   }
 
   const openKey = opened?.row?.key ?? opened?.id ?? null
+  // The open row as the list holds it now, so its read and star state follow every change; a
+  // conversation opened by link (or gone from the list) reads its cached conversation instead.
+  const openedThread = useThread(host, opened?.kind === "thread" ? opened.id : "")
+  const openedRow =
+    opened === null
+      ? null
+      : (rows.find((row) => row.key === openKey) ??
+        (openedThread.data === undefined
+          ? opened.row
+          : rowFromThread(openedThread.data, opened.focusId)))
   const paneOff = preferences.pane === "off"
   const showList = opened === null || (!narrow && !paneOff)
   const showReader = opened !== null || (!narrow && !paneOff)
@@ -352,7 +364,7 @@ export function MailApp({ threadId, messageId = null }: MailAppProps) {
       input?.accountId ??
       (currentView?.kind === "folder" ? currentView.accountId : firstAccount?.id)
     if (accountId === undefined) return
-    void flow.start({ accountId, ...(input?.to === undefined ? {} : { to: input.to }) })
+    void flow.start({ ...input, accountId })
   }
   const reply = useCallback(
     (id: string, mode: ComposeMode) => void flow.start({ reply: { messageId: id, mode } }),
@@ -388,7 +400,7 @@ export function MailApp({ threadId, messageId = null }: MailAppProps) {
     const inReader = target.closest("[data-mail-reader], [data-mail-reader-frame]") !== null
     if (!inReader && target.closest("[data-mail-list]") === null) return
     const active = rows[activeIndex]
-    const current = inReader ? (opened?.row ?? null) : (active ?? null)
+    const current = inReader ? openedRow : (active ?? null)
     const chosen = rows.filter((row) => selected.has(row.key))
     const targets = !inReader && chosen.length > 0 ? chosen : current === null ? [] : [current]
     const move = (delta: number) => {
@@ -840,11 +852,12 @@ export function MailApp({ threadId, messageId = null }: MailAppProps) {
             <Reader
               key={`${opened.kind}:${opened.id}`}
               opened={opened}
+              row={openedRow}
               narrowOrFull={narrow || paneOff}
               onBack={closeReader}
               onAct={(row, action, folderId) => actOn([row], action, folderId)}
               onReply={reply}
-              onMailto={(address) => compose({ to: [{ address }] })}
+              onMailto={compose}
             />
           )}
         </section>

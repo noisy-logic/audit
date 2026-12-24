@@ -258,6 +258,66 @@ describe("the mail page", () => {
     expect(page().queryByRole("button", { name: /Always for/ })).toBeNull()
   })
 
+  test("keeps the reader's toolbar and shortcuts in step with the message", async () => {
+    const first = summary(1)
+    mailbox(fake, [first, summary(2)])
+    fake.on("POST", "/messages/actions", () => json({ applied: 1 }))
+    // The server has marked it read by the time the reader loads it.
+    fake.on("GET", `/messages/${first.id}`, () =>
+      json({ message: fullMessage({ ...first, seen: true }) }),
+    )
+    renderPage(<MailApp />)
+    await userEvent.click(await page().findByRole("button", { name: /Subject 1/ }))
+    await page().findByRole("heading", { name: "Subject 1" })
+    const actions = () => fake.callsTo("POST", "/messages/actions").map((call) => call.body)
+    await waitFor(() => expect(actions()).toEqual([{ messageIds: [first.id], action: "read" }]))
+    const toolbar = within(page().getByRole("toolbar", { name: "Message actions" }))
+    // Opening marked it read, so the reader offers the way back.
+    await userEvent.click(toolbar.getByRole("button", { name: "Mark as unread" }))
+    expect(toolbar.getByRole("button", { name: "Mark as read" })).toBeDefined()
+    const star = toolbar.getByRole("button", { name: "Star" })
+    await userEvent.click(star)
+    expect(star.getAttribute("aria-pressed")).toBe("true")
+    await userEvent.click(star)
+    expect(star.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.keyDown(document.querySelector("[data-mail-reader]")!, { key: "u" })
+    fireEvent.keyDown(document.querySelector("[data-mail-reader]")!, { key: "s" })
+    await waitFor(() =>
+      expect(actions()).toEqual(
+        ["read", "unread", "star", "unstar", "read", "star"].map((action) => ({
+          messageIds: [first.id],
+          action,
+        })),
+      ),
+    )
+  })
+
+  test("opens a single message without asking for a conversation", async () => {
+    const message = summary(2)
+    mailbox(fake, [message])
+    fake.on("GET", `/folders/${INBOX.id}/messages`, () =>
+      json({ messages: [message], nextCursor: null }),
+    )
+    renderPage(<MailApp />)
+    await page().findByRole("list", { name: "Inbox" })
+    const listShows = async (name: string) => {
+      await userEvent.click(page().getByRole("button", { name: "View options" }))
+      await userEvent.click(await page().findByRole("menuitemradio", { name }))
+      await userEvent.keyboard("{Escape}")
+    }
+    await listShows("Messages")
+    try {
+      await waitFor(() =>
+        expect(fake.callsTo("GET", `/folders/${INBOX.id}/messages`)).toHaveLength(1),
+      )
+      await userEvent.click(rowButton("Subject 2"))
+      expect(await page().findByText("sender2@example.org")).toBeDefined()
+      expect(fake.calls.filter((call) => call.path.startsWith("/threads/"))).toEqual([])
+    } finally {
+      await listShows("Conversations")
+    }
+  })
+
   test("searches with the server's operators", async () => {
     mailbox(fake, [summary(1)])
     fake.on("GET", "/search", () => json({ messages: [summary(3)], nextCursor: null }))

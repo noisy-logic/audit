@@ -8,6 +8,7 @@ import { useHost } from "@audit/component-sdk/web"
 import { Button } from "@audit/ui/button.tsx"
 import { Ellipsis, ExternalLink, TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { type MailtoLink, parseMailto } from "./format.ts"
 import { useT } from "./i18n.ts"
 
 const MIN_HEIGHT = 80
@@ -109,7 +110,7 @@ export function MessageFrame({
   readonly messageId: string
   readonly images: boolean
   /** A `mailto:` link opens the composer instead of another program. */
-  readonly onMailto: (address: string) => void
+  readonly onMailto: (link: MailtoLink) => void
 }) {
   const host = useHost()
   const { t } = useT()
@@ -171,7 +172,7 @@ export function MessageFrame({
         | undefined
       if (anchor?.protocol === "mailto:") {
         event.preventDefault()
-        onMailto(decodeURIComponent(anchor.pathname))
+        onMailto(parseMailto(anchor.href))
       }
     }
     doc.addEventListener("mouseover", over)

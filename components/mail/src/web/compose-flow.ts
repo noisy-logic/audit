@@ -4,10 +4,11 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { type AccountsAnswer, ApiError, keys, send } from "./api.ts"
 import { useT } from "./i18n.ts"
-import type { ComposeMode, Draft, Mailbox } from "./types.ts"
+import type { MailtoLink } from "./format.ts"
+import type { ComposeMode, Draft } from "./types.ts"
 
 export type StartDraft =
-  | { readonly accountId: string; readonly to?: ReadonlyArray<Mailbox> }
+  | ({ readonly accountId: string } & Partial<MailtoLink>)
   | { readonly reply: { readonly messageId: string; readonly mode: ComposeMode } }
 
 /** The signature block under a message, as mail clients mark it ("-- " on its own line). */
@@ -32,7 +33,10 @@ export const useComposeFlow = (open: (draftId: string) => void) => {
             ?.accounts.find((account) => account.id === accountId)?.signature ?? ""
         const body =
           "accountId" in input
-            ? { ...input, text: signatureBlock(signatureOf(input.accountId)) }
+            ? {
+                ...input,
+                text: `${input.text ?? ""}${signatureBlock(signatureOf(input.accountId))}`,
+              }
             : input
         let { draft } = await send<{ draft: Draft }>(host, "POST", "/drafts", body)
         const signature = signatureBlock(signatureOf(draft.accountId))

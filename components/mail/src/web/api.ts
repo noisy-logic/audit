@@ -191,6 +191,8 @@ export const useThread = (host: WebHost, id: string) =>
   useQuery({
     queryKey: keys.thread(id),
     queryFn: () => request<Thread>(host, `/threads/${id}`),
+    // A single message open in the reader has no conversation to load.
+    enabled: id !== "",
   })
 
 export const useDrafts = (host: WebHost) =>
