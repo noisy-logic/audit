@@ -67,7 +67,7 @@ export function EventChip({
         if (event.detail === 0) onOpen(entry, event.currentTarget)
       }}
       style={{ ...eventStyle(entry.color), ...style }}
-      className={`group/chip flex min-w-0 cursor-pointer text-start overflow-hidden border-(--event) text-xs leading-tight outline-none select-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 focus-visible:ring-offset-surface ${shape} ${dimmed ? "opacity-40" : ""} ${className ?? ""}`}
+      className={`group/chip @container flex min-w-0 cursor-pointer text-start overflow-hidden border-(--event) text-xs leading-tight outline-none select-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 focus-visible:ring-offset-surface ${shape} ${dimmed ? "opacity-40" : ""} ${className ?? ""}`}
     >
       {variant === "dot" && (
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--event)" />
@@ -91,12 +91,16 @@ export function EventChip({
         </>
       ) : (
         <>
+          {/* A narrow chip (a crowded month, a zoomed page) keeps its room for the title. */}
           {time !== undefined && (
-            <span className="shrink-0 text-fg-muted tabular-nums">{time}</span>
+            <span className="shrink-0 text-fg-muted tabular-nums @max-[7.5rem]:hidden">{time}</span>
           )}
           <span className="min-w-0 truncate font-medium">{entry.title}</span>
           {recurring && (
-            <Repeat aria-hidden="true" className="ms-auto size-3 shrink-0 text-fg-muted" />
+            <Repeat
+              aria-hidden="true"
+              className="ms-auto size-3 shrink-0 text-fg-muted @max-[5rem]:hidden"
+            />
           )}
         </>
       )}

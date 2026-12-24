@@ -45,6 +45,7 @@ import { useOpenDailyNote } from "../docs/daily-note.tsx"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
 import { filterOf, parseTaskSearch } from "../list/task-search.ts"
 import { isShortcutBlocked } from "../shortcuts-keys.ts"
+import { useMediaQuery } from "../chat/use-wide-screen.ts"
 import type { EntityTarget } from "../actions/types.ts"
 import { AgendaList } from "./agenda-list.tsx"
 import { CalendarDialog, ImportDialog, type CalendarDialogTarget } from "./calendar-dialogs.tsx"
@@ -140,7 +141,12 @@ export function CalendarWorkspace({
   const prefs = useCalendarPrefs()
   const mobile = useIsMobile()
   const [fallbackView] = useState(defaultView)
-  const view = location.view ?? fallbackView
+  // Under 480 px (a phone, or a page zoomed to 400 %) a month's days are too narrow to read, so it
+  // shows as the agenda unless the person picks Month here.
+  const narrow = useMediaQuery("(max-width: 479px)")
+  const [choseMonth, setChoseMonth] = useState(false)
+  const asked = location.view ?? fallbackView
+  const view: CalendarView = asked === "month" && narrow && !choseMonth ? "agenda" : asked
   const now = useNow()
   const today = localDate(new Date(now), timezone)
   const anchor = location.date ?? today
@@ -422,6 +428,10 @@ export function CalendarWorkspace({
   }
 
   const go = (next: CalendarLocation) => onLocationChange({ ...location, ...next })
+  const pickView = (next: CalendarView) => {
+    if (next === "month") setChoseMonth(true)
+    onLocationChange({ ...location, view: next })
+  }
   const newEvent = canCreate
     ? () => setCreateTarget({ kind: "create", start: new Date(), allDay: false })
     : undefined
@@ -440,7 +450,7 @@ export function CalendarWorkspace({
         a: "agenda",
       }
       const picked = views[event.key]
-      if (picked !== undefined) onLocationChange({ ...location, view: picked })
+      if (picked !== undefined) pickView(picked)
       else if (event.key === "t") onLocationChange({ ...location, date: undefined })
       else if (event.key === "n")
         onLocationChange({ ...location, date: stepAnchor(view, anchor, 1) })
@@ -465,9 +475,14 @@ export function CalendarWorkspace({
           timeZone: "UTC",
         }).format(at(anchor))
       case "day":
-        return new Intl.DateTimeFormat(i18n.locale, { dateStyle: "full", timeZone: "UTC" }).format(
-          at(anchor),
-        )
+        // "Thu, Dec 24, 2026": the full weekday and month do not fit beside the toolbar.
+        return new Intl.DateTimeFormat(i18n.locale, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(at(anchor))
       case "week":
       case "agenda":
         return new Intl.DateTimeFormat(i18n.locale, {
@@ -513,7 +528,9 @@ export function CalendarWorkspace({
         <aside
           id="calendar-list"
           aria-label={t`Calendars`}
-          className="hidden w-60 shrink-0 overflow-y-auto md:block"
+          // Room at both edges for focus rings, and a fixed gutter so a scrollbar never covers the
+          // row menus.
+          className="hidden w-60 shrink-0 overflow-x-hidden overflow-y-auto ps-0.5 pe-1 [scrollbar-gutter:stable] md:block"
         >
           {list}
         </aside>
@@ -577,13 +594,14 @@ export function CalendarWorkspace({
             </Button>
           </div>
           {title !== undefined && <h1 className="sr-only">{title}</h1>}
+          {/* Never cut: with too little room the view and New event wrap to a second row. */}
           <h2
             aria-live="polite"
-            className="order-first w-full truncate px-1 text-base font-semibold text-fg-strong md:order-none md:w-auto md:min-w-0 md:flex-1 md:px-0 md:text-lg"
+            className="order-first w-full px-1 text-base font-semibold text-balance text-fg-strong md:order-none md:w-auto md:grow md:px-0 md:text-lg"
           >
             {rangeTitle}
           </h2>
-          <div className="flex items-center gap-2 max-md:w-full">
+          <div className="flex items-center gap-2 max-md:w-full md:ms-auto">
             {scope.kind === "all" && (
               <Tooltip>
                 <TooltipTrigger
@@ -608,7 +626,7 @@ export function CalendarWorkspace({
                 value={view}
                 className="min-w-0 flex-1"
                 onValueChange={(value) => {
-                  if (isCalendarView(value)) go({ view: value })
+                  if (isCalendarView(value)) pickView(value)
                 }}
                 options={(["agenda", "day", "week", "month"] as const).map((value) => ({
                   value,
@@ -620,7 +638,7 @@ export function CalendarWorkspace({
                 aria-label={t`View`}
                 value={view}
                 onValueChange={(value) => {
-                  if (isCalendarView(value)) go({ view: value })
+                  if (isCalendarView(value)) pickView(value)
                 }}
               >
                 {(["month", "week", "day", "agenda"] as const).map((value) => (

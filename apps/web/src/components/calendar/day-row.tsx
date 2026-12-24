@@ -116,24 +116,62 @@ export function DayRow({
       {days.map((date, index) => {
         const outside = month !== undefined && !date.startsWith(month)
         const hidden = hiddenOn(index)
-        const instant = new Date(`${date}T12:00:00Z`)
+        const dayName = dateFormat.format(new Date(`${date}T12:00:00Z`))
         return (
+          // Each day is a group holding its number and the entries that start on it, so a screen
+          // reader meets the events inside their day; the bars still draw across the week.
           <div
             key={date}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a day is not a form section, which <fieldset> would announce
+            role="group"
+            aria-label={compact ? t`${dayName}, all day` : dayName}
             data-day={date}
-            className={`relative min-w-0 border-s border-hairline first:border-s-0 ${compact ? "" : "min-h-24"} ${outside ? "bg-recessed/60" : ""} ${creating !== undefined && index >= Math.min(creating.origin.day, creating.current.day) && index <= Math.max(creating.origin.day, creating.current.day) ? "bg-accent/10" : ""}`}
+            className={`relative min-w-0 border-s border-hairline first:border-s-transparent ${compact ? "" : "min-h-24"} ${outside ? "bg-recessed/60" : ""} ${creating !== undefined && index >= Math.min(creating.origin.day, creating.current.day) && index <= Math.max(creating.origin.day, creating.current.day) ? "bg-accent/10" : ""}`}
           >
             {!compact && (
               <button
                 type="button"
                 onClick={() => handlers.onShowDay(date)}
-                aria-label={dateFormat.format(instant)}
+                aria-label={dayName}
                 aria-current={date === today ? "date" : undefined}
                 className={`absolute start-1 top-1 flex size-6 items-center justify-center rounded-full text-xs tabular-nums outline-none hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus ${date === today ? "bg-accent font-semibold text-accent-fg hover:bg-accent" : outside ? "text-fg-muted" : "text-fg"}`}
               >
                 {Number(date.slice(8))}
               </button>
             )}
+            {visible
+              .filter((item) => item.column === index)
+              .map((item) => {
+                const { entry } = item
+                const timedDay = !entry.spansDays
+                const time = timedDay ? timeFormat.format(entry.start) : undefined
+                const day = dateFormat.format(new Date(`${entry.startDate}T12:00:00Z`))
+                const label = timedDay
+                  ? t`${entry.title}, ${day}, ${time ?? ""}`
+                  : entry.kind === "task"
+                    ? t`${entry.title}, due ${day}`
+                    : t`${entry.title}, ${day}, all day`
+                return (
+                  <EventChip
+                    key={entry.id}
+                    entry={entry}
+                    variant={timedDay ? "dot" : "bar"}
+                    label={label}
+                    time={time}
+                    target={handlers.targetFor(entry)}
+                    dimmed={dragged?.entryId === entry.id}
+                    onOpen={handlers.onOpen}
+                    // Above the following days' cells, which a bar spanning several days crosses.
+                    className={`absolute z-1 ${item.continuesBefore ? "rounded-s-none border-s-0" : ""} ${item.continuesAfter ? "rounded-e-none" : ""}`}
+                    style={{
+                      top: header + item.lane * LANE_PX,
+                      insetInlineStart: 2,
+                      // Every cell's box leaves out its 1 px start border: add it back per day crossed.
+                      width: `calc(${item.span * 100}% + ${item.span - 5}px)`,
+                    }}
+                  />
+                )
+              })}
             {hidden > 0 && (
               <button
                 type="button"
@@ -145,36 +183,6 @@ export function DayRow({
               </button>
             )}
           </div>
-        )
-      })}
-      {visible.map((item) => {
-        const { entry } = item
-        const timedDay = !entry.spansDays
-        const time = timedDay ? timeFormat.format(entry.start) : undefined
-        // The date is part of the name: in a month the chips follow the day buttons, not inside them.
-        const day = dateFormat.format(new Date(`${entry.startDate}T12:00:00Z`))
-        const label = timedDay
-          ? t`${entry.title}, ${day}, ${time ?? ""}`
-          : entry.kind === "task"
-            ? t`${entry.title}, due ${day}`
-            : t`${entry.title}, ${day}, all day`
-        return (
-          <EventChip
-            key={entry.id}
-            entry={entry}
-            variant={timedDay ? "dot" : "bar"}
-            label={label}
-            time={time}
-            target={handlers.targetFor(entry)}
-            dimmed={dragged?.entryId === entry.id}
-            onOpen={handlers.onOpen}
-            className={`absolute ${item.continuesBefore ? "rounded-s-none border-s-0" : ""} ${item.continuesAfter ? "rounded-e-none" : ""}`}
-            style={{
-              top: header + item.lane * LANE_PX,
-              insetInlineStart: `calc(${(item.column / days.length) * 100}% + 2px)`,
-              width: `calc(${(item.span / days.length) * 100}% - 4px)`,
-            }}
-          />
         )
       })}
       {dragged !== undefined &&
