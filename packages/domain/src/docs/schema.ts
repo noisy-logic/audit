@@ -186,6 +186,16 @@ export const MoveDocInput = Schema.Struct({
 })
 export type MoveDocInput = typeof MoveDocInput.Type
 
+/** Several docs placed under one parent, in this order, after `afterId` (omitted: last). */
+export const MoveDocsInput = Schema.Struct({
+  docs: Schema.Array(
+    Schema.Struct({ docId: DocId, version: Schema.optionalKey(Schema.Int) }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+  parentId: EntityId,
+  afterId: Schema.optionalKey(Schema.NullOr(DocId)),
+})
+export type MoveDocsInput = typeof MoveDocsInput.Type
+
 export const DeleteDocInput = Schema.Struct({ version: Schema.optionalKey(Schema.Int) })
 export type DeleteDocInput = typeof DeleteDocInput.Type
 

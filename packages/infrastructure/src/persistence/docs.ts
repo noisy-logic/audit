@@ -75,6 +75,16 @@ export const DocsStoreLive = Layer.effect(
             Effect.orDie,
           ),
 
+      lockChildren: (parentIds) =>
+        Effect.forEach(
+          [...new Set(parentIds)].toSorted(),
+          (parentId) =>
+            db.execute(
+              sql`select pg_advisory_xact_lock(hashtext(${`audit:doc_children:${parentId}`}))`,
+            ),
+          { discard: true },
+        ).pipe(Effect.orDie),
+
       insertDoc: (doc) => db.insert(docs).values(doc).pipe(Effect.asVoid, Effect.orDie),
 
       updateDoc: (docId, patch) =>
@@ -295,7 +305,7 @@ export const DocsReadsLive = Layer.effect(
   Effect.gen(function* () {
     const db = yield* Db
 
-    /** Live doc rows matching `where`, ordered by position. */
+    /** Live doc rows matching `where`, ordered by position (byte order, as the keys are built). */
     const selectDocs = (where: SQL | undefined) =>
       db
         .select({
@@ -324,7 +334,7 @@ export const DocsReadsLive = Layer.effect(
         .from(docs)
         .innerJoin(entities, eq(entities.id, docs.id))
         .where(and(isNull(entities.deletedAt), where))
-        .orderBy(asc(docs.position))
+        .orderBy(asc(sql`${docs.position} collate "C"`), asc(docs.id))
         .pipe(
           Effect.map((rows) =>
             rows.map((row): DocRow => ({

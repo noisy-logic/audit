@@ -21,6 +21,7 @@ export const docsHandlers: GroupHandlers<"docs", ServerServices> = {
   setIcon: ({ params, payload }) =>
     docCommands.setDocIcon.execute({ docId: params.docId, ...payload }),
   move: ({ params, payload }) => docCommands.moveDoc.execute({ docId: params.docId, ...payload }),
+  moveMany: ({ payload }) => docCommands.moveDocs.execute(payload),
   delete: ({ params, payload }) =>
     docCommands.deleteDoc.execute({ docId: params.docId, ...payload }),
   setRestricted: ({ params, payload }) =>
