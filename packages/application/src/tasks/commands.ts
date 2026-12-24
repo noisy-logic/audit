@@ -590,7 +590,12 @@ export const updateTask = Command.make("task.update", {
         yield* requireReparent(state, input.parentId)
       }
       const cleaned = input.description
-        ? yield* storedRichDoc(input.description, "description", "doc")
+        ? yield* storedRichDoc(
+            input.description,
+            "description",
+            "doc",
+            yield* (yield* TaskReads).findDescription(input.taskId),
+          )
         : input.description
       // The description's `#tags` and the tag field are one set; removing a tag in the field
       // turns its `#tag` in the description into text.
@@ -1059,7 +1064,14 @@ export const updateComment = Command.make("comment.update", {
       yield* checkVersion(lock, input.version, { comment: input.commentId })
       yield* assertWritable(state.projectId)
       const body =
-        input.body === undefined ? undefined : yield* storedRichDoc(input.body, "body", "message")
+        input.body === undefined
+          ? undefined
+          : yield* storedRichDoc(
+              input.body,
+              "body",
+              "message",
+              (yield* store.findComment(input.commentId))?.body,
+            )
       if (body !== undefined) {
         yield* store.updateComment(input.commentId, {
           body,

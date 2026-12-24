@@ -25,11 +25,17 @@ export const cleanRichDoc = (input: unknown, field: string, kind: RichDocKind) =
   })
 
 /**
- * Rich text a person wrote, as it is stored: the titles of targets hidden from them restored
- * (`restoreHiddenTitles`, they read them masked), then cleaned.
+ * Rich text a person wrote, as it is stored: the titles of targets hidden from them restored, and
+ * the aliases those links had in `previous`, the stored text they edited (`restoreHiddenTitles`:
+ * they read them masked), then cleaned.
  */
-export const storedRichDoc = (input: unknown, field: string, kind: RichDocKind) =>
-  restoreHiddenTitles(input).pipe(Effect.flatMap((raw) => cleanRichDoc(raw, field, kind)))
+export const storedRichDoc = (
+  input: unknown,
+  field: string,
+  kind: RichDocKind,
+  previous?: unknown,
+) =>
+  restoreHiddenTitles(input, previous).pipe(Effect.flatMap((raw) => cleanRichDoc(raw, field, kind)))
 
 /**
  * A clean doc (or message body, `kind`) from Markdown. Markdown longer than the stored JSON may be

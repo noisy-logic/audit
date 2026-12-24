@@ -215,27 +215,63 @@ export const privateRefIds = (json: unknown): string[] => {
   return [...found]
 }
 
+/** The text a mention (`label`) or a wikilink or embed (`title` and `alias`) shows. */
+export interface RefLabel {
+  readonly label: string
+  readonly alias: string | null
+}
+
+const labelOf = (node: JsonNode): RefLabel =>
+  node.type === "mention"
+    ? { label: stringAttr(node, "label"), alias: null }
+    : { label: stringAttr(node, "title"), alias: nullableString(node, "alias") }
+
 /**
- * The document with the shown text of each mention (`label`), wikilink and embed (`title`, the
- * alias dropped) whose target `change` answers for replaced by that answer. Returns the same object
- * when nothing changed.
+ * The shown text of every mention, wikilink and embed naming an entity, by target id, in document
+ * order.
+ */
+export const refLabels = (json: JsonNode): ReadonlyMap<string, ReadonlyArray<RefLabel>> => {
+  const found = new Map<string, RefLabel[]>()
+  const walk = (node: JsonNode, depth: number): void => {
+    if (depth > RICH_DOC_LIMITS.depth) return
+    if (isRefType(node.type)) {
+      const ref = refOf(node)
+      if (ref !== null) found.set(ref.id, [...(found.get(ref.id) ?? []), labelOf(node)])
+      return
+    }
+    for (const child of childrenOf(node)) walk(child, depth + 1)
+  }
+  walk(json, 1)
+  return found
+}
+
+/**
+ * The document with the shown text of each mention, wikilink and embed whose target `change`
+ * answers for replaced by that answer (a mention takes only the label). `occurrence` counts the
+ * nodes naming that target before this one, in document order. Returns the same object when
+ * nothing changed.
  */
 export const relabelRefs = (
   json: JsonNode,
-  change: (ref: TextRef) => string | undefined,
+  change: (ref: TextRef, occurrence: number) => RefLabel | undefined,
 ): JsonNode => {
+  const seen = new Map<string, number>()
   const map = (node: JsonNode, depth: number): JsonNode => {
     if (depth > RICH_DOC_LIMITS.depth) return node
     if (isRefType(node.type)) {
       const ref = refOf(node)
-      const label = ref === null ? undefined : change(ref)
-      if (label === undefined) return node
+      if (ref === null) return node
+      const occurrence = seen.get(ref.id) ?? 0
+      seen.set(ref.id, occurrence + 1)
+      const next = change(ref, occurrence)
+      if (next === undefined) return node
+      const { label, alias } = next
       if (node.type === "mention") {
         return node.attrs?.label === label ? node : { ...node, attrs: { ...node.attrs, label } }
       }
-      return node.attrs?.title === label && (node.attrs?.alias ?? null) === null
+      return node.attrs?.title === label && (node.attrs?.alias ?? null) === alias
         ? node
-        : { ...node, attrs: { ...node.attrs, title: label, alias: null } }
+        : { ...node, attrs: { ...node.attrs, title: label, alias } }
     }
     const children = childrenOf(node)
     if (children.length === 0) return node
@@ -250,7 +286,8 @@ export const relabelRefs = (
 /**
  * The document with a fresh id on every block of `types` that has none (every block the editor
  * gives an id to, by default; empty paragraphs are no link target), so its headings and blocks are
- * link targets at once; ids already held are kept and never repeated. For content stored without passing through the editor.
+ * link targets at once; ids already held are kept and never repeated. For content stored without
+ * passing through the editor.
  */
 export const withBlockIds = (
   json: JsonNode,

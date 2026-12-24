@@ -150,7 +150,14 @@ export const updateDocComment = Command.make("doc.comment.update", {
       const lock = yield* lockEntity(input.commentId, "comment")
       yield* checkVersion(lock, input.version, { comment: input.commentId })
       const body =
-        input.body === undefined ? undefined : yield* storedRichDoc(input.body, "body", "message")
+        input.body === undefined
+          ? undefined
+          : yield* storedRichDoc(
+              input.body,
+              "body",
+              "message",
+              (yield* (yield* DocsReads).findComment(input.commentId))?.body,
+            )
       if (doc.projectId !== null) yield* assertWritable(doc.projectId)
       if (body !== undefined) {
         yield* store.updateComment(input.commentId, {

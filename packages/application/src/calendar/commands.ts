@@ -808,7 +808,14 @@ export const updateEvent = Command.make("event.update", {
         ...rawPatch,
         ...(rawPatch.description === null || rawPatch.description === undefined
           ? {}
-          : { description: yield* storedRichDoc(rawPatch.description, "description", "doc") }),
+          : {
+              description: yield* storedRichDoc(
+                rawPatch.description,
+                "description",
+                "doc",
+                (yield* loadEventRow(rawId as EventId)).description,
+              ),
+            }),
         ...(rawPatch.attendees === undefined
           ? {}
           : { attendees: distinctAttendees(rawPatch.attendees) }),

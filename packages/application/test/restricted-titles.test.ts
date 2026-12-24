@@ -262,3 +262,41 @@ describe("titles of targets a reader may not see", () => {
     expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-1"])
   })
 })
+
+describe("edits by a person who reads hidden links masked", () => {
+  test("keep each hidden link's alias, matched in order; a copy takes the last one", async () => {
+    const aliased = (alias: string): JsonNode => ({
+      type: "wikilink",
+      attrs: { targetType: "doc", targetId: secret, anchor: null, alias, title: SECRET },
+    })
+    const description = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [text("one "), aliased("first plan")] },
+        { type: "paragraph", content: [text("two "), aliased("second plan")] },
+      ],
+    }
+    await runAs(
+      database,
+      owner.actor,
+    )(updateTask.execute({ taskId, description: description as never }))
+    const masked = (await runAs(database, ana.actor)(taskDetail(taskId))).description as JsonNode
+    expect(JSON.stringify(masked)).not.toContain("plan")
+    const [first, second] = masked.content ?? []
+    // Ana moves the second paragraph above a new one and copies its link.
+    const link = second?.content?.[1] as JsonNode
+    const edited = {
+      ...masked,
+      content: [
+        first,
+        { type: "paragraph", content: [text("moved "), ...(second?.content ?? []).slice(1)] },
+        { type: "paragraph", content: [text("copy "), link] },
+      ],
+    }
+    await runAs(database, ana.actor)(updateTask.execute({ taskId, description: edited as never }))
+    const stored = (await runAs(database, owner.actor)(taskDetail(taskId))).description as JsonNode
+    const aliases = (stored.content ?? []).map((block) => block.content?.[1]?.attrs?.["alias"])
+    expect(aliases).toEqual(["first plan", "second plan", "second plan"])
+    expect(JSON.stringify(stored)).toContain("moved")
+  })
+})

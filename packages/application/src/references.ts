@@ -9,7 +9,7 @@ import type { BacklinkGroup, Backlink, EntityRef } from "@audit/domain/docs/sche
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
 import type { EntityId, UserId } from "@audit/domain/ids"
 import { isJsonNode } from "@audit/editor/json"
-import { extractLinks, privateRefIds, relabelRefs } from "@audit/editor/links"
+import { extractLinks, privateRefIds, refLabels, relabelRefs } from "@audit/editor/links"
 import { extractMentions } from "@audit/editor/mentions"
 import { Context, Effect } from "effect"
 import { emit } from "./trail.ts"
@@ -434,7 +434,9 @@ export const maskRichTexts = <T>(values: ReadonlyArray<T>, placeholder = "") =>
     if (hidden.size === 0) return values
     return values.map((value) =>
       isJsonNode(value)
-        ? (relabelRefs(value, (ref) => (hidden.has(ref.id) ? placeholder : undefined)) as T)
+        ? (relabelRefs(value, (ref) =>
+            hidden.has(ref.id) ? { label: placeholder, alias: null } : undefined,
+          ) as T)
         : value,
     )
   })
@@ -462,11 +464,13 @@ export const maskRichFields = <T, K extends keyof T>(
   })
 
 /**
- * Rich text a writer sent, with the titles they could not see put back: a mention or link to a
- * target hidden from them came to them untitled (`maskRichTexts`), so it is stored with the
- * target's current title, never with what the writer sent. Runs before the text is cleaned.
+ * Rich text a writer sent, with what they could not see put back: a mention or link to a target
+ * hidden from them came to them masked (`maskRichTexts`), so it is stored with the target's
+ * current title, never with what the writer sent, and with the alias it had in `previous` (the
+ * stored text the writer edited). Links to one target are matched in document order; a copy beyond
+ * the stored ones takes the last stored alias. Runs before the text is cleaned.
  */
-export const restoreHiddenTitles = (raw: unknown) =>
+export const restoreHiddenTitles = (raw: unknown, previous?: unknown) =>
   Effect.gen(function* () {
     if (!isJsonNode(raw)) return raw
     const hidden = yield* hiddenAmong(privateRefIds(raw))
@@ -475,5 +479,12 @@ export const restoreHiddenTitles = (raw: unknown) =>
     const titles = new Map<string, string>(
       (yield* store.findEntities([...hidden] as EntityId[])).map((row) => [row.id, row.title]),
     )
-    return relabelRefs(raw, (ref) => (hidden.has(ref.id) ? titles.get(ref.id) : undefined))
+    const stored = isJsonNode(previous) ? refLabels(previous) : new Map<string, never>()
+    return relabelRefs(raw, (ref, occurrence) => {
+      const title = titles.get(ref.id)
+      if (!hidden.has(ref.id) || title === undefined) return undefined
+      const before = stored.get(ref.id) ?? []
+      const alias = before[Math.min(occurrence, before.length - 1)]?.alias ?? null
+      return { label: title, alias }
+    })
   })
