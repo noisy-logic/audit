@@ -118,3 +118,75 @@ test("a fence of a component that is not enabled stays code", async () => {
   expect(element.querySelector("pre")?.classList.contains("hidden")).toBe(false)
   expect(element.querySelector(".component-block")).toBeNull()
 })
+
+test("a block that changes its fence keeps its element and state, and shows the new source", async () => {
+  const web = join(dir, "stateful.js")
+  await writeFile(
+    web,
+    `const { createElement: h, useState } = globalThis.__auditComponentRuntime.modules["react"]
+export default {
+  docBlocks: {
+    card: ({ source, onChange }) => {
+      const [count, setCount] = useState(0)
+      return h("div", { "data-testid": "card" }, "card: " + source.trim() + " count: " + count,
+        h("button", { onClick: () => setCount(count + 1) }, "Count"),
+        h("button", { onClick: () => onChange(source.trim() + "!\\n") }, "Shout"))
+    },
+  },
+}`,
+  )
+  const component: EnabledComponent = { ...(await blocks()), web }
+  await renderWithProviders(<DocBlockPortals />, {
+    seed: (queryClient) => {
+      queryClient.setQueryData(sessionQuery.queryKey, me)
+      queryClient.setQueryData(componentsKey, [component])
+    },
+  })
+  await loadComponentWeb(component)
+  setKnownComponents([component])
+  const element = document.createElement("div")
+  document.body.append(element)
+  act(() => {
+    editor = new Editor({
+      element,
+      extensions: [StarterKit, ComponentBlocks],
+      content: doc("t.card", "hello"),
+    })
+  })
+
+  const card = await page().findByTestId("card")
+  await userEvent.click(within(card).getByRole("button", { name: "Count" }))
+  await waitFor(() => expect(card.textContent).toContain("count: 1"))
+  await userEvent.click(within(card).getByRole("button", { name: "Shout" }))
+  await waitFor(() => expect(codeText()).toBe("hello!\n"))
+  await waitFor(() => expect(page().getByTestId("card").textContent).toContain("card: hello!"))
+  expect(page().getByTestId("card")).toBe(card)
+  expect(card.textContent).toContain("count: 1")
+})
+
+test("without a component that draws doc blocks, the plugin does not walk the doc", async () => {
+  const quiet: EnabledComponent = { ...(await blocks()), contributes: {} }
+  setKnownComponents([quiet])
+  const walks = (extensions: Editor["options"]["extensions"]) => {
+    const element = document.createElement("div")
+    document.body.append(element)
+    const subject = new Editor({ element, extensions, content: doc("t.card", "hello") })
+    const original = subject.state.doc.constructor.prototype.descendants
+    let calls = 0
+    subject.state.doc.constructor.prototype.descendants = function (
+      this: unknown,
+      ...args: unknown[]
+    ) {
+      calls++
+      return original.apply(this, args)
+    }
+    try {
+      for (const char of "typing") subject.commands.insertContentAt(1, char)
+    } finally {
+      subject.state.doc.constructor.prototype.descendants = original
+      subject.destroy()
+    }
+    return calls
+  }
+  expect(walks([StarterKit, ComponentBlocks])).toBe(walks([StarterKit]))
+})
