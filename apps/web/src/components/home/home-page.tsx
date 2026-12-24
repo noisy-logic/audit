@@ -1,7 +1,7 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import {
   AtSign,
   CalendarDays,
@@ -34,11 +34,14 @@ import {
   MenuGroup,
   MenuLabel,
   MenuLinkItem,
+  MenuSeparator,
   MenuTrigger,
 } from "@audit/ui/menu.tsx"
 import { Progress } from "@audit/ui/progress.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
+import { readHomeLayout, saveHomeLayout, splitSections, type HomeLayout } from "./home-layout.ts"
 import { useHitTitle } from "../chat/hit-title.ts"
+import { useWideScreen } from "../chat/use-wide-screen.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
 import { spaceTreeQuery } from "../docs/queries.ts"
@@ -215,7 +218,13 @@ export function HomePage({ me }: { readonly me: Me }) {
         }
         title={event.title}
         muted={ended}
-        meta={event.location === "" ? undefined : event.location}
+        meta={
+          ended
+            ? [t`Ended`, event.location].filter((part) => part !== "").join(" · ")
+            : event.location === ""
+              ? undefined
+              : event.location
+        }
         trailing={<span className="tabular-nums">{eventTime(event, withDay)}</span>}
       />
     )
@@ -359,6 +368,15 @@ export function HomePage({ me }: { readonly me: Me }) {
     now,
   )
 
+  // The shape of the last load, read once: placeholders take it while this load is pending.
+  const [remembered] = useState(readHomeLayout)
+  const settled = [...todaySections, ...laterSections].every((section) => !section.query.isPending)
+  useEffect(() => {
+    if (settled) saveHomeLayout([...todaySections, ...laterSections])
+    // Saved once per load, when every section has answered.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled])
+
   return (
     <PageBody>
       <PageHeader
@@ -368,8 +386,18 @@ export function HomePage({ me }: { readonly me: Me }) {
       />
       <div className="space-y-8">
         {isWorkspaceAdmin(me.role) && <FirstSteps me={me} />}
-        <SectionGroup title={t`Today`} sections={todaySections} columns={3} />
-        <SectionGroup title={t`Recent and coming up`} sections={laterSections} columns={2} />
+        <SectionGroup
+          title={t`Today`}
+          sections={todaySections}
+          columns={3}
+          remembered={remembered}
+        />
+        <SectionGroup
+          title={t`Recent and coming up`}
+          sections={laterSections}
+          columns={2}
+          remembered={remembered}
+        />
       </div>
     </PageBody>
   )
@@ -386,7 +414,10 @@ function AtSignOrDot({ kind }: { readonly kind: string }) {
   )
 }
 
-/** New task (in a project), doc or event. */
+/**
+ * New task (in a project), doc or event. Phones get one "New" menu holding all three, so the
+ * actions take one short row instead of wrapping onto two.
+ */
 function QuickActions({
   projects,
 }: {
@@ -397,6 +428,52 @@ function QuickActions({
   }>
 }) {
   const { t } = useLingui()
+  const wide = useWideScreen()
+  const taskItems =
+    projects.length === 0 ? (
+      <MenuLinkItem render={<Link to="/projects" search={{ new: "1" }} />}>
+        <FolderKanban aria-hidden="true" />
+        {t`Create a project first`}
+      </MenuLinkItem>
+    ) : (
+      <MenuGroup>
+        <MenuLabel>{wide ? t`In project` : t`New task in project`}</MenuLabel>
+        {projects.map((project) => (
+          <MenuLinkItem
+            key={project.id}
+            render={
+              <Link to="/p/$key/board" params={{ key: project.key }} search={{ new: "task" }} />
+            }
+          >
+            <span className="font-mono text-xs text-fg-muted">{project.key}</span>
+            <span className="min-w-0 truncate">{project.name}</span>
+          </MenuLinkItem>
+        ))}
+      </MenuGroup>
+    )
+  if (!wide) {
+    return (
+      <Menu>
+        <MenuTrigger render={<Button />}>
+          <Plus aria-hidden="true" />
+          <Trans>New</Trans>
+          <ChevronDown aria-hidden="true" />
+        </MenuTrigger>
+        <MenuContent align="end" className="max-h-80 min-w-56 overflow-y-auto">
+          <MenuLinkItem render={<Link to="/docs" search={{ new: "1" }} />}>
+            <FilePlus aria-hidden="true" />
+            <Trans>New doc</Trans>
+          </MenuLinkItem>
+          <MenuLinkItem render={<Link to="/calendar" search={{ new: "1" }} />}>
+            <CalendarPlus aria-hidden="true" />
+            <Trans>New event</Trans>
+          </MenuLinkItem>
+          <MenuSeparator />
+          {taskItems}
+        </MenuContent>
+      </Menu>
+    )
+  }
   return (
     <>
       <Menu>
@@ -406,31 +483,7 @@ function QuickActions({
           <ChevronDown aria-hidden="true" />
         </MenuTrigger>
         <MenuContent align="end" className="max-h-80 min-w-56 overflow-y-auto">
-          {projects.length === 0 ? (
-            <MenuLinkItem render={<Link to="/projects" search={{ new: "1" }} />}>
-              <FolderKanban aria-hidden="true" />
-              {t`Create a project first`}
-            </MenuLinkItem>
-          ) : (
-            <MenuGroup>
-              <MenuLabel>{t`In project`}</MenuLabel>
-              {projects.map((project) => (
-                <MenuLinkItem
-                  key={project.id}
-                  render={
-                    <Link
-                      to="/p/$key/board"
-                      params={{ key: project.key }}
-                      search={{ new: "task" }}
-                    />
-                  }
-                >
-                  <span className="font-mono text-xs text-fg-muted">{project.key}</span>
-                  <span className="min-w-0 truncate">{project.name}</span>
-                </MenuLinkItem>
-              ))}
-            </MenuGroup>
-          )}
+          {taskItems}
         </MenuContent>
       </Menu>
       <Button variant="outline" render={<Link to="/docs" search={{ new: "1" }} />}>
@@ -447,21 +500,20 @@ function QuickActions({
 
 /**
  * Cards for the sections that have rows, side by side, and one line each for those that do not.
- * While loading, every section shows a card of placeholder rows.
+ * While loading, each section takes the shape it had last time (`remembered`) with placeholders.
  */
 function SectionGroup({
   title,
   sections,
   columns,
+  remembered,
 }: {
   readonly title: string
   readonly sections: ReadonlyArray<SectionSpec>
   readonly columns: 2 | 3
+  readonly remembered: HomeLayout
 }) {
-  const full = sections.filter(
-    (section) => section.query.isPending || section.query.isError || section.rows.length > 0,
-  )
-  const empty = sections.filter((section) => !full.includes(section))
+  const { cards: full, lines: empty } = splitSections(sections, remembered)
   const grid =
     columns === 3 && full.length >= 3 ? "lg:grid-cols-3" : full.length >= 2 ? "lg:grid-cols-2" : ""
   return (
@@ -543,11 +595,19 @@ function SectionCard({ section }: { readonly section: SectionSpec }) {
 
 function EmptyLine({ section }: { readonly section: SectionSpec }) {
   const Icon = section.icon
+  const pending = section.query.isPending
   return (
-    <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5">
+    <li
+      aria-busy={pending ? "true" : undefined}
+      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5"
+    >
       <Icon aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
       <h3 className="text-base font-medium text-fg-strong">{section.title}</h3>
-      <p className="min-w-0 flex-1 text-base text-fg-muted">{section.empty}</p>
+      {pending ? (
+        <Skeleton className="h-4 min-w-0 max-w-64 flex-1" />
+      ) : (
+        <p className="min-w-0 flex-1 text-base text-fg-muted">{section.empty}</p>
+      )}
       <div className="flex items-center gap-1">
         {section.emptyAction !== undefined && (
           <Button variant="outline" size="sm" render={<Link {...linkTo(section.emptyAction.to)} />}>
@@ -589,11 +649,13 @@ function Row({
         <Link
           {...linkTo(to)}
           onClick={onOpen}
-          className={`flex min-h-10 items-center gap-3 px-4 py-2 outline-none hover:bg-tint/60 focus-visible:bg-tint/60 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset max-md:min-h-11 ${muted ? "opacity-60" : ""}`}
+          className="flex min-h-10 items-center gap-3 px-4 py-2 outline-none hover:bg-tint/60 focus-visible:bg-tint/60 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset max-md:min-h-11"
         >
           {leading}
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 text-base text-fg">{title}</span>
+            <span className={`line-clamp-2 text-base ${muted ? "text-fg-muted" : "text-fg"}`}>
+              {title}
+            </span>
             {meta !== undefined && (
               <span className="block truncate text-xs text-fg-muted">{meta}</span>
             )}
