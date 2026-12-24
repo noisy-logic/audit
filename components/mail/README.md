@@ -58,6 +58,32 @@ yet. So:
 - Searches stored mail, also from the app's search.
 - Notifies about new inbox mail, folded per account.
 
+## The pages
+
+Mail adds a navigation entry with the unread count of every inbox, and four pages: the mail page
+(`/x/mail`), a conversation (`/x/mail/thread/<id>?message=<id>`, where notifications and the app's
+search lead), a message being written (`/x/mail/compose/<id>`) and the accounts (`/x/mail/accounts`),
+where a first visit starts. Each page, and the Spanish and Portuguese texts, load only when first
+used; see [the user guide](../../docs/user/mail.md) for what they do.
+
+- **Plain text.** Messages are written as plain text. The server sends a draft's `html` as it is
+  given, replies quote the original as text, and a plain message reads the same in every client, so
+  the composer offers no formatting.
+- **Message bodies** are only shown in an `<iframe sandbox>` loaded from
+  `/messages/:id/document`, never `srcdoc` or HTML put into the page. The route grants
+  `allow-same-origin` only to a same-origin frame request, and scripts stay off by both the sandbox
+  and the document's policy. The page reads the document's height to fit the frame, the address of a
+  link under the pointer or focus (shown below the message, with a warning when the link's text
+  names another site), folds `.mail-quote` blocks and trailing `>` lines, and darkens the document
+  with a colour filter in dark mode. It never copies the document's HTML into the app.
+- **Actions** change every cached list and message at once, then post to `/messages/actions`. A
+  refused request or a dropped connection puts the cached state back and says so; a refusal the
+  server reports later (`refused` in `mail.folders`) is announced too. Archive, move, delete and spam
+  offer an undo that moves the messages back.
+- **Live updates** come from the `mail.accounts`, `mail.folders` and `mail.drafts` topics: the page
+  refetches what changed. New mail above the rows in view keeps the scroll position, with a button to
+  jump to it, so nothing moves under the reader.
+
 ## Developing
 
 `bun packages/component-sdk/src/build.ts components/mail` builds the package `components/dist/mail-<version>.zip`.
@@ -68,3 +94,8 @@ The tests (`bun test components/mail`) run against
 `*.mail.test`, and a fresh Postgres database for each test. They need the dev Postgres and no other
 network. `test/server.test.ts` builds the package and runs it inside the real server; its entry
 passes `createMailServer` a test DNS table and dialler, which the package's own entry never does.
+
+The pages' tests (`test/web/*.test.tsx`) render them with a stand-in host and routes. The end-to-end
+spec `apps/web/e2e/mail.e2e.ts` installs Mail in the running app and uses it against IMAP and SMTP
+servers the spec runs on loopback. `bun run e2e` builds that run's package with the same seam as
+`test/server.test.ts` (`buildMail` in `scripts/e2e.ts`); no shipped package has it.

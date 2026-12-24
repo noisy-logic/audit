@@ -44,6 +44,7 @@ export default defineConfig({
           { text: "Inbox", link: "/user/inbox" },
           { text: "Search and palette", link: "/user/search" },
           { text: "AI assistant", link: "/user/assistant" },
+          { text: "Mail", link: "/user/mail" },
         ],
       },
       {
