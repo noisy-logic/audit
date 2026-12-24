@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import type { Notification } from "@audit/domain/notifications/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { channelsQuery } from "../../lib/chat.ts"
+import { useEnabledComponents } from "../../lib/extensions/enabled.ts"
 import { subjectOf } from "../../lib/inbox.ts"
 import { membersQuery } from "../../lib/queries.ts"
 import { initials } from "../shell/path.ts"
@@ -20,8 +21,11 @@ export interface NotificationParts {
 export const useNotificationParts = (): ((notification: Notification) => NotificationParts) => {
   const members = useQuery(membersQuery)
   const channels = useQuery(channelsQuery)
+  const components = useEnabledComponents()
   const actionText = useActionText()
   return (notification) => {
+    // A component's notice reads "Mail · Quarterly report"; one turned off since keeps a general text.
+    const component = components.find(({ id }) => id === notification.payload["componentId"])
     const actor =
       notification.actorId === null
         ? undefined
@@ -37,7 +41,7 @@ export const useNotificationParts = (): ((notification: Notification) => Notific
             : `#${channel.name}`
       }
     }
-    return { actor, action: actionText(notification.kind), subject }
+    return { actor, action: component?.name ?? actionText(notification.kind), subject }
   }
 }
 

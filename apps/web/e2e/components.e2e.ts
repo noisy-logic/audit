@@ -149,7 +149,7 @@ test("its notification opens its page", async ({ page }) => {
   await page.goto("/x/probe")
   await page.getByRole("button", { name: "Notify me" }).click()
   await page.goto("/inbox")
-  await page.getByRole("button", { name: "Open Probe says hello" }).first().click()
+  await page.getByRole("link", { name: "Probe · Probe says hello" }).first().click()
   await expect(page).toHaveURL(/\/x\/probe\/notes\/1$/)
 })
 
