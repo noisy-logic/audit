@@ -261,7 +261,7 @@ function InviteRow({ invite }: { readonly invite: Invite }) {
         {`${invite.useCount} / ${invite.maxUses}`}
       </TableCell>
       <TableCell className="hidden md:table-cell" title={invite.expiresAt.toLocaleString()}>
-        {relativeTime(invite.expiresAt)}
+        {invite.status === "active" ? relativeTime(invite.expiresAt) : "—"}
       </TableCell>
       <TableCell className="hidden text-fg-muted lg:table-cell">
         {invite.createdAt.toLocaleDateString()}

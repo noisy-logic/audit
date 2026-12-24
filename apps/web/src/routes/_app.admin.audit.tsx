@@ -563,12 +563,15 @@ function EventRow({
                 {event.entityId !== null && (
                   <>
                     <dt className="text-fg-muted">{t`Target`}</dt>
-                    <dd className="min-w-0">
+                    <dd className="min-w-0 space-y-1">
                       <EntityChip
                         id={event.entityId}
                         type={event.entityType ?? ""}
-                        label={event.entityId}
+                        label={event.entityType ?? event.entityId}
                       />
+                      <span className="block font-mono text-xs break-all text-fg-muted">
+                        {event.entityId}
+                      </span>
                     </dd>
                   </>
                 )}

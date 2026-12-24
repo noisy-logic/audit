@@ -186,14 +186,14 @@ function OverviewPage() {
     <>
       <PageHeader title={t`Overview`} description={t`Workspace health at a glance.`} />
       <div className="space-y-6">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatCard
             icon={Users}
             label={t`Members`}
             link={<Link to="/admin/members" />}
             value={data?.members}
             detail={
-              data === undefined ? undefined : t`${data.owners} owners, ${data.admins} admins`
+              data === undefined ? undefined : t`Owners ${data.owners} · Admins ${data.admins}`
             }
           />
           <StatCard

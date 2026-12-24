@@ -242,8 +242,8 @@ msgstr ""
 #. placeholder {0}: data.owners
 #. placeholder {1}: data.admins
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{0} owners, {1} admins"
-msgstr ""
+#~ msgid "{0} owners, {1} admins"
+#~ msgstr ""
 
 #. placeholder {0}: data.owners
 #. placeholder {1}: data.admins
@@ -5128,6 +5128,12 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Owner"
+msgstr ""
+
+#. placeholder {0}: data.owners
+#. placeholder {1}: data.admins
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Owners {0} · Admins {1}"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx

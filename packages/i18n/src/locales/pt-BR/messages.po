@@ -242,8 +242,8 @@ msgstr "{0} de {1} subtarefas concluídas"
 #. placeholder {0}: data.owners
 #. placeholder {1}: data.admins
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{0} owners, {1} admins"
-msgstr "{0} proprietários, {1} administradores"
+#~ msgid "{0} owners, {1} admins"
+#~ msgstr "{0} proprietários, {1} administradores"
 
 #. placeholder {0}: data.owners
 #. placeholder {1}: data.admins
@@ -5267,6 +5267,12 @@ msgstr "Visão geral"
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Owner"
 msgstr "Proprietário"
+
+#. placeholder {0}: data.owners
+#. placeholder {1}: data.admins
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Owners {0} · Admins {1}"
+msgstr "Proprietários {0} · Administradores {1}"
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 #~ msgid "Owners and admins can read private channels and direct messages for moderation. Other members see only what they are part of."
