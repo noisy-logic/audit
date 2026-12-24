@@ -259,7 +259,8 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     if (size > limit) return null
     return new Request(`${url}${path}`, {
       method,
-      ...(body === undefined ? {} : { body }),
+      // BodyInit under DOM types too (the web e2e checks this file with them).
+      ...(body === undefined ? {} : { body: body as BodyInit }),
       headers:
         init.headers ?? (init.body === undefined ? {} : { "content-type": "application/json" }),
     })

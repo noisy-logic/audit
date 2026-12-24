@@ -144,7 +144,10 @@ try {
   }
   // Reads Mail's own table, so its migrations and grants are in place.
   const accounts = await installAndCall(mail, "/accounts")
-  if (accounts !== '{"accounts":[]}') throw new Error(`unexpected answer: ${accounts}`)
+  const listed = JSON.parse(accounts) as { accounts?: unknown }
+  if (!Array.isArray(listed.accounts) || listed.accounts.length > 0) {
+    throw new Error(`unexpected answer: ${accounts}`)
+  }
   console.log("probe and mail answered from the compiled binary")
 } catch (error) {
   failed = true

@@ -207,7 +207,7 @@ for (const [name, plugins] of [
           userId: h.alice.id,
           title: "Carol",
           body: "Fresh news",
-          path: expect.stringMatching(/^\/thread\/[0-9a-f-]{36}$/),
+          path: expect.stringMatching(/^\/thread\/[0-9a-f-]{36}\?message=[0-9a-f-]{36}$/),
           groupKey: `mail:${accountId}:inbox`,
         },
       ])
