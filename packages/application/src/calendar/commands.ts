@@ -199,7 +199,11 @@ const replaceAttendees = (seriesId: EventId, attendees: ReadonlyArray<S.Attendee
     )
   })
 
-/** Inserts an event row (series, single event or override) and its entity. */
+/**
+ * Inserts an event row (series, single event or override) and its entity. `description` is as
+ * stored (`storedRichDoc`): an override copies its series' stored text, so running the write rule
+ * again would mask the links its editor cannot see for everyone.
+ */
 const insertEvent = (input: {
   id: EventId
   calendarId: CalendarId
@@ -218,15 +222,11 @@ const insertEvent = (input: {
 }) =>
   Effect.gen(function* () {
     const store = yield* CalendarStore
-    const description =
-      input.description === null || input.description === undefined
-        ? input.description
-        : yield* storedRichDoc(input.description, "description", "doc")
     yield* createEntity({
       id: input.id,
       type: "event",
       title: input.title,
-      searchText: eventSearchText(description, input.location),
+      searchText: eventSearchText(input.description, input.location),
       parentId: input.calendarId,
       projectId: input.projectId,
     })
@@ -242,9 +242,9 @@ const insertEvent = (input: {
       recurrenceParentId: input.recurrenceParentId ?? null,
       originalStart: input.originalStart ?? null,
       location: input.location,
-      description,
+      description: input.description,
     })
-    yield* syncContentReferences(input.id, description ?? null)
+    yield* syncContentReferences(input.id, input.description ?? null)
   })
 
 /**
@@ -493,7 +493,10 @@ export const createEvent = Command.make("event.create", {
         timezone: event.timezone,
         rrule: event.rrule,
         location: event.location,
-        description: event.description,
+        description:
+          event.description === null || event.description === undefined
+            ? event.description
+            : yield* storedRichDoc(event.description, "description", "doc"),
       })
       yield* replaceAttendees(id, attendees)
       yield* store.replaceReminders(id, reminders)

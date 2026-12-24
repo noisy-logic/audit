@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { loadChunks } from "@audit/application/ai/sources"
-import { createCalendar, createEvent } from "@audit/application/calendar/commands"
+import { createCalendar, createEvent, updateEvent } from "@audit/application/calendar/commands"
 import { listEvents } from "@audit/application/calendar/queries"
 import * as chat from "@audit/application/chat/commands"
 import { messagePage } from "@audit/application/chat/queries"
@@ -549,5 +549,72 @@ describe("edits by a person who reads hidden links masked", () => {
     const aliases = (stored.content ?? []).map((block) => block.content?.[1]?.attrs?.["alias"])
     expect(aliases).toEqual(["first plan", "second plan", "second plan"])
     expect(JSON.stringify(stored)).toContain("moved")
+  })
+
+  test("editing one occurrence or the following ones keeps the series' stored titles", async () => {
+    const description = rich(text("standup "), {
+      type: "wikilink",
+      attrs: { targetType: "doc", targetId: secret, anchor: null, alias: "the plan", title: SECRET },
+    })
+    const series = await runAs(
+      database,
+      owner.actor,
+    )(
+      createEvent.execute({
+        calendarId,
+        title: "Standup",
+        startsAt: new Date("2026-08-03T09:00:00Z"),
+        endsAt: new Date("2026-08-03T09:15:00Z"),
+        allDay: false,
+        timezone: "UTC",
+        rrule: "FREQ=DAILY;COUNT=10",
+        location: "",
+        description: description as never,
+        attendees: [],
+        reminders: [],
+      }),
+    )
+    // Ana moves one occurrence and renames the following ones; she never touches the text.
+    await runAs(
+      database,
+      ana.actor,
+    )(
+      updateEvent.execute({
+        eventId: series.eventId,
+        patch: {
+          scope: "this",
+          occurrenceStart: new Date("2026-08-04T09:00:00Z"),
+          startsAt: new Date("2026-08-04T10:00:00Z"),
+          endsAt: new Date("2026-08-04T10:15:00Z"),
+          version: series.version,
+        },
+      }),
+    )
+    const current = await database.superuser`select version from entities where id = ${series.eventId}`
+    await runAs(
+      database,
+      ana.actor,
+    )(
+      updateEvent.execute({
+        eventId: series.eventId,
+        patch: {
+          scope: "following",
+          occurrenceStart: new Date("2026-08-07T09:00:00Z"),
+          title: "Standup (new room)",
+          version: current[0]?.version as number,
+        },
+      }),
+    )
+    // The moved occurrence and the new series of the following ones, as stored for everyone.
+    const rows = await database.superuser`
+      select e.description from events e join entities n on n.id = e.id
+      where e.id <> ${series.eventId} and e.calendar_id = ${calendarId}
+        and e.starts_at >= '2026-08-04' and n.deleted_at is null`
+    expect(rows.length).toBe(2)
+    for (const row of rows) {
+      const json = JSON.stringify(row.description)
+      expect(json).toContain(SECRET)
+      expect(json).toContain("the plan")
+    }
   })
 })
