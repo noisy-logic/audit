@@ -13,7 +13,7 @@ import type { ComponentSecrets } from "@audit/component-sdk/server"
 import type { ImapFlow, MailboxObject } from "imapflow"
 import { loadAuth, MissingCredentials } from "../accounts/auth.ts"
 import { classify, ConnectError, type Dialer, openImap } from "../accounts/connect.ts"
-import { flushActions } from "../actions.ts"
+import { flushActions, type Refusal } from "../actions.ts"
 import { HttpError } from "../http/respond.ts"
 import type { MailTimings } from "../options.ts"
 import { type Account, accountById, setAccountState } from "../store/accounts.ts"
@@ -96,6 +96,8 @@ export interface SessionDeps extends SyncDeps {
   readonly slots: Slots
   /** Folders whose contents changed; publishes to the person's tabs. */
   readonly changed: (account: Account, folderIds: ReadonlyArray<string>) => Promise<void>
+  /** The server refused an action of the person's; its local side was undone. */
+  readonly refused: (account: Account, refusal: Refusal) => Promise<void>
   /** Unread mail arrived in the inbox. */
   readonly arrived: (account: Account, messages: ReadonlyArray<NewMessage>) => Promise<void>
   readonly accountChanged: (account: Account) => Promise<void>
@@ -243,7 +245,9 @@ export class AccountSession {
       // An action can wait for the sync of the folder a move went to (a new UID to find), so
       // a few rounds of sending and syncing run while that makes progress.
       for (let round = 0; round < 3; round++) {
-        const touched = await flushActions(this.deps, client, account)
+        const touched = await flushActions(this.deps, client, account, (refusal) =>
+          this.deps.refused(account, refusal),
+        )
         const folders = await syncFolderList(this.deps, client, account)
         for (const folder of folders.filter(
           (entry) => touched.includes(entry.id) && entry.selectable,
@@ -273,7 +277,9 @@ export class AccountSession {
     try {
       ;[account, folders] = await this.run(async (client) => {
         const current = await this.current()
-        await flushActions(this.deps, client, current)
+        await flushActions(this.deps, client, current, (refusal) =>
+          this.deps.refused(current, refusal),
+        )
         // A working connection settles a state left by an earlier failure.
         if (current.state !== "ok") await this.setState("ok", null)
         return [current, await syncFolderList(this.deps, client, current)] as const
@@ -309,7 +315,7 @@ export class AccountSession {
 
   private async syncInbox(client: ImapFlow): Promise<void> {
     const account = await this.current()
-    await flushActions(this.deps, client, account)
+    await flushActions(this.deps, client, account, (refusal) => this.deps.refused(account, refusal))
     const inbox = await folderByRole(this.deps.db, account.id, "inbox")
     if (inbox === null) {
       this.requestSyncAll()

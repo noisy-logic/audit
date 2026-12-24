@@ -116,6 +116,8 @@ export const ownedMessage = async (
 export interface ThreadSummary {
   readonly threadId: string
   readonly accountId: string
+  /** The folder of `latest`, as the page shows it. */
+  readonly folderId: string
   readonly subject: string
   /** The newest message of the thread in this folder. */
   readonly latest: MessageSummary
@@ -125,10 +127,15 @@ export interface ThreadSummary {
   readonly participants: ReadonlyArray<MailboxInput>
 }
 
-/** Threads with a message in the folder, newest first, after `cursor`. */
+/**
+ * Threads with a message in any of `folderIds`, newest first, each at its newest message there,
+ * after `cursor` (that message's time and id, so pages are stable). Each folder is read newest
+ * first through `messages_view_folder_time` and stops after `limit` threads, so the cost follows
+ * the page size, not the folder's.
+ */
 export const folderThreads = async (
   db: ComponentQueries,
-  folderId: string,
+  folderIds: ReadonlyArray<string>,
   cursor: Cursor | null,
   limit: number,
 ): Promise<Array<ThreadSummary>> => {
@@ -141,9 +148,20 @@ export const folderThreads = async (
     }
   >(
     `with latest as (
-       select distinct on (m.thread_id) ${SUMMARY_COLUMNS}
-         from messages m where m.view_folder_id = $1 and not m.hidden
-        order by m.thread_id, m.received_at desc, m.id desc
+       select x.* from unnest($1::uuid[]) as f(id)
+       cross join lateral (
+         select ${SUMMARY_COLUMNS} from messages m
+          where m.view_folder_id = f.id and not m.hidden
+            and (m.received_at, m.id) < ($2::timestamptz, $3::uuid)
+            and not exists (
+              select 1 from messages n
+               where n.account_id = m.account_id and n.thread_id = m.thread_id
+                 and n.view_folder_id = any($1::uuid[]) and not n.hidden
+                 and (n.received_at, n.id) > (m.received_at, m.id))
+          order by m.received_at desc, m.id desc
+          limit $4) x
+       order by x.received_at desc, x.id desc
+       limit $4
      )
      select l.*,
             (select count(*) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.hidden) as message_count,
@@ -153,14 +171,19 @@ export const folderThreads = async (
                select distinct on (t.from_address) jsonb_build_object('name', t.from_name, 'address', t.from_address) as p
                  from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.hidden limit 5) s) as participants
        from latest l
-      where ($2::timestamptz is null or (l.received_at, l.id) < ($2::timestamptz, $3::uuid))
-      order by l.received_at desc, l.id desc
-      limit $4`,
-    [folderId, cursor?.at ?? null, cursor?.id ?? null, limit],
+      order by l.received_at desc, l.id desc`,
+    // No cursor: from the very top, so one plan serves every page.
+    [
+      folderIds,
+      cursor?.at ?? "infinity",
+      cursor?.id ?? "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      limit,
+    ],
   )
   return rows.map((row) => ({
     threadId: row.thread_id,
     accountId: row.account_id,
+    folderId: row.view_folder_id,
     subject: row.subject,
     latest: summaryOf(row),
     messageCount: Number(row.message_count),
