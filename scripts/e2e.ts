@@ -15,7 +15,13 @@ import { startMailCapture, type MailCapture } from "./e2e-mail.ts"
 const root = join(import.meta.dir, "..")
 const webDir = join(root, "apps/web")
 const serverDir = join(root, "apps/server")
-const devDatabaseUrl = "postgres://audit:audit@127.0.0.1:5432/audit"
+/** Server the throwaway databases are created on; `E2E_DATABASE_URL` picks another than `db:up`. */
+const adminUrl = process.env.E2E_DATABASE_URL ?? "postgres://audit:audit@127.0.0.1:5432/audit"
+const databaseUrl = (name: string) => {
+  const url = new URL(adminUrl)
+  url.pathname = `/${name}`
+  return url.href
+}
 const secretKey = "dev-only-secret-key-change-me-0123456789abcdef"
 const setupToken = `e2e-setup-${crypto.randomUUID()}`
 const databaseName = `audit_e2e_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
@@ -44,7 +50,7 @@ const freePort = () => {
 }
 
 const createDatabase = async (name = databaseName) => {
-  const admin = new SQL(devDatabaseUrl)
+  const admin = new SQL(adminUrl)
   try {
     await admin.unsafe(`CREATE DATABASE ${name}`)
   } finally {
@@ -53,7 +59,7 @@ const createDatabase = async (name = databaseName) => {
 }
 
 const dropDatabase = async (name = databaseName) => {
-  const admin = new SQL(devDatabaseUrl)
+  const admin = new SQL(adminUrl)
   try {
     await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
   } finally {
@@ -140,7 +146,7 @@ try {
   const serverEnv: Record<string, string> = {
     AUDIT_URL: url,
     PORT: String(port),
-    DATABASE_URL: `postgres://audit:audit@127.0.0.1:5432/${databaseName}`,
+    DATABASE_URL: databaseUrl(databaseName),
     AUDIT_SECRET_KEY: secretKey,
     SETUP_TOKEN: setupToken,
     // The assistant spec's mock provider listens on 127.0.0.1.
@@ -165,7 +171,7 @@ try {
       ...serverEnv,
       AUDIT_URL: mailUrl,
       PORT: String(mailPort),
-      DATABASE_URL: `postgres://audit:audit@127.0.0.1:5432/${mailDatabaseName}`,
+      DATABASE_URL: databaseUrl(mailDatabaseName),
       SMTP_URL: mailCapture.smtpUrl,
       MAIL_FROM: "audit@e2e.test",
     }
