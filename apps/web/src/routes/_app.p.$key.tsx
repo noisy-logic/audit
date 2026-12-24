@@ -1,7 +1,7 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { t as tMacro } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router"
+import { createFileRoute, Link, Outlet, redirect, useMatchRoute } from "@tanstack/react-router"
 import type { ProjectId } from "@audit/domain/ids"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
@@ -10,11 +10,17 @@ import { FolderX } from "lucide-react"
 import { EntityActionsButton } from "../components/actions/entity-menu.tsx"
 import { ProjectKey } from "../components/project-key.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { canonicalProjectHref } from "../lib/project-path.ts"
 import { projectQuery, projectsQuery } from "../lib/queries.ts"
 import { useRealtimeScopes } from "../lib/realtime.ts"
 import { useRecordRecent } from "../lib/search.ts"
 
 export const Route = createFileRoute("/_app/p/$key")({
+  // `/p/eng/t/1` and the bare `/p/ENG` lead to the canonical address, so links typed by hand work.
+  beforeLoad: ({ location }) => {
+    const href = canonicalProjectHref(location.href)
+    if (href !== null) throw redirect({ href, replace: true })
+  },
   staticData: {
     crumb: ({ params, projects }) => {
       const key = params["key"] ?? ""
