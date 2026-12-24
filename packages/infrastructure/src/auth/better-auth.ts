@@ -13,6 +13,7 @@ import { type BetterAuthPlugin, betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { twoFactor } from "better-auth/plugins"
+import { scjwt } from "better-auth-scjwt"
 import { defineRelations } from "drizzle-orm"
 import { SQL } from "bun"
 import { drizzle } from "drizzle-orm/bun-sql"
@@ -337,9 +338,14 @@ export const makeAuth = (options: AuthOptions): AuthHandle => {
       }),
     },
     plugins: [
+      // First: its before-hook turns the presented JWT into the session the other plugins read. The
+      // session row stays authoritative, so deleting it still signs the browser out at once.
+      // `dynamic` accepts a new network or a new user agent, but not both at once.
+      scjwt({ fingerprint: { mode: "dynamic" } }),
       twoFactor({ issuer: "audit", totpOptions: { digits: 6, period: 30 } }),
       passkey({ rpID: config.url.hostname, rpName: "audit", origin: config.url.origin }),
-      // Last: its after-hook must see what the two-factor plugin left of the new session.
+      // Last of these: its after-hook must see what the two-factor plugin left of the new session.
+      // The JWT itself is issued by a finalizer scjwt appends after every plugin.
       signInTrail,
     ],
   })

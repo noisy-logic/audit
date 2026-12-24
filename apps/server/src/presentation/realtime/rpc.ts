@@ -17,6 +17,7 @@ import { RealtimeRpcLive } from "./realtime-rpc.ts"
 import { Sessions } from "@audit/application/identity/sessions"
 import type { AppEnv } from "../http/env.ts"
 import { requestMeta } from "../http/contract/authenticate.ts"
+import { sessionHeaders } from "../http/middleware/client-ip.ts"
 import { upgradeWaiters, withBunUpgrade } from "./websocket.ts"
 
 /** Upgrades the current request to an RPC socket and serves it until it closes. */
@@ -74,6 +75,16 @@ const requestMetaOf = (headers: HttpHeaders.Headers): RequestMetaShape => {
   }
 }
 
+/**
+ * The session headers of one RPC. The cookie is the upgrade's; the address and user agent come from
+ * the server's own record of the upgrade, because a message's headers are joined after them.
+ */
+const rpcSessionHeaders = (headers: HttpHeaders.Headers, meta: RequestMetaShape): Headers => {
+  const upgrade = new Headers({ cookie: headers.cookie ?? "" })
+  if (meta.userAgent !== undefined) upgrade.set("user-agent", meta.userAgent)
+  return sessionHeaders(upgrade, meta.ip)
+}
+
 export const RpcAuthenticationLive = Layer.effect(
   RpcAuthentication,
   Effect.gen(function* () {
@@ -81,14 +92,15 @@ export const RpcAuthenticationLive = Layer.effect(
     // The cookie travels on the WebSocket upgrade; its headers are merged into every RPC request.
     return RpcAuthentication.of((effect, { headers }) =>
       Effect.gen(function* () {
-        const resolved = yield* sessions.resolve(new Headers(headers as Record<string, string>))
+        const meta = requestMetaOf(headers)
+        const resolved = yield* sessions.resolve(rpcSessionHeaders(headers, meta))
         // A session still waiting on its second factor is not authenticated for RPC.
         if (resolved.twoFactorRequired) {
           return yield* new Unauthorized({ message: "Two-factor authentication required" })
         }
         return yield* effect.pipe(
           Effect.provideService(CurrentActor, resolved.actor),
-          Effect.provideService(RequestMeta, requestMetaOf(headers)),
+          Effect.provideService(RequestMeta, meta),
         )
       }),
     )
@@ -114,6 +126,7 @@ export const rpcRoute = <R>(
     const request = withBunUpgrade(
       withRequestMeta(HttpServerRequest.fromWeb(c.req.raw), requestMeta(c)),
       c.env.server,
+      sessionHeaders(c.req.raw.headers, c.var.clientIp),
     )
     const upgraded = new Promise<"upgraded">((resolve) => {
       upgradeWaiters.set(c.req.raw, () => resolve("upgraded"))

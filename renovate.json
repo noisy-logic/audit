@@ -20,7 +20,9 @@
         "@hocuspocus/**",
         "yjs",
         "@tiptap/**",
-        "better-auth"
+        "better-auth",
+        "@better-auth/**",
+        "better-auth-scjwt"
       ],
       "schedule": ["before 6am on the first day of the month"]
     },

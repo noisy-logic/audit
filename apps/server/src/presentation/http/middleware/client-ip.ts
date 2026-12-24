@@ -36,10 +36,19 @@ export const clientIp =
     await next()
   }
 
-/** Rebuilds the request with the resolved client address; a client-sent value is replaced. */
-export const withClientIp = (request: Request, ip: string | undefined): Request => {
-  const headers = new Headers(request.headers)
+/**
+ * The headers Better Auth resolves a session from, for every HTTP route and socket upgrade. The
+ * session token is bound to the client address, the user agent and `Sec-CH-UA-Platform`, so all of
+ * them must see the same signals for one browser:
+ *
+ * - the client address is the resolved one, replacing whatever the client sent;
+ * - `Sec-CH-UA-Platform` is dropped, because browsers send it on fetches but not on WebSocket
+ *   upgrades, service worker requests or downloads. The user agent names the platform anyway.
+ */
+export const sessionHeaders = (source: Headers, ip: string | undefined): Headers => {
+  const headers = new Headers(source)
   headers.delete(CLIENT_IP_HEADER)
+  headers.delete("sec-ch-ua-platform")
   if (ip !== undefined) headers.set(CLIENT_IP_HEADER, ip)
-  return new Request(request, { headers })
+  return headers
 }

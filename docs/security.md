@@ -68,7 +68,16 @@ stay hidden. Don't put confidential information in a project key.
   address waits 30 seconds, doubling up to 15 minutes. Failures against one account from all
   addresses together lock it after 50, except from addresses that signed in to it successfully
   before, so guessing spread over many addresses is throttled while the owner keeps access.
-- Session cookies are `httpOnly`, `sameSite=lax`, and `secure` over HTTPS.
+- Session cookies are `httpOnly`, `sameSite=lax`, and `secure` over HTTPS. The cookie holds a JWT
+  signed with `AUDIT_SECRET_KEY` ([better-auth-scjwt](https://github.com/dark1zinn/better-auth-scjwt))
+  that names a session stored in the database. The stored session decides on every request, so
+  revoking it signs the browser out at once.
+- A session cookie is bound to the browser that signed in: to its network (the first 24 bits of an
+  IPv4 address, 48 of an IPv6 one) and its user agent. Moving to another network or updating the
+  browser keeps the session, and the cookie is re-issued for the new value. When both change at once
+  the request is refused, so a cookie copied to another device does not work there. This limits a
+  stolen cookie; it does not stop someone who also copies the user agent. Behind a reverse proxy, the
+  network is only the browser's own when `TRUST_PROXY` is set correctly.
 - Password reset links and invite tokens are single-use secrets. Reset links expire after 24 hours.
   Invite tokens are stored hashed and shown once. Invites default to 7 days.
 - Deactivating a member and resetting 2FA revoke that member's sessions.
@@ -86,6 +95,7 @@ signup is a `member`. Invited accounts take the role on the invite (`member` or 
 - `audit rotate-secret` reseals AI keys, VAPID keys, the trail HMAC key, and the TOTP secrets and
   backup codes of two-factor enrolments under a new secret, in one transaction. It reads the previous
   secret from `AUDIT_PREVIOUS_SECRET_KEY` or the first line on stdin, never from its arguments.
+  Changing the secret signs everyone out.
 - The CLI never puts a secret on a command line, which other local users can read: `pg_dump` and
   `pg_restore` get the database password through `PGPASSWORD`.
 

@@ -16,7 +16,7 @@ import { apiHandlers } from "./api/index.ts"
 import { mountApi } from "./contract/mount.ts"
 import type { AppEnv } from "./env.ts"
 import { accessLog } from "./middleware/access-log.ts"
-import { clientIp, withClientIp } from "./middleware/client-ip.ts"
+import { clientIp, sessionHeaders } from "./middleware/client-ip.ts"
 import { originGuard } from "./middleware/origin.ts"
 import { requestId } from "./middleware/request-id.ts"
 import { securityHeaders } from "./middleware/security-headers.ts"
@@ -39,7 +39,9 @@ export interface HttpAppDeps {
   }
   /** Better Auth's request handler. */
   readonly authHandler: (request: Request) => Promise<Response>
-  readonly collab: { handleUpgrade(request: Request, server: Bun.Server<unknown>): boolean }
+  readonly collab: {
+    handleUpgrade(request: Request, server: Bun.Server<unknown>, session: Headers): boolean
+  }
   readonly rpc: { readonly upgrade: RpcUpgrade["Service"] }
   /** Whether the database schema is current; an error counts as not ready. */
   readonly checkReady: () => Promise<boolean>
@@ -56,11 +58,17 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
   )
 
   app.on(["GET", "POST"], "/api/auth/*", (c) =>
-    deps.authHandler(withClientIp(c.req.raw, c.var.clientIp)),
+    deps.authHandler(
+      new Request(c.req.raw, { headers: sessionHeaders(c.req.raw.headers, c.var.clientIp) }),
+    ),
   )
   app.get("/collab", (c) =>
     // Bun ignores the response once the socket is upgraded.
-    deps.collab.handleUpgrade(c.req.raw, c.env.server)
+    deps.collab.handleUpgrade(
+      c.req.raw,
+      c.env.server,
+      sessionHeaders(c.req.raw.headers, c.var.clientIp),
+    )
       ? new Response(null)
       : c.text("Unauthorized", 401),
   )
