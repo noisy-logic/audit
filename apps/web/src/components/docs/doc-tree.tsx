@@ -324,8 +324,10 @@ export const DocTree = ({
         // Letters find the next row whose name starts with what was typed.
         if (!plain || event.key.length !== 1 || event.key === " ") return
         const now = event.timeStamp
-        const text =
-          now - typed.current.at > TYPEAHEAD_MS ? event.key : typed.current.text + event.key
+        const fresh = now - typed.current.at > TYPEAHEAD_MS
+        // `?` opens the shortcut list (`ShortcutsHelp`) unless it continues a name being typed.
+        if (event.key === "?" && fresh) return
+        const text = fresh ? event.key : typed.current.text + event.key
         typed.current = { text, at: now }
         const needle = text.toLocaleLowerCase()
         // One letter typed again moves on to the next match; more letters refine this one.
