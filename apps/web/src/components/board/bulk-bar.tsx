@@ -1,5 +1,6 @@
 import { Plural, useLingui } from "@lingui/react/macro"
-import { useState, type ReactNode } from "react"
+import { plural } from "@lingui/core/macro"
+import { useEffect, useState, type ReactNode } from "react"
 import { ArrowRightLeft, Tag, Trash2, UserPlus, X } from "lucide-react"
 import type { BoardId, ColumnId, LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { Label } from "@audit/domain/projects/schema"
@@ -14,6 +15,7 @@ import {
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from "@audit/ui/menu.tsx"
+import { announce } from "../../lib/announce.ts"
 import { useBulkAction, type BulkAction } from "./board-mutations.ts"
 
 export interface BulkBarProps {
@@ -36,6 +38,11 @@ export function BulkBar({ boardId, taskIds, columns, labels, members, onDone }: 
   const { t } = useLingui()
   const bulk = useBulkAction(boardId)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const count = taskIds.length
+  // Selecting happens on a checkbox or the x key, away from this bar: say the new count.
+  useEffect(() => {
+    announce(plural(count, { one: "# selected", other: "# selected" }))
+  }, [count])
 
   // Not `mutate`'s onSuccess: the refetch after a delete removes the selected cards, which
   // unmounts this bar first, and React Query drops callbacks of unmounted observers. The

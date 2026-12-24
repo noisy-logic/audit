@@ -25,7 +25,8 @@ import { boardViewQuery, keys } from "../../lib/queries.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { BoardView } = await import("./board-view.tsx")
 const { TaskQuickEdit } = await import("./task-quick-edit.tsx")
-const { useLoadMoreColumn, useMoveTask } = await import("./board-mutations.ts")
+const { useCreateTask, useLoadMoreColumn, useMoveTask } = await import("./board-mutations.ts")
+const { useAnnouncement } = await import("../../lib/announce.ts")
 const { applyMessage } = await import("../../lib/realtime.ts")
 
 const encodeCard = Schema.encodeSync(TaskCard)
@@ -363,5 +364,31 @@ describe("a long column and the focused card", () => {
     } finally {
       HTMLElement.prototype.scrollTo = original
     }
+  })
+})
+
+describe("adding a task", () => {
+  test("says which task was added, since focus stays in the quick-add field", async () => {
+    serveApi(({ method, url }) =>
+      method === "POST" && url.pathname === `/api/boards/${boardId}/tasks`
+        ? Response.json(encodeCard(card("new", todo, "z", { key: "OPS-9", title: "Ship it" })))
+        : undefined,
+    )
+    const Add = () => {
+      const create = useCreateTask(boardId)
+      return (
+        <>
+          <output data-testid="spoken">{useAnnouncement().text}</output>
+          <button type="button" onClick={() => create.mutate({ title: "Ship it", columnId: todo })}>
+            Add
+          </button>
+        </>
+      )
+    }
+    await renderWithProviders(<Add />)
+    fireEvent.click(within(document.body).getByRole("button", { name: "Add" }))
+    await waitFor(() =>
+      expect(within(document.body).getByTestId("spoken").textContent).toBe("Added OPS-9: Ship it"),
+    )
   })
 })

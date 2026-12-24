@@ -15,6 +15,12 @@ export const t = (
 
 export const useLingui = () => ({ t, i18n: { locale: "en" } })
 
+/** `plural` from `@lingui/core/macro`: the English form, with `#` as the number. */
+export const plural = (
+  value: number,
+  forms: { readonly one: string; readonly other: string },
+): string => (value === 1 ? forms.one : forms.other).replaceAll("#", String(value))
+
 export const Trans = ({ children }: { readonly children?: unknown }) => children
 
 export const Plural = ({

@@ -22,6 +22,7 @@ import {
 } from "../components/list/task-search.ts"
 import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
 import { WithProject } from "../components/list/with-project.tsx"
+import { useAnnounceResults } from "../components/list/announce-results.ts"
 import { taskNumber } from "../components/board/board-model.ts"
 import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
 import { boardsQuery, labelsQuery, membersQuery, taskListPagesQuery } from "../lib/queries.ts"
@@ -94,6 +95,7 @@ function ProjectList({ project }: { readonly project: ProjectSummary }) {
     .filter((task) => selected.has(task.id))
     .map((task) => task.id as TaskId)
   const filtered = countActiveFilters(search) > 0
+  useAnnounceResults(JSON.stringify(search), tasks.isSuccess ? shown : undefined, tasks.hasNextPage)
   const canCreate =
     roleAtLeast(project.myRole ?? "viewer", "editor") && project.defaultBoardId !== null
 

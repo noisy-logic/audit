@@ -18,6 +18,7 @@ import {
   withTaskSearch,
 } from "../components/list/task-search.ts"
 import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
+import { useAnnounceResults } from "../components/list/announce-results.ts"
 import { membersQuery, myTasksQuery, projectsQuery } from "../lib/queries.ts"
 
 const GROUPS = ["project", "status", "priority", "none"] as const
@@ -87,6 +88,7 @@ function MyTasksPage() {
     () => new Map((members.data ?? []).map((member) => [member.userId, member] as const)),
     [members.data],
   )
+  useAnnounceResults(JSON.stringify(search), mine.isSuccess ? visible.length : undefined)
   const visibleSelected = visible
     .filter((task) => selected.has(task.id))
     .map((task) => task.id as TaskId)
