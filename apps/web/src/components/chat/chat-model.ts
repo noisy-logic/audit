@@ -7,6 +7,11 @@ export const LAST_CHANNEL_KEY = "audit.lastChannel"
 export const isRoom = (channel: ChannelSummary): boolean =>
   channel.kind === "public" || channel.kind === "private"
 
+/** Notifications are off for the channel, for good or until a time still ahead. */
+export const isMuted = (channel: ChannelSummary, now: Date = new Date()): boolean =>
+  channel.notifyLevel === "none" ||
+  (channel.mutedUntil !== null && new Date(channel.mutedUntil).getTime() > now.getTime())
+
 /** Rooms first, then direct messages; each keeps the order the server returned. */
 export const orderChannels = (channels: ReadonlyArray<ChannelSummary>): ChannelSummary[] => [
   ...channels.filter(isRoom),
