@@ -24,10 +24,12 @@ export interface MailContext {
   /** Ids only: the page refetches what changed. */
   readonly publish: {
     readonly accounts: (userId: string, accountId: string) => Promise<void>
+    /** `refused`: the server refused the person's action and its local side was undone. */
     readonly folders: (
       userId: string,
       accountId: string,
       folderIds: ReadonlyArray<string>,
+      refused?: { readonly action: string; readonly messageIds: ReadonlyArray<string> },
     ) => Promise<void>
     readonly drafts: (userId: string, accountId: string, draftId: string) => Promise<void>
   }

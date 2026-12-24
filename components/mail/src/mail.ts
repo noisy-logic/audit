@@ -18,6 +18,7 @@ import { signingKey } from "./media/signing.ts"
 import { DEFAULT_LIMITS, DEFAULT_TIMINGS, type MailOptions } from "./options.ts"
 import { accountRoutes } from "./routes/accounts.ts"
 import { draftRoutes } from "./routes/drafts.ts"
+import { peopleRoutes } from "./routes/people.ts"
 import { hookRoutes } from "./routes/hooks.ts"
 import { messageRoutes } from "./routes/messages.ts"
 import { searchMessages } from "./search.ts"
@@ -49,8 +50,19 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
     const publish: MailContext["publish"] = {
       accounts: (userId, accountId) =>
         host.realtime.publish(userId, "mail.accounts", { accountId }),
-      folders: (userId, accountId, folderIds) =>
-        host.realtime.publish(userId, "mail.folders", { accountId, folderIds }),
+      folders: (userId, accountId, folderIds, refused) =>
+        host.realtime.publish(
+          userId,
+          "mail.folders",
+          refused === undefined
+            ? { accountId, folderIds }
+            : {
+                accountId,
+                folderIds,
+                // The host takes at most 8 KiB of data: the first ids are enough to say what was undone.
+                refused: { action: refused.action, messageIds: refused.messageIds.slice(0, 150) },
+              },
+        ),
       drafts: (userId, accountId, draftId) =>
         host.realtime.publish(userId, "mail.drafts", { accountId, draftId }),
     }
@@ -61,6 +73,8 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
       timings,
       slots: new Slots(limits.concurrentOperations, limits.operationsPerUser),
       changed: (account, folderIds) => publish.folders(account.userId, account.id, folderIds),
+      refused: (account, refusal) =>
+        publish.folders(account.userId, account.id, refusal.folderIds, refusal),
       accountChanged: (account) => publish.accounts(account.userId, account.id),
       arrived: async (account, messages) => {
         for (const message of messages.slice(-NOTIFICATIONS_PER_PASS)) {
@@ -71,7 +85,7 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
               title:
                 titleOf(message.fromName) || titleOf(message.fromAddress) || titleOf(account.email),
               body: (message.subject.trim() || "(no subject)").slice(0, 2000),
-              path: `/thread/${message.threadId}`,
+              path: `/thread/${message.threadId}?message=${message.id}`,
               groupKey: `mail:${account.id}:inbox`,
             })
             .catch((error: unknown) =>
@@ -129,6 +143,7 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
     accountRoutes(ctx)
     messageRoutes(ctx)
     draftRoutes(ctx)
+    peopleRoutes(ctx)
     hookRoutes(ctx)
 
     // Inside the lease: the time limit plus the host's grace after it is shorter than `sendLeaseMs`.
@@ -183,7 +198,7 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
         id: row.id,
         title: row.subject || "(no subject)",
         snippet: `${row.from_name || row.from_address}: ${row.snippet}`.slice(0, 300),
-        path: `/thread/${row.thread_id}`,
+        path: `/thread/${row.thread_id}?message=${row.id}`,
         updatedAt: new Date(row.received_at),
       }))
     })

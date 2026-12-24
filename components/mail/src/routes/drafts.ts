@@ -124,7 +124,7 @@ export const draftRoutes = (ctx: MailContext): void => {
     const [row] = await host.db.query<DraftRow>(
       `insert into drafts (id, account_id, to_addresses, cc_addresses, bcc_addresses, subject, body_text, body_html,
                            compose_mode, source_message_id, in_reply_to, refs, message_id)
-       values ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7, $8, $9, $10, $11, $12::text[], $13) returning *`,
+       values ($1, $2, $3::text::jsonb, $4::text::jsonb, $5::text::jsonb, $6, $7, $8, $9, $10, $11, $12::text[], $13) returning *`,
       [
         id,
         account.id,
@@ -199,8 +199,8 @@ export const draftRoutes = (ctx: MailContext): void => {
     const draft = await ownedDraft(host.db, user.id, params["draftId"])
     const body = await readJson(request, updateBody)
     const [row] = await host.db.query<DraftRow>(
-      `update drafts set to_addresses = coalesce($2::jsonb, to_addresses), cc_addresses = coalesce($3::jsonb, cc_addresses),
-                         bcc_addresses = coalesce($4::jsonb, bcc_addresses), subject = coalesce($5, subject),
+      `update drafts set to_addresses = coalesce($2::text::jsonb, to_addresses), cc_addresses = coalesce($3::text::jsonb, cc_addresses),
+                         bcc_addresses = coalesce($4::text::jsonb, bcc_addresses), subject = coalesce($5, subject),
                          body_text = coalesce($6, body_text), body_html = case when $8 then $7 else body_html end,
                          state = 'draft', last_error = null, updated_at = now()
         where id = $1 and state in ('draft', 'failed', 'unknown') returning *`,

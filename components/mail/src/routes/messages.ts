@@ -158,14 +158,18 @@ export const streamPart = async (
 
 export const RASTER = /^image\/(png|jpeg|gif|webp|avif|bmp)$/
 
+const ROLES: ReadonlyArray<string> = ["inbox", "sent", "drafts", "archive", "trash", "junk"]
+
 export const messageRoutes = (ctx: MailContext): void => {
   const { host } = ctx
   const route = router(host)
 
-  route("GET", "/folders/:folderId/threads", async ({ user, params, query }) => {
-    const folder = await ownedFolder(host.db, user.id, params["folderId"])
+  const threadPage = async (folderIds: ReadonlyArray<string>, query: URLSearchParams) => {
     const limit = limitParam(query, 50, 100)
-    const threads = await folderThreads(host.db, folder.id, cursorParam(query), limit)
+    const threads =
+      folderIds.length === 0
+        ? []
+        : await folderThreads(host.db, folderIds, cursorParam(query), limit)
     const last = threads.at(-1)
     return json({
       threads,
@@ -174,6 +178,43 @@ export const messageRoutes = (ctx: MailContext): void => {
           ? encodeCursor({ at: new Date(last.latest.receivedAt), id: last.latest.id })
           : null,
     })
+  }
+
+  route("GET", "/folders/:folderId/threads", async ({ user, params, query }) => {
+    const folder = await ownedFolder(host.db, user.id, params["folderId"])
+    return threadPage([folder.id], query)
+  })
+
+  // Every account's folder with one role, as one list: the unified inbox.
+  route("GET", "/threads", async ({ user, query }) => {
+    const role = query.get("role")
+    if (role === null || !ROLES.includes(role)) {
+      throw new HttpError(400, "invalid", `role must be one of ${ROLES.join(", ")}`)
+    }
+    const folders = await host.db.query<{ id: string }>(
+      `select f.id from folders f join accounts a on a.id = f.account_id
+        where a.user_id = $1 and f.role = $2`,
+      [user.id, role],
+    )
+    return threadPage(
+      folders.map((folder) => folder.id),
+      query,
+    )
+  })
+
+  // Unread mail in the person's inboxes, for the badge.
+  route("GET", "/unread", async ({ user }) => {
+    const rows = await host.db.query<{ account_id: string; count: string | number }>(
+      `select a.id as account_id,
+              (select count(*) from messages m
+                where m.view_folder_id = f.id and not m.seen and not m.hidden) as count
+         from accounts a join folders f on f.account_id = a.id and f.role = 'inbox'
+        where a.user_id = $1
+        order by a.created_at, a.id`,
+      [user.id],
+    )
+    const byAccount = rows.map((row) => ({ accountId: row.account_id, count: Number(row.count) }))
+    return json({ count: byAccount.reduce((sum, entry) => sum + entry.count, 0), byAccount })
   })
 
   route("GET", "/folders/:folderId/messages", async ({ user, params, query }) => {

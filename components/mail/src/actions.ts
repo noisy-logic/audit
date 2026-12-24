@@ -81,7 +81,7 @@ const queue = async (
   if (messageIds.length === 0) return
   await tx.query(
     `insert into pending_actions (account_id, message_ids, kind, data)
-     values ($1, $2::uuid[], $3, $4::jsonb)`,
+     values ($1, $2::uuid[], $3, $4::text::jsonb)`,
     [accountId, messageIds, kind, JSON.stringify(data)],
   )
 }
@@ -168,7 +168,9 @@ export const applyLocally = async (
           accountId,
           ids,
           "flags",
-          flag.value ? { add: [flag.flag], remove: [] } : { add: [], remove: [flag.flag] },
+          flag.value
+            ? { add: [flag.flag], remove: [], action }
+            : { add: [], remove: [flag.flag], action },
         )
         continue
       }
@@ -186,7 +188,7 @@ export const applyLocally = async (
       if (removed.length > 0) {
         const removedIds = removed.map((target) => target.id)
         await tx.query(`update messages set hidden = true where id = any($1::uuid[])`, [removedIds])
-        await queue(tx, accountId, removedIds, "delete", {})
+        await queue(tx, accountId, removedIds, "delete", { action })
         const [account] = await tx.query<{ expunges: boolean | null }>(
           `select expunges from accounts where id = $1`,
           [accountId],
@@ -205,7 +207,7 @@ export const applyLocally = async (
           where id = any($1::uuid[])`,
         [movedIds, destination.id],
       )
-      await queue(tx, accountId, movedIds, "move", { targetFolderId: destination.id })
+      await queue(tx, accountId, movedIds, "move", { targetFolderId: destination.id, action })
       folderIds.add(destination.id)
     }
     return {
@@ -227,6 +229,14 @@ export const markAnsweredLocally = (db: ComponentDatabase, messageId: string): P
     await queue(tx, target.account_id, [messageId], "flags", { add: ["\\Answered"], remove: [] })
     return true
   })
+
+/** An action of the person's that the server refused; its local side was undone. */
+export interface Refusal {
+  readonly action: MessageAction
+  readonly messageIds: ReadonlyArray<string>
+  /** Folders whose contents changed back. */
+  readonly folderIds: ReadonlyArray<string>
+}
 
 interface PendingRow {
   id: string | number
@@ -430,8 +440,24 @@ export const flushActions = async (
   deps: SyncDeps,
   client: ImapFlow,
   account: Account,
+  onRefused: (refusal: Refusal) => Promise<void> = async () => {},
 ): Promise<ReadonlyArray<string>> => {
   const touched = new Set<string>()
+  // A refused action the person took (not one Mail queued itself) is reported after its undo.
+  const refused = async (
+    action: PendingRow,
+    group: ReadonlyArray<Located>,
+    folder: Folder,
+    target: Folder | undefined,
+  ) => {
+    const taken = parseData<{ action?: MessageAction }>(action.data).action
+    if (taken === undefined) return
+    await onRefused({
+      action: taken,
+      messageIds: group.map((row) => row.id),
+      folderIds: target === undefined ? [folder.id] : [folder.id, target.id],
+    })
+  }
   const pending = await deps.db.query<PendingRow>(
     `select id, message_ids, kind, data from pending_actions where account_id = $1 order by id`,
     [account.id],
@@ -494,6 +520,7 @@ export const flushActions = async (
           kind: action.kind,
         })
         await revert(deps, null, action, folder, target, group)
+        await refused(action, group, folder, target)
         continue
       }
       try {
@@ -515,6 +542,7 @@ export const flushActions = async (
             kind: action.kind,
           })
           await revert(deps, client, action, folder, target, group)
+          await refused(action, group, folder, target)
         }
       } catch (error) {
         if (!client.usable) throw new ConnectionLost("The connection closed during an action")

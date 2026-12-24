@@ -144,6 +144,45 @@ const modseqText = (value: bigint | number | undefined): string | null => {
   return text !== null && /^\d{1,20}$/.test(text) ? text : null
 }
 
+/**
+ * Contacts for recipient suggestions: whom the person mailed (Sent), and who mailed them
+ * (folders other than Sent, Drafts, Junk and Trash).
+ */
+const noteContacts = async (
+  tx: ComponentQueries,
+  account: Account,
+  folder: Folder,
+  at: Date,
+  sender: { readonly name: string; readonly address: string },
+  envelope: NonNullable<FetchMessageObject["envelope"]>,
+) => {
+  const people =
+    folder.role === "sent"
+      ? [
+          ...addresses(envelope.to).slice(0, 50),
+          ...addresses(envelope.cc).slice(0, 50),
+          ...addresses(envelope.bcc).slice(0, 50),
+        ]
+      : folder.role === "drafts" || folder.role === "junk" || folder.role === "trash"
+        ? []
+        : [sender]
+  const valid = people
+    .map((person) => ({ name: person.name, address: person.address.trim().toLowerCase() }))
+    .filter((person) => /^[^@\s]+@[^@\s]+$/.test(person.address) && person.address.length <= 320)
+  if (valid.length === 0) return
+  await tx.query(
+    `insert into contacts (account_id, address, name, last_at)
+     select $1, p.address, max(p.name), $4 from unnest($2::text[], $3::text[]) as p(address, name)
+      group by p.address
+     on conflict (account_id, address) do update
+       set uses = contacts.uses + 1,
+           name = case when excluded.last_at >= contacts.last_at and excluded.name <> ''
+                       then excluded.name else contacts.name end,
+           last_at = greatest(contacts.last_at, excluded.last_at)`,
+    [account.id, valid.map((person) => person.address), valid.map((person) => person.name), at],
+  )
+}
+
 /** Whether a flag change of the message `m` still waits to be sent to the server. */
 const FLAGS_PENDING = `exists (select 1 from pending_actions p
   where p.kind = 'flags' and m.id = any(p.message_ids))`
@@ -219,7 +258,7 @@ const storeMessage = async (
     `insert into messages (id, account_id, folder_id, uid, modseq, message_id, in_reply_to, refs, thread_id,
                            subject, base_subject, from_name, from_address, recipients, sent_at, received_at, size,
                            seen, flagged, answered, draft, has_attachments, snippet, body_fetched, body_text, body_html)
-     values ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10, $11, $12, $13, $14::jsonb, $15, $16, $17, $18, $19, $20,
+     values ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10, $11, $12, $13, $14::text::jsonb, $15, $16, $17, $18, $19, $20,
              $21, $22, $23, $24, $25, $26)`,
     [
       id,
@@ -255,6 +294,7 @@ const storeMessage = async (
       html,
     ],
   )
+  await noteContacts(tx, account, folder, receivedAt, sender, envelope)
   for (const part of parts) {
     await tx.query(
       `insert into attachments (id, message_id, part, filename, mime_type, size, content_id, inline)
