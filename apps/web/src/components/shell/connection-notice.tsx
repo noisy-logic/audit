@@ -14,22 +14,30 @@ const BACK_MS = 4000
 export function ConnectionNotice() {
   const { t } = useLingui()
   const online = useOnline()
+  const [shown, setShown] = useState(online)
   const [back, setBack] = useState(false)
-  const was = useRef(online)
+  // A change of connection, noticed while rendering: "Back online" only follows an offline spell.
+  if (shown !== online) {
+    setShown(online)
+    setBack(online)
+  }
+  const announced = useRef(online)
 
   useEffect(() => {
-    if (was.current === online) return
-    was.current = online
-    if (!online) {
-      setBack(false)
-      announce(t`You are offline. Changes will not save until the connection is back.`)
-      return
-    }
-    announce(t`Back online.`)
-    setBack(true)
+    if (announced.current === online) return
+    announced.current = online
+    announce(
+      online
+        ? t`Back online.`
+        : t`You are offline. Changes will not save until the connection is back.`,
+    )
+  }, [online, t])
+
+  useEffect(() => {
+    if (!back) return
     const timer = window.setTimeout(() => setBack(false), BACK_MS)
     return () => window.clearTimeout(timer)
-  }, [online, t])
+  }, [back])
 
   if (online && !back) return null
   const Icon = online ? Wifi : CloudOff

@@ -122,7 +122,8 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   // cmdk re-reads `value` only when the prop changes; a trailing space (it trims) forces that
   // after it picked a row on its own over the one we want.
   const [resync, setResync] = useState(false)
-  const [enterPending, setEnterPending] = useState(false)
+  // Enter was pressed while results were loading; runs once they are in.
+  const enterPending = useRef(false)
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -140,7 +141,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
     setCommandPaletteOpen(next)
     if (!next) {
       setQuery("")
-      setEnterPending(false)
+      enterPending.current = false
     }
   }
 
@@ -206,20 +207,20 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   // Runs a deferred Enter on the row highlighted once the results are in.
   const target = wanted ?? pick
   useEffect(() => {
-    if (!enterPending || waiting) return
-    setEnterPending(false)
+    if (!enterPending.current || waiting) return
+    enterPending.current = false
     // By value, not by `data-selected`: cmdk repaints the highlight after this effect runs.
     listRef.current
       ?.querySelector<HTMLElement>(`[cmdk-item][data-value="${CSS.escape(target)}"]`)
       ?.click()
-  }, [enterPending, waiting, target])
+  }, [waiting, target])
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (MOVE_KEYS[event.key] === true || (event.ctrlKey && /^[jknp]$/.test(event.key))) {
       moving.current = true
     } else if (event.key === "Enter" && waiting) {
       event.preventDefault()
-      setEnterPending(true)
+      enterPending.current = true
     }
   }
 

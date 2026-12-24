@@ -122,7 +122,7 @@ export function SidebarProvider({
       setPeek(false)
       writeStorage(key, next ? "expanded" : "collapsed")
     },
-    [key],
+    [key, setChoices],
   )
 
   const setWidth = React.useCallback((next: number, persist: boolean) => {
