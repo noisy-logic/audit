@@ -191,7 +191,8 @@ test("Enter in the palette opens the first result, even when results come slowly
     await route.continue()
   })
   await page.goto("/inbox")
-  await page.keyboard.press("Control+k")
+  await expect(view(page, "Workspace")).toBeVisible()
+  await page.locator("body").press("Control+k")
   const search = page.getByRole("combobox", { name: "Search or run a command" })
   await expect(search).toBeFocused()
   // Typed at a normal pace and Enter pressed at once, before the results are back.
