@@ -18,7 +18,8 @@ const componentSearchQuery = (q: string) =>
   queryOptions({
     queryKey: ["search", "components", q],
     // A component's results are extra: when they fail, the app's own results still show.
-    queryFn: () => callApi((api) => api.search.components({ query: { q } })).catch(() => NONE),
+    queryFn: ({ signal }) =>
+      callApi((api) => api.search.components({ query: { q } }), signal).catch(() => NONE),
     staleTime: 30_000,
   })
 

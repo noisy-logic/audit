@@ -26,7 +26,7 @@ export const searchResultsQuery = (query: SearchQuery) =>
 export const quickFindQuery = (q: string) =>
   queryOptions({
     queryKey: searchKeys.quick(q),
-    queryFn: () => callApi((api) => api.search.quick({ query: { q } })),
+    queryFn: ({ signal }) => callApi((api) => api.search.quick({ query: { q } }), signal),
     staleTime: 15_000,
   })
 

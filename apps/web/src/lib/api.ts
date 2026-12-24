@@ -50,7 +50,11 @@ const tagOf = (error: unknown): string =>
  * Runs one API call and resolves with its value. Typed errors reject with `ApiError`, keeping
  * their `_tag` so callers (TanStack Query, forms) can branch on them.
  */
-export const callApi = <A>(call: (client: ApiClient) => Effect.Effect<A, unknown>): Promise<A> =>
+export const callApi = <A>(
+  call: (client: ApiClient) => Effect.Effect<A, unknown>,
+  /** Aborts the request (a query's signal: a newer search replaces it). */
+  signal?: AbortSignal,
+): Promise<A> =>
   Effect.runPromise(
     makeClient().pipe(
       Effect.flatMap(call),
@@ -61,6 +65,7 @@ export const callApi = <A>(call: (client: ApiClient) => Effect.Effect<A, unknown
         onFailure: (error) => ({ ok: false as const, error }),
       }),
     ),
+    signal === undefined ? undefined : { signal },
   ).then((result) => {
     if (result.ok) {
       reportServerReachable(true)

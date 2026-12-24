@@ -57,6 +57,19 @@ function LiveCount({ badge }: { readonly badge: LiveBadge }) {
   )
 }
 
+/** How long typing must pause before the palette searches. */
+const SEARCH_DELAY_MS = 150
+
+/** `value`, once it has stayed the same for `ms`. */
+const useSettled = (value: string, ms: number): string => {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(timer)
+  }, [value, ms])
+  return settled
+}
+
 /** Whether every word of `query` starts a word of the entry's label or keywords. */
 const matchesQuery = (entry: NavEntry, query: string): boolean => {
   const words = [entry.label(), ...(entry.keywords ?? [])].join(" ").toLowerCase().split(/\s+/)
@@ -109,7 +122,9 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   const { setTheme } = useTheme()
   const projects = useQuery(projectsQuery)
   const titleOf = useHitTitle()
-  const hits = useQuery({ ...quickFindQuery(query.trim()), enabled: open })
+  // Searches start once typing pauses; each newer one aborts the one before (its query's signal).
+  const searched = useSettled(query.trim(), SEARCH_DELAY_MS)
+  const hits = useQuery({ ...quickFindQuery(searched), enabled: open })
   const changeLocale = useChangeLocale(me)
   const openDaily = useOpenDailyNote()
   // The row the person moved to for this query; cleared whenever the query changes.
@@ -202,7 +217,11 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   const exactCommand = preferred !== undefined && !preferred.startsWith("hit-")
   // Results for this query are on their way: Enter should open the first of them, not whatever
   // happens to be first before they arrive.
-  const waiting = !emptyQuery && hits.isFetching && userRow === undefined && !exactCommand
+  const waiting =
+    !emptyQuery &&
+    (searched !== query.trim() || hits.isFetching) &&
+    userRow === undefined &&
+    !exactCommand
 
   // Runs a deferred Enter on the row highlighted once the results are in.
   const target = wanted ?? pick
@@ -304,7 +323,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
             </CommandGroup>
           )}
           <ComponentPaletteResults
-            query={query}
+            query={searched}
             open={(href) => choose(() => void router.history.push(href))}
           />
           {navGroups.map(([view, heading]) => {
