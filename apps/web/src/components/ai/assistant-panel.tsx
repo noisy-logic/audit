@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -14,7 +22,6 @@ import { Textarea } from "@audit/ui/textarea.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { callApi } from "../../lib/api.ts"
 import {
-  aiConversationQuery,
   aiConversationsQuery,
   aiKeys,
   aiStatusQuery,
@@ -22,7 +29,7 @@ import {
   type AiChatStream,
 } from "../../lib/ai.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { LiveTurnView, MessageView, type LiveTurn } from "./assistant-parts.tsx"
+import type { LiveTurn } from "./assistant-parts.tsx"
 import {
   consumePrompt,
   setAssistantOpen,
@@ -142,34 +149,8 @@ export function AssistantDock() {
   )
 }
 
-function ConversationMessages({
-  conversationId,
-  live,
-  generative,
-}: {
-  readonly conversationId: AiConversationId
-  readonly live: LiveTurn | null
-  readonly generative: boolean
-}) {
-  const detail = useQuery(aiConversationQuery(conversationId))
-  if (detail.isPending) return <LoadingRows />
-  if (detail.isError) return <ErrorMessage error={detail.error} />
-  const persisted = new Set(
-    detail.data.messages.flatMap((message) =>
-      message.parts.flatMap((part) => (part._tag === "proposal" ? [part.proposalId] : [])),
-    ),
-  )
-  return (
-    <div className="space-y-5">
-      {detail.data.messages.map((message) => (
-        <MessageView key={message.id} message={message} generative={generative} />
-      ))}
-      {live === null ? null : (
-        <LiveTurnView live={live} persisted={persisted} generative={generative} />
-      )}
-    </div>
-  )
-}
+// Answers render rich text: its editor engine loads with the first conversation shown.
+const ConversationMessages = lazy(() => import("./conversation-messages.tsx"))
 
 /** Why the assistant cannot answer right now, or null when it can. */
 const useNotice = (status: AiStatus | undefined): string | null => {
@@ -579,7 +560,9 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
           </Empty>
         ) : null}
         {selected === null ? null : (
-          <ConversationMessages conversationId={selected} live={live} generative={generative} />
+          <Suspense fallback={<LoadingRows />}>
+            <ConversationMessages conversationId={selected} live={live} generative={generative} />
+          </Suspense>
         )}
         {turnError === null ? null : (
           <p role="alert" className="mt-3 text-sm text-danger">
