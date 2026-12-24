@@ -226,6 +226,23 @@ describe("paired brackets", () => {
     editor.destroy()
   })
 
+  test("Backspace after an abandoned [[ removes its ]] too", async () => {
+    const { editor } = makeEditor("<p></p>")
+    editor.commands.setTextSelection(1)
+    await typeInto(editor, "See [[")
+    expect(lines(editor)).toEqual(["See [[]]"])
+    press(editor, "Backspace")
+    expect(lines(editor)).toEqual(["See []"])
+    press(editor, "Backspace")
+    expect(lines(editor)).toEqual(["See "])
+    // A pair typed by hand is not this plugin's: Backspace leaves its closer to the browser.
+    editor.commands.insertContent("[]")
+    editor.commands.setTextSelection(editor.state.selection.from - 1)
+    press(editor, "Backspace")
+    expect(lines(editor)).toEqual(["See []"])
+    editor.destroy()
+  })
+
   test("Ctrl/⌘+K starts a Markdown link around the selection", () => {
     const { editor } = makeEditor("<p>docs here</p>")
     editor.commands.setTextSelection({ from: 1, to: 5 })

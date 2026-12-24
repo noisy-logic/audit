@@ -142,6 +142,29 @@ export const ObsidianKeys = Extension.create({
         },
         props: {
           handleKeyDown: (view, event) => {
+            // Backspace right after an opener this plugin closed removes the closer with it, so
+            // an abandoned `[[` (or `(`) leaves no `]]` behind.
+            if (
+              event.key === "Backspace" &&
+              !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) &&
+              editor.isEditable
+            ) {
+              const { state } = view
+              const { from, empty } = state.selection
+              const $from = state.doc.resolve(from)
+              if (!empty || from - 1 < $from.start() || from + 1 > $from.end()) return false
+              const before = state.doc.textBetween(from - 1, from)
+              const after = state.doc.textBetween(from, from + 1)
+              const pending = pairKey.getState(state) ?? []
+              if (AUTO_PAIRS[before] !== after || !pending.includes(from)) return false
+              event.preventDefault()
+              view.dispatch(
+                state.tr
+                  .delete(from - 1, from + 1)
+                  .setMeta(pairKey, { remove: from } satisfies PairMeta),
+              )
+              return true
+            }
             // Ctrl/⌘+K inserts a Markdown link, as in Obsidian (the palette is Ctrl/⌘+P here).
             if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return false
             if (event.altKey || event.shiftKey || !editor.isEditable) return false
