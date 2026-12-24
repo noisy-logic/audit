@@ -390,6 +390,12 @@ msgstr ""
 msgid "{0} words selected"
 msgstr ""
 
+#. placeholder {0}: message.author.name
+#. placeholder {1}: formatMessageTime(message.createdAt, i18n.locale, "full")
+#: ../../apps/web/src/components/chat/message-item.tsx
+msgid "{0}, {1}"
+msgstr ""
+
 #. placeholder {0}: entry.title
 #: ../../apps/web/src/components/calendar/day-row.tsx
 msgid "{0}, due"
@@ -5131,7 +5137,6 @@ msgid "Mentions, assignments, due dates, and replies that concern you."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/member-actions.ts
-#: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx

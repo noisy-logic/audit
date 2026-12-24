@@ -20,7 +20,7 @@ test("a reply in a message thread shows up in the thread", async ({ page }) => {
   })
 
   await page.goto(`/c/${channel.id}`)
-  const root = page.getByRole("article", { name: "Message", exact: true }).filter({
+  const root = page.getByRole("article", { name: /^Olivia Owner, / }).filter({
     hasText: rootText,
   })
   await expect(root).toBeVisible()
@@ -93,4 +93,38 @@ test("an unsent draft never reaches the next person to sign in on the same brows
   } finally {
     await context.close()
   }
+})
+
+test("editing a message puts focus in the editor and back on More actions after", async ({
+  page,
+}) => {
+  const channelName = unique("edit room").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: channelName,
+    kind: "public",
+  })
+  const text = unique("Edit me")
+  await api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+    body: paragraph(text),
+  })
+  await page.goto(`/c/${channel.id}`)
+  // Messages are named by author and time, so a screen reader hears who wrote each one.
+  const message = page.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: text })
+  await message.hover()
+  const more = message.getByRole("button", { name: "More actions", exact: true })
+  await more.click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  const editor = page.getByRole("textbox", { name: "Edit message", exact: true })
+  await expect(editor).toBeFocused()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" again")
+  await page.keyboard.press("Enter")
+  await expect(message).toContainText(`${text} again`)
+  await expect(more).toBeFocused()
+
+  await more.click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  await expect(editor).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(more).toBeFocused()
 })

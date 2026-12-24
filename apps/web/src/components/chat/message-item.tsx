@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type PointerEvent } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -100,6 +100,18 @@ export function MessageItem({
   const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
+  // Leaving the editor puts focus back on the message's More actions, where editing started.
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const returnFocus = useRef(false)
+  const stopEditing = () => {
+    returnFocus.current = true
+    setEditing(false)
+  }
+  useEffect(() => {
+    if (editing || !returnFocus.current) return
+    returnFocus.current = false
+    toolbarRef.current?.querySelector<HTMLElement>("button:last-of-type")?.focus()
+  }, [editing])
   const [picking, setPicking] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const isTouched = useSyncExternalStore(
@@ -188,7 +200,7 @@ export function MessageItem({
   const rowVisible = isTouched || picking
   const article = (
     <article
-      aria-label={t`Message`}
+      aria-label={t`${message.author.name}, ${formatMessageTime(message.createdAt, i18n.locale, "full")}`}
       onPointerUp={onPointerUp}
       className={`group/message relative flex gap-3 px-4 ${compact ? "py-0.5" : "pt-2 pb-0.5"} ${
         threadActive ? "bg-tint" : message.pinned ? "bg-warning/5" : "hover:bg-elevated"
@@ -237,7 +249,8 @@ export function MessageItem({
               submitLabel={t`Save`}
               submitIcon={Check}
               initial={message.body as RichDoc}
-              onCancel={() => setEditing(false)}
+              focusOnMount
+              onCancel={stopEditing}
               onSubmit={async (body) => {
                 await callApi((api) =>
                   api.chat.editMessage({
@@ -245,7 +258,7 @@ export function MessageItem({
                     payload: { body, version: message.version },
                   }),
                 )
-                setEditing(false)
+                stopEditing()
                 await invalidate()
               }}
             />
@@ -294,6 +307,7 @@ export function MessageItem({
 
       {editing ? null : (
         <div
+          ref={toolbarRef}
           role="toolbar"
           aria-label={t`Message actions`}
           className={`absolute -top-3 end-4 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5 shadow-sm group-hover/message:opacity-100 group-focus-within/message:opacity-100 ${
@@ -333,7 +347,7 @@ export function MessageItem({
               </TooltipTrigger>
               <TooltipContent>{t`Add reaction`}</TooltipContent>
             </Tooltip>
-            <PopoverContent align="end" className="w-auto p-1">
+            <PopoverContent align="end" className="w-auto p-1" aria-label={t`Add reaction`}>
               <div className="flex gap-0.5">
                 {REACTION_EMOJIS.map((emoji) => (
                   <Button

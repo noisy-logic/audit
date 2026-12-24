@@ -74,7 +74,7 @@ function MessageSearch() {
         </TooltipTrigger>
         <TooltipContent>{t`Search messages`}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent align="end" className="w-80" aria-label={t`Search messages`}>
         <form
           className="space-y-2"
           onSubmit={(event) => {

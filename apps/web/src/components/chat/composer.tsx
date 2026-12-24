@@ -312,7 +312,7 @@ function LinkButton({ editor, active }: { readonly editor: Editor; readonly acti
       >
         <Link2 aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="start" side="top">
+      <PopoverContent align="start" side="top" aria-label={t`Link`}>
         <form
           className="space-y-2"
           onSubmit={(event) => {
@@ -379,6 +379,8 @@ interface ComposerProps {
   readonly draftKey?: string
   /** Where "Create doc" in the `[[` menu puts a new doc: the channel's project, else the space. */
   readonly docParentId?: EntityId | null
+  /** Takes focus when it mounts, with the caret at the end (editing a message). */
+  readonly focusOnMount?: boolean
 }
 
 /**
@@ -397,6 +399,7 @@ export function Composer({
   initial,
   draftKey,
   docParentId = null,
+  focusOnMount = false,
 }: ComposerProps) {
   const { t } = useLingui()
   const hintId = useId()
@@ -452,6 +455,7 @@ export function Composer({
     ],
     enableInputRules: CHAT_INPUT_RULES,
     content: startDoc as JSONContent,
+    autofocus: focusOnMount ? "end" : false,
     immediatelyRender: false,
     editorProps: {
       attributes: {
