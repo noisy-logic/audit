@@ -19,7 +19,7 @@ import {
 import { docKeys } from "../components/docs/queries.ts"
 import { keys } from "./queries.ts"
 // Loaded after dom.ts: the realtime module reads `window` when it is evaluated.
-const { applyMessage } = await import("./realtime.ts")
+const { applyMessage, resumeFrom } = await import("./realtime.ts")
 const { componentsKey } = await import("./extensions/enabled.ts")
 
 type TaskChanged = Extract<DomainEvent, { _tag: "TaskChanged" }>
@@ -261,5 +261,62 @@ describe("realtime events for the person's own settings", () => {
     expect(stale(queryClient, keys.session)).toBe(true)
     expect(stale(queryClient, keys.members)).toBe(false)
     expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(false)
+  })
+})
+
+describe("events replayed after a reconnect", () => {
+  test("a replayed older move does not undo a newer one the view already has", () => {
+    const queryClient = cacheWith()
+    deliver(
+      queryClient,
+      taskEvent("a", { columnId: done, columnCategory: "done", position: "e", version: 3 }),
+    )
+    const newer = columnsOf(viewOf(queryClient))
+    deliver(
+      queryClient,
+      taskEvent("a", { columnId: doing, columnCategory: "in_progress", position: "d", version: 2 }),
+    )
+    expect(columnsOf(viewOf(queryClient))).toEqual(newer)
+    expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(false)
+  })
+
+  test("a replayed deletion of a card already gone refetches the view rather than guess", () => {
+    const queryClient = cacheWith()
+    deliver(queryClient, taskEvent("a", { kind: "deleted" }))
+    deliver(queryClient, taskEvent("a", { kind: "deleted" }))
+    expect(columnsOf(viewOf(queryClient))?.[0]?.count).toBe(3)
+    expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(true)
+  })
+})
+
+describe("where a connection resumes", () => {
+  const boot = "boot-1"
+
+  test("the first connection resumes from the oldest data the page read, not a refetch", () => {
+    expect(resumeFrom(undefined, { connectionId: boot, seq: 40 })).toEqual({
+      connectionId: boot,
+      lastSeq: 40,
+    })
+  })
+
+  test("without any read and any earlier connection there is nothing to resume: refetch", () => {
+    expect(resumeFrom(undefined, undefined)).toBeUndefined()
+  })
+
+  test("a scope change goes back to the oldest read not covered yet", () => {
+    // Chat's queries were read at 37, while the previous connection (without chat) reached 52.
+    expect(
+      resumeFrom({ connectionId: boot, lastSeq: 52 }, { connectionId: boot, seq: 37 }),
+    ).toEqual({ connectionId: boot, lastSeq: 37 })
+    expect(resumeFrom({ connectionId: boot, lastSeq: 52 }, undefined)).toEqual({
+      connectionId: boot,
+      lastSeq: 52,
+    })
+  })
+
+  test("reads from a newer server start replace the old point; the server resyncs if needed", () => {
+    expect(
+      resumeFrom({ connectionId: boot, lastSeq: 52 }, { connectionId: "boot-2", seq: 3 }),
+    ).toEqual({ connectionId: "boot-2", lastSeq: 3 })
   })
 })

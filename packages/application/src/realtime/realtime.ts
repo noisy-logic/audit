@@ -105,6 +105,11 @@ const inScope = (subscription: Subscription, event: DomainEvent): boolean => {
 }
 
 export interface RealtimeShape {
+  /**
+   * Where the event sequence stands: data read after this call reflects every event up to `seq`,
+   * so a client that read it can subscribe with `resume` from there and miss nothing.
+   */
+  readonly position: () => { readonly connectionId: string; readonly seq: number }
   readonly subscribe: (
     input: SubscribeInput,
   ) => Stream.Stream<Hello | RealtimeMessage, Unauthorized, CurrentActor>
@@ -215,6 +220,7 @@ export class Realtime extends Context.Service<Realtime, RealtimeShape>()(
         })
 
       return Realtime.of({
+        position: () => ({ connectionId: bootId, seq }),
         subscribe: (input) =>
           Stream.unwrap(
             Effect.gen(function* () {
@@ -231,7 +237,11 @@ export class Realtime extends Context.Service<Realtime, RealtimeShape>()(
                 resume.lastSeq >= oldest - 1
               const replayed = canReplay ? buffer.filter((item) => item.seq > resume.lastSeq) : []
               const lastReplayed = replayed.at(-1)?.seq ?? (canReplay ? resume.lastSeq : seq)
-              const hello = Stream.make({ _tag: "Hello" as const, connectionId: bootId })
+              const hello = Stream.make({
+                _tag: "Hello" as const,
+                connectionId: bootId,
+                seq: lastReplayed,
+              })
               const head =
                 resume === undefined || canReplay
                   ? Stream.empty
@@ -258,7 +268,7 @@ export class Realtime extends Context.Service<Realtime, RealtimeShape>()(
                 Stream.mapEffect((event) => recheckScopes(input.scopes, subscription, event)),
                 Stream.drain,
               )
-              return Stream.concat(hello, Stream.concat(head, Stream.concat(replay, tail))).pipe(
+              return Stream.concat(head, Stream.concat(replay, Stream.concat(hello, tail))).pipe(
                 Stream.merge(revoked),
               )
             }),

@@ -4,6 +4,7 @@ import { FetchHttpClient } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { reportServerReachable } from "./connection.ts"
 import { errorKind } from "./errors.ts"
+import { notePosition } from "./realtime-position.ts"
 
 /** Client for the `/api` HTTP surface, typed from the shared `AuditApi` definition. */
 const makeClient = () => HttpApiClient.make(AuditApi, { baseUrl: window.location.origin })
@@ -16,7 +17,12 @@ export type ApiClient = Effect.Success<ReturnType<typeof makeClient>>
  * `fetch`, whichever code touched Effect's client first (in tests: other packages' suites).
  */
 // The cast only drops Bun's `fetch.preconnect`, which the type carries and Effect never calls.
-const currentFetch = ((input, init) => globalThis.fetch(input, init)) as typeof globalThis.fetch
+// Each response's realtime position is noted for the realtime connection (`realtime-position.ts`).
+const currentFetch = ((input, init) =>
+  globalThis.fetch(input, init).then((response) => {
+    notePosition(response.headers.get("x-realtime-position"))
+    return response
+  })) as typeof globalThis.fetch
 
 const fetchLayer = FetchHttpClient.layer.pipe(
   Layer.provide(Layer.succeed(FetchHttpClient.Fetch, currentFetch)),

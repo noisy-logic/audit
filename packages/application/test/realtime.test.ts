@@ -183,3 +183,57 @@ describe("backlinks", () => {
     expect(refreshed).toEqual([cited, cited])
   })
 })
+
+describe("resuming from a read", () => {
+  /** Reads the position, lets `between` commit, then subscribes resuming from that position. */
+  const resumeAfter = async (between: () => Promise<unknown>, connectionId?: string) => {
+    const messages: string[] = []
+    const hello = Promise.withResolvers<void>()
+    let read = { connectionId: "", seq: 0 }
+    const fiber = database.runtime.runFork(
+      Effect.gen(function* () {
+        const realtime = yield* Realtime
+        read = realtime.position()
+        yield* Effect.promise(between)
+        // The event is numbered on the realtime fiber.
+        while (realtime.position().seq === read.seq) yield* Effect.sleep("5 millis")
+        yield* realtime
+          .subscribe({
+            scopes: ["workspace"],
+            resume: { connectionId: connectionId ?? read.connectionId, lastSeq: read.seq },
+          })
+          .pipe(
+            Stream.provideService(CurrentActor, owner.actor),
+            Stream.runForEach((message) =>
+              Effect.sync(() => {
+                messages.push(
+                  message._tag === "Event"
+                    ? `Event:${message.event._tag}`
+                    : message._tag === "Hello"
+                      ? `Hello:${message.seq}`
+                      : message._tag,
+                )
+                if (message._tag === "Hello") hello.resolve()
+              }),
+            ),
+          )
+      }).pipe(Effect.provide(Realtime.layer), Effect.scoped),
+    )
+    await hello.promise
+    await database.runtime.runPromise(Fiber.interrupt(fiber))
+    return { messages, read }
+  }
+
+  test("events committed after the read are replayed, then Hello says how far it covers", async () => {
+    const { messages, read } = await resumeAfter(() => createPage("Written after the read"))
+    const helloAt = messages.findIndex((message) => message.startsWith("Hello:"))
+    expect(messages.slice(0, helloAt)).toContain("Event:DocChanged")
+    expect(Number(messages[helloAt]?.slice(6))).toBeGreaterThan(read.seq)
+  })
+
+  test("a position from another server start is answered with a resync", async () => {
+    const { messages } = await resumeAfter(() => createPage("Another start"), "old-boot")
+    expect(messages[0]).toBe("Resync")
+    expect(messages.some((message) => message.startsWith("Event:"))).toBe(false)
+  })
+})

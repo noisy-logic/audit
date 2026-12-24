@@ -9,6 +9,7 @@
  *   /files/*, /ical/*, /healthz, /readyz
  *   /*           → the built SPA
  */
+import { Realtime } from "@audit/application/realtime/realtime"
 import { Cause, Effect, type ManagedRuntime } from "effect"
 import { Hono } from "hono"
 import { TrieRouter } from "hono/router/trie-router"
@@ -52,6 +53,9 @@ export interface HttpAppDeps {
   readonly components: ComponentHttp
 }
 
+/** `<connection id>:<sequence>` on every API response; see the middleware below. */
+export const REALTIME_POSITION_HEADER = "x-realtime-position"
+
 export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
   const app = new Hono<AppEnv>()
   app.use(
@@ -67,6 +71,26 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
     compression,
   )
 
+  // Where the realtime sequence stood when the request started: the client resumes its first
+  // subscription from the oldest one it holds data from, so events between a read and the
+  // socket opening are replayed instead of every live query being fetched again.
+  let position: Realtime["Service"]["position"] | undefined
+  app.use("/api/*", async (c, next) => {
+    position ??= (
+      await deps.runtime.runPromise(
+        Effect.gen(function* () {
+          return yield* Realtime
+        }),
+      )
+    ).position
+    // Not Better Auth's, nor components' own routes: no live query reads them.
+    if (c.req.path.startsWith("/api/auth/") || c.req.path.startsWith("/api/components/")) {
+      return next()
+    }
+    const { connectionId, seq } = position()
+    await next()
+    c.res.headers.set(REALTIME_POSITION_HEADER, `${connectionId}:${seq}`)
+  })
   app.on(["GET", "POST"], "/api/auth/*", (c) =>
     deps.authHandler(
       new Request(c.req.raw, { headers: sessionHeaders(c.req.raw.headers, c.var.clientIp) }),
