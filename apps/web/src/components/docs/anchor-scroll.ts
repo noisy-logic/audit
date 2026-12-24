@@ -13,6 +13,7 @@ export const scrollToAnchor = (root: ParentNode, anchor: string): boolean => {
     (element) => element.getAttribute("data-id") === id,
   )
   if (target === undefined) return false
-  target.scrollIntoView({ block: "start", behavior: "smooth" })
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  target.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" })
   return true
 }

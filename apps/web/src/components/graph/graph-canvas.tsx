@@ -326,7 +326,11 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
     const { width, height } = renderer.getDimensions()
     const inView = point.x >= 0 && point.y >= 0 && point.x <= width && point.y <= height
     if (display !== undefined && !inView) {
-      void renderer.getCamera().animate({ x: display.x, y: display.y }, { duration: 250 })
+      // Without motion when the person asked for less of it.
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      void renderer
+        .getCamera()
+        .animate({ x: display.x, y: display.y }, { duration: reduced ? 0 : 250 })
     }
   }
 
@@ -397,7 +401,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
 
   if (unsupported) {
     return (
-      <div className="h-full overflow-auto p-3 text-sm">
+      <div className="h-full overflow-auto p-3 pt-14 pb-24 text-sm">
         <p className="mb-2 text-fg-muted">
           {t`This browser cannot draw the graph (no WebGL 2), so it is listed instead.`}
         </p>

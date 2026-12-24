@@ -175,7 +175,7 @@ export const TabBar = ({
                     type="button"
                     aria-label={t`Unpin ${title}`}
                     onClick={() => onTogglePin(tab.id)}
-                    className="me-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11"
+                    className="me-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11"
                   >
                     <Pin aria-hidden="true" className="size-3" />
                   </button>
@@ -184,7 +184,7 @@ export const TabBar = ({
                     type="button"
                     aria-label={t`Close ${title}`}
                     onClick={() => onClose(tab.id)}
-                    className={`me-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11 pointer-coarse:opacity-100 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
+                    className={`me-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11 pointer-coarse:opacity-100 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
                   >
                     <X aria-hidden="true" className="size-3.5" />
                   </button>
