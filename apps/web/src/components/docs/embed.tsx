@@ -7,6 +7,8 @@ import type { EmbedContent } from "@audit/domain/docs/schema"
 import { EntityId, type TaskId } from "@audit/domain/ids"
 import { Schema } from "effect"
 import { docAnchorHref, docHref } from "../../lib/entity-links.ts"
+import { formatDateTime } from "../../lib/format.ts"
+import { useTimeZone } from "../use-me.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
 import { EntityChip } from "../mentions/entity-chip.tsx"
 import { FileAttachmentCard, TaskEmbedCard } from "./nodes.tsx"
@@ -61,6 +63,7 @@ const Notice = ({ children }: { children: ReactNode }) => (
 export function EmbedBlock({ targetType, targetId, anchor, title, renderDoc }: EmbedProps) {
   const { t } = useLingui()
   const router = useRouter()
+  const timeZone = useTimeZone()
   const trail = useContext(EmbedTrailContext)
   const depth = trail.depth + 1
   const id = targetId !== null && isEntityId(targetId) ? targetId : null
@@ -155,7 +158,7 @@ export function EmbedBlock({ targetType, targetId, anchor, title, renderDoc }: E
           <EntityChip id={data.targetId} type={data.type} label={data.title} />
           {data.startsAt !== undefined && (
             <span className="text-fg-muted ml-2 text-xs">
-              {new Date(data.startsAt).toLocaleString()}
+              {formatDateTime(new Date(data.startsAt), timeZone)}
             </span>
           )}
         </div>

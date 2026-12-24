@@ -5,6 +5,8 @@ import type { EmbedContent, EmbedTarget } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { apiRequests, serveApi } from "../../../test/api.ts"
+import { i18n } from "../../i18n.ts"
+import { keys } from "../../lib/queries.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
@@ -18,6 +20,7 @@ const C = "00000000-0000-4000-8000-00000000000c" as EntityId
 const D = "00000000-0000-4000-8000-00000000000d" as EntityId
 const E = "00000000-0000-4000-8000-00000000000e" as EntityId
 const SECRET = "00000000-0000-4000-8000-0000000000ff" as EntityId
+const EVENT = "00000000-0000-4000-8000-0000000000e1" as EntityId
 
 const embed = (targetId: string, title: string, anchor: string | null = null): JsonNode => ({
   type: "embed",
@@ -35,6 +38,15 @@ const doc = (...content: JsonNode[]): Doc => ({ type: "doc", content })
 let docs: Record<string, { title: string; content: Doc }> = {}
 
 const answer = ({ targetId, anchor }: EmbedTarget): EmbedContent => {
+  if (targetId === EVENT)
+    return {
+      _tag: "EntityEmbed",
+      targetId,
+      anchor,
+      type: "event",
+      title: "Launch call",
+      startsAt: "2026-12-28T15:00:00.000Z",
+    }
   const found = docs[targetId]
   return found === undefined
     ? { _tag: "EmbedUnavailable", targetId, anchor }
@@ -99,7 +111,10 @@ describe("embeds", () => {
   })
 
   test("a loop through another doc stops where the first doc comes back", async () => {
-    docs[B] = { title: "Loop B", content: doc(paragraph("B body"), embed(A, "Loop A")) }
+    docs[B] = {
+      title: "Loop B",
+      content: doc(paragraph("B body"), embed(A, "Loop A")),
+    }
     const view = await renderWithProviders(
       <EmbedScope docId={A}>
         <RichText doc={doc(embed(B, "Loop B"))} />
@@ -110,9 +125,18 @@ describe("embeds", () => {
   })
 
   test("embeds nest three levels deep, then link instead", async () => {
-    docs[B] = { title: "One", content: doc(paragraph("level one"), embed(C, "Two")) }
-    docs[C] = { title: "Two", content: doc(paragraph("level two"), embed(D, "Three")) }
-    docs[D] = { title: "Three", content: doc(paragraph("level three"), embed(E, "Four")) }
+    docs[B] = {
+      title: "One",
+      content: doc(paragraph("level one"), embed(C, "Two")),
+    }
+    docs[C] = {
+      title: "Two",
+      content: doc(paragraph("level two"), embed(D, "Three")),
+    }
+    docs[D] = {
+      title: "Three",
+      content: doc(paragraph("level three"), embed(E, "Four")),
+    }
     docs[E] = { title: "Four", content: doc(paragraph("level four")) }
     const view = await renderWithProviders(
       <EmbedScope docId={A}>
@@ -181,7 +205,10 @@ describe("embeds", () => {
   })
 
   test("the header of a section or block embed opens the target at that anchor", async () => {
-    docs[B] = { title: "Runbook", content: doc(paragraph("Restart the queue")) }
+    docs[B] = {
+      title: "Runbook",
+      content: doc(paragraph("Restart the queue")),
+    }
     const view = await renderWithProviders(
       <RichText doc={doc(embed(B, "Runbook", "^b-restart"))} />,
     )
@@ -190,5 +217,30 @@ describe("embeds", () => {
     fireEvent.click(link)
     await waitFor(() => expect(view.router.state.location.pathname).toBe(`/docs/${B}`))
     expect(view.router.state.location.search).toEqual({ anchor: "b-restart" })
+  })
+
+  test("an event card shows its start in the profile time zone, in the app date format", async () => {
+    i18n.loadAndActivate({ locale: "en", messages: {} })
+    const view = await renderWithProviders(
+      <RichText
+        doc={doc({
+          type: "embed",
+          attrs: {
+            targetType: "event",
+            targetId: EVENT,
+            anchor: null,
+            title: "Launch call",
+          },
+        })}
+      />,
+      {
+        seed: (queryClient) =>
+          queryClient.setQueryData(keys.session, {
+            timezone: "Asia/Tokyo",
+          } as never),
+      },
+    )
+    // 15:00 UTC is past midnight in Tokyo: the next day, without seconds.
+    expect(await view.findByText("Dec 29, 2026, 12:00 AM")).toBeTruthy()
   })
 })

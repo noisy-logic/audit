@@ -24,21 +24,34 @@ export const formatBytes = (locale: string, bytes: number): string => {
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
 
-const formatterFor = (locale: string, withTime: boolean): Intl.DateTimeFormat => {
-  const key = `${locale}|${withTime ? "t" : "d"}`
+const formatterFor = (
+  locale: string,
+  withTime: boolean,
+  timeZone: string | undefined,
+): Intl.DateTimeFormat => {
+  const key = `${locale}|${withTime ? "t" : "d"}|${timeZone ?? ""}`
   let format = dateFormats.get(key)
   if (format === undefined) {
-    format = new Intl.DateTimeFormat(
-      locale,
-      withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" },
-    )
+    format = new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      ...(withTime ? { timeStyle: "short" } : {}),
+      ...(timeZone === undefined ? {} : { timeZone }),
+    })
     dateFormats.set(key, format)
   }
   return format
 }
 
-/** The app's one calendar date in the UI locale, e.g. "Dec 24, 2026" / "24 de dez. de 2026". */
-export const formatDate = (date: Date): string => formatterFor(i18n.locale, false).format(date)
+/**
+ * The app's one calendar date in the UI locale, e.g. "Dec 24, 2026" / "24 de dez. de 2026". Pass
+ * the profile's time zone for a moment people planned in it (an event); without one, the browser's.
+ */
+export const formatDate = (date: Date, timeZone?: string): string =>
+  formatterFor(i18n.locale, false, timeZone).format(date)
 
-/** The app's one date with time in the UI locale, e.g. "Dec 24, 2026, 2:30 PM", for exact timestamps. */
-export const formatDateTime = (date: Date): string => formatterFor(i18n.locale, true).format(date)
+/**
+ * The app's one date with time in the UI locale, e.g. "Dec 24, 2026, 2:30 PM", for exact
+ * timestamps. Pass the profile's time zone for a moment people planned in it (an event).
+ */
+export const formatDateTime = (date: Date, timeZone?: string): string =>
+  formatterFor(i18n.locale, true, timeZone).format(date)

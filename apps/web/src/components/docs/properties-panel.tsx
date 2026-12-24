@@ -14,6 +14,8 @@ import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
 import { membersQuery } from "../../lib/queries.ts"
 import { relativeTime } from "../../lib/inbox.ts"
+import { formatDate, formatDateTime } from "../../lib/format.ts"
+import { useTimeZone } from "../use-me.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { invalidateDoc } from "./queries.ts"
 import { usePersistedBoolean } from "./persisted.ts"
@@ -52,6 +54,7 @@ const useNow = (): number => {
 /** Owner, review cadence, restriction and dates for one doc. Read-only users see text. */
 export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: PropertiesPanelProps) => {
   const { t } = useLingui()
+  const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const [open, setOpen] = usePersistedBoolean("audit.docs.props", true)
   const members = useQuery(membersQuery)
@@ -193,7 +196,7 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
                 )}
                 {doc.verifiedAt !== null && doc.verifiedAt !== undefined && (
                   <span className="text-fg-muted">
-                    {new Date(doc.verifiedAt).toLocaleDateString()}
+                    {formatDate(new Date(doc.verifiedAt), timeZone)}
                   </span>
                 )}
                 {(canWrite || isManager) && state !== "off" && (
@@ -241,7 +244,11 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
             <span className="text-fg-muted">
               <Trans>Last edited</Trans>
             </span>
-            <span title={doc.lastEditedAt === null ? undefined : doc.lastEditedAt.toLocaleString()}>
+            <span
+              title={
+                doc.lastEditedAt === null ? undefined : formatDateTime(doc.lastEditedAt, timeZone)
+              }
+            >
               {doc.lastEditedAt === null ? t`Never` : relativeTime(doc.lastEditedAt)}
             </span>
           </Field>
