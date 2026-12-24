@@ -3157,10 +3157,6 @@ msgid "Docs"
 msgstr "Docs"
 
 #: ../../apps/web/src/routes/_app.tags.tsx
-#~ msgid "Docs and tasks tagged # or a tag nested under it."
-#~ msgstr ""
-
-#: ../../apps/web/src/routes/_app.tags.tsx
 msgid "Docs and tasks tagged #{tag} or a tag nested under it."
 msgstr "Documentos y tareas con #{tag} o una etiqueta anidada en ella."
 
@@ -5851,7 +5847,7 @@ msgstr "No hay ningÃºn documento abierto."
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "No documents yet"
-msgstr "Aún no hay documentos"
+msgstr "Aï¿½n no hay documentos"
 
 #: ../../apps/web/src/components/docs/nodes.tsx
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -7689,11 +7685,11 @@ msgstr "Restablecer tu contraseÃ±a"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Resize file tree"
-msgstr "Cambiar el tamaño del árbol de archivos"
+msgstr "Cambiar el tamaï¿½o del ï¿½rbol de archivos"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Resize side panel"
-msgstr "Cambiar el tamaño del panel lateral"
+msgstr "Cambiar el tamaï¿½o del panel lateral"
 
 #: ../ui/src/sidebar.tsx
 msgid "Resize sidebar"
@@ -7701,7 +7697,7 @@ msgstr "Cambiar el tamaÃ±o de la barra lateral"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Resize split panes"
-msgstr "Cambiar el tamaño de los paneles divididos"
+msgstr "Cambiar el tamaï¿½o de los paneles divididos"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Resize the assistant"
@@ -9276,7 +9272,7 @@ msgstr "La fecha final de la repeticiÃ³n es anterior al inicio."
 
 #: ../../apps/web/src/components/feedback.tsx
 msgid "The server ran into a problem. Try again in a moment."
-msgstr "El servidor tuvo un problema. Inténtalo de nuevo en un momento."
+msgstr "El servidor tuvo un problema. IntÃ©ntalo de nuevo en un momento."
 
 #. placeholder {0}: serverMessage(error) ?? t`the package is not valid.`
 #: ../../apps/web/src/components/extensions/admin/problems.ts

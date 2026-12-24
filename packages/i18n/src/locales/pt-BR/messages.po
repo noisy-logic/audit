@@ -3157,10 +3157,6 @@ msgid "Docs"
 msgstr "Docs"
 
 #: ../../apps/web/src/routes/_app.tags.tsx
-#~ msgid "Docs and tasks tagged # or a tag nested under it."
-#~ msgstr ""
-
-#: ../../apps/web/src/routes/_app.tags.tsx
 msgid "Docs and tasks tagged #{tag} or a tag nested under it."
 msgstr "Documentos e tarefas com #{tag} ou uma etiqueta aninhada nela."
 
@@ -5851,7 +5847,7 @@ msgstr "Nenhum documento aberto."
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "No documents yet"
-msgstr "Ainda não há documentos"
+msgstr "Ainda nï¿½o hï¿½ documentos"
 
 #: ../../apps/web/src/components/docs/nodes.tsx
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -7689,7 +7685,7 @@ msgstr "Redefinir sua senha"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Resize file tree"
-msgstr "Redimensionar a árvore de arquivos"
+msgstr "Redimensionar a ï¿½rvore de arquivos"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Resize side panel"
@@ -7701,7 +7697,7 @@ msgstr "Redimensionar barra lateral"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Resize split panes"
-msgstr "Redimensionar os painéis divididos"
+msgstr "Redimensionar os painï¿½is divididos"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Resize the assistant"
@@ -9276,7 +9272,7 @@ msgstr "A data final da repetiÃ§Ã£o Ã© anterior ao inÃ­cio."
 
 #: ../../apps/web/src/components/feedback.tsx
 msgid "The server ran into a problem. Try again in a moment."
-msgstr "O servidor teve um problema. Tente novamente em instantes."
+msgstr "O servidor encontrou um problema. Tente novamente em instantes."
 
 #. placeholder {0}: serverMessage(error) ?? t`the package is not valid.`
 #: ../../apps/web/src/components/extensions/admin/problems.ts
