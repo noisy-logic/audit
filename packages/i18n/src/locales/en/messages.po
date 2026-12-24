@@ -36,6 +36,14 @@ msgstr "(edited)"
 msgid "(opens in a new tab)"
 msgstr "(opens in a new tab)"
 
+#: ../../apps/web/src/components/inbox/inbox-list.tsx
+msgid "(unread)"
+msgstr "(unread)"
+
+#: ../../apps/web/src/components/chat/channel-details.tsx
+msgid "(you)"
+msgstr "(you)"
+
 #. placeholder {0}: task.assignees.length
 #: ../../apps/web/src/components/list/task-rows.tsx
 #~ msgid "{0, plural, one {# assignee} other {# assignees}}"
@@ -173,11 +181,6 @@ msgstr "{0} {1}, including you"
 msgid "{0} comments"
 msgstr "{0} comments"
 
-#. placeholder {0}: grants.length
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-#~ msgid "{0} containers"
-#~ msgstr "{0} containers"
-
 #. placeholder {0}: node.docs
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 msgid "{0} docs"
@@ -187,11 +190,6 @@ msgstr "{0} docs"
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "{0} events recorded."
 #~ msgstr "{0} events recorded."
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-#~ msgid "{0} invites"
-#~ msgstr "{0} invites"
 
 #. placeholder {0}: keyOf(active)
 #: ../../apps/web/src/components/board/board-view.tsx
@@ -208,11 +206,6 @@ msgstr "{0} is over {1}."
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 msgid "{0} is viewing"
 msgstr "{0} is viewing"
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "{0} members"
-#~ msgstr "{0} members"
 
 #. placeholder {0}: channel.mentions
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -265,35 +258,11 @@ msgstr "{0} of {1, plural, one {# project} other {# projects}}"
 msgid "{0} of {1, plural, one {# team} other {# teams}}"
 msgstr "{0} of {1, plural, one {# team} other {# teams}}"
 
-#. placeholder {0}: grants.length
-#. placeholder {1}: person.data.grants.length
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-#~ msgid "{0} of {1} containers"
-#~ msgstr "{0} of {1} containers"
-
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "{0} of {1} done"
 msgstr "{0} of {1} done"
-
-#. placeholder {0}: filtered.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-#~ msgid "{0} of {1} invites"
-#~ msgstr "{0} of {1} invites"
-
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "{0} of {1} members"
-#~ msgstr "{0} of {1} members"
-
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-#~ msgid "{0} of {1} projects"
-#~ msgstr "{0} of {1} projects"
 
 #. placeholder {0}: card.subtasksDone
 #. placeholder {0}: task.subtasksDone
@@ -304,28 +273,11 @@ msgstr "{0} of {1} done"
 msgid "{0} of {1} subtasks done"
 msgstr "{0} of {1} subtasks done"
 
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#~ msgid "{0} of {1} teams"
-#~ msgstr "{0} of {1} teams"
-
 #. placeholder {0}: formatBytes(i18n.locale, data.usedBytes)
 #. placeholder {1}: formatBytes(i18n.locale, data.quotaBytes)
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 #~ msgid "{0} of {1} used"
 #~ msgstr "{0} of {1} used"
-
-#. placeholder {0}: data.storage.orphanedFiles
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{0} orphaned files can be removed"
-#~ msgstr "{0} orphaned files can be removed"
-
-#. placeholder {0}: data.owners
-#. placeholder {1}: data.admins
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{0} owners, {1} admins"
-#~ msgstr "{0} owners, {1} admins"
 
 #. placeholder {0}: data.owners
 #. placeholder {1}: data.admins
@@ -339,11 +291,6 @@ msgstr "{0} of {1} subtasks done"
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "{0} project {1}"
 #~ msgstr "{0} project {1}"
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-#~ msgid "{0} projects"
-#~ msgstr "{0} projects"
 
 #. placeholder {0}: message.replyCount
 #. placeholder {0}: replies.length
@@ -359,22 +306,12 @@ msgstr "{0} of {1} subtasks done"
 msgid "{0} restricted children need their own grant"
 msgstr "{0} restricted children need their own grant"
 
-#. placeholder {0}: signups.data?.length ?? 0
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{0} sign-up requests are waiting"
-#~ msgstr "{0} sign-up requests are waiting"
-
 #. placeholder {0}: column.taskCount
 #. placeholder {0}: node.tasks
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 msgid "{0} tasks"
 msgstr "{0} tasks"
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#~ msgid "{0} teams"
-#~ msgstr "{0} teams"
 
 #. placeholder {0}: channel.unread
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -487,9 +424,21 @@ msgstr "{first} and {second} are typing…"
 msgid "{first} is typing…"
 msgstr "{first} is typing…"
 
+#: ../../apps/web/src/components/calendar/event-details.tsx
+msgid "{from}, all day"
+msgstr "{from}, all day"
+
+#: ../../apps/web/src/components/calendar/day-row.tsx
+msgid "{hidden, plural, one {+# more} other {+# more}}"
+msgstr "{hidden, plural, one {+# more} other {+# more}}"
+
 #: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "{hidden} more rows not shown."
 msgstr "{hidden} more rows not shown."
+
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "{idleDays} days"
+msgstr "{idleDays} days"
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 msgid "{imported, plural, one {# event imported.} other {# events imported.}}"
@@ -548,9 +497,25 @@ msgstr "{title} was updated"
 #~ msgid "{unread} unread"
 #~ msgstr "{unread} unread"
 
+#: ../../apps/web/src/components/chat/chat-nav.tsx
+msgid "{unreadThreads} unread replies"
+msgstr "{unreadThreads} unread replies"
+
+#: ../../apps/web/src/components/chat/channel-view.tsx
+msgid "{unseen, plural, one {# new message} other {# new messages}}"
+msgstr "{unseen, plural, one {# new message} other {# new messages}}"
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "{used} of {quota} used"
+msgstr "{used} of {quota} used"
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "{used} of this month's AI budget used"
 msgstr "{used} of this month's AI budget used"
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{withoutTwoFactor, plural, one {# active member has no two-factor} other {# active members have no two-factor}}"
+msgstr "{withoutTwoFactor, plural, one {# active member has no two-factor} other {# active members have no two-factor}}"
 
 #: ../../apps/web/src/components/docs/nodes.tsx
 #~ msgid "@restricted"
@@ -866,6 +831,10 @@ msgstr "Add member"
 msgid "Add one below, then choose it as the default provider."
 msgstr "Add one below, then choose it as the default provider."
 
+#: ../../apps/web/src/components/chat/channel-details.tsx
+msgid "Add or remove people"
+msgstr "Add or remove people"
+
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Add passkey"
 msgstr "Add passkey"
@@ -1079,6 +1048,14 @@ msgstr "Also viewing"
 msgid "An administrator reviews new requests. Once approved, you receive an invite link to choose your password."
 msgstr "An administrator reviews new requests. Once approved, you receive an invite link to choose your password."
 
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "An AI proposal is waiting for your review"
+msgstr "An AI proposal is waiting for your review"
+
+#: ../../apps/web/src/components/board/task-card.tsx
+msgid "and {hidden} more"
+msgstr "and {hidden} more"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Answers"
 msgstr "Answers"
@@ -1112,6 +1089,7 @@ msgstr "Answers may include tables, charts, key figures and buttons that ask a f
 #~ msgstr "Any status"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "Anyone"
 #~ msgstr "Anyone"
 
@@ -1246,6 +1224,14 @@ msgstr "Ascending"
 #: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "Ask"
 msgstr "Ask"
+
+#: ../../apps/web/src/routes/_app.p.$key.tsx
+msgid "Ask a project manager for access, or pick another project."
+msgstr "Ask a project manager for access, or pick another project."
+
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "Ask a project manager if something here needs to change."
+msgstr "Ask a project manager if something here needs to change."
 
 #: ../../apps/web/src/components/feedback.tsx
 msgid "Ask a workspace owner or admin if you need to see this."
@@ -3634,6 +3620,10 @@ msgstr "Generated answers are off for this workspace. An admin must turn them on
 msgid "Generated content"
 msgstr "Generated content"
 
+#: ../../apps/web/src/components/chat/thread-panel.tsx
+msgid "Get notified of new replies"
+msgstr "Get notified of new replies"
+
 #: ../../apps/web/src/routes/__root.tsx
 #: ../../apps/web/src/routes/_app.$.tsx
 msgid "Go home"
@@ -3800,9 +3790,21 @@ msgstr "Hours"
 msgid "How long audit records, deleted files and messages are kept."
 msgstr "How long audit records, deleted files and messages are kept."
 
+#: ../../apps/web/src/routes/_app.admin.retention.tsx
+msgid "How long deleted files are kept before they are purged."
+msgstr "How long deleted files are kept before they are purged."
+
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "How long people stay signed in, and who must use two-factor authentication. Changes apply to new sessions."
+msgstr "How long people stay signed in, and who must use two-factor authentication. Changes apply to new sessions."
+
 #: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "How the AI assistant answers you."
 msgstr "How the AI assistant answers you."
+
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "How the app looks on this device. Other devices keep their own."
+msgstr "How the app looks on this device. Other devices keep their own."
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "How the assistant and summaries present what they find."
@@ -6807,11 +6809,6 @@ msgstr "Remove tag {tag}"
 msgid "Remove the passkey {0}?"
 msgstr "Remove the passkey {0}?"
 
-#. placeholder {0}: cleanup.data?.purged ?? 0
-#: ../../apps/web/src/routes/_app.admin.storage.tsx
-#~ msgid "Removed {0} files."
-#~ msgstr "Removed {0} files."
-
 #: ../../apps/web/src/components/actions/message-actions.ts
 msgid "Removed from saved"
 msgstr "Removed from saved"
@@ -7408,9 +7405,23 @@ msgstr "Send reset link"
 msgid "Send test email"
 msgstr "Send test email"
 
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+#: ../../apps/web/src/routes/forgot-password.tsx
+#: ../../apps/web/src/routes/signup.tsx
+msgid "Sending…"
+msgstr "Sending…"
+
 #: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "Sends: “{message}”"
 msgstr "Sends: “{message}”"
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Sent invites"
+msgstr "Sent invites"
+
+#: ../../apps/web/src/components/inbox/kind.tsx
+msgid "sent you a message"
+msgstr "sent you a message"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Seq"
@@ -7594,10 +7605,6 @@ msgstr "Sign in with your device, without a password."
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out"
 msgstr "Sign out"
-
-#: ../../apps/web/src/routes/_app.settings.security.tsx
-#~ msgid "Sign out {others} other sessions?"
-#~ msgstr "Sign out {others} other sessions?"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out all other sessions?"
@@ -9238,6 +9245,10 @@ msgstr "Who can read your messages is explained under <0>privacy</0>."
 msgid "Who can see and manage this project."
 msgstr "Who can see and manage this project."
 
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "Who may invite people. How long audit records are kept is under <0>retention</0>."
+msgstr "Who may invite people. How long audit records are kept is under <0>retention</0>."
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Who may use AI in this workspace."
 msgstr "Who may use AI in this workspace."
@@ -9334,6 +9345,10 @@ msgstr "Yearly"
 #: ../../apps/web/src/components/ai/generated/block.tsx
 msgid "yes"
 msgstr "yes"
+
+#: ../../apps/web/src/components/list/task-filter-bar.tsx
+msgid "Yes"
+msgstr "Yes"
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
