@@ -8,6 +8,7 @@ import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { FolderX } from "lucide-react"
 import { EntityActionsButton } from "../components/actions/entity-menu.tsx"
+import { ProjectKey } from "../components/project-key.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
 import { projectQuery, projectsQuery } from "../lib/queries.ts"
 import { useRealtimeScopes } from "../lib/realtime.ts"
@@ -43,11 +44,13 @@ function ProjectLayout() {
   // Opening a project lists it under the sidebar's Recents.
   useRecordRecent(summary?.id)
   const matchRoute = useMatchRoute()
-  // Docs and graph use the whole content area (`fullBleed`) and a task page leads with the task:
-  // no project header around them. Each resolves the project itself.
+  // Docs and graph use the whole content area (`fullBleed`), a task page leads with the task and
+  // settings use the settings column with its own header: no project header around them. Each
+  // resolves the project itself.
   const bare =
     matchRoute({ to: "/p/$key/docs", params: { key }, fuzzy: true }) !== false ||
     matchRoute({ to: "/p/$key/graph", params: { key } }) !== false ||
+    matchRoute({ to: "/p/$key/settings", params: { key } }) !== false ||
     matchRoute({ to: "/p/$key/t/$number", fuzzy: true }) !== false
 
   if (bare) return <Outlet />
@@ -105,9 +108,7 @@ function ProjectHeader({ projectId }: { readonly projectId: ProjectId }) {
         title={project.name}
         badges={
           <>
-            <Badge variant="outline" className="font-mono">
-              {project.key}
-            </Badge>
+            <ProjectKey value={project.key} />
             {project.status === "archived" && (
               <Badge variant="secondary">
                 <Trans>Archived</Trans>

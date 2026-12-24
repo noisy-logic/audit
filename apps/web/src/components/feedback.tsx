@@ -169,17 +169,20 @@ export function PageHeader({
 
 export interface PageBodyProps {
   /**
-   * `list` (default): up to 1400 px, for lists, tables and dashboards. `form`: up to 800 px, for
-   * settings and forms. `fill`: the whole content area as a flex column, for boards, docs, chat
-   * and calendars; add `min-h-0` when the page scrolls inside itself instead of in `main`.
+   * `list` (default): up to 1400 px, for lists, tables and dashboards. `settings`: up to 1000 px,
+   * for every settings page — admin console, project settings and personal settings — so they
+   * share one column. `form`: up to 800 px, for a single form. `fill`: the whole content area as a
+   * flex column, for boards, docs, chat and calendars; add `min-h-0` when the page scrolls inside
+   * itself instead of in `main`.
    */
-  readonly width?: "list" | "form" | "fill"
+  readonly width?: "list" | "settings" | "form" | "fill"
   readonly className?: string
   readonly children: ReactNode
 }
 
 const PAGE_WIDTH: Record<NonNullable<PageBodyProps["width"]>, string> = {
   list: "max-w-[1400px]",
+  settings: "max-w-[1000px]",
   form: "max-w-[800px]",
   fill: "flex flex-1 flex-col",
 }
@@ -203,6 +206,8 @@ export interface SettingsCardProps {
   readonly onSubmit?: (event: FormEvent<HTMLFormElement>) => void
   /** Marks a card of irreversible actions with a danger outline. */
   readonly tone?: "default" | "danger"
+  /** Puts the content under the title at every width, for tables and results that need the room. */
+  readonly stacked?: boolean
   readonly className?: string
 }
 
@@ -219,12 +224,15 @@ export function SettingsCard({
   footerNote,
   onSubmit,
   tone = "default",
+  stacked = false,
   className,
 }: SettingsCardProps) {
   const titleId = useId()
   const body = (
     <>
-      <div className="grid gap-4 p-4 md:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
+      <div
+        className={`grid gap-4 p-4 md:p-6 ${stacked ? "" : "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8"}`}
+      >
         <div className="min-w-0 space-y-1">
           <h2 id={titleId} className="text-lg font-semibold text-fg-strong">
             {title}

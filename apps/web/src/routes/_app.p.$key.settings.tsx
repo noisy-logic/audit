@@ -9,7 +9,14 @@ import { BoardsSection } from "../components/project-settings/boards-section.tsx
 import { GeneralSection } from "../components/project-settings/general-section.tsx"
 import { LabelsSection } from "../components/project-settings/labels-section.tsx"
 import { LifecycleSection } from "../components/project-settings/lifecycle-section.tsx"
-import { EmptyState, ErrorMessage, LoadingRows } from "../components/feedback.tsx"
+import {
+  EmptyState,
+  ErrorMessage,
+  LoadingRows,
+  PageBody,
+  PageHeader,
+} from "../components/feedback.tsx"
+import { ProjectKey } from "../components/project-key.tsx"
 import { Lock } from "lucide-react"
 import { minimumRole } from "@audit/domain/permissions"
 import { roleAtLeast } from "@audit/domain/roles"
@@ -53,31 +60,39 @@ function ProjectSettingsSections({ project }: { readonly project: ProjectDetail 
   const { t } = useLingui()
   const role = project.myRole ?? "viewer"
   // Labels need editors; every other setting needs project managers (the server enforces both).
-  if (!roleAtLeast(role, minimumRole("project.settings"))) {
-    return (
-      <div className="mx-auto w-full max-w-[1000px] space-y-6">
-        <EmptyState
-          icon={Lock}
-          title={t`Only project managers can change these settings.`}
-          description={
-            roleAtLeast(role, minimumRole("label.create"))
-              ? t`You can still manage labels below.`
-              : t`Ask a project manager if something here needs to change.`
-          }
-        />
-        {roleAtLeast(role, minimumRole("label.create")) && <LabelsSection projectId={project.id} />}
-      </div>
-    )
-  }
+  const manager = roleAtLeast(role, minimumRole("project.settings"))
+  const labels = roleAtLeast(role, minimumRole("label.create"))
   return (
-    <div className="mx-auto w-full max-w-[1000px] space-y-6">
-      {/* Keyed by version so local form state resets after every saved change. */}
-      <GeneralSection key={`general:${project.version}`} project={project} />
-      <AccessSection key={`access:${project.version}`} project={project} />
-      <BoardsSection projectId={project.id} />
-      <LabelsSection projectId={project.id} />
-      <DailyNotesSection projectId={project.id} />
-      <LifecycleSection key={`lifecycle:${project.version}`} project={project} />
-    </div>
+    <PageBody width="settings" className="space-y-6">
+      <PageHeader
+        title={t`Project settings`}
+        badges={<ProjectKey value={project.key} />}
+        description={project.name}
+      />
+      {manager ? (
+        <>
+          {/* Keyed by version so local form state resets after every saved change. */}
+          <GeneralSection key={`general:${project.version}`} project={project} />
+          <AccessSection key={`access:${project.version}`} project={project} />
+          <BoardsSection projectId={project.id} />
+          <LabelsSection projectId={project.id} />
+          <DailyNotesSection projectId={project.id} />
+          <LifecycleSection key={`lifecycle:${project.version}`} project={project} />
+        </>
+      ) : (
+        <>
+          <EmptyState
+            icon={Lock}
+            title={t`Only project managers can change these settings.`}
+            description={
+              labels
+                ? t`You can still manage labels below.`
+                : t`Ask a project manager if something here needs to change.`
+            }
+          />
+          {labels && <LabelsSection projectId={project.id} />}
+        </>
+      )}
+    </PageBody>
   )
 }
