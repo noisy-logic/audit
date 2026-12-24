@@ -77,15 +77,21 @@ export const UploadFileInput = Schema.Struct({
 
 /**
  * Whether the actor may upload onto `parentId`: editors upload onto documents, tasks and the like;
- * commenters may attach to comments and messages. Needs no upload content, so routes check it
- * before they read the request body.
+ * commenters may attach to comments and messages, and whoever may post in a channel or direct
+ * message attaches to the message they are writing there (the composer uploads onto the channel).
+ * Needs no upload content, so routes check it before they read the request body.
  */
 export const authorizeUpload = (parentId: EntityId) =>
   Effect.gen(function* () {
     const authz = yield* Authz
     const parent = yield* parentRow(parentId)
-    const commentable = parent.type === "comment" || parent.type === "message"
-    yield* authz.requireOn(commentable ? "file.comment" : "file.create", parentId)
+    const action =
+      parent.type === "channel"
+        ? "message.post"
+        : parent.type === "comment" || parent.type === "message"
+          ? "file.comment"
+          : "file.create"
+    yield* authz.requireOn(action, parentId)
     if (parent.projectId !== null) yield* assertWritable(parent.projectId)
   })
 
