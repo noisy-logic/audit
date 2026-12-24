@@ -1,6 +1,7 @@
 import { Extension, type Editor } from "@tiptap/core"
 import type { ResolvedPos } from "@tiptap/pm/model"
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state"
+import { focusEnd } from "./focus-editor.ts"
 
 /** The depth of the block a line move acts on: the list item holding the caret, else the top block. */
 const movableDepth = ($pos: ResolvedPos): number => {
@@ -106,6 +107,12 @@ export const ObsidianKeys = Extension.create({
         editor.commands.sinkListItem("listItem") || editor.commands.sinkListItem("taskItem"),
       "Mod-[": ({ editor }) =>
         editor.commands.liftListItem("listItem") || editor.commands.liftListItem("taskItem"),
+      // To the end for typing on, never onto a block the next key would replace.
+      "Mod-End": ({ editor }) => {
+        if (!editor.isEditable) return false
+        focusEnd(editor)
+        return true
+      },
     }
   },
 

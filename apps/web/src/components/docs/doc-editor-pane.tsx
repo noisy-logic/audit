@@ -40,7 +40,7 @@ import { DocAiMenu } from "./doc-ai-menu.tsx"
 import { useCopyText } from "../actions/shared.ts"
 import { toMarkdown } from "../editor/markdown-clipboard.ts"
 import { FindBar } from "../editor/find-bar.tsx"
-import { focusEditor } from "../editor/focus-editor.ts"
+import { focusEditor, focusEnd } from "../editor/focus-editor.ts"
 import { MobileToolbar } from "../editor/mobile-toolbar.tsx"
 import { editorSurface, type TextSurface } from "./text-surface.ts"
 import { clearTabSources, openTab, setTabView, useDocTabs, viewOf } from "./doc-tabs.ts"
@@ -590,7 +590,23 @@ const DocPaneBody = ({
         />
       )}
 
-      <div ref={scrollRef} data-doc-scroll="" className="min-h-0 flex-1 overflow-y-auto">
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a pointer shortcut; Ctrl+End does the same from the keyboard. */}
+      <div
+        ref={scrollRef}
+        data-doc-scroll=""
+        className="min-h-0 flex-1 overflow-y-auto"
+        onMouseDown={(event) => {
+          // A click in the empty space below the note goes on typing at its end.
+          const current = editorRef.current
+          if (event.button !== 0 || current === null || !current.isEditable || source) return
+          const target = event.target as HTMLElement
+          if (target !== event.currentTarget && target !== event.currentTarget.firstElementChild)
+            return
+          if (event.clientY <= current.view.dom.getBoundingClientRect().bottom) return
+          event.preventDefault()
+          focusEnd(current)
+        }}
+      >
         <div className={`${measure} px-6 pt-6 pb-[40vh] max-md:px-4 max-md:pt-3`}>
           {doc.icon !== null && doc.icon !== undefined && (
             <div aria-hidden="true" className="mb-1 text-4xl">

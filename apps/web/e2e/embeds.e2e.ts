@@ -82,3 +82,38 @@ test("a heading section embedded in another doc shows edits made in the target",
     await reader.close()
   }
 })
+
+test("Ctrl+End and a click below a note ending in an embed both type on a new line", async ({
+  page,
+}) => {
+  const key = randomProjectKey()
+  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Embed end project"),
+  })
+  const target = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
+    parentId: project.id,
+    title: unique("Embedded at the end"),
+  })
+  const note = await api<CreatedDoc>(page.request, "POST", "/api/docs/import", {
+    parentId: project.id,
+    title: unique("Ends in an embed"),
+    markdown: `Intro\n\n![[${target.title}]]\n`,
+  })
+  await page.goto(`/p/${key}/docs/${note.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  const embed = editor.locator("[data-embed]").first()
+  await expect(embed).toBeVisible()
+
+  await editor.getByText("Intro").click()
+  await page.keyboard.press("Control+End")
+  await page.keyboard.type("after the end key")
+  await expect(editor.locator("> p").last()).toHaveText("after the end key")
+
+  const box = await editor.boundingBox()
+  if (box === null) throw new Error("no editor")
+  await page.mouse.click(box.x + 40, box.y + box.height + 40)
+  await page.keyboard.type(" and the click")
+  await expect(editor.locator("> p").last()).toHaveText("after the end key and the click")
+  await expect(embed).toBeVisible()
+})

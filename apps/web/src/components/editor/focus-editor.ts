@@ -13,3 +13,22 @@ export const focusEditor = (editor: Editor): void => {
   if (!dom.hasAttribute("tabindex")) dom.tabIndex = -1
   dom.focus({ preventScroll: true })
 }
+
+/**
+ * Puts the caret at the end of the note for typing on, as a click below the text does in
+ * Obsidian. A note ending in a block that holds no text (an embed, an image, a table) gets an
+ * empty paragraph first: left at the end, the caret would select that block and the next key
+ * would replace it. The footnote section stays last, so a note ending in it is entered as is.
+ */
+export const focusEnd = (editor: Editor): void => {
+  const last = editor.state.doc.lastChild
+  if (last !== null && !last.isTextblock && last.type.name !== "footnotes") {
+    editor
+      .chain()
+      .insertContentAt(editor.state.doc.content.size, { type: "paragraph" })
+      .focus("end")
+      .run()
+    return
+  }
+  editor.commands.focus("end")
+}
