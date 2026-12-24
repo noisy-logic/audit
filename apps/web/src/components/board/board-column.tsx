@@ -83,10 +83,16 @@ export const BoardColumn = memo(function BoardColumn({
     overscan: 6,
     getItemKey: (index) => laneIds[index] ?? index,
   })
-  const focusedIndex = focusedId === null ? -1 : laneIds.indexOf(focusedId)
+  // Scrolls when focus moves to another card of this column (a keyboard step, or a card moved in),
+  // never because cards above the focused one came or went: that would yank the reader's scroll.
+  const shownFocus = useRef<string | null>(null)
   useEffect(() => {
-    if (virtual && focusedIndex >= 0) virtualizer.scrollToIndex(focusedIndex, { align: "auto" })
-  }, [virtual, focusedIndex, virtualizer])
+    if (focusedId === shownFocus.current) return
+    const index = focusedId === null ? -1 : laneIds.indexOf(focusedId)
+    if (focusedId !== null && index < 0) return
+    shownFocus.current = focusedId
+    if (virtual && index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
+  }, [virtual, focusedId, laneIds, virtualizer])
 
   const renderCard = (id: string | undefined) => {
     const card = id === undefined ? undefined : tasksById.get(id)

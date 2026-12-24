@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Schema } from "effect"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   BoardColumnPage,
   TaskCard,
@@ -289,5 +289,79 @@ describe("realtime updates on the board", () => {
     await waitFor(() => expect(titles("Doing")).toEqual([]))
     expect(count("Doing")).toBe("0")
     expect(boardViewRequests()).toEqual([])
+  })
+})
+
+describe("a long column and the focused card", () => {
+  /** "To do" with `names` as its cards, in that order: over 80, so it renders only what is in view. */
+  const longView = (names: ReadonlyArray<string>): BoardViewModel => {
+    const view = boardView()
+    const [first, ...rest] = view.columns
+    if (first === undefined) throw new Error("no column")
+    const tasks = names.map((name, index) => card(name, todo, `a${String(index).padStart(3, "0")}`))
+    return {
+      ...view,
+      columns: [
+        { ...first, wipLimit: null, taskCount: tasks.length, tasks, nextCursor: null },
+        ...rest,
+      ],
+    }
+  }
+  const names = Array.from({ length: 100 }, (_, index) => `n${index}`)
+
+  interface ColumnProps {
+    readonly view: BoardViewModel
+    readonly focusedId: string | null
+  }
+  let show: (props: ColumnProps) => void = () => {}
+  const Column = (initial: ColumnProps) => {
+    const [{ view, focusedId }, setProps] = useState(initial)
+    useEffect(() => {
+      show = (props) => act(() => setProps(props))
+    })
+    return (
+      <BoardView
+        view={view}
+        labels={new Map()}
+        members={new Map()}
+        selected={new Set()}
+        reduced
+        focusedId={focusedId}
+        onToggle={() => {}}
+        onOpen={() => {}}
+        onFocus={() => {}}
+        onMove={() => {}}
+        onQuickAdd={() => {}}
+        onLoadMore={() => {}}
+        loadingColumnId={null}
+      />
+    )
+  }
+
+  test("scrolls when focus moves to another card, not when cards above the focused one change", async () => {
+    const scrolls: unknown[] = []
+    const original = HTMLElement.prototype.scrollTo
+    HTMLElement.prototype.scrollTo = function (this: HTMLElement, ...args: unknown[]) {
+      scrolls.push(args[0])
+    } as typeof HTMLElement.prototype.scrollTo
+    try {
+      const focused = taskId("n60")
+      await renderWithProviders(<Column view={longView(names)} focusedId={null} />)
+      // A keyboard step focuses a card far down: the column scrolls to it.
+      show({ view: longView(names), focusedId: focused })
+      await waitFor(() => expect(scrolls.length).toBeGreaterThan(0))
+      // Meanwhile someone adds cards at the top, shifting the focused card's place.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      scrolls.length = 0
+      show({ view: longView(["new1", "new2", ...names]), focusedId: focused })
+      show({ view: longView(["new1", ...names]), focusedId: focused })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(scrolls).toEqual([])
+      // The next step scrolls again.
+      show({ view: longView(["new1", ...names]), focusedId: taskId("n61") })
+      await waitFor(() => expect(scrolls.length).toBeGreaterThan(0))
+    } finally {
+      HTMLElement.prototype.scrollTo = original
+    }
   })
 })
