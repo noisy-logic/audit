@@ -10,7 +10,8 @@ import type { DocId } from "@audit/domain/ids"
 import { apiRequests, serveApi } from "../../../test/api.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
-const { WikilinkChip, WikilinkScopeContext } = await import("./wikilink-chip.tsx")
+const { WikilinkChip } = await import("./wikilink-chip.tsx")
+const { WikilinkScopeContext } = await import("./wikilink-scope.ts")
 const { wikilinkNode } = await import("./wikilink-node.tsx")
 
 const encodeRefs = Schema.encodeSync(Schema.Record(Schema.String, EntityRef))

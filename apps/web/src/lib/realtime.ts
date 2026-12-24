@@ -3,6 +3,7 @@ import type { PresenceViewer, RealtimeMessage } from "@audit/domain/realtime"
 import { RealtimeRpcs } from "@audit/contracts/realtime"
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import type { EntityId } from "@audit/domain/ids"
+import type { EntityRef } from "@audit/domain/docs/schema"
 import type { QueryClient, QueryKey } from "@tanstack/react-query"
 import { useEffect, useSyncExternalStore } from "react"
 import { Effect, Layer, Stream } from "effect"
@@ -79,6 +80,24 @@ export const useRealtimeScopes = (scopes: ReadonlyArray<string | null>) => {
       for (const done of release) done()
     }
   }, [key])
+}
+
+/**
+ * Keeps a chip or embed card in a note current while it shows a live entity: task and channel
+ * renames and event changes and deletions reach it without a reload (doc and person changes reach
+ * the whole workspace anyway). `ref` is the resolved reference, `undefined` while it loads; a
+ * restricted or deleted one is not followed, since the server refuses a scope it cannot read.
+ */
+export const useLinkedEntityScope = (ref: EntityRef | null | undefined, inNote: boolean) => {
+  const scope =
+    !inNote || ref === null || ref === undefined || ref.restricted || ref.deleted
+      ? null
+      : ref.type === "channel"
+        ? `channel:${ref.id}`
+        : ref.type === "task" || ref.type === "event"
+          ? `entity:${ref.id}`
+          : null
+  useRealtimeScopes([scope])
 }
 
 // --- Presence ---------------------------------------------------------------
@@ -160,6 +179,15 @@ let live: LiveHandle | null = null
 
 // --- Cache updates ----------------------------------------------------------
 
+/**
+ * What shows an entity inside notes: its link and mention chips (title, deleted) and its embed card.
+ * Their clients subscribe to `entity:<id>` (`channel:<id>`) while a note shows them.
+ */
+const linkedEntityKeys = (id: string): ReadonlyArray<QueryKey> => [
+  ["entity-refs", id],
+  ["doc", id, "embed"],
+]
+
 /** Query keys made stale by a domain event; prefixes cover every related query. */
 export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> => {
   switch (event._tag) {
@@ -191,7 +219,13 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
         ...(event.kind === "label_changed" ? [["labels"]] : []),
       ]
     case "TaskChanged":
-      return [["tasks"], ["calendar"], ["mine"], ["task", event.entityId]]
+      return [
+        ["tasks"],
+        ["calendar"],
+        ["mine"],
+        ["task", event.entityId],
+        ...(event.entityId === null ? [] : linkedEntityKeys(event.entityId)),
+      ]
     case "CommentChanged":
       return [["task", event.taskId]]
     case "NotificationChanged":
@@ -211,13 +245,14 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
         chatKeys.browse,
         chatKeys.channel(event.channelId),
         ["chat", "admin"],
+        ...linkedEntityKeys(event.channelId),
       ]
     case "MessageChanged":
       return messageChangeKeys(event.channelId)
     case "ReadStateChanged":
       return [chatKeys.channels, chatKeys.threads, ["chat", "thread"]]
     case "EventChanged":
-      return [["calendar-events"]]
+      return [["calendar-events"], ...linkedEntityKeys(event.eventId)]
     case "CalendarChanged":
       return [["calendars"], ["calendar-events"]]
     case "ComponentsChanged":

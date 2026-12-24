@@ -43,7 +43,7 @@ import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
 import { TagInput } from "../tags/tag-input.ts"
 import { TagPickerMenu, useTagPicker } from "../tags/tag-picker.tsx"
-import { WikilinkScopeContext } from "../mentions/wikilink-chip.tsx"
+import { WikilinkScopeContext } from "../mentions/wikilink-scope.ts"
 import { EmbedPicker } from "../mentions/embed-picker.ts"
 import { EmbedScope } from "./embed.tsx"
 import { WikilinkInput } from "../mentions/wikilink-query.ts"

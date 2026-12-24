@@ -2,15 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import { FileText, Lock } from "lucide-react"
-import {
-  createContext,
-  lazy,
-  Suspense,
-  useContext,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from "react"
+import { lazy, Suspense, useContext, useState, type MouseEvent, type ReactNode } from "react"
 import { toast } from "sonner"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
@@ -22,25 +14,14 @@ import { docAnchorHref, entityHref } from "../../lib/entity-links.ts"
 import { anchorBlockId, scrollToAnchor } from "../docs/anchor-scroll.ts"
 import { anchorsQuery, entityRefQuery } from "../docs/queries.ts"
 import { ICON_BY_TYPE } from "./entity-chip.tsx"
+import { WikilinkScopeContext, type WikilinkScope } from "./wikilink-scope.ts"
+import { useLinkedEntityScope } from "../../lib/realtime.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 
 // Loaded on first hover: the preview renders rich text, whose renderer shows this chip.
 const LinkPreview = lazy(() =>
   import("./link-preview.tsx").then((module) => ({ default: module.LinkPreview })),
 )
-
-/** The doc a wikilink is shown in, and whether its viewer may resolve links in it. */
-export interface WikilinkScope {
-  /** `null` outside a doc (task descriptions, chat). */
-  readonly docId: DocId | null
-  /** True in a doc editor the viewer may write: unresolved links offer to create their doc. */
-  readonly canResolve: boolean
-}
-
-export const WikilinkScopeContext = createContext<WikilinkScope>({
-  docId: null,
-  canResolve: false,
-})
 
 /** A wikilink node's attributes. */
 export interface WikilinkAttrs {
@@ -131,6 +112,7 @@ function ResolvedChip({
   const { t } = useLingui()
   const router = useRouter()
   const ref = useQuery(entityRefQuery(targetId as EntityId))
+  useLinkedEntityScope(ref.data, useContext(WikilinkScopeContext).docId !== null)
   const live: EntityRef | undefined =
     ref.data !== undefined && ref.data !== null && !ref.data.restricted ? ref.data : undefined
   const isDoc = (live?.type ?? attrs.targetType) === "doc"

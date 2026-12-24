@@ -74,7 +74,13 @@ export function EmbedBlock({ targetType, targetId, anchor, title, renderDoc }: E
     enabled: id !== null && !loop && !tooDeep,
   })
   const data: EmbedContent | undefined = query.data
-  useRealtimeScopes([data?._tag === "DocEmbed" ? `entity:${data.targetId}` : null])
+  // A doc embed follows the target's edits; a task or event card its changes and deletion.
+  useRealtimeScopes([
+    data?._tag === "DocEmbed" ||
+    (data?._tag === "EntityEmbed" && (data.type === "task" || data.type === "event"))
+      ? `entity:${data.targetId}`
+      : null,
+  ])
   const inner = useMemo(
     () => ({ docs: id === null ? trail.docs : [...trail.docs, id], depth }),
     [trail.docs, id, depth],
