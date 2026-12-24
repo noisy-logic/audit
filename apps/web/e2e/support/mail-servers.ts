@@ -123,7 +123,12 @@ const hostile = () => [
 const wire = (message: string) => Buffer.from(message, "utf8").toString("binary")
 
 const imap = await startImap({
-  inbox: [...inbox(), ...hostile()].map((message) => ({ ...message, raw: wire(message.raw) })),
+  // Received when they say they were sent, as most mail is.
+  inbox: [...inbox(), ...hostile()].map((message) => ({
+    ...message,
+    raw: wire(message.raw),
+    internaldate: new Date(/^Date: (.+)$/m.exec(message.raw)?.[1] ?? Date.now()),
+  })),
 })
 const smtp = await startSmtp(true)
 const control = Bun.serve({
