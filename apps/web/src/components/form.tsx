@@ -23,32 +23,57 @@ export const fieldWidth = {
 
 export type FieldWidth = keyof typeof fieldWidth
 
-/** Label + input pair. The input's `name` doubles as its id. */
+/**
+ * Label + input pair. The input's `name` doubles as its id. `error` shows under the field, marks
+ * it invalid and is read out with it; the hint stays below the error.
+ */
 export function TextField({
   name,
   label,
   hint,
+  error,
   width = "full",
   className,
+  "aria-describedby": describedByProp,
   ...props
 }: Omit<ComponentProps<typeof Input>, "name"> & {
   readonly name: string
   readonly label: string
   readonly hint?: ReactNode
+  /** What is wrong with the value, e.g. "Enter an email address". Empty or undefined: valid. */
+  readonly error?: string | undefined
   readonly width?: FieldWidth
 }) {
+  const invalid = error !== undefined && error !== ""
+  const errorId = `${name}-error`
+  const hintId = `${name}-hint`
+  const describedBy =
+    [invalid ? errorId : undefined, hint === undefined ? undefined : hintId, describedByProp]
+      .filter((id) => id !== undefined)
+      .join(" ") || undefined
   return (
     <div className="space-y-2">
       <Label htmlFor={name}>{label}</Label>
       <Input
         id={name}
         name={name}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         className={
           className === undefined ? fieldWidth[width] : `${fieldWidth[width]} ${className}`
         }
         {...props}
       />
-      {hint !== undefined && <p className="text-xs text-fg-muted">{hint}</p>}
+      {invalid && (
+        <p id={errorId} className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {hint !== undefined && (
+        <p id={hintId} className="text-xs text-fg-muted">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }
