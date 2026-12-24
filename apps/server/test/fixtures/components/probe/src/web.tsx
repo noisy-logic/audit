@@ -25,6 +25,8 @@ const notesOf = async (host: WebHost): Promise<ReadonlyArray<Note>> =>
   (await host.fetch("/notes")).json() as Promise<ReadonlyArray<Note>>
 
 function Home({ search }: ComponentPageProps) {
+  // Breaks on purpose, for the host's failure panel.
+  if (search.get("explode") === "1") throw new Error("The probe exploded on purpose")
   const host = useHost()
   const queryClient = useQueryClient()
   const notes = useQuery({ queryKey: ["probe", "notes"], queryFn: () => notesOf(host) })

@@ -12,8 +12,8 @@ import { publishRuntime } from "../../lib/extensions/runtime.ts"
 import { componentLayout } from "./layout.tsx"
 import { useHost } from "./host-context.tsx"
 
-/** How long a module (with the shared modules it needs) may take to load. */
-export const LOAD_TIMEOUT_MS = 15_000
+/** How long a module (with the shared modules it needs) may take to load; tests shorten it. */
+export const loadLimits = { timeoutMs: 15_000 }
 
 export type WebState =
   | { readonly status: "loading" }
@@ -43,7 +43,7 @@ const messageOf = (error: unknown) =>
 /** Rejects with `message` when `work` takes longer than the time limit. */
 const withTimeout = <A>(work: Promise<A>, message: string): Promise<A> => {
   const { promise, resolve, reject } = Promise.withResolvers<A>()
-  const timer = setTimeout(() => reject(new Error(message)), LOAD_TIMEOUT_MS)
+  const timer = setTimeout(() => reject(new Error(message)), loadLimits.timeoutMs)
   work.then(resolve, reject).finally(() => clearTimeout(timer))
   return promise
 }
@@ -76,7 +76,7 @@ const ensureStyle = (component: EnabledComponent): Promise<void> => {
   const { promise, resolve } = Promise.withResolvers<void>()
   link.addEventListener("load", () => resolve(), { once: true })
   link.addEventListener("error", () => resolve(), { once: true })
-  setTimeout(resolve, LOAD_TIMEOUT_MS)
+  setTimeout(resolve, loadLimits.timeoutMs)
   document.head.append(link)
   return promise
 }
@@ -92,7 +92,7 @@ export const dropStyles = (enabled: ReadonlyArray<EnabledComponent>) => {
 const importWeb = async (component: EnabledComponent, attempt: number): Promise<ComponentWeb> => {
   const url = component.web
   if (url === null) return NO_WEB
-  const seconds = LOAD_TIMEOUT_MS / 1000
+  const seconds = loadLimits.timeoutMs / 1000
   await withTimeout(
     publishRuntime(useHost, componentLayout),
     t`The app's shared modules did not load within ${seconds} seconds.`,

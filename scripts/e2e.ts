@@ -10,6 +10,7 @@ import { SQL } from "bun"
 import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { buildComponent } from "../packages/component-sdk/src/build.ts"
 import { startMailCapture, type MailCapture } from "./e2e-mail.ts"
 
 const root = join(import.meta.dir, "..")
@@ -31,6 +32,35 @@ const mailDatabaseName = `${databaseName}_mail`
 const mailOwnerEmail = "owner@e2e.test"
 
 const log = (message: string) => console.log(`[e2e] ${message}`)
+
+/**
+ * The bundled components the server offers: the probe test component, and one that fails when it
+ * starts, for the components spec.
+ */
+const buildComponents = async (): Promise<string> => {
+  const out = await mkdtemp(join(tmpdir(), "audit-e2e-components-"))
+  await buildComponent({ dir: join(serverDir, "test/fixtures/components/probe"), outDir: out })
+  const broken = await mkdtemp(join(tmpdir(), "audit-e2e-broken-"))
+  await Bun.write(
+    join(broken, "audit-component.json"),
+    JSON.stringify({
+      manifestVersion: 1,
+      id: "broken",
+      name: "Broken",
+      version: "1.0.0",
+      description: "Fails when it starts, for the end-to-end tests.",
+      engines: { audit: ">=2.0.0" },
+      server: "server.js",
+      permissions: [],
+    }),
+  )
+  await Bun.write(
+    join(broken, "src/server.ts"),
+    `export default { activate: async () => { throw new Error("broken on purpose") } }\n`,
+  )
+  await buildComponent({ dir: broken, outDir: out })
+  return out
+}
 
 const runToEnd = async (cmd: string[], cwd: string, env?: Record<string, string>) => {
   const proc = Bun.spawn(cmd, {
@@ -144,6 +174,7 @@ try {
   const logDir = await mkdtemp(join(tmpdir(), "audit-e2e-"))
   serverLog = join(logDir, "server.log")
   const serverEnv: Record<string, string> = {
+    ...(image === undefined ? { COMPONENTS_DIR: await buildComponents() } : {}),
     AUDIT_URL: url,
     PORT: String(port),
     DATABASE_URL: databaseUrl(databaseName),

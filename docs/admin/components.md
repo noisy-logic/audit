@@ -1,7 +1,7 @@
 # Components
 
 Components add features to the workspace, such as a mail client. Only the workspace **owner**
-manages them.
+manages them, under **Admin → Components**.
 
 ::: danger An installed component can do anything the server can
 A component runs inside the server with its full rights: it can read and change every project,
