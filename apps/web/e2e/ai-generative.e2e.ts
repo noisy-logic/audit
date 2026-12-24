@@ -31,6 +31,20 @@ const ANSWER = [
 const prompts = async (mockUrl: string) =>
   (await (await fetch(`${mockUrl}/__prompts`)).json()) as ReadonlyArray<string>
 
+/** Screenshots in light and dark, at desktop and phone width, for review. */
+const shoot = async (page: Page, name: string, fullPage = false) => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia({ colorScheme })
+      await page.waitForTimeout(150)
+      await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}-${width}.png`, fullPage })
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.emulateMedia({ colorScheme: "light" })
+}
+
 const ask = async (page: Page, text: string) => {
   const composer = page.getByRole("textbox", { name: "Message the assistant", exact: true })
   await composer.fill(text)
@@ -91,7 +105,7 @@ test("answers with a generated table, chart and button; each switch turns them o
     await expect(page.getByText("Most open work sits in Review.")).toBeVisible()
     expect((await prompts(mock.url)).at(-1)).toContain(MARKER)
     await mkdir(SHOTS, { recursive: true })
-    await page.screenshot({ path: `${SHOTS}/e2e-answer.png` })
+    await shoot(page, "answer")
 
     // The button sends its question as the person's visible message, only on click.
     const before = (await prompts(mock.url)).length
@@ -106,6 +120,7 @@ test("answers with a generated table, chart and button; each switch turns them o
     await page.goto("/settings/assistant")
     const personal = page.getByRole("switch", { name: "Generated answers", exact: true })
     await expect(personal).toBeChecked()
+    await shoot(page, "settings-personal", true)
     await personal.click()
     await expect(personal).not.toBeChecked()
     await openAssistant(page)
@@ -120,6 +135,8 @@ test("answers with a generated table, chart and button; each switch turns them o
     await api(page.request, "PATCH", "/api/ai/preferences", { generativeUi: true })
     await page.keyboard.press("Escape")
     await page.goto("/admin/ai")
+    await page.getByRole("heading", { name: "Answers" }).scrollIntoViewIfNeeded()
+    await shoot(page, "settings-admin")
     await page.getByRole("switch", { name: "Generated answers", exact: true }).click()
     await page.getByRole("button", { name: "Save", exact: true }).click()
     await expect(page.getByText("AI settings saved", { exact: true })).toBeVisible()
@@ -128,6 +145,7 @@ test("answers with a generated table, chart and button; each switch turns them o
     await expect(
       page.getByRole("switch", { name: "Generated answers", exact: true }),
     ).toBeDisabled()
+    await shoot(page, "settings-personal-workspace-off", true)
     const refused = await page.request.fetch("/api/ai/preferences", {
       method: "PATCH",
       data: { generativeUi: true },

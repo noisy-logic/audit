@@ -146,7 +146,7 @@ function AiAdminPage() {
       {settings.isError && <ErrorMessage error={settings.error} />}
       {providers.isError && <ErrorMessage error={providers.error} />}
       {settings.data !== undefined && providers.data !== undefined && (
-        <div className="grid max-w-5xl gap-6">
+        <div className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
           <SettingsForm settings={settings.data} providers={providers.data} />
           <ProvidersCard providers={providers.data} />
           <ProviderCreateCard />
