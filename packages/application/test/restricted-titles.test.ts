@@ -4,9 +4,22 @@ import { createCalendar, createEvent } from "@audit/application/calendar/command
 import { listEvents } from "@audit/application/calendar/queries"
 import * as chat from "@audit/application/chat/commands"
 import { messagePage } from "@audit/application/chat/queries"
-import { createDoc, renameDoc, setDocRestricted } from "@audit/application/docs/commands"
-import { createDocComment, listDocComments } from "@audit/application/docs/comments"
+import {
+  createDoc,
+  createDocVersion,
+  renameDoc,
+  restoreDocVersion,
+  setDocRestricted,
+} from "@audit/application/docs/commands"
+import { getDocById, getTask } from "@audit/application/ai/tool-commands"
+import { threadToDoc } from "@audit/application/chat/thread-doc"
+import {
+  createDocComment,
+  listDocComments,
+  updateDocComment,
+} from "@audit/application/docs/comments"
 import { saveDocContent } from "@audit/application/docs/content"
+import { exportMine } from "@audit/application/people/commands"
 import { readEmbeds } from "@audit/application/docs/embeds"
 import { exportDoc, listAnchors, previewDoc } from "@audit/application/docs/queries"
 import { createProject } from "@audit/application/projects/commands"
@@ -14,7 +27,7 @@ import { defaultBoardId } from "@audit/application/projects/read"
 import { backlinks } from "@audit/application/references"
 import { search } from "@audit/application/search/queries"
 import { reindexSearch } from "@audit/application/search/reindex"
-import { createTask, updateTask } from "@audit/application/tasks/commands"
+import { createComment, createTask, updateTask } from "@audit/application/tasks/commands"
 import { taskDetail } from "@audit/application/tasks/queries"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type {
@@ -47,6 +60,8 @@ let roadmap: DocId
 let notes: DocId
 let taskId: TaskId
 let channelId: ChannelId
+let boardId: BoardId
+let calendarId: CalendarId
 
 const spaceId = WORKSPACE_SPACE_ID as EntityId
 
@@ -106,10 +121,7 @@ beforeAll(async () => {
     database,
     owner.actor,
   )(createProject.execute({ key: "OPEN", name: "Open", visibility: "workspace" }))
-  const boardId = (await runAs(
-    database,
-    owner.actor,
-  )(defaultBoardId(project.id as ProjectId))) as BoardId
+  boardId = (await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId))) as BoardId
   const task = await runAs(
     database,
     owner.actor,
@@ -127,12 +139,13 @@ beforeAll(async () => {
     database,
     owner.actor,
   )(createCalendar.execute({ name: "Team", color: "#336699", projectId: project.id }))
+  calendarId = calendar.id as CalendarId
   await runAs(
     database,
     owner.actor,
   )(
     createEvent.execute({
-      calendarId: calendar.id as CalendarId,
+      calendarId,
       title: "Review",
       startsAt: new Date("2026-06-10T15:00:00Z"),
       endsAt: new Date("2026-06-10T16:00:00Z"),
@@ -264,6 +277,143 @@ describe("titles of targets a reader may not see", () => {
     expect(row?.content_text).not.toContain(SECRET)
     const done = await database.superuser<{ name: string }[]>`select name from derived_upgrades`
     expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-1"])
+  })
+})
+
+describe("a person without access guessing ids", () => {
+  // Ana cannot see the secret doc but holds its id. Whatever she writes or makes the server copy
+  // for her must not take its title or alias, whoever reads it afterwards.
+  const ALIAS = "KOALA"
+  const guess = () =>
+    rich(text("guessing "), wikilink(secret, "guess"), text(" "), mention(secret, "guess"))
+  const aliased = (): JsonNode => ({
+    type: "wikilink",
+    attrs: { targetType: "doc", targetId: secret, anchor: null, alias: ALIAS, title: SECRET },
+  })
+  const stored = async (table: string, column: string, id: string) => {
+    const [row] = await database.superuser.unsafe<{ value: string }[]>(
+      `select ${column}::text as value from ${table} where id = $1`,
+      [id],
+    )
+    return row?.value ?? ""
+  }
+  /** Stored without the hidden title or alias, reading the placeholder. */
+  const expectStoredBlind = (value: string) => {
+    expect(value).not.toContain(SECRET)
+    expect(value).not.toContain(ALIAS)
+    expect(value).not.toContain('guess"')
+    expect(value).toContain("Restricted item")
+  }
+  const event = (description: JsonNode) =>
+    createEvent.execute({
+      calendarId,
+      title: "Ana's",
+      startsAt: new Date("2026-06-11T15:00:00Z"),
+      endsAt: new Date("2026-06-11T16:00:00Z"),
+      allDay: false,
+      timezone: "UTC",
+      rrule: null,
+      location: "",
+      description: description as never,
+      attendees: [],
+      reminders: [],
+    })
+
+  test("writes store a guessed target without its title or alias", async () => {
+    const as = runAs(database, ana.actor)
+    const task = await as(
+      createTask.execute({ boardId, title: "Ana", description: guess() as never }),
+    )
+    expectStoredBlind(await stored("tasks", "description", task.id))
+    const plain = await as(
+      createTask.execute({ boardId, title: "Ana 2", description: rich(text("x")) as never }),
+    )
+    await as(updateTask.execute({ taskId: plain.id as TaskId, description: guess() as never }))
+    expectStoredBlind(await stored("tasks", "description", plain.id))
+
+    const comment = await as(
+      createComment.execute({ taskId: task.id as TaskId, body: guess() as never }),
+    )
+    expectStoredBlind(await stored("comments", "body", comment.id))
+    const docComment = await as(
+      createDocComment.execute({ docId: notes, body: rich(text("x")) as never }),
+    )
+    await as(updateDocComment.execute({ commentId: docComment.id, body: guess() as never }))
+    expectStoredBlind(await stored("comments", "body", docComment.id))
+
+    const message = await as(chat.postMessage.execute({ channelId, body: guess() as never }))
+    expectStoredBlind(await stored("messages", "body", message.id))
+    const edited = await as(chat.postMessage.execute({ channelId, body: rich(text("x")) as never }))
+    await as(chat.editMessage.execute({ messageId: edited.id, body: guess() as never }))
+    expectStoredBlind(await stored("messages", "body", edited.id))
+
+    const created = await as(event(guess()))
+    expectStoredBlind(await stored("events", "description", created.eventId))
+  })
+
+  test("the personal export masks event descriptions", async () => {
+    const created = await runAs(database, ana.actor)(event(rich(text("mine"))))
+    // An event Ana wrote whose description holds the real title (as older versions stored it).
+    await database.superuser`update events set description = ${body()} where id = ${created.eventId}`
+    const bundle = await runAs(database, ana.actor)(exportMine.execute(undefined))
+    expect(bundle.events.some((row) => row.id === created.eventId)).toBe(true)
+    expect(leaks(bundle)).toBe(false)
+  })
+
+  test("a message becomes a task and a thread a doc without the hidden title", async () => {
+    const root = await runAs(
+      database,
+      owner.actor,
+    )(chat.postMessage.execute({ channelId, body: rich(text("thread "), aliased()) as never }))
+    const as = runAs(database, ana.actor)
+    const task = await as(chat.messageToTask.execute({ messageId: root.id, boardId }))
+    expectStoredBlind(await stored("tasks", "description", task.taskId!))
+
+    const made = await as(threadToDoc.execute({ messageId: root.id, projectId: null }))
+    const docId = made.docId as DocId
+    expectStoredBlind(await stored("docs", "content", docId))
+    expect(await stored("docs", "content_text", docId)).not.toContain(ALIAS)
+    for (const reader of [ana, owner]) {
+      const exported = await runAs(database, reader.actor)(exportDoc(docId, "md", "lossless"))
+      expect(exported.body).not.toContain(SECRET)
+      expect(exported.body).not.toContain(ALIAS)
+    }
+  })
+
+  test("a version restore keeps hidden links the doc has and blanks the ones it lost", async () => {
+    const draft = await newDoc("Restore me")
+    const save = (content: JsonNode) =>
+      runAs(
+        database,
+        owner.actor,
+      )(saveDocContent.execute({ docId: draft, ydocState: jsonToState(content) }))
+    await save(rich(text("kept "), aliased()))
+    const version = await runAs(
+      database,
+      owner.actor,
+    )(createDocVersion.execute({ docId: draft, label: "with link" }))
+    // Still linked: Ana restoring keeps the title and alias the doc holds.
+    await save(rich(text("changed "), aliased()))
+    await runAs(
+      database,
+      ana.actor,
+    )(restoreDocVersion.execute({ docId: draft, versionId: version.id }))
+    const restored = await stored("docs", "content", draft)
+    expect(restored).toContain(SECRET)
+    expect(restored).toContain(ALIAS)
+    // No longer linked: the old version's link comes back without them.
+    await save(rich(text("gone")))
+    await runAs(
+      database,
+      ana.actor,
+    )(restoreDocVersion.execute({ docId: draft, versionId: version.id }))
+    expectStoredBlind(await stored("docs", "content", draft))
+    expect(await stored("docs", "content_text", draft)).not.toContain(ALIAS)
+  })
+
+  test("the assistant reads docs and tasks masked", async () => {
+    expect(leaks(await runAs(database, ana.actor)(getDocById({ docId: notes })))).toBe(false)
+    expect(leaks(await runAs(database, ana.actor)(getTask({ taskId })))).toBe(false)
   })
 })
 

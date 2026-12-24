@@ -28,7 +28,7 @@ import { cleanRichDoc, droppedContent } from "../rich-text.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { createEntity, touchEntity } from "../entities.ts"
-import { HIDDEN_TITLE, maskRichText, resolveEntities } from "../references.ts"
+import { HIDDEN_TITLE, maskRichText, resolveEntities, restoreHiddenTitles } from "../references.ts"
 import {
   type Placement,
   resolveLinks,
@@ -192,7 +192,10 @@ export const restoreVersion = (versionId: DocVersionId, restoredBy: UserId) =>
  * Yjs history (`replaceContent`), snapshots the result, records the trail entry, and emits one
  * `restored` DocChanged so live sessions take the new content. Keeping the history means a client
  * that reconnects with an older copy merges the replacement rather than duplicating its text.
- * Version restore and approved AI edits all write through here.
+ * Version restore and approved AI edits all write through here. The content is written for the
+ * actor (`restoreHiddenTitles` against the current content): a link to a target hidden from them
+ * keeps the title and alias the doc holds now, and one the doc no longer has (an old version's)
+ * comes back without them.
  */
 export const replaceDocState = (
   docId: DocId,
@@ -208,9 +211,14 @@ export const replaceDocState = (
     const store = yield* DocsStore
     const reads = yield* DocsReads
     const doc = yield* loadDoc(docId)
-    const json = isJsonNode(content) ? (yield* storedContent(doc, content)).json : EMPTY_DOC
-    const text = jsonToSharedText(json)
     const current = yield* reads.findDocState(docId)
+    const json = isJsonNode(content)
+      ? (yield* storedContent(
+          doc,
+          yield* restoreHiddenTitles(content, current.content, { storedTitles: true }),
+        )).json
+      : EMPTY_DOC
+    const text = jsonToSharedText(json)
     yield* store.updateDoc(docId, {
       ydoc: replaceContent(current.ydoc, json),
       content: json as Record<string, unknown>,

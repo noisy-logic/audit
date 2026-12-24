@@ -9,6 +9,7 @@ import { ThreadToDocInput, CreatedFromMessage } from "@audit/domain/chat/schema"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { ChannelId, UserId } from "@audit/domain/ids"
 import { MessageId as MessageIdSchema } from "@audit/domain/ids"
+import type { JsonNode } from "@audit/editor/json"
 import { jsonToState } from "@audit/editor/ydoc"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
@@ -17,6 +18,7 @@ import { createDoc } from "../docs/commands.ts"
 import { saveDocContent } from "../docs/content.ts"
 import { DocsStore } from "../docs/ports.ts"
 import { touchEntity } from "../entities.ts"
+import { restoreHiddenTitles } from "../references.ts"
 import { emit, record } from "../trail.ts"
 import { entityOf, invalid, threadAuthorize } from "./commands.ts"
 import { ChatReads, MessageStore } from "./ports.ts"
@@ -103,9 +105,12 @@ export const threadToDoc = Command.make("thread.to_doc", {
             : [],
         ),
       ]
+      // Written by the person converting: a link to a target hidden from them is copied without
+      // its title or alias.
+      const copied = yield* restoreHiddenTitles({ type: "doc", content: content as never })
       yield* saveDocContent.execute({
         docId: doc.id,
-        ydocState: jsonToState({ type: "doc", content: content as never }),
+        ydocState: jsonToState(copied as JsonNode),
       })
       yield* record({
         action: "thread.to_doc",

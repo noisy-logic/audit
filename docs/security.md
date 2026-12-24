@@ -185,7 +185,11 @@ any host. There is no sandbox; the permissions a manifest lists are not enforced
   so they keep only the names of people and teams and, in a backlink snippet, the target's own
   title. Rich text the server returns (descriptions, comments, messages, previews, embeds) and
   every export show links and mentions of items the reader cannot see without a title (exports
-  write "Restricted item"); an edit by that reader keeps the stored title and alias. Limit: a
+  write "Restricted item"). A writer never supplies such a title: an edit keeps the title and alias
+  only of links the previous version of the same text had, and any other link to an item the writer
+  cannot see (a guessed id) is stored as "Restricted item". Copies the server makes (a thread
+  turned into a document, a version restore, a message turned into a task) are written that way
+  for the person acting. Limit: a
   document open in the editor receives its shared editing state as stored, so the titles its
   links were written with reach every reader of that document. Masking them per reader would
   change the stored document format.

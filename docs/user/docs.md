@@ -125,7 +125,10 @@ you are in, `[[@` people and `[[~` channels. `|` sets the text the link shows: `
 Links show the target's current title (and `Title › Heading` for a heading), so renaming a
 document or a heading never breaks them. Hovering a document link previews the linked section.
 A target you cannot open shows **Restricted item**. Clicking a link opens the document at the
-heading or block; a link within the same document scrolls to it.
+heading or block; a link within the same document scrolls to it. A link to a private document
+still carries the title it was given in the document's shared editing state, which everyone who
+can open the document it is in receives, so don't link a private document from a wider-shared one
+when its title itself is confidential.
 
 A link to a document that does not exist yet (`[[Not yet written]]`) is dimmed. In a document you
 can edit, click it and choose **Create “Not yet written”**: audit links an existing document with

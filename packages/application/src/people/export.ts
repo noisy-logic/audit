@@ -11,6 +11,7 @@ import type { PersonalExport } from "@audit/domain/people/schema"
 import { Effect } from "effect"
 import { PeopleReads } from "./ports.ts"
 import { plainParts } from "../ai/generative.ts"
+import { maskRichFields } from "../references.ts"
 
 export const buildPersonalExport = (userId: UserId) =>
   Effect.gen(function* () {
@@ -24,7 +25,10 @@ export const buildPersonalExport = (userId: UserId) =>
     const taskRows = yield* reads.listExportTasks(viewer, userId)
     const commentRows = yield* reads.listExportComments(viewer, userId)
     const messageRows = yield* reads.listExportMessages(viewer, userId)
-    const eventRows = yield* reads.listExportEvents(viewer, userId)
+    // The one stored rich text the bundle carries, masked like every other read.
+    const eventRows = yield* maskRichFields(yield* reads.listExportEvents(viewer, userId), [
+      "description",
+    ])
     const docRows = yield* reads.listExportDocs(viewer, userId)
     const fileRows = yield* reads.listExportFiles(viewer, userId)
     const conversations = yield* reads.listExportAiConversations(userId)

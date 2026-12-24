@@ -418,6 +418,26 @@ export const backlinks = (entityId: EntityId) =>
     return [...groups].map(([type, items]): BacklinkGroup => ({ type, items }))
   })
 
+/*
+ * Titles of restricted targets in stored rich text follow one rule.
+ *
+ * - Reading: every read that returns stored rich text masks it for the reader (`maskRichTexts`):
+ *   a mention, wikilink or embed whose target they may not see keeps its id and shows no alias and
+ *   a placeholder title (empty in API answers, `HIDDEN_TITLE` in files), exports included. Plain
+ *   text derived once for every reader (search text, snippets, AI chunks, previews) never holds a
+ *   private title (`jsonToSharedText`, `plainText`).
+ * - Writing: a title or alias of a target hidden from the writer is never taken from what they
+ *   sent. It is restored only for a link that the previous version of that same text had
+ *   (`restoreHiddenTitles`); any other link to a target they cannot see (a guessed id) is stored
+ *   without its title or alias, reading `HIDDEN_TITLE`. Doc content is shared editing state: ids
+ *   the doc did not reference and the writer cannot see lose their target (`vetLinkTargets`), and
+ *   the open doc's editing state is the one place a title reaches readers unmasked: a link keeps
+ *   the title its writer gave it for everyone who opens the doc it is in.
+ * - Copying on the server (a thread into a doc, a version restore, a message into a task): the
+ *   copy is written by the person acting, through the same rule, so it holds no title they could
+ *   not read in the source.
+ */
+
 /** What exported files show for a link or mention whose target the exporter may not see. */
 export const HIDDEN_TITLE = "Restricted item"
 
@@ -476,28 +496,48 @@ export const maskRichFields = <T, K extends keyof T>(
     })
   })
 
+export interface RestoreOptions {
+  /**
+   * Restore the title `previous` stored rather than the target's current one: doc content is
+   * shared editing state, so a restore must not bring in a title its editors never had.
+   */
+  readonly storedTitles?: boolean
+}
+
 /**
- * Rich text a writer sent, with what they could not see put back: a mention or link to a target
- * hidden from them came to them masked (`maskRichTexts`), so it is stored with the target's
- * current title, never with what the writer sent, and with the alias it had in `previous` (the
- * stored text the writer edited). Links to one target are matched in document order; a copy beyond
- * the stored ones takes the last stored alias. Runs before the text is cleaned.
+ * Rich text a writer sent (or the server copies for them), with what they could not see put back
+ * (the write rule above): a mention or link to a target hidden from them came to them masked
+ * (`maskRichTexts`). When `previous` (the stored version of this same text) links that target,
+ * it is stored with the target's current title, never with what the writer sent, and with the
+ * alias it had there; links to one target are matched in document order, and a copy beyond the
+ * stored ones takes the last stored alias. Any other link to a target they cannot see, or to an id
+ * naming nothing, is stored as `HIDDEN_TITLE` (a link must show some text) with no alias. Runs
+ * before the text is cleaned.
  */
-export const restoreHiddenTitles = (raw: unknown, previous?: unknown) =>
+export const restoreHiddenTitles = (
+  raw: unknown,
+  previous?: unknown,
+  { storedTitles = false }: RestoreOptions = {},
+) =>
   Effect.gen(function* () {
     if (!isJsonNode(raw)) return raw
     const hidden = yield* hiddenAmong(privateRefIds(raw))
     if (hidden.size === 0) return raw
+    const stored = isJsonNode(previous) ? refLabels(previous) : new Map<string, never>()
+    const known = [...hidden].filter((id) => stored.has(id))
     const store = yield* ReferenceStore
     const titles = new Map<string, string>(
-      (yield* store.findEntities([...hidden] as EntityId[])).map((row) => [row.id, row.title]),
+      known.length === 0 || storedTitles
+        ? []
+        : (yield* store.findEntities(known as EntityId[])).map((row) => [row.id, row.title]),
     )
-    const stored = isJsonNode(previous) ? refLabels(previous) : new Map<string, never>()
     return relabelRefs(raw, (ref, occurrence) => {
-      const title = titles.get(ref.id)
-      if (!hidden.has(ref.id) || title === undefined) return undefined
-      const before = stored.get(ref.id) ?? []
-      const alias = before[Math.min(occurrence, before.length - 1)]?.alias ?? null
-      return { label: title, alias }
+      if (!hidden.has(ref.id)) return undefined
+      const before = stored.get(ref.id)
+      if (before === undefined) return { label: HIDDEN_TITLE, alias: null }
+      const match = before[Math.min(occurrence, before.length - 1)]
+      const label = storedTitles ? match?.label : titles.get(ref.id)
+      if (label === undefined) return { label: HIDDEN_TITLE, alias: null }
+      return { label, alias: match?.alias ?? null }
     })
   })
