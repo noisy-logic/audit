@@ -60,7 +60,7 @@ describe("reading", () => {
       "; sandbox allow-popups allow-popups-to-escape-sandbox",
     )
     expect(page.headers.get("content-security-policy")).toStartWith(
-      "default-src 'none'; img-src https://app.example.test/hooks/mail/ data:",
+      "default-src 'none'; script-src 'none'; object-src 'none'; img-src https://app.example.test/hooks/mail/ data:",
     )
     expect(await page.text()).toBe(message.document)
 

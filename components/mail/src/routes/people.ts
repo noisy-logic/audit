@@ -50,7 +50,8 @@ export const peopleRoutes = (ctx: MailContext): void => {
       const address =
         member.email?.toLowerCase() ??
         (knownHidden.has(hidden.get(member.id) ?? "") ? hidden.get(member.id)! : null)
-      if (address === null || listed.has(address) || contacts.length >= limit) continue
+      if (member.id === user.id || address === null || listed.has(address)) continue
+      if (contacts.length >= limit) break
       listed.add(address)
       contacts.push({ name: member.name, address, source: "member" })
     }
