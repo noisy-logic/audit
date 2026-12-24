@@ -62,7 +62,13 @@ const expectAccessible = async (page: Page) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
       await page.emulateMedia({ colorScheme: scheme })
       await page.waitForTimeout(200)
-      const results = await new AxeBuilder({ page }).include("main").analyze()
+      // The message frame holds what the sender wrote, and runs no script, so axe cannot enter it:
+      // the page alone is checked (legacy mode, which stays out of frames), the frame element too.
+      const results = await new AxeBuilder({ page })
+        .include("main")
+        .setLegacyMode(true)
+        .options({ iframes: false })
+        .analyze()
       const blocking = results.violations
         .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
         .map((violation) => ({
@@ -104,7 +110,7 @@ test("the owner installs Mail", async ({ page }) => {
   await dialog.getByLabel("Your password").fill(OWNER.password)
   await dialog.getByRole("button", { name: "Install" }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.locator('[data-nav-key="component:mail:/"]').first()).toBeVisible()
+  await expect(page.locator('tr[data-component="mail"]').getByText("Running")).toBeVisible()
 })
 
 test("a first visit leads to connecting an account, and a wrong password is explained", async ({
@@ -171,7 +177,7 @@ test("reads a conversation and replies with an attachment", async ({ page }) => 
     buffer: Buffer.from("1. Ripe ones only\n2. Ask Priya about the budget\n"),
   })
   await expect(composer.getByText("pineapple-notes.txt")).toBeVisible()
-  await expect(composer.getByText("Saved")).toBeVisible({ timeout: 10_000 })
+  await expect(composer.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 })
   await shoot(page, "composer")
   await expectAccessible(page)
   await composer.getByRole("button", { name: "Send", exact: true }).click()
@@ -184,21 +190,64 @@ test("reads a conversation and replies with an attachment", async ({ page }) => 
   expect(sent.raw).toContain("Subject: Re: Hello pineapple")
   expect(sent.raw).toContain("In-Reply-To: <hello@example.org>")
   expect(sent.raw).toContain("Looks good. My notes are attached.")
-  expect(sent.raw).toContain('filename="pineapple-notes.txt"')
+  expect(sent.raw).toMatch(/Content-Disposition: attachment; filename="?pineapple-notes\.txt/)
+})
+
+test("hostile mail runs nothing, loads nothing and shows as text", async ({ page }) => {
+  const dialogs: Array<string> = []
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message())
+    void dialog.dismiss()
+  })
+  await page.goto("/x/mail")
+  const hostile = row(page, "Invoice overdue")
+  await expect(hostile).toBeVisible({ timeout: 30_000 })
+  // The subject and the sender's name are text, not markup.
+  await expect(hostile).toContainText("<img src=x onerror=parent.__xss=1>")
+  await hostile.getByRole("button").nth(0).click()
+  const body = page.frameLocator('iframe[title="Message text"]')
+  await expect(body.getByText("Your invoice is overdue.")).toBeVisible()
+  const frame = page.locator('iframe[title="Message text"]')
+  expect((await frame.getAttribute("sandbox"))?.split(" ").toSorted()).toEqual([
+    "allow-popups",
+    "allow-popups-to-escape-sandbox",
+    "allow-same-origin",
+  ])
+  expect(await frame.getAttribute("srcdoc")).toBeNull()
+  const found = await page.evaluate(() => {
+    const doc = document.querySelector<HTMLIFrameElement>(
+      'iframe[title="Message text"]',
+    )!.contentDocument!
+    return {
+      xss: "__xss" in window,
+      dangerous: doc.querySelectorAll(
+        "script, iframe, object, embed, form, input, meta[http-equiv=refresh i], base, svg [onload]",
+      ).length,
+      handlers: [...doc.querySelectorAll("*")].filter((element) =>
+        [...element.attributes].some((attribute) => attribute.name.startsWith("on")),
+      ).length,
+      javascriptLinks: doc.querySelectorAll('a[href^="javascript" i]').length,
+    }
+  })
+  expect(found).toEqual({ xss: false, dangerous: 0, handlers: 0, javascriptLinks: 0 })
+  // A link whose text names another site says where it really goes.
+  await body.getByText("https://bank.example/login").hover()
+  await expect(
+    page.getByText(/Careful: this link opens https:\/\/evil\.example\/login/),
+  ).toBeVisible()
+  expect(dialogs).toEqual([])
 })
 
 test("stars, moves and searches", async ({ page }) => {
   await page.goto("/x/mail")
   await expect(row(page, "Quarterly report")).toBeVisible({ timeout: 30_000 })
-  const star = row(page, "Quarterly report").getByRole("button", { name: "Star" })
+  const star = row(page, "Quarterly report").getByRole("button", { name: "Star", exact: true })
   await star.click()
   await expect(star).toHaveAttribute("aria-pressed", "true")
   await page.reload()
-  await expect(row(page, "Quarterly report").getByRole("button", { name: "Star" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-    { timeout: 30_000 },
-  )
+  await expect(
+    row(page, "Quarterly report").getByRole("button", { name: "Star", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 })
 
   await row(page, "Lunch on Thursday?").getByRole("checkbox").click()
   const selection = page.getByRole("toolbar", { name: "Actions on selected messages" })
