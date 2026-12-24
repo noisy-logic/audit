@@ -13,6 +13,8 @@ const focusedWithoutIndicator = (page: Page) =>
   page.evaluate(async () => {
     const element = document.activeElement
     if (!(element instanceof HTMLElement) || element === document.body) return null
+    // The note itself: its text cursor shows where the focus is, as in any editor.
+    if (element.matches("textarea, [contenteditable=true]")) return null
     const look = () => {
       const parts: string[] = []
       let node: Element | null = element
@@ -44,7 +46,14 @@ const focusedWithoutIndicator = (page: Page) =>
 
 test("every control reached with Tab shows that it has focus", async ({ page }) => {
   const key = randomProjectKey()
-  await api(page.request, "POST", "/api/projects", { key, name: unique("Focus project") })
+  const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Focus project"),
+  })
+  const doc = await api<{ id: string }>(page.request, "POST", "/api/docs", {
+    parentId: project.id,
+    title: unique("Focus doc"),
+  })
   await page.emulateMedia({ reducedMotion: "reduce" })
   const hidden: string[] = []
   for (const path of [
@@ -52,6 +61,7 @@ test("every control reached with Tab shows that it has focus", async ({ page }) 
     `/p/${key}/board`,
     "/chat",
     "/calendar",
+    `/docs/${doc.id}`,
     "/admin/members",
     "/settings/profile",
   ]) {
