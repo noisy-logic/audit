@@ -1,100 +1,117 @@
 import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
-import { Tag } from "lucide-react"
-import type { ProjectId } from "@audit/domain/ids"
+import { useId, useState, type ReactNode } from "react"
+import { Pencil, Plus } from "lucide-react"
+import type { ColumnId, ProjectId } from "@audit/domain/ids"
 import type { Priority, TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
+import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
-import { ScrollArea } from "@audit/ui/scroll-area.tsx"
+import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
-import { EmptyState, ErrorMessage } from "../feedback.tsx"
-import { fieldWidth } from "../form.tsx"
+import { ErrorMessage } from "../feedback.tsx"
 import { labelsQuery, membersQuery } from "../../lib/queries.ts"
+import type { MoveColumn } from "../actions/types.ts"
+import { useBulkAction } from "../board/board-mutations.ts"
+import { initials, useTaskText } from "../list/task-labels.ts"
 import { fromDayString, toDayString } from "./dates.ts"
+import { invalidateTask } from "./queries.ts"
 import { TagField } from "../tags/tag-field.tsx"
 
 interface TaskFieldsProps {
   readonly task: TaskDetail
   readonly projectId: ProjectId
+  /** The board's columns, for the status field; without them status is read-only. */
+  readonly columns: ReadonlyArray<MoveColumn> | undefined
   readonly canEdit: boolean
   readonly pending: boolean
   readonly onSave: (patch: UpdateTaskInput) => void
 }
 
-export function TaskFields({ task, projectId, canEdit, pending, onSave }: TaskFieldsProps) {
+/** One property: its name on the left, its value or control on the right. */
+function Property({
+  label,
+  htmlFor,
+  children,
+}: {
+  readonly label: string
+  readonly htmlFor?: string | undefined
+  readonly children: ReactNode
+}) {
   return (
-    <div className="space-y-6">
-      <PriorityField task={task} canEdit={canEdit} onSave={onSave} />
-      <DatesFields task={task} canEdit={canEdit} onSave={onSave} />
-      <EstimateField key={task.version} task={task} canEdit={canEdit} onSave={onSave} />
-      <AssigneesField task={task} canEdit={canEdit} disabled={pending} onSave={onSave} />
-      <LabelsField
-        task={task}
-        projectId={projectId}
-        canEdit={canEdit}
-        disabled={pending}
-        onSave={onSave}
-      />
-      <TagField
-        tags={task.tags}
-        canEdit={canEdit}
-        disabled={pending}
-        onChange={(tags) => onSave({ tags })}
-      />
+    <div className="grid min-h-(--control-md) grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3">
+      {htmlFor === undefined ? (
+        <span className="text-sm text-fg-muted">{label}</span>
+      ) : (
+        <Label htmlFor={htmlFor} className="text-sm font-normal text-fg-muted">
+          {label}
+        </Label>
+      )}
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }
 
-function PriorityField({
+/**
+ * The task's properties as one tidy column of name and value: status, priority, dates, estimate,
+ * assignees, labels, then tags. Controls are disabled for people who cannot edit.
+ */
+export function TaskFields({
   task,
+  projectId,
+  columns,
   canEdit,
+  pending,
   onSave,
-}: {
-  readonly task: TaskDetail
-  readonly canEdit: boolean
-  readonly onSave: (patch: UpdateTaskInput) => void
-}) {
+}: TaskFieldsProps) {
   const { t } = useLingui()
-  const options: ReadonlyArray<{ readonly value: Priority; readonly label: string }> = [
-    { value: "none", label: t`No priority` },
-    { value: "low", label: t`Low` },
-    { value: "medium", label: t`Medium` },
-    { value: "high", label: t`High` },
-    { value: "urgent", label: t`Urgent` },
-  ]
-  return (
-    <div className="space-y-2">
-      <Label htmlFor="task-priority">{t`Priority`}</Label>
-      <Select
-        value={task.priority}
-        disabled={!canEdit}
-        onValueChange={(value) => onSave({ priority: value as Priority })}
-        id="task-priority"
-        className="w-full"
-        options={options.map((option) => ({ value: option.value, label: option.label }))}
-      />
-    </div>
-  )
-}
+  const ids = useId()
+  const { priorities, categories } = useTaskText()
+  const queryClient = useQueryClient()
+  const move = useBulkAction(task.boardId)
+  const members = useQuery(membersQuery)
+  const creator = members.data?.find((member) => member.userId === task.creatorId)
 
-function DatesFields({
-  task,
-  canEdit,
-  onSave,
-}: {
-  readonly task: TaskDetail
-  readonly canEdit: boolean
-  readonly onSave: (patch: UpdateTaskInput) => void
-}) {
-  const { t } = useLingui()
   return (
-    <div className="grid gap-3">
-      <div className="space-y-2">
-        <Label htmlFor="task-start">{t`Start date`}</Label>
+    <section aria-label={t`Properties`} className="space-y-1">
+      <Property label={t`Status`} htmlFor={columns === undefined ? undefined : `${ids}-status`}>
+        {columns === undefined ? (
+          <span className="text-base">{categories[task.columnCategory]}</span>
+        ) : (
+          <Select
+            id={`${ids}-status`}
+            value={task.columnId}
+            disabled={!canEdit || move.isPending}
+            className="w-full"
+            onValueChange={(columnId) =>
+              move
+                .mutateAsync({ _tag: "move", taskIds: [task.id], columnId: columnId as ColumnId })
+                .then(
+                  () => invalidateTask(queryClient, task.id),
+                  () => {},
+                )
+            }
+            options={columns.map((column) => ({ value: column.id, label: column.name }))}
+          />
+        )}
+      </Property>
+      <Property label={t`Priority`} htmlFor="task-priority">
+        <Select
+          value={task.priority}
+          disabled={!canEdit}
+          onValueChange={(value) => onSave({ priority: value as Priority })}
+          id="task-priority"
+          className="w-full"
+          options={(["none", "low", "medium", "high", "urgent"] as const).map((value) => ({
+            value,
+            label: priorities[value],
+          }))}
+        />
+      </Property>
+      <Property label={t`Start date`} htmlFor="task-start">
         <Input
           id="task-start"
           type="date"
@@ -106,9 +123,8 @@ function DatesFields({
             })
           }
         />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="task-due">{t`Due date`}</Label>
+      </Property>
+      <Property label={t`Due date`} htmlFor="task-due">
         <Input
           id="task-due"
           type="date"
@@ -118,8 +134,31 @@ function DatesFields({
             onSave({ dueAt: event.target.value === "" ? null : fromDayString(event.target.value) })
           }
         />
+      </Property>
+      <EstimateField key={task.version} task={task} canEdit={canEdit} onSave={onSave} />
+      <AssigneesField task={task} canEdit={canEdit} disabled={pending} onSave={onSave} />
+      <LabelsField
+        task={task}
+        projectId={projectId}
+        canEdit={canEdit}
+        disabled={pending}
+        onSave={onSave}
+      />
+      {creator !== undefined && (
+        <Property label={t`Created by`}>
+          <span className="text-base">{creator.displayName}</span>
+        </Property>
+      )}
+      {move.error !== null && <ErrorMessage error={move.error} />}
+      <div className="pt-3">
+        <TagField
+          tags={task.tags}
+          canEdit={canEdit}
+          disabled={pending}
+          onChange={(tags) => onSave({ tags })}
+        />
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -144,8 +183,7 @@ function EstimateField({
     if (next !== task.estimate) onSave({ estimate: next })
   }
   return (
-    <div className="space-y-2">
-      <Label htmlFor="task-estimate">{t`Estimate`}</Label>
+    <Property label={t`Estimate`} htmlFor="task-estimate">
       <Input
         id="task-estimate"
         type="number"
@@ -154,13 +192,14 @@ function EstimateField({
         step={1}
         disabled={!canEdit}
         value={draft}
+        placeholder="—"
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur()
         }}
       />
-    </div>
+    </Property>
   )
 }
 
@@ -177,36 +216,84 @@ function AssigneesField({
 }) {
   const { t } = useLingui()
   const members = useQuery(membersQuery)
-  if (members.isError) return <ErrorMessage error={members.error} />
+  const assigned = task.assignees.map(
+    (userId) => members.data?.find((member) => member.userId === userId)?.displayName ?? userId,
+  )
   return (
-    <fieldset className="space-y-2" disabled={!canEdit || disabled}>
-      <legend className="mb-2 text-sm font-medium">{t`Assignees`}</legend>
-      <ScrollArea className="h-40 rounded-md border p-2">
-        <div className="space-y-2">
-          {(members.data ?? []).map((member) => {
-            const checked = task.assignees.includes(member.userId)
-            return (
-              <div key={member.userId} className="flex items-center gap-2">
-                <Checkbox
-                  id={`assignee-${member.userId}`}
-                  checked={checked}
-                  onCheckedChange={(next) => {
-                    const assignees =
-                      next === true
-                        ? [...task.assignees, member.userId]
-                        : task.assignees.filter((id) => id !== member.userId)
-                    onSave({ assignees })
-                  }}
+    <Property label={t`Assignees`}>
+      <div className="flex min-h-(--control-md) flex-wrap items-center gap-1.5">
+        {assigned.length === 0 ? (
+          <span className="text-base text-fg-muted">{t`No one`}</span>
+        ) : (
+          <ul aria-label={t`Assignees`} className="flex flex-wrap gap-1.5">
+            {assigned.map((name, index) => (
+              <li
+                key={task.assignees[index]}
+                className="inline-flex h-6 items-center gap-1.5 rounded-full bg-recessed ps-0.5 pe-2 text-sm"
+              >
+                <Avatar className="size-5">
+                  <AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback>
+                </Avatar>
+                {name}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canEdit && (
+          <Popover>
+            <PopoverTrigger
+              disabled={disabled}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ms-auto"
+                  aria-label={t`Change assignees`}
                 />
-                <Label htmlFor={`assignee-${member.userId}`} className="font-normal">
-                  {member.displayName}
-                </Label>
-              </div>
-            )
-          })}
-        </div>
-      </ScrollArea>
-    </fieldset>
+              }
+            >
+              <Pencil aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 p-2" aria-label={t`Assignees`}>
+              {members.isError ? (
+                <ErrorMessage error={members.error} onRetry={() => void members.refetch()} />
+              ) : (
+                <fieldset className="max-h-72 space-y-1 overflow-y-auto">
+                  <legend className="sr-only">{t`Assignees`}</legend>
+                  {(members.data ?? []).map((member) => {
+                    const checked = task.assignees.includes(member.userId)
+                    return (
+                      <div
+                        key={member.userId}
+                        className="flex min-h-8 items-center gap-2 rounded-md px-1.5 hover:bg-tint"
+                      >
+                        <Checkbox
+                          id={`assignee-${member.userId}`}
+                          checked={checked}
+                          onCheckedChange={(next) =>
+                            onSave({
+                              assignees: next
+                                ? [...task.assignees, member.userId]
+                                : task.assignees.filter((id) => id !== member.userId),
+                            })
+                          }
+                        />
+                        <Label
+                          htmlFor={`assignee-${member.userId}`}
+                          className="flex-1 truncate font-normal"
+                        >
+                          {member.displayName}
+                        </Label>
+                      </div>
+                    )
+                  })}
+                </fieldset>
+              )}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+    </Property>
   )
 }
 
@@ -228,7 +315,6 @@ function LabelsField({
   const labels = useQuery(labelsQuery(projectId))
   const [name, setName] = useState("")
   const [color, setColor] = useState("#6366f1")
-  const [open, setOpen] = useState(false)
 
   const createLabel = useMutation({
     mutationFn: (input: { readonly name: string; readonly color: string }) =>
@@ -245,24 +331,22 @@ function LabelsField({
     },
   })
 
-  if (labels.isError) return <ErrorMessage error={labels.error} />
   const assigned = (labels.data ?? []).filter((label) => task.labels.includes(label.id))
   return (
-    <fieldset className="space-y-3" disabled={!canEdit || disabled}>
-      <legend className="mb-2 text-sm font-medium">{t`Labels`}</legend>
-      <div className="flex flex-wrap items-center gap-2">
+    <Property label={t`Labels`}>
+      <div className="flex min-h-(--control-md) flex-wrap items-center gap-1.5">
         {assigned.length === 0 ? (
-          <EmptyState size="sm" icon={Tag} title={t`No labels yet.`} />
+          <span className="text-base text-fg-muted">{t`No labels yet.`}</span>
         ) : (
           <ul aria-label={t`Assigned labels`} className="flex flex-wrap gap-1.5">
             {assigned.map((label) => (
               <li
                 key={label.id}
-                className="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs"
+                className="inline-flex h-6 items-center gap-1.5 rounded-md border border-hairline px-2 text-sm"
               >
                 <span
                   aria-hidden="true"
-                  className="size-2.5 rounded-full"
+                  className="size-2 rounded-full"
                   style={{ backgroundColor: label.color }}
                 />
                 {label.name}
@@ -271,88 +355,91 @@ function LabelsField({
           </ul>
         )}
         {canEdit && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ms-auto"
-            aria-expanded={open}
-            aria-controls="task-labels-editor"
-            onClick={() => setOpen((value) => !value)}
-          >
-            {t`Add label`}
-          </Button>
-        )}
-      </div>
-      {open && (
-        <div id="task-labels-editor" className="space-y-3">
-          <ScrollArea className="h-32 rounded-md border p-2">
-            <div className="space-y-2">
-              {(labels.data ?? []).map((label) => {
-                const checked = task.labels.includes(label.id)
-                return (
-                  <div key={label.id} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`label-${label.id}`}
-                      checked={checked}
-                      onCheckedChange={(next) => {
-                        const labelIds =
-                          next === true
-                            ? [...task.labels, label.id]
-                            : task.labels.filter((id) => id !== label.id)
-                        onSave({ labels: labelIds })
-                      }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="size-3 rounded-full"
-                      style={{ backgroundColor: label.color }}
-                    />
-                    <Label htmlFor={`label-${label.id}`} className="font-normal">
-                      {label.name}
-                    </Label>
-                  </div>
-                )
-              })}
-            </div>
-          </ScrollArea>
-          {canEdit && (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                const trimmed = name.trim()
-                if (trimmed.length === 0) return
-                createLabel.mutate({ name: trimmed, color })
-              }}
-            >
-              <div className="space-y-1">
-                <Label htmlFor="new-label-name">{t`New label`}</Label>
-                <Input
-                  id="new-label-name"
-                  className={fieldWidth.md}
-                  value={name}
-                  maxLength={60}
-                  onChange={(event) => setName(event.target.value)}
+          <Popover>
+            <PopoverTrigger
+              disabled={disabled}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ms-auto"
+                  aria-label={t`Add label`}
                 />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="new-label-color">{t`Label color`}</Label>
+              }
+            >
+              <Plus aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 p-2" aria-label={t`Labels`}>
+              {labels.isError ? (
+                <ErrorMessage error={labels.error} onRetry={() => void labels.refetch()} />
+              ) : (
+                <fieldset className="max-h-56 space-y-1 overflow-y-auto">
+                  <legend className="sr-only">{t`Labels`}</legend>
+                  {(labels.data ?? []).map((label) => (
+                    <div
+                      key={label.id}
+                      className="flex min-h-8 items-center gap-2 rounded-md px-1.5 hover:bg-tint"
+                    >
+                      <Checkbox
+                        id={`label-${label.id}`}
+                        checked={task.labels.includes(label.id)}
+                        onCheckedChange={(next) =>
+                          onSave({
+                            labels: next
+                              ? [...task.labels, label.id]
+                              : task.labels.filter((id) => id !== label.id),
+                          })
+                        }
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 rounded-full"
+                        style={{ backgroundColor: label.color }}
+                      />
+                      <Label htmlFor={`label-${label.id}`} className="flex-1 truncate font-normal">
+                        {label.name}
+                      </Label>
+                    </div>
+                  ))}
+                </fieldset>
+              )}
+              <form
+                className="mt-2 flex items-end gap-2 border-t border-hairline pt-2"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  const trimmed = name.trim()
+                  if (trimmed.length === 0) return
+                  createLabel.mutate({ name: trimmed, color })
+                }}
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Label htmlFor="new-label-name" className="text-xs">
+                    {t`New label`}
+                  </Label>
+                  <Input
+                    id="new-label-name"
+                    value={name}
+                    maxLength={60}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </div>
                 <Input
                   id="new-label-color"
                   type="color"
-                  className="h-9 w-12 p-1"
+                  aria-label={t`Label color`}
+                  className="w-10 shrink-0 p-1"
                   value={color}
                   onChange={(event) => setColor(event.target.value)}
                 />
-              </div>
-              <Button type="submit" variant="outline" disabled={createLabel.isPending}>
-                {t`Create label`}
-              </Button>
-            </form>
-          )}
-        </div>
-      )}
-    </fieldset>
+                <Button type="submit" variant="outline" disabled={createLabel.isPending}>
+                  {t`Create label`}
+                </Button>
+              </form>
+              {createLabel.error !== null && <ErrorMessage error={createLabel.error} />}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+    </Property>
   )
 }

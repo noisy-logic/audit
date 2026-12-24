@@ -35,8 +35,8 @@ import { initials, useTaskText } from "./task-labels.ts"
 
 type Patch = Partial<Record<keyof ListTasksQuery, unknown>>
 
-/** Every filter key; sort and grouping are view settings and survive "Clear filters". */
-const CLEARED: Patch = {
+/** Clears every filter key; sort and grouping are view settings and survive "Clear filters". */
+export const CLEARED_FILTERS: Patch = {
   text: undefined,
   priority: undefined,
   category: undefined,
@@ -75,6 +75,8 @@ export interface TaskFilterBarProps {
   readonly grouping: boolean
   /** Offers "Mentions or assigned to me"; off where every task is already the caller's. */
   readonly mentions?: boolean
+  /** Offers open/completed; off where every task is open. */
+  readonly completion?: boolean
   /** View settings and page actions at the end of the row. */
   readonly actions?: ReactNode
 }
@@ -91,6 +93,7 @@ export function TaskFilterBar({
   sorting,
   grouping,
   mentions = true,
+  completion = true,
   actions,
 }: TaskFilterBarProps) {
   const { t } = useLingui()
@@ -277,32 +280,38 @@ export function TaskFilterBar({
           },
         ]
       : []),
-    {
-      id: "completion",
-      label: t`Completion`,
-      icon: CircleCheck,
-      value:
-        query.completed === undefined
-          ? undefined
-          : query.completed
-            ? t`Completed tasks`
-            : t`Open tasks`,
-      editor: (close) => (
-        <FilterOptions
-          label={t`Completion`}
-          value={query.completed === undefined ? undefined : query.completed ? "completed" : "open"}
-          options={[
-            { value: "open", label: t`Open tasks` },
-            { value: "completed", label: t`Completed tasks` },
-          ]}
-          onPick={(value) => {
-            onChange({ completed: value === "completed" })
-            close()
-          }}
-        />
-      ),
-      onClear: () => onChange({ completed: undefined }),
-    },
+    ...(completion
+      ? [
+          {
+            id: "completion",
+            label: t`Completion`,
+            icon: CircleCheck,
+            value:
+              query.completed === undefined
+                ? undefined
+                : query.completed
+                  ? t`Completed tasks`
+                  : t`Open tasks`,
+            editor: (close: () => void) => (
+              <FilterOptions
+                label={t`Completion`}
+                value={
+                  query.completed === undefined ? undefined : query.completed ? "completed" : "open"
+                }
+                options={[
+                  { value: "open", label: t`Open tasks` },
+                  { value: "completed", label: t`Completed tasks` },
+                ]}
+                onPick={(value) => {
+                  onChange({ completed: value === "completed" })
+                  close()
+                }}
+              />
+            ),
+            onClear: () => onChange({ completed: undefined }),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -314,7 +323,7 @@ export function TaskFilterBar({
         onChange: (text) => onChange({ text: text === "" ? undefined : text }),
       }}
       filters={filters}
-      onClear={() => onChange(CLEARED)}
+      onClear={() => onChange(CLEARED_FILTERS)}
       actions={
         sorting || grouping || actions !== undefined ? (
           <>

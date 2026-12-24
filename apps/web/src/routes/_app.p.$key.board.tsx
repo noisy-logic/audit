@@ -33,28 +33,44 @@ import { useBoardShortcuts, useReducedMotion } from "../components/board/hooks.t
 import { SavedFilters } from "../components/board/saved-filters.tsx"
 import { NewTaskDialog } from "../components/board/new-task-dialog.tsx"
 import { TaskQuickEdit, type QuickEditMode } from "../components/board/task-quick-edit.tsx"
+import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
 import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
 import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { initials } from "../components/list/task-labels.ts"
-import { countActiveFilters, withTaskSearch } from "../components/list/task-search.ts"
+import {
+  countActiveFilters,
+  withTaskSearch,
+  parseOpenTask,
+} from "../components/list/task-search.ts"
 import { useMe } from "../components/use-me.ts"
 import { boardViewQuery, labelsQuery, membersQuery, projectsQuery } from "../lib/queries.ts"
 import { usePresence, useRealtimeScopes } from "../lib/realtime.ts"
 import { TriageButton, TriageResultPanel, useTriage } from "../components/board/board-ai-menu.tsx"
 import { useAiPageContext } from "../components/ai/ai-store.ts"
 
-/** Filters plus `new=task`, a one-shot request to open the new-task entry in the first column. */
-type BoardRouteSearch = ListTasksQuery & { readonly new?: "task" }
+/**
+ * Filters, `new=task` (a one-shot request to open the new-task entry) and `task`, the number of
+ * the task open in the side panel.
+ */
+type BoardRouteSearch = ListTasksQuery & { readonly new?: "task"; readonly task?: number }
+
+/** The filters alone: no new-task request and no open task. */
+const filtersOf = ({ new: _request, task: _task, ...rest }: BoardRouteSearch): ListTasksQuery =>
+  rest
 
 /** Drops the one-shot `new` request so a refresh does not reopen the entry. */
-const withoutNewRequest = ({ new: _request, ...rest }: BoardRouteSearch): ListTasksQuery => rest
+const withoutNewRequest = ({ new: _request, ...rest }: BoardRouteSearch): BoardRouteSearch => rest
 
 export const Route = createFileRoute("/_app/p/$key/board")({
   staticData: { crumb: () => ({ label: tMacro`Board` }) },
-  validateSearch: (search: Record<string, unknown>): BoardRouteSearch => ({
-    ...validateBoardSearch(search),
-    ...(search["new"] === "task" ? { new: "task" as const } : {}),
-  }),
+  validateSearch: (search: Record<string, unknown>): BoardRouteSearch => {
+    const task = parseOpenTask(search["task"])
+    return {
+      ...validateBoardSearch(search),
+      ...(search["new"] === "task" ? { new: "task" as const } : {}),
+      ...(task === undefined ? {} : { task }),
+    }
+  },
   component: BoardPage,
 })
 
@@ -121,7 +137,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
   const newRequest = search.new
-  const query = useMemo(() => withoutNewRequest(search), [search])
+  const query = useMemo(() => filtersOf(search), [search])
   useAiPageContext(boardId)
   const triage = useTriage(boardId)
   const me = useMe()
@@ -166,7 +182,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
   const patchSearch = useCallback(
     (patch: Partial<Record<keyof ListTasksQuery, unknown>>) =>
       void navigate({
-        search: (prev) => withTaskSearch(withoutNewRequest(prev), patch),
+        search: (prev) => withTaskSearch(filtersOf(prev), patch),
         replace: true,
       }),
     [navigate],
@@ -174,11 +190,8 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
 
   const openTask = useCallback(
     (card: TaskCardModel) =>
-      void navigate({
-        to: "/p/$key/t/$number",
-        params: { key: project.key, number: taskNumber(card.key) },
-      }),
-    [navigate, project.key],
+      void navigate({ search: (prev) => ({ ...prev, task: Number(taskNumber(card.key)) }) }),
+    [navigate],
   )
 
   // Stable handlers: columns and cards are memoised on them, which keeps drags smooth.
@@ -205,11 +218,14 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
     const board = view.data
     const focused = (): TaskCardModel | undefined =>
       board?.columns.flatMap((column) => column.tasks).find((task) => task.id === focusedId)
-    const focusTask = (id: string) =>
-      document
+    // A long column renders the card only once it has scrolled it into view.
+    const focusTask = (id: string, attempt = 0) => {
+      const title = document
         .getElementById(cardDomId(id))
         ?.querySelector<HTMLElement>("[data-card-title]")
-        ?.focus()
+      if (title) title.focus()
+      else if (attempt < 10) requestAnimationFrame(() => focusTask(id, attempt + 1))
+    }
     const order = board === undefined ? [] : Object.values(lanesOf(board)).flat()
     const step = (delta: number) => {
       if (order.length === 0) return
@@ -340,6 +356,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
         selected={selectedSet}
         reduced={reduced}
         canAdd={canEdit}
+        focusedId={focusedId}
         onToggle={onToggle}
         onOpen={openTask}
         onFocus={setFocusedId}
@@ -367,6 +384,11 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
           if (!open) void navigate({ search: withoutNewRequest, replace: true })
         }}
         onCreate={onQuickAdd}
+      />
+      <TaskSheet
+        project={project}
+        number={search.task}
+        onClose={() => void navigate({ search: ({ task: _task, ...rest }) => rest })}
       />
     </div>
   )

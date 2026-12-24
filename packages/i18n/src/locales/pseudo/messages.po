@@ -42,8 +42,8 @@ msgstr ""
 
 #. placeholder {0}: task.assignees.length
 #: ../../apps/web/src/components/list/task-rows.tsx
-msgid "{0, plural, one {# assignee} other {# assignees}}"
-msgstr ""
+#~ msgid "{0, plural, one {# assignee} other {# assignees}}"
+#~ msgstr ""
 
 #. placeholder {0}: grants.length
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -140,6 +140,11 @@ msgstr ""
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #~ msgid "{0, plural, one {# task selected} other {# tasks selected}}"
 #~ msgstr ""
+
+#. placeholder {0}: visible.length
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
+msgid "{0, plural, one {# task shown} other {# tasks shown}}"
+msgstr ""
 
 #. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
@@ -263,7 +268,7 @@ msgstr ""
 
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
-#: ../../apps/web/src/components/task-panel/subtasks.tsx
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "{0} of {1} done"
 msgstr ""
 
@@ -286,8 +291,11 @@ msgstr ""
 #~ msgstr ""
 
 #. placeholder {0}: card.subtasksDone
+#. placeholder {0}: task.subtasksDone
 #. placeholder {1}: card.subtaskCount
+#. placeholder {1}: task.subtaskCount
 #: ../../apps/web/src/components/board/task-card.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 msgid "{0} of {1} subtasks done"
 msgstr ""
 
@@ -405,8 +413,8 @@ msgstr ""
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
 #: ../../apps/web/src/components/list/task-rows.tsx
-msgid "{0}/{1} subtasks"
-msgstr ""
+#~ msgid "{0}/{1} subtasks"
+#~ msgstr ""
 
 #. placeholder {0}: Math.round(percent)
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
@@ -505,8 +513,8 @@ msgstr ""
 msgid "{phase}: {done} of {total}"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.security.tsx
-msgid "{sessionDays} days"
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
+msgid "{shown, plural, one {# task shown} other {# tasks shown}}"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -697,10 +705,7 @@ msgstr ""
 msgid "Action"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "Action starts with"
-msgstr ""
-
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
@@ -720,7 +725,7 @@ msgstr ""
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-#: ../../apps/web/src/components/list/task-rows.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -767,7 +772,7 @@ msgstr ""
 msgid "Active sessions"
 msgstr ""
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Activity"
 msgstr ""
 
@@ -1013,6 +1018,7 @@ msgid "All occurrences"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 #: ../../apps/web/src/routes/_app.p.$key.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "All projects"
@@ -1233,6 +1239,7 @@ msgid "Assignee"
 msgstr ""
 
 #: ../../apps/web/src/components/board/task-card.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Assignees"
@@ -1360,6 +1367,10 @@ msgstr ""
 #: ../../apps/web/src/routes/reset-password.tsx
 #: ../../apps/web/src/routes/signup.tsx
 msgid "Back to sign in"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
+msgid "Back to the board"
 msgstr ""
 
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
@@ -1497,6 +1508,10 @@ msgstr ""
 msgid "Browse channels"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
+msgid "Browse projects"
+msgstr ""
+
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 msgid "Bulk actions"
 msgstr ""
@@ -1609,7 +1624,15 @@ msgstr ""
 msgid "Chain intact ({0} checked)"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.settings.security.tsx
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
+msgid "Change assignees"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
+msgid "Change or clear the filters to see more tasks."
+msgstr ""
+
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Change password"
 msgstr ""
@@ -1835,7 +1858,9 @@ msgid "Clear"
 msgstr ""
 
 #: ../../apps/web/src/components/filter-bar.tsx
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "Clear filters"
 msgstr ""
 
@@ -1857,6 +1882,7 @@ msgid "Click to edit the formula"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
+#: ../../apps/web/src/components/task-panel/task-sheet.tsx
 #: ../ui/src/dialog.tsx
 msgid "Close"
 msgstr ""
@@ -1991,7 +2017,7 @@ msgid "Commenter"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Comments"
 msgstr ""
 
@@ -2339,6 +2365,7 @@ msgid "Created"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Created by"
 msgstr ""
 
@@ -2815,7 +2842,7 @@ msgstr ""
 msgid "Dropped."
 msgstr ""
 
-#: ../../apps/web/src/components/calendar/agenda-list.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 msgid "Due"
 msgstr ""
 
@@ -3293,6 +3320,7 @@ msgstr ""
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Files"
 msgstr ""
 
@@ -3549,6 +3577,7 @@ msgid "Graph of {title}"
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
 msgid "Group by"
 msgstr ""
 
@@ -3611,7 +3640,6 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
-#: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "High"
 msgstr ""
 
@@ -3678,6 +3706,7 @@ msgid "If this address can sign up, we sent it an invite link. Open it to choose
 msgstr ""
 
 #: ../../apps/web/src/components/docs/slash-items.ts
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Image"
 msgstr ""
 
@@ -3832,31 +3861,10 @@ msgstr ""
 msgid "Invites"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "Invites and password resets must be copied and sent by hand."
+#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
+msgid "It may have been deleted, or you may not have access to it."
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-msgid "Invites you create above are listed here with their status, so you can revoke one that is no longer needed."
-msgstr ""
-
-#: ../../apps/web/src/routes/_app.admin.email.tsx
-msgid "Invites, password resets and notifications are sent by email."
-msgstr ""
-
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "IP address"
-msgstr ""
-
-#: ../../apps/web/src/routes/_app.settings.privacy.tsx
-msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
-msgstr ""
-
-#: ../../apps/web/src/components/chat/channel-view.tsx
-msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
-msgstr ""
-
-#: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Italic"
 msgstr ""
@@ -3931,6 +3939,7 @@ msgstr ""
 msgid "Keep AI conversations for (days)"
 msgstr ""
 
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Key"
@@ -4279,7 +4288,6 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
-#: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Low"
 msgstr ""
 
@@ -4395,7 +4403,6 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
-#: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Medium"
 msgstr ""
 
@@ -4899,6 +4906,7 @@ msgstr ""
 
 #: ../../apps/web/src/components/board/new-task-dialog.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "New task"
 msgstr ""
 
@@ -5040,7 +5048,12 @@ msgstr ""
 msgid "No grants on this item or its containers."
 msgstr ""
 
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "No files yet. Attach them in the description or a comment."
+msgstr ""
+
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
 msgid "No grouping"
 msgstr ""
 
@@ -5145,6 +5158,10 @@ msgstr ""
 msgid "No one matches that name."
 msgstr ""
 
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
+msgid "No one"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.index.tsx
 #~ msgid "No open tasks"
 #~ msgstr ""
@@ -5182,7 +5199,6 @@ msgid "No pinned messages yet"
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-labels.ts
-#: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "No priority"
 msgstr ""
 
@@ -5252,9 +5268,18 @@ msgstr ""
 msgid "No task matches that key."
 msgstr ""
 
-#: ../../apps/web/src/components/list/task-rows.tsx
+#: ../../apps/web/src/components/board/board-column.tsx
+msgid "No tasks"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "No tasks match these filters."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
+msgid "No tasks yet"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -5360,6 +5385,10 @@ msgstr ""
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "Nothing"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
+msgid "Nothing assigned to you"
 msgstr ""
 
 #: ../../apps/web/src/components/graph/local-graph-pane.tsx
@@ -5584,20 +5613,8 @@ msgstr ""
 #~ msgid "Open and completed"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/home/home-page.tsx
-msgid "Open branding"
-msgstr ""
-
-#: ../../apps/web/src/components/home/home-page.tsx
-msgid "Open calendar"
-msgstr ""
-
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-msgid "Open chat"
-msgstr ""
-
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-msgid "Open conversation"
+#: ../../apps/web/src/components/task-panel/task-sheet.tsx
+msgid "Open as page"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
@@ -5646,6 +5663,14 @@ msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Open tasks"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
+msgid "Open tasks assigned to you across every project."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
+msgid "Open tasks assigned to you, from every project you can see, show up here."
 msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -5761,6 +5786,7 @@ msgid "Over WIP limit"
 msgstr ""
 
 #: ../../apps/web/src/components/board/task-card.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 msgid "Overdue"
 msgstr ""
 
@@ -6015,8 +6041,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
 msgid "Priority"
 msgstr ""
 
@@ -6057,9 +6085,7 @@ msgstr ""
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Project"
 msgstr ""
@@ -6128,6 +6154,7 @@ msgstr ""
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Properties"
 msgstr ""
 
@@ -6347,6 +6374,10 @@ msgstr ""
 msgid "Recurrence rule (RFC 5545)"
 msgstr ""
 
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "References"
+msgstr ""
+
 #: ../../apps/web/src/components/actions/calendar-actions.ts
 msgid "Regenerate"
 msgstr ""
@@ -6388,7 +6419,7 @@ msgstr ""
 msgid "Relation type"
 msgstr ""
 
-#: ../../apps/web/src/components/task-panel/relations.tsx
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Relations"
 msgstr ""
 
@@ -6963,7 +6994,9 @@ msgid "select"
 msgstr ""
 
 #. placeholder {0}: card.key
+#. placeholder {0}: task.key
 #: ../../apps/web/src/components/board/task-card.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 msgid "Select {0}"
 msgstr ""
 
@@ -6975,8 +7008,8 @@ msgstr ""
 msgid "Select a document to read or edit it."
 msgstr ""
 
-#: ../../apps/web/src/components/inbox/inbox-list.tsx
-msgid "Select all"
+#: ../../apps/web/src/components/list/task-table.tsx
+msgid "Select all tasks"
 msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -7406,10 +7439,13 @@ msgid "Starts"
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.my-tasks.tsx
 msgid "Status"
 msgstr ""
 
@@ -7456,7 +7492,7 @@ msgstr ""
 msgid "Subscribe in another app"
 msgstr ""
 
-#: ../../apps/web/src/components/task-panel/subtasks.tsx
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "Subtasks"
 msgstr ""
 
@@ -7583,7 +7619,7 @@ msgstr ""
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
-#: ../../apps/web/src/components/search/entity-type.tsx
+#: ../../apps/web/src/components/task-panel/task-sheet.tsx
 msgid "Task"
 msgstr ""
 
@@ -7613,6 +7649,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "Task overdue"
+msgstr ""
+
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "Task properties"
 msgstr ""
 
 #: ../../apps/web/src/components/tags/tag-field.tsx
@@ -7646,11 +7686,10 @@ msgstr ""
 msgid "Tasks in {0}"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.inbox.tsx
-msgid "Tasks someone assigns to you, or takes off you, show up here."
+#: ../../apps/web/src/routes/_app.p.$key.list.tsx
+msgid "Tasks of this project are listed here, with their status, priority and due date."
 msgstr ""
 
-#: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
@@ -7789,6 +7828,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
 msgid "The current feed link stops working."
+msgstr ""
+
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "The description links to nothing yet."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
@@ -8194,6 +8237,7 @@ msgstr ""
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
@@ -8435,6 +8479,7 @@ msgid "Unknown device"
 msgstr ""
 
 #: ../../apps/web/src/components/board/task-card.tsx
+#: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 msgid "Unknown user"
 msgstr ""
@@ -8572,7 +8617,6 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
-#: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Urgent"
 msgstr ""
 

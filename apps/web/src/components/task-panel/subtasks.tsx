@@ -43,22 +43,16 @@ export function Subtasks({
   })
 
   return (
-    <section aria-labelledby="task-subtasks-heading" className="space-y-3">
-      <div className="flex items-baseline gap-2">
-        <h2 id="task-subtasks-heading" className="text-base font-semibold">
-          {t`Subtasks`}
-        </h2>
-        <span className="text-sm text-fg-muted">
-          {t`${task.subtasksDone} of ${task.subtaskCount} done`}
-        </span>
-      </div>
-      {subtasks.isPending && <LoadingRows />}
-      {subtasks.isError && <ErrorMessage error={subtasks.error} />}
+    <div className="space-y-3">
+      {subtasks.isPending && <LoadingRows rows={2} />}
+      {subtasks.isError && (
+        <ErrorMessage error={subtasks.error} onRetry={() => void subtasks.refetch()} />
+      )}
       {subtasks.data !== undefined && subtasks.data.length === 0 && (
         <EmptyState size="sm" icon={ListChecks} title={t`No subtasks yet.`} />
       )}
       {subtasks.data !== undefined && subtasks.data.length > 0 && (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y divide-hairline rounded-md border border-hairline">
           {subtasks.data.map((child: TaskCard) => (
             <li key={child.id} className="flex items-center justify-between gap-3 px-3 py-2">
               <Link
@@ -100,6 +94,6 @@ export function Subtasks({
         </form>
       )}
       {create.error !== null && <ErrorMessage error={create.error} />}
-    </section>
+    </div>
   )
 }

@@ -52,8 +52,8 @@ export function Description({ task, canEdit, disabled, onSave }: DescriptionProp
 
   return (
     <section aria-labelledby="task-description-heading" className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="task-description-heading" className="text-base font-semibold">
+      <div className="flex items-center justify-end gap-2 empty:hidden">
+        <h2 id="task-description-heading" className="sr-only">
           {t`Description`}
         </h2>
         {canEdit && !editing && !blank && (
@@ -90,11 +90,7 @@ export function Description({ task, canEdit, disabled, onSave }: DescriptionProp
           )}
         </div>
       ) : (
-        <RichText
-          key={task.version}
-          doc={task.description}
-          className="rounded-md border bg-surface px-3 py-2 text-sm"
-        />
+        <RichText key={task.version} doc={task.description} className="text-base" />
       )}
     </section>
   )

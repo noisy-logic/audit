@@ -39,16 +39,13 @@ export function ActivitySection({ entries }: ActivitySectionProps) {
   }
 
   return (
-    <section aria-labelledby="task-activity-heading" className="space-y-3">
-      <h2 id="task-activity-heading" className="text-base font-semibold">
-        {t`Activity`}
-      </h2>
+    <div className="space-y-3">
       {newestFirst.length === 0 && (
         <EmptyState size="sm" icon={Activity} title={t`No activity yet.`} />
       )}
       <ol className="space-y-2 text-sm">
         {newestFirst.map((entry) => (
-          <li key={entry.id} className="flex flex-wrap gap-x-2">
+          <li key={entry.id} className="flex flex-wrap gap-x-2 text-base">
             <span>{actionLabel(entry.action)}</span>
             <time className="text-fg-muted" dateTime={entry.createdAt.toISOString()}>
               {formatter.format(entry.createdAt)}
@@ -56,6 +53,6 @@ export function ActivitySection({ entries }: ActivitySectionProps) {
           </li>
         ))}
       </ol>
-    </section>
+    </div>
   )
 }
