@@ -3,7 +3,7 @@ import { Readable } from "node:stream"
 import type { ImapFlow, MailboxObject } from "imapflow"
 import { ACTIONS, applyLocally } from "../actions.ts"
 import type { MailContext } from "../context.ts"
-import { mailDocument, sanitizeMailHtml, textDocument } from "../html/sanitize.ts"
+import { documentPolicy, mailDocument, sanitizeMailHtml, textDocument } from "../html/sanitize.ts"
 import {
   cursorParam,
   encodeCursor,
@@ -162,8 +162,9 @@ export const messageRoutes = (ctx: MailContext): void => {
     return json({ threadId, accountId: first.account_id, messages: rows.map(summaryOf) })
   })
 
-  route("GET", "/messages/:messageId", async ({ user, params, query }) => {
-    let row = await ownedMessage(host.db, user.id, params["messageId"])
+  /** The person's message with its body (fetched now if needed) and its safe document. */
+  const render = async (userId: string, messageId: string | undefined, allowImages: boolean) => {
+    let row = await ownedMessage(host.db, userId, messageId)
     if (!row.body_fetched && row.uid !== null && Number(row.size) <= ctx.limits.messageBytes) {
       const account = await accountById(host.db, row.account_id)
       const folder = await folderById(host.db, row.folder_id)
@@ -172,14 +173,13 @@ export const messageRoutes = (ctx: MailContext): void => {
         await ctx.sessions
           .of(account)
           .run((client) => fetchBody(ctx.sync, client, folder, { id: row.id, uid }))
-        row = await ownedMessage(host.db, user.id, row.id)
+        row = await ownedMessage(host.db, userId, row.id)
       }
     }
     const attachments = await host.db.query<AttachmentRow>(
       `select * from attachments where message_id = $1 order by part`,
       [row.id],
     )
-    const allowImages = query.get("images") === "allow"
     const expires = new Date(Date.now() + ctx.timings.imageUrlSeconds * 1000)
     const byCid = new Map(
       attachments
@@ -197,18 +197,34 @@ export const messageRoutes = (ctx: MailContext): void => {
                 if (attachment === undefined || !RASTER.test(attachment.mime_type)) return null
                 const token = signToken(
                   ctx.signingKey,
-                  { kind: "cid", userId: user.id, messageId: row.id, attachmentId: attachment.id },
+                  { kind: "cid", userId, messageId: row.id, attachmentId: attachment.id },
                   expires,
                 )
                 return `${ctx.imageOrigin}cid/${token}`
               },
               remote: (url) =>
                 allowImages
-                  ? `${ctx.imageOrigin}img/${signToken(ctx.signingKey, { kind: "remote", userId: user.id, messageId: row.id, url }, expires)}`
+                  ? `${ctx.imageOrigin}img/${signToken(ctx.signingKey, { kind: "remote", userId, messageId: row.id, url }, expires)}`
                   : null,
             },
             ctx.imageOrigin,
           )
+    const document =
+      sanitized === null
+        ? row.body_text === null
+          ? null
+          : textDocument(row.body_text, ctx.imageOrigin)
+        : mailDocument(sanitized, ctx.imageOrigin)
+    return { row, attachments, sanitized, document }
+  }
+
+  route("GET", "/messages/:messageId", async ({ user, params, query }) => {
+    const allowImages = query.get("images") === "allow"
+    const { row, attachments, sanitized, document } = await render(
+      user.id,
+      params["messageId"],
+      allowImages,
+    )
     const recipients = recipientsOf(row)
     return json({
       message: {
@@ -224,15 +240,26 @@ export const messageRoutes = (ctx: MailContext): void => {
         })),
         bodyAvailable: row.body_fetched,
         text: row.body_text ?? "",
-        document:
-          sanitized === null
-            ? row.body_text === null
-              ? null
-              : textDocument(row.body_text, ctx.imageOrigin)
-            : mailDocument(sanitized, ctx.imageOrigin),
+        document,
         remoteImages: sanitized?.remoteImages ?? 0,
         blockedImages: sanitized?.blockedImages ?? 0,
         imagesAllowed: allowImages,
+      },
+    })
+  })
+
+  // The same document as a page, for `<iframe sandbox src>`: its policy also arrives as a header,
+  // so it does not inherit the app's policy the way a `srcdoc` document would.
+  route("GET", "/messages/:messageId/document", async ({ user, params, query }) => {
+    const { document } = await render(user.id, params["messageId"], query.get("images") === "allow")
+    if (document === null) throw new HttpError(409, "no_body", "The message body is not available")
+    return new Response(document, {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": `${documentPolicy(ctx.imageOrigin)}; sandbox`,
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "cache-control": "private, no-store",
       },
     })
   })
