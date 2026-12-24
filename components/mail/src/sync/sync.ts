@@ -109,20 +109,39 @@ const flagColumns = (flags: Set<string> | undefined) => ({
   draft: flags?.has("\\Draft") ?? false,
 })
 
-/** Postgres refuses NUL in text and in JSON strings; a sender can put one anywhere. */
-const clean = (value: string): string => value.replaceAll("\u0000", "")
+/**
+ * Postgres refuses NUL in text and JSON strings and a lone surrogate in JSON; a sender can put
+ * either anywhere. Cut first, so a cut through a surrogate pair is repaired too.
+ */
+const clean = (value: string, max = Number.POSITIVE_INFINITY): string =>
+  (value.length > max ? value.slice(0, max) : value).replaceAll("\u0000", "").toWellFormed()
 
 const addresses = (
   list: ReadonlyArray<{ name?: string | undefined; address?: string | undefined }> | undefined,
 ) =>
-  (list ?? [])
-    .slice(0, 200)
-    .map((entry) => ({ name: clean(entry.name ?? ""), address: clean(entry.address ?? "") }))
+  (Array.isArray(list) ? list : []).slice(0, 200).map((entry) => ({
+    name: clean(String(entry?.name ?? ""), 500),
+    address: clean(String(entry?.address ?? ""), 500),
+  }))
 
-const validDate = (value: Date | string | undefined): Date | null => {
-  if (value === undefined) return null
+/** A date Postgres stores: years 1 to 9999, else null. */
+const validDate = (value: unknown): Date | null => {
+  if (!(value instanceof Date) && typeof value !== "string") return null
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date
+  const year = date.getUTCFullYear()
+  return Number.isNaN(date.getTime()) || year < 1 || year > 9999 ? null : date
+}
+
+/** A size for an `integer` column. */
+const validSize = (value: unknown): number => {
+  const size = Math.trunc(Number(value))
+  return Number.isFinite(size) ? Math.min(Math.max(size, 0), 2_147_483_647) : 0
+}
+
+/** A mod-sequence for a `numeric(20)` column; anything else is not stored. */
+const modseqText = (value: bigint | number | undefined): string | null => {
+  const text = value?.toString() ?? null
+  return text !== null && /^\d{1,20}$/.test(text) ? text : null
 }
 
 /** Whether a flag change of the message `m` still waits to be sent to the server. */
@@ -157,16 +176,18 @@ const storeMessage = async (
       flags.flagged,
       flags.answered,
       flags.draft,
-      meta.modseq?.toString() ?? null,
+      modseqText(meta.modseq),
     ],
   )
   if (existing !== undefined) return null
   const envelope = meta.envelope ?? {}
-  const headers = clean(meta.headers?.toString("utf8") ?? "")
+  const headers = clean(meta.headers?.toString("utf8") ?? "", 64 * 1024)
   const inReplyTo =
-    messageIds(clean(envelope.inReplyTo ?? "") || headerValue(headers, "in-reply-to"))[0] ?? null
+    messageIds(
+      clean(String(envelope.inReplyTo ?? ""), 64 * 1024) || headerValue(headers, "in-reply-to"),
+    )[0] ?? null
   const refs = messageIds(headerValue(headers, "references")).slice(-50)
-  const messageId = messageIds(clean(envelope.messageId ?? ""))[0] ?? null
+  const messageId = messageIds(clean(String(envelope.messageId ?? ""), 64 * 1024))[0] ?? null
   if (messageId !== null) {
     // A message moved here on a server that does not report new UIDs: its row takes this UID.
     const [claimed] = await tx.query<{ id: string }>(
@@ -178,10 +199,10 @@ const storeMessage = async (
     )
     if (claimed !== undefined) return null
   }
-  const subject = clean(envelope.subject ?? "").slice(0, 998)
+  const subject = clean(String(envelope.subject ?? ""), 998)
   const receivedAt = validDate(meta.internalDate) ?? validDate(envelope.date) ?? new Date()
-  const sender = envelope.from?.[0]
-  const from = { name: clean(sender?.name ?? ""), address: clean(sender?.address ?? "") }
+  const [from] = addresses(envelope.from?.slice(0, 1))
+  const sender = from ?? { name: "", address: "" }
   const threadId = await assignThread(tx, {
     accountId: account.id,
     messageId,
@@ -205,15 +226,15 @@ const storeMessage = async (
       account.id,
       folder.id,
       meta.uid,
-      meta.modseq?.toString() ?? null,
+      modseqText(meta.modseq),
       messageId,
       inReplyTo,
       refs,
       threadId,
       subject,
-      baseSubject(subject),
-      from.name.slice(0, 500),
-      from.address.slice(0, 500),
+      clean(baseSubject(subject)),
+      sender.name,
+      sender.address,
       JSON.stringify({
         to: addresses(envelope.to),
         cc: addresses(envelope.cc),
@@ -222,13 +243,13 @@ const storeMessage = async (
       }),
       validDate(envelope.date),
       receivedAt,
-      meta.size ?? 0,
+      validSize(meta.size),
       flags.seen,
       flags.flagged,
       flags.answered,
       flags.draft,
       parts.some((part) => !part.inline),
-      text === null ? "" : snippetOf(text),
+      text === null ? "" : clean(snippetOf(text)),
       body !== null,
       text,
       html,
@@ -241,17 +262,17 @@ const storeMessage = async (
       [
         crypto.randomUUID(),
         id,
-        part.part,
+        clean(part.part, 200),
         clean(part.filename),
         part.mimeType,
-        part.size,
+        validSize(part.size),
         part.contentId === null ? null : clean(part.contentId),
         part.inline,
       ],
     )
   }
   if (flags.seen) return null
-  return { id, threadId, fromName: from.name, fromAddress: from.address, subject }
+  return { id, threadId, fromName: sender.name, fromAddress: sender.address, subject }
 }
 
 const METADATA = {
@@ -279,7 +300,7 @@ const fetchChunk = async (
     { uid: true },
   )
   const limit = deps.limits.syncBodyBytes
-  const small = metas.filter((meta) => (meta.size ?? 0) <= limit).map((meta) => meta.uid)
+  const small = metas.filter((meta) => validSize(meta.size) <= limit).map((meta) => meta.uid)
   const bodies = new Map<number, ParsedBody>()
   if (small.length > 0) {
     // The reported size is the server's word: never take more than the limit, and parse each
@@ -342,8 +363,16 @@ const fetchChunk = async (
         }
       }
     }
-    // Nothing at all could be stored: the database is the problem, not the mail.
-    if (stored === 0 && metas.length > 0) throw error
+    // Nothing could be stored. If the database answers, the mail is what it refuses: the folder
+    // moves past it. If it does not, the database is the problem and the pass stops.
+    if (stored === 0 && metas.length > 0) {
+      await deps.db.query(`select 1`)
+      deps.log.warn("No message of a chunk could be stored; moving past them", {
+        accountId: account.id,
+        folderId: folder.id,
+        count: metas.length,
+      })
+    }
     await deps.db.transaction(progress)
     return arrived
   }
@@ -430,7 +459,7 @@ export const applyFlags = async (
           flags.flagged,
           flags.answered,
           flags.draft,
-          message.modseq?.toString() ?? null,
+          modseqText(message.modseq),
           force,
         ],
       )
@@ -476,7 +505,7 @@ export const syncFolder = async (
             folder.id,
             box.uidValidity.toString(),
             Math.max(box.uidNext - 1, 0),
-            box.highestModseq?.toString() ?? null,
+            modseqText(box.highestModseq),
           ],
         )
       })
@@ -562,7 +591,7 @@ export const syncFolder = async (
 
     await deps.db.query(`update folders set highest_modseq = $2 where id = $1`, [
       folder.id,
-      box.highestModseq?.toString() ?? null,
+      modseqText(box.highestModseq),
     ])
     return { changed, arrived }
   } finally {
