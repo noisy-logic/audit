@@ -12,7 +12,7 @@ import {
   type VaultImportFailure,
 } from "@audit/domain/docs/vault"
 import { baseName, entryPath, folderOf, isHiddenEntry, isNotePath, joinPath } from "./paths.ts"
-import type { ZipEntry } from "./ports.ts"
+import type { ZipEntry } from "../shared/zip.ts"
 
 /** A file of the vault and the zip entry holding it. */
 export interface PlannedFile {

@@ -14,8 +14,8 @@ import type { IdGenerator } from "@audit/application/shared/ids"
 import { idGeneratorLayer } from "@audit/infrastructure/ids"
 import type { MediaProcessor } from "@audit/application/files/ports"
 import { mediaProcessorLayer } from "@audit/infrastructure/media"
-import type { VaultArchive } from "@audit/application/vault/ports"
-import { vaultArchiveLayer } from "@audit/infrastructure/zip"
+import type { ZipArchive } from "@audit/application/shared/zip"
+import { zipArchiveLayer } from "@audit/infrastructure/zip"
 import type { MailMessage, Mailer } from "@audit/application/notifications/mail"
 import { recordingMailer } from "@audit/infrastructure/mail/recording"
 import { PasswordBreaches } from "@audit/application/admin/passwords"
@@ -69,6 +69,9 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
   logLevel: "warn",
   otelEndpoint: Option.none(),
   webDist: dataDir,
+  components: true,
+  componentUploads: false,
+  componentsDir: join(dataDir, "bundled-components"),
 })
 
 /** Everything commands and queries need, as in the server. */
@@ -82,7 +85,7 @@ export type TestServices =
   | IdGenerator
   | BlobStore
   | MediaProcessor
-  | VaultArchive
+  | ZipArchive
   | Secrets
   | Jobs
   | Mailer
@@ -259,7 +262,7 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
     inProcessEventBusLayer,
     blobStoreLayer,
     mediaProcessorLayer,
-    vaultArchiveLayer,
+    zipArchiveLayer,
     secretsLayer,
     jobs.layer,
     recordingMailer(mail),

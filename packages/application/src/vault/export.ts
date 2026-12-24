@@ -28,7 +28,7 @@ import { ReferenceStore, resolveEntities } from "../references.ts"
 import { BlobStore } from "../shared/blob-store.ts"
 import { record } from "../trail.ts"
 import { joinPath, uniqueName, vaultName } from "./paths.ts"
-import { VaultArchive, type ZipFile } from "./ports.ts"
+import { ZipArchive, type ZipFile } from "../shared/zip.ts"
 
 /** Folder of the vault holding its attachments. */
 const ATTACHMENTS = "attachments"
@@ -392,6 +392,6 @@ export const exportVault = Command.make("vault.export", {
 /** The prepared vault as a zip byte stream. */
 export const vaultZip = (vault: PreparedVaultExport) =>
   Effect.gen(function* () {
-    const archive = yield* VaultArchive
+    const archive = yield* ZipArchive
     return archive.write(Stream.fromIterable(vault.entries))
   })

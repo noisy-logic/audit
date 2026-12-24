@@ -45,6 +45,15 @@ const workspaceEvents: Partial<Record<DomainEvent["_tag"], true>> = {
   WorkspaceUpdated: true,
   ProfileUpdated: true,
   TagsChanged: true,
+  ComponentsChanged: true,
+}
+
+/** Events meant for one person, which go only to their `inbox`, whichever scopes they hold. */
+const personalEvents: Partial<Record<DomainEvent["_tag"], true>> = {
+  NotificationChanged: true,
+  ReadStateChanged: true,
+  PreferencesChanged: true,
+  ComponentRealtime: true,
 }
 
 /** Event kinds announcing a soft deletion, after which `entity.read` fails for everyone. */
@@ -75,12 +84,8 @@ interface Subscription {
 }
 
 const inScope = (subscription: Subscription, event: DomainEvent): boolean => {
-  // Notifications and per-user read state go only to their recipient, whichever scopes they hold.
-  if (
-    event._tag === "NotificationChanged" ||
-    event._tag === "ReadStateChanged" ||
-    event._tag === "PreferencesChanged"
-  ) {
+  // Notifications, per-user read state and component pushes go only to their recipient.
+  if (personalEvents[event._tag] === true && "userId" in event) {
     return subscription.inbox && subscription.userId === event.userId
   }
   if (event._tag === "DocChanged") {
@@ -133,9 +138,7 @@ export class Realtime extends Context.Service<Realtime, RealtimeShape>()(
        * the lookups; a replay builds a fresh one, since access may have changed since.
        */
       const readersFor = (event: DomainEvent): Effect.Effect<Readers> =>
-        event._tag === "NotificationChanged" ||
-        event._tag === "ReadStateChanged" ||
-        event._tag === "PreferencesChanged"
+        personalEvents[event._tag] === true
           ? Effect.succeed(everyone)
           : event._tag === "InvitesChanged"
             ? Effect.succeed(inviteManagers)

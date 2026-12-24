@@ -1,17 +1,17 @@
 /**
- * The zip codec behind `VaultArchive` (PKWARE APPNOTE, stored and deflate only, no ZIP64).
+ * The zip codec behind `ZipArchive` (PKWARE APPNOTE, stored and deflate only, no ZIP64).
  * Reading only touches slices of the `Blob`: the end of the zip for the central directory, then
  * each entry's local header and data. Inflation is capped at the entry's declared size, so a
  * declared size that lies fails as `corrupt` instead of filling memory. Writing emits each entry
  * as it arrives, then the central directory.
  */
 import {
-  VaultArchive,
-  VaultArchiveError,
-  type VaultArchiveErrorReason,
+  ZipArchive,
+  ZipArchiveError,
+  type ZipArchiveErrorReason,
   type ZipEntry,
   type ZipFile,
-} from "@audit/application/vault/ports"
+} from "@audit/application/shared/zip"
 import { Effect, Layer, Stream } from "effect"
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib"
 
@@ -46,8 +46,8 @@ const DOS_DATE = (1 << 5) | 1
 const MAX_16 = 0xffff
 const MAX_32 = 0xffffffff
 
-const fail = (reason: VaultArchiveErrorReason, entry = "") =>
-  Effect.fail(new VaultArchiveError({ reason, entry }))
+const fail = (reason: ZipArchiveErrorReason, entry = "") =>
+  Effect.fail(new ZipArchiveError({ reason, entry }))
 
 /** Bytes `start` to `end` of the zip; shorter when the zip ends first. */
 const slice = (zip: Blob, start: number, end: number) =>
@@ -287,4 +287,4 @@ const write = <E, R>(files: Stream.Stream<ZipFile, E, R>): Stream.Stream<Uint8Ar
     )
   })
 
-export const vaultArchiveLayer = Layer.succeed(VaultArchive, { list, read, write })
+export const zipArchiveLayer = Layer.succeed(ZipArchive, { list, read, write })

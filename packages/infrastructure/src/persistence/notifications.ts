@@ -125,7 +125,7 @@ export const NotificationStoreLive = Layer.effect(
                 id: row.id as NotificationId,
                 userId: row.userId as UserId,
                 kind: row.kind,
-                entityId: row.entityId as EntityId,
+                entityId: row.entityId as EntityId | null,
                 actorId: row.actorId as UserId | null,
                 payload: row.payload,
                 archivedAt: row.archivedAt,
@@ -175,7 +175,7 @@ export const NotificationStoreLive = Layer.effect(
             Effect.map((rows) =>
               rows.map((row) => ({
                 id: row.id as NotificationId,
-                entityId: row.entityId as EntityId,
+                entityId: row.entityId as EntityId | null,
               })),
             ),
             Effect.orDie,
@@ -334,7 +334,11 @@ export const NotificationReadsLive = Layer.effect(
             and(
               eq(notifications.userId, viewer),
               archived ? isNotNull(notifications.archivedAt) : isNull(notifications.archivedAt),
-              visibleTo(viewer, sql`${notifications.entityId}`),
+              // A component notification has no entity; every other kind needs a visible one.
+              or(
+                and(isNull(notifications.entityId), eq(notifications.kind, "component")),
+                visibleTo(viewer, sql`${notifications.entityId}`),
+              ),
             ),
           )
           .orderBy(desc(notifications.createdAt))
@@ -344,7 +348,7 @@ export const NotificationReadsLive = Layer.effect(
               rows.map((row): Notification => ({
                 id: row.id as NotificationId,
                 kind: row.kind,
-                entityId: row.entityId as EntityId,
+                entityId: row.entityId as EntityId | null,
                 actorId: row.actorId as UserId | null,
                 payload: row.payload,
                 groupKey: row.groupKey,

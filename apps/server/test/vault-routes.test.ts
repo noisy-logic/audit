@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { VaultArchive } from "@audit/application/vault/ports"
+import { ZipArchive } from "@audit/application/shared/zip"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { PASSWORD, setupWorkspace, type Person } from "@audit/testkit/fixtures"
@@ -22,7 +22,7 @@ const freePort = (): number => {
 const zipOf = (files: Record<string, string>) =>
   db.runtime.runPromise(
     Effect.gen(function* () {
-      const archive = yield* VaultArchive
+      const archive = yield* ZipArchive
       const chunks = yield* Stream.runCollect(
         archive.write(
           Stream.fromIterable(
@@ -103,7 +103,7 @@ describe("vault routes", () => {
     const zip = await exported.blob()
     const names = await db.runtime.runPromise(
       Effect.gen(function* () {
-        const archive = yield* VaultArchive
+        const archive = yield* ZipArchive
         const entries = yield* archive.list(zip, { maxEntries: 100 })
         return entries.map((entry) => entry.name)
       }),
