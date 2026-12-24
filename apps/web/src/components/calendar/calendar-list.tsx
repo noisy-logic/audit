@@ -4,6 +4,7 @@ import type { CalendarSummary } from "@audit/domain/calendar/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Input } from "@audit/ui/input.tsx"
+import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { Plus } from "lucide-react"
 import { toast } from "sonner"
@@ -14,9 +15,14 @@ import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.t
 import type { EntityTarget } from "../actions/types.ts"
 import { ErrorMessage } from "../feedback.tsx"
 
-/** Calendar sidebar: visibility, colour, per-calendar actions and the task overlay toggle. */
+/**
+ * Calendar sidebar: visibility, colour, per-calendar actions and the task overlay toggle. While the
+ * calendars load (`pending`), only placeholder rows show: the controls under the list come with
+ * it, so they never move down when the rows arrive.
+ */
 export function CalendarList({
   calendars,
+  pending,
   hidden,
   showTasks,
   onVisibleChange,
@@ -26,6 +32,7 @@ export function CalendarList({
   onImport,
 }: {
   readonly calendars: ReadonlyArray<CalendarSummary>
+  readonly pending: boolean
   readonly hidden: ReadonlySet<string>
   readonly showTasks: boolean
   readonly onVisibleChange: (calendarId: string, visible: boolean) => void
@@ -57,31 +64,44 @@ export function CalendarList({
         </Tooltip>
       </div>
 
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
-        {calendars.map((calendar) => (
-          <CalendarRow
-            key={calendar.id}
-            calendar={calendar}
-            visible={!hidden.has(calendar.id)}
-            onVisibleChange={onVisibleChange}
-            onEdit={onEdit}
-            onImport={onImport}
-          />
-        ))}
-      </ul>
+      {pending ? (
+        <ul aria-busy="true" className="grid gap-0.5">
+          {Array.from({ length: 3 }, (_, index) => (
+            <li key={index} className="flex h-8 items-center gap-2 px-1">
+              <Skeleton className="size-4" />
+              <Skeleton className="h-4 flex-1" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+            {calendars.map((calendar) => (
+              <CalendarRow
+                key={calendar.id}
+                calendar={calendar}
+                visible={!hidden.has(calendar.id)}
+                onVisibleChange={onVisibleChange}
+                onEdit={onEdit}
+                onImport={onImport}
+              />
+            ))}
+          </ul>
 
-      <label htmlFor="calendar-show-tasks" className="flex items-center gap-2 text-sm">
-        <Checkbox
-          id="calendar-show-tasks"
-          checked={showTasks}
-          onCheckedChange={(checked) => onShowTasksChange(checked === true)}
-        />
-        <span>
-          <Trans>Show task due dates</Trans>
-        </span>
-      </label>
+          <label htmlFor="calendar-show-tasks" className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id="calendar-show-tasks"
+              checked={showTasks}
+              onCheckedChange={(checked) => onShowTasksChange(checked === true)}
+            />
+            <span>
+              <Trans>Show task due dates</Trans>
+            </span>
+          </label>
 
-      <IcsFeedPanel />
+          <IcsFeedPanel />
+        </>
+      )}
     </section>
   )
 }
