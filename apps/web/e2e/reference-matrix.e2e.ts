@@ -79,7 +79,10 @@ test("links from chat, an event description and a doc comment are backlinks with
     endsAt: new Date(start.getTime() + 3_600_000).toISOString(),
     allDay: false,
     timezone: "UTC",
+    rrule: null,
     location: "",
+    attendees: [],
+    reminders: [],
   })
 
   const commented = await api<Created>(page.request, "POST", "/api/docs", {
