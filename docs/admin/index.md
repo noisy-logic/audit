@@ -118,7 +118,9 @@ Message purging keeps pinned messages; replies to purged messages become tombsto
 
 - **Settings**: enable AI for the workspace, choose allowed roles (default `owner`, `admin`,
   `member`), turn each feature on or off, set an optional monthly token budget, and set conversation
-  retention (1–3650 days, default 90).
+  retention (1–3650 days, default 90). **Generated answers** (on by default) lets answers include
+  tables, charts, figures and buttons; turning it off makes every answer text for everyone, and
+  nobody can turn it back on for themselves.
 - **Providers**: add, edit, delete and test providers (`openai`, `anthropic`, `google`, `openrouter`,
   `openai_compatible`). Keys are sealed; only the last four characters are displayed.
 - **Usage**: monthly token usage.

@@ -2,7 +2,8 @@ import { t as tMacro } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState, type FormEvent } from "react"
+import { useId, useState, type FormEvent, type ReactNode } from "react"
+import { PlugZap } from "lucide-react"
 import { toast } from "sonner"
 import type {
   AiFeature,
@@ -19,6 +20,7 @@ import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@audit/ui/empty.tsx"
 import {
   Dialog,
   DialogContent,
@@ -155,6 +157,69 @@ function AiAdminPage() {
   )
 }
 
+/** A titled group of settings inside the workspace AI form. */
+function SettingsSection({
+  title,
+  description,
+  children,
+}: {
+  readonly title: string
+  readonly description?: string
+  readonly children: ReactNode
+}) {
+  const id = useId()
+  return (
+    <section
+      aria-labelledby={id}
+      className="grid gap-4 py-5 first:pt-0 last:pb-0 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-8"
+    >
+      <div className="space-y-1">
+        <h3 id={id} className="text-base font-medium text-fg-strong">
+          {title}
+        </h3>
+        {description === undefined ? null : <p className="text-sm text-fg-muted">{description}</p>}
+      </div>
+      <div className="min-w-0 space-y-4">{children}</div>
+    </section>
+  )
+}
+
+/** A labelled switch row, with an optional explanation under the label. */
+function SwitchRow({
+  id,
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  readonly id: string
+  readonly label: string
+  readonly hint?: string
+  readonly checked: boolean
+  readonly onChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-md border border-hairline px-3 py-(--row-py) max-md:min-h-11">
+      <div className="min-w-0 space-y-0.5">
+        <Label htmlFor={id} className="font-normal">
+          {label}
+        </Label>
+        {hint === undefined ? null : (
+          <p id={`${id}-hint`} className="text-xs text-fg-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+      <Switch
+        id={id}
+        aria-describedby={hint === undefined ? undefined : `${id}-hint`}
+        checked={checked}
+        onCheckedChange={onChange}
+      />
+    </div>
+  )
+}
+
 function SettingsForm({
   settings,
   providers,
@@ -176,6 +241,8 @@ function SettingsForm({
       callApi((api) => api.aiAdmin.updateSettings({ payload: input })),
     onSuccess: (saved) => {
       queryClient.setQueryData(aiKeys.settings, saved)
+      // The assistant panel reads the workspace switches through the person's own status.
+      void queryClient.invalidateQueries({ queryKey: ["ai", "status"] })
       toast.success(t`AI settings saved`)
     },
   })
@@ -191,6 +258,7 @@ function SettingsForm({
       monthlyTokenBudget: trimmedBudget === "" ? null : Number(trimmedBudget),
       conversationRetentionDays: Number(retention.trim()),
       features: draft.features,
+      generativeUi: draft.generativeUi,
     })
   }
 
@@ -207,150 +275,168 @@ function SettingsForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="space-y-6" onSubmit={onSubmit}>
-          <div className="flex max-w-2xl items-center justify-between gap-4 rounded-md border p-3">
-            <Label htmlFor="aiEnabled">
-              <Trans>AI enabled</Trans>
-            </Label>
-            <Switch
+        <form className="divide-y divide-hairline" onSubmit={onSubmit}>
+          <SettingsSection title={t`Access`} description={t`Who may use AI in this workspace.`}>
+            <SwitchRow
               id="aiEnabled"
+              label={t`AI enabled`}
               checked={draft.enabled}
-              onCheckedChange={(checked) => setDraft({ ...draft, enabled: checked })}
+              onChange={(checked) => setDraft({ ...draft, enabled: checked })}
             />
-          </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">
+                <Trans>Allowed roles</Trans>
+              </legend>
+              <div className="flex flex-wrap gap-x-6 gap-y-2 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-0">
+                {ROLES.map((role) => (
+                  <div key={role} className="flex items-center gap-2 max-md:min-h-11">
+                    <Checkbox
+                      id={`role-${role}`}
+                      checked={draft.allowedRoles.includes(role)}
+                      onCheckedChange={(checked) =>
+                        setDraft((current) => ({
+                          ...current,
+                          allowedRoles: ROLES.filter((r) =>
+                            r === role ? checked === true : current.allowedRoles.includes(r),
+                          ),
+                        }))
+                      }
+                    />
+                    <Label
+                      htmlFor={`role-${role}`}
+                      className="font-normal max-md:flex-1 max-md:self-stretch"
+                    >
+                      {labels.role[role]}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+          </SettingsSection>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <SettingsSection
+            title={t`Providers`}
+            description={t`The provider that answers, and the one that indexes for semantic search.`}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="defaultProvider">
+                  <Trans>Default provider</Trans>
+                </Label>
+                <ProviderSelect
+                  id="defaultProvider"
+                  value={draft.defaultProviderId}
+                  providers={providers}
+                  onChange={(next) => setDraft({ ...draft, defaultProviderId: next })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="embeddingProvider">
+                  <Trans>Embedding provider</Trans>
+                </Label>
+                <ProviderSelect
+                  id="embeddingProvider"
+                  value={draft.embeddingProviderId}
+                  providers={providers}
+                  onChange={(next) => setDraft({ ...draft, embeddingProviderId: next })}
+                />
+              </div>
+            </div>
+          </SettingsSection>
+
+          <SettingsSection title={t`Limits`}>
             <div className="space-y-2">
-              <Label htmlFor="defaultProvider">
-                <Trans>Default provider</Trans>
+              <Label htmlFor="monthlyTokenBudget">
+                <Trans>Monthly token budget</Trans>
               </Label>
-              <ProviderSelect
-                id="defaultProvider"
-                value={draft.defaultProviderId}
-                providers={providers}
-                onChange={(next) => setDraft({ ...draft, defaultProviderId: next })}
+              <Input
+                id="monthlyTokenBudget"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                className={fieldWidth.xs}
+                placeholder={t`No limit`}
+                aria-describedby="monthlyTokenBudget-hint"
+                value={budget}
+                onChange={(event) => setBudget(event.currentTarget.value)}
               />
+              <p id="monthlyTokenBudget-hint" className="text-xs text-fg-muted">
+                <Trans>
+                  Leave empty for no limit. Counts input and output tokens across the workspace.
+                </Trans>
+              </p>
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="embeddingProvider">
-                <Trans>Embedding provider</Trans>
+              <Label htmlFor="conversationRetentionDays">
+                <Trans>Keep AI conversations for (days)</Trans>
               </Label>
-              <ProviderSelect
-                id="embeddingProvider"
-                value={draft.embeddingProviderId}
-                providers={providers}
-                onChange={(next) => setDraft({ ...draft, embeddingProviderId: next })}
+              <Input
+                id="conversationRetentionDays"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={3650}
+                step={1}
+                className={fieldWidth.xs}
+                required
+                aria-describedby="conversationRetentionDays-hint"
+                value={retention}
+                onChange={(event) => setRetention(event.currentTarget.value)}
               />
+              <p id="conversationRetentionDays-hint" className="text-xs text-fg-muted">
+                <Trans>
+                  Conversations unused for longer than this are deleted, with their messages.
+                </Trans>
+              </p>
             </div>
-          </div>
+          </SettingsSection>
 
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">
-              <Trans>Allowed roles</Trans>
-            </legend>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-0">
-              {ROLES.map((role) => (
-                <div key={role} className="flex items-center gap-2 max-md:min-h-11">
-                  <Checkbox
-                    id={`role-${role}`}
-                    checked={draft.allowedRoles.includes(role)}
-                    onCheckedChange={(checked) =>
-                      setDraft((current) => ({
-                        ...current,
-                        allowedRoles: ROLES.filter((r) =>
-                          r === role ? checked === true : current.allowedRoles.includes(r),
-                        ),
-                      }))
-                    }
-                  />
-                  <Label
-                    htmlFor={`role-${role}`}
-                    className="font-normal max-md:flex-1 max-md:self-stretch"
-                  >
-                    {labels.role[role]}
-                  </Label>
-                </div>
-              ))}
-            </div>
-          </fieldset>
-
-          <div className="space-y-2">
-            <Label htmlFor="monthlyTokenBudget">
-              <Trans>Monthly token budget</Trans>
-            </Label>
-            <Input
-              id="monthlyTokenBudget"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              className={fieldWidth.xs}
-              placeholder={t`No limit`}
-              value={budget}
-              onChange={(event) => setBudget(event.currentTarget.value)}
-            />
-            <p className="text-xs text-fg-muted">
-              <Trans>
-                Leave empty for no limit. Counts input and output tokens across the workspace.
-              </Trans>
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="conversationRetentionDays">
-              <Trans>Keep AI conversations for (days)</Trans>
-            </Label>
-            <Input
-              id="conversationRetentionDays"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={3650}
-              step={1}
-              className={fieldWidth.xs}
-              required
-              value={retention}
-              onChange={(event) => setRetention(event.currentTarget.value)}
-            />
-            <p className="text-xs text-fg-muted">
-              <Trans>
-                Conversations unused for longer than this are deleted, with their messages.
-              </Trans>
-            </p>
-          </div>
-
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">
-              <Trans>Features</Trans>
-            </legend>
-            <div className="grid max-w-2xl gap-3">
+          <SettingsSection
+            title={t`Features`}
+            description={t`Each one can be turned off on its own.`}
+          >
+            <fieldset className="grid gap-2">
+              <legend className="sr-only">
+                <Trans>Features</Trans>
+              </legend>
               {FEATURES.map((feature) => (
-                <div
+                <SwitchRow
                   key={feature}
-                  className="flex items-center justify-between gap-4 rounded-md border p-3"
-                >
-                  <Label htmlFor={`feature-${feature}`} className="font-normal">
-                    {labels.feature[feature]}
-                  </Label>
-                  <Switch
-                    id={`feature-${feature}`}
-                    checked={draft.features[feature]}
-                    onCheckedChange={(checked) =>
-                      setDraft((current) => ({
-                        ...current,
-                        features: { ...current.features, [feature]: checked },
-                      }))
-                    }
-                  />
-                </div>
+                  id={`feature-${feature}`}
+                  label={labels.feature[feature]}
+                  checked={draft.features[feature]}
+                  onChange={(checked) =>
+                    setDraft((current) => ({
+                      ...current,
+                      features: { ...current.features, [feature]: checked },
+                    }))
+                  }
+                />
               ))}
-            </div>
-          </fieldset>
+            </fieldset>
+          </SettingsSection>
 
-          {save.error !== null && <ErrorMessage error={save.error} />}
-          <Button type="submit" disabled={save.isPending}>
-            <Trans>Save</Trans>
-          </Button>
+          <SettingsSection
+            title={t`Answers`}
+            description={t`How the assistant and summaries present what they find.`}
+          >
+            <SwitchRow
+              id="aiGenerativeUi"
+              label={t`Generated answers`}
+              hint={t`Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider.`}
+              checked={draft.generativeUi}
+              onChange={(checked) => setDraft({ ...draft, generativeUi: checked })}
+            />
+          </SettingsSection>
+
+          <div className="flex flex-wrap items-center gap-3 pt-5">
+            <Button type="submit" disabled={save.isPending}>
+              <Trans>Save</Trans>
+            </Button>
+            {save.error !== null && <ErrorMessage error={save.error} />}
+          </div>
         </form>
       </CardContent>
     </Card>
@@ -424,9 +510,19 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
         </CardHeader>
         <CardContent className="space-y-4">
           {providers.length === 0 ? (
-            <p className="text-sm text-fg-muted">
-              <Trans>No providers yet. Add one below.</Trans>
-            </p>
+            <Empty className="border border-hairline p-6 md:p-6">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <PlugZap aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>
+                  <Trans>No providers yet</Trans>
+                </EmptyTitle>
+                <EmptyDescription>
+                  <Trans>Add one below, then choose it as the default provider.</Trans>
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <Table>
               <TableHeader>
@@ -538,7 +634,7 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
           )}
           {test.error !== null && <ErrorMessage error={test.error} />}
           {editing !== null && (
-            <div className="space-y-4 rounded-md border p-4">
+            <div className="space-y-4 rounded-md border border-hairline p-4">
               <h2 className="text-sm font-medium">
                 <Trans>Edit provider</Trans>
               </h2>
@@ -859,24 +955,30 @@ function UsageCard() {
         {usage.isError && <ErrorMessage error={usage.error} />}
         {usage.data !== undefined && (
           <>
-            <dl className="grid gap-4 sm:grid-cols-3">
+            <dl className="grid gap-2 sm:grid-cols-3 [&>div]:rounded-lg [&>div]:border [&>div]:border-hairline [&>div]:px-3 [&>div]:py-2">
               <div>
                 <dt className="text-xs text-fg-muted">
                   <Trans>Calls</Trans>
                 </dt>
-                <dd className="text-lg font-semibold">{format(usage.data.totals.calls)}</dd>
+                <dd className="text-lg font-semibold tabular-nums">
+                  {format(usage.data.totals.calls)}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-fg-muted">
                   <Trans>Input tokens</Trans>
                 </dt>
-                <dd className="text-lg font-semibold">{format(usage.data.totals.inputTokens)}</dd>
+                <dd className="text-lg font-semibold tabular-nums">
+                  {format(usage.data.totals.inputTokens)}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-fg-muted">
                   <Trans>Output tokens</Trans>
                 </dt>
-                <dd className="text-lg font-semibold">{format(usage.data.totals.outputTokens)}</dd>
+                <dd className="text-lg font-semibold tabular-nums">
+                  {format(usage.data.totals.outputTokens)}
+                </dd>
               </div>
             </dl>
             <UsageTable title={t`By feature`} rows={usage.data.byFeature} format={format} />

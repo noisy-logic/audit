@@ -23,6 +23,36 @@ result was about, that result is hidden in the conversation and is no longer sen
 
 Each reply can use up to six model steps.
 
+## Generated answers
+
+Where structure helps more than prose, an answer can include **generated blocks**: tables, bar,
+line and share charts, key figures, badges, progress, tabs, collapsible sections, callouts, live
+links to tasks, docs, projects, people and events, and buttons or short forms. The rest of the
+answer stays Markdown, and the assistant is told to prefer plain text for short answers.
+
+- Text inside a block (cells, list items, callouts, chart captions) is Markdown too: wikilinks,
+  mentions and citations are the same live links, with the same hover previews and access checks.
+  A link to something you cannot see shows as **Restricted item**.
+- Charts are drawn in the page and have a text description and a **Show the data** table.
+- A button only ever does one of three things: send a question as **your own message**, shown in the
+  conversation (hover or focus it to see the message first; a form adds your answers), open a link
+  (other sites open in a new tab and show their address), or copy text. Nothing is sent until you
+  click, and creating or changing things still goes through proposals.
+- Blocks never contain images, and anything a block cannot show safely (an unknown component, a
+  disallowed action or link, a very large program) is shown as text instead.
+- **Copy answer** and **Insert** always give the text version: plain Markdown with the same
+  information and the same wikilinks, so a pasted or inserted answer keeps its references and
+  backlinks. Exports and the history sent back to the model use the same text version.
+
+Generated answers are on by default. Turn them off for yourself in **Settings → Assistant**; your
+answers, including earlier ones, are then shown as text and the instructions for blocks are no
+longer sent to the provider. When an admin turns them off for the workspace, the switch is disabled
+and says why.
+
+Summaries (document, channel, column, week and meeting prep) can include blocks too. Rewrites,
+grammar fixes, translations, drafted replies and anything the assistant writes into a document,
+task, event or message are always plain Markdown, and channel messages never contain blocks.
+
 ## Changes need your approval
 
 Write tools never change data directly. They create a **proposal**:
@@ -35,8 +65,8 @@ Write tools never change data directly. They create a **proposal**:
 Proposals appear as pending. Approve to run the change with your permissions, or reject it.
 Proposals expire after 24 hours. You receive an inbox notification when a proposal is created.
 
-Two tools can be approved automatically if you add them to **Auto-approve tools** in your
-preferences: `link_entities` and `draft_message`. All other tools always need your approval.
+Two tools can be approved automatically if you turn them on in **Settings → Assistant**
+(**Changes without review**): `link_entities` and `draft_message`. All other tools always need your approval.
 
 ## Links the assistant writes
 

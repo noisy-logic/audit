@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import type { AiActionInput } from "@audit/domain/ai/schema"
 import { Button } from "@audit/ui/button.tsx"
 import {
@@ -11,7 +11,8 @@ import {
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
 import { callApi } from "../../lib/api.ts"
-import { MarkdownText } from "../rich-text/rich-text.tsx"
+import { aiStatusQuery } from "../../lib/ai.ts"
+import { AnswerText, answerAsText } from "./generated/answer.tsx"
 
 /** Runs a one-shot AI action (`POST /api/ai/actions`). Results are read by the caller. */
 export const useAiAction = () =>
@@ -19,7 +20,10 @@ export const useAiAction = () =>
     mutationFn: (input: AiActionInput) => callApi((api) => api.ai.action({ payload: input })),
   })
 
-/** Shows generated text with Copy and, when the caller can apply it, Insert. */
+/**
+ * Shows generated text with Copy and, when the caller can apply it, Insert. A summary may hold
+ * generated blocks; Copy and Insert always take its text version, plain Markdown with its links.
+ */
 export function AiTextDialog({
   open,
   onOpenChange,
@@ -34,39 +38,46 @@ export function AiTextDialog({
   readonly onInsert?: ((text: string) => void) | undefined
 }) {
   const { t } = useLingui()
-  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle")
+  const status = useQuery(aiStatusQuery)
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle")
 
-  const copy = async () => {
+  const copyText = async () => {
     try {
-      await navigator.clipboard.writeText(text)
-      setStatus("copied")
+      await navigator.clipboard.writeText(await answerAsText(text))
+      setCopy("copied")
     } catch {
-      setStatus("failed")
+      setCopy("failed")
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-recessed/40 p-3 text-sm">
-          {text === "" ? <Trans>No result.</Trans> : <MarkdownText markdown={text} />}
+        <div className="max-h-[60vh] overflow-y-auto rounded-md border border-hairline bg-recessed/40 p-3 text-sm">
+          {text === "" ? (
+            <Trans>No result.</Trans>
+          ) : (
+            <AnswerText text={text} generative={status.data?.generativeUi ?? false} />
+          )}
         </div>
         <output aria-live="polite" className="text-sm text-fg-muted">
-          {status === "copied" ? t`Copied.` : null}
-          {status === "failed" ? t`Copy failed. Select the text and copy it manually.` : null}
+          {copy === "copied" ? t`Copied.` : null}
+          {copy === "failed" ? t`Copy failed. Select the text and copy it manually.` : null}
         </output>
         <DialogFooter>
-          <Button variant="outline" onClick={() => void copy()}>
+          <Button variant="outline" onClick={() => void copyText()}>
             <Trans>Copy</Trans>
           </Button>
           {onInsert === undefined ? null : (
             <Button
               onClick={() => {
-                onInsert(text)
-                onOpenChange(false)
+                void answerAsText(text).then((plain) => {
+                  onInsert(plain)
+                  onOpenChange(false)
+                })
               }}
             >
               <Trans>Insert</Trans>

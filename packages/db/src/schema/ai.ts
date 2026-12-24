@@ -108,6 +108,8 @@ export const aiSettings = pgTable(
     /** Days an AI conversation is kept after its last activity. */
     conversationRetentionDays: integer("conversation_retention_days").notNull().default(90),
     features: jsonb("features").notNull().default({}),
+    /** Answers may include generated blocks; off turns them off for everyone. */
+    generativeUi: boolean("generative_ui").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -122,7 +124,7 @@ export const aiSettings = pgTable(
 )
 
 /** Per person AI preferences. `autoApproveTools` lists low-risk tool names that run without a
- * proposal. */
+ * proposal; `generativeUi` is the person's own switch for generated blocks in answers. */
 export const aiUserPreferences = pgTable("ai_user_preferences", {
   userId: uuid("user_id")
     .primaryKey()
@@ -131,6 +133,7 @@ export const aiUserPreferences = pgTable("ai_user_preferences", {
     .array()
     .notNull()
     .default(sql`'{}'`),
+  generativeUi: boolean("generative_ui").notNull().default(true),
   updatedAt: updatedAt(),
 })
 

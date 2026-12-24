@@ -40645,6 +40645,9 @@
                         "calendar"
                       ],
                       "additionalProperties": false
+                    },
+                    "generativeUi": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -40654,7 +40657,8 @@
                     "allowedRoles",
                     "monthlyTokenBudget",
                     "conversationRetentionDays",
-                    "features"
+                    "features",
+                    "generativeUi"
                   ],
                   "additionalProperties": false
                 }
@@ -40799,6 +40803,9 @@
                         "calendar"
                       ],
                       "additionalProperties": false
+                    },
+                    "generativeUi": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -40808,7 +40815,8 @@
                     "allowedRoles",
                     "monthlyTokenBudget",
                     "conversationRetentionDays",
-                    "features"
+                    "features",
+                    "generativeUi"
                   ],
                   "additionalProperties": false
                 }
@@ -40952,6 +40960,9 @@
                       "calendar"
                     ],
                     "additionalProperties": false
+                  },
+                  "generativeUi": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -40961,7 +40972,8 @@
                   "allowedRoles",
                   "monthlyTokenBudget",
                   "conversationRetentionDays",
-                  "features"
+                  "features",
+                  "generativeUi"
                 ],
                 "additionalProperties": false
               }
@@ -41961,6 +41973,12 @@
                     },
                     "hasProvider": {
                       "type": "boolean"
+                    },
+                    "generativeUi": {
+                      "type": "boolean"
+                    },
+                    "generativeUiWorkspace": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -41969,7 +41987,9 @@
                     "features",
                     "monthlyTokenBudget",
                     "usedTokens",
-                    "hasProvider"
+                    "hasProvider",
+                    "generativeUi",
+                    "generativeUiWorkspace"
                   ],
                   "additionalProperties": false
                 }
@@ -43189,9 +43209,12 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "generativeUi": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["autoApproveTools"],
+                  "required": ["autoApproveTools", "generativeUi"],
                   "additionalProperties": false
                 }
               }
@@ -43250,9 +43273,12 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "generativeUi": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["autoApproveTools"],
+                  "required": ["autoApproveTools", "generativeUi"],
                   "additionalProperties": false
                 }
               }
@@ -43310,9 +43336,11 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "generativeUi": {
+                    "type": "boolean"
                   }
                 },
-                "required": ["autoApproveTools"],
                 "additionalProperties": false
               }
             }

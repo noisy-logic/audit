@@ -32,13 +32,9 @@ msgstr "(concluído)"
 msgid "(edited)"
 msgstr "(editado)"
 
-#: ../../apps/web/src/components/inbox/inbox-list.tsx
-msgid "(unread)"
-msgstr "(não lida)"
-
-#: ../../apps/web/src/components/chat/channel-details.tsx
-msgid "(you)"
-msgstr "(você)"
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "(opens in a new tab)"
+msgstr "(abre em uma nova aba)"
 
 #. placeholder {0}: task.assignees.length
 #: ../../apps/web/src/components/list/task-rows.tsx
@@ -491,17 +487,9 @@ msgstr "{first} e {second} estão digitando…"
 msgid "{first} is typing…"
 msgstr "{first} está digitando…"
 
-#: ../../apps/web/src/components/calendar/event-details.tsx
-msgid "{from}, all day"
-msgstr "{from}, o dia todo"
-
-#: ../../apps/web/src/components/calendar/day-row.tsx
-msgid "{hidden, plural, one {+# more} other {+# more}}"
-msgstr "{hidden, plural, one {+# outro} other {+# outros}}"
-
-#: ../../apps/web/src/routes/_app.admin.security.tsx
-msgid "{idleDays} days"
-msgstr "{idleDays} dias"
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "{hidden} more rows not shown."
+msgstr "Mais {hidden} linhas não exibidas."
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 msgid "{imported, plural, one {# event imported.} other {# events imported.}}"
@@ -560,25 +548,9 @@ msgstr "{title} foi atualizada"
 #~ msgid "{unread} unread"
 #~ msgstr "{unread} não lidas"
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-msgid "{unreadThreads} unread replies"
-msgstr "{unreadThreads} respostas não lidas"
-
-#: ../../apps/web/src/components/chat/channel-view.tsx
-msgid "{unseen, plural, one {# new message} other {# new messages}}"
-msgstr "{unseen, plural, one {# nova mensagem} other {# novas mensagens}}"
-
-#: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "{used} of {quota} used"
-msgstr "{used} de {quota} usados"
-
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{withoutTwoFactor, plural, one {# active member has no two-factor} other {# active members have no two-factor}}"
-msgstr "{withoutTwoFactor, plural, one {# membro ativo não tem autenticação de dois fatores} other {# membros ativos não têm autenticação de dois fatores}}"
-
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{withoutTwoFactor} active members have no two-factor"
-#~ msgstr ""
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "{used} of this month's AI budget used"
+msgstr "{used} do orçamento de IA deste mês usado"
 
 #: ../../apps/web/src/components/docs/nodes.tsx
 #~ msgid "@restricted"
@@ -723,6 +695,7 @@ msgid "Accepted"
 msgstr "Aceito"
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Access"
 msgstr "Acesso"
 
@@ -889,9 +862,9 @@ msgstr "Adicionar link"
 msgid "Add member"
 msgstr "Adicionar membro"
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
-msgid "Add or remove people"
-msgstr "Adicionar ou remover pessoas"
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Add one below, then choose it as the default provider."
+msgstr "Adicione um abaixo e escolha-o como provedor padrão."
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Add passkey"
@@ -977,6 +950,10 @@ msgstr "IA"
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 msgid "AI actions"
 msgstr "Ações de IA"
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "AI budget used"
+msgstr "Orçamento de IA usado"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "AI enabled"
@@ -1102,13 +1079,17 @@ msgstr "Também visualizando"
 msgid "An administrator reviews new requests. Once approved, you receive an invite link to choose your password."
 msgstr "Um administrador analisa as novas solicitações. Após a aprovação, você recebe um link de convite para escolher sua senha."
 
-#: ../../apps/web/src/components/inbox/kind.tsx
-msgid "An AI proposal is waiting for your review"
-msgstr "Uma proposta de IA aguarda sua revisão"
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Answers"
+msgstr "Respostas"
 
-#: ../../apps/web/src/components/board/task-card.tsx
-msgid "and {hidden} more"
-msgstr "e mais {hidden}"
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Answers can include tables, charts, key figures and buttons that ask a follow-up question. Turn this off to get every answer as text; earlier answers are shown as text too."
+msgstr "As respostas podem incluir tabelas, gráficos, números-chave e botões que fazem uma pergunta de acompanhamento. Desative para receber todas as respostas como texto; as respostas anteriores também são exibidas como texto."
+
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
+msgstr "As respostas podem incluir tabelas, gráficos, números-chave e botões que fazem uma pergunta de acompanhamento. Cada pessoa ainda pode desativá-las para si. Desativado: todas as respostas são texto, para todos, e as instruções delas não são enviadas ao provedor."
 
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any assignee"
@@ -1262,17 +1243,9 @@ msgstr "As setas movem entre nós, Enter abre o selecionado, Home volta ao iníc
 msgid "Ascending"
 msgstr "Crescente"
 
-#: ../../apps/web/src/routes/_app.p.$key.tsx
-msgid "Ask a project manager for access, or pick another project."
-msgstr "Peça acesso a quem gerencia o projeto ou escolha outro projeto."
-
-#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
-msgid "Ask a project manager if something here needs to change."
-msgstr "Peça a quem gerencia o projeto se algo aqui precisar mudar."
-
-#: ../../apps/web/src/components/feedback.tsx
-msgid "Ask a workspace owner or admin if you need to see this."
-msgstr "Peça acesso a um proprietário ou administrador do espaço de trabalho se precisar ver isto."
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "Ask"
+msgstr "Perguntar"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Ask about this page, search the workspace, or request drafts. Changes wait for your approval."
@@ -1329,11 +1302,12 @@ msgstr "Atribuições"
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #: ../../apps/web/src/components/shell/app-header.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+#: ../../apps/web/src/routes/_app.settings.tsx
 msgid "Assistant"
 msgstr "Assistente"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
 msgid "Assistant settings"
 msgstr "Configurações do assistente"
 
@@ -1405,7 +1379,7 @@ msgstr "Retenção do registro de auditoria (dias)"
 msgid "Author"
 msgstr "Autor"
 
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Auto-approve these actions"
 msgstr "Aprovar automaticamente estas ações"
 
@@ -1759,6 +1733,10 @@ msgstr "As alterações feitas no espaço de trabalho são registradas aqui conf
 msgid "Changes since the previous version"
 msgstr "Alterações desde a versão anterior"
 
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Changes without review"
+msgstr "Alterações sem revisão"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Changing the base URL requires re-entering the API key."
 msgstr "Alterar a URL base exige informar a chave de API novamente."
@@ -1890,8 +1868,8 @@ msgid "Choose a board"
 msgstr "Escolha um quadro"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
-msgid "Choose a conversation"
-msgstr "Escolha uma conversa"
+#~ msgid "Choose a conversation"
+#~ msgstr "Escolha uma conversa"
 
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Choose a new password for your account."
@@ -2211,6 +2189,10 @@ msgstr "Continuar escrevendo no assistente"
 msgid "Conversation"
 msgstr "Conversa"
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Conversation deleted."
+msgstr "Conversa excluída."
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Conversations unused for longer than this are deleted, with their messages."
 msgstr "Conversas sem uso por mais tempo que isso são excluídas, junto com suas mensagens."
@@ -2226,6 +2208,8 @@ msgid "Copied as Markdown"
 msgstr "Copiado como Markdown"
 
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "Copied."
 msgstr "Copiado."
 
@@ -2237,6 +2221,10 @@ msgstr "Copiado."
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Copy"
 msgstr "Copiar"
+
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+msgid "Copy answer"
+msgstr "Copiar resposta"
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
@@ -2253,6 +2241,8 @@ msgid "Copy email"
 msgstr "Copiar e-mail"
 
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "Copy failed. Select the text and copy it manually."
 msgstr "Falha ao copiar. Selecione o texto e copie manualmente."
 
@@ -3014,6 +3004,10 @@ msgstr "duplica"
 msgid "Duplicates"
 msgstr "Duplica"
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Each one can be turned off on its own."
+msgstr "Cada um pode ser desativado separadamente."
+
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
@@ -3619,9 +3613,18 @@ msgstr "Gerar link"
 msgid "Generate new backup codes"
 msgstr "Gerar novos códigos de backup"
 
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-msgid "Get notified of new replies"
-msgstr "Receba avisos de novas respostas"
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Generated answers"
+msgstr "Respostas geradas"
+
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Generated answers are off for this workspace. An admin must turn them on first."
+msgstr "As respostas geradas estão desativadas neste espaço de trabalho. Um administrador precisa ativá-las primeiro."
+
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "Generated content"
+msgstr "Conteúdo gerado"
 
 #: ../../apps/web/src/routes/__root.tsx
 #: ../../apps/web/src/routes/_app.$.tsx
@@ -3789,17 +3792,13 @@ msgstr "Horas"
 msgid "How long audit records, deleted files and messages are kept."
 msgstr "Por quanto tempo os registros de auditoria, os arquivos excluídos e as mensagens são mantidos."
 
-#: ../../apps/web/src/routes/_app.admin.retention.tsx
-msgid "How long deleted files are kept before they are purged."
-msgstr "Por quanto tempo os arquivos excluídos são mantidos antes de serem apagados."
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "How the AI assistant answers you."
+msgstr "Como o assistente de IA responde a você."
 
-#: ../../apps/web/src/routes/_app.admin.workspace.tsx
-msgid "How long people stay signed in, and who must use two-factor authentication. Changes apply to new sessions."
-msgstr "Por quanto tempo as pessoas ficam conectadas e quem deve usar autenticação de dois fatores. As alterações valem para novas sessões."
-
-#: ../../apps/web/src/routes/_app.settings.profile.tsx
-msgid "How the app looks on this device. Other devices keep their own."
-msgstr "Como o app aparece neste dispositivo. Outros dispositivos mantêm a própria aparência."
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "How the assistant and summaries present what they find."
+msgstr "Como o assistente e os resumos apresentam o que encontram."
 
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "How you appear in the workspace."
@@ -4265,6 +4264,10 @@ msgstr "Claro"
 msgid "Light theme"
 msgstr "Tema claro"
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Limits"
+msgstr "Limites"
+
 #: ../../apps/web/src/components/calendar/linked-items.tsx
 #: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
@@ -4314,7 +4317,7 @@ msgstr "Link copiado"
 msgid "Link items"
 msgstr "Vincular itens"
 
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Link items without review"
 msgstr "Vincular itens sem revisão"
 
@@ -4957,8 +4960,8 @@ msgid "Never ends"
 msgstr "Nunca termina"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
-msgid "New"
-msgstr "Nova"
+#~ msgid "New"
+#~ msgstr "Nova"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "New activity"
@@ -4997,6 +5000,10 @@ msgstr "Novo comentário"
 #: ../../apps/server/src/notify-messages.ts
 msgid "notify.comment_added"
 msgstr "Novo comentário em {title}"
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "New conversation"
+msgstr "Nova conversa"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "New conversations start with this page as context."
@@ -5119,9 +5126,9 @@ msgstr "Próximos 7 dias"
 msgid "Next tab"
 msgstr "Próxima aba"
 
-#: ../../apps/web/src/components/feedback.tsx
-msgid "No access"
-msgstr "Sem acesso"
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "no"
+msgstr "não"
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "No active member can reach this item."
@@ -5433,8 +5440,12 @@ msgid "No projects yet"
 msgstr "Nenhum projeto ainda"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
-msgid "No providers yet. Add one below."
-msgstr "Nenhum provedor ainda. Adicione um abaixo."
+msgid "No providers yet"
+msgstr "Ainda não há provedores"
+
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+#~ msgid "No providers yet. Add one below."
+#~ msgstr "Nenhum provedor ainda. Adicione um abaixo."
 
 #: ../../apps/web/src/components/task-panel/relations.tsx
 msgid "No relations yet."
@@ -6115,6 +6126,10 @@ msgstr "Pai"
 msgid "Part of a repeating series."
 msgstr "Parte de uma série recorrente."
 
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "Part of this answer is shown as text."
+msgstr "Parte desta resposta é exibida como texto."
+
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Passkey added"
 msgstr "Chave de acesso adicionada"
@@ -6527,9 +6542,9 @@ msgstr "Push neste dispositivo"
 msgid "QR code for your authenticator app"
 msgstr "QR code para seu app autenticador"
 
-#: ../../apps/web/src/components/shell/app-sidebar.tsx
-msgid "Quick search"
-msgstr "Busca rápida"
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "Questions"
+msgstr "Perguntas"
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
 msgid "Quick switcher"
@@ -7352,7 +7367,7 @@ msgstr "Enviar"
 msgid "Send a test email"
 msgstr "Envie um e-mail de teste"
 
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Send drafted messages without review"
 msgstr "Enviar mensagens rascunhadas sem revisão"
 
@@ -7369,19 +7384,9 @@ msgstr "Enviar link de redefinição"
 msgid "Send test email"
 msgstr "Enviar e-mail de teste"
 
-#: ../../apps/web/src/routes/_app.admin.email.tsx
-#: ../../apps/web/src/routes/forgot-password.tsx
-#: ../../apps/web/src/routes/signup.tsx
-msgid "Sending…"
-msgstr "Enviando…"
-
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-msgid "Sent invites"
-msgstr "Convites enviados"
-
-#: ../../apps/web/src/components/inbox/kind.tsx
-msgid "sent you a message"
-msgstr "enviou uma mensagem para você"
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "Sends: “{message}”"
+msgstr "Envia: “{message}”"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Seq"
@@ -7523,6 +7528,10 @@ msgstr "Mostrar formatação"
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 msgid "Show task due dates"
 msgstr "Mostrar prazos das tarefas"
+
+#: ../../apps/web/src/components/ai/generated/charts.tsx
+msgid "Show the data"
+msgstr "Mostrar os dados"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Show this list"
@@ -8114,6 +8123,10 @@ msgstr "O .zip passa de 1 GiB."
 msgid "The assistant is turned off for this workspace."
 msgstr "O assistente está desativado neste espaço de trabalho."
 
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "The assistant proposes every change for your approval. These low-risk ones can run at once instead."
+msgstr "O assistente propõe cada alteração para sua aprovação. Estas de baixo risco podem ser executadas na hora."
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "The assistant replied."
 msgstr "O assistente respondeu."
@@ -8311,6 +8324,10 @@ msgstr "O projeto fica somente leitura."
 msgid "The provider and its stored key are removed. Features that use it stop working until another provider is chosen."
 msgstr "O provedor e a chave armazenada são removidos. Os recursos que o usam deixam de funcionar até que outro provedor seja escolhido."
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "The provider that answers, and the one that indexes for semantic search."
+msgstr "O provedor que responde e o que indexa para a busca semântica."
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "The repeat end date is before the start."
 msgstr "A data final da repetição é anterior ao início."
@@ -8404,6 +8421,10 @@ msgstr "Este navegador não consegue desenhar o grafo (sem WebGL 2), então ele 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "This browser does not support push notifications."
 msgstr "Este navegador não oferece suporte a notificações push."
+
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "This button's action is not allowed."
+msgstr "A ação deste botão não é permitida."
 
 #: ../../apps/web/src/components/actions/shared.ts
 msgid "This changed elsewhere. Reload and try again."
@@ -8897,6 +8918,10 @@ msgstr "Até {0}"
 msgid "Untitled"
 msgstr "Sem título"
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Untitled conversation"
+msgstr "Conversa sem título"
+
 #: ../../apps/web/src/components/docs/outline-pane.tsx
 msgid "Untitled heading"
 msgstr "Título sem nome"
@@ -9189,9 +9214,9 @@ msgstr "Quem pode ler suas mensagens está explicado em <0>privacidade</0>."
 msgid "Who can see and manage this project."
 msgstr "Quem pode ver e gerenciar este projeto."
 
-#: ../../apps/web/src/routes/_app.admin.workspace.tsx
-msgid "Who may invite people. How long audit records are kept is under <0>retention</0>."
-msgstr "Quem pode convidar pessoas. Por quanto tempo os registros de auditoria são mantidos fica em <0>retenção</0>."
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Who may use AI in this workspace."
+msgstr "Quem pode usar IA neste espaço de trabalho."
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 msgid "Whole workspace"
@@ -9282,9 +9307,9 @@ msgstr "Gravando notas"
 msgid "Yearly"
 msgstr "Anualmente"
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-msgid "Yes"
-msgstr "Sim"
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "yes"
+msgstr "sim"
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
@@ -9382,6 +9407,10 @@ msgstr "Você foi convidado para {workspace}"
 #: ../../apps/web/src/components/actions/channel-actions.ts
 msgid "You will stop receiving messages from this channel."
 msgstr "Você deixará de receber mensagens deste canal."
+
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+msgid "You:"
+msgstr "Você:"
 
 #: ../../apps/web/src/routes/_app.index.tsx
 #~ msgid "You're all caught up"

@@ -88,7 +88,13 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // OpenUI's devtools widget never loads, in development or in a build.
+      "@openuidev/devtools": fileURLToPath(
+        new URL("./src/components/ai/generated/devtools-stub.ts", import.meta.url),
+      ),
+    },
   },
   build: {
     rolldownOptions: {

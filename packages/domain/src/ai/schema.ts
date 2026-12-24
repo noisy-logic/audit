@@ -102,6 +102,9 @@ export const AiSettings = Schema.Struct({
   /** Days an AI conversation is kept after its last activity. */
   conversationRetentionDays: Schema.Int,
   features: AiFeatureFlags,
+  /** Answers may include generated blocks (tables, charts, buttons). On unless an admin turns it
+   * off; then it is off for everyone, whatever their own preference. */
+  generativeUi: Schema.Boolean,
 })
 export type AiSettings = typeof AiSettings.Type
 
@@ -117,6 +120,7 @@ export const AiSettingsInput = Schema.Struct({
     Schema.isLessThanOrEqualTo(3650),
   ),
   features: AiFeatureFlags,
+  generativeUi: Schema.Boolean,
 })
 export type AiSettingsInput = typeof AiSettingsInput.Type
 
@@ -154,13 +158,27 @@ export const AiStatus = Schema.Struct({
   monthlyTokenBudget: Schema.NullOr(Schema.Int),
   usedTokens: Schema.Int,
   hasProvider: Schema.Boolean,
+  /** Whether answers for this person may include generated blocks: the workspace switch and
+   * their own preference together. */
+  generativeUi: Schema.Boolean,
+  /** The workspace switch alone, so settings can say why the personal one is unavailable. */
+  generativeUiWorkspace: Schema.Boolean,
 })
 export type AiStatus = typeof AiStatus.Type
 
 export const AiPreferences = Schema.Struct({
   autoApproveTools: Schema.Array(Schema.String),
+  /** The person's own switch for generated blocks in answers; on unless they turn it off. */
+  generativeUi: Schema.Boolean,
 })
 export type AiPreferences = typeof AiPreferences.Type
+
+/** Partial update of the person's AI preferences; omitted fields keep their value. */
+export const AiPreferencesInput = Schema.Struct({
+  autoApproveTools: Schema.optionalKey(AiPreferences.fields.autoApproveTools),
+  generativeUi: Schema.optionalKey(Schema.Boolean),
+})
+export type AiPreferencesInput = typeof AiPreferencesInput.Type
 
 export const AiConversation = Schema.Struct({
   id: AiConversationId,

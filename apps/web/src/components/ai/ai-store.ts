@@ -5,8 +5,11 @@ interface AssistantState {
   readonly open: boolean
   /** Item the current page is about; pages register it with `useAiPageContext`. */
   readonly pageContext: EntityId | null
-  /** Text to place in the composer the next time the panel shows (for example "break down"). */
-  readonly prompt: { readonly text: string; readonly key: number } | null
+  /**
+   * Text for the panel the next time it shows: placed in the composer (for example "break down"),
+   * or with `send`, sent at once as the person's message (a generated block's question).
+   */
+  readonly prompt: { readonly text: string; readonly key: number; readonly send: boolean } | null
 }
 
 let state: AssistantState = { open: false, pageContext: null, prompt: null }
@@ -32,7 +35,14 @@ export const setAssistantOpen = (open: boolean) => update({ open })
 
 /** Opens the panel and prefills its composer with `text`. */
 export const openAssistantWith = (text: string) =>
-  update({ open: true, prompt: { text, key: Date.now() } })
+  update({ open: true, prompt: { text, key: Date.now(), send: false } })
+
+/**
+ * Opens the panel and sends `text` as the person's message in a new conversation. Only ever called
+ * from a click, so the message is theirs and visible before anything answers it.
+ */
+export const askAssistant = (text: string) =>
+  update({ open: true, prompt: { text, key: Date.now(), send: true } })
 
 /** Reads the assistant panel state; re-renders on change. */
 export const useAssistantState = (): AssistantState =>

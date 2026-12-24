@@ -1,0 +1,15 @@
+/*
+ * Generated blocks in AI answers. Chart colours come from the theme tokens, so they follow the
+ * workspace accent and dark mode; everything else is styled with the kit's utilities.
+ */
+.generated-block {
+  --chart-1: var(--color-accent);
+  --chart-2: color-mix(in oklab, var(--color-success) 85%, var(--color-fg-muted));
+  --chart-3: var(--color-warning);
+  --chart-4: color-mix(in oklab, var(--color-accent) 45%, var(--color-danger));
+  --chart-5: var(--color-link);
+  --chart-6: var(--color-fg-muted);
+  /* A block never grows wider than the answer: wide tables and tab lists scroll inside it. */
+  min-width: 0;
+  max-width: 100%;
+}

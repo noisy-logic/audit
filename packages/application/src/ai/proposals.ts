@@ -77,8 +77,8 @@ const setStatus = (
 const autoApprovedFor = (userId: UserId, tool: string) =>
   Effect.gen(function* () {
     const store = yield* AiConversationStore
-    const tools = yield* store.findAutoApproveTools(userId)
-    return tools !== undefined && tools.includes(tool)
+    const preferences = yield* store.findPreferences(userId)
+    return preferences !== undefined && preferences.autoApproveTools.includes(tool)
   })
 
 /** The outcome of running a command: approved with its result, or failed with the reason. */

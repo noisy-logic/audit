@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c41f84a3-f335-48b4-a3b3-681f50689d8f",
+  "prevIds": [
+    "61762c07-7ad4-4884-a6b4-3c5a54ebf550"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ai_settings",
+        "generative_ui"
+      ],
+      "writes": [
+        "s|col|public.ai_settings.generative_ui",
+        "n|col|public.ai_settings.generative_ui",
+        "e|col|public.ai_settings.generative_ui"
+      ],
+      "reads": [
+        "n|tbl|public.ai_settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ai_user_preferences",
+        "generative_ui"
+      ],
+      "writes": [
+        "s|col|public.ai_user_preferences.generative_ui",
+        "n|col|public.ai_user_preferences.generative_ui",
+        "e|col|public.ai_user_preferences.generative_ui"
+      ],
+      "reads": [
+        "n|tbl|public.ai_user_preferences",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_settings",
+        "name": "generative_ui",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ai_user_preferences",
+        "name": "generative_ui",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

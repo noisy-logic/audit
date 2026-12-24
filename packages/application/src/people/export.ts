@@ -1,7 +1,8 @@
 /**
  * The signed-in person's own data. Shared content (tasks, comments, messages, events, docs, files)
  * is filtered by what the current actor can see, so nothing the person can no longer see leaks
- * out. AI conversations are private to the person and exported whole.
+ * out. AI conversations are private to the person and exported whole, each answer as plain
+ * Markdown: generated blocks are exported as their text version.
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { NotFound } from "@audit/domain/errors"
@@ -9,6 +10,7 @@ import type { UserId } from "@audit/domain/ids"
 import type { PersonalExport } from "@audit/domain/people/schema"
 import { Effect } from "effect"
 import { PeopleReads } from "./ports.ts"
+import { plainParts } from "../ai/generative.ts"
 
 export const buildPersonalExport = (userId: UserId) =>
   Effect.gen(function* () {
@@ -45,7 +47,13 @@ export const buildPersonalExport = (userId: UserId) =>
       events: eventRows,
       docs: docRows,
       files: fileRows,
-      aiConversations: conversations,
+      aiConversations: conversations.map((conversation) => ({
+        ...conversation,
+        messages: conversation.messages.map((message) => ({
+          ...message,
+          parts: plainParts(message.parts),
+        })),
+      })),
       trail: trailRows,
     }
     return bundle

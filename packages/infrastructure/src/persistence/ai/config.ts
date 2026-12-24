@@ -36,6 +36,7 @@ export const AiConfigStoreLive = Layer.effect(
                   monthlyTokenBudget: row.monthlyTokenBudget,
                   conversationRetentionDays: row.conversationRetentionDays,
                   features: row.features as Partial<AiFeatureFlags>,
+                  generativeUi: row.generativeUi,
                 },
           ),
           Effect.orDie,
@@ -49,6 +50,7 @@ export const AiConfigStoreLive = Layer.effect(
           monthlyTokenBudget: input.monthlyTokenBudget,
           conversationRetentionDays: input.conversationRetentionDays,
           features: { ...input.features },
+          generativeUi: input.generativeUi,
         }
         return db
           .insert(aiSettings)

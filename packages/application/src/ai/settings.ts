@@ -25,6 +25,7 @@ export const defaultAiSettings: AiSettings = {
   monthlyTokenBudget: null,
   features: defaultFeatures,
   conversationRetentionDays: DEFAULT_CONVERSATION_RETENTION_DAYS,
+  generativeUi: true,
 }
 
 /** Reads the singleton; a workspace that never saved AI settings gets `defaultAiSettings`. */
@@ -40,6 +41,7 @@ export const readAiSettings = Effect.gen(function* () {
     monthlyTokenBudget: row.monthlyTokenBudget,
     conversationRetentionDays: row.conversationRetentionDays,
     features: { ...defaultFeatures, ...row.features },
+    generativeUi: row.generativeUi,
   } satisfies AiSettings
 })
 

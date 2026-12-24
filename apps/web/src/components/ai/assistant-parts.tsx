@@ -6,13 +6,13 @@ import type { AiMessage, AiPart } from "@audit/domain/ai/schema"
 import type { AiProposalId } from "@audit/domain/ids"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
-import { Checkbox } from "@audit/ui/checkbox.tsx"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@audit/ui/dialog.tsx"
-import { Label } from "@audit/ui/label.tsx"
+import { Spinner } from "@audit/ui/spinner.tsx"
+import { Copy as CopyIcon } from "lucide-react"
+import { toast } from "sonner"
 import { callApi } from "../../lib/api.ts"
-import { aiKeys, aiPreferencesQuery, aiProposalsQuery } from "../../lib/ai.ts"
+import { aiKeys, aiProposalsQuery } from "../../lib/ai.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { MarkdownText } from "../rich-text/rich-text.tsx"
+import { AnswerText, answerAsText } from "./generated/answer.tsx"
 
 export interface LiveTool {
   readonly callId: string
@@ -230,18 +230,23 @@ export function ProposalCard({ proposalId }: { readonly proposalId: AiProposalId
   )
 }
 
-/** `markdown`: the text part is an assistant reply, written in the Markdown dialect. */
+/**
+ * One stored part. `markdown`: a text part is an assistant answer, written in the Markdown dialect,
+ * with generated blocks that render when `generative` is on and read as text otherwise.
+ */
 export function PartView({
   part,
   markdown,
+  generative = false,
 }: {
   readonly part: AiPart
   readonly markdown: boolean
+  readonly generative?: boolean
 }) {
   switch (part._tag) {
     case "text":
       return markdown ? (
-        <MarkdownText markdown={part.text} className="text-sm" />
+        <AnswerText text={part.text} generative={generative} className="text-sm" />
       ) : (
         <p className="text-sm break-words whitespace-pre-wrap">{part.text}</p>
       )
@@ -259,19 +264,62 @@ export function PartView({
   }
 }
 
-export function MessageView({ message }: { readonly message: AiMessage }) {
-  const mine = message.role === "user"
+/** Copies an answer as its text version: plain Markdown that pastes into a doc with its links. */
+export function CopyAnswerButton({ text }: { readonly text: string }) {
+  const { t } = useLingui()
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(await answerAsText(text))
+      toast.success(t`Copied.`)
+    } catch {
+      toast.error(t`Copy failed. Select the text and copy it manually.`)
+    }
+  }
   return (
-    <div
-      className={
-        mine
-          ? "ml-auto max-w-[85%] space-y-2 rounded-lg bg-accent px-3 py-2 text-accent-fg"
-          : "max-w-full space-y-2"
-      }
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={t`Copy answer`}
+      className="text-fg-muted opacity-70 group-hover/message:opacity-100 focus-visible:opacity-100"
+      onClick={() => void copy()}
     >
+      <CopyIcon aria-hidden="true" />
+    </Button>
+  )
+}
+
+export function MessageView({
+  message,
+  generative,
+}: {
+  readonly message: AiMessage
+  readonly generative: boolean
+}) {
+  const { t } = useLingui()
+  const mine = message.role === "user"
+  const text = message.parts
+    .flatMap((part) => (part._tag === "text" ? [part.text] : []))
+    .join("\n\n")
+  if (mine) {
+    return (
+      <div className="ms-auto max-w-[85%] space-y-2 rounded-xl rounded-ee-sm bg-accent px-3 py-2 text-accent-fg">
+        <p className="sr-only">{t`You:`}</p>
+        {message.parts.map((part, index) => (
+          <PartView key={index} part={part} markdown={false} />
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className="group/message max-w-full space-y-2">
       {message.parts.map((part, index) => (
-        <PartView key={index} part={part} markdown={!mine} />
+        <PartView key={index} part={part} markdown generative={generative} />
       ))}
+      {text.trim() === "" ? null : (
+        <div className="flex justify-end">
+          <CopyAnswerButton text={text} />
+        </div>
+      )}
     </div>
   )
 }
@@ -280,102 +328,44 @@ export function MessageView({ message }: { readonly message: AiMessage }) {
 export function LiveTurnView({
   live,
   persisted,
+  generative,
 }: {
   readonly live: LiveTurn
   readonly persisted: ReadonlySet<string>
+  readonly generative: boolean
 }) {
   return (
-    <div className="space-y-2" aria-busy="true">
-      <p className="sr-only">{live.userText}</p>
-      {live.text === "" ? null : <MarkdownText markdown={live.text} className="text-sm" />}
-      {live.tools.map((tool) => (
-        <Fragment key={tool.callId}>
-          <ToolCard kind="call" name={tool.name} value={tool.input} />
-          {tool.hasOutput ? (
-            <>
-              <ToolCard kind="result" name={tool.name} value={tool.output} />
-              <CitationChips output={tool.output} />
-            </>
-          ) : null}
-        </Fragment>
-      ))}
-      {live.proposals
-        .filter((proposalId) => !persisted.has(proposalId))
-        .map((proposalId) => (
-          <ProposalCard key={proposalId} proposalId={proposalId} />
+    <div className="space-y-4">
+      <div className="ms-auto max-w-[85%] rounded-xl rounded-ee-sm bg-accent px-3 py-2 text-accent-fg">
+        <p className="text-sm break-words whitespace-pre-wrap">{live.userText}</p>
+      </div>
+      <div className="space-y-2" aria-busy="true">
+        {live.text === "" ? null : (
+          <AnswerText text={live.text} generative={generative} streaming className="text-sm" />
+        )}
+        {live.tools.map((tool) => (
+          <Fragment key={tool.callId}>
+            <ToolCard kind="call" name={tool.name} value={tool.input} />
+            {tool.hasOutput ? (
+              <>
+                <ToolCard kind="result" name={tool.name} value={tool.output} />
+                <CitationChips output={tool.output} />
+              </>
+            ) : null}
+          </Fragment>
         ))}
-      {live.text === "" && live.tools.length === 0 ? (
-        <p className="text-sm text-fg-muted">
-          <Trans>Thinking…</Trans>
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-const AUTO_APPROVE_TOOLS = ["draft_message", "link_entities"] as const
-
-/** Auto-approve preferences: tools listed here run without a proposal review. */
-export function AutoApproveDialog({
-  open,
-  onOpenChange,
-}: {
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-}) {
-  const { t } = useLingui()
-  const queryClient = useQueryClient()
-  const preferences = useQuery({ ...aiPreferencesQuery, enabled: open })
-  const save = useMutation({
-    mutationFn: (autoApproveTools: ReadonlyArray<string>) =>
-      callApi((api) =>
-        api.ai.updatePreferences({ payload: { autoApproveTools: [...autoApproveTools] } }),
-      ),
-    onSuccess: (data) => {
-      queryClient.setQueryData(aiKeys.preferences, data)
-    },
-  })
-  const labels: Record<(typeof AUTO_APPROVE_TOOLS)[number], string> = {
-    draft_message: t`Send drafted messages without review`,
-    link_entities: t`Link items without review`,
-  }
-  const current = preferences.data?.autoApproveTools ?? []
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            <Trans>Assistant settings</Trans>
-          </DialogTitle>
-        </DialogHeader>
-        {preferences.isPending ? <LoadingRows /> : null}
-        {preferences.isError ? <ErrorMessage error={preferences.error} /> : null}
-        {preferences.isSuccess ? (
-          <fieldset className="space-y-3" disabled={save.isPending}>
-            <legend className="mb-2 text-sm font-medium">
-              <Trans>Auto-approve these actions</Trans>
-            </legend>
-            {AUTO_APPROVE_TOOLS.map((tool) => {
-              const id = `auto-approve-${tool}`
-              return (
-                <div key={tool} className="flex items-center gap-2">
-                  <Checkbox
-                    id={id}
-                    checked={current.includes(tool)}
-                    onCheckedChange={(checked) => {
-                      const next = current.filter((name) => name !== tool)
-                      save.mutate(checked === true ? [...next, tool] : next)
-                    }}
-                  />
-                  <Label htmlFor={id}>{labels[tool]}</Label>
-                </div>
-              )
-            })}
-          </fieldset>
+        {live.proposals
+          .filter((proposalId) => !persisted.has(proposalId))
+          .map((proposalId) => (
+            <ProposalCard key={proposalId} proposalId={proposalId} />
+          ))}
+        {live.text === "" && live.tools.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-fg-muted">
+            <Spinner className="size-3.5" />
+            <Trans>Thinking…</Trans>
+          </p>
         ) : null}
-        {save.isError ? <ErrorMessage error={save.error} /> : null}
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   )
 }

@@ -1,7 +1,8 @@
 /**
  * A tiny OpenAI-compatible server for the e2e suite. The assistant's first chat turn calls
  * `create_task` with arguments taken from the script; the turn after a tool result answers with
- * text. `POST /__script` sets the script (the spec calls it before chatting). Speaks just enough of
+ * text. `POST /__script` sets the script (the spec calls it before chatting) and `GET /__prompts`
+ * lists the system prompts it was sent. Speaks just enough of
  * `POST /v1/chat/completions` (streamed and not), `POST /v1/embeddings` and `GET /v1/models`.
  */
 
@@ -10,6 +11,8 @@ interface Script {
   readonly title: string
   readonly description?: string
   readonly reply: string
+  /** Answer with `reply` at once instead of calling create_task first. */
+  readonly noTool?: boolean
 }
 
 interface ChatMessage {
@@ -69,7 +72,7 @@ const completionId = () => `chatcmpl-mock-${crypto.randomUUID()}`
 /** Turns one request into the reply: a create_task call, or final text after a tool result. */
 const planReply = (request: ChatRequest, script: Script) => {
   const last = request.messages.at(-1)
-  if (last?.role === "tool") return { text: script.reply, toolCall: null }
+  if (last?.role === "tool" || script.noTool === true) return { text: script.reply, toolCall: null }
   const tool = request.tools?.find((candidate) => candidate.function.name === TOOL_NAME)
   if (tool === undefined) return { text: script.reply, toolCall: null }
   return {
@@ -204,17 +207,26 @@ const embeddings = (request: EmbeddingRequest): Response => {
 /** Starts the mock on a free loopback port. `stop()` shuts it down. */
 export const startMockOpenAi = () => {
   let script: Script = defaultScript
+  /** The system prompt of every chat request, oldest first (`GET /__prompts`). */
+  const prompts: Array<string> = []
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(req) {
       const { pathname } = new URL(req.url)
+      if (req.method === "GET" && pathname === "/__prompts") return Response.json(prompts)
       if (req.method === "POST" && pathname === "/__script") {
         script = { ...defaultScript, ...((await req.json()) as Partial<Script>) }
         return Response.json(script)
       }
       if (req.method === "POST" && pathname === "/v1/chat/completions") {
         const request = (await req.json()) as ChatRequest
+        const system = request.messages.find((message) => message.role === "system")
+        prompts.push(
+          typeof system?.content === "string"
+            ? system.content
+            : JSON.stringify(system?.content ?? ""),
+        )
         return request.stream === true ? streamChat(request, script) : completeChat(request, script)
       }
       if (req.method === "POST" && pathname === "/v1/embeddings") {
