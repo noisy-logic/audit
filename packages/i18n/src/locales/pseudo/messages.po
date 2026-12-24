@@ -1246,6 +1246,10 @@ msgstr ""
 msgid "Also viewing"
 msgstr ""
 
+#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
+msgid "Alt+← and Alt+→ change the type"
+msgstr ""
+
 #: ../../apps/web/src/routes/signup.tsx
 msgid "An administrator reviews new requests. Once approved, you receive an invite link to choose your password."
 msgstr ""
@@ -1690,6 +1694,10 @@ msgstr ""
 msgid "Board"
 msgstr ""
 
+#: ../../apps/web/src/components/board/board-view.tsx
+msgid "Board columns"
+msgstr ""
+
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
 msgid "Board name"
 msgstr ""
@@ -2035,6 +2043,10 @@ msgstr ""
 msgid "Check passwords against breach lists"
 msgstr ""
 
+#: ../../apps/web/src/components/form.tsx
+msgid "Check the format of “{label}”."
+msgstr ""
+
 #: ../../apps/web/src/components/feedback.tsx
 msgid "Check the highlighted fields and try again."
 msgstr ""
@@ -2090,6 +2102,10 @@ msgstr ""
 #~ msgid "Choose a conversation"
 #~ msgstr ""
 
+#: ../ui/src/date-field.tsx
+msgid "Choose a date"
+msgstr ""
+
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Choose a new password for your account."
 msgstr ""
@@ -2114,6 +2130,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Choose a team to see and manage its members."
+msgstr ""
+
+#: ../../apps/web/src/components/form.tsx
+msgid "Choose an option for “{label}”."
 msgstr ""
 
 #: ../../apps/web/src/routes/join.$token.tsx
@@ -2201,6 +2221,10 @@ msgstr ""
 msgid "Close {title}"
 msgstr ""
 
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "Close a thread or the details panel"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/channel-details.tsx
 msgid "Close details"
 msgstr ""
@@ -2272,8 +2296,8 @@ msgid "Collapse {0}"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "Collapse {name}"
-msgstr ""
+#~ msgid "Collapse {name}"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "Collapse all"
@@ -2985,6 +3009,10 @@ msgstr ""
 msgid "Delete selected tasks?"
 msgstr ""
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Delete the doc or the selection, after asking"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 msgid "Delete this and following"
 msgstr ""
@@ -3287,8 +3315,8 @@ msgid "Drag to resize, click to collapse"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "draggable document"
-msgstr ""
+#~ msgid "draggable document"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Drop cancelled."
@@ -3571,8 +3599,24 @@ msgstr ""
 msgid "Enter a valid start and end."
 msgstr ""
 
+#: ../../apps/web/src/components/form.tsx
+msgid "Enter a value from {min} to {max}."
+msgstr ""
+
+#: ../../apps/web/src/components/form.tsx
+msgid "Enter a value in the allowed range."
+msgstr ""
+
+#: ../../apps/web/src/components/form.tsx
+msgid "Enter a web address that starts with https://."
+msgstr ""
+
 #: ../../apps/web/src/routes/setup.tsx
 msgid "Enter a workspace name of up to 80 characters."
+msgstr ""
+
+#: ../../apps/web/src/components/form.tsx
+msgid "Enter an email address, like name@example.com."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -3725,8 +3769,8 @@ msgid "Expand {0}"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "Expand {name}"
-msgstr ""
+#~ msgid "Expand {name}"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "Expand all"
@@ -3837,6 +3881,7 @@ msgstr ""
 msgid "File attachment"
 msgstr ""
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "File tree"
 msgstr ""
@@ -3862,6 +3907,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 msgid "files waiting"
+msgstr ""
+
+#: ../../apps/web/src/components/form.tsx
+msgid "Fill in “{label}”."
 msgstr ""
 
 #: ../../apps/web/src/components/filter-bar.tsx
@@ -3939,6 +3988,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Finishing"
+msgstr ""
+
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "First or last card of the column"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
@@ -4021,6 +4074,10 @@ msgstr ""
 msgid "From 30 to 3650 days."
 msgstr ""
 
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "From a card, reach its drag handle, checkbox and menu"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "general"
 msgstr ""
@@ -4082,6 +4139,10 @@ msgstr ""
 #: ../../apps/web/src/routes/join.$token.tsx
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Go to sign in"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Go to the next doc whose name starts so"
 msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -4321,7 +4382,11 @@ msgid "Import issues"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
-msgid "Import Markdown file"
+#~ msgid "Import Markdown file"
+#~ msgstr ""
+
+#: ../../apps/web/src/components/docs/new-doc-dialog.tsx
+msgid "Import Markdown file…"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
@@ -4364,6 +4429,10 @@ msgstr ""
 msgid "In a link: a heading, a block, then the text it shows"
 msgstr ""
 
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "In a toolbar (message actions, formatting), move between its buttons; the toolbar is one Tab stop"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "In app"
 msgstr ""
@@ -4385,6 +4454,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "In the link list, link what you typed"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "In the mention list, change the type shown"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
@@ -5247,7 +5320,6 @@ msgid "Members can invite others"
 msgstr ""
 
 #: ../../apps/web/src/components/inbox/kind.tsx
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 msgid "Mention"
 msgstr ""
 
@@ -5261,6 +5333,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 msgid "Mention type"
+msgstr ""
+
+#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
+msgid "Mention: {tabLabel}"
 msgstr ""
 
 #: ../../apps/web/src/components/inbox/kind.tsx
@@ -5430,6 +5506,14 @@ msgstr ""
 #. placeholder {0}: column.name
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 msgid "Move {0} up"
+msgstr ""
+
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "Move between cards and columns; the cards are one Tab stop"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Move between docs; the tree is one Tab stop"
 msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -5776,6 +5860,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/editor/find-bar.tsx
 msgid "Next match"
+msgstr ""
+
+#: ../ui/src/date-field.tsx
+msgid "Next month"
 msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -6477,6 +6565,10 @@ msgstr ""
 msgid "On behalf of"
 msgstr ""
 
+#: ../../apps/web/src/components/shortcuts-help.tsx
+msgid "On the drag handle, pick the card up; arrows move it, Space drops it"
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "On, not running here"
 msgstr ""
@@ -6625,6 +6717,10 @@ msgstr ""
 msgid "Open inbox"
 msgstr ""
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Open or close a folder, or go in or up"
+msgstr ""
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Open personal notes"
 msgstr ""
@@ -6660,6 +6756,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Open the command palette"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Open the doc"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
@@ -7036,6 +7136,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/editor/find-bar.tsx
 msgid "Previous match"
+msgstr ""
+
+#: ../ui/src/date-field.tsx
+msgid "Previous month"
 msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -7578,6 +7682,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Rename document"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Rename the doc"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
@@ -8191,6 +8299,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 msgid "Select some text first."
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Select the doc, or extend the selection"
 msgstr ""
 
 #: ../../apps/web/src/components/filter-bar.tsx
@@ -10081,8 +10193,16 @@ msgstr ""
 msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
 msgstr ""
 
+#: ../../apps/web/src/components/form.tsx
+msgid "Use at least {min} characters."
+msgstr ""
+
 #: ../../apps/web/src/routes/setup.tsx
 msgid "Use at least 10 characters."
+msgstr ""
+
+#: ../../apps/web/src/components/form.tsx
+msgid "Use at most {max} characters."
 msgstr ""
 
 #: ../../apps/web/src/components/tags/tag-field.tsx

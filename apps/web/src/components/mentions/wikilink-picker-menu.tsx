@@ -347,7 +347,7 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
               role="option"
               tabIndex={-1}
               aria-selected={current}
-              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start ${current ? "bg-tint" : ""}`}
+              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start max-md:min-h-11 ${current ? "bg-tint" : ""}`}
               onMouseDown={(event) => {
                 event.preventDefault()
                 select(row)

@@ -70,6 +70,7 @@ import { StatusBar, type Collaborator, type DocView } from "./status-bar.tsx"
 import type { SyncState } from "./sync-state.ts"
 import { TabBar, TAB_DRAG_TYPE } from "./tab-bar.tsx"
 import { requestPaneCommand, sendPaneCommand } from "./pane-commands.ts"
+import { usePageTitle } from "../shell/page-title.ts"
 import { setQuickSwitcherOpen } from "./quick-switcher.tsx"
 import { openCommandPalette } from "../palette/palette-store.ts"
 import {
@@ -240,6 +241,9 @@ export const DocsWorkspace = ({
   ])
 
   const docs: ReadonlyArray<DocNode> = tree.data ?? []
+  // The tab reads "<note> · <workspace>": the breadcrumb leaves the note's name out.
+  const openDoc = docId === null ? undefined : docs.find((doc) => doc.id === docId)
+  usePageTitle(openDoc === undefined ? undefined : openDoc.title || t`Untitled`)
   const showSplit = split !== undefined && wide
   const mainTabs = groupTabs(tabs, "main")
   const sideTabs = groupTabs(tabs, "side")
@@ -587,7 +591,13 @@ export const DocsWorkspace = ({
     const { code, altKey, shiftKey } = event
     if (code === "KeyE" && !altKey && !shiftKey && here !== null) {
       handled()
+      // The editor gives way to the reading view (or back); focus that was in the text follows it
+      // there instead of falling to the page.
+      const inText =
+        event.target instanceof Element &&
+        event.target.closest(".ProseMirror, textarea, .cm-content") !== null
       toggleReading(here)
+      if (inText) requestPaneCommand(here, "focus")
     } else if (code === "Period" && !altKey) {
       handled()
       toggleDocFocus()

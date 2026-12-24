@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useId, useState, type FormEvent, type ReactNode } from "react"
 import { TextField } from "../../form.tsx"
 import { problemOf } from "./problems.ts"
 
@@ -46,7 +46,13 @@ export function ConfirmOwnerDialog({
   const { t } = useLingui()
   const [withCode, setWithCode] = useState(false)
   const [secret, setSecret] = useState("")
-  const problem = error === null || error === undefined ? null : problemOf(error)
+  // The error of the last try, until the reader switches between password and code.
+  const [dismissed, setDismissed] = useState<unknown>(null)
+  const problem =
+    error === null || error === undefined || error === dismissed ? null : problemOf(error)
+  // What the change is and the trust it needs: read with the field, which takes focus first.
+  const aboutId = useId()
+  const about = children === undefined ? undefined : aboutId
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -67,7 +73,7 @@ export function ConfirmOwnerDialog({
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          {children}
+          {children === undefined ? null : <div id={aboutId}>{children}</div>}
           {withCode ? (
             <TextField
               key="code"
@@ -79,6 +85,7 @@ export function ConfirmOwnerDialog({
               maxLength={6}
               required
               width="xs"
+              aria-describedby={about}
               value={secret}
               onChange={(event) => setSecret(event.target.value)}
               error={problem?.field === "secret" ? problem.message : undefined}
@@ -92,6 +99,7 @@ export function ConfirmOwnerDialog({
               autoComplete="current-password"
               required
               width="md"
+              aria-describedby={about}
               value={secret}
               onChange={(event) => setSecret(event.target.value)}
               error={problem?.field === "secret" ? problem.message : undefined}
@@ -104,6 +112,7 @@ export function ConfirmOwnerDialog({
             onClick={() => {
               setWithCode(!withCode)
               setSecret("")
+              setDismissed(error)
             }}
           >
             {withCode ? (

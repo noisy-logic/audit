@@ -9,6 +9,7 @@ import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
+import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
@@ -306,9 +307,8 @@ export function MessageItem({
       </div>
 
       {editing ? null : (
-        <div
+        <Toolbar
           ref={toolbarRef}
-          role="toolbar"
           aria-label={t`Message actions`}
           className={`absolute -top-3 end-4 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5 shadow-sm group-hover/message:opacity-100 group-focus-within/message:opacity-100 ${
             rowVisible ? "opacity-100" : "opacity-0"
@@ -388,7 +388,7 @@ export function MessageItem({
             </Tooltip>
           )}
           <EntityActionsButton target={actionTarget} label={t`More actions`} size="icon-sm" />
-        </div>
+        </Toolbar>
       )}
     </article>
   )

@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Bold, ClipboardCopy, Italic, List, ListChecks, ListOrdered } from "lucide-react"
 import { Button } from "@audit/ui/button.tsx"
+import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { useCopyText } from "../actions/shared.ts"
 import { selectionDoc, toMarkdown } from "./markdown-clipboard.ts"
@@ -65,7 +66,7 @@ export function RichToolbar({ editor, label }: RichToolbarProps) {
   ]
 
   return (
-    <div role="toolbar" aria-label={label} className="flex flex-wrap gap-1 border-b p-1">
+    <Toolbar aria-label={label} className="flex flex-wrap gap-1 border-b p-1">
       {items.map((item) => (
         <Tooltip key={item.key}>
           <TooltipTrigger
@@ -102,6 +103,6 @@ export function RichToolbar({ editor, label }: RichToolbarProps) {
         </TooltipTrigger>
         <TooltipContent>{t`Copy as Markdown (the selection, or everything)`}</TooltipContent>
       </Tooltip>
-    </div>
+    </Toolbar>
   )
 }

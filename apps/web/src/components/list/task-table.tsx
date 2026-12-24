@@ -130,7 +130,7 @@ export function TaskTable({
           <TableHead className="w-px">{t`Key`}</TableHead>
           <TableHead className="w-full">{t`Title`}</TableHead>
           <TableHead className="w-px max-md:hidden">{t`Status`}</TableHead>
-          <TableHead className="w-px max-md:hidden">{t`Priority`}</TableHead>
+          <TableHead className="w-px max-lg:hidden">{t`Priority`}</TableHead>
           <TableHead className="w-px max-lg:hidden">{t`Assignees`}</TableHead>
           <TableHead className="w-px">{t`Due`}</TableHead>
           <TableActionsHead label={t`Actions`} />
@@ -285,7 +285,7 @@ function TaskRow({
         </TableCell>
         <TableCell
           label={t`Priority`}
-          className={`max-md:hidden max-sm:hidden ${PRIORITY_TONE[task.priority]}`}
+          className={`max-lg:hidden max-sm:hidden ${PRIORITY_TONE[task.priority]}`}
         >
           {task.priority === "none" ? (
             <span className="text-fg-muted">—</span>

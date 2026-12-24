@@ -278,7 +278,7 @@ export function CopyAnswerButton({ text }: { readonly text: string }) {
   return (
     <Button
       variant="ghost"
-      size="icon-xs"
+      size="icon-sm"
       aria-label={t`Copy answer`}
       className="text-fg-muted opacity-70 group-hover/message:opacity-100 focus-visible:opacity-100"
       onClick={() => void copy()}

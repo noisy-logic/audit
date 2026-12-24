@@ -36,8 +36,10 @@ import {
   MenuTrigger,
 } from "@audit/ui/menu.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
+import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { useScrollFade } from "../use-scroll-fade.ts"
 import { docHref } from "../../lib/entity-links.ts"
 import { docSwitchQuery, searchResultsQuery, snippetParts } from "../../lib/search.ts"
 import { matchesDocSearch, parseDocSearch } from "./doc-search-query.ts"
@@ -81,6 +83,8 @@ function SidePane<V extends string>({
   readonly children: (view: V) => ReactNode
   readonly end?: ReactNode
 }) {
+  // On a phone the row is narrower than its tabs: a fade marks the ones scrolled out of view.
+  const [fadeRef, fadeClass] = useScrollFade()
   return (
     <Tabs
       value={value}
@@ -91,7 +95,11 @@ function SidePane<V extends string>({
       className="flex h-full min-h-0 flex-col gap-0"
     >
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-hairline px-1.5 max-md:h-14">
-        <TabsList aria-label={label} className="min-w-0 flex-1 gap-0.5 overflow-x-auto border-none">
+        <TabsList
+          ref={fadeRef}
+          aria-label={label}
+          className={`min-w-0 flex-1 gap-0.5 overflow-x-auto border-none ${fadeClass}`}
+        >
           {views.map((view) => (
             <Tooltip key={view.value}>
               <TooltipTrigger
@@ -268,7 +276,7 @@ const FilesView = (props: LeftSidebarProps) => {
   ]
   return (
     <div className="space-y-2 pt-2">
-      <div role="toolbar" aria-label={t`File tree`} className="flex items-center gap-0.5">
+      <Toolbar aria-label={t`File tree`} className="flex items-center gap-0.5">
         {props.fileActions}
         <Menu>
           <Tooltip>
@@ -324,7 +332,7 @@ const FilesView = (props: LeftSidebarProps) => {
         <ToolbarButton label={t`Expand all`} onClick={props.onExpandAll}>
           <ChevronsUpDown aria-hidden="true" />
         </ToolbarButton>
-      </div>
+      </Toolbar>
       {props.files}
     </div>
   )

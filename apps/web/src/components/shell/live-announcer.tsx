@@ -2,6 +2,7 @@ import { useRouterState } from "@tanstack/react-router"
 import { useEffect, useRef } from "react"
 import { announce, useAnnouncement } from "../../lib/announce.ts"
 import { useCrumbs } from "./breadcrumbs.tsx"
+import { usePageTitleOverride } from "./page-title.ts"
 
 /**
  * The shell's one polite live region. `announce()` writes into it; the text sits in a child keyed
@@ -24,7 +25,7 @@ export function RouteTitle({ workspace }: { readonly workspace: string }) {
   const crumbs = useCrumbs()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const announced = useRef<string | null>(null)
-  const page = crumbs?.at(-1)?.label
+  const page = usePageTitleOverride() ?? crumbs?.at(-1)?.label
   const title = page === undefined || page === "…" ? workspace : `${page} · ${workspace}`
 
   useEffect(() => {

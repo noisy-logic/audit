@@ -39,6 +39,17 @@ const TAB_TYPES: Record<Exclude<Tab, "all">, MentionType> = {
 
 const TABS: ReadonlyArray<Tab> = ["all", "people", "teams", "tasks", "docs", "threads", "events"]
 
+/** A row of the picker: the item it inserts, and a task's key to tell same-named tasks apart. */
+export interface MentionRow extends MentionItem {
+  readonly detail?: string
+}
+
+/** `ENG-12` from a task hit's `/p/ENG/t/12` address. */
+const taskKey = (url: string): string | undefined => {
+  const match = /^\/p\/([^/]+)\/t\/(\d+)$/.exec(url)
+  return match === null ? undefined : `${match[1]}-${match[2]}`
+}
+
 /** Search filter for one picker query; `types` is omitted for the "All" tab. */
 const filterFor = (q: string, types: string | null): SearchQuery =>
   types === null ? { q, limit: 10 } : { q, types, limit: 10 }
@@ -48,7 +59,7 @@ export interface MentionPickerState {
   readonly trigger: MentionTrigger | null
   readonly tab: Tab
   readonly tabs: ReadonlyArray<Tab>
-  readonly rows: ReadonlyArray<MentionItem>
+  readonly rows: ReadonlyArray<MentionRow>
   readonly active: number
   readonly loading: boolean
   readonly selectTab: (tab: Tab) => void
@@ -79,9 +90,12 @@ export function useMentionPicker(): MentionPickerState {
     placeholderData: keepPreviousData,
   })
   const hits = tabType === null ? (recent.data ?? []) : (typed.data?.hits ?? [])
-  const rows: ReadonlyArray<MentionItem> = hits.flatMap((hit) =>
-    isMentionType(hit.type) ? [{ id: hit.entityId, type: hit.type, label: hit.title }] : [],
-  )
+  const rows: ReadonlyArray<MentionRow> = hits.flatMap((hit) => {
+    if (!isMentionType(hit.type)) return []
+    const detail = hit.type === "task" ? taskKey(hit.url) : undefined
+    const item = { id: hit.entityId, type: hit.type, label: hit.title }
+    return [detail === undefined ? item : { ...item, detail }]
+  })
   const active = Math.min(index, Math.max(rows.length - 1, 0))
   const loading = tabType === null ? recent.isPending : typed.isPending
 
@@ -90,10 +104,18 @@ export function useMentionPicker(): MentionPickerState {
     setIndex(0)
   }
 
-  const select = (item: MentionItem) => trigger?.insert(item)
+  const select = (item: MentionItem) =>
+    trigger?.insert({ id: item.id, type: item.type, label: item.label })
 
   const handleKey = (event: KeyboardEvent): boolean => {
-    if (trigger === null || rows.length === 0) return false
+    if (trigger === null) return false
+    // Alt with Left or Right steps through the type filters, which the caret never leaves for.
+    if (event.altKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+      const step = event.key === "ArrowRight" ? 1 : -1
+      selectTab(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]!)
+      return true
+    }
+    if (rows.length === 0) return false
     if (event.key === "ArrowDown") {
       setIndex((active + 1) % rows.length)
       return true
@@ -141,6 +163,7 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
     threads: t`Threads`,
     events: t`Events`,
   }
+  const tabLabel = labels[tab]
   const typeLabel: Record<MentionType, string> = {
     user: t`Person`,
     team: t`Team`,
@@ -164,6 +187,8 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
       <div
         role="tablist"
         aria-label={t`Mention type`}
+        aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+        title={t`Alt+← and Alt+→ change the type`}
         className="flex flex-wrap gap-1 border-b p-1"
       >
         {tabs.map((id) => (
@@ -186,7 +211,7 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
         id={listId}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- focus stays in the editor, which a <select> cannot allow
         role="listbox"
-        aria-label={t`Mention`}
+        aria-label={t`Mention: ${tabLabel}`}
         className="min-h-0 max-h-64 flex-1 overflow-y-auto p-1"
       >
         {rows.map((row, position) => {
@@ -199,14 +224,20 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
               role="option"
               tabIndex={-1}
               aria-selected={current}
-              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start ${current ? "bg-tint" : ""}`}
+              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start max-md:min-h-11 ${current ? "bg-tint" : ""}`}
               onMouseDown={(event) => {
                 event.preventDefault()
                 select(row)
               }}
             >
               <span className="truncate">{row.label}</span>
-              <span className="shrink-0 text-xs text-fg-muted">{typeLabel[row.type]}</span>
+              <span className="shrink-0 text-xs text-fg-muted">
+                {row.detail === undefined ? (
+                  typeLabel[row.type]
+                ) : (
+                  <span className="font-mono tabular-nums">{row.detail}</span>
+                )}
+              </span>
             </div>
           )
         })}

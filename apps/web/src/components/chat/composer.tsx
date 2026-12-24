@@ -32,6 +32,7 @@ import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
+import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { chatExtensions, CHAT_INPUT_RULES } from "../docs/editor-extensions.ts"
 import { SlashCommand, type SlashItem, type SlashState } from "../docs/slash.ts"
@@ -212,8 +213,7 @@ function FormattingBar({ editor }: { readonly editor: Editor }) {
   })
   const chain = () => editor.chain().focus()
   return (
-    <div
-      role="toolbar"
+    <Toolbar
       aria-label={t`Formatting`}
       className="flex flex-wrap items-center gap-0.5 border-b border-hairline px-1.5 py-1"
     >
@@ -271,7 +271,7 @@ function FormattingBar({ editor }: { readonly editor: Editor }) {
         pressed={active.codeBlock}
         onClick={() => chain().toggleCodeBlock().run()}
       />
-    </div>
+    </Toolbar>
   )
 }
 

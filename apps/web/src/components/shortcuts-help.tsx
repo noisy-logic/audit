@@ -51,6 +51,11 @@ export function ShortcutsHelp() {
             <ShortcutRow keys={["?"]} label={t`Show this list`} />
             <ShortcutRow keys={[`${modKey()}+\\`]} label={t`Collapse or expand the sidebar`} />
             <ShortcutRow keys={["Shift+F10"]} label={t`Open actions for the focused item`} />
+            <ShortcutRow
+              keys={["←", "→", "Home", "End"]}
+              label={t`In a toolbar (message actions, formatting), move between its buttons; the toolbar is one Tab stop`}
+            />
+            <ShortcutRow keys={["Esc"]} label={t`Close a thread or the details panel`} />
           </ShortcutGroup>
           <ShortcutGroup heading={t`Navigation`}>
             <ShortcutRow keys={["/"]} label={t`Search`} />
@@ -81,6 +86,19 @@ export function ShortcutsHelp() {
             <ShortcutRow keys={["c"]} label={t`New event`} />
           </ShortcutGroup>
           <ShortcutGroup heading={t`Board`}>
+            <ShortcutRow
+              keys={["↑", "↓", "←", "→"]}
+              label={t`Move between cards and columns; the cards are one Tab stop`}
+            />
+            <ShortcutRow keys={["Home", "End"]} label={t`First or last card of the column`} />
+            <ShortcutRow
+              keys={["Tab"]}
+              label={t`From a card, reach its drag handle, checkbox and menu`}
+            />
+            <ShortcutRow
+              keys={["Space"]}
+              label={t`On the drag handle, pick the card up; arrows move it, Space drops it`}
+            />
             <ShortcutRow keys={["c"]} label={t`Quick-add a card in the board column`} />
             <ShortcutRow
               keys={["a", "l", "m"]}

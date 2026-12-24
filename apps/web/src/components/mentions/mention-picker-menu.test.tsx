@@ -72,7 +72,7 @@ const press = (editor: Editor, key: string) =>
  */
 const rowButtons = () => [...(menu()?.querySelectorAll("[role=option]") ?? [])]
 
-const menu = () => document.querySelector<HTMLElement>('[role=listbox][aria-label="Mention"]')
+const menu = () => document.querySelector<HTMLElement>('[role=listbox][aria-label^="Mention"]')
 
 const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
 

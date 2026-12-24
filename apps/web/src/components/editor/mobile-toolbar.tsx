@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from "react"
 import { useLingui } from "@lingui/react/macro"
+import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { useEditorState } from "@tiptap/react"
 import type { Editor } from "@tiptap/core"
 import {
@@ -139,8 +140,7 @@ export const MobileToolbar = ({ editor }: { readonly editor: Editor }) => {
     },
   ]
   return (
-    <div
-      role="toolbar"
+    <Toolbar
       aria-label={t`Formatting`}
       style={inset > 0 ? { bottom: inset } : undefined}
       // Above the on-screen keyboard while it is open; otherwise at the foot of the note, above
@@ -170,6 +170,6 @@ export const MobileToolbar = ({ editor }: { readonly editor: Editor }) => {
       >
         <Keyboard aria-hidden="true" className="size-5" />
       </button>
-    </div>
+    </Toolbar>
   )
 }
