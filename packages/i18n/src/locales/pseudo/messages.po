@@ -1519,6 +1519,10 @@ msgstr ""
 msgid "Back and forward"
 msgstr ""
 
+#: ../../apps/web/src/components/shell/connection-notice.tsx
+msgid "Back online."
+msgstr ""
+
 #. placeholder {0}: back.label
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #~ msgid "Back to {0}"
@@ -10261,6 +10265,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "You are not following any threads yet."
+msgstr ""
+
+#: ../../apps/web/src/components/shell/connection-notice.tsx
+msgid "You are offline. Changes will not save until the connection is back."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.docs.$docId.tsx

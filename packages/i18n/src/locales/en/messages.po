@@ -1570,6 +1570,10 @@ msgstr "Available packages"
 msgid "Back and forward"
 msgstr "Back and forward"
 
+#: ../../apps/web/src/components/shell/connection-notice.tsx
+msgid "Back online."
+msgstr "Back online."
+
 #. placeholder {0}: back.label
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #~ msgid "Back to {0}"
@@ -10471,6 +10475,10 @@ msgstr "You are all caught up."
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "You are not following any threads yet."
 msgstr "You are not following any threads yet."
+
+#: ../../apps/web/src/components/shell/connection-notice.tsx
+msgid "You are offline. Changes will not save until the connection is back."
+msgstr "You are offline. Changes will not save until the connection is back."
 
 #: ../../apps/web/src/routes/_app.admin.docs.$docId.tsx
 msgid "You are reading this personal note as an administrator. Access is logged."

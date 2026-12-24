@@ -1570,6 +1570,10 @@ msgstr "Paquetes disponibles"
 msgid "Back and forward"
 msgstr "Atrás y adelante"
 
+#: ../../apps/web/src/components/shell/connection-notice.tsx
+msgid "Back online."
+msgstr "De nuevo en línea."
+
 #. placeholder {0}: back.label
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #~ msgid "Back to {0}"
@@ -10463,6 +10467,10 @@ msgstr "Estás al día."
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "You are not following any threads yet."
 msgstr "Todavía no sigues ningún hilo."
+
+#: ../../apps/web/src/components/shell/connection-notice.tsx
+msgid "You are offline. Changes will not save until the connection is back."
+msgstr "Estás sin conexión. Los cambios no se guardarán hasta que vuelva la conexión."
 
 #: ../../apps/web/src/routes/_app.admin.docs.$docId.tsx
 msgid "You are reading this personal note as an administrator. Access is logged."
