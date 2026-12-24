@@ -1,4 +1,5 @@
 import { Extension, type JSONContent } from "@tiptap/core"
+import { insertBlock } from "../editor/insert-block.ts"
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion"
 import { PluginKey } from "@tiptap/pm/state"
 import type { WikilinkTarget } from "@audit/editor/extensions"
@@ -104,7 +105,7 @@ export const createPickerExtension = <Item>(config: PickerConfig<Item>): PickerE
             const range =
               close !== "" && after === close ? { ...typed, to: typed.to + close.length } : typed
             if (config.block === true) {
-              editor.chain().focus().deleteRange(range).insertContent(config.node(props)).run()
+              insertBlock(editor, range, config.node(props))
               return
             }
             editor

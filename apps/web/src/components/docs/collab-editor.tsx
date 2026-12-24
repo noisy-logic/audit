@@ -48,6 +48,7 @@ import { EmbedPicker } from "../mentions/embed-picker.ts"
 import { EmbedScope } from "./embed.tsx"
 import { WikilinkInput } from "../mentions/wikilink-query.ts"
 import { anchorsQuery, docQuery, entityRefQuery } from "./queries.ts"
+import { insertBlock } from "../editor/insert-block.ts"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
 import { LivePreview } from "../editor/live-preview.ts"
 import { selectionDoc, toMarkdown } from "../editor/markdown-clipboard.ts"
@@ -268,17 +269,13 @@ const LiveEditor = (
   const insertFile = async (editor: Editor, range: Range, file: File, accept: "image" | "file") => {
     try {
       const ref = await uploadFile(file, docId)
-      const chain = editor.chain().focus().deleteRange(range)
-      if (accept === "image" || ref.mime.startsWith("image/")) {
-        chain.setImage({ src: ref.url, alt: ref.name }).run()
-      } else {
-        chain
-          .insertContent({
-            type: "fileAttachment",
-            attrs: { fileId: ref.id, name: ref.name, size: ref.size },
-          })
-          .run()
-      }
+      insertBlock(
+        editor,
+        range,
+        accept === "image" || ref.mime.startsWith("image/")
+          ? { type: "image", attrs: { src: ref.url, alt: ref.name } }
+          : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } },
+      )
       setError(null)
     } catch {
       setError(t`The file could not be uploaded.`)
@@ -558,12 +555,7 @@ const LiveEditor = (
           const pending = taskDialog
           setTaskDialog(null)
           if (pending === null || editor === null) return
-          editor
-            .chain()
-            .focus()
-            .deleteRange(pending.range)
-            .insertContent({ type: "taskEmbed", attrs: { taskId } })
-            .run()
+          insertBlock(editor, pending.range, { type: "taskEmbed", attrs: { taskId } })
         }}
       />
     </div>
