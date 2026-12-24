@@ -2008,6 +2008,8 @@ msgstr "Nos canais sua equipe conversa sobre um assunto. Entre em um ou crie o s
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
+#: ../../apps/web/src/routes/_app._chat.saved.tsx
+#: ../../apps/web/src/routes/_app._chat.threads.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Chat"
 msgstr "Chat"
@@ -7936,6 +7938,7 @@ msgstr "Salvar visualização"
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/settings/parts.tsx
+#: ../../apps/web/src/routes/_app._chat.saved.tsx
 msgid "Saved"
 msgstr "Salvas"
 
@@ -9501,6 +9504,7 @@ msgstr "Resposta em thread"
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
+#: ../../apps/web/src/routes/_app._chat.threads.tsx
 msgid "Threads"
 msgstr "Threads"
 

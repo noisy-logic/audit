@@ -2008,6 +2008,8 @@ msgstr "En los canales tu equipo habla de un tema. Únete a uno o crea el tuyo."
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
+#: ../../apps/web/src/routes/_app._chat.saved.tsx
+#: ../../apps/web/src/routes/_app._chat.threads.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Chat"
 msgstr "Chat"
@@ -7936,6 +7938,7 @@ msgstr "Guardar vista"
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/settings/parts.tsx
+#: ../../apps/web/src/routes/_app._chat.saved.tsx
 msgid "Saved"
 msgstr "Guardados"
 
@@ -9501,6 +9504,7 @@ msgstr "Respuesta en hilo"
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
+#: ../../apps/web/src/routes/_app._chat.threads.tsx
 msgid "Threads"
 msgstr "Hilos"
 
