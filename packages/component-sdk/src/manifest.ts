@@ -37,6 +37,11 @@ export interface ComponentPage {
   /** Path below `/x/<id>`, such as `/` or `/message/:messageId`. */
   readonly path: string
   readonly title: LocalizedText
+  /**
+   * `page` (default): the app gives it the padded, centred column of its own pages; start it with
+   * `PageHeader`. `full`: the whole content area edge to edge, for panes the page lays out itself.
+   */
+  readonly layout?: "page" | "full"
 }
 
 export interface ComponentSlashCommand {

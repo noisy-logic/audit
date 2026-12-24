@@ -108,6 +108,12 @@ const sharedModulesPlugin: BunPlugin = {
       path: args.path,
       namespace: "audit-runtime",
     }))
+    // The SDK's browser helpers come with the builder, so a component needs no installed SDK.
+    build.onResolve({ filter: /^@audit\/component-sdk\/(?:web|shared)$/ }, (args) => ({
+      path: fileURLToPath(
+        import.meta.resolve(`./${args.path.slice("@audit/component-sdk/".length)}.ts`),
+      ),
+    }))
     build.onResolve({ filter: APP_OWNED_IMPORT }, (args) => {
       if (!isShared(args.path)) {
         throw new Error(
@@ -148,15 +154,32 @@ const firstExisting = async (paths: ReadonlyArray<string>) => {
   return undefined
 }
 
-/** Bundles one entry into a single ES module; fails with the bundler's messages. */
-export const bundle = async (entry: string, target: "bun" | "browser") => {
+/** Folder of a web bundle's code-split chunks, beside its entry file. */
+export const WEB_CHUNKS = "chunks"
+
+export interface BundledFile {
+  /** Relative to the entry's folder: the entry is `.`-free `<name>.js`, chunks `chunks/…`. */
+  readonly path: string
+  readonly content: Uint8Array
+}
+
+/**
+ * Bundles one entry; fails with the bundler's messages. The server bundle is one ES module. The
+ * web bundle is its entry first, then the chunks of its dynamic `import()`s (pages loaded only
+ * when opened), which the entry imports relatively from `chunks/`.
+ */
+export const bundle = async (
+  entry: string,
+  target: "bun" | "browser",
+): Promise<ReadonlyArray<BundledFile>> => {
   const result = await Bun.build({
     // Bun throws on a failed build: the messages (a refused import, say) are in `errors`.
     throw: false,
     entrypoints: [entry],
     target,
     format: "esm",
-    splitting: false,
+    splitting: target === "browser",
+    naming: { entry: "[name].[ext]", chunk: `${WEB_CHUNKS}/[name]-[hash].[ext]` },
     sourcemap: "none",
     minify: target === "browser",
     ...(target === "browser"
@@ -167,12 +190,18 @@ export const bundle = async (entry: string, target: "bun" | "browser") => {
         }
       : {}),
   })
-  const [output] = result.outputs
-  if (!result.success || output === undefined || result.outputs.length !== 1) {
+  const entries = result.outputs.filter((output) => output.kind === "entry-point")
+  const chunks = result.outputs.filter((output) => output.kind === "chunk")
+  if (!result.success || entries.length !== 1 || (target === "bun" && chunks.length > 0)) {
     const logs = result.logs.map((log) => String(log)).join("\n")
     throw new Error(`Bundling ${entry} failed${logs.length > 0 ? `:\n${logs}` : ""}`)
   }
-  return new Uint8Array(await output.arrayBuffer())
+  return Promise.all(
+    [...entries, ...chunks].map(async (output) => ({
+      path: output.path.replace(/^\.\//, ""),
+      content: new Uint8Array(await output.arrayBuffer()),
+    })),
+  )
 }
 
 /** Index after the block or statement starting at `start`, skipping strings and comments. */
@@ -262,7 +291,9 @@ const zipBytes = (files: ReadonlyArray<ZipFile>) =>
   Effect.gen(function* () {
     const archive = yield* ZipArchive
     const chunks = yield* Stream.runCollect(archive.write(Stream.fromIterable(files)))
-    return new Uint8Array(yield* Effect.promise(() => new Blob(chunks).arrayBuffer()))
+    return new Uint8Array(
+      yield* Effect.promise(() => new Blob(chunks as ConstructorParameters<typeof Blob>[0]).arrayBuffer()),
+    )
   }).pipe(Effect.provide(zipArchiveLayer), Effect.runPromise)
 
 export const buildComponent = async (options: BuildOptions): Promise<BuiltPackage> => {
@@ -278,7 +309,9 @@ export const buildComponent = async (options: BuildOptions): Promise<BuiltPackag
     )
     if (entry === undefined)
       throw new Error(`${MANIFEST_FILE} names a server file, but src/server.ts is missing`)
-    files.set(manifest.server, { content: await bundle(entry, "bun"), compress: true })
+    const [server] = await bundle(entry, "bun")
+    if (server !== undefined)
+      files.set(manifest.server, { content: server.content, compress: true })
   }
   if (manifest.web !== undefined) {
     const entry = await firstExisting(
@@ -286,7 +319,15 @@ export const buildComponent = async (options: BuildOptions): Promise<BuiltPackag
     )
     if (entry === undefined)
       throw new Error(`${MANIFEST_FILE} names a web file, but src/web.tsx is missing`)
-    files.set(manifest.web, { content: await bundle(entry, "browser"), compress: true })
+    const [web, ...chunks] = await bundle(entry, "browser")
+    if (web !== undefined) files.set(manifest.web, { content: web.content, compress: true })
+    const folder = dirname(manifest.web)
+    for (const chunk of chunks) {
+      files.set(folder === "." ? chunk.path : `${folder}/${chunk.path}`, {
+        content: chunk.content,
+        compress: true,
+      })
+    }
   }
   if (manifest.style !== undefined) {
     const style = join(dir, "src", "style.css")

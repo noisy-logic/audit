@@ -41,7 +41,8 @@ describe("a web bundle", () => {
        import { Button } from "@audit/ui/button.tsx"
        export default { Page: () => { const [n] = useState(1); Query.useQueryClient; return <Button>{React.version}{n}</Button> } }`,
     )
-    const code = new TextDecoder().decode(await bundle(entry, "browser"))
+    const [web] = await bundle(entry, "browser")
+    const code = new TextDecoder().decode(web?.content)
     expect(code).not.toContain("react.production")
     expect(code).not.toContain("jsxDEV")
     for (const name of ["useState", "jsxs", "Button", "useQueryClient", "default"]) {
@@ -50,6 +51,25 @@ describe("a web bundle", () => {
     // Exports it does not use are not asked for, so the app may drop them.
     expect(code).not.toContain('"useReducer"')
     expect(code).not.toContain('"buttonVariants"')
+  })
+
+  test("puts pages loaded with import() in chunks beside it, which load from the app too", async () => {
+    await source(
+      "lazy.tsx",
+      `import { useId } from "react"\nexport const Lazy = () => <p id={useId()}>lazy</p>`,
+    )
+    const entry = await source(
+      "split.tsx",
+      `export default { load: () => import("./lazy.tsx").then((module) => module.Lazy) }`,
+    )
+    const [web, ...chunks] = await bundle(entry, "browser")
+    expect(web?.path).toBe("split.js")
+    expect(chunks.length).toBeGreaterThan(0)
+    expect(chunks.every((chunk) => chunk.path.startsWith("chunks/"))).toBe(true)
+    expect(new TextDecoder().decode(web?.content)).toContain("./chunks/")
+    const code = chunks.map((chunk) => new TextDecoder().decode(chunk.content)).join("\n")
+    expect(code).toContain('"useId"')
+    expect(code).not.toContain("react.production")
   })
 
   test("refuses an app module the app does not share", async () => {
@@ -65,7 +85,8 @@ describe("a web bundle", () => {
       "needs.tsx",
       `import { useOptimistic } from "react"\nexport default { useOptimistic }`,
     )
-    const code = await bundle(entry, "browser")
+    const [web] = await bundle(entry, "browser")
+    const code = web?.content ?? new Uint8Array()
     expect(load(code, {})).rejects.toThrow("This component needs the module react")
     expect(load(code, { react: { useState: () => 0 } })).rejects.toThrow(
       "This component needs useOptimistic from react",
