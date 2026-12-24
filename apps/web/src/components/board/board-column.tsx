@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { memo, useEffect, useRef } from "react"
-import { useVirtualizer } from "@tanstack/react-virtual"
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core"
 import { ChevronsLeftRight, ChevronsRightLeft } from "lucide-react"
@@ -86,6 +86,14 @@ export const BoardColumn = memo(function BoardColumn({
     estimateSize: () => CARD_ESTIMATE,
     overscan: 6,
     getItemKey: (index) => laneIds[index] ?? index,
+    // The board's one tab stop stays rendered when it is scrolled out of view, so Tab still
+    // reaches the cards.
+    rangeExtractor: (range) => {
+      const shown = defaultRangeExtractor(range)
+      const stop = tabbableId === null ? -1 : laneIds.indexOf(tabbableId)
+      if (stop < 0 || shown.includes(stop)) return shown
+      return [...shown, stop].sort((a, b) => a - b)
+    },
   })
   // Scrolls when focus moves to another card of this column (a keyboard step, or a card moved in),
   // never because cards above the focused one came or went: that would yank the reader's scroll.

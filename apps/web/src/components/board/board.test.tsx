@@ -365,6 +365,33 @@ describe("a long column and the focused card", () => {
       HTMLElement.prototype.scrollTo = original
     }
   })
+
+  test("the board keeps its tab stop when that card is scrolled out of view", async () => {
+    // A column tall enough for a few cards: the virtual list renders only those.
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get: () => 400,
+    })
+    try {
+      const view = await renderWithProviders(<Column view={longView(names)} focusedId={null} />)
+      const stop = () =>
+        [...view.container.querySelectorAll('[data-card-title][tabindex="0"]')].map((title) =>
+          title.closest("[data-card-id]")?.getAttribute("data-card-id"),
+        )
+      // The first card is the tab stop. The reader scrolls the column to its end.
+      await waitFor(() => expect(stop()).toEqual([taskId("n0")]))
+      const list = view.getByRole("region", { name: "To do" }).querySelector(".overflow-y-auto")
+      if (!(list instanceof HTMLElement)) throw new Error("no card list")
+      list.scrollTop = 100_000
+      fireEvent.scroll(list)
+      await waitFor(() =>
+        expect(view.container.querySelector(`[data-card-id="${taskId("n99")}"]`)).not.toBeNull(),
+      )
+      expect(stop()).toEqual([taskId("n0")])
+    } finally {
+      delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight
+    }
+  })
 })
 
 describe("adding a task", () => {
