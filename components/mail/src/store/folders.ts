@@ -118,8 +118,8 @@ export const folderViews = async (
 ): Promise<Array<FolderView>> => {
   const rows = await db.query<FolderRow & { total: string | number; unread: string | number }>(
     `select f.*,
-            (select count(*) from messages m where m.folder_id = f.id) as total,
-            (select count(*) from messages m where m.folder_id = f.id and not m.seen) as unread
+            (select count(*) from messages m where m.view_folder_id = f.id and not m.hidden) as total,
+            (select count(*) from messages m where m.view_folder_id = f.id and not m.hidden and not m.seen) as unread
        from folders f where f.account_id = $1 order by (f.role = 'inbox') desc nulls last, f.path`,
     [accountId],
   )

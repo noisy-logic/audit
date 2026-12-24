@@ -109,18 +109,25 @@ const flagColumns = (flags: Set<string> | undefined) => ({
   draft: flags?.has("\\Draft") ?? false,
 })
 
+/** Postgres refuses NUL in text and in JSON strings; a sender can put one anywhere. */
+const clean = (value: string): string => value.replaceAll("\u0000", "")
+
 const addresses = (
   list: ReadonlyArray<{ name?: string | undefined; address?: string | undefined }> | undefined,
 ) =>
   (list ?? [])
     .slice(0, 200)
-    .map((entry) => ({ name: entry.name ?? "", address: entry.address ?? "" }))
+    .map((entry) => ({ name: clean(entry.name ?? ""), address: clean(entry.address ?? "") }))
 
 const validDate = (value: Date | string | undefined): Date | null => {
   if (value === undefined) return null
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? null : date
 }
+
+/** Whether a flag change of the message `m` still waits to be sent to the server. */
+const FLAGS_PENDING = `exists (select 1 from pending_actions p
+  where p.kind = 'flags' and m.id = any(p.message_ids))`
 
 const storeMessage = async (
   tx: ComponentQueries,
@@ -129,9 +136,19 @@ const storeMessage = async (
   meta: FetchMessageObject,
   body: ParsedBody | null,
 ): Promise<NewMessage | null> => {
+  // Marked deleted by another client and not yet expunged: not shown.
+  if (meta.flags?.has("\\Deleted") === true) {
+    await tx.query(`delete from messages where folder_id = $1 and uid = $2`, [folder.id, meta.uid])
+    return null
+  }
   const flags = flagColumns(meta.flags)
+  // A flag change still waiting for the server keeps the local flags until it is sent.
   const [existing] = await tx.query<{ id: string }>(
-    `update messages set seen = $3, flagged = $4, answered = $5, draft = $6, modseq = $7
+    `update messages m
+        set seen = case when ${FLAGS_PENDING} then seen else $3 end,
+            flagged = case when ${FLAGS_PENDING} then flagged else $4 end,
+            answered = case when ${FLAGS_PENDING} then answered else $5 end,
+            draft = $6, modseq = $7
       where folder_id = $1 and uid = $2 returning id`,
     [
       folder.id,
@@ -145,13 +162,26 @@ const storeMessage = async (
   )
   if (existing !== undefined) return null
   const envelope = meta.envelope ?? {}
-  const headers = meta.headers?.toString("utf8") ?? ""
-  const inReplyTo = messageIds(envelope.inReplyTo ?? headerValue(headers, "in-reply-to"))[0] ?? null
+  const headers = clean(meta.headers?.toString("utf8") ?? "")
+  const inReplyTo =
+    messageIds(clean(envelope.inReplyTo ?? "") || headerValue(headers, "in-reply-to"))[0] ?? null
   const refs = messageIds(headerValue(headers, "references")).slice(-50)
-  const messageId = messageIds(envelope.messageId)[0] ?? null
-  const subject = (envelope.subject ?? "").slice(0, 998)
+  const messageId = messageIds(clean(envelope.messageId ?? ""))[0] ?? null
+  if (messageId !== null) {
+    // A message moved here on a server that does not report new UIDs: its row takes this UID.
+    const [claimed] = await tx.query<{ id: string }>(
+      `update messages set uid = $3, moved_at = null
+        where id = (select id from messages
+                     where folder_id = $1 and uid is null and message_id = $2 limit 1)
+        returning id`,
+      [folder.id, messageId, meta.uid],
+    )
+    if (claimed !== undefined) return null
+  }
+  const subject = clean(envelope.subject ?? "").slice(0, 998)
   const receivedAt = validDate(meta.internalDate) ?? validDate(envelope.date) ?? new Date()
-  const from = envelope.from?.[0]
+  const sender = envelope.from?.[0]
+  const from = { name: clean(sender?.name ?? ""), address: clean(sender?.address ?? "") }
   const threadId = await assignThread(tx, {
     accountId: account.id,
     messageId,
@@ -161,7 +191,8 @@ const storeMessage = async (
     date: receivedAt,
   })
   const parts = attachmentParts(meta.bodyStructure)
-  const text = body === null ? null : body.text
+  const text = body === null ? null : clean(body.text)
+  const html = body?.html === null || body === null ? null : clean(body.html)
   const id = crypto.randomUUID()
   await tx.query(
     `insert into messages (id, account_id, folder_id, uid, modseq, message_id, in_reply_to, refs, thread_id,
@@ -181,8 +212,8 @@ const storeMessage = async (
       threadId,
       subject,
       baseSubject(subject),
-      (from?.name ?? "").slice(0, 500),
-      (from?.address ?? "").slice(0, 500),
+      from.name.slice(0, 500),
+      from.address.slice(0, 500),
       JSON.stringify({
         to: addresses(envelope.to),
         cc: addresses(envelope.cc),
@@ -200,7 +231,7 @@ const storeMessage = async (
       text === null ? "" : snippetOf(text),
       body !== null,
       text,
-      body?.html ?? null,
+      html,
     ],
   )
   for (const part of parts) {
@@ -211,16 +242,16 @@ const storeMessage = async (
         crypto.randomUUID(),
         id,
         part.part,
-        part.filename,
+        clean(part.filename),
         part.mimeType,
         part.size,
-        part.contentId,
+        part.contentId === null ? null : clean(part.contentId),
         part.inline,
       ],
     )
   }
   if (flags.seen) return null
-  return { id, threadId, fromName: from?.name ?? "", fromAddress: from?.address ?? "", subject }
+  return { id, threadId, fromName: from.name, fromAddress: from.address, subject }
 }
 
 const METADATA = {
@@ -247,40 +278,75 @@ const fetchChunk = async (
     { ...METADATA, headers: [...METADATA.headers] },
     { uid: true },
   )
-  const small = metas
-    .filter((meta) => (meta.size ?? 0) <= deps.limits.syncBodyBytes)
-    .map((meta) => meta.uid)
-  const sources = new Map<number, Buffer>()
+  const limit = deps.limits.syncBodyBytes
+  const small = metas.filter((meta) => (meta.size ?? 0) <= limit).map((meta) => meta.uid)
+  const bodies = new Map<number, ParsedBody>()
   if (small.length > 0) {
+    // The reported size is the server's word: never take more than the limit, and parse each
+    // source as it arrives so only one is held at a time.
     for await (const message of client.fetch(
       small.join(","),
-      { uid: true, source: true },
+      { uid: true, source: { maxLength: limit + 1 } },
       { uid: true },
     )) {
-      if (message.source !== undefined) sources.set(message.uid, message.source)
+      const source = message.source
+      if (source === undefined || source.length > limit) continue
+      try {
+        bodies.set(message.uid, await parseBody(source, deps.limits.storedBodyChars))
+      } catch (error) {
+        deps.log.warn("Mail body could not be parsed", {
+          accountId: account.id,
+          uid: message.uid,
+          error: String(error),
+        })
+      }
     }
   }
-  const bodies = new Map<number, ParsedBody>()
-  for (const [uid, source] of sources) {
-    try {
-      bodies.set(uid, await parseBody(source, deps.limits.storedBodyChars))
-    } catch (error) {
-      deps.log.warn("Mail body could not be parsed", {
-        accountId: account.id,
-        uid,
-        error: String(error),
-      })
-    }
-  }
-  return deps.db.transaction(async (tx) => {
+  try {
+    return await deps.db.transaction(async (tx) => {
+      const arrived: Array<NewMessage> = []
+      for (const meta of metas) {
+        const stored = await storeMessage(tx, account, folder, meta, bodies.get(meta.uid) ?? null)
+        if (stored !== null) arrived.push(stored)
+      }
+      await progress(tx)
+      return arrived
+    })
+  } catch (error) {
+    // One message the database refuses must not stop the folder for good: store them one at a
+    // time, a refused one without its body, and skip it only if even that fails.
+    deps.log.warn("Storing a chunk of mail failed; storing one message at a time", {
+      accountId: account.id,
+      folderId: folder.id,
+      error: String(error),
+    })
     const arrived: Array<NewMessage> = []
+    let stored = 0
     for (const meta of metas) {
-      const stored = await storeMessage(tx, account, folder, meta, bodies.get(meta.uid) ?? null)
-      if (stored !== null) arrived.push(stored)
+      for (const body of [bodies.get(meta.uid) ?? null, null]) {
+        try {
+          const one = await deps.db.transaction((tx) =>
+            storeMessage(tx, account, folder, meta, body),
+          )
+          if (one !== null) arrived.push(one)
+          stored++
+          break
+        } catch (single) {
+          if (body === null) {
+            deps.log.warn("A message could not be stored; skipping it", {
+              accountId: account.id,
+              uid: meta.uid,
+              error: String(single),
+            })
+          }
+        }
+      }
     }
-    await progress(tx)
+    // Nothing at all could be stored: the database is the problem, not the mail.
+    if (stored === 0 && metas.length > 0) throw error
+    await deps.db.transaction(progress)
     return arrived
-  })
+  }
 }
 
 const chunks = <T>(items: ReadonlyArray<T>, size: number): Array<ReadonlyArray<T>> =>
@@ -288,9 +354,11 @@ const chunks = <T>(items: ReadonlyArray<T>, size: number): Array<ReadonlyArray<T
     items.slice(index * size, (index + 1) * size),
   )
 
+/** UIDs in `range`; a refused or malformed answer throws, never reads as "none". */
 const uidsIn = async (client: ImapFlow, range: string): Promise<Array<number>> => {
-  const found = await client.search({ uid: range }, { uid: true })
-  return Array.isArray(found) ? found : []
+  const found = await client.search({ uid: range }, { uid: true, strict: true })
+  if (!Array.isArray(found)) throw new Error("The mail server did not answer a search")
+  return found
 }
 
 const reloadFolder = async (db: ComponentQueries, id: string): Promise<Folder> => {
@@ -326,19 +394,34 @@ const fetchOlder = async (
   return wanted.length > 0
 }
 
-const applyFlags = async (
+/**
+ * Stores the server's flags of `messages`; ones marked deleted are removed. Messages with a flag
+ * change waiting for the server keep theirs, unless `force` (the server refused that change).
+ */
+export const applyFlags = async (
   deps: SyncDeps,
   folder: Folder,
   messages: ReadonlyArray<FetchMessageObject>,
+  force = false,
 ): Promise<boolean> => {
   let changed = false
   await deps.db.transaction(async (tx) => {
     for (const message of messages) {
+      if (message.flags?.has("\\Deleted") === true) {
+        const removed = await tx.query(
+          `delete from messages where folder_id = $1 and uid = $2 returning id`,
+          [folder.id, message.uid],
+        )
+        if (removed.length > 0) changed = true
+        continue
+      }
       const flags = flagColumns(message.flags)
       const updated = await tx.query(
-        `update messages set seen = $3, flagged = $4, answered = $5, draft = $6, modseq = coalesce($7, modseq)
+        `update messages m
+            set seen = $3, flagged = $4, answered = $5, draft = $6, modseq = coalesce($7, modseq)
           where folder_id = $1 and uid = $2
             and (seen, flagged, answered, draft) is distinct from ($3, $4, $5, $6)
+            and ($8 or not ${FLAGS_PENDING})
           returning id`,
         [
           folder.id,
@@ -348,6 +431,7 @@ const applyFlags = async (
           flags.answered,
           flags.draft,
           message.modseq?.toString() ?? null,
+          force,
         ],
       )
       if (updated.length > 0) changed = true
@@ -376,11 +460,14 @@ export const syncFolder = async (
         })
       }
       await deps.db.transaction(async (tx) => {
-        await tx.query(`delete from messages where folder_id = $1`, [folder.id])
-        await tx.query(`delete from pending_actions where account_id = $1 and folder_path = $2`, [
-          account.id,
-          folder.path,
-        ])
+        // On a real change the stored UIDs name other messages now. On the first sync the only rows
+        // are messages an action moved here, with UIDs the server just gave: they stay, and so do
+        // moved rows waiting for their UID.
+        if (start.uidvalidity !== null) {
+          await tx.query(`delete from messages where folder_id = $1 and uid is not null`, [
+            folder.id,
+          ])
+        }
         await tx.query(
           `update folders set uidvalidity = $2, top_uid = $3, low_uid = null, highest_modseq = $4,
                               initial_done = false, history_complete = false
@@ -416,11 +503,19 @@ export const syncFolder = async (
             )
             .then(() => {}),
         )
-        if (folder.initialDone) arrived.push(...stored)
+        // Notifications are for new mail in the inbox only, after the first sync; a message an
+        // action moved here is claimed above and is not new.
+        if (folder.initialDone && folder.role === "inbox") arrived.push(...stored)
         changed = true
       }
       folder = await reloadFolder(deps.db, folder.id)
     }
+
+    // Moved here without a reported UID and still not found: another client moved it on.
+    await deps.db.query(
+      `delete from messages where folder_id = $1 and uid is null and moved_at < now() - interval '10 minutes'`,
+      [folder.id],
+    )
 
     // 3 and 4. Flags and removals in the stored range.
     const low = folder.lowUid
@@ -493,30 +588,6 @@ export const syncOlder = async (
   }
 }
 
-/**
- * Fetches `uids` of a folder again, for messages a local action took away that the server kept
- * (an action it refused): the server's state wins.
- */
-export const refetchMessages = async (
-  deps: SyncDeps,
-  client: ImapFlow,
-  account: Account,
-  folder: Folder,
-  uids: ReadonlyArray<number>,
-): Promise<void> => {
-  if (uids.length === 0) return
-  const lock = await client.getMailboxLock(folder.path, { description: "refetch" })
-  try {
-    if ((client.mailbox as MailboxObject).uidValidity !== folder.uidvalidity) return
-    const present = await uidsIn(client, uids.join(","))
-    for (const chunk of chunks(present, deps.limits.syncChunk)) {
-      await fetchChunk(deps, client, account, folder, chunk, async () => {})
-    }
-  } finally {
-    lock.release()
-  }
-}
-
 /** Fetches and stores the body of a message too large to fetch while syncing. */
 export const fetchBody = async (
   deps: SyncDeps,
@@ -527,14 +598,27 @@ export const fetchBody = async (
   const lock = await client.getMailboxLock(folder.path, { description: "body" })
   try {
     if ((client.mailbox as MailboxObject).uidValidity !== folder.uidvalidity) return null
+    // One byte over the limit tells a message that is too large from one that fits exactly.
     const download = await client.download(String(message.uid), undefined, {
       uid: true,
-      maxBytes: deps.limits.messageBytes,
+      maxBytes: deps.limits.messageBytes + 1,
     })
     if (download.content === undefined) return null
     const parts: Array<Buffer> = []
-    for await (const chunk of download.content) parts.push(chunk as Buffer)
-    const body = await parseBody(Buffer.concat(parts), deps.limits.storedBodyChars)
+    let total = 0
+    for await (const chunk of download.content) {
+      total += (chunk as Buffer).length
+      if (total > deps.limits.messageBytes) {
+        download.content.destroy()
+        return null
+      }
+      parts.push(chunk as Buffer)
+    }
+    const parsed = await parseBody(Buffer.concat(parts), deps.limits.storedBodyChars)
+    const body = {
+      text: clean(parsed.text),
+      html: parsed.html === null ? null : clean(parsed.html),
+    }
     await deps.db.query(
       `update messages set body_fetched = true, body_text = $2, body_html = $3,
               snippet = case when snippet = '' then $4 else snippet end
