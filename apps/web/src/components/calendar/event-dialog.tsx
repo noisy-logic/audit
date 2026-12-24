@@ -451,7 +451,9 @@ function EventForm({
             />
           </div>
 
-          <div className="space-y-2">
+          {/* A gap, not space-y: the select's hidden input comes last and would leave a margin
+              under the select, and All day centres on the select's row. */}
+          <div className="flex flex-col gap-2">
             <Label htmlFor="event-calendar">
               <span>{t`Calendar`}</span>
             </Label>

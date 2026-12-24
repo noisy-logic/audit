@@ -93,7 +93,7 @@ export function EventChip({
         <>
           {/* A narrow chip (a crowded month, a zoomed page) keeps its room for the title. */}
           {time !== undefined && (
-            <span className="shrink-0 text-fg-muted tabular-nums @max-[7.5rem]:hidden">{time}</span>
+            <span className="shrink-0 text-fg-muted tabular-nums @max-[6rem]:hidden">{time}</span>
           )}
           <span className="min-w-0 truncate font-medium">{entry.title}</span>
           {recurring && (
