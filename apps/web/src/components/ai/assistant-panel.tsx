@@ -212,6 +212,11 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
   const [actionError, setActionError] = useState<unknown>(null)
   const [announcement, setAnnouncement] = useState("")
   const stream = useRef<AiChatStream | null>(null)
+  // Whether a turn is being sent, streams or settles: read by handlers that may run right after
+  // `stopTurn`, before `live` re-renders as null. `turnCount` numbers turns, so one that settles
+  // after a newer one started leaves it alone.
+  const busy = useRef(false)
+  const turnCount = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
 
@@ -256,6 +261,7 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
   const stopTurn = () => {
     const running = stream.current
     stream.current = null
+    busy.current = false
     running?.stop()
     setLive(null)
     if (selected !== null) {
@@ -270,13 +276,20 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
     setSelected(conversationId)
   }
 
-  const settleTurn = async (conversationId: AiConversationId, failed: boolean) => {
-    if (failed) setTurnError(t`The assistant stopped before it finished.`)
+  const settleTurn = async (
+    conversationId: AiConversationId,
+    failed: boolean,
+    settling: number,
+  ) => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: aiKeys.conversation(conversationId) }),
       queryClient.invalidateQueries({ queryKey: aiKeys.conversations }),
       queryClient.invalidateQueries({ queryKey: aiKeys.status }),
     ])
+    // A newer turn started meanwhile and is live now.
+    if (turnCount.current !== settling) return
+    if (failed) setTurnError(t`The assistant stopped before it finished.`)
+    busy.current = false
     setLive(null)
     setAnnouncement(failed ? t`The assistant stopped.` : t`The assistant replied.`)
   }
@@ -334,15 +347,15 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
     }
   }
 
-  const startTurn = (conversationId: AiConversationId, text: string) => {
+  const startTurn = (conversationId: AiConversationId, text: string, started: number) => {
     setLive({ userText: text, text: "", tools: [], proposals: [] })
     stream.current = streamAiChat(
       { conversationId, text },
       {
         onMessage: applyMessage,
         onEnd: (failed) => {
-          stream.current = null
-          void settleTurn(conversationId, failed)
+          if (turnCount.current === started) stream.current = null
+          void settleTurn(conversationId, failed, started)
         },
       },
     )
@@ -350,7 +363,9 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
 
   /** Sends `text` in `conversationId`, or in a new conversation when it is null. */
   const sendText = async (text: string, conversationId: AiConversationId | null) => {
-    if (text === "" || live !== null || notice !== null) return false
+    if (text === "" || busy.current || notice !== null) return false
+    busy.current = true
+    const started = ++turnCount.current
     setTurnError(null)
     setActionError(null)
     try {
@@ -368,9 +383,10 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
         setSelected(created.id)
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversations })
       }
-      startTurn(target, text)
+      startTurn(target, text, started)
       return true
     } catch (error) {
+      busy.current = false
       setActionError(error)
       return false
     }
