@@ -38,6 +38,14 @@ export const ACCOUNT_BODY = {
   smtp: { host: "smtp.mail.test", port: 465 },
 }
 
+/** The JSON of a successful answer; a failed one throws with its body. */
+const json = async <T>(response: Response | Promise<Response>): Promise<T> => {
+  const answer = await response
+  const text = await answer.text()
+  if (answer.status >= 400) throw new Error(`HTTP ${answer.status}: ${text}`)
+  return (text === "" ? {} : JSON.parse(text)) as T
+}
+
 export const startHarness = async (
   options: {
     readonly imap?: Parameters<typeof startImap>[0]
@@ -65,12 +73,6 @@ export const startHarness = async (
     },
   })
   const deactivate = (await component.activate(host)) ?? (async () => {})
-  const json = async <T>(response: Response | Promise<Response>): Promise<T> => {
-    const answer = await response
-    const text = await answer.text()
-    if (answer.status >= 400) throw new Error(`HTTP ${answer.status}: ${text}`)
-    return (text === "" ? {} : JSON.parse(text)) as T
-  }
   return {
     host,
     servers,

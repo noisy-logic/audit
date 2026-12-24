@@ -64,7 +64,7 @@ export interface TestHost extends ServerHost {
   }
   readonly secretValues: Map<string, string>
   readonly logs: Array<LogEntry>
-  readonly notifications_: Array<ComponentNotification>
+  readonly sentNotifications: Array<ComponentNotification>
   readonly published: Array<{
     readonly userId: string
     readonly topic: string
@@ -103,6 +103,29 @@ export interface TestHost extends ServerHost {
   readonly close: () => Promise<void>
 }
 
+const queries = (client: SQL): ComponentQueries => ({
+  query: async <Row extends object>(text: string, params: ReadonlyArray<unknown> = []) =>
+    (await client.unsafe(text, [...params])) as ReadonlyArray<Row>,
+})
+
+/** The route matching `path`, with its `:name` values and query. */
+const dispatch = <R extends Omit<Route, "handler">>(
+  table: ReadonlyArray<R>,
+  method: ComponentMethod,
+  path: string,
+): { route: R; params: Record<string, string>; query: URLSearchParams } | null => {
+  const [pathname = "", search = ""] = path.split("?")
+  for (const route of table) {
+    const match = route.method === method ? route.pattern.exec(pathname) : null
+    if (match === null) continue
+    const params = Object.fromEntries(
+      route.names.map((key, index) => [key, decodeURIComponent(match[index + 1] ?? "")]),
+    )
+    return { route, params, query: new URLSearchParams(search) }
+  }
+  return null
+}
+
 export const makeTestHost = async (url = "https://app.example.test"): Promise<TestHost> => {
   const name = `mail_test_${Bun.randomUUIDv7().replaceAll("-", "")}`
   const admin = new SQL(adminUrl)
@@ -117,11 +140,6 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     .toSorted()) {
     await sql.unsafe(await Bun.file(join(migrations, file)).text())
   }
-
-  const queries = (client: SQL): ComponentQueries => ({
-    query: async <Row extends object>(text: string, params: ReadonlyArray<unknown> = []) =>
-      (await client.unsafe(text, [...params])) as ReadonlyArray<Row>,
-  })
 
   const users = new Map<string, ComponentUser>()
   const secretValues = new Map<string, string>()
@@ -145,23 +163,6 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
         limit: number
       }) => Promise<ReadonlyArray<ComponentSearchHit>>)
     | null = null
-
-  const dispatch = async <R extends Omit<Route, "handler">>(
-    table: ReadonlyArray<R>,
-    method: ComponentMethod,
-    path: string,
-  ): Promise<{ route: R; params: Record<string, string>; query: URLSearchParams } | null> => {
-    const [pathname = "", search = ""] = path.split("?")
-    for (const route of table) {
-      const match = route.method === method ? route.pattern.exec(pathname) : null
-      if (match === null) continue
-      const params = Object.fromEntries(
-        route.names.map((key, index) => [key, decodeURIComponent(match[index + 1] ?? "")]),
-      )
-      return { route, params, query: new URLSearchParams(search) }
-    }
-    return null
-  }
 
   const host: TestHost = {
     id: "mail",
@@ -212,7 +213,7 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     },
     events: { on: (_type: string, _handler: (event: ComponentEvent) => Promise<void>) => {} },
     notifications: { send: async (notification) => void notifications.push(notification) },
-    notifications_: notifications,
+    sentNotifications: notifications,
     realtime: {
       publish: async (userId, topic, data) => void published.push({ userId, topic, data }),
     },
@@ -238,7 +239,7 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     jobQueue,
     scheduled,
     call: async (user, method, path, init = {}) => {
-      const found = await dispatch(routes, method, path)
+      const found = dispatch(routes, method, path)
       if (found === null) return new Response("no route", { status: 404 })
       const body = init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
       const request = new Request(`${url}/api/components/mail${path}`, {
@@ -250,7 +251,7 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
       return found.route.handler({ request, params: found.params, query: found.query, user })
     },
     callHook: async (method, path) => {
-      const found = await dispatch(hooks, method, path)
+      const found = dispatch(hooks, method, path)
       if (found === null) return new Response("no route", { status: 404 })
       return found.route.handler({
         request: new Request(`${url}/hooks/mail${path}`, { method }),

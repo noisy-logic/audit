@@ -54,40 +54,41 @@ afterAll(async () => {
   await h.close()
 })
 
+/** Every route that names an account, folder, thread, message, attachment or draft by id. */
+const attempts = (): ReadonlyArray<readonly [ComponentMethod, string, unknown?]> => [
+  ["PATCH", `/accounts/${ids.account}`, { displayName: "Mine now" }],
+  ["DELETE", `/accounts/${ids.account}`],
+  ["POST", `/accounts/${ids.account}/sync`],
+  ["GET", `/accounts/${ids.account}/folders`],
+  ["POST", `/folders/${ids.folder}/older`, {}],
+  ["GET", `/folders/${ids.folder}/threads`],
+  ["GET", `/folders/${ids.folder}/messages`],
+  ["GET", `/threads/${ids.thread}`],
+  ["GET", `/messages/${ids.message}`],
+  ["GET", `/messages/${ids.message}?images=allow`],
+  ["GET", `/messages/${ids.message}/attachments/${ids.attachment}`],
+  ["POST", "/messages/actions", { messageIds: [ids.message], action: "read" }],
+  ["POST", "/messages/actions", { messageIds: [ids.message], action: "delete" }],
+  [
+    "POST",
+    "/messages/actions",
+    { messageIds: [ids.message], action: "move", folderId: ids.folder },
+  ],
+  ["GET", `/search?q=pineapple&accountId=${ids.account}`],
+  ["GET", `/drafts?accountId=${ids.account}`],
+  ["GET", `/drafts/${ids.draft}`],
+  ["PATCH", `/drafts/${ids.draft}`, { text: "Hijacked" }],
+  ["DELETE", `/drafts/${ids.draft}`],
+  ["POST", `/drafts/${ids.draft}/send`],
+  ["POST", `/drafts/${ids.draft}/undo`],
+  ["DELETE", `/drafts/${ids.draft}/attachments/${ids.draftAttachment}`],
+  ["POST", "/drafts", { reply: { messageId: ids.message, mode: "forward" } }],
+  ["POST", "/drafts", { accountId: ids.account, to: [{ address: "x@example.org" }] }],
+]
+
 describe("another person, even the workspace owner,", () => {
   const owner = member("olivia", "owner")
   const admin = member("adam", "admin")
-
-  const attempts = (): ReadonlyArray<readonly [ComponentMethod, string, unknown?]> => [
-    ["PATCH", `/accounts/${ids.account}`, { displayName: "Mine now" }],
-    ["DELETE", `/accounts/${ids.account}`],
-    ["POST", `/accounts/${ids.account}/sync`],
-    ["GET", `/accounts/${ids.account}/folders`],
-    ["POST", `/folders/${ids.folder}/older`, {}],
-    ["GET", `/folders/${ids.folder}/threads`],
-    ["GET", `/folders/${ids.folder}/messages`],
-    ["GET", `/threads/${ids.thread}`],
-    ["GET", `/messages/${ids.message}`],
-    ["GET", `/messages/${ids.message}?images=allow`],
-    ["GET", `/messages/${ids.message}/attachments/${ids.attachment}`],
-    ["POST", "/messages/actions", { messageIds: [ids.message], action: "read" }],
-    ["POST", "/messages/actions", { messageIds: [ids.message], action: "delete" }],
-    [
-      "POST",
-      "/messages/actions",
-      { messageIds: [ids.message], action: "move", folderId: ids.folder },
-    ],
-    ["GET", `/search?q=pineapple&accountId=${ids.account}`],
-    ["GET", `/drafts?accountId=${ids.account}`],
-    ["GET", `/drafts/${ids.draft}`],
-    ["PATCH", `/drafts/${ids.draft}`, { text: "Hijacked" }],
-    ["DELETE", `/drafts/${ids.draft}`],
-    ["POST", `/drafts/${ids.draft}/send`],
-    ["POST", `/drafts/${ids.draft}/undo`],
-    ["DELETE", `/drafts/${ids.draft}/attachments/${ids.draftAttachment}`],
-    ["POST", "/drafts", { reply: { messageId: ids.message, mode: "forward" } }],
-    ["POST", "/drafts", { accountId: ids.account, to: [{ address: "x@example.org" }] }],
-  ]
 
   for (const [label, user] of [
     ["the owner", owner],
