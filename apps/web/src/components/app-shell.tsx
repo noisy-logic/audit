@@ -1,12 +1,7 @@
 import { Trans } from "@lingui/react/macro"
 import { TooltipProvider } from "@audit/ui/tooltip.tsx"
 import type { Me } from "@audit/domain/identity/schema"
-import {
-  readSidebarDefaultOpen,
-  readSidebarWidth,
-  SidebarInset,
-  SidebarProvider,
-} from "@audit/ui/sidebar.tsx"
+import { readSidebarWidth, SidebarInset, SidebarProvider } from "@audit/ui/sidebar.tsx"
 import { useMatches } from "@tanstack/react-router"
 import { lazy, Suspense, type ReactNode } from "react"
 import { AssistantDock, AssistantPanel } from "./ai/assistant-panel.tsx"
@@ -14,6 +9,7 @@ import { AppHeader } from "./shell/app-header.tsx"
 import { AppSidebar } from "./shell/app-sidebar.tsx"
 import { LiveAnnouncer, RouteTitle } from "./shell/live-announcer.tsx"
 import { MobileTabBar } from "./shell/mobile-tab-bar.tsx"
+import { useSidebarDefault } from "./shell/sidebar-context.ts"
 import { CommandPalette } from "./palette/command-palette.tsx"
 import { ShortcutsHelp } from "./shortcuts-help.tsx"
 import { useNavigationShortcuts } from "./shortcuts-keys.ts"
@@ -39,9 +35,14 @@ export function AppShell({ me, children }: { readonly me: Me; readonly children:
     select: (matches) => matches.some((match) => match.staticData.fullBleed === true),
   })
   const focused = useDocFocus()
+  const sidebar = useSidebarDefault(me.userId)
   return (
     <TooltipProvider>
-      <SidebarProvider defaultOpen={readSidebarDefaultOpen()} defaultWidth={readSidebarWidth()}>
+      <SidebarProvider
+        defaultOpen={sidebar.defaultOpen}
+        context={sidebar.context}
+        defaultWidth={readSidebarWidth()}
+      >
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-md focus:ring-2 focus:ring-focus"

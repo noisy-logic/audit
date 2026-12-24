@@ -21,7 +21,7 @@ export function AppHeader() {
     <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-hairline bg-canvas px-2 md:px-3">
       <SidebarTrigger className="hidden md:inline-flex" />
       <Breadcrumbs className="hidden md:block" />
-      <MobileCrumb className="md:hidden" />
+      <MobileCrumb className="flex-1 md:hidden" />
       <div className="ms-auto flex shrink-0 items-center gap-1">
         <Button
           variant="ghost"

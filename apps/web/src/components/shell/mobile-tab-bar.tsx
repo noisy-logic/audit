@@ -47,7 +47,7 @@ export function MobileTabBar({ me }: { readonly me: Me }) {
       className="fixed inset-x-0 bottom-0 z-40 flex border-t border-hairline bg-surface/95 px-1 pt-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       {tabs.map((tab) => {
-        const label = tab.label()
+        const label = (tab.tabLabel ?? tab.label)()
         const count = tab.badge === undefined ? 0 : counts[tab.badge]
         return (
           <Link

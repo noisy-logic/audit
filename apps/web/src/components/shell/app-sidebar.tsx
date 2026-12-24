@@ -311,8 +311,9 @@ export function SidebarBody({ me }: { readonly me: Me }) {
  * 57 px rail with `Ctrl/⌘ \`. Below 768 px the phone drawer shows the same body.
  */
 export function AppSidebar({ me }: { readonly me: Me }) {
+  const { t } = useLingui()
   return (
-    <Sidebar>
+    <Sidebar aria-label={t`Sidebar`}>
       <SidebarBody me={me} />
       <SidebarResizeHandle />
     </Sidebar>

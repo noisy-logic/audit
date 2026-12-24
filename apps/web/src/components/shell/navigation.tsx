@@ -135,6 +135,11 @@ export interface NavEntry {
   readonly group: NavGroup
   /** Translated when called, so a locale switch relabels without re-registering. */
   readonly label: () => string
+  /**
+   * A shorter label for the phone tab bar, where five tabs share 375 px, when `label` does not
+   * fit there in every language ("Caixa de entrada", "Bandeja de entrada").
+   */
+  readonly tabLabel?: () => string
   readonly icon: NavIconName | (string & {})
   /** Absolute app path. In project entries `$key` stands for the project key. */
   readonly path: string
@@ -185,6 +190,7 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     id: "inbox",
     group: "primary",
     label: () => t`Inbox`,
+    tabLabel: () => t({ message: "Inbox", context: "phone tab, one short word" }),
     icon: "inbox",
     path: "/inbox",
     badge: "inbox",
