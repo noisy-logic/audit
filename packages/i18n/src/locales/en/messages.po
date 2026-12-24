@@ -1301,9 +1301,9 @@ msgstr "Assignments"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #: ../../apps/web/src/components/shell/app-header.tsx
+#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.settings.assistant.tsx
-#: ../../apps/web/src/routes/_app.settings.tsx
 msgid "Assistant"
 msgstr "Assistant"
 
@@ -1390,11 +1390,6 @@ msgstr "Available once email is configured."
 #: ../../apps/web/src/components/task-panel/rich-editor.tsx
 #~ msgid "B"
 #~ msgstr "B"
-
-#. placeholder {0}: back.label
-#: ../../apps/web/src/components/shell/breadcrumbs.tsx
-#~ msgid "Back to {0}"
-#~ msgstr "Back to {0}"
 
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 msgid "Back to {backLabel}"
@@ -6549,6 +6544,10 @@ msgstr "QR code for your authenticator app"
 #: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "Questions"
 msgstr "Questions"
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Quick search"
+msgstr "Quick search"
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
 msgid "Quick switcher"

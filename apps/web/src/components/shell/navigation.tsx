@@ -459,6 +459,15 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     places: everywhere,
   },
   {
+    id: "settings-assistant",
+    group: "account",
+    label: () => t`Assistant`,
+    icon: "sparkles",
+    path: "/settings/assistant",
+    keywords: ["ai"],
+    places: everywhere,
+  },
+  {
     id: "settings-security",
     group: "account",
     label: () => t`Security`,
