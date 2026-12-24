@@ -7,7 +7,7 @@
  * source tree, so CI can run the suite against the image it is about to publish.
  */
 import { SQL } from "bun"
-import { cp, mkdtemp, symlink } from "node:fs/promises"
+import { chmod, cp, mkdtemp, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildComponent } from "../packages/component-sdk/src/build.ts"
@@ -60,11 +60,15 @@ const buildComponents = async (): Promise<string> => {
   )
   await buildComponent({ dir: broken, outDir: out })
   await buildMail(out)
+  // The image runs as its own user, and `mkdtemp` folders are closed to others.
+  await chmod(out, 0o755)
   return out
 }
 
 /** Where the mail spec's IMAP and SMTP servers write their ports once they listen. */
-const mailPortsFile = join(await mkdtemp(join(tmpdir(), "audit-e2e-mail-ports-")), "ports.json")
+const mailPortsDir = await mkdtemp(join(tmpdir(), "audit-e2e-mail-ports-"))
+await chmod(mailPortsDir, 0o755)
+const mailPortsFile = join(mailPortsDir, "ports.json")
 
 /**
  * Mail, for the mail spec. Its server talks to the spec's IMAP and SMTP servers on loopback, which
@@ -199,6 +203,10 @@ const spawnAudit = (
           "--network",
           "host",
           ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]),
+          // The test components and the mail spec's ports, at the paths they have here.
+          ...[env.COMPONENTS_DIR, mailPortsDir].flatMap((path) =>
+            path === undefined ? [] : ["-v", `${path}:${path}:ro`],
+          ),
           image,
           ...args,
         ],
@@ -216,6 +224,14 @@ try {
     log("building web app")
     const buildCode = await runToEnd(["bun", "run", "build:web"], root)
     if (buildCode !== 0) throw new Error(`build:web failed with code ${buildCode}`)
+  } else {
+    // The specs install test packages instead, so check that the image ships the real ones.
+    const shipped = await new Response(
+      Bun.spawn(["docker", "run", "--rm", "--entrypoint", "ls", image, "/app/components"], {
+        stdout: "pipe",
+      }).stdout,
+    ).text()
+    if (!/^mail-.*\.zip$/m.test(shipped)) throw new Error(`the image ships no Mail: ${shipped}`)
   }
 
   log(`creating database ${databaseName}`)
@@ -226,7 +242,7 @@ try {
   const logDir = await mkdtemp(join(tmpdir(), "audit-e2e-"))
   serverLog = join(logDir, "server.log")
   const serverEnv: Record<string, string> = {
-    ...(image === undefined ? { COMPONENTS_DIR: await buildComponents() } : {}),
+    COMPONENTS_DIR: await buildComponents(),
     AUDIT_URL: url,
     PORT: String(port),
     DATABASE_URL: databaseUrl(databaseName),
