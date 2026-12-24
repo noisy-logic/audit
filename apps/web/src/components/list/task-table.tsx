@@ -212,7 +212,7 @@ function TaskRow({
 
   return (
     <EntityContextMenu target={{ kind: "task", task, columns }}>
-      <TableRow aria-selected={selected} className="max-sm:ps-11">
+      <TableRow aria-selected={selected}>
         <TableCell className="w-10 ps-3 pe-0 max-sm:absolute max-sm:start-3 max-sm:top-3.5">
           <Checkbox
             checked={selected}
@@ -223,7 +223,7 @@ function TaskRow({
         <TableCell className="font-mono text-xs text-fg-muted tabular-nums max-sm:hidden">
           {task.key}
         </TableCell>
-        <TableCell className="whitespace-normal">
+        <TableCell className="whitespace-normal max-sm:ps-8!">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <Link
               to={taskHref(task.projectKey, taskNumber(task.key))}

@@ -80,41 +80,20 @@ msgstr "{0, plural, one {# más} other {# más}}"
 msgid "{0, plural, one {# notification} other {# notifications}}"
 msgstr "{0, plural, one {# notificación} other {# notificaciones}}"
 
-#. placeholder {0}: detail.data.openTaskCount
 #. placeholder {0}: project.openTaskCount
 #: ../../apps/web/src/routes/_app.p.$key.tsx
-#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "{0, plural, one {# open task} other {# open tasks}}"
 msgstr "{0, plural, one {# tarea abierta} other {# tareas abiertas}}"
 
-#. placeholder {0}: data.storage.orphanedFiles
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
-msgstr "{0, plural, one {Se puede eliminar # archivo huérfano} other {Se pueden eliminar # archivos huérfanos}}"
+#. placeholder {0}: detail.data.openTaskCount
+#: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "{0, plural, one {# open} other {# open}}"
+msgstr "{0, plural, one {# abierta} other {# abiertas}}"
 
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#. placeholder {0}: visible.length
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "{0, plural, one {# project} other {# projects}}"
 msgstr "{0, plural, one {# proyecto} other {# proyectos}}"
-
-#. placeholder {0}: message.replyCount
-#. placeholder {0}: replies.length
-#. placeholder {0}: thread.root.replyCount
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-msgid "{0, plural, one {# reply} other {# replies}}"
-msgstr "{0, plural, one {# respuesta} other {# respuestas}}"
-
-#. placeholder {0}: chosen.length
-#: ../../apps/web/src/components/inbox/inbox-list.tsx
-msgid "{0, plural, one {# selected} other {# selected}}"
-msgstr "{0, plural, one {# seleccionada} other {# seleccionadas}}"
-
-#. placeholder {0}: signups.data?.length ?? 0
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{0, plural, one {# sign-up request is waiting} other {# sign-up requests are waiting}}"
-msgstr "{0, plural, one {# solicitud de registro en espera} other {# solicitudes de registro en espera}}"
 
 #. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
@@ -725,7 +704,7 @@ msgstr "Acción"
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Actions"
 msgstr "Acciones"
 
@@ -739,7 +718,7 @@ msgstr "Acciones"
 #: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
 
@@ -1205,6 +1184,10 @@ msgstr "Archivar proyecto"
 msgid "Archived"
 msgstr "Archivado"
 
+#: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "Archived projects are hidden; show them to search those too."
+msgstr "Los proyectos archivados están ocultos; muéstralos para buscar también entre ellos."
+
 #: ../../apps/web/src/components/project-settings/lifecycle-section.tsx
 msgid "Archived projects are read-only for everyone."
 msgstr "Los proyectos archivados son de solo lectura para todos."
@@ -1228,6 +1211,10 @@ msgstr "Ascendente"
 #: ../../apps/web/src/routes/_app.p.$key.tsx
 msgid "Ask a project manager for access, or pick another project."
 msgstr "Pide acceso a quien gestiona el proyecto o elige otro proyecto."
+
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "Ask a project manager if something here needs to change."
+msgstr "Pide a quien gestiona el proyecto si algo aquí debe cambiar."
 
 #: ../../apps/web/src/components/feedback.tsx
 msgid "Ask a workspace owner or admin if you need to see this."
@@ -1910,6 +1897,7 @@ msgstr "Borrar"
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Clear filters"
 msgstr "Borrar filtros"
 
@@ -3614,7 +3602,7 @@ msgstr "Conceder acceso"
 msgid "Grant to"
 msgstr "Conceder a"
 
-#: ../../apps/web/src/routes/_app.admin.access.tsx
+#: ../../apps/web/src/components/project-settings/access-section.tsx
 msgid "Grants"
 msgstr "Permisos"
 
@@ -4331,7 +4319,6 @@ msgstr "Cargando el tablero"
 #: ../../apps/web/src/components/mentions/link-preview.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
-#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Loading…"
 msgstr "Cargando…"
 
@@ -5314,6 +5301,10 @@ msgstr "Ningún proyecto coincide con estos filtros"
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "No projects match."
+msgstr "Ningún proyecto coincide."
+
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "No projects yet"
 msgstr "Aún no hay proyectos"
 
@@ -5672,6 +5663,10 @@ msgstr "Solo la ven los administradores, p. ej. quién es la persona o por qué 
 msgid "Only me"
 msgstr "Solo yo"
 
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "Only project managers can change these settings."
+msgstr "Solo quienes gestionan el proyecto pueden cambiar esta configuración."
+
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Only tasks that mention or assign me"
 msgstr "Solo tareas que me mencionan o me asignan"
@@ -5793,6 +5788,7 @@ msgid "Open tabs"
 msgstr "Pestañas abiertas"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Open tasks"
 msgstr "Tareas abiertas"
 
@@ -6229,12 +6225,12 @@ msgstr "Perfil"
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Project"
 msgstr "Proyecto"
 
 #: ../../apps/web/src/routes/_app.p.$key.tsx
-#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Project actions"
 msgstr "Acciones del proyecto"
 
@@ -6249,6 +6245,10 @@ msgstr "Resumen del proyecto"
 #: ../../apps/web/src/components/actions/project-actions.ts
 msgid "Project deleted"
 msgstr "Proyecto eliminado"
+
+#: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "Project filters"
+msgstr "Filtros de proyectos"
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 msgid "Project filters"
@@ -6798,6 +6798,10 @@ msgstr "Límite restringido"
 msgid "Restricted item"
 msgstr "Elemento restringido"
 
+#: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "Restricted project"
+msgstr "Proyecto restringido"
+
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 msgid "Restricted project"
 msgstr "Proyecto restringido"
@@ -7100,6 +7104,10 @@ msgstr "Buscar mensajes"
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Search or run a command…"
 msgstr "Busca o ejecuta un comando…"
+
+#: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "Search projects"
+msgstr "Buscar proyectos"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Search tasks"
@@ -8515,9 +8523,9 @@ msgstr "Prueba un rango de fechas más amplio o quita un filtro."
 msgid "Try again"
 msgstr "Reintentar"
 
-#: ../../apps/web/src/routes/signup.tsx
-msgid "Try another email"
-msgstr "Probar con otro correo"
+#: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "Try another name or key."
+msgstr "Prueba con otro nombre o clave."
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Turn AI on for the workspace, choose the providers it uses and watch token use."
@@ -8595,8 +8603,8 @@ msgid "Two-factor reset"
 msgstr "Verificación en dos pasos restablecida"
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
-msgid "Type"
-msgstr "Tipo"
+#~ msgid "Type"
+#~ msgstr "Tipo"
 
 #. placeholder {0}: project.key
 #: ../../apps/web/src/components/project-settings/lifecycle-section.tsx
@@ -8954,6 +8962,7 @@ msgstr "Teclas de Vim en el modo fuente"
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Visibility"
 msgstr "Visibilidad"
 
@@ -9169,9 +9178,9 @@ msgstr "Ya no podrás iniciar sesión con ella. Tu contraseña y las demás clav
 msgid "You can read this document. Ask an editor to change it."
 msgstr "Puedes leer este documento. Pide a un editor que lo cambie."
 
-#: ../../apps/web/src/components/chat/channel-view.tsx
-msgid "You can’t open this conversation"
-msgstr "No puedes abrir esta conversación"
+#: ../../apps/web/src/routes/_app.p.$key.settings.tsx
+msgid "You can still manage labels below."
+msgstr "Aun así puedes gestionar las etiquetas abajo."
 
 #: ../../apps/web/src/components/board/board-mutations.ts
 msgid "You cannot move this task."
@@ -9266,6 +9275,10 @@ msgstr "Tus datos personales en este espacio de trabajo."
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "Your response"
 msgstr "Tu respuesta"
+
+#: ../../apps/web/src/routes/_app.projects.index.tsx
+msgid "Your role"
+msgstr "Tu rol"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #: ../../apps/web/src/components/calendar/meeting-prep.tsx

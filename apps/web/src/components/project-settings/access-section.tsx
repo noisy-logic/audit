@@ -9,15 +9,22 @@ import {
   type WorkspaceRole,
 } from "@audit/domain/roles"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
+import {
+  Table,
+  TableActionsCell,
+  TableActionsHead,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@audit/ui/table.tsx"
 import { callApi } from "../../lib/api.ts"
 import { membersQuery, projectAccessQuery, teamsQuery } from "../../lib/queries.ts"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { fieldWidth } from "../form.tsx"
+import { ErrorMessage, LoadingRows, SettingsCard } from "../feedback.tsx"
 import { invalidateProject } from "./invalidate.ts"
 import { principalTypes, useSettingsLabels, workspaceRoles } from "./options.ts"
 
@@ -106,158 +113,136 @@ export function AccessSection({ project }: { readonly project: ProjectDetail }) 
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Access</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>Who can see and manage this project.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <Label htmlFor="project-restricted">
-              <Trans>Restricted</Trans>
-            </Label>
-            <p className="text-xs text-fg-muted">
-              <Trans>Only the people and teams listed below can see a restricted project.</Trans>
-            </p>
+    <SettingsCard title={t`Access`} description={t`Who can see and manage this project.`}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <Label htmlFor="project-restricted">
+            <Trans>Restricted</Trans>
+          </Label>
+          <p className="text-sm text-fg-muted">
+            <Trans>Only the people and teams listed below can see a restricted project.</Trans>
+          </p>
+        </div>
+        <Switch
+          id="project-restricted"
+          checked={project.visibility === "restricted"}
+          disabled={restrict.isPending}
+          onCheckedChange={(restricted) => restrict.mutate(restricted)}
+        />
+      </div>
+
+      {access.isPending && <LoadingRows rows={2} />}
+      {access.isError && (
+        <ErrorMessage error={access.error} onRetry={() => void access.refetch()} />
+      )}
+      {access.data !== undefined &&
+        (access.data.length === 0 ? (
+          <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-sm text-fg-muted">
+            <Trans>No explicit grants.</Trans>
+          </p>
+        ) : (
+          <div className="rounded-md border border-hairline">
+            <Table stacked aria-label={t`Grants`}>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-full">
+                    <Trans>Principal</Trans>
+                  </TableHead>
+                  <TableHead>
+                    <Trans>Role</Trans>
+                  </TableHead>
+                  <TableActionsHead label={t`Actions`} />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {access.data.map((entry) => {
+                  const name = principalName(entry)
+                  return (
+                    <TableRow key={`${entry.principalType}:${entry.principalId}`}>
+                      <TableCell className="whitespace-normal">
+                        <span className="font-medium">{name}</span>
+                        <span className="ms-2 text-sm text-fg-muted">
+                          {labels.principalType[entry.principalType]}
+                        </span>
+                      </TableCell>
+                      <TableCell label={t`Role`}>{labels.resourceRole[entry.role]}</TableCell>
+                      <TableActionsCell>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={revoke.isPending}
+                          aria-label={t`Revoke access for ${name}`}
+                          onClick={() => revoke.mutate(entry)}
+                        >
+                          <Trans>Revoke</Trans>
+                        </Button>
+                      </TableActionsCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
           </div>
-          <Switch
-            id="project-restricted"
-            checked={project.visibility === "restricted"}
-            disabled={restrict.isPending}
-            onCheckedChange={(restricted) => restrict.mutate(restricted)}
+        ))}
+
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={onGrant}>
+        <div className="space-y-2">
+          <Label htmlFor="grant-type">
+            <Trans>Grant to</Trans>
+          </Label>
+          <Select
+            value={principalType}
+            onValueChange={(value) => {
+              setPrincipalType(value as PrincipalType)
+              setPrincipalId("")
+            }}
+            id="grant-type"
+            className="w-full"
+            options={principalTypes.map((type) => ({
+              value: type,
+              label: labels.principalType[type],
+            }))}
           />
         </div>
-
-        {access.isPending && <LoadingRows rows={2} />}
-        {access.isError && <ErrorMessage error={access.error} />}
-        {access.data !== undefined && (
-          <Table className="max-sm:block">
-            <TableHeader className="max-sm:hidden">
-              <TableRow>
-                <TableHead>
-                  <Trans>Principal</Trans>
-                </TableHead>
-                <TableHead>
-                  <Trans>Type</Trans>
-                </TableHead>
-                <TableHead>
-                  <Trans>Role</Trans>
-                </TableHead>
-                <TableHead>
-                  <span className="sr-only">
-                    <Trans>Actions</Trans>
-                  </span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="max-sm:block">
-              {access.data.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-fg-muted">
-                    <Trans>No explicit grants.</Trans>
-                  </TableCell>
-                </TableRow>
-              )}
-              {access.data.map((entry) => {
-                const name = principalName(entry)
-                return (
-                  <TableRow
-                    key={`${entry.principalType}:${entry.principalId}`}
-                    className="max-sm:block max-sm:border-b max-sm:py-2"
-                  >
-                    <TableCell className="max-sm:block max-sm:whitespace-normal max-sm:px-3 max-sm:pt-1">
-                      {name}
-                      <span className="block text-xs text-fg-muted sm:hidden">
-                        {labels.principalType[entry.principalType]} ·{" "}
-                        {labels.resourceRole[entry.role]}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {labels.principalType[entry.principalType]}
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {labels.resourceRole[entry.role]}
-                    </TableCell>
-                    <TableCell className="text-right max-sm:block max-sm:px-3 max-sm:py-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="max-sm:h-11"
-                        disabled={revoke.isPending}
-                        aria-label={t`Revoke access for ${name}`}
-                        onClick={() => revoke.mutate(entry)}
-                      >
-                        <Trans>Revoke</Trans>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        )}
-
-        <form
-          className="grid gap-3 sm:grid-cols-[auto_1fr_auto_auto] sm:items-end"
-          onSubmit={onGrant}
-        >
-          <div className="space-y-2">
-            <Label htmlFor="grant-type">
-              <Trans>Grant to</Trans>
-            </Label>
-            <Select
-              value={principalType}
-              onValueChange={(value) => {
-                setPrincipalType(value as PrincipalType)
-                setPrincipalId("")
-              }}
-              id="grant-type"
-              className={fieldWidth.xs}
-              options={principalTypes.map((type) => ({
-                value: type,
-                label: labels.principalType[type],
-              }))}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="grant-principal">
-              <Trans>Principal</Trans>
-            </Label>
+        <div className="space-y-2">
+          <Label htmlFor="grant-role">
+            <Trans>Role</Trans>
+          </Label>
+          <Select
+            value={role}
+            onValueChange={(value) => setRole(value as ResourceRole)}
+            id="grant-role"
+            className="w-full"
+            options={ResourceRoles.map((resourceRole) => ({
+              value: resourceRole,
+              label: labels.resourceRole[resourceRole],
+            }))}
+          />
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="grant-principal">
+            <Trans>Principal</Trans>
+          </Label>
+          <div className="flex flex-wrap gap-2">
             <Select
               value={principalId}
               onValueChange={setPrincipalId}
               id="grant-principal"
-              className={fieldWidth.md}
+              className="min-w-0 flex-1"
               placeholder={t`Choose`}
               options={options.map((option) => ({ value: option.value, label: option.label }))}
             />
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={principalId === "" || grant.isPending}
+            >
+              <Trans>Grant access</Trans>
+            </Button>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="grant-role">
-              <Trans>Role</Trans>
-            </Label>
-            <Select
-              value={role}
-              onValueChange={(value) => setRole(value as ResourceRole)}
-              id="grant-role"
-              className={fieldWidth.xs}
-              options={ResourceRoles.map((resourceRole) => ({
-                value: resourceRole,
-                label: labels.resourceRole[resourceRole],
-              }))}
-            />
-          </div>
-          <Button type="submit" variant="outline" disabled={principalId === "" || grant.isPending}>
-            <Trans>Grant access</Trans>
-          </Button>
-        </form>
-        {error !== null && <ErrorMessage error={error} />}
-      </CardContent>
-    </Card>
+        </div>
+      </form>
+      {error !== null && <ErrorMessage error={error} />}
+    </SettingsCard>
   )
 }
