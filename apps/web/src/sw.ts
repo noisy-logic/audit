@@ -4,9 +4,14 @@
  * Built by vite-plugin-pwa (injectManifest); `self.__WB_MANIFEST` is injected at build time.
  */
 import { ExpirationPlugin } from "workbox-expiration"
-import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching"
+import {
+  cleanupOutdatedCaches,
+  createHandlerBoundToURL,
+  precacheAndRoute,
+} from "workbox-precaching"
 import { registerRoute } from "workbox-routing"
 import { CacheFirst, type StrategyOptions } from "workbox-strategies"
+import { isAppRoute } from "./lib/app-shell.ts"
 import { showInClient } from "./lib/worker-navigation.ts"
 
 interface PushPayload {
@@ -57,6 +62,14 @@ const sw = self as unknown as WorkerScope
 
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
+
+// Loading any app route (`/calendar`, `/x/mail/…`) gets the precached shell, offline too; the
+// client router draws the page. Server paths (API, files, hooks, component files) go to the server.
+registerRoute(
+  ({ request, url }) =>
+    request.mode === "navigate" && url.origin === self.location.origin && isAppRoute(url.pathname),
+  createHandlerBoundToURL("/index.html"),
+)
 
 // Built files left out of the precache (KaTeX, Mermaid, DOMPurify and their fonts, see
 // `precache.ts`): fetched on first use, then served from this cache, offline too. Their names
