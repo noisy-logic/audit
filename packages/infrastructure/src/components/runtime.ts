@@ -54,7 +54,7 @@ import type { UserId } from "@audit/domain/ids"
 import { Cause, Context, Effect, Exit, Layer, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
-import { mkdir, rename, rm, stat } from "node:fs/promises"
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises"
 import { dirname, join, resolve, sep } from "node:path"
 import {
   hostAddresses,
@@ -484,6 +484,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         if (component.manifest.server !== undefined) {
           let open = true
           try {
+            // Runtime-selected by design: the installed package's own server bundle.
             const path = join(dir, component.manifest.server)
             const module = (await withTimeout(
               () => import(path),
@@ -582,6 +583,22 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         },
         headers: () => headers,
       }
+
+      // Unpacked packages no wanted-running component uses (old versions, uninstalled ones,
+      // staging folders a crash left) are removed at start; nothing imports them any more.
+      const wanted = new Set(
+        (yield* store.list())
+          .filter((row) => row.status === "enabled" || row.status === "failed")
+          .map((row) => row.sha256),
+      )
+      yield* Effect.promise(async () => {
+        const entries = await readdir(cacheRoot).catch((): Array<string> => [])
+        await Promise.all(
+          entries
+            .filter((entry) => !wanted.has(entry))
+            .map((entry) => rm(join(cacheRoot, entry), { recursive: true, force: true })),
+        )
+      })
 
       // Events: each running component's handlers for the event's type, after it committed.
       const events = yield* bus.subscribe
