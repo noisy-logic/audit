@@ -12,21 +12,18 @@ import {
 } from "./i18n.ts"
 
 describe("web catalogs", () => {
-  test("only English is loaded up front; another language loads on demand", async () => {
-    expect(hasCatalog("en")).toBe(true)
+  test("each language loads on demand", async () => {
     expect(hasCatalog("es")).toBe(false)
     await loadCatalog("es")
     expect(hasCatalog("es")).toBe(true)
     i18n.activate("es")
     expect(i18n.messages).toEqual(es)
-    i18n.activate("en")
   })
 })
 
 describe("first paint", () => {
   afterEach(() => {
     localStorage.removeItem(LOCALE_STORAGE_KEY)
-    i18n.activate("en")
   })
 
   test("the locale applied last time is loaded and active before the app mounts", async () => {

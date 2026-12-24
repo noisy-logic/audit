@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { channelsQuery } from "../../lib/chat.ts"
 import { subjectOf } from "../../lib/inbox.ts"
 import { membersQuery } from "../../lib/queries.ts"
-import { initials } from "../board/task-card.tsx"
+import { initials } from "../shell/path.ts"
 import { KindIcon, useActionText } from "./kind.tsx"
 
 export interface NotificationParts {

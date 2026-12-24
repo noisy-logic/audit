@@ -20,7 +20,8 @@ import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
-import { initials, useTaskText } from "../list/task-labels.ts"
+import { useTaskText } from "../list/task-labels.ts"
+import { initials } from "../shell/path.ts"
 import { cardDomId } from "./board-model.ts"
 
 export interface CardHandlers {

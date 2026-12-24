@@ -22,7 +22,8 @@ import { taskHref } from "../../lib/entity-links.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { taskNumber } from "../board/board-model.ts"
-import { initials, useTaskText } from "./task-labels.ts"
+import { useTaskText } from "./task-labels.ts"
+import { initials } from "../shell/path.ts"
 
 const CATEGORY_DOT: Readonly<Record<TaskCard["columnCategory"], string>> = {
   backlog: "border border-fg-muted",

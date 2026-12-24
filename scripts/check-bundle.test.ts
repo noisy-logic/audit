@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
-import { lazyLibrariesInShell, measureShell, shellAssets } from "./check-bundle.ts"
+import { lazyLibrariesInShell, measureCatalogs, measureShell, shellAssets } from "./check-bundle.ts"
 
 const html = `<!doctype html><html><head>
 <script src="/theme-init.js"></script>
@@ -53,6 +53,19 @@ describe("app shell budget", () => {
       expect(entry?.gzipBytes).toBe(
         gzipSync(files["assets/index-a.js"] ?? "", { level: 9 }).byteLength,
       )
+    } finally {
+      await rm(dist, { recursive: true, force: true })
+    }
+  })
+
+  test("catalogs are measured apart from the shell, one per language", async () => {
+    const dist = await mkdtemp(join(tmpdir(), "audit-bundle-"))
+    try {
+      await Bun.write(join(dist, "assets/locale-es-x1.js"), "export const messages = {}")
+      await Bun.write(join(dist, "assets/locale-en-x2.js"), "export const messages = {}")
+      await Bun.write(join(dist, "assets/index-a.js"), "console.log(1)")
+      const paths = (await measureCatalogs(dist)).map((asset) => asset.path)
+      expect(paths).toEqual(["/assets/locale-en-x2.js", "/assets/locale-es-x1.js"])
     } finally {
       await rm(dist, { recursive: true, force: true })
     }

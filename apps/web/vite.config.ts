@@ -90,6 +90,19 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Catalogs keep their locale in the name: `check:bundle` budgets them on their own.
+        chunkFileNames: ({ facadeModuleId }) => {
+          const locale = facadeModuleId?.match(/\/locales\/([^/]+)\/messages\.ts$/)?.[1]
+          return locale === undefined
+            ? "assets/[name]-[hash].js"
+            : `assets/locale-${locale}-[hash].js`
+        },
+      },
+    },
+  },
   server: { port: 5173, proxy },
   preview: { host: "localhost", port: 4173, proxy },
 })

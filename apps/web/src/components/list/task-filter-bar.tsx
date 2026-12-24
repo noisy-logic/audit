@@ -31,7 +31,8 @@ import {
 import { FilterBar, FilterOptions, type FilterDefinition } from "../filter-bar.tsx"
 import { TagFilterInput } from "../tags/tag-filter.tsx"
 import { labelsQuery, membersQuery } from "../../lib/queries.ts"
-import { initials, useTaskText } from "./task-labels.ts"
+import { useTaskText } from "./task-labels.ts"
+import { initials } from "../shell/path.ts"
 
 type Patch = Partial<Record<keyof ListTasksQuery, unknown>>
 

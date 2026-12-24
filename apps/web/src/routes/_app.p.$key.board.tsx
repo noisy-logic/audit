@@ -36,7 +36,7 @@ import { TaskQuickEdit, type QuickEditMode } from "../components/board/task-quic
 import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
 import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
 import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
-import { initials } from "../components/list/task-labels.ts"
+import { initials } from "../components/shell/path.ts"
 import {
   countActiveFilters,
   withTaskSearch,

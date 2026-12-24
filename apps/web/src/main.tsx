@@ -32,5 +32,11 @@ const mount = (element: HTMLElement) =>
     </StrictMode>,
   )
 
-// The first paint is in the reader's language: a non-default catalog loads before the app mounts.
-void activateInitialLocale().finally(() => mount(root))
+// The first paint is in the reader's language: their catalog loads before the app mounts. Without
+// any catalog there is no translated text to show, so this one message is in English.
+void activateInitialLocale().then(
+  () => mount(root),
+  () => {
+    root.textContent = "The app could not load. Check your connection and reload the page."
+  },
+)

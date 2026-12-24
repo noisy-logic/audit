@@ -13,7 +13,7 @@ import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-cont
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@audit/ui/sheet.tsx"
 import { EntityActionsButton } from "../actions/entity-menu.tsx"
 import { useEventMutations } from "../actions/event-actions.ts"
-import { initials } from "../board/task-card.tsx"
+import { initials } from "../shell/path.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { EntityChip } from "../mentions/entity-chip.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"

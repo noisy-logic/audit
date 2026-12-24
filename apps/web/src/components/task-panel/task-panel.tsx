@@ -33,7 +33,8 @@ import { EntityChip } from "../mentions/entity-chip.tsx"
 import { useRecordRecent } from "../../lib/search.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
-import { initials, useTaskText } from "../list/task-labels.ts"
+import { useTaskText } from "../list/task-labels.ts"
+import { initials } from "../shell/path.ts"
 
 /** `page`: the task route, properties beside the content from 1024 px. `panel`: a side sheet. */
 export type TaskPanelVariant = "page" | "panel"

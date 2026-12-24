@@ -55,7 +55,8 @@ export function AppProviders({ children }: { readonly children: ReactNode }) {
       rememberLocale(locale)
     }
     if (hasCatalog(locale)) apply()
-    else void loadCatalog(locale).then(apply)
+    // A catalog that cannot load leaves the current language on screen.
+    else void loadCatalog(locale).then(apply, () => undefined)
     return () => {
       current = false
     }
