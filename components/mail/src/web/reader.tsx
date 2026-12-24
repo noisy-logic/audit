@@ -2,7 +2,16 @@
 import { useHost } from "@audit/component-sdk/web"
 import { Button, buttonVariants } from "@audit/ui/button.tsx"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@audit/ui/dialog.tsx"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@audit/ui/menu.tsx"
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@audit/ui/menu.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -23,6 +32,7 @@ import {
   Star,
   Trash2,
   CircleAlert,
+  Ellipsis,
 } from "lucide-react"
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { useMailActions } from "./actions.ts"
@@ -30,6 +40,7 @@ import { ApiError, keys, send, useFolders, useMessage, useThread } from "./api.t
 import { useFolderName } from "./folders.tsx"
 import { fileSize, fullAddress, fullDate, initialOf, listDate, nameOf } from "./format.ts"
 import { MessageFrame } from "./frame.tsx"
+import { useNarrow } from "./live.ts"
 import { useT } from "./i18n.ts"
 import type {
   Attachment,
@@ -179,7 +190,12 @@ function Details({ message }: { readonly message: Message }) {
     ...(message.bcc.length > 0
       ? [[t("bcc"), <Addresses key="b" list={message.bcc} />] as [string, ReactNode]]
       : []),
-    [t("date"), fullDate(message.date, locale, host.timezone)],
+    [t("received"), fullDate(message.receivedAt, locale, host.timezone)],
+    // The sender's own Date header, when it says something else than when the mail arrived.
+    ...(Math.abs(new Date(message.date).getTime() - new Date(message.receivedAt).getTime()) >=
+    60_000
+      ? [[t("date"), fullDate(message.date, locale, host.timezone)] as [string, ReactNode]]
+      : []),
     [t("subject"), message.subject || t("noSubject")],
   ]
   return (
@@ -298,11 +314,11 @@ export function MessageBody({
         </div>
         <div className="x:flex x:shrink-0 x:items-center x:gap-1">
           <time
-            dateTime={message.date}
-            title={fullDate(message.date, locale, host.timezone)}
+            dateTime={message.receivedAt}
+            title={fullDate(message.receivedAt, locale, host.timezone)}
             className="x:text-xs x:text-fg-muted"
           >
-            {listDate(message.date, locale, host.timezone)}
+            {listDate(message.receivedAt, locale, host.timezone)}
           </time>
           {actions}
           <IconButton
@@ -387,6 +403,72 @@ export function ReaderToolbar({
   const folders = useFolders(host, accountId)
   const folderName = useFolderName()
   const role = folders.data?.find((folder) => folder.id === folderId)?.role ?? null
+  const narrow = useNarrow()
+  const targets = (folders.data ?? []).filter(
+    (folder) => folder.selectable && folder.id !== folderId,
+  )
+  if (narrow)
+    // On a phone: the everyday actions, the rest in one menu, nothing off-screen.
+    return (
+      <div
+        role="toolbar"
+        aria-label={t("messageActions")}
+        className="x:flex x:shrink-0 x:items-center x:gap-0.5 x:border-b x:border-hairline x:px-2 x:py-1"
+      >
+        {onBack !== null && (
+          <IconButton label={t("backToList")} icon={ArrowLeft} onClick={onBack} />
+        )}
+        <span className="x:ms-auto" />
+        {role !== "archive" && role !== "all" && (
+          <IconButton label={t("archive")} icon={Archive} onClick={() => onAct("archive")} />
+        )}
+        <IconButton label={t("delete")} icon={Trash2} onClick={() => onAct("delete")} />
+        <IconButton label={t("reply")} icon={Reply} onClick={() => onReply("reply")} />
+        <Menu>
+          <MenuTrigger
+            render={<Button variant="ghost" size="icon-sm" aria-label={t("moreActions")} />}
+          >
+            <Ellipsis aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent align="end">
+            <MenuItem onClick={() => onReply("reply_all")}>
+              <ReplyAll aria-hidden="true" />
+              {t("replyAll")}
+            </MenuItem>
+            <MenuItem onClick={() => onReply("forward")}>
+              <Forward aria-hidden="true" />
+              {t("forward")}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem onClick={() => onAct(seen ? "unread" : "read")}>
+              {seen ? <Mail aria-hidden="true" /> : <MailOpen aria-hidden="true" />}
+              {seen ? t("markUnread") : t("markRead")}
+            </MenuItem>
+            <MenuItem onClick={() => onAct(flagged ? "unstar" : "star")}>
+              <Star aria-hidden="true" />
+              {flagged ? t("unstar") : t("star")}
+            </MenuItem>
+            <MenuItem onClick={() => onAct(role === "junk" ? "not_spam" : "spam")}>
+              <OctagonAlert aria-hidden="true" />
+              {role === "junk" ? t("notSpam") : t("spam")}
+            </MenuItem>
+            <MenuSub>
+              <MenuSubTrigger>
+                <FolderInput aria-hidden="true" />
+                {t("moveTo")}
+              </MenuSubTrigger>
+              <MenuSubContent>
+                {targets.map((folder) => (
+                  <MenuItem key={folder.id} onClick={() => onAct("move", folder.id)}>
+                    {folderName(folder)}
+                  </MenuItem>
+                ))}
+              </MenuSubContent>
+            </MenuSub>
+          </MenuContent>
+        </Menu>
+      </div>
+    )
   return (
     <div
       role="toolbar"
@@ -413,13 +495,11 @@ export function ReaderToolbar({
           <FolderInput aria-hidden="true" />
         </MenuTrigger>
         <MenuContent>
-          {(folders.data ?? [])
-            .filter((folder) => folder.selectable && folder.id !== folderId)
-            .map((folder) => (
-              <MenuItem key={folder.id} onClick={() => onAct("move", folder.id)}>
-                {folderName(folder)}
-              </MenuItem>
-            ))}
+          {targets.map((folder) => (
+            <MenuItem key={folder.id} onClick={() => onAct("move", folder.id)}>
+              {folderName(folder)}
+            </MenuItem>
+          ))}
         </MenuContent>
       </Menu>
       <span aria-hidden="true" className="x:mx-1 x:h-5 x:w-px x:bg-line" />
@@ -484,8 +564,8 @@ function CollapsedMessage({
       <span className="x:min-w-0 x:flex-1 x:truncate x:text-sm x:text-fg-muted">
         {message.snippet}
       </span>
-      <time dateTime={message.date} className="x:shrink-0 x:text-xs x:text-fg-muted">
-        {listDate(message.date, locale, host.timezone)}
+      <time dateTime={message.receivedAt} className="x:shrink-0 x:text-xs x:text-fg-muted">
+        {listDate(message.receivedAt, locale, host.timezone)}
       </time>
       {!message.seen && <span className="x:sr-only">{t("unread")}</span>}
     </button>

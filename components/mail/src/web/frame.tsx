@@ -228,7 +228,7 @@ export function MessageFrame({
         referrerPolicy="no-referrer"
         onLoad={onLoad}
         style={{ height }}
-        className={`x:block x:w-full x:rounded-md x:border-0 x:transition-opacity x:motion-reduce:transition-none ${ready ? "x:opacity-100" : "x:opacity-0"}`}
+        className={`x:block x:w-full x:border-0 x:transition-opacity x:motion-reduce:transition-none ${ready ? "x:opacity-100" : "x:opacity-0"}`}
       />
       <div className="x:flex x:flex-wrap x:items-center x:gap-2">
         {quotes > 0 && (

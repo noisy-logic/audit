@@ -50,13 +50,13 @@ const Row = memo(function Row({
       ? thread.participants.map(nameOf).join(", ")
       : nameOf(message.from)
   const subject = message.subject.trim() === "" ? t("noSubject") : message.subject
-  const date = listDate(message.date, locale, host.timezone)
+  const date = listDate(message.receivedAt, locale, host.timezone)
   const count = thread !== null && thread.messageCount > 1 ? thread.messageCount : null
   return (
     <div
       data-checked={checked || undefined}
       data-open={open || undefined}
-      className="x:group x:flex x:h-full x:items-stretch x:border-b x:border-hairline x:bg-surface x:data-checked:bg-accent/8 x:data-open:bg-tint"
+      className="x:group x:flex x:h-full x:items-stretch x:border-b x:border-hairline x:bg-surface x:data-checked:bg-accent/8 x:data-checked:shadow-[inset_3px_0_0_var(--accent)] x:data-open:bg-tint x:data-open:shadow-[inset_3px_0_0_var(--fg-strong)]"
     >
       <div className="x:flex x:w-10 x:shrink-0 x:items-center x:justify-center x:max-md:w-11">
         <Checkbox
@@ -96,7 +96,7 @@ const Row = memo(function Row({
                 <span className="x:sr-only">{t("hasAttachments")}</span>
               </>
             )}
-            <time dateTime={message.date}>{date}</time>
+            <time dateTime={message.receivedAt}>{date}</time>
           </span>
         </span>
         {compact ? (

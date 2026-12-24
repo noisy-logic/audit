@@ -768,44 +768,9 @@ export function MailApp({ threadId, messageId = null }: MailAppProps) {
                 </MenuContent>
               </Menu>
             </div>
-            <search>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  setSearch(searchText)
-                  setOpened(null)
-                }}
-                className="x:relative x:flex x:items-center"
-              >
-                <Search
-                  aria-hidden="true"
-                  className="x:pointer-events-none x:absolute x:start-2.5 x:size-4 x:text-fg-muted"
-                />
-                <Input
-                  ref={searchInput}
-                  type="search"
-                  aria-label={t("searchMail")}
-                  aria-keyshortcuts="/"
-                  placeholder={t("searchPlaceholder")}
-                  value={searchText}
-                  onChange={(event) => {
-                    setSearchText(event.target.value)
-                    if (event.target.value === "") setSearch("")
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && searchText !== "") {
-                      event.preventDefault()
-                      setSearchText("")
-                      setSearch("")
-                    }
-                  }}
-                  className="x:ps-8"
-                />
-              </form>
-            </search>
-            {currentView?.kind !== "outbox" && rows.length > 0 && (
-              <div className="x:flex x:min-h-8 x:items-center x:gap-1">
-                <div className="x:flex x:size-8 x:items-center x:justify-center x:max-md:size-11">
+            <div className="x:flex x:items-center x:gap-1">
+              {currentView?.kind !== "outbox" && rows.length > 0 && (
+                <div className="x:flex x:size-8 x:shrink-0 x:items-center x:justify-center x:max-md:size-11">
                   <Checkbox
                     checked={allChecked}
                     indeterminate={someChecked}
@@ -815,9 +780,44 @@ export function MailApp({ threadId, messageId = null }: MailAppProps) {
                     aria-label={t("selectAll")}
                   />
                 </div>
-                {bulk}
-              </div>
-            )}
+              )}
+              <search className="x:min-w-0 x:flex-1">
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    setSearch(searchText)
+                    setOpened(null)
+                  }}
+                  className="x:relative x:flex x:items-center"
+                >
+                  <Search
+                    aria-hidden="true"
+                    className="x:pointer-events-none x:absolute x:start-2.5 x:size-4 x:text-fg-muted"
+                  />
+                  <Input
+                    ref={searchInput}
+                    type="search"
+                    aria-label={t("searchMail")}
+                    aria-keyshortcuts="/"
+                    placeholder={t("searchPlaceholder")}
+                    value={searchText}
+                    onChange={(event) => {
+                      setSearchText(event.target.value)
+                      if (event.target.value === "") setSearch("")
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && searchText !== "") {
+                        event.preventDefault()
+                        setSearchText("")
+                        setSearch("")
+                      }
+                    }}
+                    className="x:ps-8"
+                  />
+                </form>
+              </search>
+            </div>
+            {bulk}
           </div>
           {listBody}
         </section>
