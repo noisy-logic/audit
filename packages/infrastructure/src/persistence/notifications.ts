@@ -321,6 +321,21 @@ export const NotificationStoreLive = Layer.effect(
   }),
 )
 
+/** The notifications the inbox lists, newest first: the badge counts the unread among these. */
+const INBOX_SIZE = 100
+
+/** The viewer's open inbox or archive, on entities they can still see. */
+const inboxRows = (viewer: UserId, archived: boolean) =>
+  and(
+    eq(notifications.userId, viewer),
+    archived ? isNotNull(notifications.archivedAt) : isNull(notifications.archivedAt),
+    // A component notification has no entity; every other kind needs a visible one.
+    or(
+      and(isNull(notifications.entityId), eq(notifications.kind, "component")),
+      visibleTo(viewer, sql`${notifications.entityId}`),
+    ),
+  )
+
 export const NotificationReadsLive = Layer.effect(
   NotificationReads,
   Effect.gen(function* () {
@@ -330,19 +345,9 @@ export const NotificationReadsLive = Layer.effect(
         db
           .select()
           .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, viewer),
-              archived ? isNotNull(notifications.archivedAt) : isNull(notifications.archivedAt),
-              // A component notification has no entity; every other kind needs a visible one.
-              or(
-                and(isNull(notifications.entityId), eq(notifications.kind, "component")),
-                visibleTo(viewer, sql`${notifications.entityId}`),
-              ),
-            ),
-          )
+          .where(inboxRows(viewer, archived))
           .orderBy(desc(notifications.createdAt))
-          .limit(100)
+          .limit(INBOX_SIZE)
           .pipe(
             Effect.map((rows) =>
               rows.map((row): Notification => ({
@@ -359,25 +364,25 @@ export const NotificationReadsLive = Layer.effect(
             ),
             Effect.orDie,
           ),
-      countUnreadNotifications: (viewer) =>
-        db
-          .select({ unread: sql<number>`count(*)::int` })
+      countUnreadNotifications: (viewer) => {
+        // The same rows the inbox lists (an unread one past them cannot be opened or read there,
+        // so it would keep the badge up); the inbox cannot page.
+        const listed = db
+          .select({ readAt: notifications.readAt })
           .from(notifications)
-          .where(
-            and(
-              eq(notifications.userId, viewer),
-              isNull(notifications.archivedAt),
-              isNull(notifications.readAt),
-              or(
-                and(isNull(notifications.entityId), eq(notifications.kind, "component")),
-                visibleTo(viewer, sql`${notifications.entityId}`),
-              ),
-            ),
-          )
+          .where(inboxRows(viewer, false))
+          .orderBy(desc(notifications.createdAt))
+          .limit(INBOX_SIZE)
+          .as("listed")
+        return db
+          .select({ unread: sql<number>`count(*)::int` })
+          .from(listed)
+          .where(isNull(listed.readAt))
           .pipe(
             Effect.map((rows) => rows[0]?.unread ?? 0),
             Effect.orDie,
-          ),
+          )
+      },
       listPrefs: (userId) =>
         db
           .select({

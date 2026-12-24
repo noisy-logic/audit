@@ -162,7 +162,7 @@ export interface NotificationReadsShape {
     viewer: UserId,
     archived: boolean,
   ) => Effect.Effect<ReadonlyArray<Notification>>
-  /** How many of the open inbox's notifications (as `listNotifications` filters them) are unread. */
+  /** How many of the notifications `listNotifications` lists for the open inbox are unread. */
   readonly countUnreadNotifications: (viewer: UserId) => Effect.Effect<number>
   readonly listPrefs: (userId: UserId) => Effect.Effect<ReadonlyArray<NotificationPref>>
   readonly findQuietHours: (userId: UserId) => Effect.Effect<QuietHours | undefined>

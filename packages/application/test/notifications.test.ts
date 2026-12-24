@@ -5,6 +5,7 @@ import * as identity from "@audit/application/identity/commands"
 import {
   archiveNotification,
   markAllNotificationsRead,
+  markNotificationRead,
   subscribePush,
   updateNotificationPref,
   updateQuietHours,
@@ -13,7 +14,10 @@ import { MAX_PUSH_SUBSCRIPTIONS } from "@audit/application/notifications/push"
 import { inviteMailJob, sendInviteEmail } from "@audit/application/notifications/account-mail"
 import { deliverNotification } from "@audit/application/notifications/deliver"
 import { deliverJobs, notify, quietHoursEnd } from "@audit/application/notifications/notify"
-import { myNotifications } from "@audit/application/notifications/queries"
+import {
+  myNotifications,
+  myUnreadNotificationCount,
+} from "@audit/application/notifications/queries"
 import { defaultBoardId } from "@audit/application/projects/read"
 import {
   createProject,
@@ -370,6 +374,27 @@ describe("inbox actions", () => {
         (item) => item.id === target,
       ),
     ).toBe(true)
+  })
+
+  test("the badge counts the unread notices the inbox lists, so reading them clears it", async () => {
+    const person = await addPerson(database, owner, "Lia", "member")
+    await notifyTo(person, "mention", person.userId, "badge-0")
+    // 120 unread notices: more than the inbox lists.
+    await database.superuser`
+      insert into notifications (user_id, kind, entity_id, actor_id, payload, group_key, created_at)
+      select user_id, kind, entity_id, actor_id, payload, group_key || '-' || n,
+        created_at - n * interval '1 minute'
+      from notifications, generate_series(1, 119) as n
+      where user_id = ${person.userId}`
+    const badge = async () =>
+      (await runAs(database, person.actor)(myUnreadNotificationCount())).unread
+    const listed = await inboxOf(person)
+    expect(await badge()).toBe(listed.filter((item) => item.readAt === null).length)
+
+    for (const item of listed) {
+      await runAs(database, person.actor)(markNotificationRead.execute({ notificationId: item.id }))
+    }
+    expect(await badge()).toBe(0)
   })
 })
 
