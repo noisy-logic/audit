@@ -298,7 +298,7 @@ describe("titles of targets a reader may not see", () => {
     const left = await database.superuser<{ id: string }[]>`
       select id from entities where search_text like ${`%${SECRET}%`}
       union all select id from docs where content_text like ${`%${SECRET}%`}`
-    expect(left).toEqual([])
+    expect(left.length).toBe(0)
     const chunks = await database.superuser<{ entity_id: string; text: string }[]>`
       select entity_id, text from embeddings where entity_id in (${notes}, ${trashed})`
     // The live doc's chunks are rebuilt without the title; the trashed doc's are removed.
