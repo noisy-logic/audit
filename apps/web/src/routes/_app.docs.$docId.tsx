@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/docs/$docId")({
 
 function WorkspaceDocPage() {
   const { docId } = Route.useParams()
-  const { template, split, heading, anchor } = Route.useSearch()
+  const { template, split, heading, anchor, comment } = Route.useSearch()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   // A project's doc has its own address under the project: one URL per doc, with the project's
@@ -57,6 +57,14 @@ function WorkspaceDocPage() {
         })
       }
       anchor={anchor}
+      comment={comment}
+      onCommentDone={() =>
+        void navigate({
+          search: (prev) => ({ ...prev, comment: undefined }),
+          replace: true,
+          resetScroll: false,
+        })
+      }
       onAnchorDone={() =>
         void navigate({
           search: (prev) => ({ ...prev, anchor: undefined }),

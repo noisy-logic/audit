@@ -99,6 +99,9 @@ interface DocsWorkspaceProps {
   /** Heading or block id to scroll the main doc to once it loads (route search `anchor`). */
   readonly anchor?: string | undefined
   readonly onAnchorDone?: (() => void) | undefined
+  /** A comment of the main doc to show in the Comments panel once it loads (route search `comment`). */
+  readonly comment?: string | undefined
+  readonly onCommentDone?: (() => void) | undefined
   /** Id of a new-doc request from elsewhere (for example the command palette). */
   readonly newRequest?: string | undefined
 }
@@ -150,6 +153,9 @@ const allIds = (nodes: ReadonlyArray<TreeNode>): string[] =>
  * collapse and resize, remembered per person. On a phone one pane shows at a time; the side panes
  * slide in from the edges. The same workspace serves the space and each project.
  */
+/** How long a linked comment may take to load before the page stops looking for it. */
+const COMMENT_WAIT_MS = 10_000
+
 export const DocsWorkspace = ({
   projectId,
   projectKey,
@@ -162,6 +168,8 @@ export const DocsWorkspace = ({
   onHeadingDone,
   anchor,
   onAnchorDone,
+  comment,
+  onCommentDone,
   newRequest,
 }: DocsWorkspaceProps) => {
   const { t } = useLingui()
@@ -369,6 +377,36 @@ export const DocsWorkspace = ({
       mainEditor.off("update", onUpdate)
     }
   }, [mainEditor, anchor, onAnchorDone])
+
+  // A link to a doc comment (a backlink, a notification): open the Comments panel, then scroll to
+  // the comment and put focus on it once it has rendered.
+  const openComments = useEffectEvent(() => showRight("comments"))
+  const commentDone = useEffectEvent(() => onCommentDone?.())
+  useEffect(() => {
+    if (comment === undefined) return
+    openComments()
+    const started = Date.now()
+    let frame = 0
+    const find = () => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-comment-id="${CSS.escape(comment)}"]`,
+      )
+      if (element === null) {
+        // A deleted or hidden comment never renders: stop looking after a while.
+        if (Date.now() - started < COMMENT_WAIT_MS) frame = requestAnimationFrame(find)
+        else commentDone()
+        return
+      }
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      element.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
+      if (!element.hasAttribute("tabindex")) element.tabIndex = -1
+      element.focus({ preventScroll: true })
+      element.dataset.targeted = ""
+      commentDone()
+    }
+    find()
+    return () => cancelAnimationFrame(frame)
+  }, [comment])
 
   /** Navigates the main group to `id`, keeping the split. */
   const showInMain = (id: DocId, projectKeyOf: string | null = projectKey) => {

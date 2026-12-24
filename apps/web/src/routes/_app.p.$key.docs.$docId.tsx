@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_app/p/$key/docs/$docId")({
 
 function ProjectDocPage() {
   const { key, docId } = Route.useParams()
-  const { template, split, heading, anchor } = Route.useSearch()
+  const { template, split, heading, anchor, comment } = Route.useSearch()
   const navigate = Route.useNavigate()
   return (
     <WithProject projectKey={key}>
@@ -39,6 +39,14 @@ function ProjectDocPage() {
             })
           }
           anchor={anchor}
+          comment={comment}
+          onCommentDone={() =>
+            void navigate({
+              search: (prev) => ({ ...prev, comment: undefined }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
           onAnchorDone={() =>
             void navigate({
               search: (prev) => ({ ...prev, anchor: undefined }),

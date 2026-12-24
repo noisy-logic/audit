@@ -164,7 +164,7 @@ export const CommentsPanel = ({
             <li
               key={comment.id}
               data-comment-id={comment.id}
-              className="rounded-md border p-3 text-sm"
+              className="rounded-md border p-3 text-sm focus-visible:outline-none data-targeted:border-accent data-targeted:bg-accent/5"
             >
               {typeof quote === "string" && quote !== "" && (
                 <q className="mb-2 block text-xs text-fg-muted">{quote}</q>
@@ -206,7 +206,11 @@ export const CommentsPanel = ({
               {repliesOf(comment.id).length > 0 && (
                 <ul className="mt-3 space-y-2 border-l pl-3">
                   {repliesOf(comment.id).map((reply) => (
-                    <li key={reply.id} data-comment-id={reply.id} className="text-sm">
+                    <li
+                      key={reply.id}
+                      data-comment-id={reply.id}
+                      className="rounded text-sm focus-visible:outline-none data-targeted:bg-accent/5"
+                    >
                       <RichText doc={reply.body} variant="compact" />
                       {(canManage || reply.authorId === currentUserId) && (
                         <button

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, paragraph, randomProjectKey, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -416,4 +416,24 @@ test("a project doc opened at /docs/<id> moves to its project address; ?template
   await page.goto(`/p/${project.key}/docs/${fresh.id}?template=meeting-notes`)
   await expect(page.locator(".ProseMirror").first().locator("h2").first()).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${fresh.id}$`))
+})
+
+test("?comment=<id> opens the Comments panel on that comment and leaves the URL", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Commented doc"))
+  const text = unique("the linked comment")
+  const comment = await api<{ readonly id: string }>(
+    page.request,
+    "POST",
+    `/api/docs/${doc.id}/comments`,
+    { body: paragraph(text) },
+  )
+  await page.goto(`/p/${project.key}/docs/${doc.id}?comment=${comment.id}`)
+  const target = page.locator(`[data-comment-id="${comment.id}"]`)
+  await expect(target).toContainText(text)
+  await expect(target).toBeFocused()
+  await expect(target).toBeInViewport()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${doc.id}$`))
 })
