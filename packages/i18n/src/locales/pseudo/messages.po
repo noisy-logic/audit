@@ -4350,6 +4350,11 @@ msgstr ""
 msgid "Inbox"
 msgstr ""
 
+#: ../../apps/web/src/components/shell/navigation.tsx
+msgctxt "phone tab, one short word"
+msgid "Inbox"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Inbox actions"
 msgstr ""

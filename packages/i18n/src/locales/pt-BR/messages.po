@@ -4431,6 +4431,11 @@ msgstr "No seletor rápido, abrir em uma nova aba"
 msgid "Inbox"
 msgstr "Caixa de entrada"
 
+#: ../../apps/web/src/components/shell/navigation.tsx
+msgctxt "phone tab, one short word"
+msgid "Inbox"
+msgstr "Entrada"
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Inbox actions"
 msgstr "Ações da caixa de entrada"
@@ -6002,9 +6007,8 @@ msgstr "Sem chave"
 msgid "No labels"
 msgstr "Sem rótulos"
 
-#: ../../apps/web/src/components/task-panel/task-fields.tsx
 #~ msgid "No labels yet."
-#~ msgstr "Ainda não há etiquetas."
+#~ msgstr "Ainda não há rótulos."
 
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 msgid "No lead"

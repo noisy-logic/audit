@@ -4431,6 +4431,11 @@ msgstr "En el selector rápido, abrir en una pestaña nueva"
 msgid "Inbox"
 msgstr "Bandeja de entrada"
 
+#: ../../apps/web/src/components/shell/navigation.tsx
+msgctxt "phone tab, one short word"
+msgid "Inbox"
+msgstr "Entrada"
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Inbox actions"
 msgstr "Acciones de la bandeja de entrada"
