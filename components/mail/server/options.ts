@@ -1,0 +1,98 @@
+/**
+ * Limits, timings and the few seams tests need. Production uses the defaults; tests shorten the
+ * timings, add their own certificate authority and map the standard mail ports to local ones.
+ */
+import type { Discovery } from "./accounts/discovery.ts"
+
+export interface MailLimits {
+  /** Accounts one person may connect. */
+  readonly accountsPerUser: number
+  /** Messages fetched per folder on the first sync, newest first; older ones load on demand. */
+  readonly initialMessages: number
+  /** Messages fetched per request for older mail. */
+  readonly olderBatch: number
+  /** Messages per fetch and per database transaction while syncing. */
+  readonly syncChunk: number
+  /** Messages up to this size have their body fetched while syncing; larger ones when opened. */
+  readonly syncBodyBytes: number
+  /** Largest message whose body is fetched at all. */
+  readonly messageBytes: number
+  /** Stored text and HTML of one message, in characters. */
+  readonly storedBodyChars: number
+  /** Concurrent IMAP operations (syncs, actions, downloads) across all accounts. */
+  readonly concurrentOperations: number
+  /** Remote image size, in bytes. */
+  readonly imageBytes: number
+  /** Remote image fetch time, in milliseconds. */
+  readonly imageTimeoutMs: number
+  /** Total size of a draft's own attachments, in bytes. */
+  readonly draftAttachmentBytes: number
+  /** Recipients of one message (To, Cc and Bcc together). */
+  readonly recipients: number
+  /** Attempts to send one message before it is marked failed. */
+  readonly sendAttempts: number
+}
+
+export interface MailTimings {
+  /** How long a sent message waits in the outbox so it can be undone. */
+  readonly undoMs: number
+  /** First reconnect delay after a dropped connection; doubles up to `reconnectMaxMs`. */
+  readonly reconnectInitialMs: number
+  readonly reconnectMaxMs: number
+  /** Quiet time after an IDLE notification before the inbox is synced. */
+  readonly idleDebounceMs: number
+  /** Cron (UTC) of the safety-net sync of every account. */
+  readonly syncCron: string
+  /** Lifetime of signed image URLs, in seconds. */
+  readonly imageUrlSeconds: number
+  /** How long a send attempt holds its draft before another attempt may take over. */
+  readonly sendLeaseMs: number
+}
+
+/** Maps an address and port to the socket actually opened. */
+export type Dial = (
+  address: string,
+  port: number,
+) => { readonly host: string; readonly port: number }
+
+export interface MailOptions {
+  readonly limits?: Partial<MailLimits>
+  readonly timings?: Partial<MailTimings>
+  /** Extra trust anchors (PEM). Replaces the system store, so only tests set it. */
+  readonly ca?: ReadonlyArray<string>
+  /**
+   * Where a connection to a checked public address and standard port really goes. Tests point the
+   * documentation addresses their fake DNS returns at local servers.
+   */
+  readonly dial?: Dial
+  /** DNS lookups for provider discovery. */
+  readonly discovery?: Discovery
+  /** Whether IMAP sessions start (and IDLE) when the component activates. */
+  readonly startSessions?: boolean
+}
+
+export const DEFAULT_LIMITS: MailLimits = {
+  accountsPerUser: 10,
+  initialMessages: 300,
+  olderBatch: 200,
+  syncChunk: 50,
+  syncBodyBytes: 1024 * 1024,
+  messageBytes: 40 * 1024 * 1024,
+  storedBodyChars: 512 * 1024,
+  concurrentOperations: 8,
+  imageBytes: 5 * 1024 * 1024,
+  imageTimeoutMs: 10_000,
+  draftAttachmentBytes: 25 * 1024 * 1024,
+  recipients: 100,
+  sendAttempts: 5,
+}
+
+export const DEFAULT_TIMINGS: MailTimings = {
+  undoMs: 10_000,
+  reconnectInitialMs: 1_000,
+  reconnectMaxMs: 5 * 60_000,
+  idleDebounceMs: 500,
+  syncCron: "*/5 * * * *",
+  imageUrlSeconds: 24 * 60 * 60,
+  sendLeaseMs: 2 * 60_000,
+}

@@ -1,0 +1,171 @@
+/** Message rows as routes answer them: summaries for lists, threads and search. */
+import type { ComponentQueries } from "@audit/component-sdk/server"
+import { type Cursor, notFound } from "../http/respond.ts"
+import { isUuid, type MailboxInput } from "../http/validate.ts"
+
+export interface MessageRow {
+  id: string
+  account_id: string
+  folder_id: string
+  uid: string | number | null
+  message_id: string | null
+  in_reply_to: string | null
+  refs: ReadonlyArray<string>
+  thread_id: string
+  subject: string
+  from_name: string
+  from_address: string
+  recipients: unknown
+  sent_at: Date | string | null
+  received_at: Date | string
+  size: number
+  seen: boolean
+  flagged: boolean
+  answered: boolean
+  draft: boolean
+  has_attachments: boolean
+  snippet: string
+  body_fetched: boolean
+  body_text: string | null
+  body_html: string | null
+}
+
+/** Columns of a summary; bodies stay in the database until a message is opened. */
+export const SUMMARY_COLUMNS = `m.id, m.account_id, m.folder_id, m.uid, m.message_id, m.in_reply_to, m.refs, m.thread_id,
+  m.subject, m.from_name, m.from_address, m.recipients, m.sent_at, m.received_at, m.size, m.seen, m.flagged,
+  m.answered, m.draft, m.has_attachments, m.snippet, m.body_fetched, null as body_text, null as body_html`
+
+export interface Recipients {
+  readonly to: ReadonlyArray<MailboxInput>
+  readonly cc: ReadonlyArray<MailboxInput>
+  readonly bcc: ReadonlyArray<MailboxInput>
+  readonly replyTo: ReadonlyArray<MailboxInput>
+}
+
+export const recipientsOf = (row: MessageRow): Recipients => {
+  const value = (
+    typeof row.recipients === "string" ? JSON.parse(row.recipients) : row.recipients
+  ) as Partial<Recipients>
+  return {
+    to: value.to ?? [],
+    cc: value.cc ?? [],
+    bcc: value.bcc ?? [],
+    replyTo: value.replyTo ?? [],
+  }
+}
+
+export interface MessageSummary {
+  readonly id: string
+  readonly accountId: string
+  readonly folderId: string
+  readonly threadId: string
+  readonly subject: string
+  readonly from: MailboxInput
+  readonly to: ReadonlyArray<MailboxInput>
+  readonly cc: ReadonlyArray<MailboxInput>
+  /** The Date header, or when the server received it. */
+  readonly date: string
+  readonly receivedAt: string
+  readonly seen: boolean
+  readonly flagged: boolean
+  readonly answered: boolean
+  readonly hasAttachments: boolean
+  readonly snippet: string
+  readonly size: number
+}
+
+export const summaryOf = (row: MessageRow): MessageSummary => {
+  const recipients = recipientsOf(row)
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    folderId: row.folder_id,
+    threadId: row.thread_id,
+    subject: row.subject,
+    from: { name: row.from_name, address: row.from_address },
+    to: recipients.to,
+    cc: recipients.cc,
+    date: new Date(row.sent_at ?? row.received_at).toISOString(),
+    receivedAt: new Date(row.received_at).toISOString(),
+    seen: row.seen,
+    flagged: row.flagged,
+    answered: row.answered,
+    hasAttachments: row.has_attachments,
+    snippet: row.snippet,
+    size: Number(row.size),
+  }
+}
+
+/** The person's message with its body columns, or 404. */
+export const ownedMessage = async (
+  db: ComponentQueries,
+  userId: string,
+  id: string | undefined,
+): Promise<MessageRow> => {
+  if (!isUuid(id)) throw notFound()
+  const [row] = await db.query<MessageRow>(
+    `select m.* from messages m join accounts a on a.id = m.account_id where m.id = $1 and a.user_id = $2`,
+    [id, userId],
+  )
+  if (row === undefined) throw notFound()
+  return row
+}
+
+export interface ThreadSummary {
+  readonly threadId: string
+  readonly accountId: string
+  readonly subject: string
+  /** The newest message of the thread in this folder. */
+  readonly latest: MessageSummary
+  readonly messageCount: number
+  readonly unreadCount: number
+  readonly flagged: boolean
+  readonly participants: ReadonlyArray<MailboxInput>
+}
+
+/** Threads with a message in the folder, newest first, after `cursor`. */
+export const folderThreads = async (
+  db: ComponentQueries,
+  folderId: string,
+  cursor: Cursor | null,
+  limit: number,
+): Promise<Array<ThreadSummary>> => {
+  const rows = await db.query<
+    MessageRow & {
+      message_count: number
+      unread_count: number
+      any_flagged: boolean
+      participants: unknown
+    }
+  >(
+    `with latest as (
+       select distinct on (m.thread_id) ${SUMMARY_COLUMNS}
+         from messages m where m.folder_id = $1
+        order by m.thread_id, m.received_at desc, m.id desc
+     )
+     select l.*,
+            (select count(*) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id) as message_count,
+            (select count(*) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id and not t.seen) as unread_count,
+            (select coalesce(bool_or(t.flagged), false) from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id) as any_flagged,
+            (select coalesce(jsonb_agg(p), '[]') from (
+               select distinct on (t.from_address) jsonb_build_object('name', t.from_name, 'address', t.from_address) as p
+                 from messages t where t.account_id = l.account_id and t.thread_id = l.thread_id limit 5) s) as participants
+       from latest l
+      where ($2::timestamptz is null or (l.received_at, l.id) < ($2::timestamptz, $3::uuid))
+      order by l.received_at desc, l.id desc
+      limit $4`,
+    [folderId, cursor?.at ?? null, cursor?.id ?? null, limit],
+  )
+  return rows.map((row) => ({
+    threadId: row.thread_id,
+    accountId: row.account_id,
+    subject: row.subject,
+    latest: summaryOf(row),
+    messageCount: Number(row.message_count),
+    unreadCount: Number(row.unread_count),
+    flagged: row.any_flagged,
+    participants: (typeof row.participants === "string"
+      ? JSON.parse(row.participants)
+      : row.participants) as Array<MailboxInput>,
+  }))
+}
