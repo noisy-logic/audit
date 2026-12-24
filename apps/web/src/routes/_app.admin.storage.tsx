@@ -1,11 +1,13 @@
 import { t as tMacro } from "@lingui/core/macro"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
-import { toast } from "sonner"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { useState } from "react"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
-import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
+import { Trash2 } from "lucide-react"
+import { ConfirmDialog } from "../components/actions/confirm-dialog.tsx"
+import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
+import { SummaryRow } from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
 import { formatBytes } from "../lib/format.ts"
 import { adminStorageQuery, keys } from "../lib/queries.ts"
@@ -19,97 +21,127 @@ function StoragePage() {
   const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const storage = useQuery(adminStorageQuery)
+  const [confirming, setConfirming] = useState(false)
 
   const cleanup = useMutation({
     mutationFn: () => callApi((api) => api.admin.runOrphanCleanup()),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.adminStorage })
-      void queryClient.invalidateQueries({ queryKey: keys.adminOverview })
-      toast.success(t`Orphaned files removed`)
+    onSuccess: async () => {
+      setConfirming(false)
+      await queryClient.invalidateQueries({ queryKey: keys.adminStorage })
+      await queryClient.invalidateQueries({ queryKey: keys.adminOverview })
     },
   })
 
-  if (storage.isPending) return <LoadingRows />
-  if (storage.isError) return <ErrorMessage error={storage.error} />
+  const header = (
+    <PageHeader
+      title={t`Storage`}
+      description={t`Space used by uploaded files across the workspace.`}
+    />
+  )
+  if (storage.isPending) {
+    return (
+      <>
+        {header}
+        <LoadingRows rows={5} />
+      </>
+    )
+  }
+  if (storage.isError) {
+    return (
+      <>
+        {header}
+        <ErrorMessage error={storage.error} onRetry={() => void storage.refetch()} />
+      </>
+    )
+  }
 
   const data = storage.data
   const percent = data.quotaBytes > 0 ? Math.min(100, (data.usedBytes / data.quotaBytes) * 100) : 0
+  const used = formatBytes(i18n.locale, data.usedBytes)
+  const quota = formatBytes(i18n.locale, data.quotaBytes)
 
   return (
     <>
-      <PageHeader
-        title={t`Storage`}
-        description={t`Space used by uploaded files across the workspace.`}
-      />
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Usage</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>
-                {formatBytes(i18n.locale, data.usedBytes)} of{" "}
-                {formatBytes(i18n.locale, data.quotaBytes)} used
-              </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+      {header}
+      <div className="space-y-6">
+        <SettingsCard title={t`Usage`} description={t`${used} of ${quota} used`}>
+          <div className="space-y-2">
             <progress
               aria-label={t`Storage used`}
               max={100}
               value={Math.round(percent)}
-              className="block h-2 w-full overflow-hidden rounded-full border border-line bg-recessed accent-accent"
+              className="block h-2 w-full overflow-hidden rounded-full bg-recessed accent-accent [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-recessed [&::-webkit-progress-value]:bg-accent"
             />
-            {data.usedBytes === 0 && (
-              <p className="text-fg-muted">
-                <Trans>No files uploaded yet.</Trans>
-              </p>
-            )}
-            <p>
+            <p className="text-sm text-fg-muted">{t`${Math.round(percent)}% of the quota`}</p>
+          </div>
+          <dl className="divide-y divide-hairline">
+            <SummaryRow label={t`Upload limit per file`}>
+              {formatBytes(i18n.locale, data.uploadLimitBytes)}
+            </SummaryRow>
+            <SummaryRow label={t`Soft-deleted files`}>{data.softDeletedFiles}</SummaryRow>
+          </dl>
+          {data.usedBytes === 0 && (
+            <p className="text-fg-muted">
               <Trans>
-                Upload limit per file: {formatBytes(i18n.locale, data.uploadLimitBytes)}
+                No files uploaded yet. Files attached to tasks, docs and messages count here.
               </Trans>
             </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Files to review</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>
-                Orphaned files are not linked to any item. Soft-deleted files are kept until their
-                retention period ends.
-              </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <p>
-              <Trans>Orphaned files: {data.orphanedFiles}</Trans>
-            </p>
-            <p>
-              <Trans>Soft-deleted files: {data.softDeletedFiles}</Trans>
-            </p>
-            {cleanup.error !== null && <ErrorMessage error={cleanup.error} />}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="outline"
-                onClick={() => cleanup.mutate()}
-                disabled={cleanup.isPending || data.orphanedFiles === 0}
-              >
-                <Trans>Remove orphaned files</Trans>
-              </Button>
-              {data.orphanedFiles === 0 && (
-                <span className="text-fg-muted">
-                  <Trans>Nothing to clean up</Trans>
-                </span>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+          )}
+          <p className="text-sm text-fg-muted">
+            <Trans>
+              Soft-deleted files are kept until their{" "}
+              <Link to="/admin/retention" className="text-link underline">
+                retention period
+              </Link>{" "}
+              ends.
+            </Trans>
+          </p>
+        </SettingsCard>
+
+        <SettingsCard
+          tone="danger"
+          title={t`Orphaned files`}
+          description={t`Files that no item links to any more. Those unlinked for more than 7 days can be removed now instead of waiting for the daily cleanup.`}
+          footerNote={
+            cleanup.isSuccess ? (
+              <Plural
+                value={cleanup.data?.purged ?? 0}
+                one="Removed # file."
+                other="Removed # files."
+              />
+            ) : data.orphanedFiles === 0 ? (
+              t`Nothing to clean up.`
+            ) : undefined
+          }
+          footer={
+            <Button
+              variant="destructive"
+              onClick={() => setConfirming(true)}
+              disabled={cleanup.isPending || data.orphanedFiles === 0}
+            >
+              <Trash2 aria-hidden="true" />
+              <Trans>Remove orphaned files</Trans>
+            </Button>
+          }
+        >
+          <p className="text-2xl font-semibold text-fg-strong tabular-nums">
+            {data.orphanedFiles}
+            <span className="ms-2 text-base font-normal text-fg-muted">
+              <Trans>files waiting</Trans>
+            </span>
+          </p>
+          {cleanup.error !== null && <ErrorMessage error={cleanup.error} />}
+        </SettingsCard>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        title={t`Remove orphaned files?`}
+        description={t`Files unlinked for more than 7 days are deleted for good, with their previews. Nothing links to them, so no task, doc or message changes. Newer ones wait until they are 7 days old.`}
+        confirmLabel={t`Remove files`}
+        pending={cleanup.isPending}
+        onOpenChange={setConfirming}
+        onConfirm={() => cleanup.mutate()}
+      />
     </>
   )
 }

@@ -1,16 +1,13 @@
 import { t as tMacro } from "@lingui/core/macro"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
-import { toast } from "sonner"
-import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
-import { Input } from "@audit/ui/input.tsx"
-import { Label } from "@audit/ui/label.tsx"
-import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
-import { fieldWidth } from "../components/form.tsx"
+import { Send } from "lucide-react"
+import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
+import { TextField } from "../components/form.tsx"
+import { StatusBadge } from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
 import { adminEmailQuery } from "../lib/queries.ts"
 
@@ -27,7 +24,6 @@ function EmailPage() {
   const sendTest = useMutation({
     mutationFn: (recipient: string) =>
       callApi((api) => api.admin.emailTest({ payload: { to: recipient } })),
-    onSuccess: () => toast.success(t`Test email sent`),
   })
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -41,65 +37,62 @@ function EmailPage() {
         title={t`Email`}
         description={t`Outgoing email delivery for invitations and notifications.`}
       />
-      {status.isPending && <LoadingRows />}
-      {status.isError && <ErrorMessage error={status.error} />}
-      {status.data !== undefined && (
-        <div className="grid gap-6 xl:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <Trans>Delivery</Trans>
-              </CardTitle>
-              <CardDescription>
-                <Trans>Configured on the server through environment settings.</Trans>
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-sm">
+      {status.isPending ? (
+        <LoadingRows rows={4} />
+      ) : status.isError ? (
+        <ErrorMessage error={status.error} onRetry={() => void status.refetch()} />
+      ) : (
+        <div className="space-y-6">
+          <SettingsCard
+            title={t`Delivery`}
+            description={t`Configured on the server through environment settings.`}
+          >
+            <div className="flex flex-wrap items-center gap-3">
               {status.data.enabled ? (
-                <Badge>
-                  <Trans>Enabled</Trans>
-                </Badge>
+                <StatusBadge tone="success">{t`Enabled`}</StatusBadge>
               ) : (
-                <Badge variant="secondary">
-                  <Trans>Not configured</Trans>
-                </Badge>
+                <StatusBadge tone="neutral">{t`Not configured`}</StatusBadge>
               )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <Trans>Send a test email</Trans>
-              </CardTitle>
-              <CardDescription>
-                <Trans>Checks that the server can deliver mail to an address you choose.</Trans>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form className="space-y-4" onSubmit={onSubmit}>
-                <div className="space-y-2">
-                  <Label htmlFor="testRecipient">
-                    <Trans>Recipient</Trans>
-                  </Label>
-                  <Input
-                    id="testRecipient"
-                    className={fieldWidth.md}
-                    type="email"
-                    value={to}
-                    disabled={!status.data.enabled}
-                    onChange={(event) => setTo(event.currentTarget.value)}
-                  />
-                </div>
-                {sendTest.error !== null && <ErrorMessage error={sendTest.error} />}
-                <Button
-                  type="submit"
-                  disabled={!status.data.enabled || to.trim() === "" || sendTest.isPending}
-                >
-                  <Trans>Send test email</Trans>
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+              <p className="text-fg-muted">
+                {status.data.enabled
+                  ? t`Invites, password resets and notifications are sent by email.`
+                  : t`Without it, invite and reset links are copied and sent by hand, and email notifications are off.`}
+              </p>
+            </div>
+          </SettingsCard>
+          <SettingsCard
+            title={t`Send a test email`}
+            description={t`Checks that the server can deliver mail to an address you choose.`}
+            onSubmit={onSubmit}
+            footerNote={
+              sendTest.isSuccess
+                ? t`Test email sent to ${sendTest.variables}.`
+                : status.data.enabled
+                  ? undefined
+                  : t`Available once email is configured.`
+            }
+            footer={
+              <Button
+                type="submit"
+                disabled={!status.data.enabled || to.trim() === "" || sendTest.isPending}
+              >
+                <Send aria-hidden="true" />
+                {sendTest.isPending ? t`Sending…` : t`Send test email`}
+              </Button>
+            }
+          >
+            <TextField
+              name="testRecipient"
+              type="email"
+              width="md"
+              label={t`Recipient`}
+              autoComplete="email"
+              value={to}
+              disabled={!status.data.enabled}
+              onChange={(event) => setTo(event.currentTarget.value)}
+            />
+            {sendTest.error !== null && <ErrorMessage error={sendTest.error} />}
+          </SettingsCard>
         </div>
       )}
     </>
