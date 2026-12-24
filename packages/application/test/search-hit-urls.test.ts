@@ -3,7 +3,7 @@ import { createCalendar, createEvent } from "@audit/application/calendar/command
 import { uploadFile } from "@audit/application/files/commands"
 import { createTeam } from "@audit/application/identity/commands"
 import { createProject } from "@audit/application/projects/commands"
-import { search } from "@audit/application/search/queries"
+import { quick, search } from "@audit/application/search/queries"
 import type { EntityId } from "@audit/domain/ids"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
@@ -70,8 +70,15 @@ describe("where a search hit opens", () => {
     expect(await urlOf("Quokkaperson", "user")).toEqual([["user", `/dm/${reader.userId}`]])
   })
 
-  test("a team opens its page", async () => {
+  test("a team opens its page for an admin", async () => {
     expect(await urlOf("Quokkateam", "team")).toEqual([["team", `/admin/teams?team=${ids.team}`]])
+  })
+
+  test("a workspace team is left out for people who cannot open it", async () => {
+    const page = await runAs(database, reader.actor)(search({ q: "Quokkateam", types: "team" }))
+    expect(page.hits).toEqual([])
+    const quickHits = await runAs(database, reader.actor)(quick({ q: "Quokkateam" }))
+    expect(quickHits.filter((hit) => hit.type === "team")).toEqual([])
   })
 
   test("a file opens its preview", async () => {

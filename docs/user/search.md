@@ -21,7 +21,7 @@ Searchable content: task keys and descriptions, project keys and names, channel 
 event descriptions and locations, messages, comments, document text, people, teams, and file names.
 
 A result opens the item: an event opens its details on its day, a person the conversation with them,
-a team its page (admins; a project's team opens the project settings), and a file its preview in a
+a team its page (a workspace team shows only for admins; a project's team opens the project settings), and a file its preview in a
 new tab. The palette opens results the same way.
 
 Search uses full-text matching, falling back to fuzzy matching. When the AI semantic-search feature

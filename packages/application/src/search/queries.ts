@@ -4,7 +4,7 @@
  * by the database on the limited hit set only; the HTML escaping happens here, so the client only
  * ever receives `<mark>` as markup.
  */
-import { actorUserId, CurrentActor } from "@audit/domain/actor"
+import { type Actor, actorUserId, CurrentActor } from "@audit/domain/actor"
 import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
 import type { DocSwitchHit, DocSwitchQuery } from "@audit/domain/docs/schema"
 import type { QuickQuery, SearchHit, SearchQuery, SearchResults } from "@audit/domain/search/schema"
@@ -41,6 +41,19 @@ const highlight = (snippet: string) =>
   escapeHtml(snippet)
     .replaceAll(SNIPPET_MARK_START, "<mark>")
     .replaceAll(SNIPPET_MARK_END, "</mark>")
+
+/**
+ * Whether `actor` can open the hit. A workspace team opens on the admin console only, so it is left
+ * out of the results of everyone else; mentions of it (`@team`) are not search results.
+ */
+const opensFor =
+  (actor: Actor) =>
+  (row: SearchHitRow): boolean =>
+    row.type !== "team" ||
+    row.projectId !== null ||
+    actor._tag === "system" ||
+    actor.role === "owner" ||
+    actor.role === "admin"
 
 const toHit = (row: SearchHitRow): SearchHit => ({
   entityId: row.id as EntityId,
@@ -168,7 +181,7 @@ export const search = (query: SearchQuery) =>
         const byId = new Map(rows.map((row) => [row.id, row]))
         return ids.flatMap((id) => {
           const hit = byId.get(id)
-          if (hit === undefined) return []
+          if (hit === undefined || !opensFor(actor)(hit)) return []
           return [toHit(rebuilt ? hit : { ...hit, snippet: null })]
         })
       })
@@ -238,7 +251,7 @@ export const quick = (query: QuickQuery) =>
     if (q === "") {
       if (userId === null) return [] as ReadonlyArray<SearchHit>
       const rows = yield* reads.listRecentHits(actor, userId, RECENT_LIMIT)
-      return rows.map(toHit)
+      return rows.filter(opensFor(actor)).map(toHit)
     }
 
     const keyRows = yield* reads.listTaskKeyHits(actor, q, QUICK_LIMIT)
@@ -246,7 +259,7 @@ export const quick = (query: QuickQuery) =>
 
     const seen = new Set<string>()
     const hits: SearchHit[] = []
-    for (const row of [...keyRows, ...titleRows]) {
+    for (const row of [...keyRows, ...titleRows].filter(opensFor(actor))) {
       if (seen.has(row.id) || hits.length >= QUICK_LIMIT) continue
       seen.add(row.id)
       hits.push(toHit(row))
