@@ -1746,8 +1746,8 @@ msgid "Board"
 msgstr "Board"
 
 #: ../../apps/web/src/components/board/board-view.tsx
-msgid "Board columns"
-msgstr "Board columns"
+#~ msgid "Board columns"
+#~ msgstr "Board columns"
 
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
 msgid "Board name"

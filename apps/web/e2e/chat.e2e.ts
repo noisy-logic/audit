@@ -488,3 +488,37 @@ test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the
   expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1)
   await reachStart(() => page.keyboard.press("Home"))
 })
+
+test("a thread and the details take focus when they open, and Escape gives it back", async ({
+  page,
+}) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("focus room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const rootText = unique("Focus root")
+  await api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+    body: paragraph(rootText),
+  })
+  await page.goto(`/c/${channel.id}`)
+  const root = page.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: rootText })
+  await expect(root).toBeVisible()
+  const reply = root.getByRole("button", { name: "Reply", exact: true })
+  await reply.focus()
+  await page.keyboard.press("Enter")
+
+  // The reply composer takes focus, so typing goes into the thread.
+  await expect(page.getByRole("textbox", { name: "Reply in thread", exact: true })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL(new RegExp(`/c/${channel.id}$`))
+  await expect(reply).toBeFocused()
+
+  const members = page.getByRole("button", { name: /^\d+ members?$/ })
+  await members.focus()
+  await page.keyboard.press("Enter")
+  const details = page.getByRole("complementary", { name: "Details" })
+  await expect(details.locator(":focus")).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(details).toHaveCount(0)
+  await expect(members).toBeFocused()
+})

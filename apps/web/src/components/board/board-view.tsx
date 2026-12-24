@@ -279,10 +279,9 @@ export function BoardView({
         },
       }}
     >
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- arrow keys from a card title move between cards */}
       <div
         ref={fadeRef}
-        role="group"
-        aria-label={t`Board columns`}
         className={`flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-2 ${fadeClass}`}
         onKeyDown={onCardKeyDown}
       >

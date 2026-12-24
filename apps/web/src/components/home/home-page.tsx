@@ -413,11 +413,11 @@ export function HomePage({ me }: { readonly me: Me }) {
 /** Home while its sections load: blocks only, no titles, so nothing in it reads as content. */
 function HomeSkeleton() {
   return (
-    <div aria-busy="true" className="space-y-8">
+    <div aria-busy="true" className="@container space-y-8">
       {[3, 2].map((cards) => (
         <div
           key={cards}
-          className={`grid gap-4 ${cards === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}
+          className={`grid gap-4 ${cards === 3 ? "@2xl:grid-cols-2 @4xl:grid-cols-3" : "@2xl:grid-cols-2"}`}
         >
           {Array.from({ length: cards }, (_, card) => (
             <div
@@ -544,9 +544,15 @@ function SectionGroup({
   const full = sections.filter((section) => section.query.isError || section.rows.length > 0)
   const empty = sections.filter((section) => !section.query.isError && section.rows.length === 0)
   const grid =
-    columns === 3 && full.length >= 3 ? "lg:grid-cols-3" : full.length >= 2 ? "lg:grid-cols-2" : ""
+    columns === 3 && full.length >= 3
+      ? "@2xl:grid-cols-2 @4xl:grid-cols-3"
+      : full.length >= 2
+        ? "@2xl:grid-cols-2"
+        : ""
   return (
-    <section aria-label={title} className="space-y-3">
+    // Columns follow the room the section has, not the window: with the assistant docked beside
+    // it, three cards in 720 px would cut their titles.
+    <section aria-label={title} className="@container space-y-3">
       <h2 className="text-base font-semibold text-fg-strong">{title}</h2>
       {full.length > 0 && (
         <div className={`grid items-start gap-4 ${grid}`}>
