@@ -22,6 +22,7 @@ const start = async (components = true) => {
     { ...db.config, port, url: new URL(origin), components },
     { gracefulStopMs: 500 },
   )
+  await running.componentsStarted
   return { origin, api: client(origin), cookie: await signIn(origin, email) }
 }
 
@@ -66,6 +67,25 @@ test("an installed component runs again after a restart with an empty data folde
   const kept = await readdir(cache)
   expect(kept).toHaveLength(1)
   expect(kept[0]).toMatch(/^[0-9a-f]{64}$/)
+  await stop()
+}, 60_000)
+
+test("files changed in the cache are replaced from the stored package at the next start", async () => {
+  const cache = join(db.config.dataDir, "components")
+  const first = await start()
+  const original = await (
+    await first.api.get("/components/probe/1.0.0/web.js", first.cookie)
+  ).text()
+  await stop()
+  const [sha] = await readdir(cache)
+  await Bun.write(join(cache, sha!, "web.js"), "tampered")
+  await Bun.write(join(cache, sha!, "server.js"), "throw new Error('tampered')")
+
+  const second = await start()
+  expect(await (await second.api.get("/components/probe/1.0.0/web.js", second.cookie)).text()).toBe(
+    original,
+  )
+  expect((await second.api.get("/api/components/probe/notes", second.cookie)).status).toBe(200)
   await stop()
 }, 60_000)
 

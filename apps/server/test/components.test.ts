@@ -365,7 +365,10 @@ describe("the host API", () => {
       "select key, data from pgboss.schedule where name = 'component.job'",
     )
     expect(schedules).toEqual([
-      { key: "probe/tick", data: { component: "probe", job: "tick", data: { from: "cron" } } },
+      {
+        key: "probe/tick",
+        data: { component: "probe", job: "tick", data: { from: "cron" }, scheduled: true },
+      },
     ])
   })
 
