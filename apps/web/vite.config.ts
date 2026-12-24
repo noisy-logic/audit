@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from "node:url"
 import { defineConfig, type Plugin, type ProxyOptions } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 import { CHUNK_GROUPS, groupChunkModules, lucideIcons, splitRouteImports } from "./chunks.ts"
-import { lazyLibraryFiles, type BuiltFile } from "./precache.ts"
+import { heavyPageFiles, lazyLibraryFiles, type BuiltFile } from "./precache.ts"
 import { routePreload } from "./route-preload.ts"
 
 const API_ORIGIN = "http://localhost:3000"
@@ -14,13 +14,14 @@ const linguiConfigPath = fileURLToPath(
   new URL("../../packages/i18n/lingui.config.ts", import.meta.url),
 )
 
-/** Files of on-demand libraries (KaTeX, Mermaid, DOMPurify…), found once the bundle is written. */
+/** Files left out of the precache: on-demand libraries (KaTeX, Mermaid, DOMPurify…) and heavy pages. */
 let lazyFiles = new Set<string>()
 const findLazyFiles: Plugin = {
   name: "audit:lazy-library-files",
   apply: "build",
   generateBundle(_options, bundle) {
-    lazyFiles = lazyLibraryFiles(bundle as unknown as Record<string, BuiltFile>)
+    const files = bundle as unknown as Record<string, BuiltFile>
+    lazyFiles = new Set([...lazyLibraryFiles(files), ...heavyPageFiles(files)])
   },
 }
 

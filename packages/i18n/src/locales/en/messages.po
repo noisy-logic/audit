@@ -4653,6 +4653,10 @@ msgstr "It may be private, or it no longer exists. Public channels can be joined
 msgid "It may have been deleted, or you may not have access to it."
 msgstr "It may have been deleted, or you may not have access to it."
 
+#: ../../apps/web/src/lib/app-update.ts
+msgid "It opens once you are back online."
+msgstr "It opens once you are back online."
+
 #: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
@@ -9655,6 +9659,10 @@ msgstr "This month's AI budget is used up."
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 msgid "This occurrence"
 msgstr "This occurrence"
+
+#: ../../apps/web/src/lib/app-update.ts
+msgid "This page is not available offline."
+msgstr "This page is not available offline."
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "This project"

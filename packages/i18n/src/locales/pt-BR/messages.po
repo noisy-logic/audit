@@ -4649,6 +4649,10 @@ msgstr "Ela pode ser privada ou não existir mais. Você pode entrar em canais p
 msgid "It may have been deleted, or you may not have access to it."
 msgstr "Pode ter sido excluída ou você pode não ter acesso."
 
+#: ../../apps/web/src/lib/app-update.ts
+msgid "It opens once you are back online."
+msgstr "Ela abre quando você voltar a ficar online."
+
 #: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
@@ -9646,6 +9650,10 @@ msgstr "O orçamento de IA deste mês foi esgotado."
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 msgid "This occurrence"
 msgstr "Esta ocorrência"
+
+#: ../../apps/web/src/lib/app-update.ts
+msgid "This page is not available offline."
+msgstr "Esta página não está disponível offline."
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "This project"

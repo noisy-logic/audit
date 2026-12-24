@@ -13,6 +13,15 @@ export const offerReloadOnStaleChunks = (
 ): void => {
   let offered = false
   target.addEventListener("vite:preloadError", () => {
+    // Offline, the file is missing because it was never downloaded (the service worker keeps
+    // heavy pages for when they are first opened), not because the app changed.
+    if (!target.navigator.onLine) {
+      toast(t`This page is not available offline.`, {
+        id: "offline-chunk",
+        description: t`It opens once you are back online.`,
+      })
+      return
+    }
     if (offered) return
     offered = true
     toast(t`A new version of the app is available.`, {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { lazyLibraryFiles, type BuiltChunk, type BuiltFile } from "./precache.ts"
+import { heavyPageFiles, lazyLibraryFiles, type BuiltChunk, type BuiltFile } from "./precache.ts"
 
 const chunk = (
   fileName: string,
@@ -65,6 +65,32 @@ describe("service worker precache", () => {
       "assets/katex.css",
       "assets/katex.js",
       "assets/mermaid.js",
+    ])
+  })
+})
+
+describe("heavy pages", () => {
+  const sized = (fileName: string, bytes: number, options: Partial<BuiltChunk> = {}) => ({
+    ...chunk(fileName, `/repo/apps/web/src/${fileName}`, options),
+    code: "x".repeat(bytes),
+  })
+  const bundle = Object.fromEntries(
+    [
+      sized("assets/index.js", 500_000, { isEntry: true, imports: ["assets/vendor.js"] }),
+      sized("assets/vendor.js", 300_000),
+      sized("assets/app-1.js", 400_000, { imports: ["assets/kit-1.js"] }),
+      sized("assets/kit-1.js", 150_000),
+      sized("assets/rich-text.js", 640_000, { isDynamicEntry: true }),
+      sized("assets/graph.js", 440_000, { isDynamicEntry: true }),
+      sized("assets/calendar-page.js", 60_000, { isDynamicEntry: true }),
+      sized("assets/locale-es-1.js", 110_000, { isDynamicEntry: true }),
+    ].map((file) => [file.fileName, file]),
+  )
+
+  test("large chunks only some pages load wait for first use; the shell and small pages do not", () => {
+    expect([...heavyPageFiles(bundle)].toSorted()).toEqual([
+      "assets/graph.js",
+      "assets/rich-text.js",
     ])
   })
 })

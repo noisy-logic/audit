@@ -59,3 +59,25 @@ test("a doc offline says its edits stay on this device, and saved again once bac
   await page.reload()
   await expect(page.locator(".ProseMirror").first()).toContainText(typed)
 })
+
+test("a heavy page never opened says it is not available offline instead of breaking", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/")
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await page.reload()
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true)
+  await context.setOffline(true)
+  try {
+    // The docs page (with the editor) is cached when it first opens, not precached.
+    await page.goto("/docs")
+    await expect(page.getByText("This page is not available offline.")).toBeVisible()
+  } finally {
+    await context.setOffline(false)
+  }
+})

@@ -1,6 +1,7 @@
 /**
- * Service worker: precaches the built app (shell and routes), caches on-demand libraries when
- * first used, and shows Web Push notifications.
+ * Service worker: precaches the app shell, its light pages and the reader's language; caches
+ * on-demand libraries, heavy pages (editors, graph) and other languages when first used; shows
+ * Web Push notifications.
  * Built by vite-plugin-pwa (injectManifest); `self.__WB_MANIFEST` is injected at build time.
  */
 import { ExpirationPlugin } from "workbox-expiration"
@@ -12,6 +13,7 @@ import {
 import { registerRoute } from "workbox-routing"
 import { CacheFirst, type StrategyOptions } from "workbox-strategies"
 import { isAppRoute } from "./lib/app-shell.ts"
+import { catalogUrl, precacheEntries } from "./lib/precache-entries.ts"
 import { showInClient } from "./lib/worker-navigation.ts"
 
 interface PushPayload {
@@ -43,6 +45,10 @@ interface WorkerScope {
   skipWaiting(): Promise<void>
   addEventListener(type: "install" | "activate", listener: () => void): void
   addEventListener(
+    type: "message",
+    listener: (event: { data: unknown; waitUntil(p: Promise<unknown>): void }) => void,
+  ): void
+  addEventListener(
     type: "push",
     listener: (event: {
       data?: { json(): unknown } | null
@@ -60,7 +66,12 @@ interface WorkerScope {
 
 const sw = self as unknown as WorkerScope
 
-precacheAndRoute(self.__WB_MANIFEST)
+/** Built files cached when first used: on-demand libraries, heavy pages, other languages. */
+const RUNTIME_CACHE = "audit-lazy-assets"
+
+// The build's list (named once: the build replaces this one reference).
+const manifest = self.__WB_MANIFEST
+precacheAndRoute(precacheEntries(manifest, self.navigator.languages))
 cleanupOutdatedCaches()
 
 // Loading any app route (`/calendar`, `/x/mail/…`) gets the precached shell, offline too; the
@@ -77,13 +88,27 @@ registerRoute(
 registerRoute(
   ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/assets/"),
   new CacheFirst({
-    cacheName: "audit-lazy-assets",
+    cacheName: RUNTIME_CACHE,
     // Workbox's own types disagree under `exactOptionalPropertyTypes`; the plugin is a WorkboxPlugin.
     plugins: [
       new ExpirationPlugin({ maxEntries: 300, purgeOnQuotaError: true }),
     ] as unknown as NonNullable<StrategyOptions["plugins"]>,
   }),
 )
+
+// The page tells which language it shows (the profile's may differ from the browser's): its
+// catalog joins the runtime cache, so the app opens offline in that language too.
+sw.addEventListener("message", (event) => {
+  const data = event.data as { readonly type?: unknown; readonly locale?: unknown } | null
+  if (data?.type !== "audit:locale" || typeof data.locale !== "string") return
+  const url = catalogUrl(manifest, data.locale)
+  if (url === undefined) return
+  event.waitUntil(
+    caches.open(RUNTIME_CACHE).then(async (cache) => {
+      if ((await cache.match(url)) === undefined) await cache.add(url)
+    }),
+  )
+})
 
 sw.addEventListener("install", () => {
   void sw.skipWaiting()
