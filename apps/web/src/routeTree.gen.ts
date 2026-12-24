@@ -49,6 +49,7 @@ import { Route as AppDocsIndexRouteImport } from './routes/_app.docs.index'
 import { Route as AppDocsDocIdRouteImport } from './routes/_app.docs.$docId'
 import { Route as AppPKeyRouteImport } from './routes/_app.p.$key'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
 import { Route as AppSettingsAssistantRouteImport } from './routes/_app.settings.assistant'
 import { Route as AppSettingsEditorRouteImport } from './routes/_app.settings.editor'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app.settings.notifications'
@@ -271,6 +272,11 @@ const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   path: '/projects/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsAssistantRoute = AppSettingsAssistantRouteImport.update({
   id: '/assistant',
   path: '/assistant',
@@ -435,6 +441,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AppAdminIndexRoute
   '/docs/': typeof AppDocsIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
   '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/dm/$userId': typeof AppChatDmUserIdRoute
   '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
@@ -466,7 +473,6 @@ export interface FileRoutesByTo {
   '/inbox': typeof AppInboxRoute
   '/my-tasks': typeof AppMyTasksRoute
   '/search': typeof AppSearchRoute
-  '/settings': typeof AppSettingsRouteWithChildren
   '/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
   '/saved': typeof AppChatSavedRoute
@@ -497,6 +503,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AppAdminIndexRoute
   '/docs': typeof AppDocsIndexRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
   '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/dm/$userId': typeof AppChatDmUserIdRoute
   '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
@@ -563,6 +570,7 @@ export interface FileRoutesById {
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/docs/': typeof AppDocsIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/_chat/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/_app/_chat/dm/$userId': typeof AppChatDmUserIdRoute
   '/_app/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
@@ -628,6 +636,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/docs/'
     | '/projects/'
+    | '/settings/'
     | '/c/$channelId'
     | '/dm/$userId'
     | '/admin/channels/$channelId'
@@ -659,7 +668,6 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/my-tasks'
     | '/search'
-    | '/settings'
     | '/tags'
     | '/join/$token'
     | '/saved'
@@ -690,6 +698,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/docs'
     | '/projects'
+    | '/settings'
     | '/c/$channelId'
     | '/dm/$userId'
     | '/admin/channels/$channelId'
@@ -755,6 +764,7 @@ export interface FileRouteTypes {
     | '/_app/admin/'
     | '/_app/docs/'
     | '/_app/projects/'
+    | '/_app/settings/'
     | '/_app/_chat/c/$channelId'
     | '/_app/_chat/dm/$userId'
     | '/_app/admin/channels/$channelId'
@@ -1066,6 +1076,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/assistant': {
       id: '/_app/settings/assistant'
       path: '/assistant'
@@ -1315,6 +1332,7 @@ interface AppSettingsRouteChildren {
   AppSettingsPrivacyRoute: typeof AppSettingsPrivacyRoute
   AppSettingsProfileRoute: typeof AppSettingsProfileRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSettingsXComponentIdRoute: typeof AppSettingsXComponentIdRoute
 }
 
@@ -1325,6 +1343,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsPrivacyRoute: AppSettingsPrivacyRoute,
   AppSettingsProfileRoute: AppSettingsProfileRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSettingsXComponentIdRoute: AppSettingsXComponentIdRoute,
 }
 

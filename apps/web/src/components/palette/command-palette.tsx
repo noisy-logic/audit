@@ -26,6 +26,7 @@ import {
   toggleCommandPalette,
   useCommandPaletteOpen,
 } from "./palette-store.ts"
+import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { useHitTitle } from "../chat/hit-title.ts"
 import { setQuickSwitcherOpen } from "../docs/quick-switcher.tsx"
 import { ComponentPaletteResults } from "../extensions/palette-results.tsx"
@@ -278,17 +279,25 @@ export function CommandPalette({ me }: { readonly me: Me }) {
               {(hits.data ?? []).map((hit) => {
                 const projectKey = projects.data?.find((p) => p.id === hit.projectId)?.key
                 return (
-                  <CommandItem
+                  <EntityContextMenu
                     key={hit.entityId}
-                    value={`hit-${hit.entityId}`}
-                    onSelect={() => choose(() => void router.history.push(hit.url))}
+                    target={{
+                      kind: "entity",
+                      ref: { id: hit.entityId, restricted: false, deleted: false },
+                      href: hit.url,
+                    }}
                   >
-                    <span className="min-w-0 truncate">{titleOf(hit)}</span>
-                    <span className="ms-auto shrink-0 text-xs text-fg-muted">
-                      {hitTypeLabel(hit.type)}
-                      {projectKey !== undefined ? ` · ${projectKey}` : ""}
-                    </span>
-                  </CommandItem>
+                    <CommandItem
+                      value={`hit-${hit.entityId}`}
+                      onSelect={() => choose(() => void router.history.push(hit.url))}
+                    >
+                      <span className="min-w-0 truncate">{titleOf(hit)}</span>
+                      <span className="ms-auto shrink-0 text-xs text-fg-muted">
+                        {hitTypeLabel(hit.type)}
+                        {projectKey !== undefined ? ` · ${projectKey}` : ""}
+                      </span>
+                    </CommandItem>
+                  </EntityContextMenu>
                 )
               })}
             </CommandGroup>

@@ -242,14 +242,22 @@ function RecentsGroup({ pathname }: { readonly pathname: string }) {
             const to = hit.type === "project" ? `${hit.url}/board` : hit.url
             return (
               <SidebarMenuItem key={hit.entityId}>
-                <SidebarMenuButton
-                  render={<Link to={to} />}
-                  data-nav-key={`recent:${hit.entityId}`}
-                  isActive={pathname === to}
+                <EntityContextMenu
+                  target={{
+                    kind: "entity",
+                    ref: { id: hit.entityId, restricted: false, deleted: false },
+                    href: to,
+                  }}
                 >
-                  <Icon aria-hidden="true" className="text-fg-muted" />
-                  <SidebarMenuLabel title={titleOf(hit)}>{titleOf(hit)}</SidebarMenuLabel>
-                </SidebarMenuButton>
+                  <SidebarMenuButton
+                    render={<Link to={to} />}
+                    data-nav-key={`recent:${hit.entityId}`}
+                    isActive={pathname === to}
+                  >
+                    <Icon aria-hidden="true" className="text-fg-muted" />
+                    <SidebarMenuLabel title={titleOf(hit)}>{titleOf(hit)}</SidebarMenuLabel>
+                  </SidebarMenuButton>
+                </EntityContextMenu>
               </SidebarMenuItem>
             )
           })}
