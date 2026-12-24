@@ -44,6 +44,12 @@ export interface AppConfigShape {
   readonly otelEndpoint: Option.Option<string>
   /** Directory of the built web app, served for every path not handled by the server. */
   readonly webDist: string
+  /** `COMPONENTS=false` is safe mode: no component loads, and the list still works. */
+  readonly components: boolean
+  /** Whether the owner may upload component packages; bundled ones can always be installed. */
+  readonly componentUploads: boolean
+  /** Folder of bundled component packages (`*.zip`). */
+  readonly componentsDir: string
 }
 
 export class AppConfig extends Context.Service<AppConfig, AppConfigShape>()(

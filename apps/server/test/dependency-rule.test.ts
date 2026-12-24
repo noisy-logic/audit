@@ -2,7 +2,8 @@
  * The layer dependency rule: domain ← contracts / application ← infrastructure / presentation.
  * Domain, contracts and application list what they may import; infrastructure and presentation
  * list what they must not. Relative imports must stay inside the file's package, and `Bun.` marks
- * runtime-specific code.
+ * runtime-specific code. A computed `import()` cannot be checked, so it is refused where the layer
+ * is runtime-free; elsewhere it loads a file at run time (a component's bundle), not a dependency.
  *
  * Around the layers:
  * - Composition roots (`apps/server/src` outside `presentation/`: `main.ts`, `cli.ts`,
@@ -269,7 +270,7 @@ const violationsIn = (scope: Scope, file: string, text: string): ReadonlyArray<s
     const rule = scope.violates(specifier, target)
     if (rule !== undefined) found.add(rule)
   }
-  if (COMPUTED_IMPORT.test(text)) found.add("computed import")
+  if (scope.forbidBun && COMPUTED_IMPORT.test(text)) found.add("computed import")
   if (scope.forbidBun && /\bBun\s*[.[]/.test(text)) found.add("Bun.")
   return [...found].toSorted()
 }

@@ -37,11 +37,20 @@ export interface JobsShape {
     handler: (data: JobData<J>) => Effect.Effect<void, unknown, R>,
     options?: { readonly batchSize?: number; readonly pollingIntervalSeconds?: number },
   ) => Effect.Effect<void, never, R>
+  /**
+   * Enqueues `job` on a cron schedule (UTC). A job has one schedule per `key` (none: the default
+   * one); scheduling again under a key replaces it.
+   */
   readonly schedule: <J extends JobDefinition>(
     job: J,
     cron: string,
     data: JobData<J>,
+    options?: { readonly key?: string },
   ) => Effect.Effect<void>
+  /** Removes the schedule of `job` under `key`. */
+  readonly unschedule: (job: JobDefinition, key: string) => Effect.Effect<void>
+  /** The keys `job` has schedules under. */
+  readonly scheduleKeys: (job: JobDefinition) => Effect.Effect<ReadonlyArray<string>>
 }
 
 export class Jobs extends Context.Service<Jobs, JobsShape>()("@audit/application/Jobs") {}

@@ -5,6 +5,7 @@
  *   /collab      → Hocuspocus co-editing over WebSocket
  *   /rpc         → Effect RPC over WebSocket
  *   /api/*       → the AuditApi contract, uploads and exports
+ *   /api/components/<id>/*, /hooks/<id>/*, /components/<id>/<version>/<file> → components
  *   /files/*, /ical/*, /healthz, /readyz
  *   /*           → the built SPA
  */
@@ -22,6 +23,7 @@ import { requestId } from "./middleware/request-id.ts"
 import { securityHeaders } from "./middleware/security-headers.ts"
 import { fileRoutes } from "./routes/files.ts"
 import { vaultRoutes } from "./routes/vault.ts"
+import { type ComponentHttp, componentRoutes } from "./routes/components.ts"
 import { healthRoutes } from "./routes/health.ts"
 import { icalRoutes } from "./routes/ical.ts"
 import { openApiRoute } from "./routes/openapi.ts"
@@ -45,13 +47,19 @@ export interface HttpAppDeps {
   readonly rpc: { readonly upgrade: RpcUpgrade["Service"] }
   /** Whether the database schema is current; an error counts as not ready. */
   readonly checkReady: () => Promise<boolean>
+  /** The running components' routes, hooks, files and header additions. */
+  readonly components: ComponentHttp
 }
 
 export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
   const app = new Hono<AppEnv>()
   app.use(
     requestId,
-    securityHeaders({ url: deps.config.url, hsts: deps.config.hsts }),
+    securityHeaders({
+      url: deps.config.url,
+      hsts: deps.config.hsts,
+      additions: deps.components.headers,
+    }),
     originGuard(deps.config.url.origin),
     clientIp({ trustProxy: deps.config.trustProxy, trustProxyHops: deps.config.trustProxyHops }),
     accessLog(deps.runtime),
@@ -77,6 +85,7 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
   fileRoutes(app, deps.runtime)
   vaultRoutes(app, deps.runtime)
   mountApi<ServerServices>(app, deps.runtime, apiHandlers)
+  componentRoutes(app, deps.runtime, deps.components)
   icalRoutes(app, deps.runtime)
   healthRoutes(app, deps.checkReady)
   const allowed = allowedMethods(app)
