@@ -57,6 +57,46 @@ test("the local graph shows the doc's neighbours and opens one from the keyboard
   expect(far.id).not.toBe(near.id)
 })
 
+test("the local graph follows its panel's size and gives a node's menu from the keyboard", async ({
+  page,
+  context,
+}) => {
+  const hub = await createDoc(page, SPACE_ID, unique("Graph sized"))
+  await importDoc(page, SPACE_ID, unique("Graph sized near"), `Back to [[${hub.title}]].`)
+  await page.goto(`/docs/${hub.id}`)
+  await requireWebGL2(page)
+  await page.getByRole("tab", { name: "Local graph" }).click()
+  const graph = page.getByRole("application", { name: `Graph of ${hub.title}` })
+  await expect(graph).toHaveAttribute("data-node-count", "2")
+  const canvasWidth = () =>
+    graph.evaluate((element) => element.querySelector("canvas")?.clientWidth ?? 0)
+  const graphWidth = () => graph.evaluate((element) => element.clientWidth)
+  const before = await graphWidth()
+  await expect.poll(canvasWidth).toBe(before)
+
+  // Widening the side panel resizes the drawing, not only the window would.
+  const separator = page.getByRole("separator", { name: "Resize side panel" })
+  const box = await separator.boundingBox()
+  if (box === null) throw new Error("no side panel separator")
+  await page.mouse.move(box.x + box.width / 2, box.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 120, box.y + 100, { steps: 6 })
+  await page.mouse.up()
+  const wider = await graphWidth()
+  expect(wider).toBeGreaterThan(before)
+  await expect.poll(canvasWidth).toBe(wider)
+
+  // Shift+F10 on the focused node opens its menu; Copy link copies the doc's address.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await graph.focus()
+  await graph.press("Home")
+  await graph.press("Shift+F10")
+  await page.getByRole("menuitem", { name: "Copy link" }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toMatch(new RegExp(`/docs/${hub.id}$`))
+})
+
 test("the project graph lists the project's docs and filters by type", async ({ page }) => {
   const key = randomProjectKey()
   const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {

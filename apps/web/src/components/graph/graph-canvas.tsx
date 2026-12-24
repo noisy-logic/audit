@@ -319,6 +319,14 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
     }
     const camera = renderer.getCamera()
     camera.on("updated", onCamera)
+    // Sigma follows only window resizes. A panel that opens, a separator dragged or a drawer that
+    // slides in resizes the container alone: without this the canvas keeps the size it had at
+    // mount, which is nothing at all when the graph mounted in a closed or still-opening panel.
+    const resized = new ResizeObserver(() => {
+      renderer.resize()
+      renderer.scheduleRender()
+    })
+    resized.observe(element)
     worker.postMessage({
       type: "start",
       run,
@@ -330,6 +338,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
 
     return () => {
       control("stop")
+      resized.disconnect()
       worker.terminate()
       camera.off("updated", onCamera)
       mouse.off("mouseup", onMouseUp)
