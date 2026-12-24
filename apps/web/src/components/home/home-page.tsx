@@ -56,7 +56,7 @@ import {
   notificationsQuery,
   projectsQuery,
 } from "../../lib/queries.ts"
-import { quickFindQuery } from "../../lib/search.ts"
+import { quickFindQuery, searchResultsQuery } from "../../lib/search.ts"
 import { useNow } from "../../lib/use-now.ts"
 
 const SETUP_KEY = "audit.home.setup"
@@ -271,7 +271,7 @@ export function HomePage({ me }: { readonly me: Me }) {
   const todaySections: ReadonlyArray<SectionSpec> = [
     {
       id: "due",
-      title: t`Due today`,
+      title: t`Due or overdue`,
       icon: ListChecks,
       query: mine,
       rows: dueNow.slice(0, LIST_LIMIT).map(taskRow),
@@ -614,12 +614,13 @@ function FirstSteps({ me }: { readonly me: Me }) {
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(SETUP_KEY) === "dismissed")
   const projects = useQuery(projectsQuery)
   const members = useQuery(membersQuery)
-  const space = useQuery(spaceTreeQuery)
+  // Any doc the person can see, in the workspace space or a project.
+  const docs = useQuery(searchResultsQuery({ types: "doc", limit: 1 }))
   if (
     dismissed ||
     projects.data === undefined ||
     members.data === undefined ||
-    space.data === undefined
+    docs.data === undefined
   ) {
     return null
   }
@@ -657,7 +658,7 @@ function FirstSteps({ me }: { readonly me: Me }) {
       description: t`Notes, specs and handbooks live in docs, linked to tasks and chats.`,
       to: "/docs?new=1",
       action: t`New doc`,
-      done: space.data.length > 0,
+      done: docs.data.hits.length > 0,
     },
     {
       id: "brand",

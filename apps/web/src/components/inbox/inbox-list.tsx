@@ -24,7 +24,6 @@ import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.t
 import type { EntityTarget } from "../actions/types.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { isShortcutBlocked } from "../shortcuts-keys.ts"
-import { useKindText } from "./kind.tsx"
 import {
   NotificationAvatar,
   NotificationSentence,
@@ -47,7 +46,6 @@ export function InboxList({
 }) {
   const { t, i18n } = useLingui()
   const navigate = useNavigate()
-  const kindText = useKindText()
   const partsOf = useNotificationParts()
   const actions = useInboxActions()
   const groups = useMemo(() => groupByItem(notifications), [notifications])
@@ -306,18 +304,15 @@ export function InboxList({
                           {snippet !== "" && (
                             <p className="mt-0.5 line-clamp-2 text-sm text-fg-muted">{snippet}</p>
                           )}
-                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
-                            <span>{kindText(latest.kind)}</span>
-                            {group.items.length > 1 && (
-                              <Badge variant="secondary">
-                                <Plural
-                                  value={group.items.length}
-                                  one="# notification"
-                                  other="# notifications"
-                                />
-                              </Badge>
-                            )}
-                          </p>
+                          {group.items.length > 1 && (
+                            <Badge variant="secondary" className="mt-1">
+                              <Plural
+                                value={group.items.length}
+                                one="# notification"
+                                other="# notifications"
+                              />
+                            </Badge>
+                          )}
                         </div>
                         <Tooltip>
                           <TooltipTrigger

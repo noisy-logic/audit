@@ -51,7 +51,10 @@ export function NotificationSentence({ parts }: { readonly parts: NotificationPa
       {subject !== "" && (
         <>
           <span className="text-fg-muted">{actor === undefined ? " · " : " "}</span>
-          <span className="font-medium text-fg-strong">{subject}</span>
+          {/* A task key never breaks at its dash. */}
+          <span className="font-medium text-fg-strong">
+            {subject.replace(/^([A-Z][A-Z0-9]*)-(\d+)/, "$1\u2011$2")}
+          </span>
         </>
       )}
     </>
