@@ -100,6 +100,19 @@ const subscribe = async (cookie: string, scopes: ReadonlyArray<string>) => {
   return { exit: exit.promise, close: () => socket.close() }
 }
 
+describe("the realtime position header", () => {
+  test("goes only with answers read with a session", async () => {
+    const position = async (path: string, cookie?: string) =>
+      (
+        await fetch(`${origin}${path}`, { headers: cookie === undefined ? {} : { cookie } })
+      ).headers.get("x-realtime-position")
+    expect(await position("/api/me", ownerCookie)).toMatch(/:\d+$/)
+    expect(await position("/api/setup")).toBeNull()
+    expect(await position("/api/me")).toBeNull()
+    expect(await position("/api/no-such-route")).toBeNull()
+  })
+})
+
 describe("realtime over /rpc", () => {
   test("a subscriber who loses access to a subscribed project has the subscription ended", async () => {
     const member = await subscribe(memberCookie, ["workspace", "project:LIVE"])

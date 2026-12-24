@@ -73,7 +73,8 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
 
   // Where the realtime sequence stood when the request started: the client resumes its first
   // subscription from the oldest one it holds data from, so events between a read and the
-  // socket opening are replayed instead of every live query being fetched again.
+  // socket opening are replayed instead of every live query being fetched again. Only answers
+  // read with a session carry it: anyone else could watch how busy the workspace is.
   let position: Realtime["Service"]["position"] | undefined
   app.use("/api/*", async (c, next) => {
     position ??= (
@@ -89,7 +90,8 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
     }
     const { connectionId, seq } = position()
     await next()
-    c.res.headers.set(REALTIME_POSITION_HEADER, `${connectionId}:${seq}`)
+    if (c.var.signedIn === true)
+      c.res.headers.set(REALTIME_POSITION_HEADER, `${connectionId}:${seq}`)
   })
   app.on(["GET", "POST"], "/api/auth/*", (c) =>
     deps.authHandler(
