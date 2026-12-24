@@ -9,6 +9,7 @@ import {
 import { render } from "@testing-library/react"
 import type { ReactElement } from "react"
 import { createI18n } from "@audit/i18n/catalogs"
+import { createQueryClient } from "../src/lib/query-client.ts"
 import { TooltipProvider } from "@audit/ui/tooltip.tsx"
 import { ThemeProvider } from "@audit/ui/theme.tsx"
 
@@ -24,7 +25,11 @@ export interface RenderOptions {
  * tooltips, theme and a memory-history router whose root route renders `ui`.
  */
 export async function renderWithProviders(ui: ReactElement, options: RenderOptions = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // The app's client, so tests see its structural sharing; without retries, so failures show at once.
+  const queryClient = createQueryClient()
+  queryClient.setDefaultOptions({
+    queries: { ...queryClient.getDefaultOptions().queries, retry: false },
+  })
   options.seed?.(queryClient)
   const i18n = createI18n("en")
   const rootRoute = createRootRoute({ component: () => ui })
