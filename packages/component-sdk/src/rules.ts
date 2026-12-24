@@ -8,6 +8,8 @@ export {
   MAX_NOTIFICATION_TITLE,
   MAX_REALTIME_BYTES,
   MAX_SECRET_BYTES,
+  MAX_USER_SEARCH_QUERY,
+  MAX_USER_SEARCH_RESULTS,
   type NotificationFields,
   notificationProblem,
   realtimeDataProblem,
@@ -15,4 +17,6 @@ export {
   secretValueProblem,
   topicProblem,
   trailActionProblem,
+  userMatches,
+  userSearchProblem,
 } from "@audit/domain/components/host-rules"

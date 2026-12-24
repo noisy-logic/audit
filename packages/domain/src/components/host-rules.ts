@@ -68,3 +68,26 @@ export const notificationProblem = (notification: NotificationFields): string | 
   }
   return null
 }
+
+export const MAX_USER_SEARCH_RESULTS = 50
+export const MAX_USER_SEARCH_QUERY = 200
+
+export const userSearchProblem = (query: string, limit: number): string | null => {
+  if (query.length > MAX_USER_SEARCH_QUERY) return "A member search is at most 200 characters"
+  return Number.isInteger(limit) && limit >= 1 && limit <= MAX_USER_SEARCH_RESULTS
+    ? null
+    : "A member search returns 1 to 50 people"
+}
+
+/**
+ * Whether a member matches a search: the trimmed query, ignoring case, anywhere in their name or
+ * email. An empty query matches everyone. Results list those whose name or email starts with it
+ * first, then by name.
+ */
+export const userMatches = (
+  member: { readonly name: string; readonly email: string },
+  query: string,
+): boolean => {
+  const text = query.trim().toLowerCase()
+  return member.name.toLowerCase().includes(text) || member.email.toLowerCase().includes(text)
+}

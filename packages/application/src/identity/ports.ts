@@ -215,6 +215,15 @@ export interface MemberRecord {
   readonly joinedAt: Date
 }
 
+export interface MemberMatch {
+  readonly userId: UserId
+  readonly email: string
+  readonly displayName: string
+  readonly role: WorkspaceRole
+  /** The profile's own locale, if set. */
+  readonly locale: string | null
+}
+
 export interface SessionMember {
   readonly role: WorkspaceRole
   readonly deactivatedAt: Date | null
@@ -343,6 +352,11 @@ export interface IdentityReadsShape {
   readonly findSessionMember: (userId: UserId) => Effect.Effect<SessionMember | undefined>
   /** Ordered by display name. */
   readonly listMembers: () => Effect.Effect<ReadonlyArray<MemberRecord>>
+  /**
+   * Active members whose display name or email contains `text` (ignoring case), those starting
+   * with it first, then by display name; at most `limit`.
+   */
+  readonly searchMembers: (text: string, limit: number) => Effect.Effect<ReadonlyArray<MemberMatch>>
   /** Newest first. */
   readonly listInvites: () => Effect.Effect<ReadonlyArray<InviteRecord>>
   readonly findInviteByTokenHash: (tokenHash: string) => Effect.Effect<InviteRecord | undefined>
