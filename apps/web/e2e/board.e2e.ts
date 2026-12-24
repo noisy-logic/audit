@@ -246,3 +246,63 @@ test("a missing task says so at once, and a key in any case leads to the project
   await page.goto(`/p/${key}`)
   await expect(page).toHaveURL(new RegExp(`/p/${key}/board$`))
 })
+
+test("the cards are one tab stop: arrows move between cards and columns, Tab reaches a card's controls", async ({
+  page,
+}) => {
+  const key = randomProjectKey()
+  await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Board keys"),
+  })
+  await page.goto(`/p/${key}/board`)
+  const todo = page.getByRole("region", { name: "To do", exact: true })
+  const inProgress = page.getByRole("region", { name: "In progress", exact: true })
+  const first = unique("Key one")
+  const second = unique("Key two")
+  const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  for (const title of [first, second]) {
+    await add.fill(title)
+    await add.press("Enter")
+    await expect(todo.getByRole("button", { name: title, exact: true })).toBeVisible()
+  }
+  const elsewhere = unique("Key three")
+  const addThere = page.getByRole("textbox", { name: "Add a task to In progress", exact: true })
+  await addThere.fill(elsewhere)
+  await addThere.press("Enter")
+  const third = inProgress.getByRole("button", { name: elsewhere, exact: true })
+  await expect(third).toBeVisible()
+
+  // Only one card title and its own controls are in the tab order.
+  const cards = page.locator("[id^='board-card-']")
+  await expect(cards.locator('[data-card-title][tabindex="0"]')).toHaveCount(1)
+  await expect(cards.locator('[data-grip][tabindex="0"]')).toHaveCount(1)
+
+  const one = todo.getByRole("button", { name: first, exact: true })
+  const two = todo.getByRole("button", { name: second, exact: true })
+  await one.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(two).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(third).toBeFocused()
+  await page.keyboard.press("ArrowLeft")
+  await expect(two).toBeFocused()
+  await page.keyboard.press("Home")
+  await expect(one).toBeFocused()
+
+  // Tab goes from the focused card to its own grip, checkbox and menu, then leaves the cards.
+  await page.keyboard.press("Tab")
+  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Drag [A-Z]+-\d+$/)
+  await page.keyboard.press("Tab")
+  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Select [A-Z]+-\d+$/)
+  await page.keyboard.press("Tab")
+  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Actions for [A-Z]+-\d+$/)
+  await page.keyboard.press("Tab")
+  await expect(page.locator(":focus")).not.toHaveAttribute("data-card-title", "")
+
+  // Collapsing a column keeps focus on its toggle.
+  await todo.getByRole("button", { name: "Collapse To do", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Expand To do", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("button", { name: "Collapse To do", exact: true })).toBeFocused()
+})

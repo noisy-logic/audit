@@ -61,6 +61,18 @@ const TOUCH_TARGET = "[@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:si
 /** Clicks on the card's own controls must not open the task or start a drag. */
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
 
+/**
+ * Focuses a card's title, the board's tab stop. A long column renders the card only once it has
+ * scrolled it into view, so this tries again for a few frames.
+ */
+export const focusCardTitle = (taskId: string, attempt = 0) => {
+  const title = document
+    .getElementById(cardDomId(taskId))
+    ?.querySelector<HTMLElement>("[data-card-title]")
+  if (title) title.focus()
+  else if (attempt < 10) requestAnimationFrame(() => focusCardTitle(taskId, attempt + 1))
+}
+
 interface TaskCardBodyProps extends CardHandlers {
   readonly card: TaskCardModel
   readonly labels: ReadonlyMap<string, Label>
@@ -68,6 +80,11 @@ interface TaskCardBodyProps extends CardHandlers {
   readonly selected: boolean
   /** Some card is selected: every checkbox shows, not only on hover. */
   readonly selecting: boolean
+  /**
+   * The board's one tab stop: its title takes Tab, then its grip, checkbox and menu. The other
+   * cards are reached with the arrow keys.
+   */
+  readonly tabbable?: boolean
   /** Board columns for "Move to". Omitted on the drag overlay, which has no menus. */
   readonly columns?: ReadonlyArray<MoveColumn>
   /** The sortable's grip; omitted on the drag overlay so it stays inert. */
@@ -89,11 +106,13 @@ export const TaskCardBody = memo(function TaskCardBody({
   members,
   selected,
   selecting,
+  tabbable = false,
   columns,
   grip,
   onToggle,
   onOpen,
 }: TaskCardBodyProps) {
+  const tabIndex = tabbable ? 0 : -1
   const { t, i18n } = useLingui()
   const { priorities } = useTaskText()
   const done = card.columnCategory === "done" || card.columnCategory === "canceled"
@@ -116,7 +135,17 @@ export const TaskCardBody = memo(function TaskCardBody({
       data-selected={selected ? "" : undefined}
       className="group/card relative flex flex-col gap-1.5 overflow-hidden rounded-lg border border-hairline bg-surface p-2.5 text-base text-fg shadow-xs hover:border-line data-selected:border-accent data-selected:ring-1 data-selected:ring-accent"
     >
-      <div className="flex h-5 items-center gap-1.5 text-xs text-fg-muted">
+      {/* First in the DOM so Tab reaches the title before the card's own controls. */}
+      <button
+        type="button"
+        tabIndex={tabIndex}
+        onClick={() => onOpen(card)}
+        data-card-title=""
+        className="order-2 line-clamp-3 rounded-sm text-start font-medium break-words text-fg-strong outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+      >
+        {card.title}
+      </button>
+      <div className="order-1 flex h-5 items-center gap-1.5 text-xs text-fg-muted">
         <span className="font-mono tabular-nums">{card.key}</span>
         {priority !== null && PriorityIcon !== null && (
           <span className={`inline-flex items-center gap-1 ${PRIORITY_TONE[priority]}`}>
@@ -130,6 +159,7 @@ export const TaskCardBody = memo(function TaskCardBody({
               activator={grip.activator}
               attributes={grip.attributes}
               label={t`Drag ${card.key}`}
+              tabIndex={tabIndex}
             />
           )}
           <span
@@ -143,6 +173,7 @@ export const TaskCardBody = memo(function TaskCardBody({
               checked={selected}
               onCheckedChange={() => onToggle(card.id)}
               aria-label={t`Select ${card.key}`}
+              tabIndex={tabIndex}
             />
           </span>
           {columns === undefined ? null : (
@@ -157,21 +188,14 @@ export const TaskCardBody = memo(function TaskCardBody({
                 target={{ kind: "task", task: card, columns }}
                 label={t`Actions for ${card.key}`}
                 size="icon-sm"
+                tabIndex={tabIndex}
               />
             </span>
           )}
         </span>
       </div>
-      <button
-        type="button"
-        onClick={() => onOpen(card)}
-        data-card-title=""
-        className="line-clamp-3 rounded-sm text-start font-medium break-words text-fg-strong outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
-      >
-        {card.title}
-      </button>
       {cardLabels.length === 0 ? null : (
-        <ul aria-label={t`Labels`} className="flex flex-wrap gap-1">
+        <ul aria-label={t`Labels`} className="order-3 flex flex-wrap gap-1">
           {cardLabels.map((label) => (
             <li
               key={label.id}
@@ -188,7 +212,7 @@ export const TaskCardBody = memo(function TaskCardBody({
         </ul>
       )}
       {footer && (
-        <div className="flex min-h-6 items-center gap-3 text-xs text-fg-muted">
+        <div className="order-4 flex min-h-6 items-center gap-3 text-xs text-fg-muted">
           {card.dueAt === null ? null : (
             <span
               className={`inline-flex items-center gap-1 ${overdue ? "font-medium text-danger" : ""}`}
@@ -267,16 +291,19 @@ function Grip({
   activator,
   attributes,
   label,
+  tabIndex,
 }: {
   readonly activator: (element: HTMLElement | null) => void
   readonly attributes: DraggableAttributes
   readonly label: string
+  readonly tabIndex: number
 }) {
   return (
     <button
       type="button"
       ref={activator}
       {...attributes}
+      tabIndex={tabIndex}
       data-grip
       aria-label={label}
       className={`relative z-10 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing ${TOUCH_TARGET} ${REVEAL}`}
@@ -319,6 +346,7 @@ export function SortableTaskCard({ columnId, reduced, onFocus, ...body }: Sortab
     <div
       ref={setNodeRef}
       id={cardDomId(body.card.id)}
+      data-card-id={body.card.id}
       {...listeners}
       onFocus={() => onFocus(body.card.id)}
       style={{

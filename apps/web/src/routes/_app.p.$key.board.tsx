@@ -18,7 +18,6 @@ import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { BoardView } from "../components/board/board-view.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
 import {
-  cardDomId,
   lanesOf,
   taskNumber,
   validateBoardSearch,
@@ -32,6 +31,7 @@ import {
 import { useBoardShortcuts, useReducedMotion } from "../components/board/hooks.ts"
 import { SavedFilters } from "../components/board/saved-filters.tsx"
 import { NewTaskDialog } from "../components/board/new-task-dialog.tsx"
+import { focusCardTitle } from "../components/board/task-card.tsx"
 import { TaskQuickEdit, type QuickEditMode } from "../components/board/task-quick-edit.tsx"
 import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
 import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
@@ -235,14 +235,6 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
     const board = view.data
     const focused = (): TaskCardModel | undefined =>
       board?.columns.flatMap((column) => column.tasks).find((task) => task.id === focusedId)
-    // A long column renders the card only once it has scrolled it into view.
-    const focusTask = (id: string, attempt = 0) => {
-      const title = document
-        .getElementById(cardDomId(id))
-        ?.querySelector<HTMLElement>("[data-card-title]")
-      if (title) title.focus()
-      else if (attempt < 10) requestAnimationFrame(() => focusTask(id, attempt + 1))
-    }
     const order = board === undefined ? [] : Object.values(lanesOf(board)).flat()
     const step = (delta: number) => {
       if (order.length === 0) return
@@ -250,7 +242,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
       const next = order[(index + delta + order.length) % order.length]
       if (next !== undefined) {
         setFocusedId(next)
-        focusTask(next)
+        focusCardTitle(next)
       }
     }
     const withCard = (mode: QuickEditMode) => () => {

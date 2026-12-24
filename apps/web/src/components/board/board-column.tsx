@@ -33,6 +33,8 @@ export interface BoardColumnProps extends CardHandlers {
   readonly collapsed: boolean
   /** The card that has focus or was last stepped to; a long column scrolls it into view. */
   readonly focusedId: string | null
+  /** The card that holds the board's one tab stop. */
+  readonly tabbableId: string | null
   readonly onCollapsedChange: (columnId: string, collapsed: boolean) => void
   readonly onFocus: (taskId: string) => void
   /** Omitted for people who cannot create tasks. */
@@ -56,6 +58,7 @@ export const BoardColumn = memo(function BoardColumn({
   reduced,
   collapsed,
   focusedId,
+  tabbableId,
   onCollapsedChange,
   onFocus,
   onQuickAdd,
@@ -95,6 +98,20 @@ export const BoardColumn = memo(function BoardColumn({
     if (virtual && index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
   }, [virtual, focusedId, laneIds, virtualizer])
 
+  // Collapse and Expand are different buttons in the two layouts; the one drawn after a toggle
+  // takes focus, so it is not lost with the button that was pressed.
+  const toggleRef = useRef<HTMLButtonElement | null>(null)
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    toggleRef.current?.focus()
+  }, [collapsed])
+  const setCollapsed = (next: boolean) => {
+    refocus.current = toggleRef.current === document.activeElement
+    onCollapsedChange(column.id, next)
+  }
+
   const renderCard = (id: string | undefined) => {
     const card = id === undefined ? undefined : tasksById.get(id)
     if (card === undefined) return null
@@ -108,6 +125,7 @@ export const BoardColumn = memo(function BoardColumn({
         members={members}
         selected={selected.has(card.id)}
         selecting={selected.size > 0}
+        tabbable={card.id === tabbableId}
         reduced={reduced}
         onFocus={onFocus}
         onToggle={onToggle}
@@ -131,11 +149,12 @@ export const BoardColumn = memo(function BoardColumn({
         className={`flex w-11 shrink-0 flex-col items-center gap-2 rounded-lg border border-hairline bg-recessed py-2 ${isOver ? "ring-2 ring-focus" : ""}`}
       >
         <Button
+          ref={toggleRef}
           variant="ghost"
           size="icon-sm"
           aria-label={t`Expand ${column.name}`}
           aria-expanded={false}
-          onClick={() => onCollapsedChange(column.id, false)}
+          onClick={() => setCollapsed(false)}
         >
           <ChevronsLeftRight aria-hidden="true" />
         </Button>
@@ -169,12 +188,13 @@ export const BoardColumn = memo(function BoardColumn({
           <span className="truncate text-xs font-medium text-danger">{t`Over WIP limit`}</span>
         ) : null}
         <Button
+          ref={toggleRef}
           variant="ghost"
           size="icon-sm"
           className="ms-auto text-fg-muted"
           aria-label={t`Collapse ${column.name}`}
           aria-expanded={true}
-          onClick={() => onCollapsedChange(column.id, true)}
+          onClick={() => setCollapsed(true)}
         >
           <ChevronsRightLeft aria-hidden="true" />
         </Button>

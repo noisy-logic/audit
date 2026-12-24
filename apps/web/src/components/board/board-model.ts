@@ -151,6 +151,46 @@ export const keyboardTarget = (lanes: Lanes, activeId: string, horizontal: boole
 }
 
 /**
+ * The card a navigation key moves focus to from `taskId`: Up and Down within its column, Home
+ * and End to the column's ends, Left and Right to the nearest column with cards (skipping
+ * `hidden` ones, collapsed), at the same place or that column's last card. `undefined` when
+ * there is nowhere to go.
+ */
+export const cardStep = (
+  lanes: Lanes,
+  hidden: ReadonlySet<string>,
+  taskId: string,
+  key: string,
+): string | undefined => {
+  const columns = Object.keys(lanes).filter((id) => !hidden.has(id))
+  const column = locate(lanes, taskId)
+  if (column === undefined) return undefined
+  const list = lanes[column] ?? []
+  const index = list.indexOf(taskId)
+  switch (key) {
+    case "ArrowDown":
+      return list[index + 1]
+    case "ArrowUp":
+      return list[index - 1]
+    case "Home":
+      return list[0]
+    case "End":
+      return list.at(-1)
+    case "ArrowLeft":
+    case "ArrowRight": {
+      const delta = key === "ArrowRight" ? 1 : -1
+      for (let at = columns.indexOf(column) + delta; at >= 0 && at < columns.length; at += delta) {
+        const cards = lanes[columns[at]!] ?? []
+        if (cards.length > 0) return cards[Math.min(index, cards.length - 1)]
+      }
+      return undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+/**
  * Where a dragged card would land, for the announcement of each keyboard step: its column, and
  * its place there counting from 1 (the card it is over, or its own place over the column).
  */

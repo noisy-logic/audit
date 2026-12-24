@@ -14,7 +14,7 @@ import {
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core"
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import type { Member } from "@audit/domain/identity/schema"
 import type { Label } from "@audit/domain/projects/schema"
 import type {
@@ -23,6 +23,7 @@ import type {
 } from "@audit/domain/tasks/schema"
 import {
   cardDomId,
+  cardStep,
   columnFromDrop,
   dropPosition,
   findTask,
@@ -38,7 +39,7 @@ import {
 import type { MoveColumn } from "../actions/types.ts"
 import type { NewTaskInput } from "./board-mutations.ts"
 import { BoardColumn } from "./board-column.tsx"
-import { TaskCardBody } from "./task-card.tsx"
+import { TaskCardBody, focusCardTitle } from "./task-card.tsx"
 import { useCollapsedColumns } from "./hooks.ts"
 import { useScrollFade } from "../use-scroll-fade.ts"
 
@@ -238,6 +239,28 @@ export function BoardView({
   // Columns cut off at either edge fade there, so a cut column reads as "scroll for more".
   const [fadeRef, fadeClass] = useScrollFade()
 
+  // The cards are one tab stop: the focused card, else the first one shown. Arrows move between
+  // cards and columns; Tab goes on to that card's own controls.
+  const shown = view.columns.filter((column) => !collapsed.has(column.id))
+  const tabbableId =
+    focusedId !== null && shown.some((column) => current[column.id]?.includes(focusedId))
+      ? focusedId
+      : (shown.map((column) => current[column.id]?.[0]).find((id) => id !== undefined) ?? null)
+  const onCardKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (activeId !== null || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return
+    }
+    const target = event.target as HTMLElement
+    if (!target.hasAttribute("data-card-title")) return
+    const id = target.closest("[data-card-id]")?.getAttribute("data-card-id")
+    if (id === null || id === undefined) return
+    const next = cardStep(current, collapsed, id, event.key)
+    if (next === undefined) return
+    event.preventDefault()
+    onFocus(next)
+    focusCardTitle(next)
+  }
+
   return (
     <DndContext
       sensors={sensors}
@@ -258,7 +281,10 @@ export function BoardView({
     >
       <div
         ref={fadeRef}
+        role="group"
+        aria-label={t`Board columns`}
         className={`flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-2 ${fadeClass}`}
+        onKeyDown={onCardKeyDown}
       >
         {view.columns.map((column) => (
           <BoardColumn
@@ -273,6 +299,7 @@ export function BoardView({
             reduced={reduced}
             collapsed={collapsed.has(column.id)}
             focusedId={focusedId}
+            tabbableId={tabbableId}
             onCollapsedChange={onCollapsedChange}
             onFocus={onFocus}
             onToggle={onToggle}
