@@ -236,9 +236,10 @@ test("a missing task says so at once, and a key in any case leads to the project
     if (request.url().includes("/tasks/by-number/999")) missing.push(request.url())
   })
   await page.goto(`/p/${key}/t/999`)
-  // Without retries the answer comes in well under the first retry's delay.
+  // Without retries the answer comes in well under the first retry's delay. A second view
+  // of the task mounting may ask once more; a retrying client asks four times.
   await expect(page.getByText("Task not found.")).toBeVisible({ timeout: 3_000 })
-  expect(missing).toHaveLength(1)
+  expect(missing.length).toBeLessThanOrEqual(2)
 
   await page.goto(`/p/${key.toLowerCase()}/list`)
   await expect(page).toHaveURL(new RegExp(`/p/${key}/list$`))
