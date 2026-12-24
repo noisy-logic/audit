@@ -512,6 +512,7 @@ export function CalendarWorkspace({
   const list = (
     <CalendarList
       calendars={calendars}
+      pending={calendarsResult.isPending}
       hidden={prefs.hidden}
       showTasks={prefs.showTasks}
       onVisibleChange={prefs.setCalendarVisible}
@@ -528,7 +529,12 @@ export function CalendarWorkspace({
     />
   )
 
-  const loading = calendarsResult.isPending || (events.isPending && !events.isError)
+  // Task due dates take a row at the top of the week and day grids: the board waits for them too,
+  // or that row grows and pushes the hours down as each project answers.
+  const loading =
+    calendarsResult.isPending ||
+    (events.isPending && !events.isError) ||
+    (prefs.showTasks && (projectsResult.isPending || dueQueries.some((query) => query.isPending)))
 
   return (
     <div className="flex min-h-[32rem] min-w-0 flex-1 gap-4">
