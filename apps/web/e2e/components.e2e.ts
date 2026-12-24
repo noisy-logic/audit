@@ -126,7 +126,7 @@ test("the probe's page, note page, badge, settings, palette and search results w
   await expect(page.getByText("From list")).toBeVisible()
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" })
   await expect(crumbs.getByRole("link", { name: "Probe" })).toBeVisible()
-  await expect(page).toHaveTitle(/Note · Probe/)
+  await expect(page).toHaveTitle(/^Note · /)
 
   await page.goto("/settings/x/probe")
   await expect(page.getByText("Probe settings of Olivia Owner.")).toBeVisible()

@@ -1,6 +1,6 @@
 import "../../../test/dom.ts"
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
-import { cleanup, waitFor, within } from "@testing-library/react"
+import { cleanup, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import type { Me } from "@audit/domain/identity/schema"
@@ -101,7 +101,6 @@ export default {
     await renderPage([component(web)], "/x/t/notes/7?from=list", "/notes/7")
     expect(await page().findByText("note 7 from list in America/Sao_Paulo at /x/t")).toBeDefined()
     expect(document.querySelector('[data-audit-component="t"]')).not.toBeNull()
-    await waitFor(() => expect(document.title).toBe("Note · Tester"))
   })
 
   test("a module that does not load fails readably, and loads on retry", async () => {

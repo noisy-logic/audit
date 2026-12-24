@@ -219,7 +219,10 @@ export function Sidebar({ className, children, ...props }: React.ComponentProps<
   const timer = React.useRef<number | undefined>(undefined)
   const hovering = React.useRef(false)
 
-  const clearTimer = () => window.clearTimeout(timer.current)
+  const clearTimer = () => {
+    window.clearTimeout(timer.current)
+    timer.current = undefined
+  }
   React.useEffect(() => () => window.clearTimeout(timer.current), [])
 
   // A peek ends as soon as focus moves to the page or Escape is pressed.
@@ -244,11 +247,19 @@ export function Sidebar({ className, children, ...props }: React.ComponentProps<
 
   if (isMobile) return null
 
-  const onPointerEnter = (event: React.PointerEvent) => {
+  const onPointerEnter = () => {
     hovering.current = true
-    if (open || event.pointerType !== "mouse") return
-    clearTimer()
+    // Back from a short trip outside: the peek stays.
+    if (peek) clearTimer()
+  }
+
+  // Only a moving mouse asks for a peek. A page can load, or the sidebar collapse, under a mouse
+  // that rests there; a peek would then cover the page nobody pointed away from.
+  const onPointerMove = (event: React.PointerEvent) => {
+    if (open || peek || timer.current !== undefined || event.pointerType !== "mouse") return
+    if (event.nativeEvent.movementX === 0 && event.nativeEvent.movementY === 0) return
     timer.current = window.setTimeout(() => {
+      timer.current = undefined
       const panel = panelRef.current
       if (hovering.current && panel !== null && !peekWouldCover(panel, width)) setPeek(true)
     }, PEEK_OPEN_DELAY)
@@ -281,6 +292,7 @@ export function Sidebar({ className, children, ...props }: React.ComponentProps<
         data-collapsed={rail ? "" : undefined}
         data-peek={peek ? "" : undefined}
         onPointerEnter={onPointerEnter}
+        onPointerMove={onPointerMove}
         onPointerLeave={onPointerLeave}
         className={cn(
           "group/sidebar absolute inset-y-0 start-0 z-30 flex w-(--sidebar-width) flex-col border-e border-hairline bg-canvas text-fg data-collapsed:w-(--sidebar-width-rail) data-peek:z-40 data-peek:shadow-popup",

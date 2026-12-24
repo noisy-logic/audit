@@ -127,6 +127,8 @@ test("the create dialogs of projects, chat and calendar create what they say", a
   const taskDialog = page.getByRole("dialog", { name: "Create task from message", exact: true })
   await taskDialog.getByRole("combobox", { name: "Project" }).click()
   await page.getByRole("option", { name: new RegExp(projectName) }).click()
+  // The project list is still closing: its options would match too.
+  await expect(page.getByRole("option")).toHaveCount(0)
   await taskDialog.getByRole("combobox", { name: "Board" }).click()
   await page.getByRole("option").first().click()
   await taskDialog.getByRole("button", { name: "Create task", exact: true }).click()
