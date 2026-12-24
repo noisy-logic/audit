@@ -262,10 +262,10 @@ export function useWikilinkPicker(options: WikilinkPickerOptions): WikilinkPicke
       const view = editor()?.view
       if (view === undefined) return false
       const { from, to } = view.state.selection
-      const typed = view.someProp("handleTextInput", (handle) =>
+      const closed = view.someProp("handleTextInput", (handle) =>
         handle(view, from, to, "]]", () => view.state.tr.insertText("]]", from, to)),
       )
-      if (typed !== true) view.dispatch(view.state.tr.insertText("]]", from, to))
+      if (closed !== true) view.dispatch(view.state.tr.insertText("]]", from, to))
       return true
     }
     if (rows.length === 0) return false
