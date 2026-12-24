@@ -133,7 +133,9 @@ when its title itself is confidential.
 A link to a document that does not exist yet (`[[Not yet written]]`) is dimmed. In a document you
 can edit, click it and choose **Create “Not yet written”**: audit links an existing document with
 that title or alias if you can see one (nearest folder first), otherwise creates it next to the
-current document, and then resolves every such link in the documents you can edit.
+current document, and then resolves every such link in the documents you can edit. Otherwise a
+link typed or pasted unresolved is resolved by title when you save it, among the documents you can
+see; one somebody else left unresolved stays as they wrote it when you edit their document.
 
 **Aliases**, set in the properties panel (comma-separated, up to 20), are other names a document
 answers to: `[[Alias]]` finds it in the `[[` menu, the quick switcher and on import, and the link

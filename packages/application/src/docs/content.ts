@@ -97,17 +97,23 @@ const readClientState = (state: Uint8Array) =>
 
 /**
  * Content as stored: sanitized, with every target id the actor may not see treated as missing,
- * unresolved links (typed by hand in source mode, pasted) resolved as an import resolves them
- * (`resolveLinks`), and same-note links (`[[#Heading]]`, from pasted or AI-written Markdown)
- * pointing at the doc itself.
+ * unresolved links added since `previous` (typed by hand in source mode, pasted) resolved as an
+ * import resolves them (`resolveLinks`), and same-note links (`[[#Heading]]`, from pasted or
+ * AI-written Markdown) pointing at the doc itself. An unresolved link `previous` already had stays
+ * as its writer left it: resolving it for whoever saves next could point someone else's words at
+ * a doc only the saver may read.
  */
-const storedContent = (doc: DocRow, raw: unknown) =>
+const storedContent = (doc: DocRow, raw: unknown, previous: unknown) =>
   Effect.gen(function* () {
     const docId = doc.id as DocId
     const cleaned = yield* cleanRichDoc(raw, "content", "doc")
     const vetted = yield* vetLinkTargets(docId, cleaned)
     const placement = { parentId: doc.parentId, projectId: doc.projectId }
-    const { json } = yield* resolveLinks(vetted, placement)
+    const { json } = yield* resolveLinks(
+      vetted,
+      placement,
+      isJsonNode(previous) ? previous : undefined,
+    )
     return { cleaned, json: resolveSameNoteLinks(docId, json) }
   })
 
@@ -133,7 +139,8 @@ export const saveDocContent = Command.make("doc.content.save", {
       const store = yield* DocsStore
       const doc = yield* loadDoc(docId)
       if (doc.projectId !== null) yield* assertWritable(doc.projectId)
-      const { cleaned, json } = yield* storedContent(doc, raw)
+      const stored = yield* (yield* DocsReads).findDocContent(docId)
+      const { cleaned, json } = yield* storedContent(doc, raw, stored?.content)
       // Dropped content (an external image, an unsafe link, a link to an id the editor may not
       // see) must not survive in the stored state; the "repaired" event then pushes the clean
       // state into live sessions.
@@ -216,6 +223,7 @@ export const replaceDocState = (
       ? (yield* storedContent(
           doc,
           yield* restoreHiddenTitles(content, current.content, { storedTitles: true }),
+          current.content,
         )).json
       : EMPTY_DOC
     const text = jsonToSharedText(json)

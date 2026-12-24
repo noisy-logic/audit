@@ -165,6 +165,31 @@ export interface LinkSource {
   readonly placement: Placement
   /** The doc-link titles that may resolve (a vault: those no note in it answers); all if omitted. */
   readonly titles?: ReadonlySet<string>
+  /**
+   * The text this one replaces (a doc's stored content). Its unresolved links were left so by
+   * whoever wrote them: as many of each (same type, title and anchor) stay unresolved, in document
+   * order, and only links added since resolve for the actor.
+   */
+  readonly previous?: JsonNode
+}
+
+/** One unresolved link's identity: its type, title and anchor. */
+const unresolvedKey = (link: {
+  readonly targetType: string
+  readonly title: string
+  readonly anchor: string | null
+}) => `${link.targetType}\u0000${link.title}\u0000${link.anchor ?? ""}`
+
+/** How many unresolved links of each identity `json` holds. */
+const unresolvedCounts = (json: JsonNode | undefined) => {
+  const counts = new Map<string, number>()
+  if (json === undefined) return counts
+  for (const link of extractLinks(json)) {
+    if (link.targetId !== null) continue
+    const key = unresolvedKey(link)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return counts
 }
 
 export interface ResolvedLinks {
@@ -256,8 +281,15 @@ export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
           if (!anchors.has(doc.id)) anchors.set(doc.id, yield* reads.listAnchors(doc.id))
         }
         const wanted = new Set(open[at]!.map((link) => nameKey(link.targetType, link.title)))
+        const standing = unresolvedCounts(source.previous)
         const json = mapLinks(source.json, (target) => {
           if (target.targetId !== null || !wanted.has(nameKey(target.targetType, target.title))) {
+            return target
+          }
+          const key = unresolvedKey(target)
+          const left = standing.get(key) ?? 0
+          if (left > 0) {
+            standing.set(key, left - 1)
             return target
           }
           const doc = target.targetType === "doc" ? chosen.get(target.title) : undefined
@@ -283,9 +315,14 @@ export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
     )
   })
 
-/** The unresolved links of one rich text resolved from `placement` (`resolveLinksIn`). */
-export const resolveLinks = (json: JsonNode, placement: Placement) =>
-  resolveLinksIn([{ json, placement }]).pipe(Effect.map(([resolved]) => resolved!))
+/**
+ * The unresolved links of one rich text resolved from `placement` (`resolveLinksIn`); with
+ * `previous`, only those added since.
+ */
+export const resolveLinks = (json: JsonNode, placement: Placement, previous?: JsonNode) =>
+  resolveLinksIn([
+    previous === undefined ? { json, placement } : { json, placement, previous },
+  ]).pipe(Effect.map(([resolved]) => resolved!))
 
 /** An anchor naming a heading by its text becomes the heading's id; others stay as they are. */
 export const headingAnchor = (anchor: string | null, anchors: ReadonlyArray<DocAnchor>) => {
