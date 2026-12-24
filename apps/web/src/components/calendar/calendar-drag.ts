@@ -41,6 +41,9 @@ export function useCalendarDrag({
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey) return
     const target = event.target as HTMLElement
+    // React passes events from portals (context menus, popovers, dialogs opened from a chip) up to
+    // the grid; a press there is not on the grid and must not start creating an event.
+    if (!event.currentTarget.contains(target)) return
     // Buttons inside the grid ("+2 more", day numbers) keep their own clicks.
     if (target.closest("button:not([data-entry]), a") !== null) return
     const chip = target.closest<HTMLElement>("[data-entry]")
