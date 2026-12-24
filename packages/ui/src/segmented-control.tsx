@@ -39,7 +39,7 @@ export function SegmentedControlItem({
   return (
     <Radio.Root
       className={cn(
-        "inline-flex h-[calc(var(--control-md)-6px)] cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-base font-medium whitespace-nowrap text-fg-muted outline-none select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus data-checked:bg-surface data-checked:text-fg data-checked:shadow-xs data-checked:ring-1 data-checked:ring-line data-disabled:pointer-events-none data-disabled:opacity-50 group-data-[size=sm]/segmented:h-[calc(var(--control-sm)-6px)] group-data-[size=sm]/segmented:px-2 group-data-[size=sm]/segmented:text-sm max-md:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "inline-flex h-[calc(var(--control-md)-6px)] cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-base font-medium whitespace-nowrap text-fg-muted select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus data-checked:bg-surface data-checked:text-fg data-checked:shadow-xs data-checked:ring-1 data-checked:ring-line data-disabled:pointer-events-none data-disabled:opacity-50 group-data-[size=sm]/segmented:h-[calc(var(--control-sm)-6px)] group-data-[size=sm]/segmented:px-2 group-data-[size=sm]/segmented:text-sm max-md:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

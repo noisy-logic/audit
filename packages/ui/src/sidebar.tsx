@@ -405,7 +405,7 @@ export function SidebarResizeHandle() {
       onPointerCancel={() => {
         drag.current = null
       }}
-      className="absolute inset-y-0 -end-1.5 z-20 w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:start-1/2 after:w-px after:-translate-x-1/2 hover:after:w-0.5 hover:after:bg-line focus-visible:after:w-0.5 focus-visible:after:bg-focus"
+      className="absolute inset-y-0 -end-1.5 z-20 w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:start-1/2 after:w-px after:-translate-x-1/2 hover:after:w-0.5 hover:after:bg-line focus-visible:bg-focus/40"
     />
   )
 }
@@ -548,7 +548,7 @@ export function SidebarGroupAction({ className, ...props }: React.ComponentProps
     <button
       type="button"
       className={cn(
-        "absolute top-2 end-3 flex size-6 items-center justify-center rounded-md text-fg-muted outline-none hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-focus group-data-collapsed/sidebar:hidden max-md:top-0.5 max-md:size-11 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute top-2 end-3 flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-focus group-data-collapsed/sidebar:hidden max-md:top-0.5 max-md:size-11 [&>svg]:size-4 [&>svg]:shrink-0",
         className,
       )}
       {...props}
@@ -565,7 +565,7 @@ export function SidebarMenuItem({ className, ...props }: React.ComponentProps<"l
 }
 
 const menuButtonClass =
-  "relative flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-start text-base text-fg outline-none hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 data-active:bg-tint data-active:font-medium data-popup-open:bg-tint max-md:h-11 group-data-collapsed/sidebar:size-9 group-data-collapsed/sidebar:justify-center group-data-collapsed/sidebar:px-0 [&_svg]:size-4 [&_svg]:shrink-0"
+  "relative flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-start text-base text-fg hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 data-active:bg-tint data-active:font-medium data-popup-open:bg-tint max-md:h-11 group-data-collapsed/sidebar:size-9 group-data-collapsed/sidebar:justify-center group-data-collapsed/sidebar:px-0 [&_svg]:size-4 [&_svg]:shrink-0"
 
 /**
  * A row of a sidebar view. `render` makes it a link (`render={<Link to="/" />}`); `isActive`

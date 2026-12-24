@@ -225,7 +225,7 @@ function RecentsGroup({ pathname }: { readonly pathname: string }) {
       onOpenChange={setRecentsOpen}
       className="px-2 py-1.5 group-data-collapsed/sidebar:hidden"
     >
-      <CollapsibleTrigger className="group/recents flex h-7 w-full items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11">
+      <CollapsibleTrigger className="group/recents flex h-7 w-full items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11">
         <span className="flex-1">
           <Trans>Recents</Trans>
         </span>
@@ -299,7 +299,7 @@ function ProjectRow({
           aria-label={pinned ? t`Unpin ${name}` : t`Pin ${name}`}
           title={pinned ? t`Unpin` : t`Pin to sidebar`}
           onClick={() => setProjectPinned(project.id, !pinned)}
-          className={`flex size-6 items-center justify-center rounded-md text-fg-muted outline-none hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:size-11 [&_svg]:size-3.5 ${pinned ? "" : "opacity-0 group-hover/menu-item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"}`}
+          className={`flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:size-11 [&_svg]:size-3.5 ${pinned ? "" : "opacity-0 group-hover/menu-item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"}`}
         >
           {pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
         </button>

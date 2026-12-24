@@ -88,7 +88,7 @@ function FolderButton({
         aria-current={current ? "page" : undefined}
         onClick={onClick}
         style={{ paddingInlineStart: `${0.5 + depth * 0.75}rem` }}
-        className="x:flex x:h-8 x:w-full x:cursor-pointer x:items-center x:gap-2 x:rounded-md x:pe-2 x:text-start x:text-base x:text-fg x:outline-none x:hover:bg-tint x:focus-visible:outline-2 x:focus-visible:outline-focus x:aria-[current=page]:bg-tint x:aria-[current=page]:font-medium x:aria-[current=page]:text-fg-strong x:max-md:h-11"
+        className="x:flex x:h-8 x:w-full x:cursor-pointer x:items-center x:gap-2 x:rounded-md x:pe-2 x:text-start x:text-base x:text-fg x:hover:bg-tint x:focus-visible:outline-2 x:focus-visible:outline-focus x:aria-[current=page]:bg-tint x:aria-[current=page]:font-medium x:aria-[current=page]:text-fg-strong x:max-md:h-11"
       >
         <Icon aria-hidden="true" className="x:size-4 x:shrink-0 x:text-fg-muted" />
         <span className="x:min-w-0 x:flex-1 x:truncate">{label}</span>

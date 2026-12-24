@@ -74,7 +74,7 @@ const Row = memo(function Row({
         aria-current={open ? "true" : undefined}
         onClick={() => onOpen(row, index)}
         onFocus={() => onFocusRow(index)}
-        className={`x:flex x:min-w-0 x:flex-1 x:cursor-pointer x:flex-col x:justify-center x:gap-0.5 x:py-2 x:pe-1 x:text-start x:outline-none x:focus-visible:outline-2 x:focus-visible:-outline-offset-2 x:focus-visible:outline-focus ${unread ? "x:text-fg-strong" : "x:text-fg"}`}
+        className={`x:flex x:min-w-0 x:flex-1 x:cursor-pointer x:flex-col x:justify-center x:gap-0.5 x:py-2 x:pe-1 x:text-start x:focus-visible:outline-2 x:focus-visible:-outline-offset-2 x:focus-visible:outline-focus ${unread ? "x:text-fg-strong" : "x:text-fg"}`}
       >
         <span className="x:flex x:min-w-0 x:items-center x:gap-2">
           {unread && (

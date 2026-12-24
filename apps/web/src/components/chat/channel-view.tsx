@@ -448,7 +448,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           aria-label={t`Messages in ${title}`}
-          className="h-full overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+          className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         >
           {messages.isPending ? <TimelineSkeleton /> : null}
           {messages.isError ? (

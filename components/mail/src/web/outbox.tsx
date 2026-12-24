@@ -76,7 +76,7 @@ export function OutboxList({ onOpen }: { readonly onOpen: (draft: Draft) => void
           <button
             type="button"
             onClick={() => onOpen(draft)}
-            className="x:flex x:w-full x:cursor-pointer x:flex-col x:gap-1 x:px-3 x:py-2.5 x:text-start x:outline-none x:hover:bg-tint x:focus-visible:outline-2 x:focus-visible:-outline-offset-2 x:focus-visible:outline-focus"
+            className="x:flex x:w-full x:cursor-pointer x:flex-col x:gap-1 x:px-3 x:py-2.5 x:text-start x:hover:bg-tint x:focus-visible:outline-2 x:focus-visible:-outline-offset-2 x:focus-visible:outline-focus"
           >
             <span className="x:flex x:items-center x:gap-2">
               <Badge variant={TONE[draft.state]}>

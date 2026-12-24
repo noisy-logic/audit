@@ -287,7 +287,7 @@ function CrumbLabel({ crumb, current }: { readonly crumb: Crumb; readonly curren
   return (
     <Link
       to={crumb.to}
-      className="truncate rounded-sm outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+      className="truncate rounded-sm hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
       title={crumb.label}
     >
       {crumb.label}

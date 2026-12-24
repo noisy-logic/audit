@@ -235,7 +235,7 @@ function ProjectRow({ project }: { readonly project: ProjectSummary }) {
             <Link
               to="/p/$key/board"
               params={{ key: project.key }}
-              className="min-w-0 rounded-sm font-medium text-fg-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+              className="min-w-0 rounded-sm font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {project.metadataOnly ? t`Restricted project` : project.name}
             </Link>

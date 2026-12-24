@@ -240,7 +240,7 @@ function TaskRow({
                 event.preventDefault()
                 onOpen(task)
               }}
-              className="min-w-0 rounded-sm font-medium text-fg-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-focus sm:truncate"
+              className="min-w-0 rounded-sm font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus sm:truncate"
             >
               <span className="me-1.5 font-mono text-xs font-normal text-fg-muted sm:hidden">
                 {task.key}

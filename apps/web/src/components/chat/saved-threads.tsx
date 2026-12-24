@@ -110,7 +110,7 @@ export function ThreadsView() {
               >
                 <Link
                   to={messageHref(thread.root.channelId, thread.root.id)}
-                  className="flex gap-3 p-3 outline-none hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                  className="flex gap-3 p-3 hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >
                   <Avatar className="size-8 rounded-md">
                     <AvatarFallback className="bg-tint rounded-md">

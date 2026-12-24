@@ -558,7 +558,7 @@ function CollapsedMessage({
       type="button"
       aria-expanded={false}
       onClick={onExpand}
-      className="x:flex x:w-full x:cursor-pointer x:items-center x:gap-3 x:rounded-lg x:px-3 x:py-2 x:text-start x:outline-none x:hover:bg-tint x:focus-visible:outline-2 x:focus-visible:outline-focus x:max-md:min-h-11"
+      className="x:flex x:w-full x:cursor-pointer x:items-center x:gap-3 x:rounded-lg x:px-3 x:py-2 x:text-start x:hover:bg-tint x:focus-visible:outline-2 x:focus-visible:outline-focus x:max-md:min-h-11"
     >
       <span
         aria-hidden="true"

@@ -210,7 +210,7 @@ function Members({
                   to="/dm/$userId"
                   params={{ userId: member.userId }}
                   aria-label={t`Message ${member.name}`}
-                  className={`${rowClass} outline-none hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
+                  className={`${rowClass} hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
                 >
                   {row}
                 </Link>

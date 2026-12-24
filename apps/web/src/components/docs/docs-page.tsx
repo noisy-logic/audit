@@ -378,36 +378,6 @@ export const DocsWorkspace = ({
     }
   }, [mainEditor, anchor, onAnchorDone])
 
-  // A link to a doc comment (a backlink, a notification): open the Comments panel, then scroll to
-  // the comment and put focus on it once it has rendered.
-  const openComments = useEffectEvent(() => showRight("comments"))
-  const commentDone = useEffectEvent(() => onCommentDone?.())
-  useEffect(() => {
-    if (comment === undefined) return
-    openComments()
-    const started = Date.now()
-    let frame = 0
-    const find = () => {
-      const element = document.querySelector<HTMLElement>(
-        `[data-comment-id="${CSS.escape(comment)}"]`,
-      )
-      if (element === null) {
-        // A deleted or hidden comment never renders: stop looking after a while.
-        if (Date.now() - started < COMMENT_WAIT_MS) frame = requestAnimationFrame(find)
-        else commentDone()
-        return
-      }
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      element.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
-      if (!element.hasAttribute("tabindex")) element.tabIndex = -1
-      element.focus({ preventScroll: true })
-      element.dataset.targeted = ""
-      commentDone()
-    }
-    find()
-    return () => cancelAnimationFrame(frame)
-  }, [comment])
-
   /** Navigates the main group to `id`, keeping the split. */
   const showInMain = (id: DocId, projectKeyOf: string | null = projectKey) => {
     const keep = split !== undefined && split !== id ? split : undefined
@@ -564,6 +534,36 @@ export const DocsWorkspace = ({
     }))
     if (!md) setPhonePane("right")
   }
+
+  // A link to a doc comment (a backlink, a notification): open the Comments panel, then scroll to
+  // the comment and put focus on it once it has rendered.
+  const openComments = useEffectEvent(() => showRight("comments"))
+  const commentDone = useEffectEvent(() => onCommentDone?.())
+  useEffect(() => {
+    if (comment === undefined) return
+    openComments()
+    const started = Date.now()
+    let frame = 0
+    const find = () => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-comment-id="${CSS.escape(comment)}"]`,
+      )
+      if (element === null) {
+        // A deleted or hidden comment never renders: stop looking after a while.
+        if (Date.now() - started < COMMENT_WAIT_MS) frame = requestAnimationFrame(find)
+        else commentDone()
+        return
+      }
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      element.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
+      if (!element.hasAttribute("tabindex")) element.tabIndex = -1
+      element.focus({ preventScroll: true })
+      element.dataset.targeted = ""
+      commentDone()
+    }
+    find()
+    return () => cancelAnimationFrame(frame)
+  }, [comment])
 
   const onKeyDown = (event: KeyboardEvent | ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && focused && !insideOverlay(event.target)) {

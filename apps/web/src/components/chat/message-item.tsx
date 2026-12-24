@@ -153,7 +153,7 @@ export function MessageItem({
       <button
         type="button"
         onClick={() => onOpenThread(message.id)}
-        className="group/replies relative mt-1 -ms-1 flex h-7 max-w-full items-center gap-2 rounded-md px-1 text-sm outline-none hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2 after:inset-x-0 md:after:hidden"
+        className="group/replies relative mt-1 -ms-1 flex h-7 max-w-full items-center gap-2 rounded-md px-1 text-sm hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2 after:inset-x-0 md:after:hidden"
       >
         <MessageSquare className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
         <span className="font-medium text-link group-hover/replies:underline">
@@ -288,7 +288,7 @@ export function MessageItem({
                 }
                 disabled={run.isPending}
                 onClick={() => react(reaction.emoji)}
-                className={`relative flex h-6 items-center gap-1 rounded-full border px-2 text-xs outline-none focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2.5 after:inset-x-0 md:after:hidden ${
+                className={`relative flex h-6 items-center gap-1 rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2.5 after:inset-x-0 md:after:hidden ${
                   reaction.mine
                     ? "border-accent/50 bg-accent/10 font-medium text-fg-strong"
                     : "border-line bg-surface text-fg hover:bg-tint"

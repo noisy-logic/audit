@@ -36,7 +36,7 @@ import { PresenceDot, useOnline } from "./chat-presence.tsx"
 import { useHasDraft } from "./drafts.ts"
 
 const rowClass =
-  "group/row flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-base text-fg-muted outline-none hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:h-11"
+  "group/row flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-base text-fg-muted hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:h-11"
 const activeRowClass = "bg-tint text-fg-strong"
 
 /** Subscribes to every channel's realtime scope and sums the unread counts. */
@@ -172,7 +172,7 @@ function Section({
       <div className="flex items-center gap-1 pe-1">
         <CollapsibleTrigger
           ref={triggerRef}
-          className="group/section flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11"
+          className="group/section flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11"
         >
           <ChevronRight
             className="size-3.5 shrink-0 motion-safe:transition-transform group-data-panel-open/section:rotate-90"
