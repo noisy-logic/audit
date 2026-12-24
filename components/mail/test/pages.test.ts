@@ -1,0 +1,250 @@
+/**
+ * Routes the Mail pages need: the unread badge, refused actions, message paths, the unified
+ * inbox, contacts, search operators and images per sender.
+ */
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { withParts } from "./support/fixtures.ts"
+import { eventually, raw, USER } from "./support/servers.ts"
+import { type Harness, startHarness } from "./support/setup.ts"
+
+setDefaultTimeout(30_000)
+
+let harness: Harness | null = null
+
+afterEach(async () => {
+  await harness?.close()
+  harness = null
+})
+
+const inbox = (count: number, seen = false) =>
+  Array.from({ length: count }, (_, index) => ({
+    raw: raw({
+      id: `m${index + 1}@example.org`,
+      subject: `Message ${index + 1}`,
+      date: new Date(Date.UTC(2024, 0, 1 + index)),
+    }),
+    flags: seen ? ["\\Seen"] : [],
+  }))
+
+const messageCount = async (h: Harness) =>
+  (
+    (await h.host.sql`select count(*)::int as count from mail.messages`) as Array<{ count: number }>
+  )[0]!.count
+
+interface ThreadPage {
+  threads: Array<{ threadId: string; accountId: string; folderId: string; subject: string }>
+  nextCursor: string | null
+}
+
+describe("the unread badge", () => {
+  test("counts unread inbox mail of the person's accounts only", async () => {
+    harness = await startHarness({
+      imap: {
+        inbox: [
+          ...inbox(3),
+          { raw: raw({ id: "read@example.org", subject: "Read" }), flags: ["\\Seen"] },
+        ],
+      },
+    })
+    const h = harness
+    const accountId = await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 4)
+    expect(await h.json(h.host.call(h.alice, "GET", "/unread"))).toEqual({
+      count: 3,
+      byAccount: [{ accountId, count: 3 }],
+    })
+    expect(await h.json(h.host.call(h.bob, "GET", "/unread"))).toEqual({ count: 0, byAccount: [] })
+  })
+})
+
+describe("a refused action", () => {
+  test("is undone and announced with what was refused", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(1) } })
+    const h = harness
+    const accountId = await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 1)
+    const [archive] = (await h.host
+      .sql`select id from mail.folders where path = 'Archive'`) as Array<{ id: string }>
+    // Another client removes the folder; moving there is refused.
+    const other = await h.otherClient()
+    await other.mailboxDelete("Archive")
+    await other.logout()
+    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    await h.json(
+      h.host.call(h.alice, "POST", "/messages/actions", {
+        body: { messageIds: [message!.id], action: "move", folderId: archive!.id },
+      }),
+    )
+    await eventually(() =>
+      h.host.published.some(
+        (entry) =>
+          entry.topic === "mail.folders" &&
+          (entry.data as { refused?: unknown }).refused !== undefined,
+      ),
+    )
+    const event = h.host.published.find(
+      (entry) =>
+        entry.topic === "mail.folders" &&
+        (entry.data as { refused?: unknown }).refused !== undefined,
+    )!
+    expect(event.userId).toBe(h.alice.id)
+    expect(event.data).toMatchObject({
+      accountId,
+      refused: { action: "move", messageIds: [message!.id] },
+    })
+    const [shown] = (await h.host.sql`select f.path from mail.messages m
+                                      join mail.folders f on f.id = m.view_folder_id`) as Array<{
+      path: string
+    }>
+    expect(shown!.path).toBe("INBOX")
+  })
+})
+
+describe("paths that name a message", () => {
+  test("lead to the message in its thread", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(1) } })
+    const h = harness
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 1)
+    h.imap.deliver("INBOX", raw({ id: "new@example.org", subject: "New" }))
+    await eventually(() => h.host.sentNotifications.length === 1, 10_000)
+    const [row] = (await h.host.sql`select id, thread_id from mail.messages
+                                    where subject = 'New'`) as Array<{
+      id: string
+      thread_id: string
+    }>
+    expect(h.host.sentNotifications[0]!.path).toBe(`/thread/${row!.thread_id}?message=${row!.id}`)
+    const hits = await h.host.searchProvider()({ userId: h.alice.id, text: "New", limit: 5 })
+    expect(hits.map((hit) => hit.path)).toContain(`/thread/${row!.thread_id}?message=${row!.id}`)
+  })
+})
+
+describe("the unified inbox", () => {
+  test("lists every account's inbox in stable pages, and nothing of another person", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(5) } })
+    const h = harness
+    const first = await h.connectAccount()
+    const second = await h.connectAccount(h.alice, { email: "alice2@mail.test", username: USER })
+    await eventually(async () => (await messageCount(h)) === 10)
+    const seen: Array<string> = []
+    let cursor: string | null = null
+    do {
+      const query: string = cursor === null ? "" : `&cursor=${cursor}`
+      const page: ThreadPage = await h.json<ThreadPage>(
+        h.host.call(h.alice, "GET", `/threads?role=inbox&limit=3${query}`),
+      )
+      seen.push(...page.threads.map((thread) => `${thread.accountId}:${thread.threadId}`))
+      cursor = page.nextCursor
+      // A message arriving meanwhile does not shift the pages after it.
+      if (seen.length === 3)
+        h.imap.deliver("INBOX", raw({ id: "late@example.org", subject: "Late" }))
+    } while (cursor !== null)
+    expect(seen).toHaveLength(10)
+    expect(new Set(seen).size).toBe(10)
+    expect(new Set(seen.map((entry) => entry.split(":")[0]))).toEqual(new Set([first, second]))
+    const bobs = await h.json<ThreadPage>(h.host.call(h.bob, "GET", "/threads?role=inbox"))
+    expect(bobs.threads).toEqual([])
+    expect((await h.host.call(h.alice, "GET", "/threads?role=nope")).status).toBe(400)
+  })
+})
+
+const from = (name: string, address: string, n: number) => ({
+  raw: raw({ id: `${address}${n}@x.org`, subject: `From ${name}`, from: `${name} <${address}>` }),
+})
+
+describe("contacts", () => {
+  test("come from the person's own mail, most used first, and from nobody else's", async () => {
+    harness = await startHarness({
+      imap: {
+        inbox: [
+          from("Carol Jones", "carol@example.org", 1),
+          from("Carol Jones", "carol@example.org", 2),
+          from("Dan", "dan@example.org", 1),
+        ],
+      },
+    })
+    const h = harness
+    h.imap.deliver(
+      "Sent",
+      raw({ id: "sent@x.org", subject: "To Erin", from: USER, to: "Erin Ray <erin@example.org>" }),
+      ["\\Seen"],
+    )
+    h.imap.deliver(
+      "Junk",
+      raw({ id: "spam@x.org", subject: "Win", from: "Spam <spam@example.org>" }),
+    )
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 5)
+    type Contacts = { contacts: Array<{ name: string; address: string; source: string }> }
+    const all = await h.json<Contacts>(h.host.call(h.alice, "GET", "/contacts"))
+    expect(all.contacts).toEqual([
+      { name: "Carol Jones", address: "carol@example.org", source: "mail" },
+      { name: "Dan", address: "dan@example.org", source: "mail" },
+      { name: "Erin Ray", address: "erin@example.org", source: "mail" },
+    ])
+    const byName = await h.json<Contacts>(h.host.call(h.alice, "GET", "/contacts?q=ray"))
+    expect(byName.contacts.map((contact) => contact.address)).toEqual(["erin@example.org"])
+    const byAddress = await h.json<Contacts>(h.host.call(h.alice, "GET", "/contacts?q=da"))
+    expect(byAddress.contacts.map((contact) => contact.address)).toEqual(["dan@example.org"])
+    expect((await h.json<Contacts>(h.host.call(h.bob, "GET", "/contacts"))).contacts).toEqual([])
+  })
+})
+
+describe("search operators", () => {
+  test("narrow the search, and see only the person's mail", async () => {
+    harness = await startHarness({
+      imap: {
+        inbox: [
+          {
+            raw: raw({
+              id: "a@x.org",
+              subject: "Quarterly numbers",
+              from: "Carol <carol@example.org>",
+              text: "the budget is final",
+            }),
+            internaldate: new Date("2024-03-10T12:00:00Z"),
+          },
+          {
+            raw: raw({
+              id: "b@x.org",
+              subject: "Lunch",
+              from: "Dan <dan@example.org>",
+              text: "final budget talk at noon",
+            }),
+            flags: ["\\Seen", "\\Flagged"],
+            internaldate: new Date("2024-05-01T12:00:00Z"),
+          },
+          { raw: withParts("c@x.org", "Report"), internaldate: new Date("2024-06-01T12:00:00Z") },
+        ],
+      },
+    })
+    const h = harness
+    h.imap.deliver(
+      "Sent",
+      raw({ id: "s@x.org", subject: "Hello Erin", from: USER, to: "erin@example.org" }),
+      ["\\Seen"],
+    )
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 4)
+    const search = async (q: string, user = h.alice) =>
+      (
+        await h.json<{ messages: Array<{ subject: string }> }>(
+          h.host.call(user, "GET", `/search?q=${encodeURIComponent(q)}`),
+        )
+      ).messages
+        .map((message) => message.subject)
+        .toSorted()
+    expect(await search("from:carol")).toEqual(["Quarterly numbers"])
+    expect(await search('subject:"quarterly num"')).toEqual(["Quarterly numbers"])
+    expect(await search("to:erin")).toEqual(["Hello Erin"])
+    expect(await search("is:starred")).toEqual(["Lunch"])
+    expect(await search("is:unread in:inbox")).toEqual(["Quarterly numbers", "Report"])
+    expect(await search("has:attachment")).toEqual(["Report"])
+    expect(await search("in:sent")).toEqual(["Hello Erin"])
+    expect(await search("after:2024-04-01 before:2024-05-02")).toEqual(["Lunch"])
+    expect(await search('"budget is final"')).toEqual(["Quarterly numbers"])
+    expect(await search("budget final")).toEqual(["Lunch", "Quarterly numbers"])
+    expect(await search("nosuch:thing")).toEqual([])
+    expect(await search("from:carol", h.bob)).toEqual([])
+  })
+})
