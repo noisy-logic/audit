@@ -4345,7 +4345,11 @@ msgid "Import vault…"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
-msgid "Imported “{name}”."
+#~ msgid "Imported “{name}”."
+#~ msgstr ""
+
+#: ../../apps/web/src/components/docs/vault-import-dialog.tsx
+msgid "Imported “{title}”."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx

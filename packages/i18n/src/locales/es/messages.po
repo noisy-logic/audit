@@ -4426,8 +4426,12 @@ msgid "Import vault…"
 msgstr "Importar bóveda…"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
-msgid "Imported “{name}”."
-msgstr "Se importó “{name}”."
+#~ msgid "Imported “{name}”."
+#~ msgstr "Se importó “{name}”."
+
+#: ../../apps/web/src/components/docs/vault-import-dialog.tsx
+msgid "Imported “{title}”."
+msgstr "Se importó “{title}”."
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Importing “{name}”…"

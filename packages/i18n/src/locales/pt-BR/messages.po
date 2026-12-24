@@ -4426,8 +4426,12 @@ msgid "Import vault…"
 msgstr "Importar cofre…"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
-msgid "Imported “{name}”."
-msgstr "“{name}” foi importado."
+#~ msgid "Imported “{name}”."
+#~ msgstr "“{name}” foi importado."
+
+#: ../../apps/web/src/components/docs/vault-import-dialog.tsx
+msgid "Imported “{title}”."
+msgstr "“{title}” foi importado."
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Importing “{name}”…"
