@@ -335,7 +335,9 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       const sql = yield* SqlClient.SqlClient
       const running = new Map<string, Running>()
       let headers = emptyHeaders
-      const cacheRoot = join(config.dataDir, "components")
+      // Absolute: modules are imported from it, and a relative DATA_DIR (the default) would be
+      // read against this file's folder instead of the working directory.
+      const cacheRoot = resolve(config.dataDir, "components")
       /** Packages unpacked by this process: an earlier process's folder is never trusted. */
       const unpacked = new Set<string>()
       /** Set once the layer shuts down: an activation finishing later is stopped at once. */

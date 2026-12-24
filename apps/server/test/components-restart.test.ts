@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir, readdir, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildProbe, client, freePort, signIn } from "./component-helpers.ts"
 
@@ -108,5 +108,24 @@ test("safe mode loads nothing, and the list still works", async () => {
   })
   expect(enable.status).toBe(422)
   expect(((await enable.json()) as { message: string }).message).toContain("COMPONENTS=false")
+  await stop()
+}, 60_000)
+
+test("a relative DATA_DIR (the default is ./data) unpacks and runs components too", async () => {
+  const port = freePort()
+  const origin = `http://localhost:${port}`
+  running = await startServer(
+    {
+      ...db.config,
+      dataDir: relative(process.cwd(), db.config.dataDir),
+      port,
+      url: new URL(origin),
+    },
+    { gracefulStopMs: 500 },
+  )
+  await running.componentsStarted
+  const cookie = await signIn(origin, email)
+  const notes = await client(origin).get("/api/components/probe/notes", cookie)
+  expect(notes.status).toBe(200)
   await stop()
 }, 60_000)
