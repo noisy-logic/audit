@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState, type FormEvent } from "react"
+import { useMemo, useRef, useState, type FormEvent } from "react"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import type { CalendarId } from "@audit/domain/ids"
 import type {
@@ -27,6 +27,7 @@ import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
 import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
+import { announce } from "../../lib/announce.ts"
 import { callApi } from "../../lib/api.ts"
 import {
   addDays,
@@ -36,6 +37,7 @@ import {
   defaultRecurrence,
   fromWall,
   parseRecurrence,
+  retargetRecurrence,
   timeZoneOptions,
   toWall,
   type RecurrenceState,
@@ -46,6 +48,7 @@ import { ErrorMessage } from "../feedback.tsx"
 import { fieldWidth } from "../form.tsx"
 import { useEventMutations } from "../actions/event-actions.ts"
 import { RichEditor } from "../task-panel/rich-editor.tsx"
+import { AttendeePicker, type AttendeeOption } from "./attendee-picker.tsx"
 import { ConfirmDialog, ScopeDialog } from "./confirm-dialogs.tsx"
 import { RecurrenceFields } from "./recurrence-fields.tsx"
 import { LinkedItems } from "./linked-items.tsx"
@@ -298,6 +301,7 @@ function EventForm({
     },
     onSuccess: async () => {
       await refresh()
+      announce(occurrence === null ? t`Event created` : t`Event saved`)
       onDone()
     },
   })
@@ -341,11 +345,41 @@ function EventForm({
 
   const [pendingFields, setPendingFields] = useState<SaveFields | null>(null)
 
-  const toggleAttendee = (key: string, checked: boolean) =>
+  const attendeeOptions = useMemo<ReadonlyArray<AttendeeOption>>(
+    () => [
+      ...(members.data ?? [])
+        .filter((member) => member.deactivatedAt === null)
+        .map((member) => ({
+          key: attendeeKey("user", member.userId),
+          label: member.displayName,
+          detail: member.email,
+          team: false,
+        })),
+      ...(teams.data ?? []).map((team) => ({
+        key: attendeeKey("team", team.id),
+        label: team.name,
+        detail: t`Team`,
+        team: true,
+      })),
+    ],
+    [members.data, teams.data, t],
+  )
+  // Chips for people invited before they left the workspace.
+  const formerName = (key: string) =>
+    members.data?.find((member) => attendeeKey("user", member.userId) === key)?.displayName ??
+    t`Former member`
+
+  // The last start date entered: the repeat defaults follow it when it changes.
+  const lastStart = useRef(form.startDate)
+  const changeStart = (startDate: string) => {
+    const previous = lastStart.current
+    if (startDate !== "") lastStart.current = startDate
     setForm((prev) => ({
       ...prev,
-      attendees: checked ? [...prev.attendees, key] : prev.attendees.filter((item) => item !== key),
+      startDate,
+      recurrence: retargetRecurrence(prev.recurrence, previous, startDate),
     }))
+  }
 
   const toggleReminder = (minutes: number, checked: boolean) =>
     setForm((prev) => ({
@@ -430,7 +464,7 @@ function EventForm({
             />
           </div>
 
-          <div className="flex items-center gap-2 self-end">
+          <div className="flex items-center gap-2 self-end sm:h-(--control-md)">
             <Switch
               id="event-allday"
               checked={form.allDay}
@@ -452,7 +486,7 @@ function EventForm({
                 className="min-w-0 flex-1"
                 required
                 value={form.startDate}
-                onChange={(e) => setForm({ ...form, startDate: e.currentTarget.value })}
+                onChange={(e) => changeStart(e.currentTarget.value)}
               />
               {!form.allDay && (
                 <Input
@@ -537,42 +571,30 @@ function EventForm({
           />
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">
-            <Trans>Attendees</Trans>
-          </legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(members.data ?? [])
-              .filter((member) => member.deactivatedAt === null)
-              .map((member) => {
-                const key = attendeeKey("user", member.userId)
-                return (
-                  <label key={key} className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={form.attendees.includes(key)}
-                      onCheckedChange={(checked) => toggleAttendee(key, checked === true)}
-                    />
-                    <span>{member.displayName}</span>
-                    {responseLabel(key) !== undefined && (
-                      <span className="ml-auto text-xs text-fg-muted">{responseLabel(key)}</span>
-                    )}
-                  </label>
-                )
-              })}
-            {(teams.data ?? []).map((team) => {
-              const key = attendeeKey("team", team.id)
-              return (
-                <label key={key} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={form.attendees.includes(key)}
-                    onCheckedChange={(checked) => toggleAttendee(key, checked === true)}
-                  />
-                  <span>{t`Team: ${team.name}`}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
+        <div className="space-y-2">
+          <Label htmlFor="event-attendees">
+            <span>{t`Attendees`}</span>
+          </Label>
+          {members.isError || teams.isError ? (
+            <ErrorMessage
+              error={members.error ?? teams.error}
+              size="sm"
+              onRetry={() => {
+                void members.refetch()
+                void teams.refetch()
+              }}
+            />
+          ) : (
+            <AttendeePicker
+              id="event-attendees"
+              options={attendeeOptions}
+              value={form.attendees}
+              labelOf={formerName}
+              responseOf={responseLabel}
+              onChange={(attendees) => setForm((prev) => ({ ...prev, attendees }))}
+            />
+          )}
+        </div>
 
         {mine !== undefined && (
           <div className="space-y-2">
