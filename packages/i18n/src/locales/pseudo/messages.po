@@ -33,9 +33,29 @@ msgstr ""
 msgid "{0, plural, one {# assignee} other {# assignees}}"
 msgstr ""
 
+#. placeholder {0}: grants.length
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "{0, plural, one {# container} other {# containers}}"
+msgstr ""
+
 #. placeholder {0}: verify.data.checked
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "{0, plural, one {# event checked.} other {# events checked.}}"
+msgstr ""
+
+#. placeholder {0}: events.length
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "{0, plural, one {# event shown} other {# events shown}}"
+msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "{0, plural, one {# invite} other {# invites}}"
+msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "{0, plural, one {# member} other {# members}}"
 msgstr ""
 
 #. placeholder {0}: group.items.length
@@ -50,9 +70,34 @@ msgstr ""
 msgid "{0, plural, one {# open task} other {# open tasks}}"
 msgstr ""
 
+#. placeholder {0}: data.storage.orphanedFiles
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{0, plural, one {# orphaned file can be removed} other {# orphaned files can be removed}}"
+msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "{0, plural, one {# project} other {# projects}}"
+msgstr ""
+
+#. placeholder {0}: signups.data?.length ?? 0
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{0, plural, one {# sign-up request is waiting} other {# sign-up requests are waiting}}"
+msgstr ""
+
 #. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 msgid "{0, plural, one {# task selected} other {# tasks selected}}"
+msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "{0, plural, one {# team} other {# teams}}"
+msgstr ""
+
+#. placeholder {0}: cleanup.data?.purged ?? 0
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "{0, plural, one {Removed # file.} other {Removed # files.}}"
 msgstr ""
 
 #. placeholder {0}: taskIds.length
@@ -65,6 +110,11 @@ msgstr ""
 msgid "{0} comments"
 msgstr ""
 
+#. placeholder {0}: grants.length
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+#~ msgid "{0} containers"
+#~ msgstr ""
+
 #. placeholder {0}: node.docs
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 msgid "{0} docs"
@@ -72,8 +122,13 @@ msgstr ""
 
 #. placeholder {0}: data.trailEvents
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{0} events recorded."
-msgstr ""
+#~ msgid "{0} events recorded."
+#~ msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+#~ msgid "{0} invites"
+#~ msgstr ""
 
 #. placeholder {0}: keyOf(active)
 #: ../../apps/web/src/components/board/board-view.tsx
@@ -91,10 +146,51 @@ msgstr ""
 msgid "{0} is viewing"
 msgstr ""
 
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#~ msgid "{0} members"
+#~ msgstr ""
+
 #. placeholder {0}: channel.mentions
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 msgid "{0} mentions"
 msgstr ""
+
+#. placeholder {0}: grants.length
+#. placeholder {1}: person.data.grants.length
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "{0} of {1, plural, one {# container} other {# containers}}"
+msgstr ""
+
+#. placeholder {0}: filtered.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "{0} of {1, plural, one {# invite} other {# invites}}"
+msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "{0} of {1, plural, one {# member} other {# members}}"
+msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "{0} of {1, plural, one {# project} other {# projects}}"
+msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "{0} of {1, plural, one {# team} other {# teams}}"
+msgstr ""
+
+#. placeholder {0}: grants.length
+#. placeholder {1}: person.data.grants.length
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+#~ msgid "{0} of {1} containers"
+#~ msgstr ""
 
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
@@ -102,24 +198,64 @@ msgstr ""
 msgid "{0} of {1} done"
 msgstr ""
 
+#. placeholder {0}: filtered.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+#~ msgid "{0} of {1} invites"
+#~ msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#~ msgid "{0} of {1} members"
+#~ msgstr ""
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#~ msgid "{0} of {1} projects"
+#~ msgstr ""
+
 #. placeholder {0}: card.subtasksDone
 #. placeholder {1}: card.subtaskCount
 #: ../../apps/web/src/components/board/task-card.tsx
 msgid "{0} of {1} subtasks done"
 msgstr ""
 
+#. placeholder {0}: shown.length
+#. placeholder {1}: all.length
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+#~ msgid "{0} of {1} teams"
+#~ msgstr ""
+
 #. placeholder {0}: formatBytes(i18n.locale, data.usedBytes)
 #. placeholder {1}: formatBytes(i18n.locale, data.quotaBytes)
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "{0} of {1} used"
+#~ msgid "{0} of {1} used"
+#~ msgstr ""
+
+#. placeholder {0}: data.storage.orphanedFiles
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+#~ msgid "{0} orphaned files can be removed"
+#~ msgstr ""
+
+#. placeholder {0}: data.owners
+#. placeholder {1}: data.admins
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{0} owners, {1} admins"
 msgstr ""
 
 #. placeholder {0}: data.owners
 #. placeholder {1}: data.admins
 #. placeholder {2}: data.pendingInvites
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{0} owners, {1} admins, {2} pending invites"
-msgstr ""
+#~ msgid "{0} owners, {1} admins, {2} pending invites"
+#~ msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#~ msgid "{0} projects"
+#~ msgstr ""
 
 #. placeholder {0}: message.replyCount
 #. placeholder {0}: replies.length
@@ -135,12 +271,22 @@ msgstr ""
 msgid "{0} restricted children need their own grant"
 msgstr ""
 
+#. placeholder {0}: signups.data?.length ?? 0
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+#~ msgid "{0} sign-up requests are waiting"
+#~ msgstr ""
+
 #. placeholder {0}: column.taskCount
 #. placeholder {0}: node.tasks
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 msgid "{0} tasks"
 msgstr ""
+
+#. placeholder {0}: all.length
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+#~ msgid "{0} teams"
+#~ msgstr ""
 
 #. placeholder {0}: channel.unread
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -183,6 +329,11 @@ msgstr ""
 msgid "{0}/{1} subtasks"
 msgstr ""
 
+#. placeholder {0}: Math.round(percent)
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "{0}% of the quota"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
 msgid "notify.invite_accepted"
@@ -219,6 +370,10 @@ msgstr ""
 msgid "{first} is typing…"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "{idleDays} days"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 msgid "{imported, plural, one {# event imported.} other {# events imported.}}"
 msgstr ""
@@ -232,12 +387,20 @@ msgstr ""
 msgid "{key} ({0})"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "{MIN_PASSWORD_LENGTH} characters"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/import-issues.tsx
 msgid "{more, plural, one {And # more issue.} other {And # more issues.}}"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "{phase}: {done} of {total}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "{sessionDays} days"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -259,6 +422,18 @@ msgstr ""
 #: ../../apps/server/src/notify-messages.ts
 msgid "notify.task_changed"
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "{used} of {quota} used"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "{withoutTwoFactor, plural, one {# active member has no two-factor} other {# active members have no two-factor}}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+#~ msgid "{withoutTwoFactor} active members have no two-factor"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/tags/tag-filter.tsx
 msgid "#tag"
@@ -333,12 +508,24 @@ msgstr ""
 msgid "6-digit code"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.settings.privacy.tsx
-msgid "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "A code from an authenticator app at every sign-in, on top of your password."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "A JSON file with what the workspace keeps about you."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+#~ msgid "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/daily-note.tsx
 msgid "A shared note for each day, in the project's Daily notes folder, visible to everyone with access to the project. Personal daily notes stay private either way."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "A square image looks best."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -350,8 +537,8 @@ msgid "A version could not be saved first, so your changes are not saved yet. Th
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
-msgid "Accent color"
-msgstr ""
+#~ msgid "Accent color"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 msgid "Accent colour"
@@ -388,6 +575,10 @@ msgstr ""
 msgid "Action"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Action starts with"
+msgstr ""
+
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
@@ -396,6 +587,7 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Actions"
 msgstr ""
 
@@ -409,6 +601,7 @@ msgstr ""
 #: ../../apps/web/src/components/list/task-rows.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Actions for {0}"
 msgstr ""
 
@@ -420,15 +613,28 @@ msgstr ""
 msgid "Actions for {title}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Actions for invite to {who}"
+msgstr ""
+
 #. placeholder {0}: project.key
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 msgid "Actions for project {0}"
+msgstr ""
+
+#. placeholder {0}: team.name
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Actions for team {0}"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 msgid "Active"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Active now"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
@@ -477,6 +683,10 @@ msgstr ""
 msgid "Add a task to {columnName}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "Add at least one domain, or close sign-up."
+msgstr ""
+
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 msgid "Add column"
 msgstr ""
@@ -499,6 +709,10 @@ msgstr ""
 msgid "Add passkey"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Add people after creating it."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Add provider"
 msgstr ""
@@ -515,11 +729,25 @@ msgstr ""
 msgid "Add tag, e.g. area/sub"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Add to team"
+msgstr ""
+
+#. placeholder {0}: new Date(passkey.createdAt).toLocaleDateString()
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Added {0}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.editor.tsx
+msgid "Adds a Markdown tab to every doc."
+msgstr ""
+
 #. placeholder {0}: calendar.name
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 msgid "Adds the events from an .ics file to {0}."
 msgstr ""
 
+#: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -534,7 +762,12 @@ msgstr ""
 msgid "Admin console"
 msgstr ""
 
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Admins manage members, invites and workspace settings, and can read private channels for moderation."
+msgstr ""
+
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "After"
 msgstr ""
 
@@ -542,6 +775,7 @@ msgstr ""
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "AI"
 msgstr ""
 
@@ -613,7 +847,6 @@ msgstr ""
 msgid "All occurrences"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "All projects"
 msgstr ""
@@ -631,6 +864,7 @@ msgstr ""
 msgid "Allowed roles"
 msgstr ""
 
+#: ../../apps/web/src/routes/join.$token.tsx
 #: ../../apps/web/src/routes/signup.tsx
 msgid "Already have an account? Sign in"
 msgstr ""
@@ -686,7 +920,15 @@ msgid "Appearance"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-msgid "Applies to the sign-in page and the app shell."
+msgid "Applies to the app for everyone. People can still pick their own theme in <0>their settings</0>."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+#~ msgid "Applies to the sign-in page and the app shell."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Apply"
 msgstr ""
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
@@ -704,6 +946,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 msgid "Approved"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Approved. Send this invite link to the person:"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
@@ -808,6 +1054,10 @@ msgstr ""
 msgid "Assistant settings"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "At least {MIN_PASSWORD_LENGTH} characters."
+msgstr ""
+
 #: ../../apps/web/src/routes/join.$token.tsx
 #: ../../apps/web/src/routes/reset-password.tsx
 #: ../../apps/web/src/routes/setup.tsx
@@ -842,14 +1092,24 @@ msgstr ""
 msgid "Attendees"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Audit events"
+msgstr ""
+
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
-#: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Audit log"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Audit log filters"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Audit log integrity"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
-#: ../../apps/web/src/routes/_app.admin.workspace.tsx
 msgid "Audit log retention (days)"
 msgstr ""
 
@@ -859,6 +1119,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 msgid "Auto-approve these actions"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Available once email is configured."
 msgstr ""
 
 #. placeholder {0}: back.label
@@ -883,6 +1147,8 @@ msgid "Back to chat"
 msgstr ""
 
 #: ../../apps/web/src/routes/forgot-password.tsx
+#: ../../apps/web/src/routes/login.tsx
+#: ../../apps/web/src/routes/reset-password.tsx
 #: ../../apps/web/src/routes/signup.tsx
 msgid "Back to sign in"
 msgstr ""
@@ -905,11 +1171,16 @@ msgstr ""
 msgid "Backup codes (shown once; store them safely)"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Backup codes copied"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Base URL (optional)"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "Before"
 msgstr ""
 
@@ -970,16 +1241,24 @@ msgid "Branding"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-msgid "Branding saved"
+#~ msgid "Branding saved"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Breached-password check"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "Breached-password check off"
+msgid "Breached-password check is off"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "Breached-password check on"
-msgstr ""
+#~ msgid "Breached-password check off"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+#~ msgid "Breached-password check on"
+#~ msgstr ""
 
 #: ../ui/src/breadcrumb.tsx
 msgid "Breadcrumb"
@@ -1065,6 +1344,8 @@ msgstr ""
 #: ../../apps/web/src/components/task-panel/comments.tsx
 #: ../../apps/web/src/components/task-panel/description.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Cancel"
 msgstr ""
 
@@ -1077,6 +1358,7 @@ msgstr ""
 #: ../../apps/web/src/components/feedback.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #: ../../apps/web/src/routes/login.tsx
+#: ../../apps/web/src/routes/reset-password.tsx
 msgid "Cannot reach the server. Check your connection."
 msgstr ""
 
@@ -1103,12 +1385,29 @@ msgstr ""
 msgid "Chain intact ({0} checked)"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Change password"
 msgstr ""
 
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Change role"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Change the password you sign in with. You need the current one."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "Changes"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "Changes apply right away."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Changes people make in the workspace are recorded here as they happen."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/versions-panel.tsx
@@ -1120,7 +1419,12 @@ msgid "Changing the base URL requires re-entering the API key."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
-msgid "Changing these affects new sessions and the look of the app for everyone."
+#~ msgid "Changing these affects new sessions and the look of the app for everyone."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+#: ../../apps/web/src/routes/reset-password.tsx
+msgid "Changing…"
 msgstr ""
 
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
@@ -1169,6 +1473,10 @@ msgstr ""
 msgid "Chat model"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Check email"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 msgid "Check passwords against breach lists"
 msgstr ""
@@ -1186,9 +1494,17 @@ msgstr ""
 msgid "Checkbox"
 msgstr ""
 
+#: ../../apps/web/src/routes/join.$token.tsx
+msgid "Checking your invite…"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/slash-items.ts
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Checklist"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Checks that no recorded event was changed or removed."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.email.tsx
@@ -1229,12 +1545,21 @@ msgstr ""
 msgid "Choose a person to see every container they can reach and why."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Choose a person to see what they can reach."
+msgstr ""
+
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "Choose a project"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Choose a team to see and manage its members."
+msgstr ""
+
+#: ../../apps/web/src/routes/join.$token.tsx
+#: ../../apps/web/src/routes/reset-password.tsx
+msgid "Choose another password: at least 10 characters, not one found in known breaches."
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/calendar-board.tsx
@@ -1249,6 +1574,10 @@ msgstr ""
 msgid "Choose who can create an account on this workspace."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Clean up"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/comments-panel.tsx
 msgid "Clear"
 msgstr ""
@@ -1256,11 +1585,24 @@ msgstr ""
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #: ../../apps/web/src/components/filter-bar.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Clear filters"
 msgstr ""
 
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 msgid "Clear selection"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Clear the filters to see everyone in the workspace."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.notifications.tsx
+msgid "Clear times"
 msgstr ""
 
 #: ../../apps/web/src/components/blocks/math-node.tsx
@@ -1293,7 +1635,11 @@ msgid "Close thread"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "Closed"
+#~ msgid "Closed"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Closed, invite only"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
@@ -1332,6 +1678,10 @@ msgstr ""
 #: ../../apps/web/src/components/board/new-task-dialog.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 msgid "Column"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "Column and task keys become short and evenly spaced. Task order does not change."
 msgstr ""
 
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
@@ -1392,6 +1742,10 @@ msgstr ""
 msgid "Compact docs"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "Compact fits more rows on screen with smaller controls."
+msgstr ""
+
 #. placeholder {0}: maintenance.data.compaction.count ?? 0
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 msgid "Compacted {0} docs."
@@ -1428,6 +1782,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
 msgid "Confirm delete"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Confirm it is you before setting up an authenticator app."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -1480,6 +1838,8 @@ msgstr ""
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Copy"
 msgstr ""
 
@@ -1503,6 +1863,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Copy invite link"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Copy it from the item's link"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/entity-ref-actions.ts
@@ -1537,6 +1901,8 @@ msgid "Could not change language"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/shared.ts
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Could not copy"
 msgstr ""
 
@@ -1696,12 +2062,29 @@ msgstr ""
 msgid "Create your account to join the workspace."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Created"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 msgid "Created by"
 msgstr ""
 
 #: ../../apps/web/src/components/task-panel/activity.tsx
 msgid "Created the task"
+msgstr ""
+
+#: ../../apps/web/src/routes/join.$token.tsx
+msgid "Creating your account…"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+#: ../../apps/web/src/routes/setup.tsx
+msgid "Creating…"
+msgstr ""
+
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Current"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
@@ -1739,7 +2122,6 @@ msgstr ""
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-#: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "Dark"
 msgstr ""
@@ -1749,6 +2131,7 @@ msgid "Dark theme"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "Date"
 msgstr ""
 
@@ -1794,7 +2177,6 @@ msgid "Default provider"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-#: ../../apps/web/src/routes/_app.admin.workspace.tsx
 msgid "Default theme"
 msgstr ""
 
@@ -1944,8 +2326,25 @@ msgstr ""
 msgid "Description"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Details"
+msgstr ""
+
+#. placeholder {0}: event.action
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Details of {0}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Device"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.security.tsx
-msgid "Devices currently signed in to your account."
+#~ msgid "Devices currently signed in to your account."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Devices currently signed in to your account. Sign out any you do not recognise."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -1969,6 +2368,7 @@ msgid "Direct messages cannot be renamed."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
+#: ../../apps/web/src/components/settings/parts.tsx
 msgid "Discard"
 msgstr ""
 
@@ -2234,8 +2634,8 @@ msgid "Editor"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
-msgid "Editor settings saved"
-msgstr ""
+#~ msgid "Editor settings saved"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Effective access"
@@ -2257,6 +2657,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Email copied"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Email is not configured"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
@@ -2304,7 +2708,6 @@ msgid "Embeds stop at three levels."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.email.tsx
-#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Enabled"
 msgstr ""
 
@@ -2345,8 +2748,17 @@ msgstr ""
 msgid "Enter a title."
 msgstr ""
 
+#: ../../apps/web/src/routes/setup.tsx
+#: ../../apps/web/src/routes/signup.tsx
+msgid "Enter a valid email address."
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "Enter a valid start and end."
+msgstr ""
+
+#: ../../apps/web/src/routes/setup.tsx
+msgid "Enter a workspace name of up to 80 characters."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -2357,13 +2769,22 @@ msgstr ""
 msgid "Enter the 6-digit code from your authenticator app, or a backup code."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Enter your current password."
+msgstr ""
+
 #: ../../apps/web/src/routes/forgot-password.tsx
 msgid "Enter your email and we will send you a reset link."
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "Entity"
+#: ../../apps/web/src/routes/join.$token.tsx
+#: ../../apps/web/src/routes/setup.tsx
+msgid "Enter your name, up to 120 characters."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#~ msgid "Entity"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
@@ -2413,12 +2834,24 @@ msgstr ""
 msgid "Events in a calendar appear for everyone who can see it."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Every device except this one is signed out and must sign in again. This device stays signed in."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
-msgid "Every project in the workspace, including archived and deleted ones."
+#~ msgid "Every project in the workspace, including archived and deleted ones."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "Every project in the workspace, including archived and deleted ones. Restricted projects show metadata only; deleted projects appear only here."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Every project you can see in this workspace."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Everyone is in this team"
 msgstr ""
 
 #. placeholder {0}: grant.principalRole ?? ""
@@ -2451,11 +2884,17 @@ msgstr ""
 msgid "Expires"
 msgstr ""
 
+#. placeholder {0}: relativeTime(invite.expiresAt)
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Expires {0}"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Expires in"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 msgid "Export"
 msgstr ""
@@ -2474,6 +2913,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-menu.tsx
 msgid "Export the workspace as a vault"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Exporting…"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
@@ -2509,6 +2952,10 @@ msgstr ""
 msgid "Feed link turned off"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Field"
+msgstr ""
+
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
@@ -2525,11 +2972,22 @@ msgid "Files"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Files to review"
+msgid "Files that no item links to any more. Those unlinked for more than 7 days can be removed now instead of waiting for the daily cleanup."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+#~ msgid "Files to review"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "Files unlinked for more than 7 days are deleted for good, with their previews. Nothing links to them, so no task, doc or message changes. Newer ones wait until they are 7 days old."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "files waiting"
 msgstr ""
 
 #: ../../apps/web/src/components/filter-bar.tsx
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Filter"
 msgstr ""
@@ -2607,9 +3065,17 @@ msgstr ""
 msgid "Following"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "for example member.role.changed"
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "For example \"Work laptop\", so you can tell them apart."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "for example member.role"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#~ msgid "for example member.role.changed"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/forgot-password.tsx
 msgid "Forgot password"
@@ -2623,8 +3089,13 @@ msgstr ""
 msgid "Formula (TeX)"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "From"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.retention.tsx
+msgid "From 30 to 3650 days."
 msgstr ""
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
@@ -2659,6 +3130,11 @@ msgstr ""
 msgid "Go to My tasks"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "Go to projects"
+msgstr ""
+
+#: ../../apps/web/src/routes/join.$token.tsx
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Go to sign in"
 msgstr ""
@@ -2673,6 +3149,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 msgid "Grant to"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Grants"
 msgstr ""
 
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
@@ -2711,6 +3191,7 @@ msgstr ""
 msgid "Groups of members used for access and notifications."
 msgstr ""
 
+#: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
@@ -2766,6 +3247,18 @@ msgstr ""
 msgid "How long audit records, deleted files and messages are kept."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.retention.tsx
+msgid "How long deleted files are kept before they are purged."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "How long people stay signed in, and who must use two-factor authentication. Changes apply to new sessions."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "How the app looks on this device. Other devices keep their own."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "How you appear in the workspace."
 msgstr ""
@@ -2782,18 +3275,27 @@ msgstr ""
 msgid "iCalendar file"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "Idle timeout"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 msgid "Idle timeout (days)"
 msgstr ""
 
 #. placeholder {0}: settings.idleDays
 #: ../../apps/web/src/routes/_app.admin.security.tsx
-msgid "Idle timeout: {0} days"
+#~ msgid "Idle timeout: {0} days"
+#~ msgstr ""
+
+#. placeholder {0}: request.variables
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "If an account exists for {0}, a password-reset link is on its way. The link expires soon."
 msgstr ""
 
 #: ../../apps/web/src/routes/forgot-password.tsx
-msgid "If an account exists for that address, a password-reset link is on its way. The link expires soon."
-msgstr ""
+#~ msgid "If an account exists for that address, a password-reset link is on its way. The link expires soon."
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/signup.tsx
 msgid "If this address can sign up, we sent it an invite link. Open it to choose your password."
@@ -2871,8 +3373,8 @@ msgid "In the quick switcher, open in a new tab"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
-msgid "In-app notifications are always on."
-msgstr ""
+#~ msgid "In-app notifications are always on."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
@@ -2901,6 +3403,10 @@ msgstr ""
 msgid "Insert block"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "Invitations"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Invite"
 msgstr ""
@@ -2910,10 +3416,15 @@ msgid "Invite accepted"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Invite filters"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Invite link"
 msgstr ""
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
+#: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Invite people"
 msgstr ""
 
@@ -2928,6 +3439,26 @@ msgstr ""
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Invites"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Invites and password resets must be copied and sent by hand."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Invites you create above are listed here with their status, so you can revoke one that is no longer needed."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Invites, password resets and notifications are sent by email."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "IP address"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 msgstr ""
 
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
@@ -2976,6 +3507,10 @@ msgstr ""
 msgid "Join workspace"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Joined"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/daily-note.tsx
 msgid "Keep a shared project daily note"
 msgstr ""
@@ -2986,7 +3521,6 @@ msgstr ""
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
 msgid "Key"
 msgstr ""
 
@@ -3005,6 +3539,7 @@ msgid "Keys: j/k move, Enter open, r read or unread, e archive or unarchive."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Kind"
 msgstr ""
 
@@ -3046,8 +3581,17 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
+#. placeholder {0}: relativeTime(new Date(session.updatedAt))
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Last active {0}"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 msgid "Last edited"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Last seen"
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -3081,13 +3625,17 @@ msgstr ""
 msgid "Leave empty to keep ••••{0}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.retention.tsx
+msgid "Leave empty to keep messages indefinitely."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 msgid "Leave empty to turn review off."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
-msgid "Leave message retention empty to keep messages indefinitely."
-msgstr ""
+#~ msgid "Leave message retention empty to keep messages indefinitely."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
 msgid "Left channel"
@@ -3103,7 +3651,6 @@ msgstr ""
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-#: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "Light"
 msgstr ""
@@ -3147,6 +3694,7 @@ msgstr ""
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Link copied"
 msgstr ""
 
@@ -3203,6 +3751,10 @@ msgstr ""
 msgid "Links"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Links not used yet"
+msgstr ""
+
 #: ../../apps/web/src/components/graph/local-graph-pane.tsx
 msgid "Links of links"
 msgstr ""
@@ -3240,13 +3792,38 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Loading access"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Loading invites"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Loading members"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "Loading older messages…"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "Loading projects"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Loading teams"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Loading the audit log"
 msgstr ""
 
 #: ../../apps/web/src/components/board/board-column.tsx
 #: ../../apps/web/src/components/docs/embed.tsx
 #: ../../apps/web/src/components/mentions/link-preview.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Loading…"
@@ -3261,11 +3838,19 @@ msgid "Logo"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-msgid "Logo updated"
+#~ msgid "Logo updated"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "Logo updated."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Look up"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Look up an item to see who can reach it."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
@@ -3293,8 +3878,29 @@ msgstr ""
 msgid "Maintenance"
 msgstr ""
 
+#. placeholder {0}: member.displayName
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Make {0} an admin?"
+msgstr ""
+
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Make admin"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Make lead"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Make member"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 msgid "Manage access"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Manage members"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -3378,12 +3984,17 @@ msgstr ""
 msgid "Meeting prep"
 msgstr ""
 
+#: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Member"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Member filters"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/member-actions.ts
@@ -3484,8 +4095,12 @@ msgid "Metadata only"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
-msgid "Minimum password length: {MIN_PASSWORD_LENGTH}"
+msgid "Minimum password length"
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+#~ msgid "Minimum password length: {MIN_PASSWORD_LENGTH}"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Month"
@@ -3602,13 +4217,16 @@ msgstr ""
 #: ../../apps/web/src/components/project-settings/labels-section.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Name"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
-msgid "Name (optional)"
+#~ msgid "Name (optional)"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Name for a new passkey (optional)"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/versions-panel.tsx
@@ -3632,6 +4250,10 @@ msgstr ""
 #~ msgid "Navigation for the workspace"
 #~ msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Needs attention"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 msgid "Needs review"
 msgstr ""
@@ -3645,6 +4267,7 @@ msgid "Nested."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
+#: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Never"
 msgstr ""
 
@@ -3654,6 +4277,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "New"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "New backup codes replace the old ones."
 msgstr ""
 
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
@@ -3736,8 +4363,13 @@ msgstr ""
 msgid "New messages"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "New password"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "New passwords are not checked against known breaches."
 msgstr ""
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
@@ -3831,6 +4463,10 @@ msgstr ""
 msgid "No containers are shared with this person."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "No containers match."
+msgstr ""
+
 #: ../../apps/web/src/components/task-panel/description.tsx
 msgid "No description yet."
 msgstr ""
@@ -3848,11 +4484,23 @@ msgid "No due date"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "No events match."
+msgid "No events match these filters"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#~ msgid "No events match."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "No events recorded yet"
 msgstr ""
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 msgid "No explicit grants."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "No field changes recorded."
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
@@ -3861,7 +4509,15 @@ msgid "No file chosen"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "No files uploaded yet."
+#~ msgid "No files uploaded yet."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "No files uploaded yet. Files attached to tasks, docs and messages count here."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "No grants on this item or its containers."
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -3870,6 +4526,14 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/outline-pane.tsx
 msgid "No headings yet."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "No invites match these filters"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "No invites yet"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
@@ -3896,6 +4560,10 @@ msgstr ""
 msgid "No linked items yet."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "No logo yet: the first letter of the name is used."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "No longer over a drop target."
 msgstr ""
@@ -3917,12 +4585,20 @@ msgstr ""
 msgid "No matching items."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "No members match these filters"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
 msgid "No messages yet."
 msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "No messages yet. Say hello."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "No name given"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.index.tsx
@@ -3942,7 +4618,11 @@ msgid "No outgoing links yet."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
-msgid "No passkeys yet."
+#~ msgid "No passkeys yet."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "No passkeys yet. Add one to sign in with your fingerprint, face or device PIN."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -3963,6 +4643,11 @@ msgstr ""
 msgid "No private channels."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "No projects match these filters"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "No projects yet"
 msgstr ""
@@ -4019,6 +4704,14 @@ msgstr ""
 msgid "No team selected"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "No teams match these filters."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "No teams yet"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 msgid "No unlinked mentions to link."
 msgstr ""
@@ -4029,6 +4722,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/versions-panel.tsx
 msgid "No versions yet."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Nobody is in this team yet. Add someone below."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
@@ -4054,8 +4751,8 @@ msgid "Not created yet"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
-msgid "Not enabled"
-msgstr ""
+#~ msgid "Not enabled"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/embed.tsx
 msgid "Not found: {title}"
@@ -4067,6 +4764,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 msgid "Not restricted"
+msgstr ""
+
+#: ../../apps/web/src/components/settings/parts.tsx
+msgid "Not saved. Check the message above."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/import-issues.tsx
@@ -4098,8 +4799,16 @@ msgstr ""
 msgid "Nothing in the next 7 days"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Nothing needs your attention."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Nothing to clean up"
+#~ msgid "Nothing to clean up"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "Nothing to clean up."
 msgstr ""
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
@@ -4139,6 +4848,10 @@ msgstr ""
 msgid "Notifications are blocked for this site. Allow them in your browser settings."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.notifications.tsx
+msgid "Notifications from this browser, even when the app is closed."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 msgid "Number"
 msgstr ""
@@ -4157,16 +4870,31 @@ msgstr ""
 msgid "Obsidian vault (.zip)"
 msgstr ""
 
+#. placeholder {0}: formatBytes(i18n.locale, data.storage.quotaBytes)
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "of {0}"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/properties-panel.tsx
+#: ../../apps/web/src/routes/_app.admin.index.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Off"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.retention.tsx
+msgid "Older records are removed by a daily job. Shortening a period removes records at the next run."
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
+#: ../../apps/web/src/routes/_app.admin.index.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "On"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "On behalf of"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
@@ -4177,8 +4905,16 @@ msgstr ""
 msgid "One domain per line or comma separated."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "One record per line. The file can be large."
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "One-time event."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Only admins see it, e.g. who the person is or why they are joining."
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
@@ -4266,6 +5002,10 @@ msgstr ""
 msgid "Open private channel"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Open security"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
 msgid "Open tabs"
 msgstr ""
@@ -4319,22 +5059,30 @@ msgstr ""
 msgid "Optional"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "Optional, e.g. Product designer."
+msgstr ""
+
 #: ../../apps/web/src/routes/login.tsx
 msgid "or"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Orphaned files are not linked to any item. Soft-deleted files are kept until their retention period ends."
+msgid "Orphaned files"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Orphaned files removed"
-msgstr ""
+#~ msgid "Orphaned files are not linked to any item. Soft-deleted files are kept until their retention period ends."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+#~ msgid "Orphaned files removed"
+#~ msgstr ""
 
 #. placeholder {0}: data.orphanedFiles
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Orphaned files: {0}"
-msgstr ""
+#~ msgid "Orphaned files: {0}"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-aliases.tsx
 msgid "Other names links and the quick switcher find this doc by, separated by commas."
@@ -4382,9 +5130,13 @@ msgstr ""
 msgid "Owner"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.settings.notifications.tsx
-msgid "Owners and admins can read private channels for moderation, and every read is recorded in the audit log. They cannot read direct messages or group direct messages. Other members see only what they are part of."
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "Owners and admins can read private channels and personal notes for moderation, and every read is recorded in the audit log. They cannot read direct messages or group direct messages. Other members see only what they are part of."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.notifications.tsx
+#~ msgid "Owners and admins can read private channels for moderation, and every read is recorded in the audit log. They cannot read direct messages or group direct messages. Other members see only what they are part of."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Ownership transferred"
@@ -4411,10 +5163,15 @@ msgstr ""
 msgid "Passkey added"
 msgstr ""
 
+#: ../../apps/web/src/routes/login.tsx
+msgid "Passkey sign-in did not finish. Try again, or use your password."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Passkeys"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 #: ../../apps/web/src/routes/join.$token.tsx
 #: ../../apps/web/src/routes/login.tsx
 #: ../../apps/web/src/routes/setup.tsx
@@ -4425,17 +5182,33 @@ msgstr ""
 msgid "Password changed"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-msgid "Password reset link (share it privately)"
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Password changed."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Password reset link"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#~ msgid "Password reset link (share it privately)"
+#~ msgstr ""
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Password reset link emailed to {0}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "Passwords"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Path"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Pending invites"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -4485,6 +5258,10 @@ msgstr ""
 msgid "Pick one person for a direct message, or up to seven for a group (eight with you)."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.notifications.tsx
+msgid "Pick where each kind of notification reaches you. In-app notifications are always on, so nothing is missed."
+msgstr ""
+
 #. placeholder {0}: keyOf(active)
 #. placeholder {1}: columnName(columnOfDropId(String(active.id)))
 #: ../../apps/web/src/components/board/board-view.tsx
@@ -4528,8 +5305,12 @@ msgid "Places in the workspace"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-msgid "PNG, JPEG, GIF or WebP. Shown in the app shell and on the sign-in page."
+msgid "PNG, JPEG or WebP, up to 2 MB."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+#~ msgid "PNG, JPEG, GIF or WebP. Shown in the app shell and on the sign-in page."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/task-panel/comments.tsx
 msgid "Post comment"
@@ -4541,6 +5322,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 msgid "Preparing file…"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "Preparing the file…"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-export.ts
@@ -4589,12 +5374,15 @@ msgid "Profile"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
-msgid "Profile saved"
-msgstr ""
+#~ msgid "Profile saved"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Project"
 msgstr ""
@@ -4616,6 +5404,10 @@ msgstr ""
 msgid "Project deleted"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "Project filters"
+msgstr ""
+
 #: ../../apps/web/src/components/list/with-project.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
@@ -4628,8 +5420,8 @@ msgid "Project restored"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
-msgid "Project teams"
-msgstr ""
+#~ msgid "Project teams"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/actions/project-actions.ts
 msgid "Project unarchived"
@@ -4646,6 +5438,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Projects"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "Projects people create appear here, with their status and who can see them."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
@@ -4794,6 +5590,10 @@ msgid "Rebalanced {0} boards."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "Rebuild large docs from their content to drop accumulated edit history."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 msgid "Rebuild queued. This page updates when it finishes."
 msgstr ""
 
@@ -4802,16 +5602,20 @@ msgid "Rebuild search index"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "Rebuild the index from current data."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 msgid "Rebuild the search index, rebalance boards, compact docs and export workspace data."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
-msgid "Rebuilds large docs from their content to drop accumulated edit history. The previous state is kept as a version. Docs open right now are skipped."
-msgstr ""
+#~ msgid "Rebuilds large docs from their content to drop accumulated edit history. The previous state is kept as a version. Docs open right now are skipped."
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
-msgid "Rebuilds the search index from current data. Search may be slow meanwhile."
-msgstr ""
+#~ msgid "Rebuilds the search index from current data. Search may be slow meanwhile."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Recent"
@@ -4827,6 +5631,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 msgid "Recipient"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Recorded changes"
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
@@ -4883,8 +5691,6 @@ msgid "Reminders"
 msgstr ""
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Remove"
 msgstr ""
 
@@ -4892,12 +5698,32 @@ msgstr ""
 msgid "Remove {key}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "Remove files"
+msgstr ""
+
 #: ../../apps/web/src/components/filter-bar.tsx
 msgid "Remove filter: {label}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Remove from team"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 msgid "Remove orphaned files"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "Remove orphaned files?"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Remove passkey"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Remove passkey {label}"
 msgstr ""
 
 #: ../../apps/web/src/components/task-panel/relations.tsx
@@ -4908,13 +5734,29 @@ msgstr ""
 msgid "Remove tag {tag}"
 msgstr ""
 
+#. placeholder {0}: removing?.name ?? ""
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Remove the passkey {0}?"
+msgstr ""
+
+#. placeholder {0}: cleanup.data?.purged ?? 0
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+#~ msgid "Removed {0} files."
+#~ msgstr ""
+
 #: ../../apps/web/src/components/actions/message-actions.ts
 msgid "Removed from saved"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Rename"
+msgstr ""
+
+#. placeholder {0}: team.name
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Rename {0}"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
@@ -4930,6 +5772,14 @@ msgstr ""
 msgid "Repeat"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Repeat new password"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "Replace logo"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/docs/comments-panel.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
@@ -4939,6 +5789,10 @@ msgstr ""
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 msgid "Reply in thread"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Request"
 msgstr ""
 
 #: ../../apps/web/src/routes/signup.tsx
@@ -5029,8 +5883,12 @@ msgid "Restricted item"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
-msgid "Restricted projects show metadata only. Deleted projects appear only here."
+msgid "Restricted project"
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+#~ msgid "Restricted projects show metadata only. Deleted projects appear only here."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 msgid "Restricted to members"
@@ -5051,8 +5909,8 @@ msgid "Retention periods"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
-msgid "Retention saved"
-msgstr ""
+#~ msgid "Retention saved"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
 msgid "Retry"
@@ -5062,13 +5920,28 @@ msgstr ""
 msgid "Review every (days)"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Review requests"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Review storage"
+msgstr ""
+
 #: ../../apps/web/src/components/project-settings/access-section.tsx
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Revoke"
 msgstr ""
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 msgid "Revoke access for {name}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Revoke invite"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Revoke the invite to {who}?"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
@@ -5080,8 +5953,12 @@ msgid "Rewrite selection"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
-msgid "Rewrites column and task position keys on every board into short, evenly spaced keys. Task order does not change."
+msgid "Rewrite the position keys on every board."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+#~ msgid "Rewrites column and task position keys on every board into short, evenly spaced keys. Task order does not change."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 msgid "Rewritten text"
@@ -5100,7 +5977,13 @@ msgstr ""
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/routes/_app.admin.members.tsx
-msgid "Role for {0}"
+#~ msgid "Role for {0}"
+#~ msgstr ""
+
+#. placeholder {0}: member.displayName
+#. placeholder {1}: roleLabel[role]
+#: ../../apps/web/src/components/actions/member-actions.ts
+msgid "Role of {0} changed to {1}"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/event-actions.ts
@@ -5109,6 +5992,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/event-actions.ts
 msgid "RSVP updated"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "Rules every new password must meet."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
@@ -5125,10 +6012,9 @@ msgstr ""
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #: ../../apps/web/src/components/project-settings/labels-section.tsx
+#: ../../apps/web/src/components/settings/parts.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
-#: ../../apps/web/src/routes/_app.admin.branding.tsx
-#: ../../apps/web/src/routes/_app.admin.retention.tsx
-#: ../../apps/web/src/routes/_app.admin.security.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Save"
 msgstr ""
 
@@ -5154,20 +6040,20 @@ msgid "Save description"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
-msgid "Save profile"
-msgstr ""
+#~ msgid "Save profile"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Save provider"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
-msgid "Save quiet hours"
-msgstr ""
+#~ msgid "Save quiet hours"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
-msgid "Save settings"
-msgstr ""
+#~ msgid "Save settings"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "Save the event first to link tasks and docs."
@@ -5183,6 +6069,7 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/chat-nav.tsx
+#: ../../apps/web/src/components/settings/parts.tsx
 msgid "Saved"
 msgstr ""
 
@@ -5199,6 +6086,7 @@ msgid "Saving a version before the first change…"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/source/source-editor.tsx
+#: ../../apps/web/src/components/settings/parts.tsx
 msgid "Saving…"
 msgstr ""
 
@@ -5214,6 +6102,22 @@ msgstr ""
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Search"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Search by email or note"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.projects.tsx
+msgid "Search by key or name"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Search by name or email"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.access.tsx
+msgid "Search containers"
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
@@ -5241,6 +6145,10 @@ msgstr ""
 msgid "Search index rebuilt for {0} items."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "Search may be slow while it runs."
+msgstr ""
+
 #: ../../apps/web/src/components/shell/app-header.tsx
 #~ msgid "Search or jump to…"
 #~ msgstr ""
@@ -5257,6 +6165,10 @@ msgstr ""
 #: ../../apps/web/src/components/calendar/linked-items.tsx
 #: ../../apps/web/src/components/task-panel/relations.tsx
 msgid "Search tasks to link"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Search teams"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
@@ -5279,7 +6191,11 @@ msgid "Security and compliance"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
-msgid "Security settings saved"
+#~ msgid "Security settings saved"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "See who"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -5333,12 +6249,30 @@ msgstr ""
 msgid "Send test email"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+#: ../../apps/web/src/routes/forgot-password.tsx
+#: ../../apps/web/src/routes/signup.tsx
+msgid "Sending…"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "Sent invites"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "Seq"
+#~ msgid "Seq"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Sequence"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
-msgid "Session and sign-in"
+#~ msgid "Session and sign-in"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "Session length"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
@@ -5351,7 +6285,11 @@ msgstr ""
 
 #. placeholder {0}: settings.sessionDays
 #: ../../apps/web/src/routes/_app.admin.security.tsx
-msgid "Session length: {0} days"
+#~ msgid "Session length: {0} days"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.security.tsx
+msgid "Sessions and sign-in"
 msgstr ""
 
 #: ../../apps/web/src/components/actions/member-actions.ts
@@ -5390,6 +6328,10 @@ msgstr ""
 msgid "Several people are typing…"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+msgid "Share it privately. It works once and expires soon."
+msgstr ""
+
 #: ../../apps/web/src/components/graph/global-graph.tsx
 msgid "Show"
 msgstr ""
@@ -5399,7 +6341,7 @@ msgstr ""
 msgid "Show {0}"
 msgstr ""
 
-#. placeholder {0}: allInvites.length
+#. placeholder {0}: filtered.length
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Show all {0}"
 msgstr ""
@@ -5470,20 +6412,44 @@ msgstr ""
 msgid "Sign out"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+#~ msgid "Sign out {others} other sessions?"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Sign out all other sessions?"
+msgstr ""
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Sign out everywhere"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Sign out my other devices"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out other sessions"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Sign out others"
+msgstr ""
+
 #: ../../apps/web/src/routes/signup.tsx
 msgid "Sign up to join this workspace."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "Sign-in and sessions"
+msgstr ""
+
 #: ../../apps/web/src/routes/login.tsx
-msgid "Sign-in failed. Check your details and try again."
+#~ msgid "Sign-in failed. Check your details and try again."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/login.tsx
+msgid "Sign-in failed. Check your email and password and try again."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
@@ -5503,6 +6469,23 @@ msgstr ""
 msgid "Sign-up rules and password checks for the whole workspace."
 msgstr ""
 
+#. placeholder {0}: me.email
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "Signed in as <0>{0}</0>. Your name and title show next to your work and in mentions."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Signed out that device"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Signing in will ask only for your password. If the workspace requires two-factor, you will have to set it up again before you can continue."
+msgstr ""
+
+#: ../../apps/web/src/routes/login.tsx
+msgid "Signing in…"
+msgstr ""
+
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Single-key shortcuts work when focus is not in a text field."
 msgstr ""
@@ -5515,10 +6498,18 @@ msgstr ""
 msgid "Slug"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "Soft-deleted files"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "Soft-deleted files are kept until their <0>retention period</0> ends."
+msgstr ""
+
 #. placeholder {0}: data.softDeletedFiles
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Soft-deleted files: {0}"
-msgstr ""
+#~ msgid "Soft-deleted files: {0}"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 msgid "Someone else saved a newer version. Choose which version to keep for each field."
@@ -5617,13 +6608,18 @@ msgstr ""
 msgid "Storage"
 msgstr ""
 
+#. placeholder {0}: Math.round(storageShare * 100)
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Storage is {0}% full"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 msgid "Storage used"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
-msgid "Stored on this device only."
-msgstr ""
+#~ msgid "Stored on this device only."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Storing attachments"
@@ -5687,10 +6683,14 @@ msgid "Switch to a doc in this folder"
 msgstr ""
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
-#: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "System"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "System follows your device's light or dark setting."
 msgstr ""
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
@@ -5734,8 +6734,16 @@ msgstr ""
 msgid "Tags shared by docs and tasks, with how many of each carry them."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Target"
+msgstr ""
+
 #: ../../apps/web/src/components/board/task-quick-edit.tsx
 msgid "Target column"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Target ID"
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
@@ -5808,13 +6816,22 @@ msgstr ""
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Team"
 msgstr ""
 
-#. placeholder {0}: grant.principalId ?? ""
+#. placeholder {0}: names.team(grant.principalId)
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Team {0}"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Team filters"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Team members"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -5833,6 +6850,10 @@ msgstr ""
 msgid "Teams"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "Teams group people so you can share projects and mention them at once."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 msgid "Template"
 msgstr ""
@@ -5842,7 +6863,12 @@ msgid "Test"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.email.tsx
-msgid "Test email sent"
+#~ msgid "Test email sent"
+#~ msgstr ""
+
+#. placeholder {0}: sendTest.variables
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Test email sent to {0}."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
@@ -5852,6 +6878,10 @@ msgstr ""
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
 msgid "Text copied"
+msgstr ""
+
+#: ../../apps/web/src/routes/login.tsx
+msgid "That code did not work. Check it and try again."
 msgstr ""
 
 #: ../../apps/web/src/components/feedback.tsx
@@ -5866,8 +6896,16 @@ msgstr ""
 msgid "That is not a valid item ID."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "That is not your current password."
+msgstr ""
+
 #: ../../apps/web/src/components/feedback.tsx
 msgid "That item no longer exists."
+msgstr ""
+
+#: ../../apps/web/src/routes/setup.tsx
+msgid "That setup token is not valid. Copy it again from the server log."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
@@ -5946,8 +6984,20 @@ msgstr ""
 msgid "The file is not a vault .zip, or it is too large."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "The ID of a task, doc, member…"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "The image that stands for the workspace."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "The import stopped on an unexpected error. Try again."
+msgstr ""
+
+#: ../../apps/web/src/routes/join.$token.tsx
+msgid "The invite is for this address."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -5959,7 +7009,23 @@ msgid "The key prefixes task numbers, for example ABC-12."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
-msgid "The link works once, for this email address."
+msgid "The link stops working right away. Anyone who already joined with it keeps their account."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+#~ msgid "The link works once, for this email address."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.invites.tsx
+msgid "The link works once, for this email address. When email is set up, it is also mailed to them."
+msgstr ""
+
+#: ../../apps/web/src/routes/signup.tsx
+msgid "The link works once. Ask again here if it does not arrive."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "The logo, accent colour and default theme shown to everyone in the workspace."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/message-actions.ts
@@ -5970,9 +7036,13 @@ msgstr ""
 msgid "The message stays in the channel and links to the new task."
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.branding.tsx
-msgid "The name, accent colour and default theme shown to everyone in the workspace."
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "The name people see and the language new members start with. Accent colour, logo and theme are under <0>branding</0>."
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+#~ msgid "The name, accent colour and default theme shown to everyone in the workspace."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 msgid "The occurrence you picked and every later one."
@@ -5991,6 +7061,18 @@ msgstr ""
 msgid "The passkey could not be removed."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "The password could not be changed. It may not meet the workspace rules."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "The passwords do not match."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+msgid "The previous state is kept as a version. Docs open right now are skipped."
+msgstr ""
+
 #: ../../apps/web/src/components/actions/project-actions.ts
 msgid "The project and its tasks and docs are removed."
 msgstr ""
@@ -6005,6 +7087,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "The repeat end date is before the start."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
+msgid "The slug is how people mention the team."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
@@ -6035,6 +7121,10 @@ msgstr ""
 msgid "The whole series."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "The workspace requires it; they are asked to set it up when they sign in."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "The workspace's storage is full."
 msgstr ""
@@ -6046,6 +7136,14 @@ msgstr ""
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "Theme"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "They are not linked to anything any more."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "They cannot sign in until an admin approves them."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/member-actions.ts
@@ -6152,6 +7250,10 @@ msgstr ""
 msgid "This project is read-only. Unarchive it to allow changes again."
 msgstr ""
 
+#: ../../apps/web/src/routes/reset-password.tsx
+msgid "This reset link has expired or was already used. Ask for a new one."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/embed.tsx
 msgid "This section is no longer in the doc."
 msgstr ""
@@ -6204,6 +7306,10 @@ msgstr ""
 msgid "Through team"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Time"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "Time zone"
@@ -6218,6 +7324,7 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "To"
 msgstr ""
@@ -6250,6 +7357,7 @@ msgid "Tokens used in the chosen calendar month (UTC)."
 msgstr ""
 
 #: ../../apps/web/src/components/feedback.tsx
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Too many attempts. Wait a moment and try again."
 msgstr ""
 
@@ -6286,8 +7394,16 @@ msgstr ""
 msgid "Triage backlog"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+msgid "Try a wider date range or remove a filter."
+msgstr ""
+
 #: ../../apps/web/src/components/feedback.tsx
 msgid "Try again"
+msgstr ""
+
+#: ../../apps/web/src/routes/signup.tsx
+msgid "Try another email"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -6296,6 +7412,7 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
+#: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Turn off"
 msgstr ""
 
@@ -6313,6 +7430,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Turn off two-factor"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Turn off two-factor authentication?"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
@@ -6338,6 +7459,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Two-factor is not enabled"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Two-factor is optional in this workspace."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
@@ -6391,6 +7516,7 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.access.tsx
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "Unknown"
 msgstr ""
 
@@ -6498,22 +7624,35 @@ msgstr ""
 msgid "Updated to"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Upload limit"
+msgstr ""
+
 #. placeholder {0}: formatBytes(i18n.locale, data.storage.uploadLimitBytes)
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "Upload limit {0}"
+#~ msgid "Upload limit {0}"
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.storage.tsx
+msgid "Upload limit per file"
 msgstr ""
 
 #. placeholder {0}: formatBytes(i18n.locale, data.uploadLimitBytes)
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Upload limit per file: {0}"
-msgstr ""
+#~ msgid "Upload limit per file: {0}"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 msgid "Upload logo"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
 msgid "Uploading…"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+msgid "Uploads fail once the quota is reached."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/task-actions.ts
@@ -6526,6 +7665,18 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 msgid "Usage"
+msgstr ""
+
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "Use another email"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
+msgstr ""
+
+#: ../../apps/web/src/routes/setup.tsx
+msgid "Use at least 10 characters."
 msgstr ""
 
 #: ../../apps/web/src/components/tags/tag-field.tsx
@@ -6543,6 +7694,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Used"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.branding.tsx
+msgid "Used sparingly: primary buttons, selection and focus."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
@@ -6572,6 +7727,12 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Verify integrity"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../../apps/web/src/routes/_app.admin.index.tsx
+#: ../../apps/web/src/routes/login.tsx
+msgid "Verifying…"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
@@ -6610,6 +7771,10 @@ msgstr ""
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
 msgid "Viewer"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.editor.tsx
+msgid "Vim keybindings in the Markdown tab."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.editor.tsx
@@ -6657,20 +7822,36 @@ msgstr ""
 msgid "Welcome back, {0}"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "What owners and admins can see of your conversations."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "When"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "When off, only owners and admins create invites."
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 msgid "Which occurrences should this change apply to?"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.settings.notifications.tsx
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
 msgid "Who can read what"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.notifications.tsx
+msgid "Who can read your messages is explained under <0>privacy</0>."
 msgstr ""
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 msgid "Who can see and manage this project."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.workspace.tsx
+msgid "Who may invite people. How long audit records are kept is under <0>retention</0>."
 msgstr ""
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
@@ -6681,10 +7862,16 @@ msgstr ""
 msgid "WIP limit"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Without it, invite and reset links are copied and sent by hand, and email notifications are off."
+msgstr ""
+
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
+#: ../../apps/web/src/routes/_app.admin.index.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
+#: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 msgid "Workspace"
 msgstr ""
@@ -6698,7 +7885,12 @@ msgid "Workspace appearance"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
-msgid "Workspace default"
+#~ msgid "Workspace default"
+#~ msgstr ""
+
+#. placeholder {0}: LOCALE_NAMES[me.workspace.defaultLocale]
+#: ../../apps/web/src/routes/_app.settings.profile.tsx
+msgid "Workspace default ({0})"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.graph.tsx
@@ -6709,7 +7901,6 @@ msgstr ""
 msgid "Workspace health at a glance."
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.branding.tsx
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #: ../../apps/web/src/routes/setup.tsx
 msgid "Workspace name"
@@ -6729,12 +7920,12 @@ msgid "Workspace settings"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
-msgid "Workspace settings saved"
-msgstr ""
+#~ msgid "Workspace settings saved"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
-msgid "Workspace teams"
-msgstr ""
+#~ msgid "Workspace teams"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Writing notes"
@@ -6780,6 +7971,10 @@ msgstr ""
 msgid "You can no longer add docs there."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "You can no longer sign in with it. Your password and other passkeys keep working."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "You can read this document. Ask an editor to change it."
 msgstr ""
@@ -6790,6 +7985,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "You cannot open this document."
+msgstr ""
+
+#: ../../apps/web/src/routes/signup.tsx
+msgid "You cannot sign in until then."
 msgstr ""
 
 #: ../../apps/web/src/components/feedback.tsx
@@ -6804,6 +8003,10 @@ msgstr ""
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
 msgid "notify.fallback"
+msgstr ""
+
+#: ../../apps/web/src/components/settings/parts.tsx
+msgid "You have unsaved changes."
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6824,8 +8027,16 @@ msgstr ""
 msgid "You're all caught up"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.security.tsx
+msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.calendar.tsx
 msgid "Your events, shared calendars and task due dates."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.privacy.tsx
+msgid "Your file was downloaded."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
