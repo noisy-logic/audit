@@ -297,16 +297,13 @@ describe("conflicts", () => {
     h.imap.server.deleteMailbox("Projects")
     const projects = await folderId(h, "Projects")
 
-    await h.json(
-      h.host.call(h.alice, "POST", "/messages/actions", {
-        body: { messageIds: [one!.id], action: "archive" },
-      }),
-    )
-    await h.json(
-      h.host.call(h.alice, "POST", "/messages/actions", {
-        body: { messageIds: [two!.id], action: "move", folderId: projects },
-      }),
-    )
+    // Live sync may notice either deletion first; the action then finds nothing to act on.
+    const act = async (body: Record<string, unknown>) => {
+      const answer = await h.host.call(h.alice, "POST", "/messages/actions", { body })
+      expect([200, 404]).toContain(answer.status)
+    }
+    await act({ messageIds: [one!.id], action: "archive" })
+    await act({ messageIds: [two!.id], action: "move", folderId: projects })
     // The server refused the move into a folder it no longer has, and has no first message.
     await eventually(async () => {
       const all = await rows(h)
