@@ -2581,9 +2581,7 @@ msgstr "Conversas sem uso por mais tempo que isso são excluídas, junto com sua
 msgid "Copied"
 msgstr "Copiado"
 
-#: ../../apps/web/src/components/docs/collab-editor.tsx
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#: ../../apps/web/src/components/editor/rich-toolbar.tsx
+#: ../../apps/web/src/components/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
 msgstr "Copiado como Markdown"
 
@@ -2667,6 +2665,7 @@ msgid "Could not change language"
 msgstr "Não foi possível alterar o idioma"
 
 #: ../../apps/web/src/components/actions/shared.ts
+#: ../../apps/web/src/components/editor/restricted-clipboard.ts
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Could not copy"
@@ -6664,8 +6663,12 @@ msgstr "Offline"
 #~ msgstr "Sem conexão: as alterações ficam guardadas até a conexão voltar"
 
 #: ../../apps/web/src/components/docs/status-bar.tsx
-msgid "Offline: your edits are kept on this device and sync when you reconnect"
-msgstr "Offline: suas edições ficam neste dispositivo e são sincronizadas quando a conexão voltar"
+msgid "Offline: your edits are kept in this tab and sync when you reconnect"
+msgstr "Offline: suas edições ficam nesta aba e são sincronizadas quando a conexão voltar"
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+#~ msgid "Offline: your edits are kept on this device and sync when you reconnect"
+#~ msgstr "Offline: suas edições ficam neste dispositivo e são sincronizadas quando a conexão voltar"
 
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
 msgid "Older records are removed by a daily job. Shortening a period removes records at the next run."
@@ -8010,6 +8013,7 @@ msgstr "Limite restrito"
 
 #: ../../apps/web/src/components/docs/embed.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
+#: ../../apps/web/src/components/editor/restricted-clipboard.ts
 #: ../../apps/web/src/components/mentions/entity-chip.tsx
 #: ../../apps/web/src/components/mentions/link-preview.tsx
 #: ../../apps/web/src/components/mentions/wikilink-chip.tsx

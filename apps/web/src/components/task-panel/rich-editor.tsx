@@ -13,6 +13,7 @@ import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
 import { RichToolbar } from "../editor/rich-toolbar.tsx"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
+import { useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { TagInput } from "../tags/tag-input.ts"
 import { TagPickerMenu, useTagPicker } from "../tags/tag-picker.tsx"
 
@@ -48,9 +49,11 @@ export function RichEditor({ value, label, onChange, tags = false }: RichEditorP
   })
   const tagPicker = useTagPicker()
   const links = useLinkNavigation()
+  const restrictedClipboard = useRestrictedClipboard()
   const editor = useEditor({
     extensions: [
       ...baseExtensions,
+      restrictedClipboard,
       picker.extension,
       wikilink.extension,
       ...(tags ? [tagPicker.extension, TagInput] : []),

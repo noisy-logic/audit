@@ -14,6 +14,8 @@ import {
   ListPlus,
 } from "lucide-react"
 import type { MessageId } from "@audit/domain/ids"
+import type { JsonNode } from "@audit/editor/json"
+import { readerText } from "../editor/restricted-clipboard.ts"
 import { callApi } from "../../lib/api.ts"
 import { messageHref } from "../../lib/entity-links.ts"
 import { sessionQuery } from "../../lib/queries.ts"
@@ -106,7 +108,11 @@ export const useMessageActions = (target: MessageTarget | null): ReadonlyArray<A
         label: t`Copy text`,
         icon: Copy,
         disabled: deleted,
-        run: () => copy(message.bodyText, t`Text copied`),
+        run: () => {
+          void readerText(queryClient, message.body as JsonNode).then((text) =>
+            copy(text, t`Text copied`),
+          )
+        },
       },
       {
         id: "copy-link",

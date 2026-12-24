@@ -38,6 +38,7 @@ import { chatExtensions, CHAT_INPUT_RULES } from "../docs/editor-extensions.ts"
 import { SlashCommand, type SlashItem, type SlashState } from "../docs/slash.ts"
 import { SlashMenu } from "../docs/slash-menu.tsx"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
+import { useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { emptyDoc } from "../task-panel/rich-text.ts"
 import { callApi } from "../../lib/api.ts"
 import { uploadFile } from "../../lib/upload.ts"
@@ -423,6 +424,7 @@ export function Composer({
     },
   })
   const links = useLinkNavigation()
+  const restrictedClipboard = useRestrictedClipboard()
   const startDoc = initial ?? (draftKey === undefined ? undefined : readDraft(draftKey)) ?? emptyDoc
   const [empty, setEmpty] = useState(() => isBlankDoc(startDoc))
   const typingAt = useRef(0)
@@ -446,6 +448,7 @@ export function Composer({
   const editor = useEditor({
     extensions: [
       ...chatExtensions,
+      restrictedClipboard,
       picker.extension,
       wikilink.extension,
       SlashCommand.configure({ onState: setSlash }),

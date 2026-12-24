@@ -37,8 +37,7 @@ import { useAiPageContext } from "../ai/ai-store.ts"
 import type { AnchorRange } from "./comments-anchor.ts"
 import { DocEditor } from "./collab-editor.tsx"
 import { DocAiMenu } from "./doc-ai-menu.tsx"
-import { useCopyText } from "../actions/shared.ts"
-import { toMarkdown } from "../editor/markdown-clipboard.ts"
+import { useCopyMarkdown } from "../editor/restricted-clipboard.ts"
 import { FindBar } from "../editor/find-bar.tsx"
 import { focusEditor, focusEnd } from "../editor/focus-editor.ts"
 import { MobileToolbar } from "../editor/mobile-toolbar.tsx"
@@ -251,7 +250,7 @@ const DocPaneBody = ({
   const sourceRef = useRef<TextSurface | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
-  const copy = useCopyText()
+  const copyMarkdown = useCopyMarkdown()
   useAiPageContext(docId)
   const anchors = anchorsOf(comments.data ?? [])
   const tabs = useDocTabs()
@@ -525,7 +524,7 @@ const DocPaneBody = ({
                 <MenuItem
                   onClick={() => {
                     const current = surface()
-                    if (current !== null) copy(toMarkdown(current.doc()), t`Copied as Markdown`)
+                    if (current !== null) void copyMarkdown(current.doc())
                   }}
                 >
                   {t`Copy as Markdown`}

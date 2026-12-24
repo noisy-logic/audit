@@ -51,8 +51,8 @@ import { anchorsQuery, docQuery, entityRefQuery } from "./queries.ts"
 import { insertBlock } from "../editor/insert-block.ts"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
 import { LivePreview } from "../editor/live-preview.ts"
-import { selectionDoc, toMarkdown } from "../editor/markdown-clipboard.ts"
-import { useCopyText } from "../actions/shared.ts"
+import { selectionDoc } from "../editor/markdown-clipboard.ts"
+import { useCopyMarkdown, useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { Folding } from "../blocks/folding.ts"
 import { syncState, type SyncState } from "./sync-state.ts"
 import { useOnline } from "../../lib/connection.ts"
@@ -314,11 +314,13 @@ const LiveEditor = (
   })
   const links = useLinkNavigation()
   const queryClient = useQueryClient()
-  const copy = useCopyText()
+  const copyMarkdown = useCopyMarkdown()
+  const restrictedClipboard = useRestrictedClipboard()
   const editor = useEditor(
     {
       extensions: [
         ...collabExtensions(ydoc, provider, user),
+        restrictedClipboard,
         picker.extension,
         wikilink.extension,
         tags.extension,
@@ -550,8 +552,7 @@ const LiveEditor = (
             size="sm"
             variant="outline"
             onClick={() => {
-              if (editor !== null)
-                copy(toMarkdown(selectionDoc(editor.state)), t`Copied as Markdown`)
+              if (editor !== null) void copyMarkdown(selectionDoc(editor.state))
             }}
           >
             <Trans>Copy as Markdown</Trans>
