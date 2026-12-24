@@ -3308,7 +3308,7 @@ msgstr "Solto."
 msgid "Due"
 msgstr "Vence"
 
-#. placeholder {0}: data.dueAt.toLocaleDateString(undefined, { timeZone: "UTC" })
+#. placeholder {0}: formatDate(data.dueAt, "UTC")
 #: ../../apps/web/src/components/docs/nodes.tsx
 msgid "Due {0}"
 msgstr "Vence em {0}"
@@ -6447,8 +6447,16 @@ msgid "Off"
 msgstr "Desligado"
 
 #: ../../apps/web/src/components/docs/status-bar.tsx
-msgid "Offline: changes are kept until the connection is back"
-msgstr "Sem conexão: as alterações ficam guardadas até a conexão voltar"
+msgid "Offline"
+msgstr "Offline"
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+#~ msgid "Offline: changes are kept until the connection is back"
+#~ msgstr "Sem conexão: as alterações ficam guardadas até a conexão voltar"
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "Offline: your edits are kept on this device and sync when you reconnect"
+msgstr "Offline: suas edições ficam neste dispositivo e são sincronizadas quando a conexão voltar"
 
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
 msgid "Older records are removed by a daily job. Shortening a period removes records at the next run."
@@ -8007,6 +8015,7 @@ msgid "Saving a version before the first change…"
 msgstr "Salvando uma versão antes da primeira alteração…"
 
 #: ../../apps/web/src/components/docs/source/source-editor.tsx
+#: ../../apps/web/src/components/docs/status-bar.tsx
 #: ../../apps/web/src/components/settings/parts.tsx
 msgid "Saving…"
 msgstr "Salvando…"

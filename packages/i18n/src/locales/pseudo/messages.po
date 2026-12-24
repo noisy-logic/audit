@@ -3239,7 +3239,7 @@ msgstr ""
 msgid "Due"
 msgstr ""
 
-#. placeholder {0}: data.dueAt.toLocaleDateString(undefined, { timeZone: "UTC" })
+#. placeholder {0}: formatDate(data.dueAt, "UTC")
 #: ../../apps/web/src/components/docs/nodes.tsx
 msgid "Due {0}"
 msgstr ""
@@ -6329,7 +6329,15 @@ msgid "Off"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/status-bar.tsx
-msgid "Offline: changes are kept until the connection is back"
+msgid "Offline"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+#~ msgid "Offline: changes are kept until the connection is back"
+#~ msgstr ""
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "Offline: your edits are kept on this device and sync when you reconnect"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
@@ -7852,6 +7860,7 @@ msgid "Saving a version before the first change…"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/source/source-editor.tsx
+#: ../../apps/web/src/components/docs/status-bar.tsx
 #: ../../apps/web/src/components/settings/parts.tsx
 msgid "Saving…"
 msgstr ""
