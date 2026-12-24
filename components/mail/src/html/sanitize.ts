@@ -171,22 +171,38 @@ export interface SanitizedMail {
   readonly textFallback: boolean
 }
 
+interface DomNode {
+  readonly type: string
+  readonly name?: string
+  readonly data?: string
+  readonly children?: ReadonlyArray<DomNode>
+}
+
+/** The text of the message's `<style>` elements, walked without recursion (input nests freely). */
 const styleBlocks = (html: string): string => {
   const parts: Array<string> = []
-  const visit = (node: { type: string; name?: string; children?: Array<unknown> }): void => {
+  const pending: Array<DomNode> = [parseDocument(html) as unknown as DomNode]
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
     if (node.type === "style") {
       for (const child of node.children ?? []) {
-        const text = child as { type: string; data?: string }
-        if (text.type === "text" && text.data !== undefined) parts.push(text.data)
+        if (child.type === "text" && child.data !== undefined) parts.push(child.data)
       }
-      return
+      continue
     }
     // CSS inside foreign or inert content is not a style sheet of the message.
-    if (node.name === "svg" || node.name === "math" || node.name === "template") return
-    for (const child of node.children ?? []) visit(child as typeof node)
+    if (node.name === "svg" || node.name === "math" || node.name === "template") continue
+    for (const child of (node.children ?? []).toReversed()) pending.push(child)
   }
-  visit(parseDocument(html) as unknown as { type: string; children: Array<unknown> })
   return sanitizeStyleSheet(parts.join("\n"))
+}
+
+/** A `cid:` reference without its scheme, brackets and percent-encoding; null when malformed. */
+const contentIdOf = (source: string): string | null => {
+  try {
+    return decodeURIComponent(source.slice(4)).replace(/^<|>$/g, "")
+  } catch {
+    return null
+  }
 }
 
 type Element = DefaultTreeAdapterMap["element"]
@@ -229,11 +245,15 @@ export const parserDifferential = (fragment: string, imageOrigin: string): strin
     }
     return null
   }
-  const walk = (parent: ParentNode): string | null => {
-    for (const node of parent.childNodes) {
-      if (!("tagName" in node)) continue
-      const problem = check(node) ?? walk(node)
-      if (problem !== null) return problem
+  const walk = (root: ParentNode): string | null => {
+    const pending: Array<ParentNode> = [root]
+    for (let parent = pending.pop(); parent !== undefined; parent = pending.pop()) {
+      for (const node of parent.childNodes) {
+        if (!("tagName" in node)) continue
+        const problem = check(node)
+        if (problem !== null) return problem
+        pending.push(node)
+      }
     }
     return null
   }
@@ -283,7 +303,8 @@ export const sanitizeMailHtml = (
         const { src, ...rest } = attribs
         const source = (src ?? "").trim()
         if (/^cid:/i.test(source)) {
-          const url = images.cid(decodeURIComponent(source.slice(4)).replace(/^<|>$/g, ""))
+          const contentId = contentIdOf(source)
+          const url = contentId === null ? null : images.cid(contentId)
           return { tagName, attribs: url === null ? rest : { ...rest, src: url } }
         }
         if (REMOTE.test(source) || source.startsWith("//")) {
