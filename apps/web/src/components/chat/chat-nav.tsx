@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -148,10 +148,17 @@ function Section({
   readonly children: ReactNode
 }) {
   const [open, setOpen] = useState(() => !readClosedSections().includes(id))
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   return (
     <Collapsible
       open={open}
       onOpenChange={(next) => {
+        // Folding removes the rows; focus on one of them (a click that does not focus the
+        // button, as in Safari, or a shortcut) would fall to the page, so it moves to the toggle.
+        if (!next && panelRef.current?.contains(document.activeElement) === true) {
+          triggerRef.current?.focus()
+        }
         setOpen(next)
         const closed = readClosedSections().filter((other) => other !== id)
         try {
@@ -163,7 +170,10 @@ function Section({
       render={<section aria-label={title} />}
     >
       <div className="flex items-center gap-1 pe-1">
-        <CollapsibleTrigger className="group/section flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11">
+        <CollapsibleTrigger
+          ref={triggerRef}
+          className="group/section flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11"
+        >
           <ChevronRight
             className="size-3.5 shrink-0 motion-safe:transition-transform group-data-panel-open/section:rotate-90"
             aria-hidden
@@ -172,7 +182,7 @@ function Section({
         </CollapsibleTrigger>
         {actions}
       </div>
-      <CollapsibleContent>{children}</CollapsibleContent>
+      <CollapsibleContent ref={panelRef}>{children}</CollapsibleContent>
     </Collapsible>
   )
 }
@@ -325,12 +335,7 @@ export function ChatNav({ meId, standalone = false, closeGutter = false }: ChatN
 
         {channels.isPending ? <SkeletonRows /> : null}
         {channels.isError ? (
-          <div className="space-y-2 px-2 py-3">
-            <ErrorMessage error={channels.error} />
-            <Button variant="outline" size="sm" onClick={() => void channels.refetch()}>
-              <Trans>Try again</Trans>
-            </Button>
-          </div>
+          <ErrorMessage error={channels.error} size="sm" onRetry={() => void channels.refetch()} />
         ) : null}
 
         {channels.isSuccess && filtering && visible.length === 0 ? (

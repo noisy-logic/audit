@@ -118,7 +118,10 @@ export const useMessageActions = (target: MessageTarget | null): ReadonlyArray<A
     ...(own && !deleted
       ? [
           [
-            { id: "edit", label: t`Edit`, icon: Pencil, run: target.onEdit },
+            // Lists without an inline editor (Saved, Threads) leave Edit out rather than show a dead item.
+            ...(target.onEdit === undefined
+              ? []
+              : [{ id: "edit", label: t`Edit`, icon: Pencil, run: target.onEdit }]),
             {
               id: "delete",
               label: t`Delete`,

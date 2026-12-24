@@ -9,6 +9,7 @@ import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
+import { announce } from "../../lib/announce.ts"
 import { callApi } from "../../lib/api.ts"
 import { channelQuery, chatKeys, messageChangeKeys, threadQuery } from "../../lib/chat.ts"
 import { ErrorMessage } from "../feedback.tsx"
@@ -39,7 +40,6 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
   const atBottom = useRef(true)
   const lastSent = useRef<string | null>(null)
   const seenNewest = useRef<string | null>(null)
-  const [announcement, setAnnouncement] = useState("")
   const [error, setError] = useState<unknown>(null)
 
   const data = thread.data
@@ -91,22 +91,25 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
     return () => observer.disconnect()
   }, [])
 
-  // A polite summary of new replies from others, for screen readers.
+  // A polite summary of new replies from others, through the shell's live region.
+  // A thread without replies counts as seen up to "", so its first reply is said too.
   useEffect(() => {
-    const last = replies[replies.length - 1]
-    if (last === undefined) return
+    if (!thread.isSuccess) return
+    const last = replies.at(-1)?.id ?? ""
     const previous = seenNewest.current
-    seenNewest.current = last.id
-    if (previous === null || last.id <= previous) return
-    const fresh = replies.filter((reply) => reply.id > previous && reply.author.id !== meId)
+    seenNewest.current = last
+    if (previous === null || last <= previous) return
+    const fresh = replies.filter(
+      (reply) => reply.id > previous && reply.author.id !== meId && reply.deletedAt === null,
+    )
     const [first] = fresh
     if (first === undefined) return
-    setAnnouncement(
+    announce(
       fresh.length === 1
         ? t`Reply from ${first.author.name}: ${first.bodyText.slice(0, 140)}`
         : t`${fresh.length} new replies`,
     )
-  }, [replies, meId, t])
+  }, [replies, thread.isSuccess, meId, t])
 
   const follow = useMutation({
     mutationFn: () =>
@@ -254,9 +257,6 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
           )}
         </div>
       </div>
-      <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {announcement}
-      </p>
       <div className="shrink-0 px-3 pt-2 pb-3 md:px-4">
         {archived ? (
           <p className="rounded-lg border border-hairline bg-elevated px-3 py-3 text-sm text-fg-muted">

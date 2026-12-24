@@ -11,6 +11,7 @@ import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Spinner } from "@audit/ui/spinner.tsx"
+import { announce } from "../../lib/announce.ts"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { channelQuery, chatKeys, messageChangeKeys, messagesQuery } from "../../lib/chat.ts"
@@ -110,7 +111,6 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   const [draft, setDraft] = useState<{ key: number; body: RichDoc } | null>(null)
   const [showJump, setShowJump] = useState(false)
   const [unseen, setUnseen] = useState(0)
-  const [announcement, setAnnouncement] = useState("")
   useAiPageContext(channelId)
   const ai = useChannelAi(channelId, (text) =>
     setDraft((previous) => ({ key: (previous?.key ?? 0) + 1, body: paragraphDoc(text) })),
@@ -163,7 +163,6 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
     seenNewest.current = null
     setShowJump(false)
     setUnseen(0)
-    setAnnouncement("")
   }, [channelId])
 
   const stickToBottom = () => {
@@ -244,16 +243,21 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   }, [])
 
   // New messages from others: counted on the jump button while reading history, and announced
-  // to screen readers in one polite summary per batch (never the whole list again).
+  // through the shell's live region in one polite summary per batch (never the whole list again).
+  // Thread replies are said by the open thread, not here.
+  // An empty channel counts as seen up to "", so its very first message is said too.
   useEffect(() => {
-    const newest = allMessages[allMessages.length - 1]
-    if (newest === undefined) return
+    if (!messages.isSuccess) return
+    const newest = allMessages.at(-1)?.id ?? ""
     const previous = seenNewest.current
-    seenNewest.current = newest.id
-    if (previous === null || newest.id <= previous) return
+    seenNewest.current = newest
+    if (previous === null || newest <= previous) return
     const fresh = allMessages.filter(
       (message) =>
-        message.id > previous && message.author.id !== meId && message.deletedAt === null,
+        message.id > previous &&
+        message.author.id !== meId &&
+        message.deletedAt === null &&
+        message.threadRootId === null,
     )
     const [first] = fresh
     if (first === undefined) return
@@ -261,14 +265,14 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
     const names = [...new Set(fresh.map((message) => message.author.name))]
     const excerpt =
       first.bodyText.length > 140 ? `${first.bodyText.slice(0, 140)}…` : first.bodyText
-    setAnnouncement(
+    announce(
       fresh.length === 1
         ? t`${first.author.name}: ${excerpt}`
         : names.length <= 3
           ? t`${fresh.length} new messages from ${names.join(", ")}`
           : t`${fresh.length} new messages`,
     )
-  }, [allMessages, meId, t])
+  }, [allMessages, messages.isSuccess, meId, t])
 
   const markRead = () => {
     const el = scrollRef.current
@@ -342,12 +346,15 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
 
   const join = useMutation({
     mutationFn: () => callApi((api) => api.chat.joinChannel({ params: { channelId } })),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      const joined = header.data?.channel
+      if (joined !== undefined) announce(t`You joined ${channelTitle(joined)}`)
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: chatKeys.channels }),
         queryClient.invalidateQueries({ queryKey: chatKeys.browse }),
         queryClient.invalidateQueries({ queryKey: chatKeys.channel(channelId) }),
-      ]),
+      ])
+    },
     onError: (caught) => setError(caught),
   })
 
@@ -521,10 +528,6 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
           </Button>
         ) : null}
       </div>
-
-      <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {announcement}
-      </p>
 
       <ChannelAiReply ai={ai} />
 

@@ -591,7 +591,19 @@ export function Composer({
       <MentionPickerMenu picker={picker} />
       <WikilinkPickerMenu picker={wikilink} />
       {slash === null ? null : <SlashMenu state={slash} />}
-      <div className="rounded-lg border border-control bg-surface focus-within:border-focus focus-within:outline-1 focus-within:outline-focus">
+      {/* Files dropped on the toolbar or the border land in the message too, never in the tab. */}
+      <div
+        className="rounded-lg border border-control bg-surface focus-within:border-focus focus-within:outline-1 focus-within:outline-focus"
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault()
+        }}
+        onDrop={(event) => {
+          // A drop on the text itself was taken by the editor already.
+          if (event.defaultPrevented || event.dataTransfer.files.length === 0) return
+          event.preventDefault()
+          void attach([...event.dataTransfer.files])
+        }}
+      >
         {formatting && editor !== null ? <FormattingBar editor={editor} /> : null}
         <div className="relative">
           <EditorContent editor={editor} />

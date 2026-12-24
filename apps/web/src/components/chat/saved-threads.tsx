@@ -99,46 +99,56 @@ export function ThreadsView() {
         <ul className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline">
           {threads.data.map((thread: ThreadSummary) => (
             <li key={thread.root.id}>
-              <Link
-                to={messageHref(thread.root.channelId, thread.root.id)}
-                className="flex gap-3 p-3 outline-none hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+              {/* The root message's menu: Save, Copy text, Copy link and, for your own, Edit. */}
+              <EntityContextMenu
+                target={{
+                  kind: "message",
+                  message: thread.root,
+                  channelId: thread.root.channelId,
+                  canPin: false,
+                }}
               >
-                <Avatar className="size-8 rounded-md">
-                  <AvatarFallback className="bg-tint rounded-md">
-                    {initials(thread.root.author.name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-2 text-xs text-fg-muted">
-                    <span className="min-w-0 truncate">
-                      <span className="font-medium text-fg">{thread.root.author.name}</span>
-                      {" · "}#{thread.channelName}
-                    </span>
-                    {thread.unreadReplies > 0 ? (
-                      <span className="ms-auto shrink-0 rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-fg">
-                        <span aria-hidden>{thread.unreadReplies}</span>
-                        <span className="sr-only">
-                          {plural(thread.unreadReplies, {
-                            one: "# unread reply",
-                            other: "# unread replies",
-                          })}
-                        </span>
+                <Link
+                  to={messageHref(thread.root.channelId, thread.root.id)}
+                  className="flex gap-3 p-3 outline-none hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                >
+                  <Avatar className="size-8 rounded-md">
+                    <AvatarFallback className="bg-tint rounded-md">
+                      {initials(thread.root.author.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs text-fg-muted">
+                      <span className="min-w-0 truncate">
+                        <span className="font-medium text-fg">{thread.root.author.name}</span>
+                        {" · "}#{thread.channelName}
                       </span>
-                    ) : null}
+                      {thread.unreadReplies > 0 ? (
+                        <span className="ms-auto shrink-0 rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-fg">
+                          <span aria-hidden>{thread.unreadReplies}</span>
+                          <span className="sr-only">
+                            {plural(thread.unreadReplies, {
+                              one: "# unread reply",
+                              other: "# unread replies",
+                            })}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="line-clamp-2 text-base text-fg">{thread.root.bodyText}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+                      <MessageSquare className="size-3" aria-hidden />
+                      {plural(thread.root.replyCount, { one: "# reply", other: "# replies" })}
+                      {thread.lastReplyAt === null ? null : (
+                        <time dateTime={new Date(thread.lastReplyAt).toISOString()}>
+                          {" · "}
+                          {t`Last reply ${formatMessageTime(thread.lastReplyAt, i18n.locale, "short")}`}
+                        </time>
+                      )}
+                    </p>
                   </div>
-                  <p className="line-clamp-2 text-base text-fg">{thread.root.bodyText}</p>
-                  <p className="flex items-center gap-1.5 text-xs text-fg-muted">
-                    <MessageSquare className="size-3" aria-hidden />
-                    {plural(thread.root.replyCount, { one: "# reply", other: "# replies" })}
-                    {thread.lastReplyAt === null ? null : (
-                      <time dateTime={new Date(thread.lastReplyAt).toISOString()}>
-                        {" · "}
-                        {t`Last reply ${formatMessageTime(thread.lastReplyAt, i18n.locale, "short")}`}
-                      </time>
-                    )}
-                  </p>
-                </div>
-              </Link>
+                </Link>
+              </EntityContextMenu>
             </li>
           ))}
         </ul>
