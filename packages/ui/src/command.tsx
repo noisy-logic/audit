@@ -4,7 +4,7 @@ import { cn } from "cn"
 import { SearchIcon } from "lucide-react"
 import type * as React from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog.tsx"
-import { itemClass } from "./popup.ts"
+import { rowClass } from "./popup.ts"
 
 /** A filterable list of actions (cmdk) in our styles. */
 export function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
@@ -112,7 +112,7 @@ export function CommandItem({
   return (
     <CommandPrimitive.Item
       className={cn(
-        itemClass,
+        rowClass,
         "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-tint",
         className,
       )}
