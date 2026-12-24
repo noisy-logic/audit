@@ -304,6 +304,8 @@ export const taskDetailQuery = (taskId: TaskId) =>
   queryOptions({
     queryKey: keys.task(taskId),
     queryFn: () => callApi((api) => api.tasks.get({ params: { taskId } })),
+    // A refused task is not asked for again by each part of the page that reads it.
+    retryOnMount: false,
   })
 
 /** Inbox entries: unarchived by default, or the archived list. Realtime invalidates the prefix. */

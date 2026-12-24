@@ -4720,6 +4720,10 @@ msgstr "It could not be uninstalled. Try again."
 msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 msgstr "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "It may be private, or it no longer exists."
+msgstr "It may be private, or it no longer exists."
+
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
 msgstr "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
@@ -10803,6 +10807,10 @@ msgstr "You can still manage labels below."
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "You can’t open this conversation"
 msgstr "You can’t open this conversation"
+
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "You can’t open this document"
+msgstr "You can’t open this document"
 
 #: ../../apps/web/src/components/board/board-mutations.ts
 msgid "You cannot move this task."

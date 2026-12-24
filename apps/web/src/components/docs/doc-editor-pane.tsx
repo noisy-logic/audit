@@ -8,6 +8,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Lock,
   Pencil,
   SlidersHorizontal,
   X,
@@ -31,7 +32,8 @@ import { clockVars } from "@audit/editor/template-vars"
 import { projectsQuery, sessionQuery } from "../../lib/queries.ts"
 import { useRecordRecent } from "../../lib/search.ts"
 import { modKey } from "../../lib/platform.ts"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { errorKind } from "../../lib/errors.ts"
 import { EntityActionsButton } from "../actions/entity-menu.tsx"
 import { useAiPageContext } from "../ai/ai-store.ts"
 import type { AnchorRange } from "./comments-anchor.ts"
@@ -122,11 +124,25 @@ export interface DocEditorPaneProps {
 
 /** One note: its view header, inline title, properties and editor. Used by every tab group. */
 export const DocEditorPane = (props: DocEditorPaneProps) => {
+  const { t } = useLingui()
   const detail = useQuery(docQuery(props.docId))
   const session = useQuery(sessionQuery)
   useRecordRecent(props.docId)
   if (detail.isPending || session.isPending) return <LoadingRows />
-  if (detail.isError) return <ErrorMessage error={detail.error} />
+  if (detail.isError) {
+    const kind = errorKind(detail.error)
+    if (kind !== "notFound" && kind !== "forbidden") return <ErrorMessage error={detail.error} />
+    // Hidden and deleted read the same, so the notice tells nothing about a doc kept from them.
+    return (
+      <div className="m-auto w-full max-w-md p-4">
+        <EmptyState
+          icon={Lock}
+          title={t`You can’t open this document`}
+          description={t`It may be private, or it no longer exists.`}
+        />
+      </div>
+    )
+  }
   if (session.isError) return <ErrorMessage error={session.error} />
   if (session.data === null) return <LoadingRows />
   return (

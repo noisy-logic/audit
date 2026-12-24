@@ -55,6 +55,8 @@ export const docQuery = (docId: DocId) =>
     queryKey: docKeys.doc(docId),
     queryFn: () => callApi((api) => api.docs.get({ params: { docId } })),
     retry: false,
+    // Each part of the page reading the doc would otherwise ask again after a refusal.
+    retryOnMount: false,
   })
 
 export const versionsQuery = (docId: DocId) =>

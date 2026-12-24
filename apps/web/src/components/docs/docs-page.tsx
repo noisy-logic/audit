@@ -29,6 +29,7 @@ import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { callApi } from "../../lib/api.ts"
 import { docHref, docLocation } from "../../lib/entity-links.ts"
+import { errorKind } from "../../lib/errors.ts"
 import { modKey } from "../../lib/platform.ts"
 import { sessionQuery } from "../../lib/queries.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
@@ -256,11 +257,20 @@ export const DocsWorkspace = ({
   // The route moved to a doc: as in Obsidian, the current tab follows it (keeping where it was
   // for Back), unless the doc is open in a tab already, the move asked for a new tab, or the
   // current tab is pinned. Opening the page fresh (a reload, a typed address) opens a tab.
+  // A doc this person cannot open gets no tab (it would read "Untitled"); one already open for it
+  // (it was deleted, or access was taken away) closes.
+  const routeDoc = useQuery({ ...docQuery(docId ?? ("" as DocId)), enabled: docId !== null })
+  const routeDocLoaded = routeDoc.isSuccess
+  const routeDocKind = routeDoc.isError ? errorKind(routeDoc.error) : null
+  const routeDocFailed = routeDocKind === "notFound" || routeDocKind === "forbidden"
+  useEffect(() => {
+    if (docId !== null && routeDocFailed) closeTab(docId)
+  }, [docId, routeDocFailed])
   const shownDoc = useRef<DocId | null>(null)
   useEffect(() => {
+    if (docId === null || !routeDocLoaded) return
     const before = shownDoc.current
     shownDoc.current = docId
-    if (docId === null) return
     const now = docTabsNow()
     const isOpen = now.tabs.some((tab) => tab.id === docId)
     if (before === null || before === docId || isOpen || now.pendingReplace?.to === docId) {
@@ -268,7 +278,7 @@ export const DocsWorkspace = ({
     } else {
       navigateInTab(before, { id: docId, projectKey })
     }
-  }, [docId, projectKey])
+  }, [docId, projectKey, routeDocLoaded])
 
   // A new-doc request (the command palette, a sub-doc) opens its dialog from the file tree's
   // toolbar, so the files view must be on screen.
@@ -323,6 +333,9 @@ export const DocsWorkspace = ({
     ...docQuery(activeDoc ?? ("" as DocId)),
     enabled: activeDoc !== null,
   })
+  // A doc this person cannot open (hidden, deleted) shows only its pane's notice: no status, links or
+  // outline for it.
+  const openableDoc = activeDetail.isError ? null : (activeDoc ?? null)
   const activeRole = activeDetail.data?.myRole
   const activeCanWrite = activeRole === "manager" || activeRole === "editor"
   const sourceMode =
@@ -776,7 +789,7 @@ export const DocsWorkspace = ({
 
   const rightPane = (
     <RightSidebar
-      docId={activeDoc ?? null}
+      docId={openableDoc}
       view={layout.rightView}
       onViewChange={(rightView) => setLayout((current) => ({ ...current, rightView }))}
       editor={activeGroup === "side" && showSplit ? sideEditor : mainEditor}
@@ -1049,7 +1062,7 @@ export const DocsWorkspace = ({
 
   const statusBar = (
     <StatusBar
-      docId={activeDoc ?? null}
+      docId={openableDoc}
       editor={activeGroup === "side" && showSplit ? sideEditor : mainEditor}
       view={activeView}
       views={activeCanWrite ? (sourceMode ? ["read", "edit", "source"] : ["read", "edit"]) : []}

@@ -37,6 +37,8 @@ export const channelQuery = (channelId: ChannelId) =>
   queryOptions({
     queryKey: chatKeys.channel(channelId),
     queryFn: () => callApi((api) => api.chat.channel({ params: { channelId } })),
+    // A refused channel is not asked for again by each part of the page that reads it.
+    retryOnMount: false,
   })
 
 export const adminChannelQuery = (channelId: ChannelId) =>
