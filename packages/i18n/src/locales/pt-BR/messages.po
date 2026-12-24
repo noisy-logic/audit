@@ -1247,6 +1247,10 @@ msgstr "Crescente"
 msgid "Ask"
 msgstr "Perguntar"
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Ask a workspace owner or admin if you need to see this."
+msgstr "Peça acesso a um proprietário ou administrador do espaço de trabalho se precisar ver isto."
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Ask about this page, search the workspace, or request drafts. Changes wait for your approval."
 msgstr "Pergunte sobre esta página, pesquise no espaço de trabalho ou peça rascunhos. As alterações aguardam sua aprovação."
@@ -1390,6 +1394,11 @@ msgstr "Disponível quando o e-mail estiver configurado."
 #: ../../apps/web/src/components/task-panel/rich-editor.tsx
 #~ msgid "B"
 #~ msgstr "N"
+
+#. placeholder {0}: back.label
+#: ../../apps/web/src/components/shell/breadcrumbs.tsx
+#~ msgid "Back to {0}"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 msgid "Back to {backLabel}"
@@ -5124,6 +5133,10 @@ msgstr "Próxima aba"
 #: ../../apps/web/src/components/ai/generated/block.tsx
 msgid "no"
 msgstr "não"
+
+#: ../../apps/web/src/components/feedback.tsx
+msgid "No access"
+msgstr "Sem acesso"
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "No active member can reach this item."

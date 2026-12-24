@@ -1204,6 +1204,10 @@ msgstr ""
 msgid "Ask"
 msgstr ""
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Ask a workspace owner or admin if you need to see this."
+msgstr ""
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Ask about this page, search the workspace, or request drafts. Changes wait for your approval."
 msgstr ""
@@ -1339,6 +1343,15 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Auto-approve these actions"
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.email.tsx
+msgid "Available once email is configured."
+msgstr ""
+
+#. placeholder {0}: back.label
+#: ../../apps/web/src/components/shell/breadcrumbs.tsx
+#~ msgid "Back to {0}"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 msgid "Back to {backLabel}"
@@ -5026,6 +5039,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/ai/generated/block.tsx
 msgid "no"
+msgstr ""
+
+#: ../../apps/web/src/components/feedback.tsx
+msgid "No access"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
