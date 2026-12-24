@@ -449,6 +449,28 @@ export const ChatReadsLive = Layer.effect(
             Effect.map(([row]) => row?.n ?? 0),
             Effect.orDie,
           ),
+
+      countUnreadRepliesByChannel: (viewerId) =>
+        db
+          .execute<{ channel_id: string; unread: number }>(sql`
+            select root.channel_id, count(reply.id)::int as unread
+            from ${threadFollowers} follow
+            join ${messages} root on root.id = follow.root_id
+            left join ${messages} reply on reply.thread_root_id = follow.root_id
+              and reply.author_id <> ${viewerId}
+              and reply.deleted_at is null
+              and (follow.last_read_id is null or reply.id > follow.last_read_id)
+            where follow.user_id = ${viewerId}
+            group by root.channel_id`)
+          .pipe(
+            Effect.map((result) =>
+              result.rows.map((row) => ({
+                channelId: row.channel_id as ChannelId,
+                unread: Number(row.unread),
+              })),
+            ),
+            Effect.orDie,
+          ),
     })
   }),
 )

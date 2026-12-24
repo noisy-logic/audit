@@ -358,17 +358,18 @@ export const threads = (viewerId: UserId) =>
     )
   })
 
-/** The unread replies across the threads the viewer follows and can read: the Threads badge. */
+/**
+ * The unread replies across the threads the viewer follows and can read: the Threads badge. One
+ * query counts them per channel; each channel is then checked once.
+ */
 export const unreadThreadReplies = (viewerId: UserId) =>
   Effect.gen(function* () {
     const reads = yield* ChatReads
     const authz = yield* Authz
     let unreadReplies = 0
-    for (const follow of yield* reads.listFollowedThreads(viewerId)) {
-      const root = yield* messageRow(follow.rootId)
-      const channel = yield* channelRow(root.channelId)
-      if (!(yield* authz.can("channel.read", entityOf(channel.id)))) continue
-      unreadReplies += yield* reads.countUnreadReplies(follow.rootId, viewerId, follow.lastReadId)
+    for (const { channelId, unread } of yield* reads.countUnreadRepliesByChannel(viewerId)) {
+      if (unread === 0 || !(yield* authz.can("channel.read", entityOf(channelId)))) continue
+      unreadReplies += unread
     }
     return { unreadReplies }
   })
