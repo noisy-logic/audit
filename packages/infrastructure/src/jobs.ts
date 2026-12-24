@@ -7,6 +7,7 @@ import {
   type JobData,
   type JobDefinition,
   Jobs,
+  type JobRun,
   type WorkOptions,
 } from "@audit/application/shared/jobs"
 import { Cause, type Context, Effect, Layer, Redacted, Schema } from "effect"
@@ -106,6 +107,7 @@ export const pgBossLayer = (options: {
             sendOptions.singletonSeconds = enqueueOptions.singletonSeconds
           }
           if (enqueueOptions?.group !== undefined) sendOptions.group = { id: enqueueOptions.group }
+          if (enqueueOptions?.id !== undefined) sendOptions.id = enqueueOptions.id
           yield* Effect.promise(() => boss.send(job.name, encode(job, data), sendOptions))
         })
 
@@ -132,7 +134,7 @@ export const pgBossLayer = (options: {
         },
         work: <J extends JobDefinition, R>(
           job: J,
-          handler: (data: JobData<J>) => Effect.Effect<void, unknown, R>,
+          handler: (data: JobData<J>, run: JobRun) => Effect.Effect<void, unknown, R>,
           workOptions?: WorkOptions,
         ) =>
           Effect.gen(function* () {
@@ -145,6 +147,7 @@ export const pgBossLayer = (options: {
                 job.name,
                 {
                   batchSize: workOptions?.batchSize ?? 1,
+                  includeMetadata: true,
                   pollingIntervalSeconds: workOptions?.pollingIntervalSeconds ?? 2,
                   localConcurrency: workOptions?.concurrency ?? 1,
                   ...(workOptions?.perGroup === undefined
@@ -155,7 +158,12 @@ export const pgBossLayer = (options: {
                   for (const item of batch) {
                     const exit = await Effect.runPromiseExitWith(context)(
                       decode(item.data).pipe(
-                        Effect.flatMap(handler),
+                        Effect.flatMap((data) =>
+                          handler(data, {
+                            id: item.id,
+                            singletonKey: item.singletonKey ?? undefined,
+                          }),
+                        ),
                         Effect.withSpan(`job ${job.name}`),
                       ),
                     )
