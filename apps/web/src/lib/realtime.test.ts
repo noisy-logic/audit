@@ -314,9 +314,9 @@ describe("where a connection resumes", () => {
     })
   })
 
-  test("reads from a newer server start replace the old point; the server resyncs if needed", () => {
+  test("a previous connection and a read from different server starts resume nothing: refetch", () => {
     expect(
       resumeFrom({ connectionId: boot, lastSeq: 52 }, { connectionId: "boot-2", seq: 3 }),
-    ).toEqual({ connectionId: "boot-2", lastSeq: 3 })
+    ).toBeUndefined()
   })
 })

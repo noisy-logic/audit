@@ -424,15 +424,19 @@ export interface Resume {
  * checks versions. Without either there is nothing to resume from: the live queries refetch. A
  * position from another server start makes the server answer `Resync`, which refetches everything,
  * as does a gap longer than its replay buffer.
+ *
+ * When the previous connection and the response come from different server starts (a restart),
+ * nothing can be resumed: the events between the old socket dropping and the response were never
+ * replayed by anyone, and the new start cannot replay what the old one sent. The live queries
+ * refetch.
  */
 export const resumeFrom = (
   previous: Resume | undefined,
   oldest: Position | undefined,
 ): Resume | undefined => {
   if (oldest === undefined) return previous
-  if (previous === undefined || previous.connectionId !== oldest.connectionId) {
-    return { connectionId: oldest.connectionId, lastSeq: oldest.seq }
-  }
+  if (previous === undefined) return { connectionId: oldest.connectionId, lastSeq: oldest.seq }
+  if (previous.connectionId !== oldest.connectionId) return undefined
   return { connectionId: previous.connectionId, lastSeq: Math.min(previous.lastSeq, oldest.seq) }
 }
 
@@ -441,6 +445,7 @@ export const resumeFrom = (
  * to reconnect.
  */
 const connectOnce = (
+  protocol: typeof ProtocolLive,
   queryClient: QueryClient,
   scopes: ReadonlyArray<string>,
   presence: ReadonlyArray<string>,
@@ -496,14 +501,17 @@ const connectOnce = (
         }),
       ),
     )
-  }).pipe(Effect.scoped, Effect.provide(ProtocolLive))
+  }).pipe(Effect.scoped, Effect.provide(protocol))
 
 /**
  * Keeps the realtime connection open while the app is mounted. Reconnects with capped exponential
  * backoff after failures, resumes from the last sequence, and restarts immediately when the scope
- * set changes. Returns a stop function.
+ * set changes. Returns a stop function. `protocol` is the socket the connections use.
  */
-export const startRealtime = (queryClient: QueryClient): (() => void) => {
+export const startRealtime = (
+  queryClient: QueryClient,
+  protocol: typeof ProtocolLive = ProtocolLive,
+): (() => void) => {
   const controller = new AbortController()
   let resume: Resume | undefined
   let connectionId: string | undefined
@@ -551,6 +559,7 @@ export const startRealtime = (queryClient: QueryClient): (() => void) => {
       try {
         await Effect.runPromise(
           connectOnce(
+            protocol,
             queryClient,
             scopes,
             presenceScopes.list(),
