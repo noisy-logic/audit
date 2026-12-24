@@ -800,6 +800,10 @@ msgstr "Arrow keys move between nodes, Enter opens the selected one, Home return
 msgid "Ascending"
 msgstr "Ascending"
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Ask a workspace owner or admin if you need to see this."
+msgstr "Ask a workspace owner or admin if you need to see this."
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Ask about this page, search the workspace, or request drafts. Changes wait for your approval."
 msgstr "Ask about this page, search the workspace, or request drafts. Changes wait for your approval."
@@ -3877,6 +3881,10 @@ msgstr "New team"
 msgid "Next tab"
 msgstr "Next tab"
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "No access"
+msgstr "No access"
+
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "No active member can reach this item."
 msgstr "No active member can reach this item."
@@ -6278,6 +6286,10 @@ msgstr "This device"
 msgid "This diagram could not be drawn: {0}"
 msgstr "This diagram could not be drawn: {0}"
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "This did not load"
+msgstr "This did not load"
+
 #: ../../apps/web/src/components/docs/embed.tsx
 msgid "This embed contains itself."
 msgstr "This embed contains itself."
@@ -6468,6 +6480,10 @@ msgstr "Transfer ownership to {0}?"
 #: ../../apps/web/src/components/board/board-ai-menu.tsx
 msgid "Triage backlog"
 msgstr "Triage backlog"
+
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Try again"
+msgstr "Try again"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Turn AI on for the workspace, choose the providers it uses and watch token use."

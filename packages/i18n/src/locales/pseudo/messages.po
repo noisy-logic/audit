@@ -753,6 +753,10 @@ msgstr ""
 msgid "Ascending"
 msgstr ""
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Ask a workspace owner or admin if you need to see this."
+msgstr ""
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Ask about this page, search the workspace, or request drafts. Changes wait for your approval."
 msgstr ""
@@ -3780,6 +3784,10 @@ msgstr ""
 msgid "Next tab"
 msgstr ""
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "No access"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "No active member can reach this item."
 msgstr ""
@@ -6091,6 +6099,10 @@ msgstr ""
 msgid "This diagram could not be drawn: {0}"
 msgstr ""
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "This did not load"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/embed.tsx
 msgid "This embed contains itself."
 msgstr ""
@@ -6272,6 +6284,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/board/board-ai-menu.tsx
 msgid "Triage backlog"
+msgstr ""
+
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Try again"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx

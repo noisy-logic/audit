@@ -1,7 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
+import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { useId, type FormEvent, type ReactNode } from "react"
-import type { LucideIcon } from "lucide-react"
+import { CircleAlert, Lock, RotateCw, type LucideIcon } from "lucide-react"
 import {
   Empty,
   EmptyContent,
@@ -12,11 +13,26 @@ import {
 } from "@audit/ui/empty.tsx"
 import { errorKind } from "../lib/errors.ts"
 
-/** Maps a failed API or auth call to a translated, user-facing message. */
-export function ErrorMessage({ error }: { readonly error: unknown }) {
+export interface ErrorMessageProps {
+  readonly error: unknown
+  /**
+   * Shows a "Try again" button that calls this, and turns a permission error into a "no access"
+   * panel without the button (trying again cannot help). Without it, the message is one line of
+   * red text, as before.
+   */
+  readonly onRetry?: () => void
+}
+
+/**
+ * Maps a failed API or auth call to a translated, user-facing message. With `onRetry` it becomes a
+ * panel for a region that failed to load: the message, and either a retry button or, when the
+ * person lacks permission, a "no access" explanation.
+ */
+export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
   const { t } = useLingui()
+  const kind = errorKind(error)
   const message = (() => {
-    switch (errorKind(error)) {
+    switch (kind) {
       case "unauthorized":
         return t`Your session has ended. Sign in again.`
       case "forbidden":
@@ -35,10 +51,35 @@ export function ErrorMessage({ error }: { readonly error: unknown }) {
         return t`Something went wrong. Try again.`
     }
   })()
+  if (onRetry === undefined) {
+    return (
+      <p role="alert" className="text-sm text-danger">
+        {message}
+      </p>
+    )
+  }
+  const forbidden = kind === "forbidden"
+  const Icon = forbidden ? Lock : CircleAlert
   return (
-    <p role="alert" className="text-sm text-danger">
-      {message}
-    </p>
+    <Empty role="alert" className="border border-solid border-hairline bg-surface">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon aria-hidden="true" className={forbidden ? undefined : "text-danger"} />
+        </EmptyMedia>
+        <EmptyTitle>{forbidden ? t`No access` : t`This did not load`}</EmptyTitle>
+        <EmptyDescription>
+          {forbidden ? t`Ask a workspace owner or admin if you need to see this.` : message}
+        </EmptyDescription>
+      </EmptyHeader>
+      {!forbidden && (
+        <EmptyContent>
+          <Button variant="outline" onClick={onRetry}>
+            <RotateCw aria-hidden="true" />
+            {t`Try again`}
+          </Button>
+        </EmptyContent>
+      )}
+    </Empty>
   )
 }
 

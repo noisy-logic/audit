@@ -800,6 +800,10 @@ msgstr "Las flechas mueven entre nodos, Intro abre el seleccionado, Inicio vuelv
 msgid "Ascending"
 msgstr "Ascendente"
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Ask a workspace owner or admin if you need to see this."
+msgstr "Pide acceso a un propietario o administrador del espacio de trabajo si necesitas verlo."
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Ask about this page, search the workspace, or request drafts. Changes wait for your approval."
 msgstr "Pregunta sobre esta página, busca en el espacio de trabajo o pide borradores. Los cambios esperan tu aprobación."
@@ -3877,6 +3881,10 @@ msgstr "Nuevo equipo"
 msgid "Next tab"
 msgstr "Pestaña siguiente"
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "No access"
+msgstr "Sin acceso"
+
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "No active member can reach this item."
 msgstr "Ningún miembro activo puede acceder a este elemento."
@@ -6274,6 +6282,10 @@ msgstr "Este dispositivo"
 msgid "This diagram could not be drawn: {0}"
 msgstr "No se pudo dibujar este diagrama: {0}"
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "This did not load"
+msgstr "No se pudo cargar"
+
 #: ../../apps/web/src/components/docs/embed.tsx
 msgid "This embed contains itself."
 msgstr "Esta incrustación se contiene a sí misma."
@@ -6464,6 +6476,10 @@ msgstr "¿Transferir la propiedad a {0}?"
 #: ../../apps/web/src/components/board/board-ai-menu.tsx
 msgid "Triage backlog"
 msgstr "Clasificación del backlog"
+
+#: ../../apps/web/src/components/feedback.tsx
+msgid "Try again"
+msgstr "Reintentar"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Turn AI on for the workspace, choose the providers it uses and watch token use."
