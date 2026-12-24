@@ -55,13 +55,17 @@ test("an installed component runs again after a restart with an empty data folde
   const cache = join(db.config.dataDir, "components")
   expect((await readdir(cache)).length).toBe(1)
   await rm(db.config.dataDir, { recursive: true, force: true })
+  // A folder no enabled component uses, such as an older version's: removed at start.
+  await mkdir(join(cache, "0000-stale"), { recursive: true })
 
   const second = await start()
   const notes = await second.api.get("/api/components/probe/notes", second.cookie)
   expect(notes.status).toBe(200)
   expect(await notes.json()).toEqual([{ id: 1, body: "kept in postgres" }])
   expect((await second.api.get("/components/probe/1.0.0/web.js", second.cookie)).status).toBe(200)
-  expect((await readdir(cache)).length).toBe(1)
+  const kept = await readdir(cache)
+  expect(kept).toHaveLength(1)
+  expect(kept[0]).toMatch(/^[0-9a-f]{64}$/)
   await stop()
 }, 60_000)
 
