@@ -2,14 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useNavigate } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import type { ProjectDetail } from "@audit/domain/projects/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { useProjectActions } from "../actions/project-actions.ts"
 import { TextField } from "../form.tsx"
 
@@ -53,9 +47,9 @@ export function LifecycleSection({ project }: { readonly project: ProjectDetail 
         </CardContent>
       </Card>
 
-      <Card className="border-destructive/50">
+      <Card className="border-danger/50">
         <CardHeader>
-          <CardTitle className="text-destructive">
+          <CardTitle className="text-danger">
             <Trans>Delete project</Trans>
           </CardTitle>
           <CardDescription>

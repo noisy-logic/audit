@@ -6,7 +6,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useState } from "react"
 import type * as Y from "yjs"
 import type { DocId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { callApi } from "../../lib/api.ts"
 import { useCopyText } from "../actions/shared.ts"
 import { setUnsavedSource, useUnsavedSource } from "./doc-tabs.ts"
@@ -121,7 +121,7 @@ export const UnsavedSourceNotice = ({ docId, ydoc }: { docId: DocId; ydoc: Y.Doc
   return (
     <div
       role="alert"
-      className="border-destructive/40 bg-destructive/5 mb-3 space-y-2 rounded-md border p-3 text-sm"
+      className="border-danger/40 bg-danger/5 mb-3 space-y-2 rounded-md border p-3 text-sm"
     >
       <p>
         {failed ? (

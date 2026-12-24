@@ -7,16 +7,10 @@ import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { DEFAULT_GRAPH_TYPES, type GraphNodeType } from "@audit/domain/graph/schema"
 import type { DocId, ProjectId } from "@audit/domain/ids"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { docTreeQuery } from "../docs/queries.ts"
 import { GraphView } from "./graph-view.tsx"
@@ -87,7 +81,7 @@ export function GlobalGraph({
         }}
       >
         <fieldset className="space-y-2">
-          <legend className="text-xs font-medium uppercase text-muted-foreground">{t`Show`}</legend>
+          <legend className="text-xs font-medium uppercase text-fg-muted">{t`Show`}</legend>
           {GRAPH_TYPES.map((type) => (
             <div key={type} className="flex items-center gap-2">
               <Checkbox
@@ -114,19 +108,13 @@ export function GlobalGraph({
           <Select
             value={search.folder ?? ALL}
             onValueChange={(value) => onSearchChange({ folder: value === ALL ? undefined : value })}
-          >
-            <SelectTrigger id="graph-folder" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t`All folders`}</SelectItem>
-              {folders.map((doc) => (
-                <SelectItem key={doc.id} value={doc.id}>
-                  {doc.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id="graph-folder"
+            className="w-full"
+            options={[
+              { value: ALL, label: t`All folders` },
+              ...folders.map((doc) => ({ value: doc.id, label: doc.title })),
+            ]}
+          />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">

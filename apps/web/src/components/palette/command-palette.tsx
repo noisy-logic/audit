@@ -11,9 +11,9 @@ import {
   CommandList,
   CommandShortcut,
   Command,
-} from "@audit/ui/components/ui/command.tsx"
+} from "@audit/ui/command.tsx"
 import { useTheme, type ThemeMode } from "@audit/ui/theme.tsx"
-import { useSidebar } from "@audit/ui/components/ui/sidebar.tsx"
+import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { isWorkspaceAdmin } from "@audit/domain/roles"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { modKey } from "../../lib/platform.ts"
@@ -135,7 +135,7 @@ export function CommandPalette() {
                     onSelect={() => choose(() => void router.history.push(hit.url))}
                   >
                     <span className="min-w-0 truncate">{hit.title}</span>
-                    <span className="ms-auto shrink-0 text-xs text-muted-foreground">
+                    <span className="ms-auto shrink-0 text-xs text-fg-muted">
                       {hitTypeLabel(hit.type)}
                       {projectKey !== undefined ? ` · ${projectKey}` : ""}
                     </span>

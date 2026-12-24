@@ -85,7 +85,7 @@ test("the calendar follows the dark theme from the account menu", async ({ page 
       (candidate) => !transparent.has(getComputedStyle(candidate).backgroundColor),
     )
     const probe = document.createElement("div")
-    probe.style.backgroundColor = "var(--background)"
+    probe.style.backgroundColor = "var(--surface)"
     document.body.append(probe)
     const resolved = getComputedStyle(probe).backgroundColor
     probe.remove()

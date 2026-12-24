@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useEffect, useMemo, useState } from "react"
 import type { Notification } from "@audit/domain/notifications/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { groupByItem, relativeTime, snippetOf, targetOf, type InboxGroup } from "../../lib/inbox.ts"
 import { membersQuery } from "../../lib/queries.ts"
 import { useInboxActions } from "./actions.ts"
@@ -105,7 +105,7 @@ export function InboxList({
   return (
     <>
       {actions.error !== null && (
-        <p role="alert" className="mb-2 text-sm text-destructive">
+        <p role="alert" className="mb-2 text-sm text-danger">
           <Trans>Something went wrong. Try again.</Trans>
         </p>
       )}
@@ -128,15 +128,15 @@ export function InboxList({
             <EntityContextMenu key={group.key} target={notificationTarget}>
               <li
                 aria-current={active ? "true" : undefined}
-                className={`flex flex-wrap items-start gap-3 p-3 ${active ? "bg-accent" : ""}`}
+                className={`flex flex-wrap items-start gap-3 p-3 ${active ? "bg-tint" : ""}`}
               >
                 <span className="block size-2 shrink-0 translate-y-2" aria-hidden="true">
-                  {group.unread > 0 && <span className="block size-2 rounded-full bg-primary" />}
+                  {group.unread > 0 && <span className="block size-2 rounded-full bg-accent" />}
                 </span>
                 <KindIcon kind={latest.kind} />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{kindText(latest.kind)}</span>
+                    <span className="text-xs text-fg-muted">{kindText(latest.kind)}</span>
                     {group.items.length > 1 && (
                       <Badge variant="secondary">
                         <Plural
@@ -148,10 +148,8 @@ export function InboxList({
                     )}
                   </div>
                   <p className="truncate font-medium">{title}</p>
-                  {snippet !== "" && (
-                    <p className="truncate text-sm text-muted-foreground">{snippet}</p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
+                  {snippet !== "" && <p className="truncate text-sm text-fg-muted">{snippet}</p>}
+                  <p className="text-xs text-fg-muted">
                     {actor !== undefined && <span>{actor} · </span>}
                     <time dateTime={latest.createdAt.toISOString()}>
                       {relativeTime(latest.createdAt)}
@@ -195,7 +193,7 @@ export function InboxList({
           )
         })}
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-2 text-xs text-fg-muted">
         <Trans>Keys: j/k move, Enter open, r read or unread, e archive or unarchive.</Trans>
       </p>
     </>

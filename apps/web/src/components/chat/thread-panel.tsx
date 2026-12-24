@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { Bell, BellOff, FilePlus, X } from "lucide-react"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { callApi } from "../../lib/api.ts"
 import { channelQuery, chatKeys, messageChangeKeys, threadQuery } from "../../lib/chat.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
@@ -95,7 +95,7 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
 
   return (
     <aside
-      className="flex h-full w-full min-w-0 flex-col border-l bg-background md:w-80 xl:w-96"
+      className="flex h-full w-full min-w-0 flex-col border-l bg-surface md:w-80 xl:w-96"
       aria-label={t`Thread`}
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
@@ -142,10 +142,10 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {thread.data === undefined ? null : (
           <>
-            <div className="border-b bg-muted/30">
+            <div className="border-b bg-recessed/30">
               <MessageItem message={thread.data.root} channelId={channelId} meId={meId} canPin />
             </div>
-            <p className="px-4 py-2 text-xs text-muted-foreground">
+            <p className="px-4 py-2 text-xs text-fg-muted">
               <Trans>{replies.length} replies</Trans>
             </p>
             {replies.map((message) => (

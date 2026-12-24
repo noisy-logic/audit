@@ -5,16 +5,10 @@ import { useMemo, useState, type ReactNode } from "react"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { EventOccurrence } from "@audit/domain/calendar/schema"
 import type { TaskCard } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { CalendarDays, FileText, Inbox, ListChecks } from "lucide-react"
-import { Item, ItemContent, ItemDescription, ItemTitle } from "@audit/ui/components/ui/item.tsx"
+import { Item, ItemContent, ItemDescription, ItemTitle } from "@audit/ui/item.tsx"
 import { EntityContextMenu } from "../components/actions/entity-menu.tsx"
 import type { EntityTarget } from "../components/actions/types.ts"
 import { useKindText } from "../components/inbox/kind.tsx"
@@ -67,8 +61,8 @@ function SectionCard({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardAction>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to={viewAllTo}>{viewAllLabel}</Link>
+          <Button variant="ghost" size="sm" render={<Link to={viewAllTo} />}>
+            {viewAllLabel}
           </Button>
         </CardAction>
       </CardHeader>
@@ -91,7 +85,7 @@ function LinkRow({
     <EntityContextMenu target={target}>
       <Link
         to={to}
-        className="block rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        className="block rounded-md outline-none hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus"
       >
         {children}
       </Link>

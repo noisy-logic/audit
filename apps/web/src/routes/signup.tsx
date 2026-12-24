@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { FormEvent } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { AuthLayout } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
@@ -86,7 +86,7 @@ function SignupPage() {
           <Trans>Create account</Trans>
         </Button>
       </form>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-fg-muted">
         <Link to="/login" className="underline underline-offset-4">
           <Trans>Already have an account? Sign in</Trans>
         </Link>

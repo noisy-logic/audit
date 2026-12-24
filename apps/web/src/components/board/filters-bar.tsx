@@ -4,24 +4,18 @@ import { SlidersHorizontal } from "lucide-react"
 import type { Label } from "@audit/domain/projects/schema"
 import type { Member } from "@audit/domain/identity/schema"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label as FieldLabel } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label as FieldLabel } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { fieldWidth } from "../form.tsx"
 import { TagFilterInput } from "../tags/tag-filter.tsx"
 import { type FilterPatch } from "./board-model.ts"
 import { COLUMN_CATEGORIES, PRIORITIES, useCategoryLabels, usePriorityLabels } from "./hooks.ts"
 import { CompletionSelect } from "../list/task-filter-bar.tsx"
 
-/** Radix Select forbids empty item values, so "all" stands for "no filter". */
+/** Option value standing for "no filter" in the selects below. */
 const ANY = "all"
 
 export interface FiltersBarProps {
@@ -95,7 +89,7 @@ export function FiltersBar({ query, labels, members, onPatch, onReset, actions }
           <SlidersHorizontal aria-hidden="true" className="size-4" />
           {t`Filters`}
           {activeCount > 0 ? (
-            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+            <span className="rounded-full bg-accent px-1.5 text-xs text-accent-fg">
               {activeCount}
             </span>
           ) : null}
@@ -108,71 +102,50 @@ export function FiltersBar({ query, labels, members, onPatch, onReset, actions }
         <Select
           value={query.assigneeId ?? ANY}
           onValueChange={(value) => onPatch({ assigneeId: value === ANY ? undefined : value })}
-        >
-          <SelectTrigger aria-label={t`Assignee`} className={fieldWidth.xs}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>{t`Assignee`}</SelectItem>
-            {members.map((member) => (
-              <SelectItem key={member.userId} value={member.userId}>
-                {member.displayName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          aria-label={t`Assignee`}
+          className={fieldWidth.xs}
+          options={[
+            { value: ANY, label: t`Assignee` },
+            ...members.map((member) => ({ value: member.userId, label: member.displayName })),
+          ]}
+        />
         <Select
           value={query.labelId ?? ANY}
           onValueChange={(value) => onPatch({ labelId: value === ANY ? undefined : value })}
-        >
-          <SelectTrigger aria-label={t`Label`} className={fieldWidth.xs}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>{t`Label`}</SelectItem>
-            {labels.map((label) => (
-              <SelectItem key={label.id} value={label.id}>
-                {label.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          aria-label={t`Label`}
+          className={fieldWidth.xs}
+          options={[
+            { value: ANY, label: t`Label` },
+            ...labels.map((label) => ({ value: label.id, label: label.name })),
+          ]}
+        />
         <Select
           value={query.priority ?? ANY}
           onValueChange={(value) =>
             onPatch({ priority: value === ANY ? undefined : (value as ListTasksQuery["priority"]) })
           }
-        >
-          <SelectTrigger aria-label={t`Priority`} className={fieldWidth.xs}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>{t`Priority`}</SelectItem>
-            {PRIORITIES.map((priority) => (
-              <SelectItem key={priority} value={priority}>
-                {priorityLabels[priority]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          aria-label={t`Priority`}
+          className={fieldWidth.xs}
+          options={[
+            { value: ANY, label: t`Priority` },
+            ...PRIORITIES.map((priority) => ({ value: priority, label: priorityLabels[priority] })),
+          ]}
+        />
         <Select
           value={query.category ?? ANY}
           onValueChange={(value) =>
             onPatch({ category: value === ANY ? undefined : (value as ListTasksQuery["category"]) })
           }
-        >
-          <SelectTrigger aria-label={t`Column type`} className={fieldWidth.xs}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>{t`Column type`}</SelectItem>
-            {COLUMN_CATEGORIES.map((category) => (
-              <SelectItem key={category} value={category}>
-                {categoryLabels[category]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          aria-label={t`Column type`}
+          className={fieldWidth.xs}
+          options={[
+            { value: ANY, label: t`Column type` },
+            ...COLUMN_CATEGORIES.map((category) => ({
+              value: category,
+              label: categoryLabels[category],
+            })),
+          ]}
+        />
         <TagFilterInput value={query.tag} onChange={(tag) => onPatch({ tag })} />
         <FieldLabel className="flex items-center gap-2 text-sm">
           {t`Due from`}

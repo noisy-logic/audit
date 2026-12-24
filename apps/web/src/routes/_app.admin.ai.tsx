@@ -15,16 +15,10 @@ import type {
 } from "@audit/domain/ai/schema"
 import type { AiProviderId } from "@audit/domain/ids"
 import type { WorkspaceRole } from "@audit/domain/roles"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
 import {
   Dialog,
   DialogContent,
@@ -32,25 +26,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { fieldWidth } from "../components/form.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { callApi } from "../lib/api.ts"
@@ -93,7 +74,7 @@ const PROVIDER_KINDS: readonly AiProviderKind[] = [
   "openai_compatible",
 ]
 
-/** Select value meaning "no provider". Radix selects cannot use an empty string as a value. */
+/** Option value meaning "no provider". */
 const NO_PROVIDER = "none"
 
 const MONTH_PATTERN = /^\d{4}-\d{2}$/
@@ -308,7 +289,7 @@ function SettingsForm({
               value={budget}
               onChange={(event) => setBudget(event.currentTarget.value)}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-muted">
               <Trans>
                 Leave empty for no limit. Counts input and output tokens across the workspace.
               </Trans>
@@ -331,7 +312,7 @@ function SettingsForm({
               value={retention}
               onChange={(event) => setRetention(event.currentTarget.value)}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-muted">
               <Trans>
                 Conversations unused for longer than this are deleted, with their messages.
               </Trans>
@@ -391,21 +372,13 @@ function ProviderSelect({
     <Select
       value={value ?? NO_PROVIDER}
       onValueChange={(next) => onChange(next === NO_PROVIDER ? null : (next as AiProviderId))}
-    >
-      <SelectTrigger id={id} className={fieldWidth.sm}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NO_PROVIDER}>
-          <Trans>None</Trans>
-        </SelectItem>
-        {providers.map((provider) => (
-          <SelectItem key={provider.id} value={provider.id}>
-            {provider.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      id={id}
+      className={fieldWidth.sm}
+      options={[
+        { value: NO_PROVIDER, label: <Trans>None</Trans> },
+        ...providers.map((provider) => ({ value: provider.id, label: provider.name })),
+      ]}
+    />
   )
 }
 
@@ -451,7 +424,7 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
         </CardHeader>
         <CardContent className="space-y-4">
           {providers.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-fg-muted">
               <Trans>No providers yet. Add one below.</Trans>
             </p>
           ) : (
@@ -491,13 +464,13 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
                     <TableCell className="text-sm">{provider.chatModel}</TableCell>
                     <TableCell className="text-sm">
                       {provider.embeddingModel === "" ? (
-                        <span className="text-muted-foreground">
+                        <span className="text-fg-muted">
                           <Trans>None</Trans>
                         </span>
                       ) : (
                         <>
                           {provider.embeddingModel}
-                          <span className="block text-xs text-muted-foreground">
+                          <span className="block text-xs text-fg-muted">
                             {provider.embeddingDimensions}
                           </span>
                         </>
@@ -507,7 +480,7 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
                       {provider.hasKey ? (
                         <>••••{provider.keyLast4}</>
                       ) : (
-                        <span className="text-muted-foreground">
+                        <span className="text-fg-muted">
                           <Trans>No key</Trans>
                         </span>
                       )}
@@ -525,7 +498,7 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
                         {labels.status[provider.status]}
                       </Badge>
                       {provider.lastTestedAt !== null && (
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="block text-xs text-fg-muted">
                           {new Intl.DateTimeFormat(i18n.locale, {
                             dateStyle: "medium",
                             timeStyle: "short",
@@ -533,9 +506,7 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
                         </span>
                       )}
                       {provider.lastTestError !== null && (
-                        <span className="block text-xs text-destructive">
-                          {provider.lastTestError}
-                        </span>
+                        <span className="block text-xs text-danger">{provider.lastTestError}</span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -726,18 +697,16 @@ function ProviderForm({
         {isEdit ? (
           <p className="text-sm">{labels.kind[kind]}</p>
         ) : (
-          <Select value={kind} onValueChange={(next) => setKind(next as AiProviderKind)}>
-            <SelectTrigger id="aiProviderKind" className={fieldWidth.sm}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PROVIDER_KINDS.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {labels.kind[option]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Select
+            value={kind}
+            onValueChange={(next) => setKind(next as AiProviderKind)}
+            id="aiProviderKind"
+            className={fieldWidth.sm}
+            options={PROVIDER_KINDS.map((option) => ({
+              value: option,
+              label: labels.kind[option],
+            }))}
+          />
         )}
       </div>
       <div className="space-y-2">
@@ -767,7 +736,7 @@ function ProviderForm({
           onChange={(event) => setBaseUrl(event.currentTarget.value)}
         />
         {baseUrlChanged && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-muted">
             <Trans>Changing the base URL requires re-entering the API key.</Trans>
           </p>
         )}
@@ -892,19 +861,19 @@ function UsageCard() {
           <>
             <dl className="grid gap-4 sm:grid-cols-3">
               <div>
-                <dt className="text-xs text-muted-foreground">
+                <dt className="text-xs text-fg-muted">
                   <Trans>Calls</Trans>
                 </dt>
                 <dd className="text-lg font-semibold">{format(usage.data.totals.calls)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">
+                <dt className="text-xs text-fg-muted">
                   <Trans>Input tokens</Trans>
                 </dt>
                 <dd className="text-lg font-semibold">{format(usage.data.totals.inputTokens)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">
+                <dt className="text-xs text-fg-muted">
                   <Trans>Output tokens</Trans>
                 </dt>
                 <dd className="text-lg font-semibold">{format(usage.data.totals.outputTokens)}</dd>
@@ -939,7 +908,7 @@ function UsageTable({
     <section className="space-y-2">
       <h2 className="text-sm font-medium">{title}</h2>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>No usage this month.</Trans>
         </p>
       ) : (

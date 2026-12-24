@@ -6,33 +6,14 @@ import { Option, Schema } from "effect"
 import { useState, type FormEvent } from "react"
 import { EntityId, UserId } from "@audit/domain/ids"
 import type { AccessGrant, PersonGrant } from "@audit/domain/admin/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
 import { fieldWidth } from "../components/form.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { callApi } from "../lib/api.ts"
 import { keys, membersQuery } from "../lib/queries.ts"
@@ -133,7 +114,7 @@ function AccessPage() {
               </div>
             </form>
             {itemInvalid && (
-              <p id="entityId-error" role="alert" className="text-sm text-destructive">
+              <p id="entityId-error" role="alert" className="text-sm text-danger">
                 <Trans>That is not a valid item ID.</Trans>
               </p>
             )}
@@ -180,7 +161,7 @@ function AccessPage() {
                     <Trans>Effective access</Trans>
                   </h2>
                   {item.data.effective.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-fg-muted">
                       <Trans>No active member can reach this item.</Trans>
                     </p>
                   ) : (
@@ -188,7 +169,7 @@ function AccessPage() {
                       {item.data.effective.map((entry) => (
                         <li key={entry.userId} className="flex justify-between gap-4">
                           <span>{nameOf(entry.userId)}</span>
-                          <span className="text-muted-foreground">{entry.role}</span>
+                          <span className="text-fg-muted">{entry.role}</span>
                         </li>
                       ))}
                     </ul>
@@ -216,18 +197,17 @@ function AccessPage() {
                 <Label htmlFor="personId">
                   <Trans>Person</Trans>
                 </Label>
-                <Select value={userId ?? ""} onValueChange={onPickPerson}>
-                  <SelectTrigger id="personId" className={fieldWidth.lg}>
-                    <SelectValue placeholder={t`Choose a person`} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {members.data.map((member) => (
-                      <SelectItem key={member.userId} value={member.userId}>
-                        {member.displayName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Select
+                  value={userId ?? null}
+                  onValueChange={onPickPerson}
+                  id="personId"
+                  className={fieldWidth.lg}
+                  placeholder={t`Choose a person`}
+                  options={members.data.map((member) => ({
+                    value: member.userId,
+                    label: member.displayName,
+                  }))}
+                />
               </div>
             )}
             {person.isFetching && <LoadingRows rows={2} />}
@@ -239,7 +219,7 @@ function AccessPage() {
                   <Badge variant="secondary">{person.data.workspaceRole ?? t`None`}</Badge>
                 </p>
                 {person.data.grants.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-fg-muted">
                     <Trans>No containers are shared with this person.</Trans>
                   </p>
                 ) : (
@@ -263,7 +243,7 @@ function AccessPage() {
                           <TableRow key={index}>
                             <TableCell className="text-sm">
                               {grant.entityTitle}{" "}
-                              <span className="text-muted-foreground">({grant.entityType})</span>
+                              <span className="text-fg-muted">({grant.entityType})</span>
                             </TableCell>
                             <TableCell className="text-sm">{grant.role}</TableCell>
                             <TableCell className="text-sm">

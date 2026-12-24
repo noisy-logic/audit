@@ -3,14 +3,8 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { callApi } from "../lib/api.ts"
 import { formatBytes } from "../lib/format.ts"
@@ -65,10 +59,10 @@ function StoragePage() {
               aria-label={t`Storage used`}
               max={100}
               value={Math.round(percent)}
-              className="block h-2 w-full overflow-hidden rounded-full border border-border bg-muted accent-primary"
+              className="block h-2 w-full overflow-hidden rounded-full border border-line bg-recessed accent-accent"
             />
             {data.usedBytes === 0 && (
-              <p className="text-muted-foreground">
+              <p className="text-fg-muted">
                 <Trans>No files uploaded yet.</Trans>
               </p>
             )}
@@ -108,7 +102,7 @@ function StoragePage() {
                 <Trans>Remove orphaned files</Trans>
               </Button>
               {data.orphanedFiles === 0 && (
-                <span className="text-muted-foreground">
+                <span className="text-fg-muted">
                   <Trans>Nothing to clean up</Trans>
                 </span>
               )}

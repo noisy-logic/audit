@@ -2,7 +2,7 @@ import { useLingui, Trans } from "@lingui/react/macro"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { AuthLayout } from "../components/auth-layout.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
@@ -110,7 +110,7 @@ function LoginPage() {
             required
           />
           {failed !== null && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-danger">
               {failed}
             </p>
           )}
@@ -140,7 +140,7 @@ function LoginPage() {
           required
         />
         {failed !== null && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger">
             {failed}
           </p>
         )}
@@ -148,8 +148,8 @@ function LoginPage() {
           <Trans>Sign in</Trans>
         </Button>
       </form>
-      <div className="relative py-1 text-center text-xs text-muted-foreground">
-        <span className="bg-card px-2">
+      <div className="relative py-1 text-center text-xs text-fg-muted">
+        <span className="bg-surface px-2">
           <Trans>or</Trans>
         </span>
       </div>

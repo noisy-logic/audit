@@ -4,9 +4,9 @@ import { Link } from "@tanstack/react-router"
 import { ListChecks } from "lucide-react"
 import { useState } from "react"
 import type { TaskCard, TaskDetail } from "@audit/domain/tasks/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { fieldWidth } from "../form.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
@@ -48,7 +48,7 @@ export function Subtasks({
         <h2 id="task-subtasks-heading" className="text-base font-semibold">
           {t`Subtasks`}
         </h2>
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm text-fg-muted">
           {t`${task.subtasksDone} of ${task.subtaskCount} done`}
         </span>
       </div>
@@ -64,9 +64,9 @@ export function Subtasks({
               <Link
                 to="/p/$key/t/$number"
                 params={{ key: child.projectKey, number: numberOf(child.key) }}
-                className="min-w-0 truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                className="min-w-0 truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-focus"
               >
-                <span className="mr-2 font-mono text-xs text-muted-foreground">{child.key}</span>
+                <span className="mr-2 font-mono text-xs text-fg-muted">{child.key}</span>
                 {child.title}
               </Link>
               <Badge variant={child.columnCategory === "done" ? "default" : "outline"}>

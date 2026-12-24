@@ -24,7 +24,7 @@ export const TaskEmbedCard = ({ taskId }: { readonly taskId: TaskId }) => {
   })
   if (isPending) return <div className={CARD}>…</div>
   if (isError || data === undefined) {
-    return <div className={`${CARD} text-muted-foreground`}>{t`Task unavailable`}</div>
+    return <div className={`${CARD} text-fg-muted`}>{t`Task unavailable`}</div>
   }
   return (
     <div className={CARD}>
@@ -35,7 +35,7 @@ export const TaskEmbedCard = ({ taskId }: { readonly taskId: TaskId }) => {
         {data.key}
       </Link>{" "}
       {data.title}
-      <div className="text-muted-foreground mt-1 text-xs">
+      <div className="text-fg-muted mt-1 text-xs">
         {data.dueAt === null ? t`No due date` : t`Due ${data.dueAt.toLocaleDateString()}`}
       </div>
     </div>
@@ -69,7 +69,7 @@ export const FileAttachmentCard = ({
         {name || t`Attachment`}
       </a>
       {size !== undefined && (
-        <span className="text-muted-foreground shrink-0 text-xs">{formatSize(size)}</span>
+        <span className="text-fg-muted shrink-0 text-xs">{formatSize(size)}</span>
       )}
     </div>
   )

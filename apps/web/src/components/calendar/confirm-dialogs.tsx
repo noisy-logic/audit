@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { EventScope } from "@audit/domain/calendar/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
+} from "@audit/ui/dialog.tsx"
 import { ErrorMessage } from "../feedback.tsx"
 
 /**
@@ -90,7 +90,7 @@ export function ScopeDialog({
             >
               <span>{option.label}</span>
               {option.hint !== "" && (
-                <span className="text-xs font-normal text-muted-foreground">{option.hint}</span>
+                <span className="text-xs font-normal text-fg-muted">{option.hint}</span>
               )}
             </Button>
           ))}

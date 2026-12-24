@@ -5,8 +5,8 @@ import { Check, MessageSquare } from "lucide-react"
 import type { Message } from "@audit/domain/chat/schema"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
 import { callApi } from "../../lib/api.ts"
@@ -59,7 +59,7 @@ export function MessageItem({
 
   if (message.deletedAt !== null) {
     return (
-      <div className="px-4 py-2 text-sm italic text-muted-foreground">
+      <div className="px-4 py-2 text-sm italic text-fg-muted">
         <Trans>This message was deleted.</Trans>
       </div>
     )
@@ -87,20 +87,20 @@ export function MessageItem({
   }
   const article = (
     <article
-      className={`group relative px-4 py-2 ${threadActive ? "bg-accent" : "hover:bg-muted/40"}`}
+      className={`group relative px-4 py-2 ${threadActive ? "bg-tint" : "hover:bg-recessed/40"}`}
       aria-label={t`Message`}
     >
       <header className="flex items-baseline gap-2 text-sm">
         <span className="font-semibold">{message.author.name}</span>
         <time
-          className="text-xs text-muted-foreground"
+          className="text-xs text-fg-muted"
           dateTime={String(message.createdAt)}
           title={formatMessageTime(message.createdAt, i18n.locale, "full")}
         >
           {formatMessageTime(message.createdAt, i18n.locale, "short")}
         </time>
         {message.editedAt === null ? null : (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-fg-muted">
             <Trans>(edited)</Trans>
           </span>
         )}
@@ -109,7 +109,7 @@ export function MessageItem({
             <Trans>Pinned</Trans>
           </Badge>
         ) : null}
-        <div className="-my-1 ms-auto flex items-center gap-0.5 rounded-md border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
+        <div className="-my-1 ms-auto flex items-center gap-0.5 rounded-md border bg-surface p-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
           {onOpenThread === undefined ? null : (
             <Button
               type="button"
@@ -160,7 +160,7 @@ export function MessageItem({
             type="button"
             aria-pressed={reaction.mine}
             onClick={() => reactionToggle(reaction.emoji, reaction.mine)}
-            className={`rounded-full border px-2 py-0.5 text-xs ${reaction.mine ? "border-primary bg-primary/10" : ""}`}
+            className={`rounded-full border px-2 py-0.5 text-xs ${reaction.mine ? "border-accent bg-accent/10" : ""}`}
           >
             {reaction.emoji} {reaction.count}
           </button>
@@ -170,7 +170,7 @@ export function MessageItem({
             key={emoji}
             type="button"
             aria-label={t`React with ${emoji}`}
-            className="hidden rounded px-1 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:inline-block group-focus-within:inline-block"
+            className="hidden rounded px-1 text-sm hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover:inline-block group-focus-within:inline-block"
             onClick={() => reactionToggle(emoji, false)}
           >
             {emoji}

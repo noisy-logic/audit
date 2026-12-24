@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Schema } from "effect"
 import type { FormEvent } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { AuthLayout } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
@@ -36,7 +36,7 @@ function ResetPasswordPage() {
   if (token === undefined) {
     return (
       <AuthLayout title={t`Reset password`}>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>This link is incomplete. Ask an admin for a new password‑reset link.</Trans>
         </p>
       </AuthLayout>
@@ -46,13 +46,11 @@ function ResetPasswordPage() {
   if (reset.isSuccess) {
     return (
       <AuthLayout title={t`Password changed`}>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>Your password was changed. You can now sign in with it.</Trans>
         </p>
-        <Button asChild className="mt-4 w-full">
-          <Link to="/login">
-            <Trans>Go to sign in</Trans>
-          </Link>
+        <Button className="mt-4 w-full" render={<Link to="/login" />}>
+          <Trans>Go to sign in</Trans>
         </Button>
       </AuthLayout>
     )

@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { MessageSquare } from "lucide-react"
 import type { DocComment } from "@audit/domain/docs/schema"
 import type { CommentId, DocId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Textarea } from "@audit/ui/components/ui/textarea.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Textarea } from "@audit/ui/textarea.tsx"
 import { callApi } from "../../lib/api.ts"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { commentsQuery } from "./queries.ts"
@@ -125,7 +125,7 @@ export const CommentsPanel = ({
           }}
         >
           {pending !== null && (
-            <p className="rounded-md bg-muted p-2 text-xs">
+            <p className="rounded-md bg-recessed p-2 text-xs">
               <Trans>On:</Trans> <q>{pending.quote}</q>{" "}
               <button type="button" className="underline" onClick={onPendingDone}>
                 <Trans>Clear</Trans>
@@ -157,9 +157,9 @@ export const CommentsPanel = ({
           return (
             <li key={comment.id} className="rounded-md border p-3 text-sm">
               {typeof quote === "string" && quote !== "" && (
-                <q className="mb-2 block text-xs text-muted-foreground">{quote}</q>
+                <q className="mb-2 block text-xs text-fg-muted">{quote}</q>
               )}
-              <p className={resolved ? "text-muted-foreground line-through" : undefined}>
+              <p className={resolved ? "text-fg-muted line-through" : undefined}>
                 {comment.bodyText}
               </p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
@@ -185,7 +185,7 @@ export const CommentsPanel = ({
                 {(canManage || comment.authorId === currentUserId) && (
                   <button
                     type="button"
-                    className="text-destructive underline"
+                    className="text-danger underline"
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(comment.id)}
                   >
@@ -201,7 +201,7 @@ export const CommentsPanel = ({
                       {(canManage || reply.authorId === currentUserId) && (
                         <button
                           type="button"
-                          className="ml-2 text-xs text-destructive underline"
+                          className="ml-2 text-xs text-danger underline"
                           onClick={() => remove.mutate(reply.id)}
                         >
                           <Trans>Delete</Trans>

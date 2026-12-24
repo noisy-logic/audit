@@ -1,11 +1,7 @@
 import { Trans } from "@lingui/react/macro"
-import { TooltipProvider } from "@audit/ui/components/ui/tooltip.tsx"
+import { TooltipProvider } from "@audit/ui/tooltip.tsx"
 import type { Me } from "@audit/domain/identity/schema"
-import {
-  readSidebarDefaultOpen,
-  SidebarInset,
-  SidebarProvider,
-} from "@audit/ui/components/ui/sidebar.tsx"
+import { readSidebarDefaultOpen, SidebarInset, SidebarProvider } from "@audit/ui/sidebar.tsx"
 import type { ReactNode } from "react"
 import { AssistantPanel } from "./ai/assistant-panel.tsx"
 import { AppHeader } from "./shell/app-header.tsx"
@@ -23,7 +19,7 @@ export function AppShell({ me, children }: { readonly me: Me; readonly children:
       <SidebarProvider defaultOpen={readSidebarDefaultOpen()}>
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow-md focus:ring-2 focus:ring-ring"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-md focus:ring-2 focus:ring-focus"
         >
           <Trans>Skip to content</Trans>
         </a>

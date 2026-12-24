@@ -2,7 +2,8 @@ import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { cleanup, fireEvent } from "@testing-library/react"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { Sidebar, SidebarContent, SidebarProvider } from "@audit/ui/components/ui/sidebar.tsx"
+// Loaded after dom.ts registers the Lingui macro mock.
+const { Sidebar, SidebarContent, SidebarProvider } = await import("@audit/ui/sidebar.tsx")
 
 function Shell() {
   return (
@@ -19,8 +20,8 @@ function Shell() {
   )
 }
 
-const sidebarState = (container: ParentNode) =>
-  container.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state")
+const collapsed = (container: ParentNode) =>
+  container.querySelector("[data-sidebar]")?.hasAttribute("data-collapsed")
 
 beforeEach(() => {
   localStorage.clear()
@@ -31,20 +32,20 @@ afterEach(cleanup)
 describe("sidebar Ctrl+\\ shortcut", () => {
   test("toggles the sidebar when focus is on the page", async () => {
     const { container } = await renderWithProviders(<Shell />)
-    expect(sidebarState(container)).toBe("expanded")
+    expect(collapsed(container)).toBe(false)
     fireEvent.keyDown(document.body, { key: "\\", ctrlKey: true })
-    expect(sidebarState(container)).toBe("collapsed")
+    expect(collapsed(container)).toBe(true)
   })
 
   test("is ignored while typing in an input", async () => {
     const { container, getByLabelText } = await renderWithProviders(<Shell />)
     fireEvent.keyDown(getByLabelText("Search field"), { key: "\\", ctrlKey: true })
-    expect(sidebarState(container)).toBe("expanded")
+    expect(collapsed(container)).toBe(false)
   })
 
   test("is ignored inside a contenteditable editor", async () => {
     const { container, getByLabelText } = await renderWithProviders(<Shell />)
     fireEvent.keyDown(getByLabelText("Editor"), { key: "\\", ctrlKey: true })
-    expect(sidebarState(container)).toBe("expanded")
+    expect(collapsed(container)).toBe(false)
   })
 })

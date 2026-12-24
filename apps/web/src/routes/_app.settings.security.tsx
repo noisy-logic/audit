@@ -5,15 +5,9 @@ import { createFileRoute } from "@tanstack/react-router"
 import QRCode from "qrcode"
 import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { KeyRound } from "lucide-react"
 import { EmptyState, ErrorMessage, PageHeader } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
@@ -34,7 +28,7 @@ function SecurityPage() {
       <PageHeader title={t`Security`} description={t`Protect your account and manage sign-ins.`} />
       <div className="grid gap-6">
         {me.twoFactorRequired && (
-          <p role="alert" className="rounded-lg border border-destructive/40 p-4 text-sm">
+          <p role="alert" className="rounded-lg border border-danger/40 p-4 text-sm">
             <Trans>
               This workspace requires two-factor authentication. Set it up below to continue using
               audit.
@@ -163,7 +157,7 @@ function TwoFactorCard({ enabled }: { readonly enabled: boolean }) {
       </CardHeader>
       <CardContent className="space-y-6">
         {error !== null && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
@@ -304,7 +298,7 @@ function PasskeysCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {error !== null && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
@@ -389,7 +383,7 @@ function SessionsCard() {
             <li key={session.token} className="flex items-center justify-between gap-4 py-2">
               <div className="min-w-0 text-sm">
                 <p className="truncate">{session.userAgent ?? t`Unknown device`}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-fg-muted">
                   {session.ipAddress ?? ""}
                   {session.token === current && (
                     <>

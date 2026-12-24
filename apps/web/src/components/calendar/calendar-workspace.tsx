@@ -7,7 +7,7 @@ import type { ProjectId } from "@audit/domain/ids"
 import type { CalendarSummary } from "@audit/domain/calendar/schema"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { useCalendarPrefs } from "../../lib/calendar-prefs.ts"
 import {
   dueToDisplay,

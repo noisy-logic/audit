@@ -4,23 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { fieldWidth } from "../components/form.tsx"
 import { callApi } from "../lib/api.ts"
@@ -183,16 +171,17 @@ function BrandingForm({
             <Label htmlFor="brandTheme">
               <Trans>Default theme</Trans>
             </Label>
-            <Select value={theme} onValueChange={(value) => setTheme(value as Theme)}>
-              <SelectTrigger id="brandTheme" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">{t`Light`}</SelectItem>
-                <SelectItem value="dark">{t`Dark`}</SelectItem>
-                <SelectItem value="system">{t`System`}</SelectItem>
-              </SelectContent>
-            </Select>
+            <Select
+              value={theme}
+              onValueChange={(value) => setTheme(value as Theme)}
+              id="brandTheme"
+              className={fieldWidth.sm}
+              options={[
+                { value: "light", label: t`Light` },
+                { value: "dark", label: t`Dark` },
+                { value: "system", label: t`System` },
+              ]}
+            />
           </div>
           {save.error !== null && <ErrorMessage error={save.error} />}
           <Button type="submit" disabled={save.isPending}>

@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Plus, Send, Settings, Square, Trash2 } from "lucide-react"
 import type { AiChatStreamMessage } from "@audit/domain/ai/schema"
 import type { AiConversationId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/components/ui/sheet.tsx"
-import { Textarea } from "@audit/ui/components/ui/textarea.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/sheet.tsx"
+import { Textarea } from "@audit/ui/textarea.tsx"
 import { callApi } from "../../lib/api.ts"
 import {
   aiConversationQuery,
@@ -287,7 +287,7 @@ function AssistantBody() {
         </label>
         <select
           id="ai-conversation"
-          className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+          className="h-9 w-full rounded-md border bg-surface px-2 text-sm"
           value={selected ?? ""}
           onChange={(event) => {
             const value = event.target.value
@@ -303,18 +303,20 @@ function AssistantBody() {
         </select>
         {conversations.isError ? <ErrorMessage error={conversations.error} /> : null}
         {pageContext === null ? null : (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-muted">
             <Trans>New conversations start with this page as context.</Trans>
           </p>
         )}
       </div>
 
       {status.isError ? <ErrorMessage error={status.error} /> : null}
-      {notice === null ? null : <p className="border-b bg-muted/40 px-4 py-2 text-sm">{notice}</p>}
+      {notice === null ? null : (
+        <p className="border-b bg-recessed/40 px-4 py-2 text-sm">{notice}</p>
+      )}
 
       <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         {selected === null && live === null ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-fg-muted">
             <Trans>
               Ask about this page, search the workspace, or request drafts. Changes wait for your
               approval.
@@ -323,7 +325,7 @@ function AssistantBody() {
         ) : null}
         {selected === null ? null : <ConversationMessages conversationId={selected} live={live} />}
         {turnError === null ? null : (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger">
             {turnError}
           </p>
         )}

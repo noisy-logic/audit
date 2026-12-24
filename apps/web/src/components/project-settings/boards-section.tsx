@@ -3,16 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState, type FormEvent } from "react"
 import type { ProjectId } from "@audit/domain/ids"
 import type { Board } from "@audit/domain/projects/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
 import { callApi } from "../../lib/api.ts"
 import { boardsQuery, keys } from "../../lib/queries.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"

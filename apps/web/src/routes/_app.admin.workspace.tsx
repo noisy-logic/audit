@@ -5,23 +5,11 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
 import type { Locale, WorkspaceSettings } from "@audit/domain/identity/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
+import { Label } from "@audit/ui/label.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { fieldWidth, formValue, TextField } from "../components/form.tsx"
 import { callApi } from "../lib/api.ts"
@@ -125,18 +113,13 @@ function WorkspaceForm({
                 onValueChange={(value) =>
                   setSettings({ ...settings, defaultLocale: value as Locale })
                 }
-              >
-                <SelectTrigger id="defaultLocale" className={fieldWidth.sm}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(LOCALE_NAMES) as Locale[]).map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {LOCALE_NAMES[code]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id="defaultLocale"
+                className={fieldWidth.sm}
+                options={(Object.keys(LOCALE_NAMES) as Locale[]).map((code) => ({
+                  value: code,
+                  label: LOCALE_NAMES[code],
+                }))}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="defaultTheme">
@@ -150,16 +133,14 @@ function WorkspaceForm({
                     defaultTheme: value as WorkspaceSettings["defaultTheme"],
                   })
                 }
-              >
-                <SelectTrigger id="defaultTheme" className={fieldWidth.sm}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="light">{t`Light`}</SelectItem>
-                  <SelectItem value="dark">{t`Dark`}</SelectItem>
-                  <SelectItem value="system">{t`System`}</SelectItem>
-                </SelectContent>
-              </Select>
+                id="defaultTheme"
+                className={fieldWidth.sm}
+                options={[
+                  { value: "light", label: t`Light` },
+                  { value: "dark", label: t`Dark` },
+                  { value: "system", label: t`System` },
+                ]}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="twoFactorPolicy">
@@ -173,16 +154,14 @@ function WorkspaceForm({
                     twoFactorPolicy: value as WorkspaceSettings["twoFactorPolicy"],
                   })
                 }
-              >
-                <SelectTrigger id="twoFactorPolicy" className={fieldWidth.sm}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="off">{t`Optional`}</SelectItem>
-                  <SelectItem value="admins">{t`Required for admins`}</SelectItem>
-                  <SelectItem value="everyone">{t`Required for everyone`}</SelectItem>
-                </SelectContent>
-              </Select>
+                id="twoFactorPolicy"
+                className={fieldWidth.sm}
+                options={[
+                  { value: "off", label: t`Optional` },
+                  { value: "admins", label: t`Required for admins` },
+                  { value: "everyone", label: t`Required for everyone` },
+                ]}
+              />
             </div>
             <TextField
               name="sessionDays"
@@ -271,7 +250,7 @@ function EditorCard({ sourceMode }: { readonly sourceMode: boolean }) {
             <Label htmlFor="editorSourceMode">
               <Trans>Source mode</Trans>
             </Label>
-            <p className="text-sm text-muted-foreground" id="editorSourceModeHelp">
+            <p className="text-sm text-fg-muted" id="editorSourceModeHelp">
               <Trans>Lets people who opt in edit docs as Markdown.</Trans>
             </p>
           </div>

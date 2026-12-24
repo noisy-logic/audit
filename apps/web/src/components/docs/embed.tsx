@@ -154,7 +154,7 @@ export function EmbedBlock({ targetType, targetId, anchor, title, renderDoc }: E
         <div data-embed="" data-embed-card="">
           <EntityChip id={data.targetId} type={data.type} label={data.title} />
           {data.startsAt !== undefined && (
-            <span className="text-muted-foreground ml-2 text-xs">
+            <span className="text-fg-muted ml-2 text-xs">
               {new Date(data.startsAt).toLocaleString()}
             </span>
           )}

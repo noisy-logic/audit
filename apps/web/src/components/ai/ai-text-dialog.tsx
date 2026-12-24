@@ -2,14 +2,14 @@ import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation } from "@tanstack/react-query"
 import type { AiActionInput } from "@audit/domain/ai/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
+} from "@audit/ui/dialog.tsx"
 import { callApi } from "../../lib/api.ts"
 import { MarkdownText } from "../rich-text/rich-text.tsx"
 
@@ -51,10 +51,10 @@ export function AiTextDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-muted/40 p-3 text-sm">
+        <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-recessed/40 p-3 text-sm">
           {text === "" ? <Trans>No result.</Trans> : <MarkdownText markdown={text} />}
         </div>
-        <output aria-live="polite" className="text-sm text-muted-foreground">
+        <output aria-live="polite" className="text-sm text-fg-muted">
           {status === "copied" ? t`Copied.` : null}
           {status === "failed" ? t`Copy failed. Select the text and copy it manually.` : null}
         </output>

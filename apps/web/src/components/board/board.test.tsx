@@ -2,6 +2,7 @@ import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { useQuery } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { Schema } from "effect"
 import { useState } from "react"
 import {
@@ -174,9 +175,8 @@ describe("loading more cards", () => {
 /** Opens the target-column list of the move dialog and picks `name`. */
 const pickColumn = async (name: string) => {
   const dialog = await page().findByRole("dialog", { name: "Move OPS-a" })
-  const trigger = within(dialog).getByRole("combobox", { name: "Target column" })
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" })
-  fireEvent.click(await page().findByRole("option", { name }))
+  await userEvent.click(within(dialog).getByRole("combobox", { name: "Target column" }))
+  await userEvent.click(await page().findByRole("option", { name }))
 }
 
 /** Requests that would reload the board's view or one of its columns. */

@@ -1,6 +1,7 @@
 import "../../../test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
 import { cleanup, fireEvent, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import type { BoardId, ColumnId, ProjectId, TaskId } from "@audit/domain/ids"
 import type { TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
 import { renderWithProviders } from "../../../test/render.tsx"
@@ -67,9 +68,7 @@ describe("SortableTaskCard actions", () => {
 
   test("the visible actions button opens the same menu", async () => {
     await renderWithProviders(<Card />)
-    const trigger = page().getByRole("button", { name: /Actions for OPS-1/ })
-    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" })
-    fireEvent.click(trigger)
+    await userEvent.click(page().getByRole("button", { name: /Actions for OPS-1/ }))
     const menu = await page().findByRole("menu")
     expect(within(menu).getByRole("menuitem", { name: /Move to/ })).toBeTruthy()
   })

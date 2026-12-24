@@ -10,8 +10,8 @@ import type {
 } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
 import { clockVars } from "@audit/editor/template-vars"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { quickFindQuery } from "../../lib/search.ts"
 import { ErrorMessage } from "../feedback.tsx"
@@ -47,7 +47,7 @@ export const parseList = (text: string): ReadonlyArray<string> =>
 const LinkTitle = ({ id }: { readonly id: EntityId }) => {
   const { t } = useLingui()
   const ref = useQuery(entityRefQuery(id))
-  if (ref.data === undefined) return <span className="text-muted-foreground">…</span>
+  if (ref.data === undefined) return <span className="text-fg-muted">…</span>
   if (ref.data === null || ref.data.restricted) return <span>{t`Restricted item`}</span>
   return <span>{ref.data.title || t`Untitled`}</span>
 }
@@ -78,7 +78,7 @@ const LinkPicker = ({
             <li key={hit.entityId}>
               <button
                 type="button"
-                className="w-full px-2 py-1 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                className="w-full px-2 py-1 text-start hover:bg-tint focus-visible:bg-tint focus-visible:outline-none"
                 onClick={() => {
                   onPick(hit.entityId)
                   setQ("")
@@ -149,7 +149,7 @@ export const TypedProperties = ({
             const label = t`${key} (${typeLabels[property.type]})`
             return (
               <div key={key} className="contents">
-                <dt className="truncate text-muted-foreground" title={key}>
+                <dt className="truncate text-fg-muted" title={key}>
                   {key}
                 </dt>
                 <dd className="min-w-0">

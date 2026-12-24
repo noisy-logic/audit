@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useState } from "react"
 import type { CalendarSummary } from "@audit/domain/calendar/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { toast } from "sonner"
 import { useCalendarMutations } from "../actions/calendar-actions.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
@@ -142,7 +142,7 @@ function IcsFeedPanel() {
       <h3 className="text-sm font-semibold">
         <Trans>Subscribe in another app</Trans>
       </h3>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-fg-muted">
         <Trans>
           Anyone with this link can read your calendars. Regenerate it or turn it off to revoke
           access.

@@ -13,7 +13,7 @@ import type {
   ResponseStatus,
   UpdateEventInput,
 } from "@audit/domain/calendar/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
@@ -21,19 +21,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
-import { ToggleGroup, ToggleGroupItem } from "@audit/ui/components/ui/toggle-group.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
+import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { callApi } from "../../lib/api.ts"
 import {
   addDays,
@@ -421,18 +415,10 @@ function EventForm({
             <Select
               value={form.calendarId}
               onValueChange={(value) => setForm({ ...form, calendarId: value as CalendarId })}
-            >
-              <SelectTrigger id="event-calendar" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {calendars.map((calendar) => (
-                  <SelectItem key={calendar.id} value={calendar.id}>
-                    {calendar.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="event-calendar"
+              className="w-full"
+              options={calendars.map((calendar) => ({ value: calendar.id, label: calendar.name }))}
+            />
           </div>
 
           <div className="flex items-center gap-2 self-end">
@@ -505,18 +491,10 @@ function EventForm({
             <Select
               value={form.timezone}
               onValueChange={(value) => setForm({ ...form, timezone: value })}
-            >
-              <SelectTrigger id="event-timezone" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {timezones.map((zone) => (
-                  <SelectItem key={zone} value={zone}>
-                    {zone}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="event-timezone"
+              className={fieldWidth.sm}
+              options={timezones.map((zone) => ({ value: zone, label: zone }))}
+            />
           </div>
         </div>
 
@@ -567,9 +545,7 @@ function EventForm({
                     />
                     <span>{member.displayName}</span>
                     {responseLabel(key) !== undefined && (
-                      <span className="ml-auto text-xs text-muted-foreground">
-                        {responseLabel(key)}
-                      </span>
+                      <span className="ml-auto text-xs text-fg-muted">{responseLabel(key)}</span>
                     )}
                   </label>
                 )
@@ -594,22 +570,20 @@ function EventForm({
             <Label>
               <span>{t`Your response`}</span>
             </Label>
-            <ToggleGroup
-              type="single"
-              variant="outline"
+            <SegmentedControl
               size="sm"
               value={mine.response}
               onValueChange={(value) => {
-                if (value !== "" && occurrence !== null) {
+                if (occurrence !== null) {
                   events.rsvp(occurrence, value as ResponseStatus)
                 }
               }}
               aria-label={t`Your response`}
             >
-              <ToggleGroupItem value="accepted">{t`Accept`}</ToggleGroupItem>
-              <ToggleGroupItem value="tentative">{t`Maybe`}</ToggleGroupItem>
-              <ToggleGroupItem value="declined">{t`Decline`}</ToggleGroupItem>
-            </ToggleGroup>
+              <SegmentedControlItem value="accepted">{t`Accept`}</SegmentedControlItem>
+              <SegmentedControlItem value="tentative">{t`Maybe`}</SegmentedControlItem>
+              <SegmentedControlItem value="declined">{t`Decline`}</SegmentedControlItem>
+            </SegmentedControl>
           </div>
         )}
 
@@ -631,7 +605,7 @@ function EventForm({
         </fieldset>
 
         {problem !== null && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger">
             {problem}
           </p>
         )}
@@ -641,7 +615,7 @@ function EventForm({
       {occurrence !== null ? (
         <LinkedItems eventId={occurrence.eventId} links={occurrence.links} />
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>Save the event first to link tasks and docs.</Trans>
         </p>
       )}

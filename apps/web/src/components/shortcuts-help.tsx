@@ -6,8 +6,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Kbd, KbdGroup } from "@audit/ui/components/ui/kbd.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Kbd, KbdGroup } from "@audit/ui/kbd.tsx"
 import { isMacPlatform, modKey } from "../lib/platform.ts"
 import {
   setShortcutsHelpOpen,
@@ -118,7 +118,7 @@ function ShortcutGroup({
 }) {
   return (
     <section className="grid gap-2">
-      <h3 className="text-xs font-medium uppercase text-muted-foreground">{heading}</h3>
+      <h3 className="text-xs font-medium uppercase text-fg-muted">{heading}</h3>
       <dl className="grid grid-cols-[10rem_1fr] items-center gap-x-4 gap-y-2">{children}</dl>
     </section>
   )

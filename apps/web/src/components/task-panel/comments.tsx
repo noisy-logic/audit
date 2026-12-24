@@ -5,8 +5,8 @@ import { MessageSquare } from "lucide-react"
 import type { UserId } from "@audit/domain/ids"
 import type { Comment, RichDoc, TaskDetail } from "@audit/domain/tasks/schema"
 import { roleAtLeast } from "@audit/domain/roles"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { callApi } from "../../lib/api.ts"
 import { membersQuery } from "../../lib/queries.ts"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
@@ -217,10 +217,10 @@ function CommentItem({
     <article aria-label={t`Comment by ${authorName(comment.authorId)}`} className="space-y-2">
       <header className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{authorName(comment.authorId)}</span>
-        <time className="text-muted-foreground" dateTime={comment.createdAt.toISOString()}>
+        <time className="text-fg-muted" dateTime={comment.createdAt.toISOString()}>
           {comment.createdAt.toLocaleString()}
         </time>
-        {comment.editedAt !== null && <span className="text-muted-foreground">{t`(edited)`}</span>}
+        {comment.editedAt !== null && <span className="text-fg-muted">{t`(edited)`}</span>}
         {isResolved && <Badge variant="secondary">{t`Resolved`}</Badge>}
       </header>
 
@@ -229,7 +229,7 @@ function CommentItem({
           key={comment.version}
           doc={comment.body}
           variant="compact"
-          className="rounded-md border bg-background px-3 py-2 text-sm"
+          className="rounded-md border bg-surface px-3 py-2 text-sm"
         />
       ) : (
         <RichEditor value={comment.body} label={t`Edit comment`} onChange={setEditing} />

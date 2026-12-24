@@ -4,22 +4,10 @@ import { useState, type FormEvent } from "react"
 import type { UserId } from "@audit/domain/ids"
 import type { ProjectDetail, ProjectVisibility } from "@audit/domain/projects/schema"
 import { ResourceRoles, type ResourceRole } from "@audit/domain/roles"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
 import { membersQuery } from "../../lib/queries.ts"
 import { ErrorMessage } from "../feedback.tsx"
@@ -89,21 +77,16 @@ export function GeneralSection({ project }: { readonly project: ProjectDetail })
             <Select
               value={leadUserId ?? NO_LEAD}
               onValueChange={(value) => setLeadUserId(value === NO_LEAD ? null : (value as UserId))}
-            >
-              <SelectTrigger id="project-lead" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_LEAD}>
-                  <Trans>No lead</Trans>
-                </SelectItem>
-                {(members.data ?? []).map((member) => (
-                  <SelectItem key={member.userId} value={member.userId}>
-                    {member.displayName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="project-lead"
+              className={fieldWidth.sm}
+              options={[
+                { value: NO_LEAD, label: <Trans>No lead</Trans> },
+                ...(members.data ?? []).map((member) => ({
+                  value: member.userId,
+                  label: member.displayName,
+                })),
+              ]}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="project-visibility">
@@ -112,15 +95,13 @@ export function GeneralSection({ project }: { readonly project: ProjectDetail })
             <Select
               value={visibility}
               onValueChange={(value) => setVisibility(value as ProjectVisibility)}
-            >
-              <SelectTrigger id="project-visibility" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="workspace">{labels.visibility.workspace}</SelectItem>
-                <SelectItem value="restricted">{labels.visibility.restricted}</SelectItem>
-              </SelectContent>
-            </Select>
+              id="project-visibility"
+              className={fieldWidth.sm}
+              options={[
+                { value: "workspace", label: labels.visibility.workspace },
+                { value: "restricted", label: labels.visibility.restricted },
+              ]}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="project-member-role">
@@ -129,18 +110,13 @@ export function GeneralSection({ project }: { readonly project: ProjectDetail })
             <Select
               value={memberRole}
               onValueChange={(value) => setMemberRole(value as ResourceRole)}
-            >
-              <SelectTrigger id="project-member-role" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ResourceRoles.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {labels.resourceRole[role]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="project-member-role"
+              className={fieldWidth.sm}
+              options={ResourceRoles.map((role) => ({
+                value: role,
+                label: labels.resourceRole[role],
+              }))}
+            />
           </div>
           {save.error !== null && <ErrorMessage error={save.error} />}
           <div className="sm:col-span-2">

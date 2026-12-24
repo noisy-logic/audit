@@ -4,16 +4,10 @@ import { useState } from "react"
 import { GitBranch } from "lucide-react"
 import type { ProjectId, TaskId } from "@audit/domain/ids"
 import type { Relation, TaskDetail } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
 import { fieldWidth } from "../form.tsx"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
@@ -82,13 +76,11 @@ export function Relations({ task, projectId, canEdit }: RelationsProps) {
               className="flex items-center justify-between gap-3 px-3 py-2"
             >
               <div className="min-w-0 text-sm">
-                <span className="mr-2 text-muted-foreground">
+                <span className="mr-2 text-fg-muted">
                   {relationLabel(relation.kind, relation.direction, t)}
                 </span>
                 <span>
-                  <span className="mr-2 font-mono text-xs text-muted-foreground">
-                    {relation.key}
-                  </span>
+                  <span className="mr-2 font-mono text-xs text-fg-muted">{relation.key}</span>
                   {relation.title}
                 </span>
               </div>
@@ -112,16 +104,17 @@ export function Relations({ task, projectId, canEdit }: RelationsProps) {
           <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
             <div className="space-y-2">
               <Label htmlFor="relation-kind">{t`Relation type`}</Label>
-              <Select value={kind} onValueChange={(value) => setKind(value as Kind)}>
-                <SelectTrigger id="relation-kind" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="relates">{t`Relates to`}</SelectItem>
-                  <SelectItem value="blocks">{t`Blocks`}</SelectItem>
-                  <SelectItem value="duplicates">{t`Duplicates`}</SelectItem>
-                </SelectContent>
-              </Select>
+              <Select
+                value={kind}
+                onValueChange={(value) => setKind(value as Kind)}
+                id="relation-kind"
+                className="w-full"
+                options={[
+                  { value: "relates", label: t`Relates to` },
+                  { value: "blocks", label: t`Blocks` },
+                  { value: "duplicates", label: t`Duplicates` },
+                ]}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="relation-search">{t`Search tasks to link`}</Label>
@@ -142,9 +135,7 @@ export function Relations({ task, projectId, canEdit }: RelationsProps) {
                   className="flex items-center justify-between gap-3 px-3 py-2"
                 >
                   <span className="min-w-0 truncate text-sm">
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">
-                      {candidate.key}
-                    </span>
+                    <span className="mr-2 font-mono text-xs text-fg-muted">{candidate.key}</span>
                     {candidate.title}
                   </span>
                   <Button

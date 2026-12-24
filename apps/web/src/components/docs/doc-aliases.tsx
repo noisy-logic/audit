@@ -2,9 +2,9 @@ import { useId, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import type { DocDetail } from "@audit/domain/docs/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Field, FieldDescription, FieldLabel } from "@audit/ui/components/ui/field.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Field, FieldDescription, FieldLabel } from "@audit/ui/field.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { invalidateDoc } from "./queries.ts"
@@ -47,7 +47,7 @@ export function AliasesField({
   if (!canWrite) {
     return (
       <Field orientation="responsive" className="justify-between gap-2">
-        <span className="text-muted-foreground">
+        <span className="text-fg-muted">
           <Trans>Aliases</Trans>
         </span>
         <span className="min-w-0 truncate" title={saved}>

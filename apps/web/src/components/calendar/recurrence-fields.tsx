@@ -1,14 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import { ToggleGroup, ToggleGroupItem } from "@audit/ui/components/ui/toggle-group.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { ToggleGroup, ToggleGroupItem } from "@audit/ui/toggle-group.tsx"
 import {
   WEEKDAYS,
   type RecurrenceEnd,
@@ -79,18 +73,12 @@ export function RecurrenceFields({
         <Select
           value={value.freq}
           onValueChange={(next) => onChange({ ...value, freq: next as RecurrenceFreq })}
-        >
-          <SelectTrigger id={`${id}-freq`} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(["none", "daily", "weekly", "monthly", "yearly", "custom"] as const).map((freq) => (
-              <SelectItem key={freq} value={freq}>
-                {freqLabel(freq)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          id={`${id}-freq`}
+          className="w-full"
+          options={(["none", "daily", "weekly", "monthly", "yearly", "custom"] as const).map(
+            (freq) => ({ value: freq, label: freqLabel(freq) }),
+          )}
+        />
       </div>
 
       {value.freq === "weekly" && (
@@ -99,9 +87,6 @@ export function RecurrenceFields({
             <span>{t`On`}</span>
           </Label>
           <ToggleGroup
-            type="multiple"
-            variant="outline"
-            size="sm"
             value={[...value.weekdays]}
             onValueChange={toggleDay}
             aria-label={t`Days of the week`}
@@ -128,18 +113,13 @@ export function RecurrenceFields({
             <Select
               value={value.end}
               onValueChange={(next) => onChange({ ...value, end: next as RecurrenceEnd })}
-            >
-              <SelectTrigger id={`${id}-end`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["never", "until", "count"] as const).map((end) => (
-                  <SelectItem key={end} value={end}>
-                    {endLabel(end)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id={`${id}-end`}
+              className="w-full"
+              options={(["never", "until", "count"] as const).map((end) => ({
+                value: end,
+                label: endLabel(end),
+              }))}
+            />
           </div>
           {value.end === "until" && (
             <div className="space-y-2">

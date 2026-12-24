@@ -1,7 +1,7 @@
 import { I18nProvider } from "@lingui/react"
 import { useQuery } from "@tanstack/react-query"
 import { detectLocale } from "@audit/i18n"
-import { Toaster } from "@audit/ui/components/ui/sonner.tsx"
+import { Toaster } from "@audit/ui/toaster.tsx"
 import { ThemeProvider } from "@audit/ui/theme.tsx"
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react"
 import { hasCatalog, i18n, loadCatalog, rememberedLocale, rememberLocale } from "../i18n.ts"

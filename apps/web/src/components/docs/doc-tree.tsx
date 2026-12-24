@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { openTab } from "./doc-tabs.ts"
 import { invalidateDoc } from "./queries.ts"
@@ -200,15 +200,15 @@ const TreeRow = ({
           }}
           style={{ paddingLeft: node.depth * 12 }}
           className={`group flex items-center gap-1 rounded-md pr-1 ${
-            drop.isOver ? "ring-primary ring-1" : ""
-          } ${active ? "bg-accent" : "hover:bg-accent/60"} ${drag.isDragging ? "opacity-50" : ""}`}
+            drop.isOver ? "ring-accent ring-1" : ""
+          } ${active ? "bg-tint" : "hover:bg-tint/60"} ${drag.isDragging ? "opacity-50" : ""}`}
         >
           {hasChildren ? (
             <button
               type="button"
               aria-label={expanded ? t`Collapse` : t`Expand`}
               onClick={onToggle}
-              className="text-muted-foreground focus-visible:ring-ring rounded p-0.5 focus-visible:ring-2 focus-visible:outline-none"
+              className="text-fg-muted focus-visible:ring-focus rounded p-0.5 focus-visible:ring-2 focus-visible:outline-none"
             >
               {expanded ? (
                 <ChevronDown className="size-3.5" />
@@ -242,7 +242,7 @@ const TreeRow = ({
           ) : (
             <Link
               to={href}
-              className="focus-visible:ring-ring min-w-0 flex-1 truncate rounded px-1 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
+              className="focus-visible:ring-focus min-w-0 flex-1 truncate rounded px-1 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
               {...drag.listeners}
               {...drag.attributes}
               aria-roledescription={t`draggable document`}

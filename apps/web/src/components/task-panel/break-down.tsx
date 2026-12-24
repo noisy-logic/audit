@@ -3,7 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { Sparkles } from "lucide-react"
 import type { AiProposalId } from "@audit/domain/ids"
 import type { TaskDetail } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { ProposalCard } from "../ai/assistant-parts.tsx"
 import { useAiAction } from "../ai/ai-text-dialog.tsx"
 import { ErrorMessage } from "../feedback.tsx"
@@ -43,7 +43,7 @@ export function BreakDown({ task }: { readonly task: TaskDetail }) {
         <div className="space-y-3 rounded-lg border p-4">
           {result.text === "" ? null : <MarkdownText markdown={result.text} className="text-sm" />}
           {result.proposals.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-fg-muted">
               <Trans>No subtasks suggested.</Trans>
             </p>
           ) : (

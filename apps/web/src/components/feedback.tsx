@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro"
-import { Skeleton } from "@audit/ui/components/ui/skeleton.tsx"
+import { Skeleton } from "@audit/ui/skeleton.tsx"
 import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 import {
@@ -9,7 +9,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@audit/ui/components/ui/empty.tsx"
+} from "@audit/ui/empty.tsx"
 import { errorKind } from "../lib/errors.ts"
 
 /** Maps a failed API or auth call to a translated, user-facing message. */
@@ -36,7 +36,7 @@ export function ErrorMessage({ error }: { readonly error: unknown }) {
     }
   })()
   return (
-    <p role="alert" className="text-sm text-destructive">
+    <p role="alert" className="text-sm text-danger">
       {message}
     </p>
   )
@@ -55,9 +55,7 @@ export function PageHeader({
     <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 pb-6">
       <div className="min-w-0 space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description !== undefined && (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        )}
+        {description !== undefined && <p className="text-sm text-fg-muted">{description}</p>}
       </div>
       {actions !== undefined && (
         <div className="flex flex-wrap items-center gap-2 ms-auto">{actions}</div>
@@ -124,7 +122,7 @@ export function EmptyState({
 }) {
   if (size === "sm") {
     return (
-      <p className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+      <p className="flex items-center gap-2 py-2 text-sm text-fg-muted">
         {Icon !== undefined && <Icon aria-hidden="true" className="size-4 shrink-0" />}
         <span>{title}</span>
       </p>

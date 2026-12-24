@@ -4,9 +4,9 @@ import { useState } from "react"
 import type { EntityId, ProjectId, TaskId } from "@audit/domain/ids"
 import type { TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
 import { roleAtLeast } from "@audit/domain/roles"
-import { Avatar, AvatarFallback } from "@audit/ui/components/ui/avatar.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { useAiPageContext } from "../ai/ai-store.ts"
@@ -86,13 +86,13 @@ function TaskView({
         <header className="space-y-3">
           <EntityContextMenu target={{ kind: "task", task, columns }}>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <p className="text-sm text-muted-foreground">{task.key}</p>
+              <p className="text-sm text-fg-muted">{task.key}</p>
               <div className="flex items-center gap-2">
                 {others.length > 0 && (
                   <ul aria-label={t`Also viewing`} className="flex -space-x-2">
                     {others.map((viewer) => (
                       <li key={viewer.userId}>
-                        <Avatar className="size-7 ring-2 ring-background" title={viewer.name}>
+                        <Avatar className="size-7 ring-2 ring-surface" title={viewer.name}>
                           <AvatarFallback>{initials(viewer.name)}</AvatarFallback>
                         </Avatar>
                         <span className="sr-only">{viewer.name}</span>
@@ -184,7 +184,7 @@ function TitleEditor({
         {canEdit ? (
           <button
             type="button"
-            className="rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-left focus-visible:outline-2 focus-visible:outline-focus"
             onClick={() => setDraft(title)}
           >
             {title}

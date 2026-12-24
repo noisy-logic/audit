@@ -5,32 +5,13 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import type { Invite, InviteStatus } from "@audit/domain/identity/schema"
 import type { InviteId } from "@audit/domain/ids"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { fieldWidth, formValue, TextField } from "../components/form.tsx"
 import { callApi } from "../lib/api.ts"
@@ -133,15 +114,13 @@ function InvitesPage() {
                 <Select
                   value={role}
                   onValueChange={(value) => setRole(value as "member" | "guest")}
-                >
-                  <SelectTrigger id="role" className={fieldWidth.md}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="member">{t`Member`}</SelectItem>
-                    <SelectItem value="guest">{t`Guest`}</SelectItem>
-                  </SelectContent>
-                </Select>
+                  id="role"
+                  className={fieldWidth.md}
+                  options={[
+                    { value: "member", label: t`Member` },
+                    { value: "guest", label: t`Guest` },
+                  ]}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="expires">
@@ -150,24 +129,20 @@ function InvitesPage() {
                 <Select
                   value={String(expiresInHours)}
                   onValueChange={(value) => setExpiresInHours(Number(value))}
-                >
-                  <SelectTrigger id="expires" className={fieldWidth.md}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {EXPIRY_OPTIONS.map((hours) => (
-                      <SelectItem key={hours} value={String(hours)}>
-                        {hours === 24
-                          ? t`1 day`
-                          : hours === 72
-                            ? t`3 days`
-                            : hours === 168
-                              ? t`1 week`
-                              : t`30 days`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  id="expires"
+                  className={fieldWidth.md}
+                  options={EXPIRY_OPTIONS.map((hours) => ({
+                    value: String(hours),
+                    label:
+                      hours === 24
+                        ? t`1 day`
+                        : hours === 72
+                          ? t`3 days`
+                          : hours === 168
+                            ? t`1 week`
+                            : t`30 days`,
+                  }))}
+                />
               </div>
               <div className="sm:col-span-2">
                 <TextField name="note" width="lg" label={t`Note (optional)`} maxLength={500} />
@@ -231,11 +206,11 @@ function InvitesPage() {
                   <TableRow key={invite.id} className="max-sm:block max-sm:border-b max-sm:py-2">
                     <TableCell className="max-sm:block max-sm:whitespace-normal max-sm:px-3 max-sm:pt-1">
                       <div className="font-medium">{invite.email ?? t`Anyone with the link`}</div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs text-fg-muted">
                         {invite.role === "guest" ? t`Guest` : t`Member`}
                         {invite.note !== null && ` · ${invite.note}`}
                       </div>
-                      <div className="text-xs text-muted-foreground xl:hidden">
+                      <div className="text-xs text-fg-muted xl:hidden">
                         {statusLabel(invite.status)} · {`${invite.useCount} / ${invite.maxUses}`} ·{" "}
                         {invite.expiresAt.toLocaleString()}
                       </div>

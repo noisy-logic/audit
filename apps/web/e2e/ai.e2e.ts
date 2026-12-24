@@ -60,8 +60,8 @@ test("the assistant proposes a task and approving it adds the task to the board"
     await expect(page.getByText(/••••Lw4x/).first()).toBeVisible()
     await expect(page.locator("body")).not.toContainText(PROVIDER_KEY)
 
-    await page.locator("#aiEnabled").click()
-    await page.locator("#feature-assistant").click()
+    await page.getByRole("switch", { name: "AI enabled", exact: true }).click()
+    await page.getByRole("switch", { name: "Assistant", exact: true }).click()
     await page.locator("#defaultProvider").click()
     await page.getByRole("option", { name: providerName, exact: true }).click()
     await page.getByRole("button", { name: "Save", exact: true }).click()

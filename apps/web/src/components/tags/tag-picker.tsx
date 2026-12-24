@@ -97,7 +97,7 @@ export function TagPickerMenu({ picker }: { readonly picker: TagPickerState }) {
   return (
     <div
       ref={ref}
-      className="fixed z-50 flex w-72 flex-col overflow-hidden rounded-md border bg-popover text-sm shadow-md"
+      className="fixed z-50 flex w-72 flex-col overflow-hidden rounded-md border bg-surface text-sm shadow-md"
       style={
         placement === null
           ? undefined
@@ -112,7 +112,7 @@ export function TagPickerMenu({ picker }: { readonly picker: TagPickerState }) {
               <button
                 type="button"
                 aria-current={current}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-ring ${current ? "bg-accent" : ""}`}
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-focus ${current ? "bg-tint" : ""}`}
                 onMouseDown={(event) => {
                   event.preventDefault()
                   select(row.path)
@@ -120,7 +120,7 @@ export function TagPickerMenu({ picker }: { readonly picker: TagPickerState }) {
               >
                 <span className="truncate">#{row.path}</span>
                 {row.isNew ? (
-                  <span className="shrink-0 text-xs text-muted-foreground">{t`New tag`}</span>
+                  <span className="shrink-0 text-xs text-fg-muted">{t`New tag`}</span>
                 ) : null}
               </button>
             </li>

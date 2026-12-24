@@ -159,7 +159,7 @@ export default function SourceEditor(props: SourceEditorProps) {
 
   return (
     <div className="space-y-1">
-      <p aria-live="polite" className="text-muted-foreground text-xs" data-source-state={state}>
+      <p aria-live="polite" className="text-fg-muted text-xs" data-source-state={state}>
         {state === "saved"
           ? t`Markdown saved`
           : state === "pending"
@@ -185,7 +185,7 @@ export default function SourceEditor(props: SourceEditorProps) {
       <div
         ref={host}
         data-testid="source-editor"
-        className="border-border mx-auto min-h-[60vh] max-w-[80ch] rounded-md border px-3"
+        className="border-line mx-auto min-h-[60vh] max-w-[80ch] rounded-md border px-3"
       />
     </div>
   )

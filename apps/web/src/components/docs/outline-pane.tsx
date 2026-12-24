@@ -94,10 +94,8 @@ export const OutlinePane = ({ editor }: { readonly editor: Editor | null }) => {
               type="button"
               aria-current={active === index ? "location" : undefined}
               title={heading.text}
-              className={`block w-full min-w-0 truncate rounded-sm px-2 py-1 text-start min-h-11 md:min-h-0 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring outline-none ${
-                active === index
-                  ? "bg-accent font-medium text-accent-foreground"
-                  : "text-muted-foreground"
+              className={`block w-full min-w-0 truncate rounded-sm px-2 py-1 text-start min-h-11 md:min-h-0 hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus outline-none ${
+                active === index ? "bg-tint font-medium text-fg" : "text-fg-muted"
               }`}
               onClick={() => {
                 editor

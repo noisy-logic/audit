@@ -30,7 +30,7 @@ export const BacklinksPanel = ({ entityId, projectKey }: BacklinksPanelProps) =>
         .filter((group) => group.items.length > 0)
         .map((group) => (
           <section key={group.type} className="space-y-2">
-            <h3 className="text-xs font-medium uppercase text-muted-foreground">
+            <h3 className="text-xs font-medium uppercase text-fg-muted">
               {group.type} <span className="tabular-nums">({group.items.length})</span>
             </h3>
             <ul className="space-y-2">
@@ -48,7 +48,7 @@ export const BacklinksPanel = ({ entityId, projectKey }: BacklinksPanelProps) =>
                   )}{" "}
                   <BacklinkKinds kinds={item.kinds} />
                   {item.snippet !== "" && (
-                    <p className="mt-1 text-xs text-muted-foreground">{item.snippet}</p>
+                    <p className="mt-1 text-xs text-fg-muted">{item.snippet}</p>
                   )}
                 </li>
               ))}

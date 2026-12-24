@@ -7,7 +7,7 @@ import type { ListTasksQuery } from "@audit/domain/tasks/schema"
 import type { BoardId, ColumnId, TaskId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
-import { Avatar, AvatarFallback } from "@audit/ui/components/ui/avatar.tsx"
+import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { BoardView } from "../components/board/board-view.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
 import {

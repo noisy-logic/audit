@@ -1,116 +1,64 @@
-import { useState, type ComponentType, type ReactNode } from "react"
+import { useState, type ReactElement, type ReactNode } from "react"
 import { MoreHorizontal } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Spinner } from "@audit/ui/components/ui/spinner.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Spinner } from "@audit/ui/spinner.tsx"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@audit/ui/context-menu.tsx"
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
-} from "@audit/ui/components/ui/context-menu.tsx"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@audit/ui/components/ui/dropdown-menu.tsx"
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuShortcut,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@audit/ui/menu.tsx"
 import { ConfirmDialog } from "./confirm-dialog.tsx"
 import { TextField } from "../form.tsx"
 import { useEntityActions } from "./use-entity-actions.ts"
 import type { ActionGroup, EntityAction, EntityTarget } from "./types.ts"
 
-interface ItemProps {
-  readonly children: ReactNode
-  readonly disabled: boolean
-  readonly variant: "default" | "destructive"
-  readonly onSelect: () => void
-}
+type Request = (action: EntityAction) => void
 
-/** Radix primitives of one menu family. Both menus render through `menuItems`. */
-interface MenuKit {
-  readonly Item: ComponentType<ItemProps>
-  readonly Sub: ComponentType<{ readonly children: ReactNode }>
-  readonly SubTrigger: ComponentType<{
-    readonly children: ReactNode
-    readonly disabled?: boolean | undefined
-  }>
-  readonly SubContent: ComponentType<{ readonly children: ReactNode }>
-  readonly Separator: ComponentType
-  readonly Shortcut: ComponentType<{ readonly children: ReactNode }>
-}
-
-const contextKit: MenuKit = {
-  Item: ContextMenuItem,
-  Sub: ContextMenuSub,
-  SubTrigger: ContextMenuSubTrigger,
-  SubContent: ContextMenuSubContent,
-  Separator: ContextMenuSeparator,
-  Shortcut: ContextMenuShortcut,
-}
-
-const dropdownKit: MenuKit = {
-  Item: DropdownMenuItem,
-  Sub: DropdownMenuSub,
-  SubTrigger: DropdownMenuSubTrigger,
-  SubContent: DropdownMenuSubContent,
-  Separator: DropdownMenuSeparator,
-  Shortcut: DropdownMenuShortcut,
-}
-
-interface MenuRun {
-  readonly kit: MenuKit
-  readonly request: (action: EntityAction) => void
-}
-
-const renderAction = (action: EntityAction, run: MenuRun): ReactNode => {
-  const { kit } = run
+const renderAction = (action: EntityAction, request: Request): ReactNode => {
   const Icon = action.icon
   const icon = Icon ? <Icon aria-hidden /> : null
   if (action.children !== undefined) {
     return (
-      <kit.Sub key={action.id}>
-        <kit.SubTrigger disabled={action.disabled}>
+      <MenuSub key={action.id}>
+        <MenuSubTrigger disabled={action.disabled}>
           {icon}
           {action.label}
-        </kit.SubTrigger>
-        <kit.SubContent>{menuItems([action.children], run)}</kit.SubContent>
-      </kit.Sub>
+        </MenuSubTrigger>
+        <MenuSubContent>{menuItems([action.children], request)}</MenuSubContent>
+      </MenuSub>
     )
   }
   const blocked = action.disabled === true || action.pending === true
   return (
-    <kit.Item
+    <MenuItem
       key={action.id}
       disabled={blocked}
       variant={action.variant ?? "default"}
-      onSelect={() => run.request(action)}
+      onClick={() => request(action)}
     >
       {action.pending ? <Spinner /> : icon}
       <span className="min-w-0 truncate">{action.label}</span>
-      {action.shortcut !== undefined ? <kit.Shortcut>{action.shortcut}</kit.Shortcut> : null}
+      {action.shortcut !== undefined ? <MenuShortcut>{action.shortcut}</MenuShortcut> : null}
       {blocked && action.disabledReason !== undefined ? (
-        <span className="text-muted-foreground ms-auto ps-4 text-xs">{action.disabledReason}</span>
+        <span className="text-fg-muted ms-auto ps-4 text-xs">{action.disabledReason}</span>
       ) : null}
-    </kit.Item>
+    </MenuItem>
   )
 }
 
 /** Renders groups in order, separated, so context and dropdown menus show the same data. */
-const menuItems = (groups: ReadonlyArray<ActionGroup>, run: MenuRun): ReactNode[] =>
+const menuItems = (groups: ReadonlyArray<ActionGroup>, request: Request): ReactNode[] =>
   groups.flatMap((group, index) => {
-    const items = group.map((action) => renderAction(action, run))
-    return index === 0 ? items : [<run.kit.Separator key={`sep-${index}`} />, ...items]
+    const items = group.map((action) => renderAction(action, request))
+    return index === 0 ? items : [<MenuSeparator key={`sep-${index}`} />, ...items]
   })
 
 /**
@@ -183,28 +131,25 @@ const ConfirmHost = ({ pending, onClose }: ConfirmHostProps) => {
 
 export interface EntityContextMenuProps {
   readonly target: EntityTarget
-  readonly children: ReactNode
+  /** The element that opens the menu; it receives the trigger's props. */
+  readonly children: ReactElement
 }
 
 /**
- * Right-click menu for an entity. The only place that intercepts `contextmenu`;
- * the browser's native menu stays everywhere else. Radix opens it on Shift+F10
- * and the ContextMenu key as well.
+ * Right-click (or long-press) menu for an entity. The only place that intercepts `contextmenu`;
+ * the browser's native menu stays everywhere else. Keyboard users have `EntityActionsButton`.
  */
 export const EntityContextMenu = ({ target, children }: EntityContextMenuProps) => {
   const [open, setOpen] = useState(false)
   const groups = useEntityActions(target, open)
   const confirm = useConfirmRequest()
   if (groups.length === 0) return <>{children}</>
-  const run: MenuRun = {
-    kit: contextKit,
-    request: (action) => confirm.request(action, runAction),
-  }
+  const request: Request = (action) => confirm.request(action, runAction)
   return (
     <>
       <ContextMenu onOpenChange={setOpen}>
-        <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-        <ContextMenuContent>{menuItems(groups, run)}</ContextMenuContent>
+        <ContextMenuTrigger render={children} />
+        <ContextMenuContent>{menuItems(groups, request)}</ContextMenuContent>
       </ContextMenu>
       <ConfirmHost pending={confirm.pending} onClose={() => confirm.setPending(null)} />
     </>
@@ -224,20 +169,15 @@ export const EntityActionsButton = ({ target, label, size = "icon" }: EntityActi
   const groups = useEntityActions(target, open)
   const confirm = useConfirmRequest()
   if (groups.length === 0) return null
-  const run: MenuRun = {
-    kit: dropdownKit,
-    request: (action) => confirm.request(action, runAction),
-  }
+  const request: Request = (action) => confirm.request(action, runAction)
   return (
     <>
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size={size} aria-label={label}>
-            <MoreHorizontal aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">{menuItems(groups, run)}</DropdownMenuContent>
-      </DropdownMenu>
+      <Menu open={open} onOpenChange={setOpen}>
+        <MenuTrigger render={<Button variant="ghost" size={size} aria-label={label} />}>
+          <MoreHorizontal aria-hidden />
+        </MenuTrigger>
+        <MenuContent align="end">{menuItems(groups, request)}</MenuContent>
+      </Menu>
       <ConfirmHost pending={confirm.pending} onClose={() => confirm.setPending(null)} />
     </>
   )

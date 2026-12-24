@@ -50,7 +50,7 @@ export function ActivitySection({ entries }: ActivitySectionProps) {
         {newestFirst.map((entry) => (
           <li key={entry.id} className="flex flex-wrap gap-x-2">
             <span>{actionLabel(entry.action)}</span>
-            <time className="text-muted-foreground" dateTime={entry.createdAt.toISOString()}>
+            <time className="text-fg-muted" dateTime={entry.createdAt.toISOString()}>
               {formatter.format(entry.createdAt)}
             </time>
           </li>

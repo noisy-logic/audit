@@ -10,7 +10,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@audit/ui/components/ui/breadcrumb.tsx"
+} from "@audit/ui/breadcrumb.tsx"
 import { projectsQuery } from "../../lib/queries.ts"
 import { docHref } from "../../lib/entity-links.ts"
 import { docQuery, docTreeQuery } from "../docs/queries.ts"

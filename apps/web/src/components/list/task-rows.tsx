@@ -2,7 +2,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Link } from "@tanstack/react-router"
 import { useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
 import { ListFilter } from "lucide-react"
 import type { TaskCard, TaskGroup } from "@audit/domain/tasks/schema"
 import { useTaskText } from "./task-labels.ts"
@@ -131,8 +131,7 @@ export function VirtualTaskList({
                 className="absolute top-0 left-0 flex w-full items-end px-3 pb-1"
               >
                 <h2 className="text-sm font-semibold">
-                  {row.label}{" "}
-                  <span className="tabular-nums text-muted-foreground">{row.count}</span>
+                  {row.label} <span className="tabular-nums text-fg-muted">{row.count}</span>
                 </h2>
               </li>
             )
@@ -184,11 +183,11 @@ function TaskRow({
           tabIndex={tabIndex}
           onFocus={onFocus}
           onKeyDown={onKeyDown}
-          className="flex h-full min-w-0 flex-1 items-center gap-3 overflow-hidden border-b px-3 text-sm hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset max-sm:flex-col max-sm:items-stretch max-sm:justify-center max-sm:gap-1"
+          className="flex h-full min-w-0 flex-1 items-center gap-3 overflow-hidden border-b px-3 text-sm hover:bg-tint focus-visible:ring-3 focus-visible:ring-focus/50 focus-visible:outline-none focus-visible:ring-inset max-sm:flex-col max-sm:items-stretch max-sm:justify-center max-sm:gap-1"
         >
           {/* Phones stack the row: key and title first, metadata on a second line. */}
           <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:flex-none">
-            <span className="min-w-20 shrink-0 font-mono text-xs text-muted-foreground max-sm:min-w-0">
+            <span className="min-w-20 shrink-0 font-mono text-xs text-fg-muted max-sm:min-w-0">
               {task.key}
             </span>
             <span className="min-w-0 flex-1 truncate font-medium">{task.title}</span>
@@ -199,21 +198,21 @@ function TaskRow({
             )}
             <Badge variant="secondary">{categories[task.columnCategory]}</Badge>
             {task.subtaskCount > 0 && (
-              <span className="hidden text-xs text-muted-foreground tabular-nums sm:inline">
+              <span className="hidden text-xs text-fg-muted tabular-nums sm:inline">
                 <Trans>
                   {task.subtasksDone}/{task.subtaskCount} subtasks
                 </Trans>
               </span>
             )}
             {task.assignees.length > 0 && (
-              <span className="hidden text-xs text-muted-foreground md:inline">
+              <span className="hidden text-xs text-fg-muted md:inline">
                 <Plural value={task.assignees.length} one="# assignee" other="# assignees" />
               </span>
             )}
             {task.dueAt !== null && (
               <time
                 dateTime={task.dueAt.toISOString()}
-                className={`shrink-0 text-xs tabular-nums${overdue ? " font-medium text-destructive" : ""}`}
+                className={`shrink-0 text-xs tabular-nums${overdue ? " font-medium text-danger" : ""}`}
               >
                 {dateFormat.format(task.dueAt)}
               </time>

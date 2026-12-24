@@ -2,14 +2,8 @@ import { t as tMacro } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { ErrorMessage, PageHeader } from "../components/feedback.tsx"
 import { callApi } from "../lib/api.ts"
 import { keys } from "../lib/queries.ts"
@@ -100,12 +94,12 @@ function MaintenancePage() {
           <CardContent className="space-y-4">
             {reindex.error !== null && <ErrorMessage error={reindex.error} />}
             {queued && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-fg-muted">
                 <Trans>Rebuild queued. This page updates when it finishes.</Trans>
               </p>
             )}
             {reindexStatus.data?.state === "done" && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-fg-muted">
                 <Trans>Search index rebuilt for {reindexStatus.data.updated ?? 0} items.</Trans>
               </p>
             )}
@@ -129,12 +123,12 @@ function MaintenancePage() {
           <CardContent className="space-y-4">
             {rebalance.error !== null && <ErrorMessage error={rebalance.error} />}
             {rebalanceQueued && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-fg-muted">
                 <Trans>Rebalance queued. This page updates when it finishes.</Trans>
               </p>
             )}
             {maintenance.data?.rebalance.state === "done" && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-fg-muted">
                 <Trans>Rebalanced {maintenance.data.rebalance.count ?? 0} boards.</Trans>
               </p>
             )}
@@ -161,12 +155,12 @@ function MaintenancePage() {
           <CardContent className="space-y-4">
             {compaction.error !== null && <ErrorMessage error={compaction.error} />}
             {compactionQueued && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-fg-muted">
                 <Trans>Compaction queued. This page updates when it finishes.</Trans>
               </p>
             )}
             {maintenance.data?.compaction.state === "done" && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-fg-muted">
                 <Trans>Compacted {maintenance.data.compaction.count ?? 0} docs.</Trans>
               </p>
             )}

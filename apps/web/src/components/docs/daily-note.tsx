@@ -6,15 +6,9 @@ import { CalendarDays } from "lucide-react"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { ProjectId } from "@audit/domain/ids"
 import { clockVars } from "@audit/editor/template-vars"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
 import { callApi } from "../../lib/api.ts"
 import { docHref, taskHref } from "../../lib/entity-links.ts"
 import { myTasksQuery } from "../../lib/queries.ts"
@@ -127,13 +121,13 @@ export const DailyNotePanel = ({ doc }: { readonly doc: DocNode }) => {
       <Link to="/calendar" search={{ date: doc.dailyDate }} className="text-link">
         <Trans>Open {doc.dailyDate} in the calendar</Trans>
       </Link>
-      <h2 className="text-xs font-medium uppercase text-muted-foreground">
+      <h2 className="text-xs font-medium uppercase text-fg-muted">
         <Trans>Your tasks due this day</Trans>
       </h2>
       {tasks.isError ? (
         <ErrorMessage error={tasks.error} />
       ) : due.length === 0 ? (
-        <p className="text-muted-foreground">
+        <p className="text-fg-muted">
           <Trans>Nothing due.</Trans>
         </p>
       ) : (
@@ -141,7 +135,7 @@ export const DailyNotePanel = ({ doc }: { readonly doc: DocNode }) => {
           {due.map((task) => (
             <li key={task.id}>
               <Link to={taskHref(task.projectKey, task.key.slice(task.key.lastIndexOf("-") + 1))}>
-                <span className="text-muted-foreground">{task.key}</span> {task.title}
+                <span className="text-fg-muted">{task.key}</span> {task.title}
               </Link>
             </li>
           ))}

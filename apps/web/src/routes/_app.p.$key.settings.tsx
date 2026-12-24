@@ -28,7 +28,7 @@ function ProjectSettingsPage() {
 
   const summary = projects.data.find((project) => project.key === key)
   if (summary === undefined) {
-    return <p className="text-sm text-muted-foreground">{t`Project not found.`}</p>
+    return <p className="text-sm text-fg-muted">{t`Project not found.`}</p>
   }
   return <ProjectSettings projectId={summary.id} />
 }

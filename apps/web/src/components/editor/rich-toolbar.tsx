@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Bold, ClipboardCopy, Italic, List, ListChecks, ListOrdered } from "lucide-react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/components/ui/tooltip.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { useCopyText } from "../actions/shared.ts"
 import { selectionDoc, toMarkdown } from "./markdown-clipboard.ts"
 
@@ -68,33 +68,37 @@ export function RichToolbar({ editor, label }: RichToolbarProps) {
     <div role="toolbar" aria-label={label} className="flex flex-wrap gap-1 border-b p-1">
       {items.map((item) => (
         <Tooltip key={item.key}>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size="icon"
-              variant={item.pressed ? "secondary" : "ghost"}
-              aria-label={item.name}
-              aria-pressed={item.pressed}
-              onClick={item.run}
-            >
-              <item.icon aria-hidden="true" />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon"
+                variant={item.pressed ? "secondary" : "ghost"}
+                aria-label={item.name}
+                aria-pressed={item.pressed}
+                onClick={item.run}
+              />
+            }
+          >
+            <item.icon aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent>{item.name}</TooltipContent>
         </Tooltip>
       ))}
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="ms-auto"
-            aria-label={t`Copy as Markdown`}
-            onClick={() => copy(toMarkdown(selectionDoc(editor.state)), t`Copied as Markdown`)}
-          >
-            <ClipboardCopy aria-hidden="true" />
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="ms-auto"
+              aria-label={t`Copy as Markdown`}
+              onClick={() => copy(toMarkdown(selectionDoc(editor.state)), t`Copied as Markdown`)}
+            />
+          }
+        >
+          <ClipboardCopy aria-hidden="true" />
         </TooltipTrigger>
         <TooltipContent>{t`Copy as Markdown (the selection, or everything)`}</TooltipContent>
       </Tooltip>

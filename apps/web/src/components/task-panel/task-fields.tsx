@@ -4,18 +4,12 @@ import { useState } from "react"
 import { Tag } from "lucide-react"
 import type { ProjectId } from "@audit/domain/ids"
 import type { Priority, TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import { ScrollArea } from "@audit/ui/components/ui/scroll-area.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { ScrollArea } from "@audit/ui/scroll-area.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
 import { fieldWidth } from "../form.tsx"
@@ -79,18 +73,10 @@ function PriorityField({
         value={task.priority}
         disabled={!canEdit}
         onValueChange={(value) => onSave({ priority: value as Priority })}
-      >
-        <SelectTrigger id="task-priority" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        id="task-priority"
+        className="w-full"
+        options={options.map((option) => ({ value: option.value, label: option.label }))}
+      />
     </div>
   )
 }

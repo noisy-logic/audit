@@ -27,7 +27,7 @@ describe("calendar colour sets", () => {
     const sets = tasksColorSets()
     expect(sets.lightColors.main).toBe(TASKS_COLOR)
     expect(sets.darkColors.main).toBe(TASKS_COLOR)
-    expect(TASKS_COLOR).toBe("var(--muted-foreground)")
+    expect(TASKS_COLOR).toBe("var(--fg-muted)")
     expect(sets.lightColors.container).toContain(TASKS_COLOR)
     expect(sets.darkColors.container).toContain(TASKS_COLOR)
   })

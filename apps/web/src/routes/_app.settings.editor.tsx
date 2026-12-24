@@ -3,15 +3,9 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import type { EditorPrefsInput } from "@audit/domain/identity/schema"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
 import { ErrorMessage, PageHeader } from "../components/feedback.tsx"
 import { useMe } from "../components/use-me.ts"
 import { callApi } from "../lib/api.ts"
@@ -51,7 +45,7 @@ function EditorSettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {!me.workspace.editorSourceMode && (
-            <p className="text-sm text-muted-foreground" id="source-mode-off">
+            <p className="text-sm text-fg-muted" id="source-mode-off">
               <Trans>Source mode is off for this workspace. An admin must turn it on first.</Trans>
             </p>
           )}

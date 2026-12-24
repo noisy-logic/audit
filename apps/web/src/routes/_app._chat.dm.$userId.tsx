@@ -39,7 +39,7 @@ function DmRoute() {
   return (
     <div className="space-y-2">
       <LoadingRows />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-fg-muted">
         <Trans>Opening conversation…</Trans>
       </p>
     </div>
