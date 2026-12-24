@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createChannel } from "@audit/application/chat/commands"
 import { createDoc } from "@audit/application/docs/commands"
+import { createDocComment } from "@audit/application/docs/comments"
+import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import * as identity from "@audit/application/identity/commands"
 import {
   archiveNotification,
@@ -350,6 +352,47 @@ describe("preferences and delivery", () => {
     )(deliverNotification({ notificationId: fallbackId, channel: "email" }))
     const fallbackMail = database.mail.at(-1)!
     expect(fallbackMail.text.endsWith(translate("pt-BR", { id: "email.footer" }))).toBe(true)
+  })
+})
+
+describe("mentions in doc comments", () => {
+  test("name the doc in the inbox and the email and point at the comment", async () => {
+    const person = await addPerson(database, owner, "Rui", "member")
+    const doc = await runAs(
+      database,
+      owner.actor,
+    )(createDoc.execute({ parentId: WORKSPACE_SPACE_ID as EntityId, title: "Quarterly plan" }))
+    const comment = await runAs(
+      database,
+      owner.actor,
+    )(
+      createDocComment.execute({
+        docId: doc.id,
+        body: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "mention", attrs: { id: person.userId, type: "user", label: "Rui" } },
+              ],
+            },
+          ],
+        } as never,
+      }),
+    )
+    const notice = (await inboxOf(person)).find((item) => item.kind === "mention")!
+    expect(notice.entityId).toBe(doc.id)
+    expect(notice.payload).toMatchObject({
+      docId: doc.id,
+      title: "Quarterly plan",
+      commentId: comment.id,
+    })
+    await runAs(
+      database,
+      system,
+    )(deliverNotification({ notificationId: notice.id, channel: "email" }))
+    expect(database.mail.at(-1)!.text).toContain("Quarterly plan")
   })
 })
 

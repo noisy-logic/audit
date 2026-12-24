@@ -46,8 +46,15 @@ export const inboxHref = (notification: Notification): string | null => {
       return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
     }
   }
-  const docId = text(payload, "docId")
-  if (docId !== null) return docHref(docId, null)
+  const commentId = text(payload, "commentId")
+  // A doc comment mention is on the doc; older ones carried only the comment.
+  const docId =
+    text(payload, "docId") ?? (kind === "mention" && commentId !== null ? entityId : null)
+  if (docId !== null) {
+    // The doc page takes the comment from `?comment=` and moves to the project's address.
+    const path = docHref(docId, null)
+    return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
+  }
   const channelId = text(payload, "channelId")
   if (channelId !== null) {
     const rootId = text(payload, "rootId")
