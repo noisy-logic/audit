@@ -4,7 +4,8 @@
  */
 import { CreateDocCommentInput, DocComment, UpdateDocCommentInput } from "@audit/domain/docs/schema"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
-import { CommentId, DocId } from "@audit/domain/ids"
+import { CommentId, DocId, type EntityId, type ProjectId, type UserId } from "@audit/domain/ids"
+import { extractMentions } from "@audit/editor/mentions"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
 import { Authz } from "../authz.ts"
@@ -16,10 +17,10 @@ import {
   softDeleteEntity,
   touchEntity,
 } from "../entities.ts"
-import { plainText } from "../notifications/notify.ts"
+import { notify, plainText } from "../notifications/notify.ts"
 import { emit, record } from "../trail.ts"
 import { boundAnchor, storedRichDoc } from "../rich-text.ts"
-import { maskRichFields } from "../references.ts"
+import { maskRichFields, syncContentReferences } from "../references.ts"
 import { assertWritable } from "../projects/read.ts"
 import { DocsReads, DocsStore } from "./ports.ts"
 import { loadDoc } from "./read.ts"
@@ -41,6 +42,38 @@ const loadDocComment = (commentId: CommentId) =>
     const comment = yield* reads.findComment(commentId)
     if (comment === undefined) return yield* new NotFound({ entity: "comment", id: commentId })
     return (yield* maskRichFields([comment], ["body", "anchor"]))[0]!
+  })
+
+/**
+ * Makes a doc comment's mention, wikilink and embed references match its body, and notifies the
+ * people it newly mentions (`notify` writes only for those who can read the doc).
+ */
+const syncCommentReferences = (
+  commentId: CommentId,
+  docId: DocId,
+  projectId: string | null,
+  body: unknown,
+  actorId: UserId,
+) =>
+  Effect.gen(function* () {
+    const added = yield* syncContentReferences(commentId as string as EntityId, body)
+    const people = new Set(
+      extractMentions(body)
+        .filter((mention) => mention.type === "user")
+        .map((mention) => mention.id),
+    )
+    for (const targetId of added) {
+      if (targetId === actorId || !people.has(targetId)) continue
+      yield* notify({
+        userId: targetId as string as UserId,
+        kind: "mention",
+        entityId: docId as string as EntityId,
+        projectId: projectId as ProjectId | null,
+        actorId,
+        payload: { commentId },
+        groupKey: `mention:${commentId}`,
+      })
+    }
   })
 
 /** The doc and author a comment belongs to, for authorization. */
@@ -106,6 +139,7 @@ export const createDocComment = Command.make("doc.comment.create", {
         bodyText: plainText(body),
         parentCommentId: input.parentCommentId ?? null,
       })
+      yield* syncCommentReferences(id, input.docId, doc.projectId, body, userId)
       yield* record({
         action: "doc.comment.create",
         entityId: id,
@@ -165,6 +199,7 @@ export const updateDocComment = Command.make("doc.comment.update", {
           bodyText: plainText(body),
           editedAt: new Date(),
         })
+        yield* syncCommentReferences(input.commentId, target.docId, doc.projectId, body, userId)
       }
       if (input.resolved !== undefined) {
         yield* store.updateComment(input.commentId, {

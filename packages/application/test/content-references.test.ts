@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import * as chat from "@audit/application/chat/commands"
 import { createDoc } from "@audit/application/docs/commands"
+import { createDocComment } from "@audit/application/docs/comments"
 import { createProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { backlinks } from "@audit/application/references"
@@ -10,7 +11,7 @@ import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { BoardId, ChannelId, EntityId, MessageId, ProjectId, TaskId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { type Person, runAs, setupWorkspace, system } from "@audit/testkit/fixtures"
+import { addPerson, type Person, runAs, setupWorkspace, system } from "@audit/testkit/fixtures"
 
 let database: TestDatabase
 let owner: Person
@@ -128,5 +129,40 @@ describe("links in chat and comments are references", () => {
     expect((await linking()).map((item) => item.sourceId)).not.toContain(message.id)
     await runAs(database, system)(reindexSearch)
     expect((await linking()).map((item) => item.sourceId)).toContain(message.id)
+  })
+})
+
+describe("doc comments on the shared rich-text field", () => {
+  test("record [[links]] and notify the people they mention", async () => {
+    const ana = await addPerson(database, owner, "Ana", "member")
+    const doc = await runAs(
+      database,
+      owner.actor,
+    )(createDoc.execute({ parentId: WORKSPACE_SPACE_ID as EntityId, title: "Commented" }))
+    const body = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "mention", attrs: { id: ana.userId, type: "user", label: "Ana" } },
+            { type: "text", text: " see " },
+            {
+              type: "wikilink",
+              attrs: { targetType: "doc", targetId: target, anchor: null, alias: null, title: "T" },
+            },
+          ],
+        },
+      ],
+    }
+    const comment = await runAs(
+      database,
+      owner.actor,
+    )(createDocComment.execute({ docId: doc.id, body: body as never }))
+    const row = (await linking()).find((item) => item.sourceId === comment.id)
+    expect(row).toMatchObject({ sourceType: "comment", sourceTitle: "Commented", parentId: doc.id })
+    const notified = await database.superuser<{ kind: string }[]>`
+      select kind from notifications where user_id = ${ana.userId} and entity_id = ${doc.id}`
+    expect(notified.map((n) => n.kind)).toEqual(["mention"])
   })
 })
