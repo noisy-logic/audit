@@ -44,7 +44,10 @@ export function GlobalGraph({
 }) {
   const { t } = useLingui()
   const [tagDraft, setTagDraft] = useState(search.tag ?? "")
-  const [settingsOpen, setSettingsOpen] = useState(true)
+  // Open on wide screens, as Obsidian's; on a phone the panel would cover the graph.
+  const [settingsOpen, setSettingsOpen] = useState(
+    () => window.matchMedia("(min-width: 768px)").matches,
+  )
   const docs = useQuery(docTreeQuery(projectId))
   const graph = useQuery(
     graphQuery({

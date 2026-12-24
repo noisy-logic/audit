@@ -64,7 +64,9 @@ export function TagTree({ selected }: { readonly selected: string | undefined })
   )
 
   if (tree.isPending) return <LoadingRows />
-  if (tree.isError) return <ErrorMessage error={tree.error} />
+  if (tree.isError) {
+    return <ErrorMessage error={tree.error} onRetry={() => void tree.refetch()} size="sm" />
+  }
   if (tree.data.length === 0) {
     return <EmptyState size="sm" icon={Hash} title={t`No tags yet. Type #tag in a doc or task.`} />
   }
@@ -101,13 +103,13 @@ function TagList({
             className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-sm hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none ${node.path === selected ? "bg-tint font-medium" : ""}`}
           >
             <span className="truncate">#{node.name}</span>
-            <span className="flex shrink-0 gap-2 text-xs text-fg-muted">
+            <span className="flex shrink-0 gap-2 text-sm text-fg-muted">
               <span aria-label={t`${node.docs} docs`}>
-                <FileText aria-hidden className="me-0.5 inline size-3" />
+                <FileText aria-hidden className="me-0.5 inline size-3.5" />
                 {node.docs}
               </span>
               <span aria-label={t`${node.tasks} tasks`}>
-                <CircleCheck aria-hidden className="me-0.5 inline size-3" />
+                <CircleCheck aria-hidden className="me-0.5 inline size-3.5" />
                 {node.tasks}
               </span>
             </span>
@@ -131,7 +133,9 @@ export function TagItems({ path }: { readonly path: string }) {
   const { t } = useLingui()
   const items = useQuery(tagItemsQuery(path))
   if (items.isPending) return <LoadingRows />
-  if (items.isError) return <ErrorMessage error={items.error} />
+  if (items.isError) {
+    return <ErrorMessage error={items.error} onRetry={() => void items.refetch()} size="sm" />
+  }
   if (items.data.length === 0) {
     return <EmptyState size="sm" icon={Hash} title={t`Nothing you can see carries #${path}.`} />
   }
@@ -157,7 +161,7 @@ export function TagItems({ path }: { readonly path: string }) {
             <h2 id={`tag-items-${group.id}`} className="text-sm font-semibold">
               {group.label} <span className="text-fg-muted">{group.items.length}</span>
             </h2>
-            <ul className="divide-y rounded-md border">
+            <ul className="divide-y rounded-md border bg-surface">
               {group.items.map((item) => {
                 const href = itemHref(item)
                 const key =
