@@ -14,6 +14,9 @@
     "../../packages/ui/src",
     "../../packages/i18n/src",
     "../../packages/component-sdk/src/web.ts",
+    "../../components/mail/src/web.tsx",
+    "../../components/mail/src/web",
+    "../../components/mail/test/web",
     "vite.config.ts",
     "playwright.config.ts",
     "e2e"
