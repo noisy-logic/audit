@@ -30,6 +30,21 @@ describe("the calendar grid's pointer handling", () => {
     expect(done).toEqual([])
   })
 
+  test("a long touch press, which opens the entry's menu, neither opens the entry nor creates", async () => {
+    const done: DragState[] = []
+    const view = render(<Grid onDone={(state) => done.push(state)} />)
+    const grid = view.getByTestId("grid")
+    fireEvent.pointerDown(grid, { button: 0, pointerId: 1, pointerType: "touch" })
+    await Bun.sleep(500)
+    fireEvent.pointerUp(grid, { button: 0, pointerId: 1, pointerType: "touch" })
+    expect(done).toEqual([])
+
+    // A tap still clicks.
+    fireEvent.pointerDown(grid, { button: 0, pointerId: 2, pointerType: "touch" })
+    fireEvent.pointerUp(grid, { button: 0, pointerId: 2, pointerType: "touch" })
+    expect(done.map((state) => state.mode)).toEqual(["create"])
+  })
+
   test("a press on the grid itself still does", () => {
     const done: DragState[] = []
     const view = render(<Grid onDone={(state) => done.push(state)} />)
