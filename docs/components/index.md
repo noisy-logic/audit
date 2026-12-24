@@ -131,8 +131,27 @@ Jobs run at least once, not exactly once: a run that fails, passes its time limi
 by a restart runs again, so handlers must be safe to repeat. A failed job is retried up to 5 times,
 about 30 seconds apart at first and doubling up to 10 minutes; then it is dropped. A component runs
 one job at a time, and other components' jobs never wait for it. While a component is disabled its
-enqueued jobs wait and run once it is enabled again, keeping their `startAfter`; scheduled runs are
-skipped.
+enqueued jobs wait and run once it is enabled again, keeping their `startAfter` and
+`singletonKey`; scheduled runs are skipped.
+
+A handler gets the job's data and `{ signal }`, an `AbortSignal` aborted when the run passes its time
+limit or the component stops. Stop the work then, for example by closing the connection it uses:
+
+```ts
+host.jobs.handle(
+  "send",
+  async (data, { signal }) => {
+    const transport = connect(data)
+    signal.addEventListener("abort", () => transport.close(), { once: true })
+    await transport.send(data)
+  },
+  { timeLimitMs: 5 * 60_000 },
+)
+```
+
+Until the handler settles, the component's job slot stays taken: neither its retry nor another of
+the component's jobs runs beside it. A handler still running 4 minutes after its limit is let go;
+the server logs it and shows it on the component, and only a restart ends it.
 
 ## Testing against the host's rules
 
