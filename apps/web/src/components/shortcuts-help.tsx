@@ -71,6 +71,13 @@ export function ShortcutsHelp() {
               label={t`Open the selected task; archive the selected inbox item`}
             />
             <ShortcutRow keys={["r"]} label={t`Mark the selected inbox item read or unread`} />
+            <ShortcutRow keys={["x"]} label={t`Select or deselect the inbox item`} />
+          </ShortcutGroup>
+          <ShortcutGroup heading={t`Calendar`}>
+            <ShortcutRow keys={["t"]} label={t`Go to today`} />
+            <ShortcutRow keys={["p", "n"]} label={t`Previous or next period`} />
+            <ShortcutRow keys={["m", "w", "d", "a"]} label={t`Month, week, day or agenda view`} />
+            <ShortcutRow keys={["c"]} label={t`New event`} />
           </ShortcutGroup>
           <ShortcutGroup heading={t`Board`}>
             <ShortcutRow keys={["c"]} label={t`Quick-add a card in the board column`} />

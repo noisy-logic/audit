@@ -50,6 +50,8 @@ test("editing a recurring event for all occurrences shows the new title", async 
 
   await page.goto(`/p/${key}/calendar`)
   await page.getByText(title).first().click()
+  // The event opens in its details sheet; editing is one step further.
+  await page.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).click()
 
   await expect(page.getByRole("heading", { name: "Edit event", exact: true })).toBeVisible()
   const renamed = `${title} (moved)`
@@ -75,7 +77,7 @@ test("the calendar follows the dark theme from the account menu", async ({ page 
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
 
   await page.goto("/calendar")
-  const wrapper = page.locator(".sx__calendar-wrapper").first()
+  const wrapper = page.locator("[data-calendar-board]").first()
   await expect(wrapper).toBeVisible()
 
   // The wrapper itself is transparent: the first painted element inside it carries the surface.
@@ -123,12 +125,12 @@ test("the calendar board is built once, after its calendars load", async ({ page
     reminders: [],
   })
 
-  // Count Schedule-X boards added to and removed from the page.
+  // Count calendar boards added to and removed from the page.
   await page.addInitScript(() => {
     const boards = { built: 0, torn: 0 }
     Object.assign(window, { boards })
     const isBoard = (node: Node) =>
-      node instanceof HTMLElement && node.classList.contains("sx__calendar-wrapper")
+      node instanceof HTMLElement && node.hasAttribute("data-calendar-board")
     new MutationObserver((records) => {
       for (const record of records) {
         boards.built += [...record.addedNodes].filter(isBoard).length
@@ -149,7 +151,7 @@ test("the calendar board is built once, after its calendars load", async ({ page
   await page.goto("/calendar")
   // Events reach the board only once the calendars are known, so the final board is in place.
   // Attached, not visible: earlier runs' events share the hour and can squeeze this chip's text.
-  await expect(page.locator(".sx__calendar-wrapper").getByText(title).first()).toBeAttached()
+  await expect(page.locator("[data-calendar-board]").getByText(title).first()).toBeAttached()
   expect(await page.evaluate(() => Reflect.get(window, "boards"))).toEqual({ built: 1, torn: 0 })
 })
 
@@ -163,6 +165,7 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
   const calendar = calendars[0]
   if (calendar === undefined) throw new Error("no calendar for the owner")
 
+  const linkedTitle = unique("Linked event")
   const start = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000)
   const event = await api<{ readonly eventId: string }>(
     page.request,
@@ -170,7 +173,7 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
     `/api/calendars/${calendar.id}/events`,
     {
       calendarId: calendar.id,
-      title: unique("Linked event"),
+      title: linkedTitle,
       startsAt: start.toISOString(),
       endsAt: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
       allDay: false,
@@ -184,5 +187,6 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
   )
 
   await page.goto(`/calendar?event=${event.eventId}`)
-  await expect(page.getByRole("heading", { name: "Edit event", exact: true })).toBeVisible()
+  // The link opens the event in its details sheet.
+  await expect(page.getByRole("dialog").getByRole("heading", { name: linkedTitle })).toBeVisible()
 })

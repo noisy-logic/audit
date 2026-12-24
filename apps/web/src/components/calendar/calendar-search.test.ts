@@ -16,6 +16,11 @@ describe("parseCalendarSearch", () => {
     expect(parseCalendarSearch({ date: 20260610 })).toEqual({})
   })
 
+  test("accepts the four views and drops any other", () => {
+    expect(parseCalendarSearch({ view: "agenda" })).toEqual({ view: "agenda" })
+    expect(parseCalendarSearch({ view: "year" })).toEqual({})
+  })
+
   test("drops empty, non-string and unknown values", () => {
     expect(parseCalendarSearch({ event: "" })).toEqual({})
     expect(parseCalendarSearch({ event: 42 })).toEqual({})

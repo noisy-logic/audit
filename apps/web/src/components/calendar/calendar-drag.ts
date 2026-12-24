@@ -1,0 +1,98 @@
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+
+/** Pixels a pointer must travel before a press turns into a drag. */
+const DRAG_THRESHOLD = 4
+
+export interface DragPoint {
+  /** Day column under the pointer, clamped to the grid. */
+  readonly day: number
+  /** Minutes after midnight under the pointer (time grids only; 0 elsewhere). */
+  readonly minute: number
+}
+
+export interface DragState {
+  readonly mode: "create" | "move" | "resize"
+  /** The entry being moved or resized; undefined while creating. */
+  readonly entryId: string | undefined
+  readonly origin: DragPoint
+  readonly current: DragPoint
+  /** The pointer travelled past the threshold: this is a drag, not a click. */
+  readonly moved: boolean
+}
+
+/**
+ * Pointer handling shared by the calendar grids. A press on empty space starts a create drag, on an
+ * entry (`data-entry`) a move, on its handle (`data-resize`) a resize. Mouse and pen drag; touch
+ * keeps scrolling, so a tap only clicks. `locate` maps a pointer to a day and minute; `onDone`
+ * gets the final state, with `moved: false` for a click.
+ */
+export function useCalendarDrag({
+  locate,
+  onDone,
+  canMove,
+}: {
+  readonly locate: (clientX: number, clientY: number) => DragPoint
+  readonly onDone: (state: DragState, element: HTMLElement | null) => void
+  readonly canMove: (entryId: string) => boolean
+}) {
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const start = useRef<{ x: number; y: number; element: HTMLElement | null } | null>(null)
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey) return
+    const target = event.target as HTMLElement
+    // Buttons inside the grid ("+2 more", day numbers) keep their own clicks.
+    if (target.closest("button:not([data-entry]), a") !== null) return
+    const chip = target.closest<HTMLElement>("[data-entry]")
+    const entryId = chip?.dataset["entry"]
+    const touch = event.pointerType === "touch"
+    const mode: DragState["mode"] =
+      entryId === undefined
+        ? "create"
+        : target.closest("[data-resize]") !== null
+          ? "resize"
+          : "move"
+    const point = locate(event.clientX, event.clientY)
+    start.current = { x: event.clientX, y: event.clientY, element: chip ?? null }
+    if (!touch) {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      // No text selection while dragging.
+      event.preventDefault()
+    }
+    setDrag({ mode, entryId, origin: point, current: point, moved: false })
+  }
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (drag === null || start.current === null || event.pointerType === "touch") return
+    const moved =
+      drag.moved ||
+      Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > DRAG_THRESHOLD
+    if (!moved) return
+    if (drag.entryId !== undefined && !canMove(drag.entryId)) return
+    const current = locate(event.clientX, event.clientY)
+    if (!drag.moved || current.day !== drag.current.day || current.minute !== drag.current.minute) {
+      setDrag({ ...drag, current, moved: true })
+    }
+  }
+
+  const finish = (event: ReactPointerEvent<HTMLElement>, cancelled: boolean) => {
+    if (drag === null) return
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    const element = start.current?.element ?? null
+    start.current = null
+    setDrag(null)
+    if (!cancelled) onDone(drag, element)
+  }
+
+  return {
+    drag,
+    handlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: (event: ReactPointerEvent<HTMLElement>) => finish(event, false),
+      onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => finish(event, true),
+    },
+  }
+}

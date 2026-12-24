@@ -1,40 +1,39 @@
 import { useLingui } from "@lingui/react/macro"
+import { t as tMacro } from "@lingui/core/macro"
 import { createFileRoute } from "@tanstack/react-router"
 import { CalendarWorkspace } from "../components/calendar/calendar-workspace.tsx"
 import { parseCalendarSearch } from "../components/calendar/calendar-search.ts"
-import { PageHeader } from "../components/feedback.tsx"
-import { DailyNoteButton, todayIn } from "../components/docs/daily-note.tsx"
+import { PageBody } from "../components/feedback.tsx"
 
 export const Route = createFileRoute("/_app/calendar")({
   validateSearch: parseCalendarSearch,
+  staticData: { crumb: () => ({ label: tMacro`Calendar` }) },
   component: CalendarPage,
 })
 
 function CalendarPage() {
   const { t } = useLingui()
   const { me } = Route.useRouteContext()
-  const { new: newRequest, event: eventParam, date: dateParam } = Route.useSearch()
+  const { new: newRequest, event: eventParam, date, view } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const day = dateParam ?? todayIn(me.timezone)
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={t`Calendar`}
-        description={t`Your events, shared calendars and task due dates.`}
-        actions={<DailyNoteButton date={day} label={t`Daily note for ${day}`} />}
-      />
+    <PageBody width="fill" className="min-h-0">
       <CalendarWorkspace
         key={newRequest ?? "none"}
         scope={{ kind: "all" }}
+        title={t`Calendar`}
         timezone={me.timezone}
         userId={me.userId}
         newRequest={newRequest}
         eventParam={eventParam}
-        dateParam={dateParam}
+        location={{ date, view }}
+        onLocationChange={(next) =>
+          void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })
+        }
         onEventParamDone={() =>
           void navigate({ search: (prev) => ({ ...prev, event: undefined }), replace: true })
         }
       />
-    </div>
+    </PageBody>
   )
 }
