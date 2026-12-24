@@ -1,5 +1,6 @@
 import { Result, Schema } from "effect"
-import { ListTasksQuery, TaskFilter } from "@audit/domain/tasks/schema"
+import { ListTasksQuery, TaskFilter, type TaskCard } from "@audit/domain/tasks/schema"
+import { allDayInstant } from "../../lib/calendar.ts"
 
 /** Keys that hold plain strings; TanStack's default search parser turns "123" into a number. */
 const STRING_KEYS = ["assigneeId", "labelId", "tag", "dueAfter", "dueBefore", "text"] as const
@@ -62,4 +63,39 @@ export const parseOpenTask = (value: unknown): number | undefined => {
   const number =
     typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN
   return Number.isInteger(number) && number > 0 ? number : undefined
+}
+
+/**
+ * Start of a `YYYY-MM-DD` day as the server reads the date filters: UTC midnight, the instant due
+ * dates are stored at, so a task due that day is on that day in every time zone.
+ */
+const dayStart = (day: string) => allDayInstant(day).getTime()
+
+/**
+ * The list's filters, applied in the browser where an endpoint returns every task at once (My
+ * tasks), so the same tasks show as the server's filters would give.
+ */
+export function matchesTaskQuery(task: TaskCard, query: ListTasksQuery): boolean {
+  const text = query.text?.toLowerCase()
+  if (
+    text !== undefined &&
+    !task.title.toLowerCase().includes(text) &&
+    !task.key.toLowerCase().includes(text)
+  ) {
+    return false
+  }
+  if (query.priority !== undefined && task.priority !== query.priority) return false
+  if (query.category !== undefined && task.columnCategory !== query.category) return false
+  const tag = query.tag
+  if (tag !== undefined && !task.tags.some((path) => path === tag || path.startsWith(`${tag}/`))) {
+    return false
+  }
+  const due = task.dueAt?.getTime()
+  if (query.dueAfter !== undefined && (due === undefined || due < dayStart(query.dueAfter))) {
+    return false
+  }
+  if (query.dueBefore !== undefined && (due === undefined || due >= dayStart(query.dueBefore))) {
+    return false
+  }
+  return true
 }

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { Link } from "@tanstack/react-router"
-import { Fragment, useState, type KeyboardEvent, type MouseEvent } from "react"
+import { Fragment, type KeyboardEvent, type MouseEvent } from "react"
 import { CalendarDays, ListChecks } from "lucide-react"
 import type { Member } from "@audit/domain/identity/schema"
 import type { Label } from "@audit/domain/projects/schema"
@@ -18,12 +18,14 @@ import {
   TableHeader,
   TableRow,
 } from "@audit/ui/table.tsx"
+import { allDayDate } from "../../lib/calendar.ts"
 import { taskHref } from "../../lib/entity-links.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { taskNumber } from "../board/board-model.ts"
 import { useTaskText } from "./task-labels.ts"
 import { initials } from "../shell/path.ts"
+import { useToday } from "../use-me.ts"
 
 const CATEGORY_DOT: Readonly<Record<TaskCard["columnCategory"], string>> = {
   backlog: "border border-fg-muted",
@@ -192,9 +194,9 @@ function TaskRow({
 }) {
   const { t, i18n } = useLingui()
   const { priorities, categories } = useTaskText()
-  const [now] = useState(Date.now)
+  const today = useToday()
   const done = task.columnCategory === "done" || task.columnCategory === "canceled"
-  const overdue = task.dueAt !== null && !done && task.dueAt.getTime() < now
+  const overdue = task.dueAt !== null && !done && allDayDate(task.dueAt) < today
   const taskLabels = task.labels.flatMap((id) => labels?.get(id) ?? [])
   const names = task.assignees.map((id) => members.get(id)?.displayName ?? t`Unknown user`)
   const due =
@@ -204,9 +206,12 @@ function TaskRow({
         className={`inline-flex items-center gap-1 tabular-nums ${overdue ? "font-medium text-danger" : ""}`}
       >
         <CalendarDays aria-hidden="true" className="size-3.5 sm:hidden" />
-        {new Intl.DateTimeFormat(i18n.locale, { month: "short", day: "numeric" }).format(
-          task.dueAt,
-        )}
+        {new Intl.DateTimeFormat(i18n.locale, {
+          month: "short",
+          day: "numeric",
+          // The due day is stored as UTC midnight.
+          timeZone: "UTC",
+        }).format(task.dueAt)}
         {overdue && <span className="sr-only">{t`Overdue`}</span>}
       </time>
     )

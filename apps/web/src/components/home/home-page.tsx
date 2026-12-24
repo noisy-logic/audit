@@ -135,8 +135,8 @@ export function HomePage({ me }: { readonly me: Me }) {
         }),
     [mine.data],
   )
-  const dueNow = open.filter((task) => task.dueAt !== null && day(task.dueAt) <= today)
-  const later = open.filter((task) => task.dueAt === null || day(task.dueAt) > today)
+  const dueNow = open.filter((task) => task.dueAt !== null && allDayDate(task.dueAt) <= today)
+  const later = open.filter((task) => task.dueAt === null || allDayDate(task.dueAt) > today)
 
   const sortedEvents = useMemo(
     () => (events.data ?? []).toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
@@ -174,7 +174,7 @@ export function HomePage({ me }: { readonly me: Me }) {
 
   const dueLabel = (task: TaskCard): ReactNode => {
     if (task.dueAt === null) return <span>{t`No due date`}</span>
-    const offset = daysFromToday(day(task.dueAt))
+    const offset = daysFromToday(allDayDate(task.dueAt))
     const text = relativeDays.format(offset, "day")
     return <span className={offset < 0 ? "font-medium text-danger" : undefined}>{text}</span>
   }

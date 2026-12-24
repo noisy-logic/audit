@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react"
+import { memo, useMemo } from "react"
 import { useLingui } from "@lingui/react/macro"
 import {
   CalendarDays,
@@ -18,10 +18,12 @@ import type { Label } from "@audit/domain/projects/schema"
 import type { Priority, TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { allDayDate } from "../../lib/calendar.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { useTaskText } from "../list/task-labels.ts"
 import { initials } from "../shell/path.ts"
+import { useToday } from "../use-me.ts"
 import { cardDomId } from "./board-model.ts"
 
 export interface CardHandlers {
@@ -89,8 +91,8 @@ export const TaskCardBody = memo(function TaskCardBody({
   const { t, i18n } = useLingui()
   const { priorities } = useTaskText()
   const done = card.columnCategory === "done" || card.columnCategory === "canceled"
-  const [now] = useState(Date.now)
-  const overdue = card.dueAt !== null && card.dueAt.getTime() < now && !done
+  const today = useToday()
+  const overdue = card.dueAt !== null && allDayDate(card.dueAt) < today && !done
   const cardLabels = card.labels.flatMap((id) => labels.get(id) ?? [])
   const shown = card.assignees.slice(0, AVATAR_LIMIT)
   const hidden = card.assignees.length - shown.length
@@ -187,9 +189,12 @@ export const TaskCardBody = memo(function TaskCardBody({
             >
               <CalendarDays aria-hidden="true" className="size-3.5" />
               <time dateTime={card.dueAt.toISOString()}>
-                {new Intl.DateTimeFormat(i18n.locale, { month: "short", day: "numeric" }).format(
-                  card.dueAt,
-                )}
+                {new Intl.DateTimeFormat(i18n.locale, {
+                  month: "short",
+                  day: "numeric",
+                  // The due day is stored as UTC midnight.
+                  timeZone: "UTC",
+                }).format(card.dueAt)}
               </time>
               {overdue ? <span className="sr-only">{t`Overdue`}</span> : null}
             </span>

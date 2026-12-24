@@ -51,9 +51,11 @@ import { CalendarDialog, ImportDialog, type CalendarDialogTarget } from "./calen
 import { CalendarList } from "./calendar-list.tsx"
 import {
   daysFrom,
+  dueRange,
   eventEntry,
   fetchRange,
   instantAt,
+  shiftedDue,
   stepAnchor,
   taskEntry,
   viewDays,
@@ -145,6 +147,7 @@ export function CalendarWorkspace({
   const { first, count } = viewDays(view, anchor)
   const days = useMemo(() => daysFrom(first, count), [first, count])
   const range = useMemo(() => fetchRange(first, count, timezone), [first, count, timezone])
+  const dueWindow = useMemo(() => dueRange(first, count), [first, count])
 
   const [createTarget, setCreateTarget] = useState<EventDialogTarget | null>(() =>
     newRequest === undefined ? null : { kind: "create", start: new Date(), allDay: false },
@@ -211,7 +214,7 @@ export function CalendarWorkspace({
   const taskQuery = filterOf(filter ?? parseTaskSearch({}))
   const dueQueries = useQueries({
     queries: projects.map((project) => ({
-      ...calendarQuery(project.id, { ...taskQuery, from: range.from, to: range.to }),
+      ...calendarQuery(project.id, { ...taskQuery, from: dueWindow.from, to: dueWindow.to }),
       enabled: prefs.showTasks,
       placeholderData: keepPreviousData,
     })),
@@ -271,11 +274,7 @@ export function CalendarWorkspace({
         for (const item of dueQueries[index]?.data ?? []) {
           const moved = pending.get(`task:${item.id}`)
           list.push(
-            taskEntry(
-              moved === undefined ? item : { ...item, dueAt: moved.startsAt },
-              timezone,
-              project.key,
-            ),
+            taskEntry(moved === undefined ? item : { ...item, dueAt: moved.startsAt }, project.key),
           )
         }
       })
@@ -402,6 +401,11 @@ export function CalendarWorkspace({
       if (startsAt !== undefined && endsAt !== undefined) propose({ entry, startsAt, endsAt })
     },
     onShift: (entry, shift) => {
+      if (entry.kind === "task") {
+        const due = shiftedDue(entry, shift)
+        propose({ entry, startsAt: due, endsAt: due })
+        return
+      }
       const move = (instant: Date) =>
         entry.allDay
           ? new Date(instant.getTime() + shift * 86_400_000)
