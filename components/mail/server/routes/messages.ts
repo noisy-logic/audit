@@ -1,0 +1,304 @@
+/** Reading: thread lists, threads, messages with their safe document, attachments, actions, search. */
+import { Readable } from "node:stream"
+import type { ImapFlow, MailboxObject } from "imapflow"
+import { ACTIONS, applyLocally } from "../actions.ts"
+import type { MailContext } from "../context.ts"
+import { mailDocument, sanitizeMailHtml, textDocument } from "../html/sanitize.ts"
+import {
+  cursorParam,
+  encodeCursor,
+  HttpError,
+  json,
+  limitParam,
+  notFound,
+  readJson,
+  router,
+} from "../http/respond.ts"
+import { array, isUuid, object, oneOf, optional, uuid } from "../http/validate.ts"
+import { signToken } from "../media/signing.ts"
+import { accountById, ownedAccount } from "../store/accounts.ts"
+import { folderById, ownedFolder } from "../store/folders.ts"
+import {
+  folderThreads,
+  type MessageRow,
+  ownedMessage,
+  recipientsOf,
+  SUMMARY_COLUMNS,
+  summaryOf,
+} from "../store/messages.ts"
+import { fetchBody } from "../sync/sync.ts"
+import { searchMessages } from "../search.ts"
+
+const actionBody = object({
+  messageIds: array(uuid, 500),
+  action: oneOf(...ACTIONS),
+  folderId: optional(uuid),
+})
+
+interface AttachmentRow {
+  id: string
+  message_id: string
+  part: string
+  filename: string
+  mime_type: string
+  size: number
+  content_id: string | null
+  inline: boolean
+}
+
+/** `attachment; filename=…` with an ASCII fallback and the UTF-8 name (RFC 6266). */
+export const attachmentDisposition = (kind: "attachment" | "inline", filename: string): string => {
+  const name = filename === "" ? "attachment" : filename
+  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_")
+  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`
+}
+
+/**
+ * Streams one body part from IMAP. The account's connection stays with the download until the
+ * stream ends or the reader goes away.
+ */
+export const streamPart = async (
+  ctx: MailContext,
+  message: {
+    readonly account_id: string
+    readonly folder_id: string
+    readonly uid: string | number | null
+  },
+  part: string,
+  maxBytes: number,
+): Promise<ReadableStream<Uint8Array> | null> => {
+  const account = await accountById(ctx.host.db, message.account_id)
+  const folder = await folderById(ctx.host.db, message.folder_id)
+  if (account === null || folder === null || message.uid === null) return null
+  return ctx.sessions.of(account).runHeld(async (client: ImapFlow) => {
+    const lock = await client.getMailboxLock(folder.path, { description: "download" })
+    let released = false
+    const release = () => {
+      if (!released) lock.release()
+      released = true
+    }
+    try {
+      if ((client.mailbox as MailboxObject).uidValidity !== folder.uidvalidity) {
+        release()
+        return { value: null, hold: Promise.resolve() }
+      }
+      const download = await client.download(String(message.uid), part, {
+        uid: true,
+        decodeText: false,
+        maxBytes,
+      })
+      if (download.content === undefined) {
+        release()
+        return { value: null, hold: Promise.resolve() }
+      }
+      const content = download.content
+      const { promise: hold, resolve } = Promise.withResolvers<void>()
+      const done = () => {
+        release()
+        resolve()
+      }
+      content.once("end", done)
+      content.once("error", done)
+      content.once("close", done)
+      return { value: Readable.toWeb(content) as ReadableStream<Uint8Array>, hold }
+    } catch (error) {
+      release()
+      throw error
+    }
+  })
+}
+
+export const RASTER = /^image\/(png|jpeg|gif|webp|avif|bmp)$/
+
+export const messageRoutes = (ctx: MailContext): void => {
+  const { host } = ctx
+  const route = router(host)
+
+  route("GET", "/folders/:folderId/threads", async ({ user, params, query }) => {
+    const folder = await ownedFolder(host.db, user.id, params["folderId"])
+    const limit = limitParam(query, 50, 100)
+    const threads = await folderThreads(host.db, folder.id, cursorParam(query), limit)
+    const last = threads.at(-1)
+    return json({
+      threads,
+      nextCursor:
+        threads.length === limit && last !== undefined
+          ? encodeCursor({ at: new Date(last.latest.receivedAt), id: last.latest.id })
+          : null,
+    })
+  })
+
+  route("GET", "/folders/:folderId/messages", async ({ user, params, query }) => {
+    const folder = await ownedFolder(host.db, user.id, params["folderId"])
+    const limit = limitParam(query, 50, 100)
+    const cursor = cursorParam(query)
+    const rows = await host.db.query<MessageRow>(
+      `select ${SUMMARY_COLUMNS} from messages m
+        where m.folder_id = $1 and ($2::timestamptz is null or (m.received_at, m.id) < ($2::timestamptz, $3::uuid))
+        order by m.received_at desc, m.id desc limit $4`,
+      [folder.id, cursor?.at ?? null, cursor?.id ?? null, limit],
+    )
+    const last = rows.at(-1)
+    return json({
+      messages: rows.map(summaryOf),
+      nextCursor:
+        rows.length === limit && last !== undefined
+          ? encodeCursor({ at: new Date(last.received_at), id: last.id })
+          : null,
+    })
+  })
+
+  route("GET", "/threads/:threadId", async ({ user, params }) => {
+    const threadId = params["threadId"]
+    if (!isUuid(threadId)) throw notFound()
+    const rows = await host.db.query<MessageRow>(
+      `select ${SUMMARY_COLUMNS} from messages m join accounts a on a.id = m.account_id
+        where m.thread_id = $1 and a.user_id = $2
+        order by coalesce(m.sent_at, m.received_at), m.id limit 500`,
+      [threadId, user.id],
+    )
+    const first = rows[0]
+    if (first === undefined) throw notFound()
+    return json({ threadId, accountId: first.account_id, messages: rows.map(summaryOf) })
+  })
+
+  route("GET", "/messages/:messageId", async ({ user, params, query }) => {
+    let row = await ownedMessage(host.db, user.id, params["messageId"])
+    if (!row.body_fetched && row.uid !== null && Number(row.size) <= ctx.limits.messageBytes) {
+      const account = await accountById(host.db, row.account_id)
+      const folder = await folderById(host.db, row.folder_id)
+      if (account !== null && folder !== null) {
+        const uid = Number(row.uid)
+        await ctx.sessions
+          .of(account)
+          .run((client) => fetchBody(ctx.sync, client, folder, { id: row.id, uid }))
+        row = await ownedMessage(host.db, user.id, row.id)
+      }
+    }
+    const attachments = await host.db.query<AttachmentRow>(
+      `select * from attachments where message_id = $1 order by part`,
+      [row.id],
+    )
+    const allowImages = query.get("images") === "allow"
+    const expires = new Date(Date.now() + ctx.timings.imageUrlSeconds * 1000)
+    const byCid = new Map(
+      attachments
+        .filter((entry) => entry.content_id !== null)
+        .map((entry) => [entry.content_id!, entry]),
+    )
+    const sanitized =
+      row.body_html === null
+        ? null
+        : sanitizeMailHtml(
+            row.body_html,
+            {
+              cid: (contentId) => {
+                const attachment = byCid.get(contentId)
+                if (attachment === undefined || !RASTER.test(attachment.mime_type)) return null
+                const token = signToken(
+                  ctx.signingKey,
+                  { kind: "cid", userId: user.id, messageId: row.id, attachmentId: attachment.id },
+                  expires,
+                )
+                return `${ctx.imageOrigin}cid/${token}`
+              },
+              remote: (url) =>
+                allowImages
+                  ? `${ctx.imageOrigin}img/${signToken(ctx.signingKey, { kind: "remote", userId: user.id, messageId: row.id, url }, expires)}`
+                  : null,
+            },
+            ctx.imageOrigin,
+          )
+    const recipients = recipientsOf(row)
+    return json({
+      message: {
+        ...summaryOf(row),
+        bcc: recipients.bcc,
+        replyTo: recipients.replyTo,
+        attachments: attachments.map((entry) => ({
+          id: entry.id,
+          filename: entry.filename,
+          mimeType: entry.mime_type,
+          size: Number(entry.size),
+          inline: entry.inline,
+        })),
+        bodyAvailable: row.body_fetched,
+        text: row.body_text ?? "",
+        document:
+          sanitized === null
+            ? row.body_text === null
+              ? null
+              : textDocument(row.body_text, ctx.imageOrigin)
+            : mailDocument(sanitized, ctx.imageOrigin),
+        remoteImages: sanitized?.remoteImages ?? 0,
+        blockedImages: sanitized?.blockedImages ?? 0,
+        imagesAllowed: allowImages,
+      },
+    })
+  })
+
+  route("GET", "/messages/:messageId/attachments/:attachmentId", async ({ user, params }) => {
+    const message = await ownedMessage(host.db, user.id, params["messageId"])
+    const attachmentId = params["attachmentId"]
+    if (!isUuid(attachmentId)) throw notFound()
+    const [attachment] = await host.db.query<AttachmentRow>(
+      `select * from attachments where id = $1 and message_id = $2`,
+      [attachmentId, message.id],
+    )
+    if (attachment === undefined) throw notFound()
+    const stream = await streamPart(ctx, message, attachment.part, ctx.limits.messageBytes)
+    if (stream === null)
+      throw new HttpError(409, "not_on_server", "The message is no longer on the server")
+    return new Response(stream, {
+      headers: {
+        "content-type": /^[\w.+-]+\/[\w.+-]+$/.test(attachment.mime_type)
+          ? attachment.mime_type
+          : "application/octet-stream",
+        "content-disposition": attachmentDisposition("attachment", attachment.filename),
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; sandbox",
+        "cache-control": "private, no-store",
+      },
+    })
+  })
+
+  route("POST", "/messages/actions", async ({ request, user }) => {
+    const body = await readJson(request, actionBody)
+    if (body.messageIds.length === 0) return json({ applied: 0 })
+    const result = await applyLocally(host.db, user.id, body.messageIds, body.action, body.folderId)
+    for (const accountId of result.accountIds) {
+      const account = await accountById(host.db, accountId)
+      if (account === null) continue
+      await ctx.publish.folders(user.id, accountId, result.folderIds)
+      void ctx.sessions
+        .of(account)
+        .requestFlush()
+        .catch((error: unknown) =>
+          host.log.warn("Mail actions wait for the server", { accountId, error: String(error) }),
+        )
+    }
+    return json({ applied: body.messageIds.length })
+  })
+
+  route("GET", "/search", async ({ user, query }) => {
+    const text = (query.get("q") ?? "").slice(0, 200)
+    const accountId = query.get("accountId")
+    if (accountId !== null) await ownedAccount(host.db, user.id, accountId)
+    const limit = limitParam(query, 30, 100)
+    const rows = await searchMessages(host.db, {
+      userId: user.id,
+      text,
+      accountId,
+      cursor: cursorParam(query),
+      limit,
+    })
+    const last = rows.at(-1)
+    return json({
+      messages: rows.map(summaryOf),
+      nextCursor:
+        rows.length === limit && last !== undefined
+          ? encodeCursor({ at: new Date(last.received_at), id: last.id })
+          : null,
+    })
+  })
+}
