@@ -509,16 +509,19 @@ export function ThreadView({
   const focused = useRef<HTMLLIElement>(null)
 
   const messages = query.data?.messages
-  const open =
-    expanded ??
-    new Set(
-      (messages ?? [])
-        .filter(
-          (message, index, all) =>
-            !message.seen || index === all.length - 1 || message.id === focusId,
-        )
-        .map((message) => message.id),
+  // Chosen once, when the conversation first loads: reading it must not fold what was unread.
+  if (expanded === null && messages !== undefined)
+    setExpanded(
+      new Set(
+        messages
+          .filter(
+            (message, index, all) =>
+              !message.seen || index === all.length - 1 || message.id === focusId,
+          )
+          .map((message) => message.id),
+      ),
     )
+  const open = expanded ?? new Set<string>()
 
   useEffect(() => {
     if (focusId !== null && messages !== undefined)
