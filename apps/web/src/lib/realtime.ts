@@ -8,6 +8,7 @@ import { useEffect, useSyncExternalStore } from "react"
 import { Effect, Layer, Stream } from "effect"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { Socket } from "effect/socket"
+import { checkServer, reportServerReachable } from "./connection.ts"
 import { chatKeys, messageChangeKeys } from "./chat.ts"
 import { adminComponentsKey, componentsKey } from "./extensions/enabled.ts"
 import { dispatchComponentRealtime } from "./extensions/realtime.ts"
@@ -481,6 +482,7 @@ export const startRealtime = (queryClient: QueryClient): (() => void) => {
             (id) => {
               connectionId = id
               attempt = 0
+              reportServerReachable(true)
             },
             (seq) => {
               if (connectionId !== undefined) resume = { connectionId, lastSeq: seq }
@@ -493,6 +495,7 @@ export const startRealtime = (queryClient: QueryClient): (() => void) => {
       }
       if (controller.signal.aborted) break
       if (restartRequested) continue
+      void checkServer()
       attempt += 1
       await sleep(Math.min(MAX_BACKOFF_MS, 1000 * 2 ** Math.min(attempt, 5)))
     }

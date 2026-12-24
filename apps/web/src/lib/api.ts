@@ -2,6 +2,8 @@ import { AuditApi } from "@audit/contracts/api"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
+import { reportServerReachable } from "./connection.ts"
+import { errorKind } from "./errors.ts"
 
 /** Client for the `/api` HTTP surface, typed from the shared `AuditApi` definition. */
 const makeClient = () => HttpApiClient.make(AuditApi, { baseUrl: window.location.origin })
@@ -54,6 +56,12 @@ export const callApi = <A>(call: (client: ApiClient) => Effect.Effect<A, unknown
       }),
     ),
   ).then((result) => {
-    if (result.ok) return result.value
-    throw new ApiError(tagOf(result.error), result.error)
+    if (result.ok) {
+      reportServerReachable(true)
+      return result.value
+    }
+    const error = new ApiError(tagOf(result.error), result.error)
+    // Any answer, even an error status, means the server is there.
+    reportServerReachable(errorKind(error) !== "network")
+    throw error
   })

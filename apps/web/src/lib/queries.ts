@@ -1,4 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
+import { Option, Schema } from "effect"
+import { Me } from "@audit/domain/identity/schema"
 import type { BoardId, ColumnId, ProjectId, TaskId, TeamId } from "@audit/domain/ids"
 import type {
   BoardView,
@@ -9,6 +11,8 @@ import type {
 import { callApi } from "./api.ts"
 import { appendColumnPage } from "./board-view.ts"
 import { errorKind } from "./errors.ts"
+
+const decodeMe = Schema.decodeUnknownOption(Me)
 
 /**
  * Query keys. Realtime events invalidate these by prefix (see `realtime.ts`): every project-scoped
@@ -50,14 +54,51 @@ export const keys = {
   adminAccessPerson: (userId: string) => ["admin", "access", "people", userId] as const,
 }
 
-/** The signed-in user, or `null` when there is no session. Never throws on 401. */
+/** The last signed-in person seen in this browser, so a reload while offline keeps the shell. */
+const LAST_ME_KEY = "audit.me"
+
+const lastMe = (): Me | undefined => {
+  try {
+    const raw = localStorage.getItem(LAST_ME_KEY)
+    return raw === null ? undefined : Option.getOrUndefined(decodeMe(JSON.parse(raw)))
+  } catch {
+    return undefined
+  }
+}
+
+const rememberMe = (me: Me | null): void => {
+  try {
+    if (me === null) localStorage.removeItem(LAST_ME_KEY)
+    else localStorage.setItem(LAST_ME_KEY, JSON.stringify(me))
+  } catch {
+    // Without storage an offline reload goes to the sign-in page, as before.
+  }
+}
+
+/**
+ * The signed-in user, or `null` when there is no session. Never throws on 401. When the server
+ * cannot be reached, the person stays signed in as last seen (the frame says it is offline); only
+ * the server saying "not signed in" signs them out.
+ */
 export const sessionQuery = queryOptions({
   queryKey: keys.session,
   queryFn: () =>
-    callApi((api) => api.me.get()).catch((error: unknown) => {
-      if (errorKind(error) === "unauthorized") return null
-      throw error
-    }),
+    callApi((api) => api.me.get()).then(
+      (me) => {
+        rememberMe(me)
+        return me
+      },
+      (error: unknown) => {
+        const kind = errorKind(error)
+        if (kind === "unauthorized") {
+          rememberMe(null)
+          return null
+        }
+        const known = kind === "network" ? lastMe() : undefined
+        if (known !== undefined) return known
+        throw error
+      },
+    ),
   retry: false,
   staleTime: 30_000,
 })
