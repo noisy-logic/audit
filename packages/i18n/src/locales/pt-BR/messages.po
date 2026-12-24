@@ -8973,6 +8973,10 @@ msgstr "Os módulos compartilhados do app não carregaram em {seconds} segundos.
 msgid "The assistant is turned off for this workspace."
 msgstr "O assistente está desativado neste espaço de trabalho."
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "The assistant is unavailable"
+msgstr "O assistente não está disponível"
+
 #: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "The assistant proposes every change for your approval. These low-risk ones can run at once instead."
 msgstr "O assistente propõe cada alteração para sua aprovação. Estas de baixo risco podem ser executadas na hora."

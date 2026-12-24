@@ -219,12 +219,18 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
   const turnCount = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
 
-  // The docked panel takes focus when it opens, so typing goes straight to the composer.
+  // The docked panel takes focus when it opens, so typing goes straight to the composer; with AI
+  // unavailable there is no composer, and its heading takes focus, so Escape still closes it.
   useEffect(() => {
-    if (docked) composer.current?.focus()
+    if (docked) (composer.current ?? heading.current)?.focus()
   }, [docked])
   const notice = useNotice(status.data)
+  // A notice arriving after the panel opened removes the composer that had focus.
+  useEffect(() => {
+    if (notice !== null && document.activeElement === document.body) heading.current?.focus()
+  }, [notice])
   const generative = status.data?.generativeUi ?? false
 
   // Closing the panel unmounts this body, which interrupts any turn still streaming.
@@ -435,11 +441,11 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
       <Header docked={docked}>
         <Sparkles aria-hidden="true" className="size-4 text-fg-muted" />
         {docked ? (
-          <h2 className="text-base font-semibold">
+          <h2 ref={heading} tabIndex={-1} className="text-base font-semibold">
             <Trans>Assistant</Trans>
           </h2>
         ) : (
-          <SheetTitle className="text-base">
+          <SheetTitle ref={heading} tabIndex={-1} className="text-base">
             <Trans>Assistant</Trans>
           </SheetTitle>
         )}
@@ -527,7 +533,7 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
           <ErrorMessage error={status.error} />
         </div>
       ) : null}
-      {notice === null ? null : (
+      {notice === null || selected === null ? null : (
         <output className="block border-b border-hairline bg-recessed px-4 py-2 text-sm">
           {notice}
         </output>
@@ -541,7 +547,20 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       >
         {status.isPending ? <LoadingRows /> : null}
-        {selected === null && live === null && !status.isPending ? (
+        {selected === null && live === null && notice !== null ? (
+          <Empty className="h-full">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Sparkles aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>
+                <Trans>The assistant is unavailable</Trans>
+              </EmptyTitle>
+              <EmptyDescription>{notice}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : null}
+        {selected === null && live === null && notice === null && !status.isPending ? (
           <Empty className="h-full">
             <EmptyHeader>
               <EmptyMedia variant="icon">

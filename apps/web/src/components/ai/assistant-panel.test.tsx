@@ -1,6 +1,7 @@
 import "../../../test/dom.ts"
 import { afterEach, expect, mock, test } from "bun:test"
-import { act, cleanup, waitFor } from "@testing-library/react"
+import { act, cleanup, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import type { AiChatRpcInput, AiStatus } from "@audit/domain/ai/schema"
 import { serveApi } from "../../../test/api.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
@@ -54,6 +55,27 @@ const STATUS: AiStatus = {
 afterEach(() => {
   cleanup()
   setAssistantOpen(false)
+})
+
+test("with AI off, the docked panel's heading holds focus and Escape closes it", async () => {
+  serveApi(({ url }) =>
+    url.pathname === "/api/ai/status"
+      ? Response.json({ ...STATUS, enabled: false })
+      : url.pathname === "/api/ai/conversations"
+        ? Response.json([])
+        : undefined,
+  )
+  setAssistantOpen(true)
+  await renderWithProviders(<AssistantDock />)
+  const page = within(document.body)
+  expect(await page.findByText("AI is turned off for this workspace.")).toBeDefined()
+  expect(page.getByText("The assistant is unavailable")).toBeDefined()
+  expect(page.queryByText("Ask the assistant")).toBeNull()
+  await waitFor(() =>
+    expect(document.activeElement).toBe(page.getByRole("heading", { name: "Assistant" })),
+  )
+  await userEvent.keyboard("{Escape}")
+  await waitFor(() => expect(page.queryByRole("complementary", { name: "Assistant" })).toBeNull())
 })
 
 test("a question asked while a turn streams stops that turn and is sent", async () => {
