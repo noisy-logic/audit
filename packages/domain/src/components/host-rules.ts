@@ -4,6 +4,9 @@
  * check against the same rules. Each `…Problem` returns why a value is refused, or `null`.
  */
 
+import { hasCapability } from "../permissions.ts"
+import type { WorkspaceRole } from "../roles.ts"
+
 export const MAX_SECRET_BYTES = 64 * 1024
 export const MAX_REALTIME_BYTES = 8 * 1024
 export const MAX_NOTIFICATION_TITLE = 200
@@ -80,14 +83,29 @@ export const userSearchProblem = (query: string, limit: number): string | null =
 }
 
 /**
- * Whether a member matches a search: the trimmed query, ignoring case, anywhere in their name or
- * email. An empty query matches everyone. Results list those whose name or email starts with it
- * first, then by name.
+ * Whether the member directory shows `viewer` the email of member `memberId`: admins and the owner
+ * see everyone's, others only their own.
+ */
+/** Whether someone of this workspace role sees every member's email in the directory. */
+export const seesAllEmails = (role: WorkspaceRole): boolean => hasCapability(role, "members.manage")
+
+export const emailVisible = (
+  viewer: { readonly id: string; readonly role: WorkspaceRole },
+  memberId: string,
+): boolean => viewer.id === memberId || seesAllEmails(viewer.role)
+
+/**
+ * Whether a member matches a search: the trimmed query, ignoring case, anywhere in their name or,
+ * when the viewer may see it (`email` is not `null`), their email. An empty query matches
+ * everyone. Results list those whose name or visible email starts with it first, then by name.
  */
 export const userMatches = (
-  member: { readonly name: string; readonly email: string },
+  member: { readonly name: string; readonly email: string | null },
   query: string,
 ): boolean => {
   const text = query.trim().toLowerCase()
-  return member.name.toLowerCase().includes(text) || member.email.toLowerCase().includes(text)
+  return (
+    member.name.toLowerCase().includes(text) ||
+    (member.email !== null && member.email.toLowerCase().includes(text))
+  )
 }

@@ -540,10 +540,14 @@ export const IdentityReadsLive = Layer.effect(
             ),
             Effect.orDie,
           ),
-      searchMembers: (text, limit) => {
+      searchMembers: (text, limit, emailsOf) => {
         const escaped = likeEscape(text)
         const contains = `%${escaped}%`
         const prefix = `${escaped}%`
+        const emailMatches = (pattern: string) =>
+          emailsOf === "all"
+            ? ilike(user.email, pattern)
+            : and(eq(user.id, emailsOf), ilike(user.email, pattern))
         return db
           .select({
             userId: user.id,
@@ -558,11 +562,11 @@ export const IdentityReadsLive = Layer.effect(
           .where(
             and(
               isNull(userProfiles.deactivatedAt),
-              or(ilike(userProfiles.displayName, contains), ilike(user.email, contains)),
+              or(ilike(userProfiles.displayName, contains), emailMatches(contains)),
             ),
           )
           .orderBy(
-            sql`(${userProfiles.displayName} ilike ${prefix} or ${user.email} ilike ${prefix}) desc`,
+            sql`(${or(ilike(userProfiles.displayName, prefix), emailMatches(prefix))}) desc`,
             asc(userProfiles.displayName),
           )
           .limit(limit)

@@ -17,6 +17,7 @@ import {
   secretValueProblem,
   topicProblem,
   trailActionProblem,
+  emailVisible,
   userMatches,
   userSearchProblem,
 } from "@audit/component-sdk/rules"
@@ -30,6 +31,7 @@ import type {
   ComponentRequest,
   ComponentSearchHit,
   ComponentUser,
+  ComponentUserMatch,
   ComponentUserRequest,
   ServerHost,
 } from "@audit/component-sdk/server"
@@ -297,11 +299,14 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
       can: async () => false,
       search: async (viewerId, query, limit) => {
         refuse(userSearchProblem(query, limit))
-        if (!users.has(viewerId)) return []
+        const viewer = users.get(viewerId)
+        if (viewer === undefined) return []
         const text = query.trim().toLowerCase()
-        const starts = (user: ComponentUser) =>
-          user.name.toLowerCase().startsWith(text) || user.email.toLowerCase().startsWith(text)
+        const starts = (user: ComponentUserMatch) =>
+          user.name.toLowerCase().startsWith(text) ||
+          (user.email?.toLowerCase().startsWith(text) ?? false)
         return [...users.values()]
+          .map((user) => ({ ...user, email: emailVisible(viewer, user.id) ? user.email : null }))
           .filter((user) => userMatches(user, query))
           .toSorted((a, b) => Number(starts(b)) - Number(starts(a)) || a.name.localeCompare(b.name))
           .slice(0, limit)
