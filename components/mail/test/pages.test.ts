@@ -325,3 +325,120 @@ describe("the message document", () => {
     expect(body).toContain('<blockquote type="cite" class="mail-quote">quoted</blockquote>')
   })
 })
+
+const authenticated = (id: string, sender: string, results: string) =>
+  [
+    `Authentication-Results: mx.mail.test; ${results}`,
+    "Received: from mx.sender.com by mx.mail.test; Mon, 1 Jan 2024 00:00:00 +0000",
+    raw({
+      id,
+      subject: id,
+      from: sender,
+      html: '<p>hi</p><img src="https://images.sender.com/a.png">',
+    }),
+  ].join("\r\n")
+
+describe("images per sender", () => {
+  test("load by the person's choice only for senders the server verified", async () => {
+    harness = await startHarness({
+      imap: {
+        inbox: [
+          {
+            raw: authenticated(
+              "good@x.org",
+              "Ann <ann@sender.com>",
+              "dmarc=pass header.from=sender.com",
+            ),
+          },
+          {
+            raw: authenticated(
+              "forged@x.org",
+              "Ann <ann@sender.com>",
+              "dmarc=fail header.from=sender.com",
+            ),
+          },
+        ],
+      },
+    })
+    const h = harness
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 2)
+    const idOf = async (subject: string) =>
+      (
+        (await h.host.sql`select id from mail.messages where subject = ${subject}`) as Array<{
+          id: string
+        }>
+      )[0]!.id
+    type Shown = {
+      message: { imagesAllowed: boolean; sender: { verified: boolean; imagesAlways: boolean } }
+    }
+    const good = await idOf("good@x.org")
+    const forged = await idOf("forged@x.org")
+    expect(
+      (await h.json<Shown>(h.host.call(h.alice, "GET", `/messages/${good}`))).message.sender,
+    ).toEqual({
+      address: "ann@sender.com",
+      verified: true,
+      imagesAlways: false,
+    })
+    expect((await h.host.call(h.alice, "POST", `/messages/${forged}/sender-images`)).status).toBe(
+      409,
+    )
+    expect((await h.host.call(h.bob, "POST", `/messages/${good}/sender-images`)).status).toBe(404)
+    expect((await h.host.call(h.alice, "POST", `/messages/${good}/sender-images`)).status).toBe(204)
+    const shownGood = await h.json<Shown>(h.host.call(h.alice, "GET", `/messages/${good}`))
+    expect(shownGood.message.imagesAllowed).toBe(true)
+    // The same From address, unverified, still asks.
+    const shownForged = await h.json<Shown>(h.host.call(h.alice, "GET", `/messages/${forged}`))
+    expect(shownForged.message.imagesAllowed).toBe(false)
+    expect(await h.json(h.host.call(h.alice, "GET", "/senders/images"))).toEqual({
+      addresses: ["ann@sender.com"],
+    })
+    expect(await h.json(h.host.call(h.bob, "GET", "/senders/images"))).toEqual({ addresses: [] })
+    await h.host.call(h.alice, "DELETE", "/senders/images?address=ann@sender.com")
+    expect(
+      (await h.json<Shown>(h.host.call(h.alice, "GET", `/messages/${good}`))).message.imagesAllowed,
+    ).toBe(false)
+  })
+})
+
+describe("account preferences", () => {
+  test("signature, remote images and the composer's limits", async () => {
+    harness = await startHarness({
+      imap: { inbox: [{ raw: authenticated("img@x.org", "Ann <ann@sender.com>", "spf=pass") }] },
+    })
+    const h = harness
+    const accountId = await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 1)
+    type Accounts = {
+      accounts: Array<{ signature: string; remoteImages: string }>
+      limits: { attachmentBytes: number; recipients: number; undoMs: number }
+    }
+    const patched = await h.json<{ account: { signature: string; remoteImages: string } }>(
+      h.host.call(h.alice, "PATCH", `/accounts/${accountId}`, {
+        body: { signature: "Ann\r\n\u202eevil\u0000 Lee", remoteImages: "always" },
+      }),
+    )
+    expect(patched.account).toMatchObject({ signature: "Ann\nevil Lee", remoteImages: "always" })
+    const listed = await h.json<Accounts>(h.host.call(h.alice, "GET", "/accounts"))
+    expect(listed.limits).toEqual({
+      attachmentBytes: 25 * 1024 * 1024,
+      recipients: 100,
+      undoMs: 300,
+    })
+    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    type Shown = { message: { imagesAllowed: boolean } }
+    expect(
+      (await h.json<Shown>(h.host.call(h.alice, "GET", `/messages/${message!.id}`))).message
+        .imagesAllowed,
+    ).toBe(true)
+    expect(
+      (await h.json<Shown>(h.host.call(h.alice, "GET", `/messages/${message!.id}?images=block`)))
+        .message.imagesAllowed,
+    ).toBe(false)
+    expect(
+      (await h.host.call(h.bob, "PATCH", `/accounts/${accountId}`, { body: { signature: "x" } }))
+        .status,
+    ).toBe(404)
+  })
+})
