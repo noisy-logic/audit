@@ -264,7 +264,9 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     return new Request(`${url}${path}`, {
       method,
       // BodyInit under DOM types too (the web e2e checks this file with them).
-      ...(body === undefined ? {} : { body: body as BodyInit }),
+      ...(body === undefined
+        ? {}
+        : { body: body as NonNullable<ConstructorParameters<typeof Request>[1]>["body"] }),
       headers:
         init.headers ?? (init.body === undefined ? {} : { "content-type": "application/json" }),
     })
