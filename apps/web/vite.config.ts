@@ -5,7 +5,9 @@ import react from "@vitejs/plugin-react"
 import { fileURLToPath, URL } from "node:url"
 import { defineConfig, type Plugin, type ProxyOptions } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
+import { CHUNK_GROUPS, groupChunkModules, lucideIcons, splitRouteImports } from "./chunks.ts"
 import { lazyLibraryFiles, type BuiltFile } from "./precache.ts"
+import { routePreload } from "./route-preload.ts"
 
 const API_ORIGIN = "http://localhost:3000"
 const linguiConfigPath = fileURLToPath(
@@ -62,6 +64,10 @@ export default defineConfig({
     tailwindcss(),
     ...lingui({ macroTransform: true, configPath: linguiConfigPath }),
     findLazyFiles,
+    groupChunkModules,
+    lucideIcons(),
+    splitRouteImports,
+    routePreload(),
     VitePWA({
       strategies: "injectManifest",
       srcDir: "src",
@@ -101,6 +107,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        codeSplitting: { groups: CHUNK_GROUPS },
         // Catalogs keep their locale in the name: `check:bundle` budgets them on their own.
         chunkFileNames: ({ facadeModuleId }) => {
           const locale = facadeModuleId?.match(/\/locales\/([^/]+)\/messages\.ts$/)?.[1]

@@ -21,6 +21,10 @@
     "vite.config.ts",
     "compress.ts",
     "compress.test.ts",
+    "chunks.ts",
+    "route-preload.ts",
+    "chunks.test.ts",
+    "route-preload.test.ts",
     "playwright.config.ts",
     "e2e"
   ]

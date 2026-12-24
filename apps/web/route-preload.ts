@@ -1,0 +1,183 @@
+/**
+ * Starts the current route's files and the reader's catalog downloading with the page. Without
+ * it they wait for the app shell to download and run, then for the session check, before the
+ * router asks for them. The build writes a small classic script (`assets/route-preload-*.js`) that
+ * `index.html` runs first: it matches the address against the routes and adds a `modulepreload`
+ * link for each file the route needs that the page does not already load.
+ */
+import type { Plugin } from "vite"
+
+/** One route file: its URL segments (`$param`, `$` for the rest) and the files it needs. */
+export type PreloadRoute = readonly [segments: ReadonlyArray<string>, files: ReadonlyArray<string>]
+
+export interface PreloadTable {
+  readonly routes: ReadonlyArray<PreloadRoute>
+  /** Catalog file by locale. */
+  readonly catalogs: Readonly<Record<string, string>>
+}
+
+/**
+ * The URL segments of a route file (`_app.p.$key.board` → `p`, `$key`, `board`): `_`-prefixed
+ * names are layouts without a segment, `index` is the parent's own address.
+ */
+export const routeSegments = (file: string): ReadonlyArray<string> =>
+  file.split(".").filter((part) => !part.startsWith("_") && part !== "index")
+
+/**
+ * Runs in the page, as the script's body: written without anything from outside, since it is
+ * serialized. Picks the most specific route for `pathname` (a fixed segment beats a parameter, a
+ * parameter beats the end of a route, which beats a catch-all), adds its files (the table lists
+ * them with its layouts'), and the catalog for `locale`.
+ */
+export const preload = (
+  table: PreloadTable,
+  pathname: string,
+  locale: string,
+  add: (file: string) => void,
+): void => {
+  const parts = pathname.split("/").filter((part) => part !== "")
+  let best: PreloadRoute | undefined
+  let bestScore = ""
+  for (const route of table.routes) {
+    const segments = route[0]
+    let score = ""
+    let matched = segments.length === parts.length
+    for (let index = 0; index < segments.length; index++) {
+      const segment = segments[index] ?? ""
+      if (segment === "$") {
+        score += "1"
+        matched = true
+        break
+      }
+      if (index >= parts.length) {
+        matched = false
+        break
+      }
+      if (segment.startsWith("$")) score += "3"
+      else if (segment === parts[index]) score += "4"
+      else {
+        matched = false
+        break
+      }
+    }
+    // Segment by segment; at a tie the later (deeper) file wins.
+    if (matched && (best === undefined || score.padEnd(32, "2") >= bestScore.padEnd(32, "2"))) {
+      best = route
+      bestScore = score
+    }
+  }
+  const seen: Record<string, true> = {}
+  const addOnce = (file: string) => {
+    if (seen[file] === true) return
+    seen[file] = true
+    add(file)
+  }
+  if (best !== undefined) for (const file of best[1]) addOnce(file)
+  const catalog = table.catalogs[locale]
+  if (catalog !== undefined) addOnce(catalog)
+}
+
+/** The reader's locale as the app picks it first: the remembered one, else the browser's. */
+const SCRIPT_LOCALE = `(function () {
+  var stored = null
+  try { stored = localStorage.getItem("audit.locale") } catch (e) {}
+  if (stored === "en" || stored === "es" || stored === "pt-BR") return stored
+  var languages = navigator.languages || []
+  for (var i = 0; i < languages.length; i++) {
+    var tag = String(languages[i]).toLowerCase()
+    if (tag === "pt" || tag.indexOf("pt-") === 0) return "pt-BR"
+    if (tag === "es" || tag.indexOf("es-") === 0) return "es"
+    if (tag === "en" || tag.indexOf("en-") === 0) return "en"
+  }
+  return "en"
+})()`
+
+/** The script `index.html` runs before the app. */
+export const preloadScript = (table: PreloadTable): string =>
+  `(${preload.toString()})(${JSON.stringify(table)}, location.pathname, ${SCRIPT_LOCALE}, function (file) {
+  var link = document.createElement("link")
+  link.rel = "modulepreload"
+  link.crossOrigin = ""
+  link.href = file
+  document.head.appendChild(link)
+})\n`
+
+interface Chunk {
+  readonly type: "chunk"
+  readonly fileName: string
+  readonly isEntry: boolean
+  readonly imports: ReadonlyArray<string>
+  readonly moduleIds: ReadonlyArray<string>
+  readonly facadeModuleId: string | null
+}
+
+const ROUTE_COMPONENT = /[\\/]src[\\/]routes[\\/]([^\\/?]+)\.tsx\?tsr-split=component$/
+const CATALOG = /[\\/]locales[\\/]([^\\/]+)[\\/]messages\.ts$/
+
+/**
+ * The table for a built bundle. A route's files are the chunk holding its component and that
+ * chunk's static imports, with its layouts' files, less what the entry loads anyway. Layouts come
+ * first in the table, so a page's own route wins a tie.
+ */
+export const preloadTable = (
+  bundle: Readonly<Record<string, { readonly type: string }>>,
+): PreloadTable => {
+  const chunks = Object.values(bundle).filter((file): file is Chunk => file.type === "chunk")
+  const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
+  const closure = (start: string, into: Set<string>) => {
+    if (into.has(start)) return into
+    into.add(start)
+    for (const name of byName.get(start)?.imports ?? []) closure(name, into)
+    return into
+  }
+  const entry = new Set<string>()
+  for (const chunk of chunks) if (chunk.isEntry) closure(chunk.fileName, entry)
+  const ownFiles = new Map<string, ReadonlyArray<string>>()
+  const catalogs: Record<string, string> = {}
+  for (const chunk of chunks) {
+    for (const id of chunk.moduleIds) {
+      const route = ROUTE_COMPONENT.exec(id)?.[1]
+      if (route !== undefined) {
+        const files = [...closure(chunk.fileName, new Set())].filter((file) => !entry.has(file))
+        ownFiles.set(route, files)
+      }
+    }
+    const locale =
+      chunk.facadeModuleId === null ? undefined : CATALOG.exec(chunk.facadeModuleId)?.[1]
+    if (locale !== undefined) catalogs[locale] = `/${chunk.fileName}`
+  }
+  const names = [...ownFiles.keys()].toSorted((a, b) => a.split(".").length - b.split(".").length)
+  const routes = names.map((name): PreloadRoute => {
+    const files = new Set<string>()
+    for (const layout of names) {
+      if (layout === name || name.startsWith(`${layout}.`)) {
+        for (const file of ownFiles.get(layout) ?? []) files.add(`/${file}`)
+      }
+    }
+    return [routeSegments(name), [...files]]
+  })
+  return { routes, catalogs }
+}
+
+/** Writes the script and puts it first in `index.html`. */
+export const routePreload = (): Plugin => ({
+  name: "audit:route-preload",
+  apply: "build",
+  generateBundle: {
+    order: "post",
+    handler(_options, bundle) {
+      const html = bundle["index.html"]
+      if (html === undefined || html.type !== "asset") return
+      const reference = this.emitFile({
+        type: "asset",
+        name: "route-preload.js",
+        source: preloadScript(preloadTable(bundle)),
+      })
+      const src = `/${this.getFileName(reference)}`
+      html.source = String(html.source).replace(
+        /<script type="module"/,
+        `<script src="${src}"></script>\n    <script type="module"`,
+      )
+    },
+  },
+})
