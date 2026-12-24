@@ -135,3 +135,31 @@ const decodeQuery = Schema.decodeUnknownOption(ListTasksQuery)
 /** Search params for the board route: invalid input resets to no filters. */
 export const validateBoardSearch = (search: Record<string, unknown>): ListTasksQuery =>
   Option.getOrElse(decodeQuery(search), (): ListTasksQuery => ({}))
+
+/**
+ * Which droppables a keyboard step may land on. Left and Right go to another column: the card's
+ * own column is left out, as its drop zone starts left of its cards and would swallow the first
+ * step back. Up and Down stay among the cards of the card's column.
+ */
+export const keyboardTarget = (lanes: Lanes, activeId: string, horizontal: boolean) => {
+  const column = locate(lanes, activeId)
+  return (id: string | number): boolean => {
+    if (String(id) === activeId) return true
+    const target = isColumnDrop(id) ? columnFromDrop(id) : locate(lanes, String(id))
+    return horizontal ? target !== column : target === column && !isColumnDrop(id)
+  }
+}
+
+/**
+ * Where a dragged card would land, for the announcement of each keyboard step: its column, and
+ * its place there counting from 1 (the card it is over, or its own place over the column).
+ */
+export const dropPosition = (lanes: Lanes, activeId: string, overId: string | null) => {
+  const column = locate(lanes, activeId)
+  const list = column === undefined ? [] : (lanes[column] ?? [])
+  const index =
+    overId !== null && overId !== activeId && list.includes(overId)
+      ? list.indexOf(overId)
+      : list.indexOf(activeId)
+  return { column, position: index + 1, total: list.length }
+}

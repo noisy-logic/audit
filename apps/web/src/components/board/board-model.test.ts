@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { BoardId, ColumnId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import { appendColumnPage } from "../../lib/board-view.ts"
-import { optimisticMove, placeCard } from "./board-model.ts"
+import { dropPosition, keyboardTarget, optimisticMove, placeCard } from "./board-model.ts"
 // Loaded after dom.ts: the realtime module reads `window` when it is evaluated.
 const { patchBoardView } = await import("../../lib/realtime.ts")
 
@@ -128,5 +128,35 @@ describe("board view cache", () => {
     const loaded = appendColumnPage(moved, todo, page)
     expect(shape(loaded)).toEqual({ ids: ["b", "x", "c", "a"], counts: [3, 2] })
     expect(loaded.columns[0]!.nextCursor).toBeNull()
+  })
+})
+
+describe("keyboard drag", () => {
+  const lanes = { todo: ["a", "b"], doing: ["c"], done: [] }
+  const drop = (column: string) => `column:${column}`
+
+  test("Left and Right skip the card's own column, so the first step back is not swallowed", () => {
+    const keep = keyboardTarget(lanes, "b", true)
+    expect([drop("todo"), "a", "c", drop("doing"), drop("done"), "b"].filter(keep)).toEqual([
+      "c",
+      drop("doing"),
+      drop("done"),
+      "b",
+    ])
+  })
+
+  test("Up and Down stay among the cards of the card's column", () => {
+    const keep = keyboardTarget(lanes, "b", false)
+    expect([drop("todo"), "a", "c", drop("doing"), "b"].filter(keep)).toEqual(["a", "b"])
+  })
+
+  test("each step names a place in the column", () => {
+    expect(dropPosition(lanes, "b", "a")).toEqual({ column: "todo", position: 1, total: 2 })
+    expect(dropPosition(lanes, "b", "b")).toEqual({ column: "todo", position: 2, total: 2 })
+    expect(dropPosition(lanes, "b", drop("todo"))).toEqual({
+      column: "todo",
+      position: 2,
+      total: 2,
+    })
   })
 })

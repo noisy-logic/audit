@@ -11,6 +11,7 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
 } from "@dnd-kit/core"
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -23,8 +24,10 @@ import type {
 import {
   cardDomId,
   columnFromDrop,
+  dropPosition,
   findTask,
   isColumnDrop,
+  keyboardTarget,
   lanesOf,
   locate,
   moveInLanes,
@@ -80,12 +83,33 @@ export function BoardView({
   loadingColumnId,
 }: BoardViewProps) {
   const { t } = useLingui()
+  const lanes = useMemo(() => lanesOf(view), [view])
+  // The lanes as drawn (the drag preview, else the board) for the keyboard sensor, which reads
+  // them between renders; set by the effect below once the preview exists.
+  const drawnRef = useRef<Lanes>(lanes)
+  // Each arrow press moves exactly one step: Left/Right to the next column, Up/Down within it.
+  const coordinateGetter = useCallback<KeyboardCoordinateGetter>((event, args) => {
+    const { context } = args
+    if (context.active === null) return sortableKeyboardCoordinates(event, args)
+    const keep = keyboardTarget(
+      drawnRef.current,
+      String(context.active.id),
+      event.code === "ArrowLeft" || event.code === "ArrowRight",
+    )
+    const containers = context.droppableContainers
+    const scoped = {
+      getEnabled: () => containers.getEnabled().filter((entry) => keep(entry.id)),
+      get: (id: Parameters<typeof containers.get>[0]) => containers.get(id),
+    } as unknown as typeof containers
+    return sortableKeyboardCoordinates(event, {
+      ...args,
+      context: { ...context, droppableContainers: scoped },
+    })
+  }, [])
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter }),
   )
-
-  const lanes = useMemo(() => lanesOf(view), [view])
   const tasksById = useMemo(
     () =>
       new Map<string, TaskCardModel>(
@@ -99,6 +123,9 @@ export function BoardView({
   const previewRef = useRef<Lanes | null>(null)
   const originRef = useRef<{ readonly column: string; readonly index: number } | null>(null)
   const current = preview ?? lanes
+  useEffect(() => {
+    drawnRef.current = current
+  }, [current])
 
   const updatePreview = (next: Lanes | null) => {
     previewRef.current = next
@@ -124,6 +151,12 @@ export function BoardView({
     grip.focus()
   })
   const columnOfActive = (active: Active) => locate(previewRef.current ?? lanes, String(active.id))
+  // The column and place a step lands on, so every step says something new, also within a column.
+  const overText = (active: Active, overId: string) => {
+    const place = dropPosition(previewRef.current ?? lanes, String(active.id), overId)
+    const column = columnName(place.column)
+    return t`${keyOf(active)} is over ${column}, position ${place.position} of ${place.total}.`
+  }
 
   const announcements = {
     onDragStart: ({ active }: DragStartEvent) =>
@@ -131,7 +164,7 @@ export function BoardView({
     onDragOver: ({ active, over }: DragOverEvent) =>
       over === null
         ? t`${keyOf(active)} is no longer over a column.`
-        : t`${keyOf(active)} is over ${columnName(columnOfActive(active))}.`,
+        : overText(active, String(over.id)),
     onDragEnd: ({ active, over }: DragEndEvent) =>
       over === null || droppedRef.current === undefined
         ? t`${keyOf(active)} was dropped without moving.`

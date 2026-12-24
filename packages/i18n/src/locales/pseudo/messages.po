@@ -225,7 +225,14 @@ msgstr ""
 #. placeholder {0}: keyOf(active)
 #. placeholder {1}: columnName(columnOfActive(active))
 #: ../../apps/web/src/components/board/board-view.tsx
-msgid "{0} is over {1}."
+#~ msgid "{0} is over {1}."
+#~ msgstr ""
+
+#. placeholder {0}: keyOf(active)
+#. placeholder {1}: place.position
+#. placeholder {2}: place.total
+#: ../../apps/web/src/components/board/board-view.tsx
+msgid "{0} is over {column}, position {1} of {2}."
 msgstr ""
 
 #. placeholder {0}: component.name

@@ -225,8 +225,15 @@ msgstr "{0} is no longer over a column."
 #. placeholder {0}: keyOf(active)
 #. placeholder {1}: columnName(columnOfActive(active))
 #: ../../apps/web/src/components/board/board-view.tsx
-msgid "{0} is over {1}."
-msgstr "{0} is over {1}."
+#~ msgid "{0} is over {1}."
+#~ msgstr "{0} is over {1}."
+
+#. placeholder {0}: keyOf(active)
+#. placeholder {1}: place.position
+#. placeholder {2}: place.total
+#: ../../apps/web/src/components/board/board-view.tsx
+msgid "{0} is over {column}, position {1} of {2}."
+msgstr "{0} is over {column}, position {1} of {2}."
 
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
