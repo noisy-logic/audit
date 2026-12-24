@@ -76,6 +76,10 @@ export function TimeGrid({
       new Intl.DateTimeFormat(i18n.locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }),
     [i18n.locale],
   )
+  const dayFormat = useMemo(
+    () => new Intl.DateTimeFormat(i18n.locale, { dateStyle: "full", timeZone: "UTC" }),
+    [i18n.locale],
+  )
   const hourFormat = useMemo(
     () => new Intl.DateTimeFormat(i18n.locale, { hour: "numeric", timeZone: "UTC" }),
     [i18n.locale],
@@ -285,7 +289,7 @@ export function TimeGrid({
                         key={entry.id}
                         entry={entry}
                         variant="block"
-                        label={`${entry.title}, ${time}`}
+                        label={t`${entry.title}, ${dayFormat.format(new Date(`${date}T12:00:00Z`))}, ${time}`}
                         time={height >= 36 ? time : undefined}
                         titleLines={height >= 64 ? 2 : 1}
                         target={handlers.targetFor(entry)}

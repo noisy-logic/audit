@@ -223,7 +223,7 @@ msgid "{0} is no longer over a column."
 msgstr "{0} is no longer over a column."
 
 #. placeholder {0}: keyOf(active)
-#. placeholder {1}: columnName(columnOfDropId(String(over.id)))
+#. placeholder {1}: columnName(columnOfActive(active))
 #: ../../apps/web/src/components/board/board-view.tsx
 msgid "{0} is over {1}."
 msgstr "{0} is over {1}."
@@ -376,7 +376,7 @@ msgid "{0} unread messages"
 msgstr "{0} unread messages"
 
 #. placeholder {0}: keyOf(active)
-#. placeholder {1}: columnName(columnOfDropId(String(over.id)))
+#. placeholder {1}: columnName(droppedRef.current)
 #: ../../apps/web/src/components/board/board-view.tsx
 msgid "{0} was dropped in {1}."
 msgstr "{0} was dropped in {1}."
@@ -403,9 +403,31 @@ msgid "{0}, {1}"
 msgstr "{0}, {1}"
 
 #. placeholder {0}: entry.title
+#. placeholder {1}: dayFormat.format(new Date(`${date}T12:00:00Z`))
+#: ../../apps/web/src/components/calendar/time-grid.tsx
+msgid "{0}, {1}, {time}"
+msgstr "{0}, {1}, {time}"
+
+#. placeholder {0}: entry.title
+#. placeholder {1}: time ?? ""
 #: ../../apps/web/src/components/calendar/day-row.tsx
-msgid "{0}, due"
-msgstr "{0}, due"
+msgid "{0}, {day}, {1}"
+msgstr "{0}, {day}, {1}"
+
+#. placeholder {0}: entry.title
+#: ../../apps/web/src/components/calendar/day-row.tsx
+msgid "{0}, {day}, all day"
+msgstr "{0}, {day}, all day"
+
+#. placeholder {0}: entry.title
+#: ../../apps/web/src/components/calendar/day-row.tsx
+#~ msgid "{0}, due"
+#~ msgstr "{0}, due"
+
+#. placeholder {0}: entry.title
+#: ../../apps/web/src/components/calendar/day-row.tsx
+msgid "{0}, due {day}"
+msgstr "{0}, due {day}"
 
 #. placeholder {0}: kindText(kind)
 #. placeholder {1}: channel.label
@@ -1122,8 +1144,8 @@ msgid "All changes saved"
 msgstr "All changes saved"
 
 #: ../../apps/web/src/components/calendar/day-row.tsx
-msgid "all day"
-msgstr "all day"
+#~ msgid "all day"
+#~ msgstr "all day"
 
 #: ../../apps/web/src/components/calendar/agenda-list.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
@@ -6908,7 +6930,7 @@ msgid "Pick where each kind of notification reaches you. In-app notifications ar
 msgstr "Pick where each kind of notification reaches you. In-app notifications are always on, so nothing is missed."
 
 #. placeholder {0}: keyOf(active)
-#. placeholder {1}: columnName(columnOfDropId(String(active.id)))
+#. placeholder {1}: columnName(columnOfActive(active))
 #: ../../apps/web/src/components/board/board-view.tsx
 msgid "Picked up {0} in {1}."
 msgstr "Picked up {0} in {1}."

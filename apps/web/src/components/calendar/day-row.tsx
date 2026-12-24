@@ -151,11 +151,13 @@ export function DayRow({
         const { entry } = item
         const timedDay = !entry.spansDays
         const time = timedDay ? timeFormat.format(entry.start) : undefined
+        // The date is part of the name: in a month the chips follow the day buttons, not inside them.
+        const day = dateFormat.format(new Date(`${entry.startDate}T12:00:00Z`))
         const label = timedDay
-          ? `${entry.title}, ${time ?? ""}`
+          ? t`${entry.title}, ${day}, ${time ?? ""}`
           : entry.kind === "task"
-            ? t`${entry.title}, due`
-            : `${entry.title}, ${t`all day`}`
+            ? t`${entry.title}, due ${day}`
+            : t`${entry.title}, ${day}, all day`
         return (
           <EventChip
             key={entry.id}
