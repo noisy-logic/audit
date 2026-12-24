@@ -249,6 +249,8 @@ interface Running {
   readonly jobs: Map<string, JobHandler>
   /** The signals of its runs in progress, aborted when it stops. */
   readonly runs: Set<AbortController>
+  /** Unmarks its code as loaded (see `hold`); does nothing when it has no server module. */
+  release: () => void
   readonly events: Map<string, Array<(event: ComponentEvent) => Promise<void>>>
   search:
     | ((input: {
@@ -366,6 +368,35 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               : Effect.logError(message, details)
           ).pipe(Effect.annotateLogs({ component: id })),
         )
+
+      // A component's own timers and sockets run outside every call the host makes, so an error
+      // there would end the process (and, with a restart policy, loop on the same component).
+      // While some component's code is loaded, such errors are logged instead. With none, the
+      // default stays: an unhandled error is the app's own, and ending the process is safe.
+      const unhandled = (error: unknown) =>
+        log(
+          "components",
+          "error",
+          "Unhandled error outside any request, most likely in a component",
+          Cause.pretty(Cause.die(error)),
+        )
+      let live = 0
+      /** Marks one component's code loaded; the returned function, called once, unmarks it. */
+      const hold = () => {
+        if (live++ === 0) {
+          process.on("unhandledRejection", unhandled)
+          process.on("uncaughtException", unhandled)
+        }
+        let held = true
+        return () => {
+          if (!held) return
+          held = false
+          if (--live === 0) {
+            process.off("unhandledRejection", unhandled)
+            process.off("uncaughtException", unhandled)
+          }
+        }
+      }
 
       /**
        * The unpacked package. Each process unpacks it again from the stored bytes, checked against
@@ -593,6 +624,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         entry.search = undefined
         entry.stop = undefined
         if (stop !== undefined) await callStop(id, stop)
+        entry.release()
       }
 
       /**
@@ -619,10 +651,15 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         } catch (error) {
           entry.closed = true
           if (error instanceof TimedOut) {
-            void pending.then(
-              (late) => (typeof late === "function" ? callStop(entry.id, late) : undefined),
-              () => undefined,
-            )
+            // Its code is still running: it stays held until the late stop function returns.
+            const release = entry.release
+            entry.release = () => undefined
+            void pending
+              .then(
+                (late) => (typeof late === "function" ? callStop(entry.id, late) : undefined),
+                () => undefined,
+              )
+              .finally(release)
           }
           throw error
         }
@@ -652,9 +689,16 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           stop: undefined,
           closed: false,
           runs: new Set(),
+          release: () => undefined,
         }
         if (component.manifest.server !== undefined) {
-          entry.stop = await startServer(entry, join(dir, component.manifest.server))
+          entry.release = hold()
+          try {
+            entry.stop = await startServer(entry, join(dir, component.manifest.server))
+          } catch (error) {
+            entry.release()
+            throw error
+          }
         }
         try {
           // Jobs put back while it was not running are due again; delayed ones keep their time.
@@ -668,12 +712,14 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         } catch (error) {
           entry.closed = true
           if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          entry.release()
           throw error
         }
         if (disposed) {
           // The server stopped while this one was starting.
           entry.closed = true
           if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          entry.release()
           return
         }
         running.set(component.id, entry)
