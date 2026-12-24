@@ -9,6 +9,7 @@ import type { ComponentWeb } from "@audit/component-sdk/web"
 import { COMPONENT_SCOPE_ATTRIBUTE } from "@audit/component-sdk/shared"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { Button } from "@audit/ui/button.tsx"
+import { PortalScope } from "@audit/ui/portal-scope.tsx"
 import { Spinner } from "@audit/ui/spinner.tsx"
 import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
@@ -121,6 +122,8 @@ export function ComponentFrame({
           }),
     [component.id, me, i18n.locale, router],
   )
+  // The component's dialogs, menus and tooltips carry its scope, so its styles reach them.
+  const scope = useMemo(() => ({ [COMPONENT_SCOPE_ATTRIBUTE]: component.id }), [component.id])
   const fail = (error: string, retry: () => void) =>
     failure?.(error, retry) ?? (
       <ComponentFailure name={component.name} error={error} onRetry={retry} />
@@ -144,12 +147,14 @@ export function ComponentFrame({
       }
     >
       <HostProvider value={host}>
-        <div {...{ [COMPONENT_SCOPE_ATTRIBUTE]: component.id }} className={className}>
-          {/* A page the component loads when opened (`lazy(() => import(…))`) suspends here. */}
-          <Suspense fallback={loading ?? <Loading name={component.name} />}>
-            {render(state.web)}
-          </Suspense>
-        </div>
+        <PortalScope attributes={scope}>
+          <div {...scope} className={className}>
+            {/* A page the component loads when opened (`lazy(() => import(…))`) suspends here. */}
+            <Suspense fallback={loading ?? <Loading name={component.name} />}>
+              {render(state.web)}
+            </Suspense>
+          </div>
+        </PortalScope>
       </HostProvider>
     </ComponentBoundary>
   )

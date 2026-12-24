@@ -1,6 +1,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { popupClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 export const Popover = PopoverPrimitive.Root
 export const PopoverTrigger = PopoverPrimitive.Trigger
@@ -15,7 +16,7 @@ export function PopoverContent({
   ...props
 }: Omit<PopoverPrimitive.Popup.Props, "className"> & Placement & { readonly className?: string }) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal {...usePortalAttributes()}>
       <PopoverPrimitive.Positioner
         className="z-50"
         side={side}

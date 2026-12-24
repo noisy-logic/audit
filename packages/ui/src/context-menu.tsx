@@ -2,6 +2,7 @@ import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu
 import { cn } from "cn"
 import * as React from "react"
 import { popupClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 /** Whether the menu is being opened from the keyboard (Shift+F10 or the context-menu key). */
 const KeyboardOpen = React.createContext<React.RefObject<boolean>>({ current: false })
@@ -50,7 +51,7 @@ export function ContextMenuContent({
     [fromKeyboardRef],
   )
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Portal {...usePortalAttributes()}>
       <ContextMenuPrimitive.Positioner className="z-50 outline-none">
         <ContextMenuPrimitive.Popup
           ref={focusFirstItem}

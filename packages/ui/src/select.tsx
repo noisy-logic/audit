@@ -4,6 +4,7 @@ import { CheckIcon, ChevronsUpDownIcon } from "lucide-react"
 import type * as React from "react"
 import { fieldClass } from "./input.tsx"
 import { itemClass, popupClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 export interface SelectOption {
   readonly value: string
@@ -79,7 +80,7 @@ export function Select({
           <ChevronsUpDownIcon aria-hidden="true" className="size-4" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
-      <SelectPrimitive.Portal>
+      <SelectPrimitive.Portal {...usePortalAttributes()}>
         <SelectPrimitive.Positioner className="z-50 outline-none" sideOffset={4} align="start">
           <SelectPrimitive.Popup
             className={cn(

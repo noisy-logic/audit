@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react"
 import * as React from "react"
 import { Button } from "./button.tsx"
 import { backdropClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 /** Modal dialog. Controlled with `open`/`onOpenChange`; focus returns to the trigger on close. */
 export const Dialog = DialogPrimitive.Root
@@ -36,7 +37,7 @@ export function DialogContent({
   ...props
 }: DialogContentProps) {
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal {...usePortalAttributes()}>
       <DialogPrimitive.Backdrop className={backdropClass} />
       <DialogPrimitive.Popup
         className={cn(

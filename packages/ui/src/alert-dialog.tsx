@@ -3,6 +3,7 @@ import { cn } from "cn"
 import type * as React from "react"
 import { Button } from "./button.tsx"
 import { backdropClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 /**
  * A dialog that needs an answer: Escape cancels it, an outside click does not. Its confirm action
@@ -15,7 +16,7 @@ export function AlertDialogContent({
   ...props
 }: Omit<AlertDialogPrimitive.Popup.Props, "className"> & { readonly className?: string }) {
   return (
-    <AlertDialogPrimitive.Portal>
+    <AlertDialogPrimitive.Portal {...usePortalAttributes()}>
       <AlertDialogPrimitive.Backdrop className={backdropClass} />
       <AlertDialogPrimitive.Popup
         className={cn(
