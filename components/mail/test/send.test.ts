@@ -310,7 +310,8 @@ describe("sending under retries", () => {
     const draftId = await queueOne(h)
     const [{ message_id: messageId }] = (await h.host.sql`
       update mail.drafts set state = 'sending', send_at = now() - interval '1 minute',
-                             lease_until = now() - interval '1 second', attempts = 1
+                             lease_until = now() - interval '1 second', attempts = 1,
+                             smtp_started_at = now() - interval '1 minute'
        where id = ${draftId} returning message_id`) as [{ message_id: string }]
     // The provider filed the message before the process died.
     h.imap.deliver(

@@ -170,8 +170,12 @@ export interface SmtpServerHandle {
   failNext: number
   /** Takes the next N messages, then drops the connection instead of answering. */
   dropNext: number
+  /** Takes the next N messages and never answers, keeping the connection open. */
+  hangNext: number
   /** Recipients refused at RCPT TO. */
   readonly refuse: Set<string>
+  /** Called with each message taken, before it is answered (a provider filing it in Sent). */
+  onReceived: ((message: SmtpMessage) => void) | null
   readonly close: () => Promise<void>
 }
 
@@ -180,8 +184,10 @@ export const startSmtp = async (secure: boolean): Promise<SmtpServerHandle> => {
     received: Array<SmtpMessage>
     failNext: number
     dropNext: number
+    hangNext: number
     refuse: Set<string>
-  } = { received: [], failNext: 0, dropNext: 0, refuse: new Set() }
+    onReceived: ((message: SmtpMessage) => void) | null
+  } = { received: [], failNext: 0, dropNext: 0, hangNext: 0, refuse: new Set(), onReceived: null }
   const server = new SMTPServer({
     secure,
     key: KEY,
@@ -205,11 +211,17 @@ export const startSmtp = async (secure: boolean): Promise<SmtpServerHandle> => {
           callback(Object.assign(new Error("Try again later"), { responseCode: 451 }))
           return
         }
-        handle.received.push({
+        const message = {
           from: session.envelope.mailFrom === false ? "" : session.envelope.mailFrom.address,
           to: session.envelope.rcptTo.map((entry) => entry.address),
           raw: Buffer.concat(chunks).toString("utf8"),
-        })
+        }
+        handle.received.push(message)
+        handle.onReceived?.(message)
+        if (handle.hangNext > 0) {
+          handle.hangNext--
+          return
+        }
         if (handle.dropNext > 0) {
           // The message arrived; the answer never leaves.
           handle.dropNext--
