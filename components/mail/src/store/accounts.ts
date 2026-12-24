@@ -27,8 +27,25 @@ export interface Account {
   readonly stateChangedAt: Date
   /** Whether the IMAP server removes deleted messages (UIDPLUS); null until it was seen. */
   readonly expunges: boolean | null
+  /** Plain text the page adds to new messages. */
+  readonly signature: string
+  /** Whether remote images load without asking, for every sender. */
+  readonly remoteImages: "ask" | "always"
   readonly createdAt: Date
 }
+
+/**
+ * A signature as plain text: no control or bidirectional-override characters (which can make
+ * text read differently than it is), line breaks as `\n`, at most 2000 characters.
+ */
+export const cleanSignature = (text: string): string =>
+  text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, (char) =>
+      char === "\n" || char === "\t" ? char : "",
+    )
+    .slice(0, 2000)
+    .toWellFormed()
 
 interface AccountRow {
   id: string
@@ -47,6 +64,8 @@ interface AccountRow {
   last_sync_at: Date | string | null
   state_changed_at: Date | string
   expunges: boolean | null
+  signature: string
+  remote_images: "ask" | "always"
   created_at: Date | string
 }
 
@@ -65,6 +84,8 @@ const toAccount = (row: AccountRow): Account => ({
   lastSyncAt: row.last_sync_at === null ? null : new Date(row.last_sync_at),
   stateChangedAt: new Date(row.state_changed_at),
   expunges: row.expunges,
+  signature: row.signature,
+  remoteImages: row.remote_images,
   createdAt: new Date(row.created_at),
 })
 
@@ -85,6 +106,8 @@ export interface AccountView {
    * another mail app removes them. Null until Mail has connected.
    */
   readonly deletesPermanently: boolean | null
+  readonly signature: string
+  readonly remoteImages: "ask" | "always"
   readonly createdAt: string
 }
 
@@ -100,6 +123,9 @@ export const accountView = (account: Account): AccountView => ({
   lastError: account.lastError,
   lastSyncAt: account.lastSyncAt?.toISOString() ?? null,
   deletesPermanently: account.expunges,
+  // Cleaned on the way out too, whatever an older version stored.
+  signature: cleanSignature(account.signature),
+  remoteImages: account.remoteImages,
   createdAt: account.createdAt.toISOString(),
 })
 
@@ -138,7 +164,14 @@ export const insertAccount = async (
   db: ComponentQueries,
   account: Omit<
     Account,
-    "state" | "lastError" | "lastSyncAt" | "stateChangedAt" | "expunges" | "createdAt"
+    | "state"
+    | "lastError"
+    | "lastSyncAt"
+    | "stateChangedAt"
+    | "expunges"
+    | "signature"
+    | "remoteImages"
+    | "createdAt"
   >,
 ): Promise<Account> => {
   const [row] = await db.query<AccountRow>(

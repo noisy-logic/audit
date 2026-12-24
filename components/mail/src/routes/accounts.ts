@@ -7,7 +7,13 @@ import { imapEndpoint, smtpEndpoint } from "../accounts/endpoints.ts"
 import type { MailContext } from "../context.ts"
 import { HttpError, json, readJson, router } from "../http/respond.ts"
 import { ADDRESS, integer, Invalid, object, oneOf, optional, string } from "../http/validate.ts"
-import { accountsOf, accountView, insertAccount, ownedAccount } from "../store/accounts.ts"
+import {
+  accountsOf,
+  accountView,
+  cleanSignature,
+  insertAccount,
+  ownedAccount,
+} from "../store/accounts.ts"
 import { folderViews, ownedFolder } from "../store/folders.ts"
 import { syncOlder } from "../sync/sync.ts"
 
@@ -21,9 +27,13 @@ const createBody = object({
   imap: optional(imapEndpoint),
   smtp: optional(smtpEndpoint),
   sentCopy: optional(oneOf("append", "provider")),
+  signature: optional(string({ max: 4000 })),
+  remoteImages: optional(oneOf("ask", "always")),
 })
 
 const updateBody = object({
+  signature: optional(string({ max: 4000 })),
+  remoteImages: optional(oneOf("ask", "always")),
   password: optional(password),
   displayName: optional(string({ max: 200, pattern: /^[^\r\n]*$/ })),
   username: optional(string({ min: 1, max: 254, pattern: /^[^\r\n]*$/ })),
@@ -53,8 +63,29 @@ export const accountRoutes = (ctx: MailContext): void => {
   })
 
   route("GET", "/accounts", async ({ user }) =>
-    json({ accounts: (await accountsOf(host.db, user.id)).map(accountView) }),
+    json({
+      accounts: (await accountsOf(host.db, user.id)).map(accountView),
+      limits: {
+        attachmentBytes: ctx.limits.draftAttachmentBytes,
+        recipients: ctx.limits.recipients,
+        undoMs: ctx.timings.undoMs,
+      },
+    }),
   )
+
+  const savePreferences = async (
+    accountId: string,
+    signature: string | undefined,
+    remoteImages: "ask" | "always" | undefined,
+    userId: string,
+  ) => {
+    await host.db.query(
+      `update accounts set signature = coalesce($2, signature), remote_images = coalesce($3, remote_images)
+        where id = $1`,
+      [accountId, signature === undefined ? null : cleanSignature(signature), remoteImages ?? null],
+    )
+    return ownedAccount(host.db, userId, accountId)
+  }
 
   route("POST", "/accounts", async ({ request, user }) => {
     const body = await readJson(request, createBody)
@@ -98,7 +129,7 @@ export const accountRoutes = (ctx: MailContext): void => {
       password: body.password,
     }
     await testAccount(ctx.dialer, imap, smtp, auth).catch(refused)
-    const account = await insertAccount(host.db, {
+    const inserted = await insertAccount(host.db, {
       id: crypto.randomUUID(),
       userId: user.id,
       email,
@@ -109,6 +140,10 @@ export const accountRoutes = (ctx: MailContext): void => {
       smtp,
       sentCopy: body.sentCopy ?? found?.settings.sentCopy ?? "append",
     })
+    const account =
+      body.signature === undefined && body.remoteImages === undefined
+        ? inserted
+        : await savePreferences(inserted.id, body.signature, body.remoteImages, user.id)
     try {
       await storeAuth(host.secrets, account.id, auth)
     } catch (error) {
@@ -155,7 +190,8 @@ export const accountRoutes = (ctx: MailContext): void => {
     await host.db.query(
       `update accounts set display_name = $2, username = $3, imap_host = $4, imap_port = $5, smtp_host = $6,
                            smtp_port = $7, sent_copy = $8, state = case when $9 then 'ok' else state end,
-                           last_error = case when $9 then null else last_error end
+                           last_error = case when $9 then null else last_error end,
+                           signature = $10, remote_images = $11
         where id = $1`,
       [
         account.id,
@@ -167,6 +203,8 @@ export const accountRoutes = (ctx: MailContext): void => {
         smtp.port,
         body.sentCopy ?? account.sentCopy,
         connectionChanged,
+        cleanSignature(body.signature ?? account.signature),
+        body.remoteImages ?? account.remoteImages,
       ],
     )
     if (auth !== null && body.password !== undefined)
