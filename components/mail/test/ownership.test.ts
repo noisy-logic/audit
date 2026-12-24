@@ -66,6 +66,7 @@ const attempts = (): ReadonlyArray<readonly [ComponentMethod, string, unknown?]>
   ["GET", `/threads/${ids.thread}`],
   ["GET", `/messages/${ids.message}`],
   ["GET", `/messages/${ids.message}?images=allow`],
+  ["GET", `/messages/${ids.message}/document`],
   ["GET", `/messages/${ids.message}/attachments/${ids.attachment}`],
   ["POST", "/messages/actions", { messageIds: [ids.message], action: "read" }],
   ["POST", "/messages/actions", { messageIds: [ids.message], action: "delete" }],

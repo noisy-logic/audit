@@ -319,12 +319,9 @@ const BASE_CSS =
   "color:#1f2328;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}" +
   "pre{white-space:pre-wrap}blockquote{margin:0 0 0 8px;padding-left:8px;border-left:2px solid #d0d7de}"
 
-/**
- * The full document for an `<iframe sandbox>`: its own Content-Security-Policy allows images only
- * from `imageSource` (the component's routes) and `data:`, inline styles, and nothing else.
- */
-export const mailDocument = (mail: SanitizedMail, imageSource: string): string => {
-  const csp = [
+/** The policy of a message document: images from `imageSource` and `data:`, inline styles, nothing else. */
+export const documentPolicy = (imageSource: string): string =>
+  [
     "default-src 'none'",
     `img-src ${imageSource} data:`,
     "style-src 'unsafe-inline'",
@@ -332,6 +329,13 @@ export const mailDocument = (mail: SanitizedMail, imageSource: string): string =
     "form-action 'none'",
     "base-uri 'none'",
   ].join("; ")
+
+/**
+ * The full document for an `<iframe sandbox>`: its own Content-Security-Policy allows images only
+ * from `imageSource` (the component's routes) and `data:`, inline styles, and nothing else.
+ */
+export const mailDocument = (mail: SanitizedMail, imageSource: string): string => {
+  const csp = documentPolicy(imageSource)
   return (
     '<!doctype html><html><head><meta charset="utf-8">' +
     `<meta http-equiv="Content-Security-Policy" content="${csp.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">` +

@@ -54,6 +54,14 @@ describe("reading", () => {
     expect(message.document).not.toContain("tracker.example")
     expect(message.document).toContain("<b>Pineapple</b>")
 
+    const page = await h.host.call(h.alice, "GET", `/messages/${id}/document`)
+    expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8")
+    expect(page.headers.get("content-security-policy")).toEndWith("; sandbox")
+    expect(page.headers.get("content-security-policy")).toStartWith(
+      "default-src 'none'; img-src https://app.example.test/hooks/mail/ data:",
+    )
+    expect(await page.text()).toBe(message.document)
+
     const file = message.attachments.find((entry) => !entry.inline)!
     const download = await h.host.call(h.alice, "GET", `/messages/${id}/attachments/${file.id}`)
     expect(download.status).toBe(200)
