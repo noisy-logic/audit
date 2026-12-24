@@ -48,8 +48,15 @@ export interface MailTimings {
   readonly syncCron: string
   /** Lifetime of signed image URLs, in seconds. */
   readonly imageUrlSeconds: number
-  /** How long a send attempt holds its draft before another attempt may take over. */
+  /**
+   * How long a send attempt holds its draft before another attempt may take over: longer than
+   * the send job's time limit plus the host's grace after it.
+   */
   readonly sendLeaseMs: number
+  /** Longest an SMTP conversation may last before its connection is destroyed. */
+  readonly sendDeadlineMs: number
+  /** Longest opening an IMAP connection, or going back to the inbox, may take. */
+  readonly connectMs: number
   /** Longest an IMAP operation may run before its connection is closed. */
   readonly operationMs: number
   /** Longest a request waits for its account's connection before answering busy. */
@@ -113,7 +120,9 @@ export const DEFAULT_TIMINGS: MailTimings = {
   idleDebounceMs: 500,
   syncCron: "*/5 * * * *",
   imageUrlSeconds: 24 * 60 * 60,
-  sendLeaseMs: 2 * 60_000,
+  sendLeaseMs: 7 * 60_000,
+  sendDeadlineMs: 90_000,
+  connectMs: 60_000,
   operationMs: 5 * 60_000,
   requestWaitMs: 20_000,
   sendRetryMs: 30_000,

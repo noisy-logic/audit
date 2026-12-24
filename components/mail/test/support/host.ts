@@ -43,6 +43,7 @@ const ROUTE_MS = 30_000
 const SEARCH_MS = 2_000
 const JOB_MS = 2 * 60_000
 const MAX_JOB_MS = 10 * 60_000
+const JOB_GRACE_MS = 4 * 60_000
 const ROUTE_BODY = 10 * 1024 * 1024
 const HOOK_BODY = 1024 * 1024
 const RETRIES = 5
@@ -144,6 +145,8 @@ export interface TestHost extends ServerHost {
     readonly ignoreDelay?: boolean
     readonly concurrent?: boolean
   }) => Promise<Array<unknown>>
+  /** Aborts the signal of every running job, as stopping the component does. */
+  readonly abortJobs: () => void
   /** Delivers an app event to the component's handlers. */
   readonly emit: (event: ComponentEvent) => Promise<void>
   readonly close: () => Promise<void>
@@ -218,6 +221,7 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
   >()
   const eventHandlers = new Map<string, Array<(event: ComponentEvent) => Promise<void>>>()
   const jobQueue: Array<Job> = []
+  const runningJobs = new Set<AbortController>()
   const scheduled: Array<{ name: string; cron: string }> = []
   const dns = new Map<string, ReadonlyArray<string>>()
   const resolved: Array<string> = []
@@ -422,12 +426,22 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
       for (const job of due) jobQueue.splice(jobQueue.indexOf(job), 1)
       const run = async (job: Job) => {
         const handler = handlers.get(job.name)
+        const controller = new AbortController()
+        runningJobs.add(controller)
         try {
           if (handler === undefined) throw new Error(`No handler for job ${job.name}`)
-          await withTimeout(
-            () => handler.run(job.data, { signal: new AbortController().signal }),
-            handler.limitMs,
-          )
+          const running = handler.run(job.data, { signal: controller.signal })
+          try {
+            await withTimeout(() => running, handler.limitMs)
+          } catch (error) {
+            // As the host does: past the limit the signal aborts and the run keeps the slot until
+            // it settles, for at most 4 more minutes.
+            if (error instanceof TimedOut) {
+              controller.abort(error)
+              await withTimeout(() => running, JOB_GRACE_MS).catch(() => {})
+            }
+            throw error
+          }
         } catch (error) {
           errors.push(error)
           job.attempts++
@@ -435,12 +449,17 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
             job.startAfter = Date.now() + Math.min(30_000 * 2 ** (job.attempts - 1), 600_000)
             jobQueue.push(job)
           }
+        } finally {
+          runningJobs.delete(controller)
         }
       }
       // The host runs one job of a component at a time; tests of duplicate delivery ask for more.
       if (options.concurrent === true) await Promise.all(due.map(run))
       else for (const job of due) await run(job)
       return errors
+    },
+    abortJobs: () => {
+      for (const controller of runningJobs) controller.abort(new Error("The component stopped"))
     },
     close: async () => {
       await sql.close()

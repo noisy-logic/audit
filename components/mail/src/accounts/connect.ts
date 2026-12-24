@@ -5,8 +5,10 @@
  */
 import type { ComponentNet } from "@audit/component-sdk/server"
 import { ImapFlow } from "imapflow"
+import type { Readable } from "node:stream"
 import { createTransport } from "nodemailer"
 import type { Mail } from "nodemailer"
+import SMTPConnection from "nodemailer/lib/smtp-connection"
 import { imapAuth, type MailAuth, smtpAuth } from "./auth.ts"
 import type { Dial } from "../options.ts"
 import { type Endpoint, IMAP_PORTS, SMTP_PORTS } from "./endpoints.ts"
@@ -114,12 +116,15 @@ export const classify = (service: "imap" | "smtp", error: unknown): ConnectError
   return new ConnectError("unreachable", service, text || "The server could not be reached")
 }
 
-/** A connected, authenticated IMAP client. */
+/**
+ * A connected, authenticated IMAP client. Connecting, the greeting, STARTTLS and signing in end
+ * after `deadlineMs` together, however slowly the server answers.
+ */
 export const openImap = async (
   dialer: Dialer,
   endpoint: Endpoint,
   auth: MailAuth,
-  options: { readonly id?: string } = {},
+  options: { readonly id?: string; readonly deadlineMs?: number } = {},
 ): Promise<ImapFlow> => {
   const address = await publicAddress(dialer, endpoint.host, "imap")
   const socket = dialer.dial?.(address, endpoint.port) ?? { host: address, port: endpoint.port }
@@ -142,13 +147,40 @@ export const openImap = async (
   })
   // Errors also arrive as events; without a listener they would throw from the emitter.
   client.on("error", () => {})
+  const late = Promise.withResolvers<never>()
+  const timer = setTimeout(
+    () => late.reject(new ConnectError("unreachable", "imap", "The server answered too slowly")),
+    options.deadlineMs ?? 60_000,
+  )
   try {
-    await client.connect()
+    await Promise.race([client.connect(), late.promise])
   } catch (error) {
     client.close()
-    throw classify("imap", error)
+    throw error instanceof ConnectError ? error : classify("imap", error)
+  } finally {
+    clearTimeout(timer)
   }
   return client
+}
+
+/** Options for an SMTP connection to `endpoint`, at the address resolved now. */
+const smtpOptions = async (dialer: Dialer, endpoint: Endpoint) => {
+  const address = await publicAddress(dialer, endpoint.host, "smtp")
+  const socket = dialer.dial?.(address, endpoint.port) ?? { host: address, port: endpoint.port }
+  const implicit = SMTP_PORTS[endpoint.port] === "tls"
+  return {
+    host: socket.host,
+    port: socket.port,
+    secure: implicit,
+    requireTLS: !implicit,
+    ignoreTLS: false,
+    name: dialer.greeting,
+    tls: tlsOptions(dialer, endpoint.host),
+    connectionTimeout: 20_000,
+    greetingTimeout: 16_000,
+    socketTimeout: 60_000,
+    logger: false,
+  }
 }
 
 /** An SMTP transport bound to the address resolved now. */
@@ -156,24 +188,54 @@ export const smtpTransport = async (
   dialer: Dialer,
   endpoint: Endpoint,
   auth: MailAuth,
-): Promise<Mail> => {
-  const address = await publicAddress(dialer, endpoint.host, "smtp")
-  const socket = dialer.dial?.(address, endpoint.port) ?? { host: address, port: endpoint.port }
-  const implicit = SMTP_PORTS[endpoint.port] === "tls"
-  return createTransport({
-    host: socket.host,
-    port: socket.port,
-    secure: implicit,
-    requireTLS: !implicit,
-    ignoreTLS: false,
-    name: dialer.greeting,
-    auth: smtpAuth(auth),
-    tls: tlsOptions(dialer, endpoint.host),
-    connectionTimeout: 20_000,
-    greetingTimeout: 16_000,
-    socketTimeout: 60_000,
-    logger: false,
-  })
+): Promise<Mail> =>
+  createTransport({ ...(await smtpOptions(dialer, endpoint)), auth: smtpAuth(auth) })
+
+/**
+ * Sends one message over a new SMTP connection and answers the recipients the server refused.
+ * When `signal` aborts, the connection is destroyed at once, whatever it was doing.
+ */
+export const smtpSend = async (
+  dialer: Dialer,
+  endpoint: Endpoint,
+  auth: MailAuth,
+  envelope: { readonly from: string; readonly to: ReadonlyArray<string> },
+  message: Readable,
+  signal: AbortSignal,
+): Promise<{ readonly rejected: ReadonlyArray<string> }> => {
+  signal.throwIfAborted()
+  const connection = new SMTPConnection(await smtpOptions(dialer, endpoint))
+  const { promise, resolve, reject } = Promise.withResolvers<{ rejected: Array<string> }>()
+  const fail = (error: unknown) => {
+    reject(error)
+    connection.close()
+  }
+  const abort = () => fail(new Error("The send was stopped"))
+  connection.on("error", fail)
+  connection.once("end", () => reject(new Error("The connection to the mail server closed")))
+  signal.addEventListener("abort", abort, { once: true })
+  if (signal.aborted) abort()
+  connection.connect(() =>
+    connection.login(smtpAuth(auth), (loginError) => {
+      if (loginError) {
+        fail(loginError)
+        return
+      }
+      connection.send({ from: envelope.from, to: [...envelope.to] }, message, (error, info) => {
+        if (error) {
+          fail(error)
+          return
+        }
+        resolve({ rejected: info.rejected })
+        connection.quit()
+      })
+    }),
+  )
+  try {
+    return await promise
+  } finally {
+    signal.removeEventListener("abort", abort)
+  }
 }
 
 /** Signs in to both servers and lists folders: what saving an account requires. */

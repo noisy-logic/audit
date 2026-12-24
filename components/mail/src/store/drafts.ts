@@ -26,6 +26,7 @@ export interface Draft {
   readonly leaseUntil: Date | null
   readonly attempts: number
   readonly smtpAcceptedAt: Date | null
+  readonly smtpStartedAt: Date | null
   readonly sentCopyDone: boolean
   readonly rejected: ReadonlyArray<string>
   readonly lastError: string | null
@@ -52,6 +53,7 @@ export interface DraftRow {
   lease_until: Date | string | null
   attempts: number
   smtp_accepted_at: Date | string | null
+  smtp_started_at: Date | string | null
   sent_copy_done: boolean
   rejected: ReadonlyArray<string>
   last_error: string | null
@@ -83,6 +85,7 @@ export const toDraft = (row: DraftRow): Draft => ({
   leaseUntil: date(row.lease_until),
   attempts: Number(row.attempts),
   smtpAcceptedAt: date(row.smtp_accepted_at),
+  smtpStartedAt: date(row.smtp_started_at),
   sentCopyDone: row.sent_copy_done,
   rejected: row.rejected,
   lastError: row.last_error,
