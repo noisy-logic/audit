@@ -482,6 +482,18 @@ msgstr ""
 msgid "{chat} unread messages"
 msgstr ""
 
+#: ../../apps/web/src/components/board/bulk-bar.tsx
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr ""
+
+#: ../../apps/web/src/components/list/announce-results.ts
+msgid "{count, plural, one {# task matches} other {# tasks match}}"
+msgstr ""
+
+#: ../../apps/web/src/components/list/announce-results.ts
+msgid "{count, plural, one {# task shown, more can load} other {# tasks shown, more can load}}"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "{count} documents inside"
 msgstr ""
@@ -1014,6 +1026,12 @@ msgstr ""
 msgid "Added {0}"
 msgstr ""
 
+#. placeholder {0}: task.key
+#. placeholder {1}: task.title
+#: ../../apps/web/src/components/board/board-mutations.ts
+msgid "Added {0}: {1}"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.editor.tsx
 msgid "Adds a Markdown tab to every doc."
 msgstr ""
@@ -1360,6 +1378,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
 msgid "Ask a project manager if something here needs to change."
+msgstr ""
+
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "Ask a project manager if you need to see it."
 msgstr ""
 
 #: ../../apps/web/src/components/feedback.tsx
@@ -2496,6 +2518,7 @@ msgstr ""
 #: ../../apps/web/src/components/actions/entity-ref-actions.ts
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
 msgid "Copy link"
@@ -3468,6 +3491,10 @@ msgstr ""
 msgid "End time"
 msgstr ""
 
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "Ended"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
 msgid "Ends"
@@ -4316,9 +4343,8 @@ msgstr ""
 msgid "Inbox"
 msgstr ""
 
-#: ../../apps/web/src/components/shell/navigation.tsx
-msgctxt "phone tab, one short word"
-msgid "Inbox"
+#: ../../apps/web/src/routes/_app.inbox.tsx
+msgid "Inbox actions"
 msgstr ""
 
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
@@ -4470,6 +4496,7 @@ msgstr ""
 msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
 msgstr ""
 
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 msgid "It may have been deleted, or you may not have access to it."
 msgstr ""
@@ -4797,6 +4824,7 @@ msgstr ""
 #: ../../apps/web/src/components/actions/entity-ref-actions.ts
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -5495,9 +5523,9 @@ msgstr ""
 msgid "Never ends"
 msgstr ""
 
-#: ../../apps/web/src/components/ai/assistant-panel.tsx
-#~ msgid "New"
-#~ msgstr ""
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "New"
+msgstr ""
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "New activity"
@@ -5657,6 +5685,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "New task"
+msgstr ""
+
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "New task in project"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -5863,8 +5895,12 @@ msgid "No key"
 msgstr ""
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
-msgid "No labels yet."
+msgid "No labels"
 msgstr ""
+
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
+#~ msgid "No labels yet."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 msgid "No lead"
@@ -6086,6 +6122,7 @@ msgstr ""
 msgid "No tasks"
 msgstr ""
 
+#: ../../apps/web/src/components/list/announce-results.ts
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
@@ -8757,6 +8794,7 @@ msgstr ""
 msgid "Task key"
 msgstr ""
 
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 msgid "Task not found."
 msgstr ""
@@ -10340,6 +10378,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/signup.tsx
 msgid "You cannot sign in until then."
+msgstr ""
+
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "You do not have access to this task."
 msgstr ""
 
 #: ../../apps/web/src/components/feedback.tsx

@@ -488,6 +488,18 @@ msgstr "{actor} removeu você de {title}"
 msgid "{chat} unread messages"
 msgstr "{chat} mensagens não lidas"
 
+#: ../../apps/web/src/components/board/bulk-bar.tsx
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr "{count, plural, one {# selecionada} other {# selecionadas}}"
+
+#: ../../apps/web/src/components/list/announce-results.ts
+msgid "{count, plural, one {# task matches} other {# tasks match}}"
+msgstr "{count, plural, one {# tarefa corresponde} other {# tarefas correspondem}}"
+
+#: ../../apps/web/src/components/list/announce-results.ts
+msgid "{count, plural, one {# task shown, more can load} other {# tasks shown, more can load}}"
+msgstr "{count, plural, one {# tarefa exibida, há mais para carregar} other {# tarefas exibidas, há mais para carregar}}"
+
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "{count} documents inside"
 msgstr "{count} documentos dentro"
@@ -1040,6 +1052,12 @@ msgstr "Adicionar à equipe"
 msgid "Added {0}"
 msgstr "Adicionada em {0}"
 
+#. placeholder {0}: task.key
+#. placeholder {1}: task.title
+#: ../../apps/web/src/components/board/board-mutations.ts
+msgid "Added {0}: {1}"
+msgstr "{0} adicionada: {1}"
+
 #: ../../apps/web/src/routes/_app.settings.editor.tsx
 msgid "Adds a Markdown tab to every doc."
 msgstr "Adiciona uma aba Markdown a cada documento."
@@ -1408,6 +1426,10 @@ msgstr "Peça acesso a quem gerencia o projeto ou escolha outro projeto."
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
 msgid "Ask a project manager if something here needs to change."
 msgstr "Peça a quem gerencia o projeto se algo aqui precisar mudar."
+
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "Ask a project manager if you need to see it."
+msgstr "Peça acesso a um gerente do projeto se precisar vê-la."
 
 #: ../../apps/web/src/components/feedback.tsx
 msgid "Ask a workspace owner or admin if you need to see this."
@@ -2556,6 +2578,7 @@ msgstr "Copiar chave"
 #: ../../apps/web/src/components/actions/entity-ref-actions.ts
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
 msgid "Copy link"
@@ -3541,6 +3564,10 @@ msgstr "Data de término"
 msgid "End time"
 msgstr "Hora de término"
 
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "Ended"
+msgstr "Encerrado"
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
 msgid "Ends"
@@ -4397,10 +4424,9 @@ msgstr "No seletor rápido, abrir em uma nova aba"
 msgid "Inbox"
 msgstr "Caixa de entrada"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
-msgctxt "phone tab, one short word"
-msgid "Inbox"
-msgstr "Entrada"
+#: ../../apps/web/src/routes/_app.inbox.tsx
+msgid "Inbox actions"
+msgstr "Ações da caixa de entrada"
 
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 msgid "Indent"
@@ -4551,6 +4577,7 @@ msgstr "Contém seu perfil, as configurações de notificação, as tarefas, com
 msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
 msgstr "Ela pode ser privada ou não existir mais. Você pode entrar em canais públicos em Explorar canais."
 
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 msgid "It may have been deleted, or you may not have access to it."
 msgstr "Pode ter sido excluída ou você pode não ter acesso."
@@ -4882,6 +4909,7 @@ msgstr "Endereço do link"
 #: ../../apps/web/src/components/actions/entity-ref-actions.ts
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -5584,9 +5612,9 @@ msgstr "Nunca"
 msgid "Never ends"
 msgstr "Nunca termina"
 
-#: ../../apps/web/src/components/ai/assistant-panel.tsx
-#~ msgid "New"
-#~ msgstr "Nova"
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "New"
+msgstr "Nova"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "New activity"
@@ -5747,6 +5775,10 @@ msgstr "Nova etiqueta"
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "New task"
 msgstr "Nova tarefa"
+
+#: ../../apps/web/src/components/home/home-page.tsx
+msgid "New task in project"
+msgstr "Nova tarefa no projeto"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "New team"
@@ -5960,8 +5992,12 @@ msgid "No key"
 msgstr "Sem chave"
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
-msgid "No labels yet."
-msgstr "Ainda não há rótulos."
+msgid "No labels"
+msgstr "Sem rótulos"
+
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
+#~ msgid "No labels yet."
+#~ msgstr "Ainda não há etiquetas."
 
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 msgid "No lead"
@@ -6191,6 +6227,7 @@ msgstr "Nenhuma tarefa corresponde a essa chave."
 msgid "No tasks"
 msgstr "Sem tarefas"
 
+#: ../../apps/web/src/components/list/announce-results.ts
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
@@ -8916,6 +8953,7 @@ msgstr "Tarefa com prazo próximo"
 msgid "Task key"
 msgstr "Chave da tarefa"
 
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 msgid "Task not found."
 msgstr "Tarefa não encontrada."
@@ -10525,7 +10563,7 @@ msgstr "Você pode ler este documento. Peça a um editor para alterá-lo."
 
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
 msgid "You can still manage labels below."
-msgstr "Você ainda pode gerenciar as etiquetas abaixo."
+msgstr "Você ainda pode gerenciar os rótulos abaixo."
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 msgid "You can’t open this conversation"
@@ -10542,6 +10580,10 @@ msgstr "Você não pode abrir este documento."
 #: ../../apps/web/src/routes/signup.tsx
 msgid "You cannot sign in until then."
 msgstr "Você não pode entrar até lá."
+
+#: ../../apps/web/src/components/task-panel/task-panel.tsx
+msgid "You do not have access to this task."
+msgstr "Você não tem acesso a esta tarefa."
 
 #: ../../apps/web/src/components/feedback.tsx
 msgid "You do not have permission to do that."
