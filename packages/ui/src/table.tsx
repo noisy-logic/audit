@@ -35,15 +35,39 @@ export function TableCard({
   )
 }
 
+/**
+ * Below 640 px a stacked table drops its header row and shows each row as a block: cells one under
+ * the other, the actions cell pinned to the row's top end. Give cells a `label` so their column
+ * name is still read out; hide minor cells with `max-sm:hidden`.
+ */
+const stackedClass = [
+  "max-sm:block max-sm:[&>thead]:hidden max-sm:[&>tbody]:block",
+  "max-sm:[&_tr]:relative max-sm:[&_tr]:flex max-sm:[&_tr]:flex-col max-sm:[&_tr]:gap-1 max-sm:[&_tr]:px-3 max-sm:[&_tr]:py-3",
+  "max-sm:[&_tr:has(>[data-slot=table-actions])]:pe-14",
+  "max-sm:[&_td]:block max-sm:[&_td]:p-0 max-sm:[&_td]:whitespace-normal",
+  "max-sm:[&_[data-slot=table-actions]]:absolute max-sm:[&_[data-slot=table-actions]]:end-1.5 max-sm:[&_[data-slot=table-actions]]:top-1.5 max-sm:[&_[data-slot=table-actions]]:w-auto max-sm:[&_[data-slot=table-actions]]:bg-transparent",
+].join(" ")
+
 /** A table in a keyboard-scrollable container (axe scrollable-region-focusable). */
-export function Table({ className, ...props }: React.ComponentProps<"table">) {
+export function Table({
+  className,
+  stacked = false,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** Rows become blocks below 640 px instead of scrolling sideways. */
+  readonly stacked?: boolean
+}) {
   return (
     <div
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the scroll region must be reachable
       tabIndex={0}
       className="relative w-full overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-focus"
     >
-      <table className={cn("w-full caption-bottom text-base", className)} {...props} />
+      <table
+        data-stacked={stacked || undefined}
+        className={cn("w-full caption-bottom text-base", stacked && stackedClass, className)}
+        {...props}
+      />
     </div>
   )
 }
@@ -77,9 +101,27 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   )
 }
 
-export function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+export function TableCell({
+  className,
+  label,
+  children,
+  ...props
+}: React.ComponentProps<"td"> & {
+  /**
+   * The column's name. In a stacked table, where the header row is gone, screen readers hear it
+   * before the cell's content; elsewhere the header row names the cell and this stays silent.
+   */
+  readonly label?: string
+}) {
   return (
-    <td className={cn("px-3 py-(--row-py) align-middle whitespace-nowrap", className)} {...props} />
+    <td className={cn("px-3 py-(--row-py) align-middle whitespace-nowrap", className)} {...props}>
+      {label !== undefined && (
+        <span className="hidden max-sm:in-data-stacked:inline max-sm:in-data-stacked:sr-only">
+          {label}:{" "}
+        </span>
+      )}
+      {children}
+    </td>
   )
 }
 
@@ -96,5 +138,11 @@ export function TableActionsHead({ label }: { readonly label: string }) {
 }
 
 export function TableActionsCell({ className, ...props }: React.ComponentProps<"td">) {
-  return <TableCell className={cn("sticky end-0 w-0 bg-surface text-end", className)} {...props} />
+  return (
+    <TableCell
+      data-slot="table-actions"
+      className={cn("sticky end-0 w-0 bg-surface text-end", className)}
+      {...props}
+    />
+  )
 }
