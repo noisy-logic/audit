@@ -184,8 +184,14 @@ export const SearchStoreLive = Layer.effect(
             set: { viewedAt: sql`now()` },
           })
           .pipe(Effect.asVoid, Effect.orDie),
-      listIndexSources: (kind, afterId, limit) => {
-        const after = (id: PgColumn) => (afterId === null ? undefined : gt(id, afterId))
+      listIndexSources: (kind, afterId, limit, projectId) => {
+        const after = (id: PgColumn) =>
+          and(
+            afterId === null ? undefined : gt(id, afterId),
+            projectId === undefined
+              ? undefined
+              : sql`${id} in (select id from ${entities} where ${entities.projectId} = ${projectId})`,
+          )
         const page = (): Effect.Effect<ReadonlyArray<IndexSource>, unknown> => {
           switch (kind) {
             case "task":
@@ -252,7 +258,11 @@ export const SearchStoreLive = Layer.effect(
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "doc":
               return db
-                .select({ id: docs.id, content: docs.content })
+                .select({
+                  id: docs.id,
+                  content: docs.content,
+                  deleted: sql<boolean>`exists (select 1 from ${entities} where ${entities.id} = ${docs.id} and ${entities.deletedAt} is not null)`,
+                })
                 .from(docs)
                 .where(after(docs.id))
                 .orderBy(asc(docs.id))

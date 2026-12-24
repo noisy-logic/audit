@@ -24,30 +24,35 @@ export const embeddingSyncJob = defineJob(
 
 const Item = Schema.Struct({ chunk: Schema.Number, hash: Schema.String, text: Schema.String })
 
+/**
+ * Writes the entity's chunk text and hashes from its content (none when it is gone, deleted or
+ * not indexable) and returns the chunks that still need a vector.
+ */
+export const writeChunks = (entityId: string) =>
+  Effect.gen(function* () {
+    const store = yield* AiIndexStore
+    const loaded = yield* loadChunks(entityId)
+    const model = yield* currentEmbeddingModel
+    const chunks = loaded?.chunks ?? []
+    const items = chunks.map((c) => ({ ...c, hash: contentHash(c.text) }))
+
+    yield* store.deleteChunksFrom(entityId, items.length)
+    // A changed hash clears the vector; an unchanged one keeps it.
+    for (const item of items) yield* store.upsertChunk(entityId, item)
+
+    if (model === null) return []
+    const embedded = yield* store.listEmbeddedChunks(entityId, model.model)
+    const done = new Set(embedded.map((row) => `${row.chunk}:${row.hash}`))
+    return items
+      .filter((item) => !done.has(`${item.chunk}:${item.hash}`))
+      .map(({ chunk, hash, text }) => ({ chunk, hash, text }))
+  })
+
 export const prepareIndex = Command.make("ai.index.prepare", {
   input: Schema.Struct({ entityId: Schema.String }),
   output: Schema.Struct({ needsVector: Schema.Array(Item) }),
   authorize: () => Effect.void,
-  run: ({ entityId }) =>
-    Effect.gen(function* () {
-      const store = yield* AiIndexStore
-      const loaded = yield* loadChunks(entityId)
-      const model = yield* currentEmbeddingModel
-      const chunks = loaded?.chunks ?? []
-      const items = chunks.map((c) => ({ ...c, hash: contentHash(c.text) }))
-
-      yield* store.deleteChunksFrom(entityId, items.length)
-      // A changed hash clears the vector; an unchanged one keeps it.
-      for (const item of items) yield* store.upsertChunk(entityId, item)
-
-      if (model === null) return { needsVector: [] }
-      const embedded = yield* store.listEmbeddedChunks(entityId, model.model)
-      const done = new Set(embedded.map((row) => `${row.chunk}:${row.hash}`))
-      const needsVector = items
-        .filter((item) => !done.has(`${item.chunk}:${item.hash}`))
-        .map(({ chunk, hash, text }) => ({ chunk, hash, text }))
-      return { needsVector }
-    }),
+  run: ({ entityId }) => writeChunks(entityId).pipe(Effect.map((needsVector) => ({ needsVector }))),
 })
 
 export const storeVectors = Command.make("ai.index.store", {

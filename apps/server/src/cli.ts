@@ -271,7 +271,11 @@ const reindexCommand = async () => {
         Effect.orDie,
       ),
     )
-    console.log(`Reindexed ${result.updated} search entries.`)
+    console.log(
+      result.failed === 0
+        ? `Reindexed ${result.updated} search entries.`
+        : `Reindexed ${result.updated} search entries; ${result.failed} left as they were (see the log).`,
+    )
   } finally {
     await runtime.dispose()
   }

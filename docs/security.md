@@ -193,8 +193,11 @@ any host. There is no sandbox; the permissions a manifest lists are not enforced
   document open in the editor receives its shared editing state as stored, so the titles its
   links were written with reach every reader of that document. Masking them per reader would
   change the stored document format.
-- After an upgrade the server rebuilds search text and references once in the background; until
-  that finishes, search shows results without snippets.
+- After an upgrade the server rebuilds search text, references and assistant chunks once in the
+  background, documents in the trash included; until that finishes, search shows results without
+  snippets. A row that cannot be rebuilt is logged and left as it was while the rest goes on; the
+  rebuild runs again later when the failure may pass (a database error) and retries remain.
+  Restoring a deleted project derives its documents, tasks, messages and events again.
 - The workspace export is `POST /api/admin/export`. A GET request is refused, so a cross-site link
   cannot start an export with the admin's cookies.
 

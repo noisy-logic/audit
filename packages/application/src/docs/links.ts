@@ -44,13 +44,22 @@ const syncAnchors = (docId: DocId, anchors: ReadonlyArray<DocAnchor>) =>
   })
 
 /**
- * Makes the doc's mention, wikilink and embed references, its anchors and its tags exactly what
- * `json` holds. Runs in the transaction that stores the content.
+ * Makes the doc's mention, wikilink and embed references and its anchors exactly what `json`
+ * holds; a doc in the trash too.
  */
-export const syncDocLinks = (docId: DocId, json: JsonNode) =>
+export const syncDocReferences = (docId: DocId, json: JsonNode) =>
   Effect.gen(function* () {
     yield* syncContentReferences(docId, json, { unresolved: true })
     yield* syncAnchors(docId, extractAnchors(json))
+  })
+
+/**
+ * Makes a live doc's references, anchors and tags exactly what `json` holds. Runs in the
+ * transaction that stores the content.
+ */
+export const syncDocLinks = (docId: DocId, json: JsonNode) =>
+  Effect.gen(function* () {
+    yield* syncDocReferences(docId, json)
     yield* syncDocTags(docId, json)
   })
 

@@ -57,6 +57,7 @@ import { assertWritable, projectRow, projectRowAny, projectDetail } from "./read
 import { boardColumnsWithCounts, loadBoard, boardRow } from "./board-read.ts"
 import { completedAtFor } from "../tasks/state.ts"
 import { projectSearchText } from "../search/text.ts"
+import { rederiveProject } from "../search/reindex.ts"
 import { newId } from "../shared/ids.ts"
 import { type ColumnPosition, type ColumnRecord, ProjectStore } from "./ports.ts"
 
@@ -561,6 +562,9 @@ export const restoreProject = Command.make("project.restore", {
       }
       yield* store.restoreProjectEntities(input.projectId, row.deletedAt)
       yield* authz.rebuild({ containerId: input.projectId })
+      // What its entities' text yields (search text, references, tags, assistant chunks) was left
+      // as it was or removed while they were deleted; it is derived again under the current rules.
+      yield* rederiveProject(input.projectId)
       yield* record({
         action: "project.restored",
         entityId: input.projectId,

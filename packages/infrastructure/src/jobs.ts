@@ -162,6 +162,7 @@ export const pgBossLayer = (options: {
                           handler(data, {
                             id: item.id,
                             singletonKey: item.singletonKey ?? undefined,
+                            lastTry: item.retryCount >= item.retryLimit,
                           }),
                         ),
                         Effect.withSpan(`job ${job.name}`),

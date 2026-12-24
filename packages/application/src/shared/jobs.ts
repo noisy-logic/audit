@@ -43,6 +43,8 @@ export interface JobRun {
   /** Stays the same across its retries. */
   readonly id: string
   readonly singletonKey: string | undefined
+  /** No retry follows if this try fails. */
+  readonly lastTry: boolean
 }
 
 export interface WorkOptions {

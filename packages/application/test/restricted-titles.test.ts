@@ -7,6 +7,7 @@ import { messagePage } from "@audit/application/chat/queries"
 import {
   createDoc,
   createDocVersion,
+  deleteDoc,
   renameDoc,
   restoreDocVersion,
   setDocRestricted,
@@ -22,11 +23,11 @@ import { saveDocContent } from "@audit/application/docs/content"
 import { exportMine } from "@audit/application/people/commands"
 import { readEmbeds } from "@audit/application/docs/embeds"
 import { exportDoc, listAnchors, previewDoc } from "@audit/application/docs/queries"
-import { createProject } from "@audit/application/projects/commands"
+import { createProject, deleteProject, restoreProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { backlinks } from "@audit/application/references"
 import { search } from "@audit/application/search/queries"
-import { reindexSearch } from "@audit/application/search/reindex"
+import { reindexSearch, reindexSearchInBatches } from "@audit/application/search/reindex"
 import { createComment, createTask, updateTask } from "@audit/application/tasks/commands"
 import { taskDetail } from "@audit/application/tasks/queries"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
@@ -43,7 +44,14 @@ import type {
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToState } from "@audit/editor/ydoc"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, type Person, runAs, setupWorkspace, system } from "@audit/testkit/fixtures"
+import {
+  addPerson,
+  exitAs,
+  type Person,
+  runAs,
+  setupWorkspace,
+  system,
+} from "@audit/testkit/fixtures"
 
 // Ana may not read "Layoffs plan". Whatever she gets must not carry its title (nor the title it
 // had when it was linked), by the rule chips follow; the owner, who can read it, still sees it.
@@ -255,9 +263,21 @@ describe("titles of targets a reader may not see", () => {
     expect(stored).toContain("ana")
   })
 
-  test("a reindex cleans search text and snippets older versions wrote", async () => {
-    await database.superuser`update entities set search_text = ${`quartz ${SECRET}`} where id = ${notes}`
-    await database.superuser`update docs set content_text = ${`quartz ${SECRET}`} where id = ${notes}`
+  test("a reindex cleans search text, snippets and chunks older versions wrote", async () => {
+    // A doc in the trash holding the same links: the rebuild must neither fail on it nor skip it.
+    const trashed = await newDoc("Trashed")
+    await runAs(
+      database,
+      owner.actor,
+    )(saveDocContent.execute({ docId: trashed, ydocState: jsonToState(body()) }))
+    await runAs(database, owner.actor)(deleteDoc.execute({ docId: trashed }))
+    for (const id of [notes, trashed]) {
+      await database.superuser`update entities set search_text = ${`quartz ${SECRET}`} where id = ${id}`
+      await database.superuser`update docs set content_text = ${`quartz ${SECRET}`} where id = ${id}`
+      await database.superuser`insert into embeddings (entity_id, chunk, text, content_hash)
+        values (${id}, 0, ${`quartz ${SECRET}`}, 'old') on conflict (entity_id, chunk)
+        do update set text = excluded.text, content_hash = excluded.content_hash`
+    }
     await database.superuser`update "references" set snippet = ${`quartz ${SECRET} Roadmap`}
       where source_id = ${notes} and target_id = ${roadmap}`
     await database.superuser`delete from derived_upgrades`
@@ -275,8 +295,85 @@ describe("titles of targets a reader may not see", () => {
       select content_text from docs where id = ${notes}`
     expect(row?.content_text).toContain("quartz")
     expect(row?.content_text).not.toContain(SECRET)
+    const left = await database.superuser<{ id: string }[]>`
+      select id from entities where search_text like ${`%${SECRET}%`}
+      union all select id from docs where content_text like ${`%${SECRET}%`}`
+    expect(left).toEqual([])
+    const chunks = await database.superuser<{ entity_id: string; text: string }[]>`
+      select entity_id, text from embeddings where entity_id in (${notes}, ${trashed})`
+    // The live doc's chunks are rebuilt without the title; the trashed doc's are removed.
+    expect(chunks.length).toBeGreaterThan(0)
+    expect(chunks.every((chunk) => chunk.entity_id === notes)).toBe(true)
+    expect(leaks(chunks)).toBe(false)
     const done = await database.superuser<{ name: string }[]>`select name from derived_upgrades`
-    expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-1"])
+    expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-2"])
+  })
+
+  test("one bad row neither stops the rebuild nor marks it done while a retry may help", async () => {
+    const message = await runAs(
+      database,
+      owner.actor,
+    )(chat.postMessage.execute({ channelId, body: rich(text("bad row")) as never }))
+    // A body no version writes: its mention id is not an id, so deriving its references fails.
+    const broken = rich(text("bad row "), mention("not-an-id", "x", "user"))
+    await database.superuser`update messages set body = ${broken} where id = ${message.id}`
+    await database.superuser`update entities set search_text = ${`quartz ${SECRET}`} where id = ${notes}`
+    await database.superuser`delete from derived_upgrades`
+
+    const early = await exitAs(database, system)(reindexSearchInBatches(2, { lastTry: false }))
+    expect(early._tag).toBe("Failure")
+    expect(JSON.stringify(early)).toContain("ReindexIncomplete")
+    // The rows after the bad one were still rebuilt; the upgrade waits for the next try.
+    const [rebuilt] = await database.superuser<{ search_text: string }[]>`
+      select search_text from entities where id = ${notes}`
+    expect(rebuilt?.search_text).not.toContain(SECRET)
+    expect(await database.superuser`select name from derived_upgrades`).toEqual([])
+
+    const last = await runAs(database, system)(reindexSearchInBatches(2, { lastTry: true }))
+    expect(last.failed).toBe(1)
+    const done = await database.superuser<{ name: string }[]>`select name from derived_upgrades`
+    expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-2"])
+    await database.superuser`update messages set body = ${rich(text("bad row"))} where id = ${message.id}`
+  })
+
+  test("restoring a project from the trash derives its entities again", async () => {
+    const project = await runAs(
+      database,
+      owner.actor,
+    )(createProject.execute({ key: "GONE", name: "Gone", visibility: "workspace" }))
+    const doc = await runAs(
+      database,
+      owner.actor,
+    )(createDoc.execute({ parentId: project.id as EntityId, title: "Gone notes" }))
+    await runAs(
+      database,
+      owner.actor,
+    )(saveDocContent.execute({ docId: doc.id, ydocState: jsonToState(body()) }))
+    await runAs(
+      database,
+      owner.actor,
+    )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: "GONE" }))
+    // As an older version left it: its text quoting the hidden title, its chunks gone.
+    await database.superuser`update entities set search_text = ${`quartz ${SECRET}`} where id = ${doc.id}`
+    await database.superuser`update docs set content_text = ${`quartz ${SECRET}`} where id = ${doc.id}`
+    await database.superuser`delete from embeddings where entity_id = ${doc.id}`
+
+    await runAs(
+      database,
+      owner.actor,
+    )(restoreProject.execute({ projectId: project.id as ProjectId }))
+
+    const [row] = await database.superuser<{ search_text: string; content_text: string }[]>`
+      select e.search_text, d.content_text from entities e join docs d on d.id = e.id
+      where e.id = ${doc.id}`
+    expect(row?.search_text).toContain("quartz")
+    expect(leaks(row)).toBe(false)
+    const chunks = await database.superuser<{ text: string }[]>`
+      select text from embeddings where entity_id = ${doc.id}`
+    expect(chunks.length).toBeGreaterThan(0)
+    expect(leaks(chunks)).toBe(false)
+    const hits = await runAs(database, ana.actor)(search({ q: "quartz" }))
+    expect(hits.hits.map((hit) => hit.entityId)).toContain(doc.id)
   })
 })
 

@@ -402,6 +402,8 @@ export interface AiIndexStoreShape {
   readonly deleteAllEmbeddings: Effect.Effect<void>
   /** Retypes the vector column; `dimensions` is validated by the caller. */
   readonly setVectorDimensions: (dimensions: number) => Effect.Effect<void>
+  /** Whether the entity has any chunk. */
+  readonly hasChunks: (entityId: string) => Effect.Effect<boolean>
   /** Deletes the entity's chunks numbered `fromChunk` and above. */
   readonly deleteChunksFrom: (entityId: string, fromChunk: number) => Effect.Effect<void>
   /** Writes a chunk's text and hash; a changed hash clears its vector, an unchanged one keeps it. */
