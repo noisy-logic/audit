@@ -179,7 +179,7 @@ test("its slash command inserts its block; turned off, everything is gone and th
   await expect(editor).toHaveAttribute("contenteditable", "true")
   await editor.click()
   await page.keyboard.type("/probe", { delay: 20 })
-  await page.getByRole("button", { name: "Probe note", exact: true }).click()
+  await page.getByRole("option", { name: "Probe note", exact: true }).click()
   const block = page.getByTestId("probe-block")
   await expect(block).toContainText("Probe block: hello from the probe")
   await block.getByRole("button", { name: "Shout" }).click()
