@@ -33,6 +33,7 @@ import {
   snippetOf,
 } from "../mail/parse.ts"
 import { assignThread } from "../mail/threads.ts"
+import { senderVerified, trustedSites } from "../mail/authentication.ts"
 
 export interface SyncDeps {
   readonly db: ComponentDatabase
@@ -257,9 +258,10 @@ const storeMessage = async (
   await tx.query(
     `insert into messages (id, account_id, folder_id, uid, modseq, message_id, in_reply_to, refs, thread_id,
                            subject, base_subject, from_name, from_address, recipients, sent_at, received_at, size,
-                           seen, flagged, answered, draft, has_attachments, snippet, body_fetched, body_text, body_html)
+                           seen, flagged, answered, draft, has_attachments, snippet, body_fetched, body_text, body_html,
+                           sender_verified)
      values ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10, $11, $12, $13, $14::text::jsonb, $15, $16, $17, $18, $19, $20,
-             $21, $22, $23, $24, $25, $26)`,
+             $21, $22, $23, $24, $25, $26, $27)`,
     [
       id,
       account.id,
@@ -292,6 +294,7 @@ const storeMessage = async (
       body !== null,
       text,
       html,
+      senderVerified(headers, sender.address, trustedSites(account.email, account.imap.host)),
     ],
   )
   await noteContacts(tx, account, folder, receivedAt, sender, envelope)
@@ -322,7 +325,8 @@ const METADATA = {
   bodyStructure: true,
   size: true,
   internalDate: true,
-  headers: ["references", "in-reply-to"],
+  // Authentication-Results and Received in their order: whether the sender is verified.
+  headers: ["references", "in-reply-to", "authentication-results", "received"],
 } as const
 
 /** Fetches and stores `uids`; `progress` updates the folder's state in the same transaction. */

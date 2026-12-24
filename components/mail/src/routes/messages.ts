@@ -266,11 +266,27 @@ export const messageRoutes = (ctx: MailContext): void => {
     return json({ threadId, accountId: first.account_id, messages: rows.map(summaryOf) })
   })
 
-  /** The person's message with its body (fetched now if needed) and its safe document. */
-  const render = async (userId: string, messageId: string | undefined, allowImages: boolean) => {
+  /**
+   * The person's message with its body (fetched now if needed) and its safe document. Remote
+   * images load with `?images=allow`; without `images`, when the account loads them always, or
+   * when the person chose to for this sender and the receiving server verified the sender.
+   */
+  const render = async (userId: string, messageId: string | undefined, images: string | null) => {
     let row = await ownedMessage(host.db, userId, messageId)
+    const verified = row.sender_verified === true
+    const imagesAlways =
+      verified &&
+      (
+        await host.db.query(`select 1 from sender_images where user_id = $1 and address = $2`, [
+          userId,
+          row.from_address.toLowerCase(),
+        ])
+      ).length > 0
+    const owner = await accountById(host.db, row.account_id)
+    const allowImages =
+      images === "allow" || (images === null && (imagesAlways || owner?.remoteImages === "always"))
     if (!row.body_fetched && row.uid !== null && Number(row.size) <= ctx.limits.messageBytes) {
-      const account = await accountById(host.db, row.account_id)
+      const account = owner
       const folder = await folderById(host.db, row.folder_id)
       if (account !== null && folder !== null) {
         const uid = Number(row.uid)
@@ -331,15 +347,21 @@ export const messageRoutes = (ctx: MailContext): void => {
           ? null
           : textDocument(text, ctx.imageOrigin)
         : mailDocument(sanitized, ctx.imageOrigin)
-    return { row, attachments, sanitized, document }
+    return {
+      row,
+      attachments,
+      sanitized,
+      document,
+      allowImages,
+      sender: { address: row.from_address, verified, imagesAlways },
+    }
   }
 
   route("GET", "/messages/:messageId", async ({ user, params, query }) => {
-    const allowImages = query.get("images") === "allow"
-    const { row, attachments, sanitized, document } = await render(
+    const { row, attachments, sanitized, document, allowImages, sender } = await render(
       user.id,
       params["messageId"],
-      allowImages,
+      query.get("images"),
     )
     const recipients = recipientsOf(row)
     return json({
@@ -360,6 +382,7 @@ export const messageRoutes = (ctx: MailContext): void => {
         remoteImages: sanitized?.remoteImages ?? 0,
         blockedImages: sanitized?.blockedImages ?? 0,
         imagesAllowed: allowImages,
+        sender,
       },
     })
   })
@@ -367,7 +390,7 @@ export const messageRoutes = (ctx: MailContext): void => {
   // The same document as a page, for `<iframe sandbox src>`: its policy also arrives as a header,
   // so it does not inherit the app's policy the way a `srcdoc` document would.
   route("GET", "/messages/:messageId/document", async ({ request, user, params, query }) => {
-    const { document } = await render(user.id, params["messageId"], query.get("images") === "allow")
+    const { document } = await render(user.id, params["messageId"], query.get("images"))
     if (document === null) throw new HttpError(409, "no_body", "The message body is not available")
     return new Response(document, {
       headers: {

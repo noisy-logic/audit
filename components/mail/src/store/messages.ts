@@ -26,6 +26,8 @@ export interface MessageRow {
   answered: boolean
   draft: boolean
   has_attachments: boolean
+  /** Only on full rows (`ownedMessage`). */
+  sender_verified?: boolean
   snippet: string
   body_fetched: boolean
   body_text: string | null

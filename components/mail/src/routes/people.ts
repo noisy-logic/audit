@@ -1,6 +1,7 @@
-/** People: recipient suggestions from the person's own mail. */
+/** People: recipient suggestions, and senders whose images load for the person. */
 import type { MailContext } from "../context.ts"
-import { json, limitParam, router } from "../http/respond.ts"
+import { HttpError, json, limitParam, router } from "../http/respond.ts"
+import { ownedMessage } from "../store/messages.ts"
 
 export const peopleRoutes = (ctx: MailContext): void => {
   const { host } = ctx
@@ -28,5 +29,39 @@ export const peopleRoutes = (ctx: MailContext): void => {
         source: "mail" as const,
       })),
     })
+  })
+
+  // "Always show images from this sender", from a message whose sender the server verified: a
+  // From address alone can be forged.
+  route("POST", "/messages/:messageId/sender-images", async ({ user, params }) => {
+    const message = await ownedMessage(host.db, user.id, params["messageId"])
+    if (message.sender_verified !== true) {
+      throw new HttpError(
+        409,
+        "not_verified",
+        "The mail server did not verify this sender; images can be loaded for this message only",
+      )
+    }
+    await host.db.query(
+      `insert into sender_images (user_id, address) values ($1, $2) on conflict do nothing`,
+      [user.id, message.from_address.toLowerCase()],
+    )
+    return new Response(null, { status: 204 })
+  })
+
+  route("GET", "/senders/images", async ({ user }) => {
+    const rows = await host.db.query<{ address: string }>(
+      `select address from sender_images where user_id = $1 order by address`,
+      [user.id],
+    )
+    return json({ addresses: rows.map((row) => row.address) })
+  })
+
+  route("DELETE", "/senders/images", async ({ user, query }) => {
+    await host.db.query(`delete from sender_images where user_id = $1 and address = $2`, [
+      user.id,
+      (query.get("address") ?? "").toLowerCase(),
+    ])
+    return new Response(null, { status: 204 })
   })
 }
