@@ -65,12 +65,21 @@ export interface ComponentUserRequest extends ComponentRequest {
 
 export type ComponentMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
+export interface ComponentRouteOptions {
+  /**
+   * The largest request body the route takes, in bytes. A larger one is refused with 413 before
+   * or while it is read. Routes default to 10 MiB and hooks to 1 MiB; at most 100 MiB.
+   */
+  readonly maxBodyBytes?: number
+}
+
 export interface ComponentHttp {
   /** Serves `/api/components/<id><path>` to signed-in members. */
   readonly route: (
     method: ComponentMethod,
     path: string,
     handler: (request: ComponentUserRequest) => Promise<Response>,
+    options?: ComponentRouteOptions,
   ) => void
   /**
    * Serves `/hooks/<id><path>` to anyone, without a session or an origin check. The handler must
@@ -80,7 +89,16 @@ export interface ComponentHttp {
     method: ComponentMethod,
     path: string,
     handler: (request: ComponentRequest) => Promise<Response>,
+    options?: ComponentRouteOptions,
   ) => void
+}
+
+export interface ComponentJobHandlerOptions {
+  /**
+   * How long one run may take before it fails and is retried, in milliseconds: 2 minutes by
+   * default, at most 10 minutes. A component runs one job at a time.
+   */
+  readonly timeLimitMs?: number
 }
 
 export interface ComponentJobOptions {
@@ -89,9 +107,21 @@ export interface ComponentJobOptions {
   readonly singletonKey?: string
 }
 
+/**
+ * Jobs run at least once, not exactly once: a job whose run fails, takes longer than its time
+ * limit, or is cut short by a restart runs again, so handlers must be safe to repeat. A failed job
+ * is retried up to 5 times, waiting about 30 seconds and doubling (at most 10 minutes) between
+ * tries; after that it is dropped. A component runs one job at a time; other components' jobs are
+ * not held up by it. While the component is disabled, enqueued jobs wait for it (and run once it
+ * is enabled again) and scheduled runs are skipped.
+ */
 export interface ComponentJobs {
   /** Runs jobs called `name`. A rejection marks the job failed and it is retried. */
-  readonly handle: (name: string, handler: (data: unknown) => Promise<void>) => void
+  readonly handle: (
+    name: string,
+    handler: (data: unknown) => Promise<void>,
+    options?: ComponentJobHandlerOptions,
+  ) => void
   /** `data` must be JSON. */
   readonly enqueue: (name: string, data: unknown, options?: ComponentJobOptions) => Promise<void>
   /** Enqueues `name` on a cron schedule (UTC) while the component is enabled. */
@@ -166,11 +196,20 @@ export interface ComponentTrail {
 
 export interface ComponentNet {
   /**
-   * The public addresses of a host name a person typed. Rejects when any of them is private,
-   * loopback or link-local, so a member cannot make the server reach its own network. Connect to a
-   * returned address, not to the name again.
+   * The public addresses of a host name a person typed, so a member cannot make the server reach
+   * its own network. Connect to a returned address, not to the name again. Rejects with a
+   * `ComponentNetError`:
+   * - `code: "unresolved"`: the name has no address, or the lookup failed (a resolver outage
+   *   among others). Worth retrying later.
+   * - `code: "not_public"`: the name is `localhost`, or any address is private, loopback or
+   *   link-local. Retrying will not help until the name points elsewhere.
    */
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
+}
+
+/** What `host.net.resolvePublic` rejects with. */
+export interface ComponentNetError extends Error {
+  readonly code: "unresolved" | "not_public"
 }
 
 export interface ServerHost {

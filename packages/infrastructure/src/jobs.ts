@@ -7,6 +7,7 @@ import {
   type JobData,
   type JobDefinition,
   Jobs,
+  type WorkOptions,
 } from "@audit/application/shared/jobs"
 import { Cause, type Context, Effect, Layer, Redacted, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -59,7 +60,19 @@ export const pgBossLayer = (options: {
             )
             await db.executeSql(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pgboss TO ${APP_ROLE}`)
             for (const job of options.jobs) {
-              if ((await setup.getQueue(job.name)) === null) await setup.createQueue(job.name, {})
+              const retry =
+                job.retry === undefined
+                  ? {}
+                  : {
+                      retryLimit: job.retry.retryLimit,
+                      retryDelay: job.retry.retryDelaySeconds,
+                      retryBackoff: true,
+                      retryDelayMax: job.retry.retryDelayMaxSeconds,
+                    }
+              if ((await setup.getQueue(job.name)) === null)
+                await setup.createQueue(job.name, retry)
+              // A queue made before its policy existed takes it on.
+              else if (job.retry !== undefined) await setup.updateQueue(job.name, retry)
             }
           } finally {
             await setup.stop({ graceful: true, timeout: 30_000, close: true })
@@ -92,6 +105,7 @@ export const pgBossLayer = (options: {
           if (enqueueOptions?.singletonSeconds !== undefined) {
             sendOptions.singletonSeconds = enqueueOptions.singletonSeconds
           }
+          if (enqueueOptions?.group !== undefined) sendOptions.group = { id: enqueueOptions.group }
           yield* Effect.promise(() => boss.send(job.name, encode(job, data), sendOptions))
         })
 
@@ -119,7 +133,7 @@ export const pgBossLayer = (options: {
         work: <J extends JobDefinition, R>(
           job: J,
           handler: (data: JobData<J>) => Effect.Effect<void, unknown, R>,
-          workOptions?: { readonly batchSize?: number; readonly pollingIntervalSeconds?: number },
+          workOptions?: WorkOptions,
         ) =>
           Effect.gen(function* () {
             const context = yield* Effect.context<R>()
@@ -132,6 +146,10 @@ export const pgBossLayer = (options: {
                 {
                   batchSize: workOptions?.batchSize ?? 1,
                   pollingIntervalSeconds: workOptions?.pollingIntervalSeconds ?? 2,
+                  localConcurrency: workOptions?.concurrency ?? 1,
+                  ...(workOptions?.perGroup === undefined
+                    ? {}
+                    : { localGroupConcurrency: workOptions.perGroup }),
                 },
                 async (batch) => {
                   for (const item of batch) {
@@ -153,6 +171,9 @@ export const pgBossLayer = (options: {
             boss.schedule(job.name, cron, encode(job, data), {
               tz: "UTC",
               ...(scheduleOptions?.key === undefined ? {} : { key: scheduleOptions.key }),
+              ...(scheduleOptions?.group === undefined
+                ? {}
+                : { group: { id: scheduleOptions.group } }),
             }),
           ),
         unschedule: (job, key) => Effect.promise(() => boss.unschedule(job.name, key)),

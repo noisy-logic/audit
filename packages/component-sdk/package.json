@@ -11,6 +11,7 @@
     "./manifest": "./src/manifest.ts",
     "./server": "./src/server.ts",
     "./build": "./src/build.ts",
+    "./rules": "./src/rules.ts",
     "./web": "./src/web.ts"
   },
   "dependencies": {

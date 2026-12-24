@@ -6,6 +6,14 @@
 import { type Actor, CurrentActor } from "@audit/domain/actor"
 import type { ComponentId } from "@audit/domain/components/manifest"
 import { ValidationError } from "@audit/domain/errors"
+import {
+  notificationProblem,
+  realtimeDataProblem,
+  secretNameProblem,
+  secretValueProblem,
+  topicProblem,
+  trailActionProblem,
+} from "@audit/domain/components/host-rules"
 import { EntityId, UserId } from "@audit/domain/ids"
 import { isResourceAction } from "@audit/domain/permissions"
 import type { WorkspaceRole } from "@audit/domain/roles"
@@ -23,11 +31,20 @@ import { ComponentStore } from "./ports.ts"
 
 /**
  * Every component's jobs share one queue; the payload names the component, its job and the data.
- * A job of a component that is not running is put back for later, never failed.
+ * A job of a component that is not running is put back for later (`parked`), never failed; a
+ * scheduled run (`scheduled`) is dropped instead, since the schedule sends the next one.
  */
 export const componentJob = defineJob(
   "component.job",
-  Schema.Struct({ component: Schema.String, job: Schema.String, data: Schema.Unknown }),
+  Schema.Struct({
+    component: Schema.String,
+    job: Schema.String,
+    data: Schema.Unknown,
+    scheduled: Schema.optionalKey(Schema.Boolean),
+    parked: Schema.optionalKey(Schema.Boolean),
+  }),
+  // Components talk to other servers: a short outage should not cost a job.
+  { retryLimit: 5, retryDelaySeconds: 30, retryDelayMaxSeconds: 600 },
 )
 
 /** The schedule key of a component's job: schedules are per component and job. */
@@ -36,15 +53,13 @@ export const componentScheduleKey = (id: ComponentId, job: string) => `${id}/${j
 /** The sealing purpose of a component's secrets: one key per component. */
 export const componentSecretPurpose = (id: ComponentId) => `component:${id}`
 
-const SECRET_NAME = /^[A-Za-z0-9._:-]{1,200}$/
-const MAX_SECRET_BYTES = 64 * 1024
-
 const invalid = (message: string) => new ValidationError({ message })
 
-const checkSecretName = (name: string) =>
-  SECRET_NAME.test(name)
-    ? Effect.void
-    : Effect.fail(invalid("A secret name is 1 to 200 letters, digits, '.', '_', ':' or '-'"))
+/** Fails with the rule's message when it refuses the value. */
+const check = (problem: string | null) =>
+  problem === null ? Effect.void : Effect.fail(invalid(problem))
+
+const checkSecretName = (name: string) => check(secretNameProblem(name))
 
 export const readSecret = (id: ComponentId, name: string) =>
   Effect.gen(function* () {
@@ -59,9 +74,7 @@ export const readSecret = (id: ComponentId, name: string) =>
 export const writeSecret = (id: ComponentId, name: string, value: string) =>
   Effect.gen(function* () {
     yield* checkSecretName(name)
-    if (new TextEncoder().encode(value).length > MAX_SECRET_BYTES) {
-      return yield* invalid("A secret is at most 64 KB")
-    }
+    yield* check(secretValueProblem(value))
     const store = yield* ComponentStore
     const secrets = yield* Secrets
     yield* store.saveSecret(id, name, yield* secrets.seal(componentSecretPurpose(id), value))
@@ -127,15 +140,8 @@ export interface ComponentNotification {
 export const sendComponentNotification = (id: ComponentId, notification: ComponentNotification) =>
   Effect.gen(function* () {
     const { userId, title, body, path, groupKey } = notification
+    yield* check(notificationProblem(notification))
     if (!Schema.is(UserId)(userId)) return yield* invalid("userId is not a member id")
-    if (title.trim().length === 0 || title.length > 200) {
-      return yield* invalid("A notification title is 1 to 200 characters")
-    }
-    if (body !== null && body.length > 2000)
-      return yield* invalid("A notification body is at most 2000 characters")
-    if (!/^\/[^\s]{0,499}$/.test(path))
-      return yield* invalid("A notification path starts with / and has no spaces")
-    if (groupKey.length > 200) return yield* invalid("A group key is at most 200 characters")
     yield* Command.make("component.notify", {
       input: Schema.Struct({}),
       output: Schema.Void,
@@ -156,8 +162,6 @@ export const sendComponentNotification = (id: ComponentId, notification: Compone
     }).execute({})
   }).pipe(Effect.provideService(CurrentActor, componentActor(id)))
 
-const MAX_REALTIME_BYTES = 8 * 1024
-
 /** Tells one member's open tabs that `topic` changed; only that member receives it. */
 export const publishComponentRealtime = (
   id: ComponentId,
@@ -167,13 +171,9 @@ export const publishComponentRealtime = (
 ) =>
   Effect.gen(function* () {
     if (!Schema.is(UserId)(userId)) return yield* invalid("userId is not a member id")
-    if (!/^[A-Za-z0-9._:/-]{1,200}$/.test(topic)) {
-      return yield* invalid("A topic is 1 to 200 letters, digits, '.', '_', ':', '/' or '-'")
-    }
+    yield* check(topicProblem(topic))
+    yield* check(realtimeDataProblem(data))
     const json = data === undefined ? "null" : JSON.stringify(data)
-    if (json === undefined || new TextEncoder().encode(json).length > MAX_REALTIME_BYTES) {
-      return yield* invalid("Realtime data is JSON of at most 8 KB")
-    }
     const bus = yield* EventBus
     yield* bus.publish([
       {
@@ -200,9 +200,7 @@ export const recordComponentTrail = (
   },
 ) =>
   Effect.gen(function* () {
-    if (!/^[a-z0-9_.-]{1,64}$/.test(entry.action)) {
-      return yield* invalid("An action is 1 to 64 lowercase letters, digits, '.', '_' or '-'")
-    }
+    yield* check(trailActionProblem(entry.action))
     const authz = yield* Authz
     const userId = entry.userId !== null && Schema.is(UserId)(entry.userId) ? entry.userId : null
     const role = userId === null ? null : yield* authz.workspaceRole(userId)
