@@ -48,6 +48,17 @@ export interface DateFieldProps {
   readonly "aria-labelledby"?: string
   readonly "aria-describedby"?: string
   readonly "aria-invalid"?: boolean
+  /**
+   * Today as `YYYY-MM-DD` in the reader's time zone (their profile's); the browser's day when
+   * not given.
+   */
+  readonly today?: string
+}
+
+/** Today in the browser's time zone, as `YYYY-MM-DD`. */
+const browserToday = () => {
+  const now = new Date()
+  return format(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())))
 }
 
 /**
@@ -62,13 +73,16 @@ export function DateField({
   disabled,
   placeholder,
   className,
+  today: readerToday,
   ...aria
 }: DateFieldProps) {
   const { t, i18n } = useLingui()
   const locale = i18n.locale
   const [open, setOpen] = useState(false)
   const chosen = parse(value)
-  const [focused, setFocused] = useState<Date>(() => chosen ?? parse(format(new Date()))!)
+  const [ownToday] = useState(browserToday)
+  const today = readerToday ?? ownToday
+  const [focused, setFocused] = useState<Date>(() => chosen ?? parse(today)!)
   const grid = useRef<HTMLTableElement>(null)
 
   const label =
@@ -79,7 +93,6 @@ export function DateField({
   const monthStart = new Date(Date.UTC(focused.getUTCFullYear(), focused.getUTCMonth(), 1))
   const gridStart = addDays(monthStart, -((monthStart.getUTCDay() - first + 7) % 7))
   const days = Array.from({ length: 42 }, (_, index) => addDays(gridStart, index))
-  const [today] = useState(() => format(new Date()))
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
   const weekdayLong = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" })
   const dayName = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" })

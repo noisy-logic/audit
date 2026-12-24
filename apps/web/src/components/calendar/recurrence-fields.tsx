@@ -26,6 +26,7 @@ export function RecurrenceFields({
   locale,
   onChange,
   check,
+  today,
 }: {
   readonly id: string
   readonly value: RecurrenceState
@@ -33,6 +34,8 @@ export function RecurrenceFields({
   readonly onChange: (next: RecurrenceState) => void
   /** The form's checks, so the rule's own fields show their errors. */
   readonly check: FormCheck
+  /** Today in the reader's time zone, for the end date picker. */
+  readonly today: string
 }) {
   const { t } = useLingui()
 
@@ -133,6 +136,7 @@ export function RecurrenceFields({
               </Label>
               <DateField
                 id={`${id}-until`}
+                today={today}
                 value={value.until}
                 className="w-full"
                 {...check.invalid(`${id}-until`)}

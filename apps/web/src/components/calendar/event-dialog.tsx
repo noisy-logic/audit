@@ -231,6 +231,8 @@ function EventForm({
   const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const [form, setForm] = useState(() => initialState(target, viewerTimezone, defaultCalendarId))
+  // The date pickers mark today in the reader's time zone, not the browser's or UTC.
+  const [today] = useState(() => toWall(new Date(), viewerTimezone).date)
   const check = useFormCheck()
   // The form can mount after the dialog opened (its calendars still loading, as from `?new=1`),
   // past the dialog's own first focus: Title takes it then.
@@ -523,6 +525,7 @@ function EventForm({
             <div className="flex min-w-0 flex-wrap gap-2">
               <DateField
                 id="event-start-date"
+                today={today}
                 className="min-w-0 flex-1"
                 value={form.startDate}
                 {...check.invalid("event-start-date")}
@@ -552,6 +555,7 @@ function EventForm({
             <div className="flex min-w-0 flex-wrap gap-2">
               <DateField
                 id="event-end-date"
+                today={today}
                 className="min-w-0 flex-1"
                 value={form.endDate}
                 {...check.invalid("event-end-date")}
@@ -594,6 +598,7 @@ function EventForm({
           value={form.recurrence}
           locale={i18n.locale}
           onChange={(recurrence) => setForm({ ...form, recurrence })}
+          today={today}
           check={check}
         />
 
