@@ -6,6 +6,7 @@ import { Archive, FolderKanban, Plus, SearchX } from "lucide-react"
 import { useState } from "react"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Badge } from "@audit/ui/badge.tsx"
+import { ProjectKey } from "../components/project-key.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import {
@@ -230,9 +231,7 @@ function ProjectRow({ project }: { readonly project: ProjectSummary }) {
       <TableRow>
         <TableCell className="whitespace-normal">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono">
-              {project.key}
-            </Badge>
+            <ProjectKey value={project.key} />
             <Link
               to="/p/$key/board"
               params={{ key: project.key }}

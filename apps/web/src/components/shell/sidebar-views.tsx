@@ -185,12 +185,12 @@ function BackItem() {
   )
 }
 
-/** The small key tile that stands for a project. */
+/** The icon-sized form of `ProjectKey`: the key tile that stands for a project in menus and the rail. */
 export function ProjectKeyTile({ projectKey }: { readonly projectKey: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-5 shrink-0 items-center justify-center rounded bg-recessed font-mono text-[10px] font-semibold text-fg ring-1 ring-line"
+      className="flex size-5 shrink-0 items-center justify-center rounded-md border border-line font-mono text-[10px] font-medium text-fg-muted"
     >
       {projectKey.slice(0, 3)}
     </span>
