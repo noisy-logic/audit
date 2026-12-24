@@ -157,7 +157,9 @@ const press = (editor: Editor, key: string, shiftKey = false) =>
   )
 const rows = () =>
   [
-    ...(document.querySelector('[role=listbox][aria-label="Link"]')?.querySelectorAll("[role=option]") ?? []),
+    ...(document
+      .querySelector('[role=listbox][aria-label="Link"]')
+      ?.querySelectorAll("[role=option]") ?? []),
   ].map((row) => row.textContent)
 const menuText = () =>
   document.querySelector('[role=listbox][aria-label="Link"]')?.parentElement?.textContent ?? ""
