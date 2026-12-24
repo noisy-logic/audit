@@ -1,5 +1,7 @@
 .git
 .github
+.claude
+.mcp.json
 **/node_modules
 **/dist
 **/.direnv
