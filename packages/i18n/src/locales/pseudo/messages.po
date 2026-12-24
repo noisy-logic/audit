@@ -181,6 +181,16 @@ msgstr ""
 msgid "{0} available"
 msgstr ""
 
+#. placeholder {0}: number(linkCount)
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0} backlinks"
+msgstr ""
+
+#. placeholder {0}: number(stats.characters)
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0} characters"
+msgstr ""
+
 #. placeholder {0}: card.commentCount
 #: ../../apps/web/src/components/board/task-card.tsx
 msgid "{0} comments"
@@ -442,6 +452,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 msgid "{chat} unread messages"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "{count} documents inside"
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/bridge.tsx
@@ -788,7 +802,6 @@ msgstr ""
 #: ../../apps/web/src/components/board/task-card.tsx
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#: ../../apps/web/src/components/docs/doc-tree.tsx
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
@@ -1465,6 +1478,10 @@ msgstr ""
 msgid "Available packages"
 msgstr ""
 
+#: ../../apps/web/src/components/docs/docs-shortcuts.tsx
+msgid "Back and forward"
+msgstr ""
+
 #. placeholder {0}: back.label
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #~ msgid "Back to {0}"
@@ -1729,6 +1746,7 @@ msgstr ""
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/chat/composer.tsx
+#: ../../apps/web/src/components/docs/typed-properties.tsx
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
@@ -2776,10 +2794,6 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: ../../apps/web/src/components/docs/doc-tree.tsx
-#~ msgid "Delete  documents?"
-#~ msgstr ""
-
 #. placeholder {0}: event.title
 #. placeholder {0}: project.name
 #. placeholder {0}: target.calendar.name
@@ -2872,14 +2886,6 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 msgid "Deleted"
 msgstr ""
-
-#: ../../apps/web/src/components/docs/doc-tree.tsx
-#~ msgid "Deleted  documents."
-#~ msgstr ""
-
-#: ../../apps/web/src/components/docs/doc-tree.tsx
-#~ msgid "Deleted  of  documents; you may not delete the others."
-#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Deleted {deleted} documents."
@@ -3983,10 +3989,6 @@ msgstr ""
 #: ../../apps/web/src/components/graph/global-graph.tsx
 msgid "Graph filters"
 msgstr ""
-
-#: ../../apps/web/src/routes/_app.p.$key.graph.tsx
-#~ msgid "Graph of "
-#~ msgstr ""
 
 #. placeholder {0}: project.name
 #: ../../apps/web/src/routes/_app.p.$key.graph.tsx
@@ -5234,10 +5236,6 @@ msgstr ""
 msgid "Move"
 msgstr ""
 
-#: ../../apps/web/src/components/docs/doc-tree.tsx
-#~ msgid "Move  documents"
-#~ msgstr ""
-
 #. placeholder {0}: card.key
 #: ../../apps/web/src/components/board/task-quick-edit.tsx
 msgid "Move {0}"
@@ -5984,6 +5982,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/extensions/component-settings.tsx
 msgid "No such settings"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "No tags in this document."
 msgstr ""
 
 #: ../../apps/web/src/components/tags/tag-field.tsx
@@ -9572,6 +9574,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/blocks/folding.ts
 msgid "Unfold {label}"
+msgstr ""
+
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Unindent"
 msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
