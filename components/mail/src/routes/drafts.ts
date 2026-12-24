@@ -2,7 +2,7 @@
 import type { MailContext } from "../context.ts"
 import { type ComposeMode, startFrom } from "../compose/compose.ts"
 import { queueDraft, undoSend } from "../compose/outbox.ts"
-import { HttpError, json, notFound, readJson, router } from "../http/respond.ts"
+import { HttpError, json, notFound, readBody, readJson, router } from "../http/respond.ts"
 import {
   array,
   isUuid,
@@ -44,7 +44,7 @@ const updateBody = object({
   html: optional(html),
 })
 
-const EDITABLE = new Set(["draft", "failed"])
+const EDITABLE = new Set(["draft", "failed", "unknown"])
 
 const jsonOrNull = (value: ReadonlyArray<MailboxInput> | undefined): string | null =>
   value === undefined ? null : JSON.stringify(value)
@@ -72,14 +72,6 @@ export const draftRoutes = (ctx: MailContext): void => {
 
   const changed = async (account: Account, draft: Draft) =>
     ctx.publish.drafts(account.userId, account.id, draft.id)
-
-  const attachmentBytes = async (draftId: string): Promise<number> => {
-    const [row] = await host.db.query<{ total: string | number | null }>(
-      `select sum(size) as total from draft_attachments where draft_id = $1`,
-      [draftId],
-    )
-    return Number(row?.total ?? 0)
-  }
 
   route("GET", "/drafts", async ({ user, query }) => {
     const accountId = query.get("accountId")
@@ -162,15 +154,29 @@ export const draftRoutes = (ctx: MailContext): void => {
         [source.id],
       )
       let total = 0
+      // A forward carries every file or none: a missing, failed or oversized one fails it.
+      const copy = async (part: { readonly part: string }): Promise<Buffer> => {
+        const room = ctx.limits.draftAttachmentBytes - total
+        const stream = await streamPart(ctx, source, part.part, room)
+        if (stream === null) {
+          throw new HttpError(409, "not_on_server", "An attached file is no longer on the server")
+        }
+        try {
+          return await readCapped(stream, room)
+        } catch (error) {
+          if (error instanceof HttpError) throw error
+          throw new HttpError(
+            413,
+            "too_large",
+            "The attached files are larger than a message may carry",
+          )
+        }
+      }
       for (const part of parts) {
-        const stream = await streamPart(ctx, source, part.part, ctx.limits.draftAttachmentBytes)
-        if (stream === null) continue
-        const content = await readCapped(stream, ctx.limits.draftAttachmentBytes - total).catch(
-          async (error: unknown) => {
-            await host.db.query(`delete from drafts where id = $1`, [draft.id])
-            throw error
-          },
-        )
+        const content = await copy(part).catch(async (error: unknown) => {
+          await host.db.query(`delete from drafts where id = $1`, [draft.id])
+          throw error
+        })
         total += content.byteLength
         await host.db.query(
           `insert into draft_attachments (id, draft_id, filename, mime_type, size, content) values ($1, $2, $3, $4, $5, $6)`,
@@ -197,7 +203,7 @@ export const draftRoutes = (ctx: MailContext): void => {
                          bcc_addresses = coalesce($4::jsonb, bcc_addresses), subject = coalesce($5, subject),
                          body_text = coalesce($6, body_text), body_html = case when $8 then $7 else body_html end,
                          state = 'draft', last_error = null, updated_at = now()
-        where id = $1 and state in ('draft', 'failed') returning *`,
+        where id = $1 and state in ('draft', 'failed', 'unknown') returning *`,
       [
         draft.id,
         jsonOrNull(body.to),
@@ -219,7 +225,7 @@ export const draftRoutes = (ctx: MailContext): void => {
   route("DELETE", "/drafts/:draftId", async ({ user, params }) => {
     const draft = await ownedDraft(host.db, user.id, params["draftId"])
     const deleted = await host.db.query(
-      `delete from drafts where id = $1 and state in ('draft', 'failed', 'sent') returning id`,
+      `delete from drafts where id = $1 and state in ('draft', 'failed', 'unknown', 'sent') returning id`,
       [draft.id],
     )
     if (deleted.length === 0) throw new HttpError(409, "not_editable", "Undo the send first")
@@ -228,27 +234,49 @@ export const draftRoutes = (ctx: MailContext): void => {
     return new Response(null, { status: 204 })
   })
 
-  route("POST", "/drafts/:draftId/attachments", async ({ request, user, params, query }) => {
-    const draft = await ownedDraft(host.db, user.id, params["draftId"])
-    if (!EDITABLE.has(draft.state))
-      throw new HttpError(409, "not_editable", "The message is being sent")
-    const filename = (query.get("filename") ?? "").replace(/[\r\n"\\/]/g, "_").slice(0, 255)
-    if (filename === "") throw new HttpError(400, "invalid", "filename is required")
-    const declared = (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
-    const mimeType = /^[\w.+-]+\/[\w.+-]+$/.test(declared) ? declared : "application/octet-stream"
-    const room = ctx.limits.draftAttachmentBytes - (await attachmentBytes(draft.id))
-    if (Number(request.headers.get("content-length") ?? "0") > room || request.body === null) {
-      throw new HttpError(413, "too_large", "Attachments are larger than a message may carry")
-    }
-    const content = await readCapped(request.body, room)
-    const id = crypto.randomUUID()
-    await host.db.query(
-      `insert into draft_attachments (id, draft_id, filename, mime_type, size, content) values ($1, $2, $3, $4, $5, $6)`,
-      [id, draft.id, filename, mimeType, content.byteLength, content],
-    )
-    await host.db.query(`update drafts set updated_at = now() where id = $1`, [draft.id])
-    return json({ attachment: { id, filename, mimeType, size: content.byteLength } }, 201)
-  })
+  route(
+    "POST",
+    "/drafts/:draftId/attachments",
+    async ({ request, user, params, query }) => {
+      const draft = await ownedDraft(host.db, user.id, params["draftId"])
+      if (!EDITABLE.has(draft.state))
+        throw new HttpError(409, "not_editable", "The message is being sent")
+      const filename = (query.get("filename") ?? "").replace(/[\r\n"\\/\0]/g, "_").slice(0, 255)
+      if (filename === "") throw new HttpError(400, "invalid", "filename is required")
+      const declared = (request.headers.get("content-type") ?? "")
+        .split(";")[0]!
+        .trim()
+        .toLowerCase()
+      const mimeType = /^[\w.+-]+\/[\w.+-]+$/.test(declared) ? declared : "application/octet-stream"
+      const content = await readBody(request, ctx.limits.draftAttachmentBytes)
+      const id = crypto.randomUUID()
+      // State and room are checked again with the draft locked, after the (possibly slow) upload:
+      // a send or a parallel upload may have come first.
+      await host.db.transaction(async (tx) => {
+        const [locked] = await tx.query<{ state: string }>(
+          `select state from drafts where id = $1 for update`,
+          [draft.id],
+        )
+        if (locked === undefined || !EDITABLE.has(locked.state)) {
+          throw new HttpError(409, "not_editable", "The message is being sent")
+        }
+        const [used] = await tx.query<{ total: string | number | null }>(
+          `select sum(size) as total from draft_attachments where draft_id = $1`,
+          [draft.id],
+        )
+        if (Number(used?.total ?? 0) + content.byteLength > ctx.limits.draftAttachmentBytes) {
+          throw new HttpError(413, "too_large", "Attachments are larger than a message may carry")
+        }
+        await tx.query(
+          `insert into draft_attachments (id, draft_id, filename, mime_type, size, content) values ($1, $2, $3, $4, $5, $6)`,
+          [id, draft.id, filename, mimeType, content.byteLength, content],
+        )
+        await tx.query(`update drafts set updated_at = now() where id = $1`, [draft.id])
+      })
+      return json({ attachment: { id, filename, mimeType, size: content.byteLength } }, 201)
+    },
+    { maxBodyBytes: ctx.limits.draftAttachmentBytes + 64 * 1024 },
+  )
 
   route("DELETE", "/drafts/:draftId/attachments/:attachmentId", async ({ user, params }) => {
     const draft = await ownedDraft(host.db, user.id, params["draftId"])

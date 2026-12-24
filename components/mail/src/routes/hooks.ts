@@ -5,6 +5,7 @@
  */
 import type { ComponentRequest } from "@audit/component-sdk/server"
 import type { MailContext } from "../context.ts"
+import { HttpError } from "../http/respond.ts"
 import { fetchImage, ProxyRefused } from "../media/proxy.ts"
 import { verifyToken } from "../media/signing.ts"
 import { attachmentDisposition, RASTER, streamPart } from "./messages.ts"
@@ -22,7 +23,9 @@ const missing = () => new Response(null, { status: 404, headers: { "cache-contro
 export const hookRoutes = (ctx: MailContext): void => {
   const { host } = ctx
 
+  /** The message, while it is still the person's and they are still an active member. */
   const owned = async (userId: string, messageId: string) => {
+    if ((await host.users.get(userId)) === null) return null
     const [row] = await host.db.query<{
       id: string
       account_id: string
@@ -44,6 +47,8 @@ export const hookRoutes = (ctx: MailContext): void => {
       } catch (error) {
         if (error instanceof ProxyRefused)
           return new Response(null, { status: 502, headers: { "cache-control": "no-store" } })
+        // Busy (503) and the like: the account's connection could not take the request now.
+        if (error instanceof HttpError) return new Response(null, { status: error.status })
         host.log.error("Mail image request failed", error)
         return new Response(null, { status: 500 })
       }
@@ -51,9 +56,10 @@ export const hookRoutes = (ctx: MailContext): void => {
 
   host.http.hook(
     "GET",
-    "/cid/:token",
-    guard(async ({ params }) => {
-      const token = verifyToken(ctx.signingKey, params["token"] ?? "", new Date())
+    // The token travels in the query, which the host never writes to its logs.
+    "/cid",
+    guard(async ({ query }) => {
+      const token = verifyToken(ctx.signingKey, query.get("t") ?? "", new Date())
       if (token === null || token.kind !== "cid") return missing()
       const message = await owned(token.userId, token.messageId)
       if (message === null) return missing()
@@ -80,9 +86,9 @@ export const hookRoutes = (ctx: MailContext): void => {
 
   host.http.hook(
     "GET",
-    "/img/:token",
-    guard(async ({ params }) => {
-      const token = verifyToken(ctx.signingKey, params["token"] ?? "", new Date())
+    "/img",
+    guard(async ({ query }) => {
+      const token = verifyToken(ctx.signingKey, query.get("t") ?? "", new Date())
       if (token === null || token.kind !== "remote") return missing()
       if ((await owned(token.userId, token.messageId)) === null) return missing()
       const image = await fetchImage(ctx.proxy, token.url)

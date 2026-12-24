@@ -55,18 +55,32 @@ export const router =
     method: ComponentMethod,
     path: string,
     handler: (request: ComponentUserRequest) => Promise<Response>,
+    options?: { readonly maxBodyBytes?: number },
   ): void =>
-    host.http.route(method, path, guarded(host.log, handler))
+    host.http.route(method, path, guarded(host.log, handler), options)
 
 const MAX_JSON_BYTES = 6 * 1024 * 1024
 
+/**
+ * The request body, read until `maxBytes` and refused beyond it. `Content-Length` is not trusted:
+ * the bytes are counted as they arrive.
+ */
+export const readBody = async (request: Request, maxBytes: number): Promise<Buffer> => {
+  if (request.body === null) return Buffer.alloc(0)
+  const chunks: Array<Uint8Array> = []
+  let total = 0
+  for await (const chunk of request.body) {
+    total += chunk.byteLength
+    // Leaving the loop by throwing cancels the stream.
+    if (total > maxBytes) throw new HttpError(413, "too_large", "Request body is too large")
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
 /** Reads and checks a JSON body; at most 6 MiB. */
 export const readJson = async <T>(request: Request, check: Check<T>): Promise<T> => {
-  const length = Number(request.headers.get("content-length") ?? "0")
-  if (length > MAX_JSON_BYTES) throw new HttpError(413, "too_large", "Request body is too large")
-  const text = await request.text()
-  if (text.length > MAX_JSON_BYTES)
-    throw new HttpError(413, "too_large", "Request body is too large")
+  const text = (await readBody(request, MAX_JSON_BYTES)).toString("utf8")
   let value: unknown
   try {
     value = text === "" ? {} : JSON.parse(text)
