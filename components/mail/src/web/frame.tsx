@@ -14,14 +14,33 @@ const MIN_HEIGHT = 80
 const MAX_HEIGHT = 30_000
 const SANDBOX = "allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 
+/** Text mail in the app's typeface, and the document's margin left to the card around it. */
+const BASE_CSS = "body{padding:4px 0!important}body>pre:only-child{font:inherit!important}"
+
 /**
- * Dark mode for a mail document: colours inverted with hues kept, pictures turned back, on the
- * app's dark surface. Mail is written for white paper; this keeps it readable without guessing.
+ * Dark mode for a mail document: colours inverted with hues kept and pictures turned back, on the
+ * inverse of the surface behind the frame, so it ends up that colour. Mail is written for white
+ * paper; this keeps it readable without guessing at its colours.
  */
-const DARK_CSS =
-  "html{filter:invert(1) hue-rotate(180deg);background:#e4e4e4!important}" +
+const darkCss = (surface: string) =>
+  `html{filter:invert(1) hue-rotate(180deg);background:${surface}!important}` +
   "body{background:transparent!important}" +
   'img,video,picture,svg,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)}'
+
+/** The colour the dark filter turns into the first opaque background behind `element`. */
+const invertedSurface = (element: Element | null): string => {
+  // Painted on a pixel, so any colour syntax (the kit's tokens are oklch) reads as sRGB.
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+  for (let node = element; node !== null && pixel !== null; node = node.parentElement) {
+    pixel.clearRect(0, 0, 1, 1)
+    pixel.fillStyle = getComputedStyle(node).backgroundColor
+    pixel.fillRect(0, 0, 1, 1)
+    const [r = 0, g = 0, b = 0, alpha = 0] = pixel.getImageData(0, 0, 1, 1).data
+    if (alpha === 0) continue
+    return `rgb(${255 - r} ${255 - g} ${255 - b})`
+  }
+  return "#fff"
+}
 
 const subscribeTheme = (listener: () => void) => {
   const observer = new MutationObserver(listener)
@@ -107,13 +126,12 @@ export function MessageFrame({
 
   const style = useCallback(
     (doc: Document) => {
-      doc.getElementById("audit-dark")?.remove()
-      if (dark && !original) {
-        const element = doc.createElement("style")
-        element.id = "audit-dark"
-        element.textContent = DARK_CSS
-        doc.head.append(element)
-      }
+      doc.getElementById("audit-style")?.remove()
+      const element = doc.createElement("style")
+      element.id = "audit-style"
+      element.textContent =
+        dark && !original ? BASE_CSS + darkCss(invertedSurface(frame.current)) : BASE_CSS
+      doc.head.append(element)
     },
     [dark, original],
   )
@@ -135,9 +153,7 @@ export function MessageFrame({
     setQuotes(found.length)
     style(doc)
     const measure = () =>
-      setHeight(
-        Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(doc.documentElement.scrollHeight))),
-      )
+      setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(doc.body.scrollHeight))))
     const observer = new ResizeObserver(measure)
     observer.observe(doc.body)
     measure()

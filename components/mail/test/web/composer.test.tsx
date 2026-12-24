@@ -122,7 +122,7 @@ describe("the composer", () => {
     })
     await userEvent.upload(input, big)
     expect(
-      await page().findByText("Too large: a message can carry 25 MB of attachments in all."),
+      await page().findByText("Too large: a message can carry 25MB of attachments in all."),
     ).toBeDefined()
   })
 })
