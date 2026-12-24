@@ -7,11 +7,13 @@ import type { ReactNode } from "react"
 import { Schema } from "effect"
 import { DocAnchor, DocPreview, EntityRef } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
+import type { DomainEvent } from "@audit/domain/events"
 import { apiRequests, serveApi } from "../../../test/api.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { WikilinkChip } = await import("./wikilink-chip.tsx")
 const { WikilinkScopeContext } = await import("./wikilink-scope.ts")
+const { applyMessage } = await import("../../lib/realtime.ts")
 const { wikilinkNode } = await import("./wikilink-node.tsx")
 
 const encodeRefs = Schema.encodeSync(Schema.Record(Schema.String, EntityRef))
@@ -250,5 +252,98 @@ describe("wikilink node view", () => {
     await act(() => Promise.resolve())
     expect(await view.findByRole("link", { name: "Roadmap 2027" })).toBeTruthy()
     expect(view.container.textContent).not.toContain("old name")
+  })
+
+  test("a task or channel renamed, or an event deleted, updates the chips of an open note", async () => {
+    const task = id(21)
+    const channel = id(22)
+    const event = id(23)
+    const refs: Record<string, EntityRef> = {
+      [task]: {
+        id: task as EntityRef["id"],
+        type: "task",
+        title: "Old task",
+        key: "OPS-1",
+        projectKey: "OPS",
+        number: 1,
+        restricted: false,
+        deleted: false,
+      },
+      [channel]: {
+        id: channel as EntityRef["id"],
+        type: "channel",
+        title: "old-room",
+        restricted: false,
+        deleted: false,
+      },
+      [event]: {
+        id: event as EntityRef["id"],
+        type: "event",
+        title: "Launch call",
+        restricted: false,
+        deleted: false,
+      },
+    }
+    serveApi(({ url, body }) =>
+      url.pathname === "/api/entities/resolve"
+        ? Response.json(
+            encodeRefs(
+              Object.fromEntries(
+                (body as { ids: string[] }).ids.map((wanted) => [wanted, refs[wanted]!]),
+              ),
+            ),
+          )
+        : undefined,
+    )
+    const view = await renderWithProviders(
+      inDoc(
+        <>
+          <WikilinkChip attrs={link({ targetType: "task", targetId: task, title: "Old task" })} />
+          <WikilinkChip
+            attrs={link({ targetType: "channel", targetId: channel, title: "old-room" })}
+          />
+          <WikilinkChip
+            attrs={link({ targetType: "event", targetId: event, title: "Launch call" })}
+          />
+        </>,
+      ),
+    )
+    expect(await view.findByRole("link", { name: "Old task" })).toBeTruthy()
+    expect(await view.findByRole("link", { name: "old-room" })).toBeTruthy()
+    expect(await view.findByRole("link", { name: "Launch call" })).toBeTruthy()
+
+    refs[task] = { ...refs[task]!, title: "New task" }
+    refs[channel] = { ...refs[channel]!, title: "new-room" }
+    refs[event] = { ...refs[event]!, deleted: true }
+    const base = { projectId: null, actorId: null, version: 2 }
+    const deliver = (event: DomainEvent) =>
+      applyMessage(view.queryClient, { _tag: "Event", seq: 1, event })
+    deliver({
+      ...base,
+      _tag: "TaskChanged",
+      kind: "updated",
+      entityId: task as never,
+      boardId: null,
+      key: "OPS-1",
+    })
+    deliver({
+      ...base,
+      _tag: "ChannelChanged",
+      kind: "updated",
+      entityId: channel as never,
+      channelId: channel as never,
+    })
+    deliver({
+      ...base,
+      _tag: "EventChanged",
+      kind: "deleted",
+      entityId: event as never,
+      calendarId: id(24) as never,
+      eventId: event as never,
+    })
+
+    expect(await view.findByRole("link", { name: "New task" })).toBeTruthy()
+    expect(await view.findByRole("link", { name: "new-room" })).toBeTruthy()
+    expect(await view.findByText("Deleted item")).toBeTruthy()
   })
 })
