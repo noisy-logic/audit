@@ -23,6 +23,9 @@ const TYPING_OR_POPUP = [
   ".cm-editor",
 ].join(", ")
 
+/** A modal dialog that is open, not one playing its closing animation. */
+const OPEN_MODAL = "[role='dialog'][aria-modal='true']:not([data-ending-style]):not([data-closed])"
+
 /**
  * Whether a single-key shortcut must ignore `event`: a Ctrl, ⌘ or Alt chord, a repeat or IME
  * composition, an event something else handled, or focus in a field, an editor, a dialog or a
@@ -34,7 +37,7 @@ export function isShortcutBlocked(event: KeyboardEvent): boolean {
   const target = event.target
   if (target instanceof HTMLElement && target.isContentEditable) return true
   if (target instanceof Element && target.closest(TYPING_OR_POPUP) !== null) return true
-  return document.querySelector("[role='dialog'][aria-modal='true']") !== null
+  return document.querySelector(OPEN_MODAL) !== null
 }
 
 /**

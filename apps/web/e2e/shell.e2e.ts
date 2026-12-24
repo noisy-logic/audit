@@ -85,21 +85,20 @@ test("opening a project slides to its view; Back returns to the workspace page",
   await view(page, "Workspace").getByRole("link", { name: project.name }).click()
   await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
   const projectViews = view(page, "Project views")
-  await expect(projectViews.getByRole("link", { name: "Board" })).toHaveAttribute(
+  await expect(projectViews.getByRole("link", { name: "Board", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   )
   await expect(view(page, "Workspace")).toHaveCount(0)
   // The tab row is gone: the views live in the sidebar.
-  await projectViews.getByRole("link", { name: "List" }).click()
+  await projectViews.getByRole("link", { name: "List", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/p/${project.key}/list$`))
 
   await page.getByRole("link", { name: "Back to workspace" }).click()
   await expect(page).toHaveURL(/\/docs$/)
-  await expect(view(page, "Workspace").getByRole("link", { name: "Docs" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  )
+  await expect(
+    view(page, "Workspace").getByRole("link", { name: "Docs", exact: true }),
+  ).toHaveAttribute("aria-current", "page")
   await expect(view(page, "Project views")).toHaveCount(0)
 
   // Browser Back returns to the project, and its view with it.
@@ -119,10 +118,9 @@ test("a reload keeps the view of every section", async ({ page }) => {
   for (const [path, name, current] of cases) {
     await page.goto(path)
     await page.reload()
-    await expect(view(page, name).getByRole("link", { name: current, exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    )
+    await expect(
+      view(page, name).getByRole("link", { name: current, exact: true }),
+    ).toHaveAttribute("aria-current", "page")
   }
 })
 
@@ -148,12 +146,13 @@ test("/ opens search and g then d goes to Docs, but not while typing", async ({ 
   await expect(view(page, "Workspace")).toBeVisible()
 
   await page.locator("body").press("/")
-  const search = page.getByRole("combobox", { name: /Search or run a command/ })
+  const search = page.getByPlaceholder("Search or run a command…")
   await expect(search).toBeFocused()
   await page.keyboard.type("g d")
   await expect(search).toHaveValue("g d")
   await expect(page).toHaveURL(/\/inbox$/)
   await page.keyboard.press("Escape")
+  await expect(search).toBeHidden()
 
   await page.locator("body").press("g")
   await page.keyboard.press("d")
@@ -191,11 +190,11 @@ test.describe("mobile shell", () => {
       .click()
     const drawer = page.getByRole("dialog")
     const projectViews = drawer.getByRole("navigation", { name: "Project views" })
-    await expect(projectViews.getByRole("link", { name: "Board" })).toHaveAttribute(
+    await expect(projectViews.getByRole("link", { name: "Board", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     )
-    await projectViews.getByRole("link", { name: "Calendar" }).click()
+    await projectViews.getByRole("link", { name: "Calendar", exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/p/${project.key}/calendar$`))
     await expect(drawer).toBeHidden()
   })
