@@ -50,7 +50,8 @@ import { DailyNotePanel } from "./daily-note.tsx"
 import { TypedProperties } from "./typed-properties.tsx"
 import { commentsQuery, docQuery, invalidateDoc } from "./queries.ts"
 import { usePaneCommands, type PaneCommand } from "./pane-commands.ts"
-import type { Collaborator, SyncState } from "./status-bar.tsx"
+import type { Collaborator } from "./status-bar.tsx"
+import type { SyncState } from "./sync-state.ts"
 
 /** Stable caret colour per user, so co-editors can tell each other apart. */
 const PALETTE = ["#2563eb", "#db2777", "#16a34a", "#ea580c", "#7c3aed", "#0891b2"]

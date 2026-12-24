@@ -54,7 +54,8 @@ import { LivePreview } from "../editor/live-preview.ts"
 import { selectionDoc, toMarkdown } from "../editor/markdown-clipboard.ts"
 import { useCopyText } from "../actions/shared.ts"
 import { Folding } from "../blocks/folding.ts"
-import type { SyncState } from "./status-bar.tsx"
+import { syncState, type SyncState } from "./sync-state.ts"
+import { useOnline } from "../../lib/connection.ts"
 import { ObsidianKeys } from "../editor/obsidian-keys.ts"
 import { FindReplace } from "../editor/find-replace.ts"
 
@@ -161,30 +162,34 @@ export const DocEditor = (props: DocEditorProps) => {
     () => setUnsaved(true),
   )
   const report = useEffectEvent((state: SyncState) => props.onSync?.(state))
+  const online = useOnline()
   useEffect(() => {
     if (live === null) return
     const { provider } = live
-    const update = () => {
-      if (unsaved) report("unsaved")
-      else if (provider.isSynced) report("synced")
-      else report(navigator.onLine ? "connecting" : "offline")
-    }
+    let disconnected = false
+    const update = () =>
+      report(
+        syncState({
+          unsaved,
+          online: online && !disconnected,
+          synced: provider.isSynced,
+          pending: provider.hasUnsyncedChanges,
+        }),
+      )
     const onStatus = ({ status }: { status: string }) => {
-      if (status === "disconnected" && !unsaved) report("offline")
-      else update()
+      disconnected = status === "disconnected"
+      update()
     }
     update()
     provider.on("status", onStatus)
     provider.on("synced", update)
-    window.addEventListener("online", update)
-    window.addEventListener("offline", update)
+    provider.on("unsyncedChanges", update)
     return () => {
       provider.off("status", onStatus)
       provider.off("synced", update)
-      window.removeEventListener("online", update)
-      window.removeEventListener("offline", update)
+      provider.off("unsyncedChanges", update)
     }
-  }, [live, unsaved])
+  }, [live, unsaved, online])
   if (failed)
     return (
       <p role="alert" className="text-danger text-sm">

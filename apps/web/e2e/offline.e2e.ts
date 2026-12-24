@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { api, randomProjectKey, unique } from "./helpers.ts"
 
 test("an app route opens offline from the service worker's shell, a server path does not", async ({
   page,
@@ -23,4 +24,38 @@ test("an app route opens offline from the service worker's shell, a server path 
   } finally {
     await context.setOffline(false)
   }
+})
+
+test("a doc offline says its edits stay on this device, and saved again once back", async ({
+  page,
+  context,
+}) => {
+  const key = randomProjectKey()
+  const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Offline docs"),
+  })
+  const doc = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
+    parentId: project.id,
+    title: unique("Offline doc"),
+  })
+  await page.goto(`/p/${key}/docs/${doc.id}`)
+  const status = page.getByRole("region", { name: "Status bar" }).getByRole("status")
+  await expect(status).toHaveAccessibleName(/All changes saved/)
+  const editor = page.locator(".ProseMirror").first()
+
+  await context.setOffline(true)
+  const typed = unique("written offline")
+  try {
+    await expect(status).toHaveAccessibleName(/kept on this device/)
+    await editor.click()
+    await page.keyboard.type(typed)
+    await expect(status).toHaveAccessibleName(/kept on this device/)
+    await expect(status).not.toHaveAccessibleName(/All changes saved/)
+  } finally {
+    await context.setOffline(false)
+  }
+  await expect(status).toHaveAccessibleName(/All changes saved/, { timeout: 20_000 })
+  await page.reload()
+  await expect(page.locator(".ProseMirror").first()).toContainText(typed)
 })
