@@ -12,6 +12,7 @@ import { lazy, Suspense, type ReactNode } from "react"
 import { AssistantDock, AssistantPanel } from "./ai/assistant-panel.tsx"
 import { AppHeader } from "./shell/app-header.tsx"
 import { AppSidebar } from "./shell/app-sidebar.tsx"
+import { LiveAnnouncer, RouteTitle } from "./shell/live-announcer.tsx"
 import { MobileTabBar } from "./shell/mobile-tab-bar.tsx"
 import { CommandPalette } from "./palette/command-palette.tsx"
 import { ShortcutsHelp } from "./shortcuts-help.tsx"
@@ -74,6 +75,8 @@ export function AppShell({ me, children }: { readonly me: Me; readonly children:
         <QuickSwitcher />
         <DailyNoteShortcut />
         <ShortcutsHelp />
+        <LiveAnnouncer />
+        <RouteTitle workspace={me.workspace.name} />
         <Suspense>
           <ComponentBridge me={me} />
         </Suspense>
