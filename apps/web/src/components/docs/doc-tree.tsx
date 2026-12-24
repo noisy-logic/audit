@@ -6,6 +6,7 @@ import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { openTab } from "./doc-tabs.ts"
+import { requestPaneCommand } from "./pane-commands.ts"
 import { invalidateDoc } from "./queries.ts"
 import { useLingui } from "@lingui/react/macro"
 import {
@@ -297,6 +298,8 @@ export const DocTree = ({
     }
     anchor.current = id
     if (selected.size > 0) setSelected(new Set())
+    // As in Obsidian, the opened note takes focus.
+    requestPaneCommand(id as DocId, "focus")
   }
 
   const menuDoc = (menuId === null ? undefined : byId.get(menuId)) ?? rows[0]?.doc

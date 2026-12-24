@@ -40,6 +40,7 @@ import { DocAiMenu } from "./doc-ai-menu.tsx"
 import { useCopyText } from "../actions/shared.ts"
 import { toMarkdown } from "../editor/markdown-clipboard.ts"
 import { FindBar } from "../editor/find-bar.tsx"
+import { focusEditor } from "../editor/focus-editor.ts"
 import { MobileToolbar } from "../editor/mobile-toolbar.tsx"
 import { editorSurface, type TextSurface } from "./text-surface.ts"
 import { clearTabSources, openTab, setTabView, useDocTabs, viewOf } from "./doc-tabs.ts"
@@ -245,6 +246,7 @@ const DocPaneBody = ({
   const hasProperties = Object.keys(doc.properties).length > 0
   const editorRef = useRef<Editor | null>(null)
   const sourceRef = useRef<TextSurface | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
   const copy = useCopyText()
   useAiPageContext(docId)
@@ -304,16 +306,33 @@ const DocPaneBody = ({
   const onCommand = useCallback(
     (command: PaneCommand) => {
       if (command === "title") {
-        titleRef.current?.focus()
-        titleRef.current?.select()
-        return
+        if (titleRef.current === null) return false
+        titleRef.current.focus()
+        titleRef.current.select()
+        return true
+      }
+      if (command === "focus") {
+        if (source) {
+          const field = [
+            ...(scrollRef.current?.querySelectorAll<HTMLElement>(
+              "textarea, [contenteditable='true']",
+            ) ?? []),
+          ].find((candidate) => candidate !== titleRef.current)
+          field?.focus()
+          return field !== undefined
+        }
+        const current = editorRef.current
+        if (current === null || current.isDestroyed) return false
+        focusEditor(current)
+        return true
       }
       setFind((previous) => ({
         replace: command === "replace" && canWrite,
         request: (previous?.request ?? 0) + 1,
       }))
+      return true
     },
-    [canWrite],
+    [canWrite, source],
   )
   usePaneCommands(docId, onCommand)
 
@@ -539,7 +558,7 @@ const DocPaneBody = ({
         />
       )}
 
-      <div data-doc-scroll="" className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} data-doc-scroll="" className="min-h-0 flex-1 overflow-y-auto">
         <div className={`${measure} px-6 pt-6 pb-[40vh] max-md:px-4 max-md:pt-3`}>
           {doc.icon !== null && doc.icon !== undefined && (
             <div aria-hidden="true" className="mb-1 text-4xl">

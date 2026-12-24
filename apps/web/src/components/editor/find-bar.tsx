@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, CaseSensitive, Replace, X } from "lucide-react"
 import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { findKey } from "./find-replace.ts"
+import { focusEditor } from "./focus-editor.ts"
 
 export interface FindBarProps {
   readonly editor: Editor
@@ -70,7 +71,7 @@ export const FindBar = ({
 
   const close = () => {
     onClose()
-    editor.commands.focus()
+    focusEditor(editor)
   }
   /** Escape in either field closes the bar and returns to the text. */
   const escape = (event: KeyboardEvent<HTMLInputElement>) => {

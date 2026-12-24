@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -67,7 +68,7 @@ import { DailyNoteButton, dailySettingQuery, todayIn } from "./daily-note.tsx"
 import { LeftSidebar, RightSidebar } from "./side-panes.tsx"
 import { StatusBar, type Collaborator, type DocView, type SyncState } from "./status-bar.tsx"
 import { TabBar, TAB_DRAG_TYPE } from "./tab-bar.tsx"
-import { sendPaneCommand } from "./pane-commands.ts"
+import { requestPaneCommand, sendPaneCommand } from "./pane-commands.ts"
 import { setQuickSwitcherOpen } from "./quick-switcher.tsx"
 import { openCommandPalette } from "../palette/palette-store.ts"
 import {
@@ -203,6 +204,7 @@ export const DocsWorkspace = ({
   const [vaultParent, setVaultParent] = useState<EntityId | null>(null)
   const sidebarBeforeFocus = useRef<boolean | null>(null)
   const splitPaneRef = useRef<HTMLDivElement>(null)
+  const workspaceRef = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState(false)
   // Content, version and comment changes of a doc reach only the clients that have it open.
   useRealtimeScopes([
@@ -303,20 +305,6 @@ export const DocsWorkspace = ({
     const tab = docTabsNow().tabs.find((candidate) => candidate.id === id)
     setTabView(id, tab?.reading === true ? "edit" : "read")
   }
-
-  // Making the editor read-only drops focus to <body>; keep Ctrl+E working from there.
-  useEffect(() => {
-    if (activeDoc === null || activeDoc === undefined) return
-    const onBodyKey = (event: KeyboardEvent) => {
-      if (document.activeElement !== document.body) return
-      if (event.code !== "KeyE" || !(event.ctrlKey || event.metaKey)) return
-      if (event.altKey || event.shiftKey) return
-      event.preventDefault()
-      toggleReading(activeDoc)
-    }
-    document.addEventListener("keydown", onBodyKey)
-    return () => document.removeEventListener("keydown", onBodyKey)
-  }, [activeDoc])
 
   // A heading picked in the quick switcher: jump to it once the doc's content has arrived.
   useEffect(() => {
@@ -468,6 +456,7 @@ export const DocsWorkspace = ({
     if (to === null) return
     if (group === "side") onSplitChange(to)
     else showInMain(to)
+    requestPaneCommand(to, "focus")
   }
 
   const reopen = () => {
@@ -483,10 +472,7 @@ export const DocsWorkspace = ({
       openTab({ id: doc.id, projectKey })
       showInMain(doc.id)
       // As in Obsidian, a new note starts with its title selected for typing.
-      const focusTitle = () => {
-        if (!sendPaneCommand(doc.id, "title")) requestAnimationFrame(focusTitle)
-      }
-      requestAnimationFrame(focusTitle)
+      requestPaneCommand(doc.id, "title")
     },
     onError: () => toast.error(t`Could not create the doc`),
   })
@@ -513,7 +499,7 @@ export const DocsWorkspace = ({
     if (!md) setPhonePane("right")
   }
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent | ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && focused && !insideOverlay(event.target)) {
       setDocFocus(false)
       return
@@ -598,8 +584,29 @@ export const DocsWorkspace = ({
       if (next === undefined) return
       if (inSplit) onSplitChange(next.id)
       else showInMain(next.id, next.projectKey)
+      requestPaneCommand(next.id, "focus")
     }
   }
+  // Keys pressed outside the workspace (on the page itself once focus left a removed control, the
+  // shell's sidebar) work too, except where they type text or belong to a dialog or menu.
+  const onOutsideKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented) return
+    const target = event.target
+    if (target instanceof Node && workspaceRef.current?.contains(target) === true) return
+    if (
+      target instanceof Element &&
+      target.closest(
+        "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='alertdialog'], [role='menu']",
+      ) !== null
+    ) {
+      return
+    }
+    onKeyDown(event)
+  })
+  useEffect(() => {
+    document.addEventListener("keydown", onOutsideKey)
+    return () => document.removeEventListener("keydown", onOutsideKey)
+  }, [])
 
   const treeBody = tree.isPending ? (
     <LoadingRows />
@@ -820,6 +827,7 @@ export const DocsWorkspace = ({
         onActivate={(tab) => {
           if (group === "side") onSplitChange(tab.id)
           else showInMain(tab.id, tab.projectKey)
+          requestPaneCommand(tab.id, "focus")
         }}
         onClose={closeDocTab}
         onCloseOthers={closeOthers}
@@ -972,6 +980,7 @@ export const DocsWorkspace = ({
 
   return (
     <div
+      ref={workspaceRef}
       className="flex min-h-0 flex-1 flex-col print:block"
       onKeyDownCapture={onKeyDown}
       onTouchStart={md ? undefined : onTouchStart}
@@ -1131,6 +1140,14 @@ const NewTabView = ({
   readonly onClose: (() => void) | undefined
 }): ReactNode => {
   const { t } = useLingui()
+  const create = useRef<HTMLButtonElement>(null)
+  // A new tab takes focus, as an opened note does, unless focus is already in a field elsewhere.
+  useEffect(() => {
+    const active = document.activeElement
+    if (active === null || active === document.body || active.closest("a, button") !== null) {
+      create.current?.focus()
+    }
+  }, [])
   const item =
     "inline-flex items-center gap-2 rounded-md px-2 py-1 text-link hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
   return (
@@ -1138,7 +1155,7 @@ const NewTabView = ({
       <p className="mb-2 text-fg-muted">
         <Trans>Select a document to read or edit it.</Trans>
       </p>
-      <button type="button" className={item} onClick={onCreate}>
+      <button ref={create} type="button" className={item} onClick={onCreate}>
         <FilePlus aria-hidden="true" className="size-4" />
         {t`Create new note`}
         <Kbd>{modKey()}+Alt+N</Kbd>

@@ -322,3 +322,43 @@ test("dragging two selected docs moves both, in order, as one change", async ({ 
     )
     .toEqual([first.id, second.id])
 })
+
+test("opening a note from the tree or a tab focuses it, and docs shortcuts work from the page", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const first = await createDoc(page, project.id, unique("Focus one"))
+  const second = await createDoc(page, project.id, unique("Focus two"))
+
+  await page.goto(`/p/${project.key}/docs/${first.id}`)
+  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+
+  // Enter on a tree row opens the note with focus in its text.
+  await tree.getByRole("button", { name: second.title, exact: true }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(second.id))
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
+
+  // Enter on a tab does the same.
+  const tabs = page.getByRole("navigation", { name: "Open documents" })
+  await tabs.getByRole("link", { name: first.title }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(first.id))
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
+
+  // Escape in the find bar returns to the note.
+  await page.keyboard.press("ControlOrMeta+f")
+  await expect(page.getByRole("searchbox", { name: "Find" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
+
+  // From the page itself, Ctrl+E still switches to reading and back.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("ControlOrMeta+e")
+  await expect(editor).toHaveAttribute("contenteditable", "false")
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("ControlOrMeta+e")
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+})
