@@ -1995,6 +1995,10 @@ msgstr "Cerrar división"
 msgid "Close the active tab"
 msgstr "Cerrar la pestaña activa"
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Close the assistant"
+msgstr "Cerrar el asistente"
+
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 msgid "Close thread"
 msgstr "Cerrar hilo"
@@ -6915,6 +6919,10 @@ msgstr "Restablecer tu contraseña"
 #: ../ui/src/sidebar.tsx
 msgid "Resize sidebar"
 msgstr "Cambiar el tamaño de la barra lateral"
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Resize the assistant"
+msgstr "Cambiar el ancho del asistente"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx

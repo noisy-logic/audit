@@ -1995,6 +1995,10 @@ msgstr "Close split"
 msgid "Close the active tab"
 msgstr "Close the active tab"
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Close the assistant"
+msgstr "Close the assistant"
+
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 msgid "Close thread"
 msgstr "Close thread"
@@ -6919,6 +6923,10 @@ msgstr "Reset your password"
 #: ../ui/src/sidebar.tsx
 msgid "Resize sidebar"
 msgstr "Resize sidebar"
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Resize the assistant"
+msgstr "Resize the assistant"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx

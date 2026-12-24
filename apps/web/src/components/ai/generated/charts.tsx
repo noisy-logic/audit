@@ -112,7 +112,7 @@ function DataTable({
         <TableRow>
           <TableHead />
           {series.map((entry, index) => (
-            <TableHead key={index} scope="col">
+            <TableHead key={index} scope="col" className="text-end">
               {unit === "" ? entry.name : `${entry.name} (${unit})`}
             </TableHead>
           ))}
@@ -127,7 +127,7 @@ function DataTable({
             {series.map((entry, index) => {
               const value = entry.values[row]
               return (
-                <TableCell key={index} className="tabular-nums">
+                <TableCell key={index} className="text-end tabular-nums">
                   {value === undefined ? "" : format(value, i18n.locale)}
                 </TableCell>
               )

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { MessageSquarePlus, Send, Settings, Sparkles, Square, Trash2 } from "lucide-react"
+import { MessageSquarePlus, Send, Settings, Sparkles, Square, Trash2, X } from "lucide-react"
 import type { AiChatStreamMessage, AiStatus } from "@audit/domain/ai/schema"
 import type { AiConversationId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
@@ -23,18 +23,122 @@ import {
 } from "../../lib/ai.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { LiveTurnView, MessageView, type LiveTurn } from "./assistant-parts.tsx"
-import { consumePrompt, setAssistantOpen, useAssistantState } from "./ai-store.ts"
+import {
+  consumePrompt,
+  setAssistantOpen,
+  useAssistantDocked,
+  useAssistantState,
+} from "./ai-store.ts"
 import { GeneratedActionsContext } from "./generated/actions.ts"
 
-/** Right-hand assistant panel, mounted once in the app shell. */
+/** The assistant as a sheet over the page, below 1024 px. Mounted once in the app shell. */
 export function AssistantPanel() {
   const { open } = useAssistantState()
+  const docked = useAssistantDocked()
+  if (docked) return null
   return (
     <Sheet open={open} onOpenChange={setAssistantOpen}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <AssistantBody />
+        <AssistantBody docked={false} />
       </SheetContent>
     </Sheet>
+  )
+}
+
+const WIDTH_KEY = "audit.assistant.width"
+const MIN_WIDTH = 320
+const MAX_WIDTH = 640
+const DEFAULT_WIDTH = 400
+
+const clampWidth = (value: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(value)))
+
+const readWidth = () => {
+  try {
+    const stored = Number(window.localStorage.getItem(WIDTH_KEY))
+    return Number.isFinite(stored) && stored > 0 ? clampWidth(stored) : DEFAULT_WIDTH
+  } catch {
+    return DEFAULT_WIDTH
+  }
+}
+
+/** Gives focus back to the top bar's Assistant button when the docked panel closes. */
+const closeDocked = () => {
+  setAssistantOpen(false)
+  document.querySelector<HTMLElement>("[data-assistant-toggle]")?.focus()
+}
+
+/**
+ * The assistant beside the page from 1024 px: the page stays usable and readable next to it. Its
+ * width is resizable (drag or arrow keys on the edge) and remembered, like whether it is open;
+ * Escape or the top bar's button closes it. Rendered by the app shell next to `main`.
+ */
+export function AssistantDock() {
+  const { t } = useLingui()
+  const { open } = useAssistantState()
+  const docked = useAssistantDocked()
+  const [width, setWidth] = useState(readWidth)
+  const saveWidth = (next: number) => {
+    const clamped = clampWidth(next)
+    setWidth(clamped)
+    try {
+      window.localStorage.setItem(WIDTH_KEY, String(clamped))
+    } catch {
+      // Without storage the width lasts until reload.
+    }
+  }
+  const panel = useRef<HTMLElement>(null)
+  // Escape inside the panel closes it, unless a menu, select or tooltip in it handled it first.
+  useEffect(() => {
+    if (!docked || !open) return
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      if (!(event.target instanceof Node) || panel.current?.contains(event.target) !== true) return
+      event.preventDefault()
+      closeDocked()
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [docked, open])
+  if (!docked || !open) return null
+  return (
+    <aside
+      id="assistant-panel"
+      aria-label={t`Assistant`}
+      ref={panel}
+      style={{ width }}
+      className="relative flex min-h-0 shrink-0 flex-col border-s border-hairline bg-surface"
+    >
+      <div
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a focusable splitter is a separator, which an <hr> cannot be
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t`Resize the assistant`}
+        aria-valuemin={MIN_WIDTH}
+        aria-valuemax={MAX_WIDTH}
+        aria-valuenow={width}
+        tabIndex={0}
+        className="absolute inset-y-0 -start-1 z-10 w-2 cursor-col-resize outline-none hover:bg-focus/30 focus-visible:bg-focus/50"
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") saveWidth(width + 16)
+          else if (event.key === "ArrowRight") saveWidth(width - 16)
+          else return
+          event.preventDefault()
+        }}
+        onPointerDown={(event) => {
+          event.preventDefault()
+          const startX = event.clientX
+          const startWidth = width
+          const move = (moved: PointerEvent) => saveWidth(startWidth + startX - moved.clientX)
+          const stop = () => {
+            window.removeEventListener("pointermove", move)
+            window.removeEventListener("pointerup", stop)
+          }
+          window.addEventListener("pointermove", move)
+          window.addEventListener("pointerup", stop)
+        }}
+      />
+      <AssistantBody docked />
+    </aside>
   )
 }
 
@@ -95,7 +199,7 @@ function BudgetMeter({ status }: { readonly status: AiStatus }) {
   )
 }
 
-function AssistantBody() {
+function AssistantBody({ docked }: { readonly docked: boolean }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const { pageContext, prompt } = useAssistantState()
@@ -110,6 +214,11 @@ function AssistantBody() {
   const stream = useRef<AiChatStream | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
+
+  // The docked panel takes focus when it opens, so typing goes straight to the composer.
+  useEffect(() => {
+    if (docked) composer.current?.focus()
+  }, [docked])
   const notice = useNotice(status.data)
   const generative = status.data?.generativeUi ?? false
 
@@ -307,11 +416,17 @@ function AssistantBody() {
         canAsk: live === null && notice === null,
       }}
     >
-      <SheetHeader className="flex-row items-center gap-2 border-b border-hairline px-4 py-3 pe-12">
+      <Header docked={docked}>
         <Sparkles aria-hidden="true" className="size-4 text-fg-muted" />
-        <SheetTitle className="text-base">
-          <Trans>Assistant</Trans>
-        </SheetTitle>
+        {docked ? (
+          <h2 className="text-base font-semibold">
+            <Trans>Assistant</Trans>
+          </h2>
+        ) : (
+          <SheetTitle className="text-base">
+            <Trans>Assistant</Trans>
+          </SheetTitle>
+        )}
         <div className="ms-auto flex items-center gap-0.5">
           <Tooltip>
             <TooltipTrigger
@@ -320,7 +435,14 @@ function AssistantBody() {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t`Assistant settings`}
-                  render={<Link to="/settings/assistant" onClick={() => setAssistantOpen(false)} />}
+                  render={
+                    <Link
+                      to="/settings/assistant"
+                      onClick={() => {
+                        if (!docked) setAssistantOpen(false)
+                      }}
+                    />
+                  }
                 />
               }
             >
@@ -365,7 +487,7 @@ function AssistantBody() {
             <TooltipContent>{t`New conversation`}</TooltipContent>
           </Tooltip>
         </div>
-      </SheetHeader>
+      </Header>
 
       <div className="grid gap-1 border-b border-hairline px-4 py-2">
         <Select
@@ -475,5 +597,30 @@ function AssistantBody() {
         </form>
       ) : null}
     </GeneratedActionsContext.Provider>
+  )
+}
+
+/** The panel's top row: a sheet header (with the sheet's close button) or a plain row with its own. */
+function Header({ docked, children }: { readonly docked: boolean; readonly children: ReactNode }) {
+  const { t } = useLingui()
+  if (!docked) {
+    return (
+      <SheetHeader className="flex-row items-center gap-2 border-b border-hairline px-4 py-3 pe-12">
+        {children}
+      </SheetHeader>
+    )
+  }
+  return (
+    <div className="flex h-12 shrink-0 items-center gap-2 border-b border-hairline px-4">
+      {children}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t`Close the assistant`}
+        onClick={closeDocked}
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </div>
   )
 }

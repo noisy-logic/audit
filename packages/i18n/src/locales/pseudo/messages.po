@@ -1935,6 +1935,10 @@ msgstr ""
 msgid "Close the active tab"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Close the assistant"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 msgid "Close thread"
 msgstr ""
@@ -6760,6 +6764,10 @@ msgstr ""
 
 #: ../ui/src/sidebar.tsx
 msgid "Resize sidebar"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Resize the assistant"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx

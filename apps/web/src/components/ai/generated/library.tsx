@@ -418,13 +418,21 @@ function TableView({ props }: ComponentRenderProps<Props>) {
   const rows = all.slice(0, MAX_TABLE_ROWS).map((row) => list(row, MAX_TABLE_COLUMNS))
   const caption = str(props["caption"])
   const hidden = all.length - rows.length
+  // A column of numbers is right-aligned, its header included.
+  const numeric = columns.map(
+    (_, index) => rows.length > 0 && rows.every((row) => typeof row[index] === "number"),
+  )
   return (
     <div className="space-y-1.5">
       <Table className="[&_p]:m-0">
         <TableHeader>
           <TableRow>
             {columns.map((column, index) => (
-              <TableHead key={index} scope="col">
+              <TableHead
+                key={index}
+                scope="col"
+                className={numeric[index] ? "text-end" : undefined}
+              >
                 {column}
               </TableHead>
             ))}

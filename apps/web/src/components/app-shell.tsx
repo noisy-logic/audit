@@ -9,7 +9,7 @@ import {
 } from "@audit/ui/sidebar.tsx"
 import { useMatches } from "@tanstack/react-router"
 import type { ReactNode } from "react"
-import { AssistantPanel } from "./ai/assistant-panel.tsx"
+import { AssistantDock, AssistantPanel } from "./ai/assistant-panel.tsx"
 import { AppHeader } from "./shell/app-header.tsx"
 import { AppSidebar } from "./shell/app-sidebar.tsx"
 import { MobileTabBar } from "./shell/mobile-tab-bar.tsx"
@@ -47,19 +47,23 @@ export function AppShell({ me, children }: { readonly me: Me; readonly children:
         {!focused && <AppSidebar me={me} />}
         <SidebarInset className="h-svh max-h-svh min-h-0 overflow-hidden">
           {!focused && <AppHeader />}
-          <main
-            id="main"
-            data-scroll-restoration-id="main"
-            data-full-bleed={fullBleed ? "" : undefined}
-            tabIndex={-1}
-            className={
-              fullBleed
-                ? `${MAIN_CLASS} md:pb-0`
-                : `${MAIN_CLASS} px-4 pt-4 md:px-8 md:pt-6 md:pb-8`
-            }
-          >
-            {children}
-          </main>
+          {/* From 1024 px the assistant docks beside `main`; below that it is a sheet. */}
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <main
+              id="main"
+              data-scroll-restoration-id="main"
+              data-full-bleed={fullBleed ? "" : undefined}
+              tabIndex={-1}
+              className={
+                fullBleed
+                  ? `${MAIN_CLASS} md:pb-0`
+                  : `${MAIN_CLASS} px-4 pt-4 md:px-8 md:pt-6 md:pb-8`
+              }
+            >
+              {children}
+            </main>
+            {!focused && <AssistantDock />}
+          </div>
           <MobileTabBar me={me} />
         </SidebarInset>
         <AssistantPanel />

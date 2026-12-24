@@ -18,7 +18,6 @@ import type { AiProviderId } from "@audit/domain/ids"
 import type { WorkspaceRole } from "@audit/domain/roles"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@audit/ui/empty.tsx"
 import {
@@ -33,9 +32,18 @@ import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
+import {
+  Table,
+  TableBody,
+  TableCard,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@audit/ui/table.tsx"
 import { fieldWidth } from "../components/form.tsx"
-import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
+import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
+import { aiKeys as assistantKeys } from "../lib/ai.ts"
 import { callApi } from "../lib/api.ts"
 
 /** Query keys for this page. Kept local: nothing outside the AI admin page reads them. */
@@ -171,15 +179,15 @@ function SettingsSection({
   return (
     <section
       aria-labelledby={id}
-      className="grid gap-4 py-5 first:pt-0 last:pb-0 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-8"
+      className="space-y-3 border-t border-hairline pt-5 first:border-0 first:pt-0"
     >
-      <div className="space-y-1">
+      <div className="space-y-0.5">
         <h3 id={id} className="text-base font-medium text-fg-strong">
           {title}
         </h3>
         {description === undefined ? null : <p className="text-sm text-fg-muted">{description}</p>}
       </div>
-      <div className="min-w-0 space-y-4">{children}</div>
+      <div className="min-w-0 space-y-3">{children}</div>
     </section>
   )
 }
@@ -242,7 +250,7 @@ function SettingsForm({
     onSuccess: (saved) => {
       queryClient.setQueryData(aiKeys.settings, saved)
       // The assistant panel reads the workspace switches through the person's own status.
-      void queryClient.invalidateQueries({ queryKey: ["ai", "status"] })
+      void queryClient.invalidateQueries({ queryKey: assistantKeys.status })
       toast.success(t`AI settings saved`)
     },
   })
@@ -263,183 +271,169 @@ function SettingsForm({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Workspace AI</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>
-            AI is off until it is turned on here. Nothing is sent to a provider before then.
-          </Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="divide-y divide-hairline" onSubmit={onSubmit}>
-          <SettingsSection title={t`Access`} description={t`Who may use AI in this workspace.`}>
-            <SwitchRow
-              id="aiEnabled"
-              label={t`AI enabled`}
-              checked={draft.enabled}
-              onChange={(checked) => setDraft({ ...draft, enabled: checked })}
-            />
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">
-                <Trans>Allowed roles</Trans>
-              </legend>
-              <div className="flex flex-wrap gap-x-6 gap-y-2 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-0">
-                {ROLES.map((role) => (
-                  <div key={role} className="flex items-center gap-2 max-md:min-h-11">
-                    <Checkbox
-                      id={`role-${role}`}
-                      checked={draft.allowedRoles.includes(role)}
-                      onCheckedChange={(checked) =>
-                        setDraft((current) => ({
-                          ...current,
-                          allowedRoles: ROLES.filter((r) =>
-                            r === role ? checked === true : current.allowedRoles.includes(r),
-                          ),
-                        }))
-                      }
-                    />
-                    <Label
-                      htmlFor={`role-${role}`}
-                      className="font-normal max-md:flex-1 max-md:self-stretch"
-                    >
-                      {labels.role[role]}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-          </SettingsSection>
-
-          <SettingsSection
-            title={t`Providers`}
-            description={t`The provider that answers, and the one that indexes for semantic search.`}
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="defaultProvider">
-                  <Trans>Default provider</Trans>
-                </Label>
-                <ProviderSelect
-                  id="defaultProvider"
-                  value={draft.defaultProviderId}
-                  providers={providers}
-                  onChange={(next) => setDraft({ ...draft, defaultProviderId: next })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="embeddingProvider">
-                  <Trans>Embedding provider</Trans>
-                </Label>
-                <ProviderSelect
-                  id="embeddingProvider"
-                  value={draft.embeddingProviderId}
-                  providers={providers}
-                  onChange={(next) => setDraft({ ...draft, embeddingProviderId: next })}
-                />
-              </div>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection title={t`Limits`}>
-            <div className="space-y-2">
-              <Label htmlFor="monthlyTokenBudget">
-                <Trans>Monthly token budget</Trans>
-              </Label>
-              <Input
-                id="monthlyTokenBudget"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                className={fieldWidth.xs}
-                placeholder={t`No limit`}
-                aria-describedby="monthlyTokenBudget-hint"
-                value={budget}
-                onChange={(event) => setBudget(event.currentTarget.value)}
-              />
-              <p id="monthlyTokenBudget-hint" className="text-xs text-fg-muted">
-                <Trans>
-                  Leave empty for no limit. Counts input and output tokens across the workspace.
-                </Trans>
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="conversationRetentionDays">
-                <Trans>Keep AI conversations for (days)</Trans>
-              </Label>
-              <Input
-                id="conversationRetentionDays"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={3650}
-                step={1}
-                className={fieldWidth.xs}
-                required
-                aria-describedby="conversationRetentionDays-hint"
-                value={retention}
-                onChange={(event) => setRetention(event.currentTarget.value)}
-              />
-              <p id="conversationRetentionDays-hint" className="text-xs text-fg-muted">
-                <Trans>
-                  Conversations unused for longer than this are deleted, with their messages.
-                </Trans>
-              </p>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection
-            title={t`Features`}
-            description={t`Each one can be turned off on its own.`}
-          >
-            <fieldset className="grid gap-2">
-              <legend className="sr-only">
-                <Trans>Features</Trans>
-              </legend>
-              {FEATURES.map((feature) => (
-                <SwitchRow
-                  key={feature}
-                  id={`feature-${feature}`}
-                  label={labels.feature[feature]}
-                  checked={draft.features[feature]}
-                  onChange={(checked) =>
+    <SettingsCard
+      title={t`Workspace AI`}
+      description={t`AI is off until it is turned on here. Nothing is sent to a provider before then.`}
+      onSubmit={onSubmit}
+      footerNote={save.error === null ? undefined : <ErrorMessage error={save.error} />}
+      footer={
+        <Button type="submit" disabled={save.isPending}>
+          <Trans>Save</Trans>
+        </Button>
+      }
+    >
+      <SettingsSection title={t`Access`} description={t`Who may use AI in this workspace.`}>
+        <SwitchRow
+          id="aiEnabled"
+          label={t`AI enabled`}
+          checked={draft.enabled}
+          onChange={(checked) => setDraft({ ...draft, enabled: checked })}
+        />
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">
+            <Trans>Allowed roles</Trans>
+          </legend>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-0">
+            {ROLES.map((role) => (
+              <div key={role} className="flex items-center gap-2 max-md:min-h-11">
+                <Checkbox
+                  id={`role-${role}`}
+                  checked={draft.allowedRoles.includes(role)}
+                  onCheckedChange={(checked) =>
                     setDraft((current) => ({
                       ...current,
-                      features: { ...current.features, [feature]: checked },
+                      allowedRoles: ROLES.filter((r) =>
+                        r === role ? checked === true : current.allowedRoles.includes(r),
+                      ),
                     }))
                   }
                 />
-              ))}
-            </fieldset>
-          </SettingsSection>
-
-          <SettingsSection
-            title={t`Answers`}
-            description={t`How the assistant and summaries present what they find.`}
-          >
-            <SwitchRow
-              id="aiGenerativeUi"
-              label={t`Generated answers`}
-              hint={t`Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider.`}
-              checked={draft.generativeUi}
-              onChange={(checked) => setDraft({ ...draft, generativeUi: checked })}
-            />
-          </SettingsSection>
-
-          <div className="flex flex-wrap items-center gap-3 pt-5">
-            <Button type="submit" disabled={save.isPending}>
-              <Trans>Save</Trans>
-            </Button>
-            {save.error !== null && <ErrorMessage error={save.error} />}
+                <Label
+                  htmlFor={`role-${role}`}
+                  className="font-normal max-md:flex-1 max-md:self-stretch"
+                >
+                  {labels.role[role]}
+                </Label>
+              </div>
+            ))}
           </div>
-        </form>
-      </CardContent>
-    </Card>
+        </fieldset>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t`Providers`}
+        description={t`The provider that answers, and the one that indexes for semantic search.`}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="defaultProvider">
+              <Trans>Default provider</Trans>
+            </Label>
+            <ProviderSelect
+              id="defaultProvider"
+              value={draft.defaultProviderId}
+              providers={providers}
+              onChange={(next) => setDraft({ ...draft, defaultProviderId: next })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="embeddingProvider">
+              <Trans>Embedding provider</Trans>
+            </Label>
+            <ProviderSelect
+              id="embeddingProvider"
+              value={draft.embeddingProviderId}
+              providers={providers}
+              onChange={(next) => setDraft({ ...draft, embeddingProviderId: next })}
+            />
+          </div>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title={t`Limits`}>
+        <div className="space-y-2">
+          <Label htmlFor="monthlyTokenBudget">
+            <Trans>Monthly token budget</Trans>
+          </Label>
+          <Input
+            id="monthlyTokenBudget"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            className={fieldWidth.xs}
+            placeholder={t`No limit`}
+            aria-describedby="monthlyTokenBudget-hint"
+            value={budget}
+            onChange={(event) => setBudget(event.currentTarget.value)}
+          />
+          <p id="monthlyTokenBudget-hint" className="text-xs text-fg-muted">
+            <Trans>
+              Leave empty for no limit. Counts input and output tokens across the workspace.
+            </Trans>
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="conversationRetentionDays">
+            <Trans>Keep AI conversations for (days)</Trans>
+          </Label>
+          <Input
+            id="conversationRetentionDays"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={3650}
+            step={1}
+            className={fieldWidth.xs}
+            required
+            aria-describedby="conversationRetentionDays-hint"
+            value={retention}
+            onChange={(event) => setRetention(event.currentTarget.value)}
+          />
+          <p id="conversationRetentionDays-hint" className="text-xs text-fg-muted">
+            <Trans>
+              Conversations unused for longer than this are deleted, with their messages.
+            </Trans>
+          </p>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title={t`Features`} description={t`Each one can be turned off on its own.`}>
+        <fieldset className="grid gap-2">
+          <legend className="sr-only">
+            <Trans>Features</Trans>
+          </legend>
+          {FEATURES.map((feature) => (
+            <SwitchRow
+              key={feature}
+              id={`feature-${feature}`}
+              label={labels.feature[feature]}
+              checked={draft.features[feature]}
+              onChange={(checked) =>
+                setDraft((current) => ({
+                  ...current,
+                  features: { ...current.features, [feature]: checked },
+                }))
+              }
+            />
+          ))}
+        </fieldset>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t`Answers`}
+        description={t`How the assistant and summaries present what they find.`}
+      >
+        <SwitchRow
+          id="aiGenerativeUi"
+          label={t`Generated answers`}
+          hint={t`Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider.`}
+          checked={draft.generativeUi}
+          onChange={(checked) => setDraft({ ...draft, generativeUi: checked })}
+        />
+      </SettingsSection>
+    </SettingsCard>
   )
 }
 
@@ -499,31 +493,31 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>
+      <section aria-labelledby="ai-providers" className="space-y-3">
+        <div className="space-y-1">
+          <h2 id="ai-providers" className="text-lg font-semibold text-fg-strong">
             <Trans>Providers</Trans>
-          </CardTitle>
-          <CardDescription>
+          </h2>
+          <p className="text-base text-fg-muted">
             <Trans>API keys are write-only. Only the last four characters are shown.</Trans>
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {providers.length === 0 ? (
-            <Empty className="border border-hairline p-6 md:p-6">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <PlugZap aria-hidden="true" />
-                </EmptyMedia>
-                <EmptyTitle>
-                  <Trans>No providers yet</Trans>
-                </EmptyTitle>
-                <EmptyDescription>
-                  <Trans>Add one below, then choose it as the default provider.</Trans>
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
+          </p>
+        </div>
+        {providers.length === 0 ? (
+          <Empty className="border border-hairline p-6 md:p-6">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <PlugZap aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>
+                <Trans>No providers yet</Trans>
+              </EmptyTitle>
+              <EmptyDescription>
+                <Trans>Add one below, then choose it as the default provider.</Trans>
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <TableCard>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -631,23 +625,23 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
                 ))}
               </TableBody>
             </Table>
-          )}
-          {test.error !== null && <ErrorMessage error={test.error} />}
-          {editing !== null && (
-            <div className="space-y-4 rounded-md border border-hairline p-4">
-              <h2 className="text-sm font-medium">
-                <Trans>Edit provider</Trans>
-              </h2>
-              <ProviderForm
-                key={editing.id}
-                provider={editing}
-                onDone={() => setEditing(null)}
-                onCancel={() => setEditing(null)}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          </TableCard>
+        )}
+        {test.error !== null && <ErrorMessage error={test.error} />}
+        {editing !== null && (
+          <div className="space-y-4 rounded-md border border-hairline p-4">
+            <h2 className="text-sm font-medium">
+              <Trans>Edit provider</Trans>
+            </h2>
+            <ProviderForm
+              key={editing.id}
+              provider={editing}
+              onDone={() => setEditing(null)}
+              onCancel={() => setEditing(null)}
+            />
+          </div>
+        )}
+      </section>
 
       <Dialog
         open={pendingDelete !== null}
@@ -687,20 +681,14 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
 }
 
 function ProviderCreateCard() {
+  const { t } = useLingui()
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Add provider</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>The key is stored sealed and is never shown again.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ProviderForm />
-      </CardContent>
-    </Card>
+    <SettingsCard
+      title={t`Add provider`}
+      description={t`The key is stored sealed and is never shown again.`}
+    >
+      <ProviderForm />
+    </SettingsCard>
   )
 }
 
@@ -928,66 +916,56 @@ function UsageCard() {
   const format = (value: number) => value.toLocaleString(i18n.locale)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Usage</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>Tokens used in the chosen calendar month (UTC).</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-2">
-          <Label htmlFor="usageMonth">
-            <Trans>Month</Trans>
-          </Label>
-          <Input
-            id="usageMonth"
-            type="month"
-            className={fieldWidth.xs}
-            value={month}
-            onChange={(event) => setMonth(event.currentTarget.value)}
-          />
-        </div>
+    <SettingsCard title={t`Usage`} description={t`Tokens used in the chosen calendar month (UTC).`}>
+      <div className="space-y-2">
+        <Label htmlFor="usageMonth">
+          <Trans>Month</Trans>
+        </Label>
+        <Input
+          id="usageMonth"
+          type="month"
+          className={fieldWidth.xs}
+          value={month}
+          onChange={(event) => setMonth(event.currentTarget.value)}
+        />
+      </div>
 
-        {usage.isPending && MONTH_PATTERN.test(month) && <LoadingRows rows={2} />}
-        {usage.isError && <ErrorMessage error={usage.error} />}
-        {usage.data !== undefined && (
-          <>
-            <dl className="grid gap-2 sm:grid-cols-3 [&>div]:rounded-lg [&>div]:border [&>div]:border-hairline [&>div]:px-3 [&>div]:py-2">
-              <div>
-                <dt className="text-xs text-fg-muted">
-                  <Trans>Calls</Trans>
-                </dt>
-                <dd className="text-lg font-semibold tabular-nums">
-                  {format(usage.data.totals.calls)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-fg-muted">
-                  <Trans>Input tokens</Trans>
-                </dt>
-                <dd className="text-lg font-semibold tabular-nums">
-                  {format(usage.data.totals.inputTokens)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-fg-muted">
-                  <Trans>Output tokens</Trans>
-                </dt>
-                <dd className="text-lg font-semibold tabular-nums">
-                  {format(usage.data.totals.outputTokens)}
-                </dd>
-              </div>
-            </dl>
-            <UsageTable title={t`By feature`} rows={usage.data.byFeature} format={format} />
-            <UsageTable title={t`By person`} rows={usage.data.byPerson} format={format} />
-            <UsageTable title={t`By provider`} rows={usage.data.byProvider} format={format} />
-          </>
-        )}
-      </CardContent>
-    </Card>
+      {usage.isPending && MONTH_PATTERN.test(month) && <LoadingRows rows={2} />}
+      {usage.isError && <ErrorMessage error={usage.error} />}
+      {usage.data !== undefined && (
+        <>
+          <dl className="grid gap-2 sm:grid-cols-3 [&>div]:rounded-lg [&>div]:border [&>div]:border-hairline [&>div]:px-3 [&>div]:py-2">
+            <div>
+              <dt className="text-xs text-fg-muted">
+                <Trans>Calls</Trans>
+              </dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {format(usage.data.totals.calls)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-muted">
+                <Trans>Input tokens</Trans>
+              </dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {format(usage.data.totals.inputTokens)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-muted">
+                <Trans>Output tokens</Trans>
+              </dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {format(usage.data.totals.outputTokens)}
+              </dd>
+            </div>
+          </dl>
+          <UsageTable title={t`By feature`} rows={usage.data.byFeature} format={format} />
+          <UsageTable title={t`By person`} rows={usage.data.byPerson} format={format} />
+          <UsageTable title={t`By provider`} rows={usage.data.byProvider} format={format} />
+        </>
+      )}
+    </SettingsCard>
   )
 }
 
@@ -1008,40 +986,42 @@ function UsageTable({
 }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium">{title}</h2>
+      <h3 className="text-sm font-medium">{title}</h3>
       {rows.length === 0 ? (
         <p className="text-sm text-fg-muted">
           <Trans>No usage this month.</Trans>
         </p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>
-                <Trans>Name</Trans>
-              </TableHead>
-              <TableHead className="text-right">
-                <Trans>Calls</Trans>
-              </TableHead>
-              <TableHead className="text-right">
-                <Trans>Input tokens</Trans>
-              </TableHead>
-              <TableHead className="text-right">
-                <Trans>Output tokens</Trans>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.key}>
-                <TableCell className="text-sm">{row.label}</TableCell>
-                <TableCell className="text-right text-sm">{format(row.calls)}</TableCell>
-                <TableCell className="text-right text-sm">{format(row.inputTokens)}</TableCell>
-                <TableCell className="text-right text-sm">{format(row.outputTokens)}</TableCell>
+        <TableCard>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  <Trans>Name</Trans>
+                </TableHead>
+                <TableHead className="text-end">
+                  <Trans>Calls</Trans>
+                </TableHead>
+                <TableHead className="text-end">
+                  <Trans>Input tokens</Trans>
+                </TableHead>
+                <TableHead className="text-end">
+                  <Trans>Output tokens</Trans>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.key}>
+                  <TableCell className="text-sm">{row.label}</TableCell>
+                  <TableCell className="text-end text-sm">{format(row.calls)}</TableCell>
+                  <TableCell className="text-end text-sm">{format(row.inputTokens)}</TableCell>
+                  <TableCell className="text-end text-sm">{format(row.outputTokens)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableCard>
       )}
     </section>
   )

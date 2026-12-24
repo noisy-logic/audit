@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mkdir } from "node:fs/promises"
-import { api, BASE_URL, unique } from "./helpers.ts"
+import { api, BASE_URL, randomProjectKey, unique } from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
 interface Provider {
@@ -52,9 +52,15 @@ const ask = async (page: Page, text: string) => {
   await expect(page.getByText("The assistant replied.", { exact: true })).toBeAttached()
 }
 
+/** Opens the assistant on the home page; from 1024 px it may still be docked open from before. */
 const openAssistant = async (page: Page) => {
   await page.goto("/")
-  await page.getByRole("button", { name: "Assistant", exact: true }).click()
+  const toggle = page.getByRole("button", { name: "Assistant", exact: true })
+  await expect(toggle).toBeVisible()
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click()
+  await expect(
+    page.getByRole("textbox", { name: "Message the assistant", exact: true }),
+  ).toBeVisible()
 }
 
 test("answers with a generated table, chart and button; each switch turns them off", async ({
@@ -106,6 +112,28 @@ test("answers with a generated table, chart and button; each switch turns them o
     expect((await prompts(mock.url)).at(-1)).toContain(MARKER)
     await mkdir(SHOTS, { recursive: true })
     await shoot(page, "answer")
+
+    // Docked from 1024 px: the page stays usable beside it, and it stays open across pages.
+    await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible()
+    const project = await api<{ readonly key: string }>(page.request, "POST", "/api/projects", {
+      key: randomProjectKey(),
+      name: unique("Docked project"),
+    })
+    for (const [name, path] of [
+      ["board", `/p/${project.key}/board`],
+      ["chat", "/chat"],
+      ["docs", "/docs"],
+    ] as const) {
+      await page.goto(path)
+      await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible()
+      await page.screenshot({ path: `${SHOTS}/docked-${name}-1280.png` })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        1280,
+      )
+    }
+    await openAssistant(page)
+    await page.getByRole("combobox", { name: "Conversation" }).click()
+    await page.getByRole("option", { name: "How is the work going?" }).click()
 
     // The button sends its question as the person's visible message, only on click.
     const before = (await prompts(mock.url)).length
