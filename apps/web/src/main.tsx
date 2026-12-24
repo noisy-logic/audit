@@ -5,6 +5,8 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { AppProviders } from "./components/providers.tsx"
 import { activateInitialLocale } from "./i18n.ts"
+import { offerReloadOnStaleChunks } from "./lib/app-update.ts"
+import { followWorkerNavigation } from "./lib/worker-navigation.ts"
 import { createAppRouter } from "./router.tsx"
 
 const queryClient = new QueryClient({
@@ -12,7 +14,10 @@ const queryClient = new QueryClient({
 })
 const router = createAppRouter(queryClient)
 
+offerReloadOnStaleChunks(window)
+
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  followWorkerNavigation(navigator.serviceWorker, (path) => router.history.push(path))
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register("/sw.js")
   })

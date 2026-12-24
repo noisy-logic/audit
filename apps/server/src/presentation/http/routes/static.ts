@@ -8,7 +8,9 @@ const text = (body: string, status: number) =>
 
 /**
  * The built SPA: an existing file is served as it is (hashed `/assets/*` cached for a year), any
- * other path gets `index.html` so the client router can handle it.
+ * other path gets `index.html` so the client router can handle it. A missing `/assets/*` file is a
+ * 404: a tab still running an older build asks for its chunks by name, and `index.html` under a
+ * script's name would be cached as that script.
  */
 export const staticRoutes = (app: Hono<AppEnv>, webDist: string): void => {
   const webRoot = normalize(webDist)
@@ -17,14 +19,20 @@ export const staticRoutes = (app: Hono<AppEnv>, webDist: string): void => {
     const { pathname } = new URL(c.req.url)
     const resolved = resolveStaticPath(webRoot, pathname)
     if (resolved.kind === "malformed") return text("Bad request", 400)
+    const asset = pathname.startsWith("/assets/")
     if (resolved.kind === "file" && pathname !== "/") {
       const file = Bun.file(resolved.path)
       if (await file.exists()) {
-        const immutable = pathname.startsWith("/assets/")
         return new Response(file, {
-          headers: immutable ? { "cache-control": "public, max-age=31536000, immutable" } : {},
+          headers: asset ? { "cache-control": "public, max-age=31536000, immutable" } : {},
         })
       }
+    }
+    if (asset) {
+      return new Response("Not found", {
+        status: 404,
+        headers: { "content-type": "text/plain;charset=utf-8", "cache-control": "no-store" },
+      })
     }
     const index = Bun.file(join(webRoot, "index.html"))
     if (await index.exists()) {

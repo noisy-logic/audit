@@ -7,6 +7,7 @@ import { ExpirationPlugin } from "workbox-expiration"
 import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching"
 import { registerRoute } from "workbox-routing"
 import { CacheFirst, type StrategyOptions } from "workbox-strategies"
+import { showInClient } from "./lib/worker-navigation.ts"
 
 interface PushPayload {
   readonly title?: string
@@ -30,6 +31,7 @@ interface WorkerScope {
         url: string
         focus(): Promise<unknown>
         navigate(url: string): Promise<unknown>
+        postMessage(message: unknown, transfer: Array<MessagePort>): void
       }>
     >
   }
@@ -97,8 +99,9 @@ sw.addEventListener("notificationclick", (event) => {
       const existing = windows.find((window) => new URL(window.url).origin === self.location.origin)
       if (existing !== undefined) {
         await existing.focus()
-        // A component's notification opens its page (`/x/<id>/…`); others only bring the app forward.
-        if (url.startsWith("/x/")) await existing.navigate(url).catch(() => undefined)
+        // A component's notification opens its page (`/x/<id>/…`) through the tab's router, so
+        // nothing on the page is reloaded away; others only bring the app forward.
+        if (url.startsWith("/x/")) await showInClient(existing, url)
         return
       }
       await sw.clients.openWindow(url)
