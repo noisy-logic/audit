@@ -56,7 +56,7 @@ export function TabsContent({
   return (
     <TabsPrimitive.Panel
       className={cn(
-        "min-w-0 flex-1 rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        "min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
         className,
       )}
       {...props}

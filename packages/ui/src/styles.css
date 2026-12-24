@@ -158,6 +158,7 @@
   [aria-pressed="true"],
   [role="treeitem"][aria-selected="true"],
   [role="row"][aria-selected="true"],
+  td[aria-selected="true"] > button,
   [data-selected=""] {
     forced-color-adjust: none;
     background: SelectedItem;

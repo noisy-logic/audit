@@ -571,9 +571,9 @@ export const DocTree = ({
       {selected.size > 0 && (
         <Toolbar
           aria-label={t`Selected documents`}
-          className="mb-1 flex items-center gap-2 rounded-md bg-tint px-2 py-1 text-xs"
+          className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-tint px-2 py-1 text-xs"
         >
-          <span className="me-auto tabular-nums">{t`${selected.size} selected`}</span>
+          <span className="me-auto whitespace-nowrap tabular-nums">{t`${selected.size} selected`}</span>
           {onToggleBookmark !== undefined && (
             <button
               type="button"
@@ -769,7 +769,7 @@ const TreeRow = memo(function TreeRow({
       tabIndex={tabbable ? 0 : -1}
       onFocus={() => onFocusRow(doc.id)}
       {...{ [ROW_ATTR]: doc.id }}
-      className="group/row relative rounded-md outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      className="group/row relative rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
     >
       <div
         ref={(element) => {
