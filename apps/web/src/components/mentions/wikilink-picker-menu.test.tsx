@@ -156,10 +156,11 @@ const press = (editor: Editor, key: string, shiftKey = false) =>
       ),
   )
 const rows = () =>
-  [...(document.querySelector('ul[aria-label="Link"]')?.querySelectorAll("button") ?? [])].map(
-    (row) => row.textContent,
-  )
-const menuText = () => document.querySelector('ul[aria-label="Link"]')?.textContent ?? ""
+  [
+    ...(document.querySelector('[role=listbox][aria-label="Link"]')?.querySelectorAll("[role=option]") ?? []),
+  ].map((row) => row.textContent)
+const menuText = () =>
+  document.querySelector('[role=listbox][aria-label="Link"]')?.parentElement?.textContent ?? ""
 
 const wikilinksOf = (json: JSONContent) => {
   const found: Array<JSONContent["attrs"]> = []
@@ -357,7 +358,7 @@ describe("Shift+Enter in the [[ picker", () => {
         },
       ]),
     )
-    expect(document.querySelector('ul[aria-label="Link"]')).toBeNull()
+    expect(document.querySelector('[role=listbox][aria-label="Link"]')).toBeNull()
   })
 
   test("with the menu closed, Shift+Enter is left to the editor", async () => {

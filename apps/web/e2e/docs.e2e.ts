@@ -160,8 +160,8 @@ test("typing [[ links another doc, and the chip opens it", async ({ page }) => {
   await editor.click()
   await page.keyboard.type("See [[Linked target")
   await page
-    .getByRole("list", { name: "Link", exact: true })
-    .getByRole("button", { name: target.title })
+    .getByRole("listbox", { name: "Link", exact: true })
+    .getByRole("option", { name: target.title })
     .first()
     .click()
 
@@ -341,11 +341,15 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
   await expect(page).toHaveURL(new RegExp(second.id))
   await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
 
-  // Enter on a tab does the same.
-  const tabs = page.getByRole("navigation", { name: "Open documents" })
-  await tabs.getByRole("link", { name: first.title }).focus()
-  await page.keyboard.press("Enter")
+  // Enter on a tab does the same. Ctrl/⌘-click opens the first note in a tab of its own.
+  await tree
+    .getByRole("button", { name: first.title, exact: true })
+    .click({ modifiers: ["ControlOrMeta"] })
   await expect(page).toHaveURL(new RegExp(first.id))
+  const tabs = page.getByRole("navigation", { name: "Open documents" })
+  await tabs.getByRole("link", { name: second.title }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(second.id))
   await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
 
   // Escape in the find bar returns to the note.

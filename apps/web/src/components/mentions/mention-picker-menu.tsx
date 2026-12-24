@@ -11,6 +11,7 @@ import {
   type MentionType,
 } from "./mention-picker.ts"
 import { usePopupPlacement } from "./popup-position.ts"
+import { useSuggestionListbox } from "./suggestion-listbox.ts"
 
 type Tab = "all" | "people" | "teams" | "tasks" | "docs" | "threads" | "events"
 
@@ -124,6 +125,10 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
   const { t } = useLingui()
   const { trigger, tab, tabs, rows, active, loading, selectTab, select } = picker
   const { ref, placement } = usePopupPlacement(trigger?.rect ?? null, rows.length)
+  const { listId, optionId } = useSuggestionListbox(
+    trigger !== null,
+    rows.length === 0 ? null : active,
+  )
 
   if (trigger === null) return null
 
@@ -177,30 +182,40 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
           </button>
         ))}
       </div>
-      <ul aria-label={t`Mention`} className="min-h-0 max-h-64 flex-1 overflow-y-auto p-1">
+      <div
+        id={listId}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- focus stays in the editor, which a <select> cannot allow
+        role="listbox"
+        aria-label={t`Mention`}
+        className="min-h-0 max-h-64 flex-1 overflow-y-auto p-1"
+      >
         {rows.map((row, position) => {
           const current = position === active
           return (
-            <li key={`${row.type}:${row.id}`}>
-              <button
-                type="button"
-                aria-current={current}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-focus ${current ? "bg-tint" : ""}`}
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  select(row)
-                }}
-              >
-                <span className="truncate">{row.label}</span>
-                <span className="shrink-0 text-xs text-fg-muted">{typeLabel[row.type]}</span>
-              </button>
-            </li>
+            <div
+              key={`${row.type}:${row.id}`}
+              id={optionId(position)}
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- focus stays in the editor, which a <select> cannot allow
+              role="option"
+              tabIndex={-1}
+              aria-selected={current}
+              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start ${current ? "bg-tint" : ""}`}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                select(row)
+              }}
+            >
+              <span className="truncate">{row.label}</span>
+              <span className="shrink-0 text-xs text-fg-muted">{typeLabel[row.type]}</span>
+            </div>
           )
         })}
-        {rows.length === 0 ? (
-          <li className="px-2 py-1 text-fg-muted">{loading ? t`Searching…` : t`No matches`}</li>
-        ) : null}
-      </ul>
+      </div>
+      {rows.length === 0 ? (
+        <output className="px-3 pb-2 text-fg-muted">
+          {loading ? t`Searching…` : t`No matches`}
+        </output>
+      ) : null}
     </div>
   )
 }

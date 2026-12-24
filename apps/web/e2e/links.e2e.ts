@@ -68,8 +68,8 @@ test("a heading wikilink follows renames, and opens its doc scrolled to the head
   await sourceEditor.click()
   await page.keyboard.type(`See [[${target.title}#${heading}`)
   await page
-    .getByRole("list", { name: "Link", exact: true })
-    .getByRole("button", { name: heading })
+    .getByRole("listbox", { name: "Link", exact: true })
+    .getByRole("option", { name: heading })
     .first()
     .click()
   const chip = sourceEditor.locator("a[data-link-chip]").first()
