@@ -7,7 +7,8 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, type Person, setupWorkspace, PASSWORD } from "@audit/testkit/fixtures"
+import { addPerson, type Person, runAs, setupWorkspace, PASSWORD } from "@audit/testkit/fixtures"
+import * as identity from "@audit/application/identity/commands"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { PgBoss } from "pg-boss"
@@ -28,6 +29,7 @@ let origin: string
 let api: ReturnType<typeof client>
 let owner: Person
 let member: Person
+let admin: Person
 let ownerCookie: string
 let adminCookie: string
 let memberCookie: string
@@ -50,7 +52,7 @@ beforeAll(async () => {
   )
   owner = await setupWorkspace(db)
   member = await addPerson(db, owner, "Mia", "member")
-  const admin = await addPerson(db, owner, "Ada", "admin")
+  admin = await addPerson(db, owner, "Ada", "admin")
   ownerCookie = await signIn(origin, owner.email)
   adminCookie = await signIn(origin, admin.email)
   memberCookie = await signIn(origin, member.email)
@@ -472,6 +474,61 @@ describe("the host API", () => {
     expect(installed.events[0]?.meta.details).toMatchObject({
       componentId: "probe",
       version: "1.0.0",
+    })
+  })
+
+  test("members are searched by name and email as the viewer's directory shows them", async () => {
+    const guest = await addPerson(db, owner, "Gus Guest", "guest")
+    const gone = await addPerson(db, owner, "Miles Gone", "member")
+    await runAs(db, owner.actor)(identity.deactivateMember.execute(gone.userId))
+    const search = async (viewer: string, q: string, limit = 10) =>
+      json<ReadonlyArray<{ id: string; name: string; email: string | null }> | { error: string }>(
+        await api.get(
+          `/api/components/probe/users-search?${new URLSearchParams({ viewer, q, limit: String(limit) })}`,
+          memberCookie,
+        ),
+      )
+    const names = (result: Awaited<ReturnType<typeof search>>) =>
+      Array.isArray(result) ? result.map((user) => user.name) : result
+    const emails = (result: Awaited<ReturnType<typeof search>>) =>
+      Array.isArray(result) ? result.map((user) => [user.name, user.email]) : result
+    // By name, ignoring case; a deactivated member is left out.
+    expect(names(await search(member.userId, "mi"))).toEqual(["Mia"])
+    // Everyone active is listed to every viewer, guests included, as the app's directory does;
+    // emails only to admins and the owner, and each person's own.
+    expect(emails(await search(guest.userId, ""))).toEqual([
+      ["Ada", null],
+      ["Gus Guest", guest.email],
+      ["Mia", null],
+      ["Owner", null],
+    ])
+    expect(emails(await search(member.userId, ""))).toEqual([
+      ["Ada", null],
+      ["Gus Guest", null],
+      ["Mia", member.email],
+      ["Owner", null],
+    ])
+    expect(emails(await search(admin.userId, ""))).toEqual([
+      ["Ada", admin.email],
+      ["Gus Guest", guest.email],
+      ["Mia", member.email],
+      ["Owner", owner.email],
+    ])
+    // Emails match only where they are shown.
+    expect(names(await search(admin.userId, "OWNER@example"))).toEqual(["Owner"])
+    expect(names(await search(guest.userId, "owner@example"))).toEqual([])
+    expect(names(await search(member.userId, "owner@example"))).toEqual([])
+    expect(names(await search(member.userId, "@example"))).toEqual(["Mia"])
+    // Those starting with the text come first; `limit` caps the list.
+    expect(names(await search(member.userId, "a", 2))).toEqual(["Ada", "Mia"])
+    // LIKE wildcards are literal.
+    expect(names(await search(member.userId, "%"))).toEqual([])
+    // An unknown, malformed or deactivated viewer gets nobody.
+    expect(await search("00000000-0000-4000-8000-000000000000", "")).toEqual([])
+    expect(await search("not-an-id", "")).toEqual([])
+    expect(await search(gone.userId, "")).toEqual([])
+    expect(await search(member.userId, "", 51)).toEqual({
+      error: "A member search returns 1 to 50 people",
     })
   })
 

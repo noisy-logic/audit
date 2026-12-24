@@ -58,7 +58,7 @@ const toHitRow = (row: HitRow): SearchHitRow => ({
 })
 
 /** Escapes LIKE wildcards so the user's text matches literally. */
-const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
+export const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
 
 /** Navigation target per entity type; the join aliases come from `hitJoins`. */
 const hitUrl = sql`(case m.type

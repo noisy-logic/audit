@@ -45,11 +45,33 @@ export interface ComponentUser {
   readonly locale: string
 }
 
+/** A member found by `users.search`, as the viewer may see them. */
+export interface ComponentUserMatch extends Omit<ComponentUser, "email"> {
+  /** `null` unless the viewer may see it in the app: admins and the owner, or their own. */
+  readonly email: string | null
+}
+
 export interface ComponentUsers {
-  /** `null` for someone who is not an active member. */
+  /**
+   * `null` for someone who is not an active member. It includes the email for the component's own
+   * use; do not show it to anyone who cannot see it in the app (see `users.search`).
+   */
   readonly get: (userId: string) => Promise<ComponentUser | null>
   /** Whether the person may do `action` (such as `doc.read`) on an entity. */
   readonly can: (userId: string, action: string, entityId: string) => Promise<boolean>
+  /**
+   * Active members as the app's member directory shows them to `viewerId`: every active member to
+   * any active member, guests included, with emails only where the viewer may see them (admins and
+   * the owner see all, others only their own; elsewhere `email` is `null`). Matches `query`
+   * (ignoring case; empty matches everyone) in names and in the emails the viewer may see, those
+   * starting with it first, then by name; at most `limit` (1 to 50). An unknown or deactivated
+   * viewer gets an empty list.
+   */
+  readonly search: (
+    viewerId: string,
+    query: string,
+    limit: number,
+  ) => Promise<ReadonlyArray<ComponentUserMatch>>
 }
 
 export interface ComponentRequest {

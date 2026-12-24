@@ -14,6 +14,7 @@ import {
   componentScheduleKey,
   findMember,
   memberCan,
+  searchMembers,
   publishComponentRealtime,
   readSecret,
   recordComponentTrail,
@@ -109,6 +110,12 @@ const JOB_CONCURRENCY = 4
 
 /** A job of a component that is not running waits this long before it is looked at again. */
 const PARK_MS = 60 * 60_000
+
+/** The id of the parked copy of job `id`: the same for every attempt of that job. */
+const parkedId = (id: string) => {
+  const hex = sha256Hex(`parked:${id}`)
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
 
 const METHODS: ReadonlyArray<ComponentMethod> = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
@@ -243,6 +250,8 @@ interface Running {
   readonly jobs: Map<string, JobHandler>
   /** The signals of its runs in progress, aborted when it stops. */
   readonly runs: Set<AbortController>
+  /** Unmarks its code as loaded (see `hold`); does nothing when it has no server module. */
+  release: () => void
   readonly events: Map<string, Array<(event: ComponentEvent) => Promise<void>>>
   search:
     | ((input: {
@@ -361,6 +370,35 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           ).pipe(Effect.annotateLogs({ component: id })),
         )
 
+      // A component's own timers and sockets run outside every call the host makes, so an error
+      // there would end the process (and, with a restart policy, loop on the same component).
+      // While some component's code is loaded, such errors are logged instead. With none, the
+      // default stays: an unhandled error is the app's own, and ending the process is safe.
+      const unhandled = (error: unknown) =>
+        log(
+          "components",
+          "error",
+          "Unhandled error outside any request, most likely in a component",
+          Cause.pretty(Cause.die(error)),
+        )
+      let live = 0
+      /** Marks one component's code loaded; the returned function, called once, unmarks it. */
+      const hold = () => {
+        if (live++ === 0) {
+          process.on("unhandledRejection", unhandled)
+          process.on("uncaughtException", unhandled)
+        }
+        let held = true
+        return () => {
+          if (!held) return
+          held = false
+          if (--live === 0) {
+            process.off("unhandledRejection", unhandled)
+            process.off("uncaughtException", unhandled)
+          }
+        }
+      }
+
       /**
        * The unpacked package. Each process unpacks it again from the stored bytes, checked against
        * the stored hash, the first time it runs it: files left in DATA_DIR are never imported
@@ -473,6 +511,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           users: {
             get: (userId) => run(findMember(userId)),
             can: (userId, action, entityId) => run(memberCan(userId, action, entityId)),
+            search: (viewerId, text, limit) => run(searchMembers(viewerId, text, limit)),
           },
           http: {
             route: (method, path, handler, routeOptions) =>
@@ -587,6 +626,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         entry.search = undefined
         entry.stop = undefined
         if (stop !== undefined) await callStop(id, stop)
+        entry.release()
       }
 
       /**
@@ -613,10 +653,15 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         } catch (error) {
           entry.closed = true
           if (error instanceof TimedOut) {
-            void pending.then(
-              (late) => (typeof late === "function" ? callStop(entry.id, late) : undefined),
-              () => undefined,
-            )
+            // Its code is still running: it stays held until the late stop function returns.
+            const release = entry.release
+            entry.release = () => undefined
+            void pending
+              .then(
+                (late) => (typeof late === "function" ? callStop(entry.id, late) : undefined),
+                () => undefined,
+              )
+              .finally(release)
           }
           throw error
         }
@@ -646,9 +691,16 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           stop: undefined,
           closed: false,
           runs: new Set(),
+          release: () => undefined,
         }
         if (component.manifest.server !== undefined) {
-          entry.stop = await startServer(entry, join(dir, component.manifest.server))
+          entry.release = hold()
+          try {
+            entry.stop = await startServer(entry, join(dir, component.manifest.server))
+          } catch (error) {
+            entry.release()
+            throw error
+          }
         }
         try {
           // Jobs put back while it was not running are due again; delayed ones keep their time.
@@ -662,12 +714,14 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         } catch (error) {
           entry.closed = true
           if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          entry.release()
           throw error
         }
         if (disposed) {
           // The server stopped while this one was starting.
           entry.closed = true
           if (entry.stop !== undefined) await callStop(entry.id, entry.stop)
+          entry.release()
           return
         }
         running.set(component.id, entry)
@@ -815,17 +869,24 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       // back for later, unless a schedule sent it: the schedule sends the next one.
       yield* jobs.work(
         componentJob,
-        (payload) =>
+        (payload, run) =>
           Effect.gen(function* () {
             const entry = running.get(payload.component)
             if (entry === undefined) {
               if (payload.scheduled === true) return
               const row = yield* store.find(payload.component as ComponentId)
               if (row === undefined || row.status === "uninstalled") return
+              // The copy's id comes from this job's, so if the process dies before this job is
+              // marked done, its retry parks under the same id and adds nothing.
               yield* jobs.enqueue(
                 componentJob,
                 { ...payload, parked: true },
-                { startAfter: new Date(Date.now() + PARK_MS), group: payload.component },
+                {
+                  startAfter: new Date(Date.now() + PARK_MS),
+                  group: payload.component,
+                  id: parkedId(run.id),
+                  ...(run.singletonKey === undefined ? {} : { singletonKey: run.singletonKey }),
+                },
               )
               return
             }

@@ -45,6 +45,19 @@ const server: ComponentServer = {
     host.http.route("GET", "/users/:id", async ({ params }) =>
       json(await host.users.get(params.id!)),
     )
+    host.http.route("GET", "/users-search", async ({ query }) => {
+      try {
+        return json(
+          await host.users.search(
+            query.get("viewer") ?? "",
+            query.get("q") ?? "",
+            Number(query.get("limit") ?? "10"),
+          ),
+        )
+      } catch (error) {
+        return json({ error: (error as Error).message })
+      }
+    })
     host.http.route("GET", "/can/:entityId", async ({ params, user }) =>
       json({ can: await host.users.can(user.id, "entity.read", params.entityId!) }),
     )

@@ -22,6 +22,7 @@ import {
 let db: TestDatabase
 let running: RunningServer | undefined
 let origin: string
+let listenersBefore = 0
 let api: ReturnType<typeof client>
 let cookie: string
 let email: string
@@ -101,12 +102,29 @@ beforeAll(async () => {
   bundled = db.config.componentsDir
   await mkdir(bundled, { recursive: true })
   email = (await setupWorkspace(db)).email
+  listenersBefore = process.listenerCount("unhandledRejection")
   await start()
 }, 60_000)
 
 afterAll(async () => {
   await stop()
   await db?.drop()
+})
+
+describe("process error listeners", () => {
+  test("are registered only while some component's code is loaded", async () => {
+    const count = () => process.listenerCount("unhandledRejection")
+    expect(count()).toBe(listenersBefore)
+    const file = await buildCustom(
+      bundled,
+      "listened",
+      `export default { activate: async () => {} }`,
+    )
+    expect((await install(file)).status).toBe(200)
+    expect(count()).toBe(listenersBefore + 1)
+    expect((await api.post("/api/admin/components/listened/disable", cookie)).status).toBe(200)
+    expect(count()).toBe(listenersBefore)
+  })
 })
 
 describe("a client that goes away mid-change", () => {
@@ -206,6 +224,51 @@ describe("activation", () => {
     expect(String(probe.lateRouteRefused)).toContain("after the component stopped")
     expect((await api.get("/api/components/late-start/late", cookie)).status).toBe(404)
   })
+
+  test("when releasing its parked jobs fails, it is stopped and reported failed", async () => {
+    const file = await buildCustom(
+      bundled,
+      "release-fails",
+      `export default { activate: async () => async () => { globalThis.releaseStopped = true } }`,
+    )
+    expect((await install(file)).status).toBe(200)
+    expect((await api.post("/api/admin/components/release-fails/disable", cookie)).status).toBe(200)
+    await sql(`
+      insert into pgboss.job (name, data, start_after)
+      values ('component.job',
+        '{"component":"release-fails","job":"x","data":{},"parked":true}', now() + interval '1 hour');
+      create function refuse_release() returns trigger language plpgsql as $$
+        begin raise exception 'release refused'; end $$;
+      create trigger refuse_release before update on pgboss.job for each row
+        when (new.data->>'component' = 'release-fails') execute function refuse_release();`)
+    try {
+      delete probe.releaseStopped
+      const response = await api.post("/api/admin/components/release-fails/enable", cookie, {
+        password: PASSWORD,
+      })
+      expect(response.status).toBe(422)
+      expect(probe.releaseStopped).toBe(true)
+      expect(await statusOf("release-fails")).toMatchObject({ status: "failed", active: false })
+    } finally {
+      await sql(`
+        drop trigger refuse_release on pgboss.job;
+        drop function refuse_release();`)
+    }
+  })
+
+  test("a stop function that never returns does not hold up a disable", async () => {
+    const file = await buildCustom(
+      bundled,
+      "stuck-stop",
+      `export default { activate: async () => () => new Promise(() => {}) }`,
+    )
+    expect((await install(file)).status).toBe(200)
+    const started = Date.now()
+    expect((await api.post("/api/admin/components/stuck-stop/disable", cookie)).status).toBe(200)
+    // The test server's stop limit is 500 ms.
+    expect(Date.now() - started).toBeLessThan(3_000)
+    expect(await statusOf("stuck-stop")).toMatchObject({ status: "disabled", active: false })
+  })
 })
 
 describe("jobs", () => {
@@ -281,6 +344,52 @@ describe("jobs", () => {
     expect(states.filter((row) => row.n === "1" && row.state !== "completed")).toEqual([])
   })
 
+  test("a parked job keeps its key, and parking it again after a crash adds nothing", async () => {
+    const boss = new PgBoss({
+      connectionString: Redacted.value(db.config.databaseUrl),
+      schema: "pgboss",
+      supervise: false,
+      schedule: false,
+    })
+    await boss.start()
+    const originals: Array<string | null> = []
+    try {
+      originals.push(
+        await boss.send(
+          "component.job",
+          { component: "quick-jobs", job: "work", data: { n: 3 } },
+          { singletonKey: "quick-jobs:work:k3" },
+        ),
+        await boss.send("component.job", { component: "quick-jobs", job: "work", data: { n: 4 } }),
+      )
+    } finally {
+      await boss.stop({ graceful: false, close: true })
+    }
+    const parkedCopies = () =>
+      sql<{ n: string; key: string | null }>(`
+        select data->'data'->>'n' as n, singleton_key as key from pgboss.job
+        where name = 'component.job' and data->'data'->>'n' in ('3', '4')
+          and data->>'parked' = 'true' order by n`)
+    const done = () =>
+      sql<{ state: string }>(
+        `select state from pgboss.job where id in ('${originals.join("', '")}')`,
+      ).then((rows) =>
+        rows.length === 2 && rows.every((row) => row.state === "completed") ? true : undefined,
+      )
+    const copies = [
+      { n: "3", key: "quick-jobs:work:k3" },
+      { n: "4", key: null },
+    ]
+    await eventually(done)
+    expect(await parkedCopies()).toEqual(copies)
+    // As if the process died after parking it and before marking it done: pg-boss runs it again.
+    await sql(
+      `update pgboss.job set state = 'retry', start_after = now() where id in ('${originals.join("', '")}')`,
+    )
+    await eventually(done)
+    expect(await parkedCopies()).toEqual(copies)
+  })
+
   const overrun = () =>
     buildCustom(
       bundled,
@@ -306,7 +415,9 @@ describe("jobs", () => {
 
   const logged = (name: string) =>
     eventually(async () =>
-      ((probe.overrunLog ?? []) as Array<[string, number, boolean?]>).find(([event]) => event === name),
+      ((probe.overrunLog ?? []) as Array<[string, number, boolean?]>).find(
+        ([event]) => event === name,
+      ),
     )
 
   test("a job past its limit is told to stop, and keeps its slot until it does", async () => {

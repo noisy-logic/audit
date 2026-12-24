@@ -5,6 +5,7 @@ import {
   IdentityReads,
   IdentityStore,
   type InviteRecord,
+  type MemberMatch,
   type MemberRecord,
   type WorkspaceRecord,
 } from "@audit/application/identity/ports"
@@ -28,11 +29,12 @@ import {
 } from "@audit/db/schema"
 import type { FileId, InviteId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
 import type { SignupPolicy, Team, TeamMember } from "@audit/domain/identity/schema"
-import { and, asc, count, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { SESSION_EXPIRES_IN_SECONDS } from "../auth/better-auth.ts"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
 import { visibilityCondition } from "./authz.ts"
+import { likeEscape } from "./search.ts"
 import { uniqueViolation } from "./errors.ts"
 import { mergedSettings, publicSettings } from "./workspace-settings.ts"
 
@@ -538,6 +540,43 @@ export const IdentityReadsLive = Layer.effect(
             ),
             Effect.orDie,
           ),
+      searchMembers: (text, limit, emailsOf) => {
+        const escaped = likeEscape(text)
+        const contains = `%${escaped}%`
+        const prefix = `${escaped}%`
+        const emailMatches = (pattern: string) =>
+          emailsOf === "all"
+            ? ilike(user.email, pattern)
+            : and(eq(user.id, emailsOf), ilike(user.email, pattern))
+        return db
+          .select({
+            userId: user.id,
+            email: user.email,
+            displayName: userProfiles.displayName,
+            role: workspaceMembers.role,
+            locale: userProfiles.locale,
+          })
+          .from(workspaceMembers)
+          .innerJoin(user, eq(user.id, workspaceMembers.userId))
+          .innerJoin(userProfiles, eq(userProfiles.userId, workspaceMembers.userId))
+          .where(
+            and(
+              isNull(userProfiles.deactivatedAt),
+              or(ilike(userProfiles.displayName, contains), emailMatches(contains)),
+            ),
+          )
+          .orderBy(
+            sql`(${or(ilike(userProfiles.displayName, prefix), emailMatches(prefix))}) desc`,
+            asc(userProfiles.displayName),
+          )
+          .limit(limit)
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row): MemberMatch => ({ ...row, userId: row.userId as UserId })),
+            ),
+            Effect.orDie,
+          )
+      },
       listInvites: () =>
         db
           .select()

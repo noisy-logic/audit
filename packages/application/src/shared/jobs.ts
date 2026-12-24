@@ -34,6 +34,15 @@ export interface EnqueueOptions {
   readonly singletonSeconds?: number
   /** Jobs of one group can be capped together by a worker's `perGroup`. */
   readonly group?: string
+  /** A UUID for the job; enqueuing again under an id already taken does nothing. */
+  readonly id?: string
+}
+
+/** The job a worker is handling. */
+export interface JobRun {
+  /** Stays the same across its retries. */
+  readonly id: string
+  readonly singletonKey: string | undefined
 }
 
 export interface WorkOptions {
@@ -55,7 +64,7 @@ export interface JobsShape {
   /** Starts a worker; failures are logged and retried. */
   readonly work: <J extends JobDefinition, R>(
     job: J,
-    handler: (data: JobData<J>) => Effect.Effect<void, unknown, R>,
+    handler: (data: JobData<J>, run: JobRun) => Effect.Effect<void, unknown, R>,
     options?: WorkOptions,
   ) => Effect.Effect<void, never, R>
   /**
