@@ -1,14 +1,15 @@
 import { useLingui, Trans } from "@lingui/react/macro"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { KeyRound } from "lucide-react"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { formValue, TextField, useFormCheck } from "../components/form.tsx"
-import { authClient } from "../lib/auth.ts"
+import { authClient, clearPendingSignOut, pendingSignOut } from "../lib/auth.ts"
+import { subscribeOnline } from "../lib/connection.ts"
 import { sessionQuery, setupStatusQuery } from "../lib/queries.ts"
 
 export const Route = createFileRoute("/login")({
@@ -30,12 +31,27 @@ function LoginPage() {
   const [failed, setFailed] = useState<string | null>(null)
   const setup = useQuery(setupStatusQuery)
   const fields = useFormCheck()
+  // Signed out while offline: this browser kept nothing of theirs, the server's session still runs.
+  const [leaving, setLeaving] = useState(() => pendingSignOut() !== null)
+  useEffect(() => {
+    if (!leaving) return
+    // Asking for the session ends it as soon as the server answers (`sessionQuery`).
+    const retry = () => {
+      void queryClient
+        .fetchQuery({ ...sessionQuery, staleTime: 0 })
+        .catch(() => null)
+        .then(() => setLeaving(pendingSignOut() !== null))
+    }
+    return subscribeOnline(retry)
+  }, [leaving, queryClient])
   // A refused sign-in shows under the last field, where the field's own error would be.
   const codeError = failed ?? fields.errorFor("code")
   const passwordError = failed ?? fields.errorFor("password")
 
   // Whatever is cached belongs to the session before this one, possibly another person's.
   const finish = async () => {
+    // Signing in again replaces a session that ended only on this browser.
+    clearPendingSignOut()
     queryClient.removeQueries()
     await navigate({ to: "/" })
   }
@@ -190,6 +206,14 @@ function LoginPage() {
         </span>
       }
     >
+      {leaving && (
+        <output className="mb-4 block rounded-md bg-recessed p-2 text-sm">
+          <Trans>
+            You signed out while offline. Nothing of yours is kept in this browser, and your session
+            ends as soon as the server can be reached.
+          </Trans>
+        </output>
+      )}
       <form className="space-y-4" noValidate onSubmit={(event) => void onCredentials(event)}>
         <TextField
           name="email"

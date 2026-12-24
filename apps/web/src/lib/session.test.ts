@@ -1,8 +1,9 @@
 import "../../test/dom.ts"
 import { beforeEach, describe, expect, test } from "bun:test"
-import { serveApi } from "../../test/api.ts"
+import { apiRequests, serveApi } from "../../test/api.ts"
 import type { Me } from "@audit/domain/identity/schema"
 import { sessionQuery } from "./queries.ts"
+import { endSession, pendingSignOut } from "./auth.ts"
 
 const member: Me = {
   userId: "0190a3c4-0000-7000-8000-0000000000aa" as Me["userId"],
@@ -50,5 +51,34 @@ describe("sessionQuery", () => {
       throw new TypeError("Failed to fetch")
     })
     await expect(runSession()).rejects.toBeDefined()
+  })
+
+  test("signing out offline ends the session the first time the server answers", async () => {
+    serveApi(() => {
+      throw new TypeError("Failed to fetch")
+    })
+    expect(await endSession(member.userId)).toBe(false)
+    expect(pendingSignOut()).toBe(member.userId)
+    // Back online, the cookie still names them: the browser stays signed out and the session ends.
+    serveApi((request) =>
+      request.url.pathname === "/api/me"
+        ? Response.json(member)
+        : request.url.pathname === "/api/auth/sign-out"
+          ? Response.json({ success: true })
+          : undefined,
+    )
+    expect(await runSession()).toBeNull()
+    expect(apiRequests.map((request) => request.url.pathname)).toContain("/api/auth/sign-out")
+    expect(pendingSignOut()).toBeNull()
+  })
+
+  test("someone else signing in after an offline sign-out stays signed in", async () => {
+    serveApi(() => {
+      throw new TypeError("Failed to fetch")
+    })
+    await endSession("someone-else")
+    serveApi((request) => (request.url.pathname === "/api/me" ? Response.json(member) : undefined))
+    expect(await runSession()).toEqual(member)
+    expect(pendingSignOut()).toBeNull()
   })
 })

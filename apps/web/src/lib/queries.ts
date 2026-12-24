@@ -9,6 +9,7 @@ import type {
   TaskFilter,
 } from "@audit/domain/tasks/schema"
 import { callApi } from "./api.ts"
+import { clearPendingSignOut, endSession, pendingSignOut } from "./auth.ts"
 import { LAST_PERSON_KEY } from "./person-storage.ts"
 import { appendColumnPage } from "./board-view.ts"
 import { errorKind } from "./errors.ts"
@@ -78,19 +79,28 @@ const rememberMe = (me: Me | null): void => {
 /**
  * The signed-in user, or `null` when there is no session. Never throws on 401. When the server
  * cannot be reached, the person stays signed in as last seen (the frame says it is offline); only
- * the server saying "not signed in" signs them out.
+ * the server saying "not signed in" signs them out. A sign-out made while offline (`endSession`)
+ * ends the session the first time the server answers with it.
  */
 export const sessionQuery = queryOptions({
   queryKey: keys.session,
   queryFn: () =>
     callApi((api) => api.me.get()).then(
-      (me) => {
+      async (me) => {
+        const leaving = pendingSignOut()
+        if (leaving === me.userId) {
+          await endSession(me.userId)
+          return null
+        }
+        // Someone else signed in since.
+        if (leaving !== null) clearPendingSignOut()
         rememberMe(me)
         return me
       },
       (error: unknown) => {
         const kind = errorKind(error)
         if (kind === "unauthorized") {
+          clearPendingSignOut()
           rememberMe(null)
           return null
         }
