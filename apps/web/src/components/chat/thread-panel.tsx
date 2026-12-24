@@ -16,6 +16,7 @@ import { ErrorMessage } from "../feedback.tsx"
 import { SidePaneHeader } from "./channel-details.tsx"
 import { channelTitle } from "./channel-title.ts"
 import { Composer } from "./composer.tsx"
+import { FileDropTarget, useFileDrop } from "./file-drop.tsx"
 import { MessageItem } from "./message-item.tsx"
 import { continuesGroup } from "./timeline.ts"
 
@@ -142,9 +143,18 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
 
   const following = thread.data?.following ?? false
   const archived = channel !== undefined && channel.archivedAt !== null
+  const attachFiles = useRef<((files: ReadonlyArray<File>) => void) | null>(null)
+  const { over: dropping, dropProps } = useFileDrop(
+    archived ? null : (files) => attachFiles.current?.(files),
+  )
 
   return (
-    <aside aria-label={t`Thread`} className="flex h-full min-h-0 flex-1 flex-col bg-surface">
+    <aside
+      aria-label={t`Thread`}
+      className="relative flex h-full min-h-0 flex-1 flex-col bg-surface"
+      {...dropProps}
+    >
+      {dropping ? <FileDropTarget /> : null}
       <SidePaneHeader
         title={t`Thread`}
         subtitle={channel === undefined ? undefined : channelTitle(channel)}
@@ -269,6 +279,7 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
             focusOnMount
             channelId={channelId}
             draftKey={`thread:${rootId}`}
+            attachFilesRef={attachFiles}
             docParentId={channel?.projectId ?? null}
             placeholder={t`Reply in thread`}
             submitLabel={t`Send`}

@@ -39,6 +39,7 @@ import { SlashCommand, type SlashItem, type SlashState } from "../docs/slash.ts"
 import { SlashMenu } from "../docs/slash-menu.tsx"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
 import { useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
+import { AttachmentCaret } from "./attachment-caret.ts"
 import { emptyDoc } from "../task-panel/rich-text.ts"
 import { callApi } from "../../lib/api.ts"
 import { uploadFile } from "../../lib/upload.ts"
@@ -382,6 +383,8 @@ interface ComposerProps {
   readonly docParentId?: EntityId | null
   /** Takes focus when it mounts, with the caret at the end (editing a message). */
   readonly focusOnMount?: boolean
+  /** Set to attach files to this message while it is mounted (files dropped on the chat pane). */
+  readonly attachFilesRef?: { current: ((files: ReadonlyArray<File>) => void) | null }
 }
 
 /**
@@ -401,6 +404,7 @@ export function Composer({
   draftKey,
   docParentId = null,
   focusOnMount = false,
+  attachFilesRef,
 }: ComposerProps) {
   const { t } = useLingui()
   const hintId = useId()
@@ -455,6 +459,7 @@ export function Composer({
       MentionShortcuts,
       links,
       ChatNewline,
+      AttachmentCaret,
     ],
     enableInputRules: CHAT_INPUT_RULES,
     content: startDoc as JSONContent,
@@ -578,6 +583,13 @@ export function Composer({
   useEffect(() => {
     attachRef.current = (files) => void attach(files)
   })
+  useEffect(() => {
+    if (attachFilesRef === undefined) return
+    attachFilesRef.current = (files) => attachRef.current(files)
+    return () => {
+      attachFilesRef.current = null
+    }
+  }, [attachFilesRef])
 
   const toggleFormatting = () => {
     const next = !formatting

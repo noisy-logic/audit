@@ -33,6 +33,7 @@ import type { DetailsTab } from "./chat-model.ts"
 import { ChannelHeader } from "./channel-header.tsx"
 import { channelTitle } from "./channel-title.ts"
 import { Composer } from "./composer.tsx"
+import { FileDropTarget, useFileDrop } from "./file-drop.tsx"
 import { ChannelSettingsDialog, MessageToTaskDialog } from "./dialogs.tsx"
 import { MessageItem } from "./message-item.tsx"
 import { typingLabel } from "./typing.ts"
@@ -447,6 +448,12 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   })
 
   const typing = viewers.filter((viewer) => viewer.typing && viewer.userId !== meId)
+  const attachFiles = useRef<((files: ReadonlyArray<File>) => void) | null>(null)
+  const { over: dropping, dropProps } = useFileDrop(
+    header.data?.channel.isMember === true && header.data.channel.archivedAt === null
+      ? (files) => attachFiles.current?.(files)
+      : null,
+  )
 
   if (header.isPending) return <ConversationSkeleton />
   if (header.isError) {
@@ -519,7 +526,12 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   )
 
   return (
-    <section aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col bg-surface">
+    <section
+      aria-labelledby={titleId}
+      className="relative flex min-h-0 flex-1 flex-col bg-surface"
+      {...dropProps}
+    >
+      {dropping ? <FileDropTarget /> : null}
       <ChannelHeader
         data={data}
         titleId={titleId}
@@ -630,6 +642,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
             initial={draft?.body}
             draftKey={`channel:${channelId}`}
             docParentId={data.channel.projectId}
+            attachFilesRef={attachFiles}
             placeholder={t`Message ${title}`}
             submitLabel={t`Send`}
             onTyping={(typingNow) => sendTyping(scope, typingNow)}

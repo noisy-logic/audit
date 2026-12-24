@@ -3394,6 +3394,10 @@ msgstr "Drag to resize, click to collapse"
 msgid "Drop cancelled."
 msgstr "Drop cancelled."
 
+#: ../../apps/web/src/components/chat/file-drop.tsx
+msgid "Drop files to attach them to your message"
+msgstr "Drop files to attach them to your message"
+
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Drop to open below"
 msgstr "Drop to open below"
