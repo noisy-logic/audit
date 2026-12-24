@@ -72,7 +72,7 @@ describe("reading", () => {
     expect(download.headers.get("content-type")).toBe("application/pdf")
     expect(Buffer.from(await download.arrayBuffer()).equals(PDF_BYTES)).toBe(true)
 
-    const cid = /src="https:\/\/app\.example\.test\/hooks\/mail(\/cid\/[^"]+)"/.exec(
+    const cid = /src="https:\/\/app\.example\.test\/hooks\/mail(\/cid\?t=[^"]+)"/.exec(
       message.document,
     )?.[1]
     expect(cid).toBeDefined()
@@ -256,7 +256,7 @@ describe("search", () => {
     expect(await search("pay friday")).toEqual(["Invoice for March"])
     expect(await search("'; drop table messages; --")).toEqual([])
     expect(await search("")).toEqual([])
-    const hits = await h.host.searchProvider()({ userId: "alice", text: "beach", limit: 5 })
+    const hits = await h.host.searchProvider()({ userId: h.alice.id, text: "beach", limit: 5 })
     expect(hits).toEqual([
       expect.objectContaining({
         title: "Holiday photos",
