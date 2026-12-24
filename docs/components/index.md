@@ -1,0 +1,141 @@
+# Writing a component
+
+A component is a folder that builds into a package (`<id>-<version>.zip`) the workspace owner
+installs. It runs inside the server with the server's full rights, so treat its code with the same
+care as the server's (see [0004](../decisions/0004-components.md)).
+
+## Layout
+
+```
+components/hello/
+  audit-component.json   the manifest, as shipped
+  src/server.ts          server module (optional)
+  src/web.tsx            web module (optional)
+  src/style.css          stylesheet (optional)
+  migrations/*.sql       migrations of its own schema (optional)
+```
+
+Build it with:
+
+```sh
+bun packages/component-sdk/src/build.ts components/hello        # → components/dist/hello-1.0.0.zip
+bun packages/component-sdk/src/build.ts components/hello --out /tmp/packages
+```
+
+The builder checks the manifest as the server does, bundles `src/server.ts` for Bun with its
+dependencies, bundles the web module for the browser, copies the stylesheet and migrations, and
+writes the zip deterministically: the same sources give the same bytes. `components/dist` is the
+server's default `COMPONENTS_DIR` in development, and the container image builds every folder under
+`components/` that has a manifest into `/app/components`.
+
+## The manifest
+
+`audit-component.json` is typed by `@audit/component-sdk/manifest`. The server refuses keys it does
+not know.
+
+```json
+{
+  "manifestVersion": 1,
+  "id": "hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "description": { "en": "Says hello.", "pt-BR": "Diz olá." },
+  "engines": { "audit": ">=2.1.0 <3" },
+  "server": "server.js",
+  "web": "web.js",
+  "style": "style.css",
+  "migrations": "migrations",
+  "permissions": ["members.read", "notifications"],
+  "contributes": {
+    "navigation": [{ "page": "/", "label": "Hello", "icon": "hand" }],
+    "pages": [{ "path": "/", "title": "Hello" }],
+    "search": { "title": "Greetings" }
+  },
+  "csp": { "connect-src": ["https://api.example.com"] },
+  "permissionsPolicy": ["microphone"]
+}
+```
+
+- `id`: lowercase letters, digits and `-`, starting with a letter, at most 40 characters. It names
+  the schema (`component_hello`), the routes (`/api/components/hello/…`), the hooks
+  (`/hooks/hello/…`) and the pages (`/x/hello/…`).
+- `version`: semantic version. A higher version installs as an update; a lower one is refused.
+- `engines.audit`: the audit versions it runs on, as an npm semver range.
+- `permissions`: shown to the owner before installing. They inform; they are not enforced.
+- `csp`: origins the web module needs, per directive (`connect-src`, `img-src`, `media-src`,
+  `frame-src`). Only `https:` and `wss:` origins, with at most a `*.` subdomain wildcard;
+  `script-src` cannot be extended.
+- `permissionsPolicy`: browser features its pages use (`camera`, `microphone`, `display-capture`).
+
+## The server module
+
+```ts
+import { defineServer } from "@audit/component-sdk/server"
+
+export default defineServer({
+  activate: async (host) => {
+    host.http.route("GET", "/greetings", async ({ user }) => {
+      const rows = await host.db.query("select text from greetings where user_id = $1", [user.id])
+      return Response.json(rows)
+    })
+    host.jobs.handle("greet", async (data) => {
+      const { userId } = data as { userId: string }
+      await host.notifications.send({ userId, title: "Hello!", path: "/" })
+    })
+    await host.jobs.schedule("greet-everyone", "0 9 * * *")
+    return async () => {
+      // Stop timers and connections started above.
+    }
+  },
+})
+```
+
+`activate` runs when the component is enabled and at every server start; the function it returns
+runs when it is disabled, updated or the server stops. What the host offers:
+
+| API                      | What it does                                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `host.db`                | Queries (`$1` parameters) as the app's database role, with the component's schema first on the search path; `transaction` commits when its function resolves, rolls back when it rejects. |
+| `host.secrets`           | Values sealed under the server secret, re-sealed by `audit rotate-secret`.                                                                                                                |
+| `host.users`             | An active member by id, and whether they may do an action (`doc.read`, `task.update`, …) on an entity. Check it before returning app content: the host does not.                          |
+| `host.http.route`        | `/api/components/<id><path>` for signed-in members, with `:name` parameters. Writes need the app's origin like every API route.                                                           |
+| `host.http.hook`         | `/hooks/<id><path>` for anyone, without a session or origin check. Verify the caller yourself, for example with a signature or a secret.                                                  |
+| `host.jobs`              | `handle`, `enqueue` (JSON data, optional `startAfter` and `singletonKey`) and `schedule` (cron, UTC). Jobs of a stopped component wait; a rejected job is retried.                        |
+| `host.events.on`         | App events such as `TaskChanged` after they commit. Best effort: an event published while the server stops is lost.                                                                       |
+| `host.notifications`     | A notification to one member's inbox, push and email, by their settings and quiet hours. The same `groupKey` within five minutes folds into one.                                          |
+| `host.realtime`          | Tells one member's open tabs that a topic changed. Send ids, never private content (8 KB at most).                                                                                        |
+| `host.search.provide`    | Results for the search palette, under the manifest's `contributes.search.title`. Return only what that person may see.                                                                    |
+| `host.trail.record`      | An audit entry `component.<id>.<action>`, as the member who did it.                                                                                                                       |
+| `host.net.resolvePublic` | The public addresses of a host name someone typed; rejects private, loopback and link-local ones. Connect to a returned address, not the name again.                                      |
+| `host.log`               | Server logs, tagged with the component id.                                                                                                                                                |
+
+### Limits
+
+| Call                      | Time limit | Beyond it                            |
+| ------------------------- | ---------- | ------------------------------------ |
+| `activate`, module import | 30 s       | the component is marked failed       |
+| its stop function         | 10 s       | logged; the server goes on           |
+| a route or hook           | 30 s       | `504`; a throw answers `500`, logged |
+| an event handler          | 30 s       | logged                               |
+| a job                     | 10 min     | the job fails and is retried         |
+| a search provider         | 2 s        | its results are left out             |
+
+## Migrations
+
+Files in the migrations folder run in name order (`0001_init.sql`, `0002_…`), each once, as the
+database owner, with the component's schema first on the search path. All pending files of one
+version run in one transaction: one failing file rolls them all back, so the update is refused and
+the previous version keeps running. A file that already ran must not change; add a new one. Because
+of the transaction, `CREATE INDEX CONCURRENTLY` cannot be used.
+
+## The web module
+
+The web module and stylesheet are served from `/components/<id>/<version>/…` to signed-in members,
+and listed by `GET /api/components`. How the app mounts them, and which shared modules (React, the
+UI kit) it provides, is decided with the web host; until then the builder bundles everything
+(`webExternals()` in the builder).
+
+## Testing
+
+`apps/server/test/fixtures/components/probe` is a component that uses every host API, and
+`apps/server/test/components.test.ts` drives it through the real server; it is a working example.
