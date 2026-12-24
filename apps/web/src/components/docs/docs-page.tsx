@@ -541,9 +541,7 @@ export const DocsWorkspace = ({
   const commentDone = useEffectEvent(() => onCommentDone?.())
   useEffect(() => {
     if (comment === undefined) return
-    openComments()
     const started = Date.now()
-    let frame = 0
     const find = () => {
       const element = document.querySelector<HTMLElement>(
         `[data-comment-id="${CSS.escape(comment)}"]`,
@@ -561,7 +559,11 @@ export const DocsWorkspace = ({
       element.dataset.targeted = ""
       commentDone()
     }
-    find()
+    // On the next frame: the panel opens once the doc page itself is on screen.
+    let frame = requestAnimationFrame(() => {
+      openComments()
+      find()
+    })
     return () => cancelAnimationFrame(frame)
   }, [comment])
 
