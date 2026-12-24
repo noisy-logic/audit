@@ -517,6 +517,10 @@ export const startRealtime = (
   let connectionId: string | undefined
   let restart: AbortController | undefined
   let restartRequested = false
+  // A server restart was seen (`resumeFrom`): every attempt resumes from nothing until one got its
+  // `Hello`, which refetches the live queries. A response arriving after an attempt that ended
+  // early would otherwise give the next one a position to resume from and skip the resync.
+  let mustResync = false
 
   const requestRestart = () => {
     restartRequested = true
@@ -554,7 +558,9 @@ export const startRealtime = (
       restart = new AbortController()
       restartRequested = false
       const scopes = [...ALWAYS_SCOPES, ...subscriptions.list()]
-      resume = resumeFrom(resume, takeOldestPosition())
+      const next = resumeFrom(resume, takeOldestPosition())
+      if (next === undefined && resume !== undefined) mustResync = true
+      resume = mustResync ? undefined : next
       covered = resume
       try {
         await Effect.runPromise(
@@ -567,6 +573,7 @@ export const startRealtime = (
             (id, seq) => {
               connectionId = id
               attempt = 0
+              mustResync = false
               reportServerReachable(true)
               // Covered up to `seq` now, even if no event arrives before the next restart.
               resume = { connectionId: id, lastSeq: seq }
