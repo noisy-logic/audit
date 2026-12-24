@@ -33,7 +33,7 @@ import { SavedFilters } from "../components/board/saved-filters.tsx"
 import { NewTaskDialog } from "../components/board/new-task-dialog.tsx"
 import { focusCardTitle } from "../components/board/task-card.tsx"
 import { TaskQuickEdit, type QuickEditMode } from "../components/board/task-quick-edit.tsx"
-import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
+import { LazyTaskSheet } from "../components/task-panel/lazy-task-sheet.tsx"
 import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
 import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { initials } from "../components/shell/path.ts"
@@ -394,7 +394,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
         }}
         onCreate={createTask}
       />
-      <TaskSheet
+      <LazyTaskSheet
         project={project}
         number={search.task}
         commentId={search.comment}

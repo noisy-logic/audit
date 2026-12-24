@@ -24,7 +24,7 @@ import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
 import { WithProject } from "../components/list/with-project.tsx"
 import { useAnnounceResults } from "../components/list/announce-results.ts"
 import { taskNumber } from "../components/board/board-model.ts"
-import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
+import { LazyTaskSheet } from "../components/task-panel/lazy-task-sheet.tsx"
 import { boardsQuery, labelsQuery, membersQuery, taskListPagesQuery } from "../lib/queries.ts"
 
 /**
@@ -208,7 +208,7 @@ function ProjectList({ project }: { readonly project: ProjectSummary }) {
           onDone={() => setSelected(new Set())}
         />
       )}
-      <TaskSheet
+      <LazyTaskSheet
         project={project}
         number={openNumber}
         commentId={openComment}

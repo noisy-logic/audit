@@ -1,6 +1,5 @@
 import { Result, Schema } from "effect"
 import { ListTasksQuery, TaskFilter, type TaskCard } from "@audit/domain/tasks/schema"
-import { allDayInstant } from "../../lib/calendar.ts"
 
 /** Keys that hold plain strings; TanStack's default search parser turns "123" into a number. */
 const STRING_KEYS = ["assigneeId", "labelId", "tag", "dueAfter", "dueBefore", "text"] as const
@@ -73,7 +72,8 @@ export const parseCommentId = (value: unknown): string | undefined =>
  * Start of a `YYYY-MM-DD` day as the server reads the date filters: UTC midnight, the instant due
  * dates are stored at, so a task due that day is on that day in every time zone.
  */
-const dayStart = (day: string) => allDayInstant(day).getTime()
+// Same instant as `allDayInstant`, written here so the app shell does not load lib/calendar.
+const dayStart = (day: string) => new Date(`${day}T00:00:00Z`).getTime()
 
 /**
  * The list's filters, applied in the browser where an endpoint returns every task at once (My

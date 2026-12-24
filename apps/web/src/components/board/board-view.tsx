@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
 import {
   closestCorners,
+  pointerWithin,
+  type CollisionDetection,
   DndContext,
   DragOverlay,
   KeyboardSensor,
@@ -44,6 +46,15 @@ import { useCollapsedColumns } from "./hooks.ts"
 import { useScrollFade } from "../use-scroll-fade.ts"
 
 const NO_IDS: ReadonlyArray<string> = []
+
+/**
+ * The droppable under the pointer first, so a drop in the empty middle of a column lands there;
+ * nearest corners otherwise (keyboard drags, the pointer between columns).
+ */
+const detectCollision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  return hits.length > 0 ? hits : closestCorners(args)
+}
 
 /** Handlers must keep their identity across renders: columns and cards are memoised on them. */
 export interface BoardViewProps {
@@ -264,7 +275,7 @@ export function BoardView({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={detectCollision}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
