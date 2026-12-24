@@ -37,6 +37,7 @@ import type { NewTaskInput } from "./board-mutations.ts"
 import { BoardColumn } from "./board-column.tsx"
 import { TaskCardBody } from "./task-card.tsx"
 import { useCollapsedColumns } from "./hooks.ts"
+import { useScrollFade } from "../use-scroll-fade.ts"
 
 const NO_IDS: ReadonlyArray<string> = []
 
@@ -201,24 +202,8 @@ export function BoardView({
     [setCollapsed],
   )
 
-  const scrollerRef = useRef<HTMLDivElement>(null)
-  const [moreEnd, setMoreEnd] = useState(false)
-  useEffect(() => {
-    const el = scrollerRef.current
-    if (el === null) return
-    const measure = () => setMoreEnd(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
-    measure()
-    el.addEventListener("scroll", measure, { passive: true })
-    const resizes = new ResizeObserver(measure)
-    resizes.observe(el)
-    const columns = new MutationObserver(measure)
-    columns.observe(el, { childList: true })
-    return () => {
-      el.removeEventListener("scroll", measure)
-      resizes.disconnect()
-      columns.disconnect()
-    }
-  }, [])
+  // Columns cut off at either edge fade there, so a cut column reads as "scroll for more".
+  const [fadeRef, fadeClass] = useScrollFade()
 
   return (
     <DndContext
@@ -239,12 +224,8 @@ export function BoardView({
       }}
     >
       <div
-        ref={scrollerRef}
-        className={
-          moreEnd
-            ? "flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-2 [mask-image:linear-gradient(to_left,transparent,black_2.5rem)] motion-reduce:[mask-image:none]"
-            : "flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-2"
-        }
+        ref={fadeRef}
+        className={`flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-2 ${fadeClass}`}
       >
         {view.columns.map((column) => (
           <BoardColumn

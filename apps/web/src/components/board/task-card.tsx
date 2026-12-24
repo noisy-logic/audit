@@ -52,6 +52,12 @@ const AVATAR_LIMIT = 3
 const REVEAL =
   "opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(pointer:coarse)]:opacity-100"
 
+/**
+ * On touch screens each control is a 44 px target that overhangs the 20 px key row into the card's
+ * padding, so the controls share the key's line instead of adding a row of their own.
+ */
+const TOUCH_TARGET = "[@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:size-11"
+
 /** Clicks on the card's own controls must not open the task or start a drag. */
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
 
@@ -110,7 +116,7 @@ export const TaskCardBody = memo(function TaskCardBody({
       data-selected={selected ? "" : undefined}
       className="group/card relative flex flex-col gap-1.5 overflow-hidden rounded-lg border border-hairline bg-surface p-2.5 text-base text-fg shadow-xs hover:border-line data-selected:border-accent data-selected:ring-1 data-selected:ring-accent"
     >
-      <div className="flex h-5 items-center gap-1.5 text-xs text-fg-muted [@media(pointer:coarse)]:h-11">
+      <div className="flex h-5 items-center gap-1.5 text-xs text-fg-muted">
         <span className="font-mono tabular-nums">{card.key}</span>
         {priority !== null && PriorityIcon !== null && (
           <span className={`inline-flex items-center gap-1 ${PRIORITY_TONE[priority]}`}>
@@ -127,7 +133,7 @@ export const TaskCardBody = memo(function TaskCardBody({
             />
           )}
           <span
-            className={`relative z-10 inline-flex size-6 items-center justify-center [@media(pointer:coarse)]:size-11 ${reveal}`}
+            className={`relative z-10 inline-flex size-6 items-center justify-center ${TOUCH_TARGET} ${reveal}`}
             role="presentation"
             onClick={stop}
             onKeyDown={stop}
@@ -141,7 +147,7 @@ export const TaskCardBody = memo(function TaskCardBody({
           </span>
           {columns === undefined ? null : (
             <span
-              className={`relative z-10 [&>button]:size-6 [@media(pointer:coarse)]:[&>button]:size-11 ${reveal}`}
+              className={`relative z-10 inline-flex [&>button]:size-6 [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:[&>button]:size-11 ${reveal}`}
               role="presentation"
               onClick={stop}
               onKeyDown={stop}
@@ -273,7 +279,7 @@ function Grip({
       {...attributes}
       data-grip
       aria-label={label}
-      className={`relative z-10 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing [@media(pointer:coarse)]:size-11 ${REVEAL}`}
+      className={`relative z-10 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing ${TOUCH_TARGET} ${REVEAL}`}
     >
       <GripVertical aria-hidden="true" className="size-3.5" />
     </button>

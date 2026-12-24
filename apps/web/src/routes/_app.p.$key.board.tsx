@@ -44,6 +44,7 @@ import {
   parseOpenTask,
 } from "../components/list/task-search.ts"
 import { useMe } from "../components/use-me.ts"
+import { useAnnounceResults } from "../components/list/announce-results.ts"
 import { boardViewQuery, labelsQuery, membersQuery, projectsQuery } from "../lib/queries.ts"
 import { usePresence, useRealtimeScopes } from "../lib/realtime.ts"
 import { TriageButton, TriageResultPanel, useTriage } from "../components/board/board-ai-menu.tsx"
@@ -160,6 +161,10 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
   const viewers = usePresence(scope).filter((viewer) => viewer.userId !== me.userId)
 
   const view = useQuery(boardViewQuery(boardId, query))
+  useAnnounceResults(
+    JSON.stringify(query),
+    view.data?.columns.reduce((sum, column) => sum + column.taskCount, 0),
+  )
   const labels = useQuery(labelsQuery(project.id))
   const members = useQuery(membersQuery)
 
@@ -415,7 +420,7 @@ function BoardSkeletonColumns() {
       {[5, 3, 4, 2].map((cards, column) => (
         <div
           key={column}
-          className="flex w-[17.5rem] shrink-0 flex-col gap-1.5 rounded-lg border border-hairline bg-recessed p-1.5"
+          className="flex min-w-[17.5rem] flex-[0_1_17.5rem] md:min-w-60 flex-col gap-1.5 rounded-lg border border-hairline bg-recessed p-1.5"
         >
           <Skeleton className="m-1.5 h-4 w-24" />
           {Array.from({ length: cards }, (_, card) => (

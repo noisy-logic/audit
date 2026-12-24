@@ -155,7 +155,7 @@ export const BoardColumn = memo(function BoardColumn({
   return (
     <section
       aria-label={column.name}
-      className="flex min-h-0 w-[17.5rem] shrink-0 flex-col rounded-lg border border-hairline bg-recessed"
+      className="flex min-h-0 min-w-[17.5rem] flex-[0_1_17.5rem] md:min-w-60 flex-col rounded-lg border border-hairline bg-recessed"
     >
       <header className="flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5">
         <h2 className="min-w-0 truncate text-sm font-semibold text-fg-strong">{column.name}</h2>
