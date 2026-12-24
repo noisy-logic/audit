@@ -60,6 +60,8 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bun test
+      - name: The compiled binary installs and runs a component
+        run: bun run test:component-binary
       - name: Web component coverage stays above the floor
         run: bun run test:web-coverage
 

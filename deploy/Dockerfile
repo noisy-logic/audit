@@ -11,6 +11,13 @@ COPY . .
 RUN bun install --frozen-lockfile
 RUN bun run build:web
 RUN bun build --compile --minify apps/server/src/cli.ts --outfile /out/audit
+# Bundled components: every components/<name>/ with a manifest becomes a package the owner can
+# install. None is fine: the folder is then empty.
+RUN mkdir -p /out/components \
+ && for manifest in components/*/audit-component.json; do \
+      [ -f "$manifest" ] || continue; \
+      bun packages/component-sdk/src/build.ts "$(dirname "$manifest")" --out /out/components || exit 1; \
+    done
 
 # ---- runtime: the binary, migrations, web assets, and PostgreSQL 18 client tools ---------------
 FROM debian:bookworm-slim AS runtime
@@ -36,6 +43,7 @@ WORKDIR /app
 COPY --from=build /out/audit /app/audit
 COPY --from=build /src/packages/db/drizzle /app/migrations
 COPY --from=build /src/apps/web/dist /app/web/dist
+COPY --from=build /out/components /app/components
 
 ENV NODE_ENV=production \
     OPENUI_TELEMETRY_DISABLED=1 \
@@ -45,6 +53,7 @@ ENV NODE_ENV=production \
     DATA_DIR=/data \
     WEB_DIST=/app/web/dist \
     MIGRATIONS_DIR=/app/migrations \
+    COMPONENTS_DIR=/app/components \
     HOME=/home/audit
 
 USER 10001
