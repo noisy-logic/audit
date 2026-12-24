@@ -10,14 +10,19 @@ checks that the account, message, attachment or draft belongs to the person aski
 Enter the address and password. Settings for common providers (Gmail, Outlook.com, Yahoo, AOL,
 iCloud, Fastmail, Zoho, GMX, WEB.DE, mailbox.org, Posteo, Yandex) are filled in from the domain,
 from the domain's MX records for custom domains at those providers, or from RFC 6186 SRV records.
-Anything else needs the server names.
+Anything else needs the server names. Servers found only through SRV records are shown for you to
+confirm before the password is sent to them, since DNS answers are not authenticated.
 
 The connection is tested before the account is saved. The password is kept encrypted in the
 component's secrets and never stored in its tables, written to logs or sent back.
 
 Only encrypted connections are made: IMAP on port 993 (TLS) or 143 (STARTTLS), SMTP on 465 (TLS)
 or 587 (STARTTLS). Server names that point at private, loopback or link-local addresses are
-refused.
+refused. Changing an account's servers needs the password again.
+
+When an account cannot connect, it shows why. A server that cannot be reached (or a name that does
+not resolve for now) is tried again on its own; a refused password, certificate or address is
+tried again only every few hours, until you change the account.
 
 ### Providers that need more than a password
 
@@ -40,7 +45,10 @@ yet. So:
 - Shows HTML mail sanitised on the server, in a sandboxed frame. Remote images are blocked until
   you choose to load them; they are then fetched by the server, never by your browser.
 - Sends through your SMTP server, with a ten-second window to undo, and files the message in Sent
-  when the provider does not.
+  when the provider does not. A temporary failure is retried for a while; then the message is
+  marked failed and you are told. When the connection drops after the server had the whole
+  message, it is marked "may not have been sent" and not sent again unless you send it yourself.
+  Recipients the server refused are listed on the message.
 - Marks messages read or unread, starred, archived, moved, deleted or as spam, at once on the page
   and then on the server. When the server disagrees, the server wins.
 - Searches stored mail, also from the app's search.
@@ -54,4 +62,5 @@ The tests (`bun test components/mail`) run against
 [hoodiecrow-imap](https://github.com/postalsys/hoodiecrow-imap) and nodemailer's
 [smtp-server](https://github.com/nodemailer/smtp-server) on loopback, with a test certificate for
 `*.mail.test`, and a fresh Postgres database for each test. They need the dev Postgres and no other
-network.
+network. `test/server.test.ts` builds the package and runs it inside the real server; its entry
+passes `createMailServer` a test DNS table and dialler, which the package's own entry never does.
