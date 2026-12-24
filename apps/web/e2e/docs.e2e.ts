@@ -362,3 +362,40 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
   await page.keyboard.press("ControlOrMeta+e")
   await expect(editor).toHaveAttribute("contenteditable", "true")
 })
+
+test("a new note's title, Enter and typing straight away save both, with no conflict", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Before new"))
+  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  await page.locator(".ProseMirror").first().click()
+
+  await page.keyboard.press("ControlOrMeta+Alt+n")
+  const title = page.getByRole("textbox", { name: "Document title" })
+  await expect(title).toBeFocused()
+  const name = unique("Quick note")
+  await page.keyboard.type(name)
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("First line typed at once")
+
+  await expect(page.locator(".ProseMirror").first()).toContainText("First line typed at once")
+  await expect(
+    page.getByText("That conflicts with the current data", { exact: false }),
+  ).toHaveCount(0)
+  await expect
+    .poll(async () =>
+      (
+        await api<ReadonlyArray<{ title: string }>>(
+          page.request,
+          "GET",
+          `/api/projects/${project.id}/docs`,
+        )
+      ).map((row) => row.title),
+    )
+    .toContain(name)
+  await page.waitForTimeout(1500)
+  await expect(
+    page.getByText("That conflicts with the current data", { exact: false }),
+  ).toHaveCount(0)
+})

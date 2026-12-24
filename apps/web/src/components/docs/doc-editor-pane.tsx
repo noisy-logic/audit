@@ -266,27 +266,52 @@ const DocPaneBody = ({
     if (!titleEditing) setTitle(doc.title)
   }
 
+  // The title being sent, so Enter then the blur that follows send it once; and the newest version
+  // a rename returned, as the doc query may not have refetched before the next rename.
+  const sentTitle = useRef<string | null>(null)
+  const renamedVersion = useRef(0)
+  const docVersion = useRef(doc.version)
+  docVersion.current = doc.version
+
   // The workspace switch (or the person's opt-in) went off: every source tab returns to live preview.
   useEffect(() => {
     if (!me.sourceMode) clearTabSources()
   }, [me.sourceMode])
 
   const rename = useMutation({
+    // One rename at a time, each with the version the previous one left.
+    scope: { id: `doc-title:${docId}` },
     mutationFn: (next: string) =>
       callApi((api) =>
-        api.docs.rename({ params: { docId }, payload: { title: next, version: doc.version } }),
+        api.docs.rename({
+          params: { docId },
+          payload: {
+            title: next,
+            version: Math.max(docVersion.current, renamedVersion.current),
+          },
+        }),
       ),
-    onSuccess: () => {
+    onSuccess: (renamed) => {
+      renamedVersion.current = Math.max(renamedVersion.current, renamed.version)
+      if (sentTitle.current === renamed.title) sentTitle.current = null
       setError(null)
       void invalidateDoc(queryClient, docId)
     },
-    onError: setError,
+    onError: (failed) => {
+      sentTitle.current = null
+      setError(failed)
+    },
   })
 
   const commitTitle = () => {
     const next = title.replaceAll("\n", " ").trim()
-    if (next === "" || next === doc.title) setTitle(doc.title)
-    else rename.mutate(next)
+    if (next === "" || (next === doc.title && sentTitle.current === null)) {
+      setTitle(doc.title)
+      return
+    }
+    if (next === (sentTitle.current ?? doc.title)) return
+    sentTitle.current = next
+    rename.mutate(next)
   }
 
   /** The editor showing the doc, for Copy as Markdown and the AI actions. */
