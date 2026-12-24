@@ -6,7 +6,7 @@
   "description": "Read and send mail from your own IMAP and SMTP accounts. Your mail stays private to you.",
   "author": "audit",
   "license": "Apache-2.0",
-  "engines": { "audit": ">=2.1.0 <3" },
+  "engines": { "audit": ">=2.1.0 <4" },
   "server": "dist/server.js",
   "migrations": "migrations",
   "permissions": ["network", "secrets", "notifications"],

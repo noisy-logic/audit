@@ -33,7 +33,8 @@
     "docs:dev": "bunx --bun vitepress dev docs",
     "docs:openapi": "bun packages/contracts/scripts/docs-openapi.ts && oxfmt docs/api",
     "docs:build": "bun run docs:openapi && bunx --bun vitepress build docs",
-    "licenses": "bun scripts/check-licenses.ts"
+    "licenses": "bun scripts/check-licenses.ts",
+    "check:engines": "bun scripts/check-engines.ts"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
