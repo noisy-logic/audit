@@ -134,6 +134,8 @@ export interface ActiveComponent {
   readonly id: ComponentId
   readonly version: string
   readonly manifest: ComponentManifest
+  /** Of its package: names its web files, so an update is never served from a stale cache. */
+  readonly sha256: string
 }
 
 export interface ComponentRuntimeShape {

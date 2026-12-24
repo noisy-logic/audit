@@ -3,23 +3,61 @@
   "id": "probe",
   "name": "Probe",
   "version": "1.0.0",
-  "description": { "en": "Exercises every host API in tests.", "pt-BR": "Testa a API do host." },
+  "description": {
+    "en": "Exercises every host API in tests.",
+    "pt-BR": "Testa a API do host."
+  },
   "author": "audit tests",
   "license": "Apache-2.0",
-  "engines": { "audit": ">=2.0.0" },
+  "engines": {
+    "audit": ">=2.0.0"
+  },
   "server": "server.js",
   "web": "web.js",
   "style": "style.css",
   "migrations": "migrations",
   "permissions": ["members.read", "content.read", "network", "secrets", "notifications"],
   "contributes": {
-    "navigation": [{ "page": "/", "label": "Probe", "icon": "flask-conical" }],
-    "pages": [
-      { "path": "/", "title": "Probe" },
-      { "path": "/notes/:id", "title": { "en": "Note", "pt-BR": "Nota" } }
+    "navigation": [
+      {
+        "page": "/",
+        "label": "Probe",
+        "icon": "flask-conical"
+      }
     ],
-    "settings": ["workspace"],
-    "search": { "title": "Probe notes" }
+    "pages": [
+      {
+        "path": "/",
+        "title": "Probe"
+      },
+      {
+        "path": "/notes/:id",
+        "title": {
+          "en": "Note",
+          "pt-BR": "Nota"
+        }
+      }
+    ],
+    "settings": ["workspace", "user"],
+    "slashCommands": [
+      {
+        "id": "insert-note",
+        "title": {
+          "en": "Probe note",
+          "pt-BR": "Nota do probe"
+        },
+        "keywords": ["probe"]
+      }
+    ],
+    "docBlocks": [
+      {
+        "type": "note",
+        "title": "Probe note"
+      }
+    ],
+    "search": {
+      "title": "Probe notes"
+    }
   },
   "csp": {
     "connect-src": ["https://api.probe.example"],

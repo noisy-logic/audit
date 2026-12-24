@@ -490,14 +490,14 @@ export const listComponents = Effect.gen(function* () {
 export const enabledComponents = Effect.gen(function* () {
   yield* currentUser("components.read")
   const runtime = yield* ComponentRuntime
-  return (yield* runtime.active()).map(({ id, version, manifest }): EnabledComponent => ({
+  return (yield* runtime.active()).map(({ id, version, manifest, sha256 }): EnabledComponent => ({
     id,
     version,
     name: manifest.name,
     contributes: manifest.contributes ?? {},
     permissionsPolicy: manifest.permissionsPolicy ?? [],
-    web: manifest.web === undefined ? null : `/components/${id}/${version}/${manifest.web}`,
-    style: manifest.style === undefined ? null : `/components/${id}/${version}/${manifest.style}`,
+    web: manifest.web === undefined ? null : `/components/${id}/${sha256}/${manifest.web}`,
+    style: manifest.style === undefined ? null : `/components/${id}/${sha256}/${manifest.style}`,
   }))
 })
 

@@ -20,6 +20,7 @@ import { channelHref, docHref } from "../../lib/entity-links.ts"
 import { projectsQuery } from "../../lib/queries.ts"
 import { channelTitle } from "../chat/channel-title.ts"
 import { docQuery, docTreeQuery } from "../docs/queries.ts"
+import { useKnownComponents } from "../../lib/extensions/enabled.ts"
 import type { Crumb, CrumbSwitcher } from "./crumbs.ts"
 import { isEntryActive, navEntriesFor, useNavigationEntries } from "./navigation.tsx"
 
@@ -38,6 +39,8 @@ export function useCrumbs(): ReadonlyArray<Crumb> | null {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const projects = useQuery(projectsQuery)
   const entries = useNavigationEntries()
+  // Component pages name themselves from the enabled list: re-read when it arrives.
+  useKnownComponents()
   const routeParams = matches.map(
     (match) => match.params as Readonly<Record<string, string | undefined>>,
   )

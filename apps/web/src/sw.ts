@@ -25,10 +25,13 @@ interface WorkerScope {
   readonly clients: {
     claim(): Promise<void>
     openWindow(url: string): Promise<unknown>
-    matchAll(options: {
-      type: "window"
-      includeUncontrolled: boolean
-    }): Promise<ReadonlyArray<{ url: string; focus(): Promise<unknown> }>>
+    matchAll(options: { type: "window"; includeUncontrolled: boolean }): Promise<
+      ReadonlyArray<{
+        url: string
+        focus(): Promise<unknown>
+        navigate(url: string): Promise<unknown>
+      }>
+    >
   }
   skipWaiting(): Promise<void>
   addEventListener(type: "install" | "activate", listener: () => void): void
@@ -94,6 +97,8 @@ sw.addEventListener("notificationclick", (event) => {
       const existing = windows.find((window) => new URL(window.url).origin === self.location.origin)
       if (existing !== undefined) {
         await existing.focus()
+        // A component's notification opens its page (`/x/<id>/…`); others only bring the app forward.
+        if (url.startsWith("/x/")) await existing.navigate(url).catch(() => undefined)
         return
       }
       await sw.clients.openWindow(url)

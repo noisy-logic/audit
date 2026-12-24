@@ -63,28 +63,30 @@ test("an installed component runs again after a restart with an empty data folde
   const notes = await second.api.get("/api/components/probe/notes", second.cookie)
   expect(notes.status).toBe(200)
   expect(await notes.json()).toEqual([{ id: 1, body: "kept in postgres" }])
-  expect((await second.api.get("/components/probe/1.0.0/web.js", second.cookie)).status).toBe(200)
   const kept = await readdir(cache)
   expect(kept).toHaveLength(1)
   expect(kept[0]).toMatch(/^[0-9a-f]{64}$/)
+  expect((await second.api.get(`/components/probe/${kept[0]}/web.js`, second.cookie)).status).toBe(
+    200,
+  )
   await stop()
 }, 60_000)
 
 test("files changed in the cache are replaced from the stored package at the next start", async () => {
   const cache = join(db.config.dataDir, "components")
   const first = await start()
+  const [sha] = await readdir(cache)
   const original = await (
-    await first.api.get("/components/probe/1.0.0/web.js", first.cookie)
+    await first.api.get(`/components/probe/${sha}/web.js`, first.cookie)
   ).text()
   await stop()
-  const [sha] = await readdir(cache)
   await Bun.write(join(cache, sha!, "web.js"), "tampered")
   await Bun.write(join(cache, sha!, "server.js"), "throw new Error('tampered')")
 
   const second = await start()
-  expect(await (await second.api.get("/components/probe/1.0.0/web.js", second.cookie)).text()).toBe(
-    original,
-  )
+  expect(
+    await (await second.api.get(`/components/probe/${sha}/web.js`, second.cookie)).text(),
+  ).toBe(original)
   expect((await second.api.get("/api/components/probe/notes", second.cookie)).status).toBe(200)
   await stop()
 }, 60_000)

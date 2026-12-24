@@ -20,6 +20,8 @@
     "packages/ui",
     // Browser code: checked with apps/web, because React's types redefine DOM globals here.
     "packages/component-sdk/src/web.ts",
+    // The probe fixture's web module: browser code its builder bundles against the app's modules.
+    "apps/server/test/fixtures/components/probe/src/*.tsx",
     "apps/server/src/notify-messages.ts"
   ]
 }

@@ -28,18 +28,33 @@ import {
 } from "./palette-store.ts"
 import { useHitTitle } from "../chat/hit-title.ts"
 import { setQuickSwitcherOpen } from "../docs/quick-switcher.tsx"
+import { ComponentPaletteResults } from "../extensions/palette-results.tsx"
 import { todayIn, useOpenDailyNote } from "../docs/daily-note.tsx"
 import {
   entryPath,
   type NavEntry,
   type NavView,
   navEntriesFor,
+  type LiveBadge,
   projectKeyFromPath,
+  useLiveBadge,
   useNavigationEntries,
   viewOfGroup,
 } from "../shell/navigation.tsx"
 
 const THEMES: ReadonlyArray<ThemeMode> = ["light", "dark", "system"]
+
+/** An installed component's count beside its entry, named for screen readers. */
+function LiveCount({ badge }: { readonly badge: LiveBadge }) {
+  const count = useLiveBadge(badge)
+  if (count <= 0) return null
+  return (
+    <span className="ms-auto shrink-0 rounded-full bg-accent px-1.5 text-xs font-medium text-accent-fg tabular-nums">
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">{badge.label(count)}</span>
+    </span>
+  )
+}
 
 /** Whether every word of `query` starts a word of the entry's label or keywords. */
 const matchesQuery = (entry: NavEntry, query: string): boolean => {
@@ -164,6 +179,10 @@ export function CommandPalette({ me }: { readonly me: Me }) {
               })}
             </CommandGroup>
           )}
+          <ComponentPaletteResults
+            query={query}
+            open={(href) => choose(() => void router.history.push(href))}
+          />
           {navGroups.map(([view, heading]) => {
             const items = navEntries.filter((entry) => viewOfGroup(entry.group) === view)
             if (items.length === 0) return null
@@ -178,6 +197,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
                       onSelect={() => choose(() => void navigate({ to }))}
                     >
                       {entry.label()}
+                      {entry.liveBadge !== undefined && <LiveCount badge={entry.liveBadge} />}
                       {entry.goKey !== undefined && (
                         <CommandShortcut>{`G ${entry.goKey.toUpperCase()}`}</CommandShortcut>
                       )}

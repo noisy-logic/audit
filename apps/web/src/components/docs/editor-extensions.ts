@@ -13,6 +13,7 @@ import { mentionNode } from "../mentions/mention-node.tsx"
 import { wikilinkNode } from "../mentions/wikilink-node.tsx"
 import { mathBlockNode, mathInlineNode } from "../blocks/math-node.tsx"
 import { MermaidPreview } from "../blocks/mermaid-preview.ts"
+import { ComponentBlocks } from "../extensions/doc-blocks-extension.ts"
 
 /** Shared schema extensions with the web's React node views; Y.UndoManager replaces undo/redo. */
 const OVERRIDDEN = new Set([
@@ -63,14 +64,18 @@ export const baseExtensions = [
   MarkdownPaste,
   MarkdownShortcuts,
   MermaidPreview,
+  ComponentBlocks,
 ]
 
 /**
- * The chat composer's set: chat keeps a smaller subset, so Mermaid code stays code and an embed
+ * The chat composer's set: chat keeps a smaller subset, so Mermaid and component code stay code, an embed
  * stays its schema placeholder rather than loading its target.
  */
 export const chatExtensions = baseExtensions
-  .filter((extension) => extension.name !== MermaidPreview.name)
+  .filter(
+    (extension) =>
+      extension.name !== MermaidPreview.name && extension.name !== ComponentBlocks.name,
+  )
   .map((extension) => (extension.name === embedNode.name ? Embed : extension))
 
 /**

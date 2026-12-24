@@ -50,6 +50,7 @@ import {
   type NavView,
   projectKeyFromPath,
   sidebarViewFor,
+  useLiveBadge,
   useNavigationEntries,
   VIEW_GROUPS,
 } from "./navigation.tsx"
@@ -81,7 +82,7 @@ function NavItem({
   entry,
   pathname,
   projectKey,
-  badge,
+  badge: fixedBadge,
 }: {
   readonly entry: NavEntry
   readonly pathname: string
@@ -89,6 +90,12 @@ function NavItem({
   readonly badge?: BadgeValue | undefined
 }) {
   const label = entry.label()
+  const live = useLiveBadge(entry.liveBadge)
+  const badge =
+    fixedBadge ??
+    (entry.liveBadge === undefined
+      ? undefined
+      : { count: live, label: entry.liveBadge.label(live) })
   const count = badge?.count ?? 0
   return (
     <SidebarMenuItem>

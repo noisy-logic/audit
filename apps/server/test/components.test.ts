@@ -33,6 +33,8 @@ let adminCookie: string
 let memberCookie: string
 let bundled: string
 let probeV1: string
+/** The probe package's hash, which names its web files. */
+let probeSha: string
 
 const ROUTE_MS = 1_500
 
@@ -41,6 +43,9 @@ beforeAll(async () => {
   bundled = db.config.componentsDir
   await mkdir(bundled, { recursive: true })
   probeV1 = await buildProbe(bundled)
+  probeSha = new Bun.CryptoHasher("sha256")
+    .update(await Bun.file(join(bundled, probeV1)).bytes())
+    .digest("hex")
   const port = freePort()
   origin = `http://localhost:${port}`
   api = client(origin)
@@ -210,29 +215,41 @@ describe("managing components", () => {
         name: "Probe",
         contributes: expect.objectContaining({ search: { title: "Probe notes" } }),
         permissionsPolicy: ["microphone"],
-        web: "/components/probe/1.0.0/web.js",
-        style: "/components/probe/1.0.0/style.css",
+        web: `/components/probe/${probeSha}/web.js`,
+        style: `/components/probe/${probeSha}/style.css`,
       },
     ])
     expect((await api.get("/api/components", null)).status).toBe(401)
   })
 
   test("the web and style files are served to members only, immutable and typed", async () => {
-    const web = await api.get("/components/probe/1.0.0/web.js", memberCookie)
+    const web = await api.get(`/components/probe/${probeSha}/web.js`, memberCookie)
     expect(web.status).toBe(200)
     expect(web.headers.get("content-type")).toBe("text/javascript; charset=utf-8")
     expect(web.headers.get("x-content-type-options")).toBe("nosniff")
     expect(web.headers.get("cache-control")).toBe("private, max-age=31536000, immutable")
-    expect(await web.text()).toContain("probe")
-    const style = await api.get("/components/probe/1.0.0/style.css", memberCookie)
-    expect(style.headers.get("content-type")).toBe("text/css; charset=utf-8")
-    // Only what the manifest names, at the running version, for signed-in people.
-    expect((await api.get("/components/probe/1.0.0/server.js", memberCookie)).status).toBe(404)
+    const code = await web.text()
+    expect(code).toContain("probe")
+    // Its page loaded on demand is a chunk beside it, served the same way.
+    const chunk = /\.\/(chunks\/[\w.-]+\.js)/.exec(code)?.[1]
+    expect(chunk).toBeDefined()
+    const served = await api.get(`/components/probe/${probeSha}/${chunk}`, memberCookie)
+    expect(served.status).toBe(200)
+    expect(served.headers.get("cache-control")).toBe("private, max-age=31536000, immutable")
     expect(
-      (await api.get("/components/probe/1.0.0/audit-component.json", memberCookie)).status,
+      (await api.get(`/components/probe/${probeSha}/chunks/nothing.js`, memberCookie)).status,
     ).toBe(404)
-    expect((await api.get("/components/probe/0.9.0/web.js", memberCookie)).status).toBe(404)
-    expect((await api.get("/components/probe/1.0.0/web.js", null)).status).toBe(401)
+    const style = await api.get(`/components/probe/${probeSha}/style.css`, memberCookie)
+    expect(style.headers.get("content-type")).toBe("text/css; charset=utf-8")
+    // Only what the manifest names, of the running package, for signed-in people.
+    expect((await api.get(`/components/probe/${probeSha}/server.js`, memberCookie)).status).toBe(
+      404,
+    )
+    expect(
+      (await api.get(`/components/probe/${probeSha}/audit-component.json`, memberCookie)).status,
+    ).toBe(404)
+    expect((await api.get("/components/probe/1.0.0/web.js", memberCookie)).status).toBe(404)
+    expect((await api.get(`/components/probe/${probeSha}/web.js`, null)).status).toBe(401)
   })
 
   test("the security headers take the running component's additions, never script-src", async () => {
@@ -545,8 +562,13 @@ describe("updates and failures", () => {
       "select body, tag from component_probe.notes order by id",
     )
     expect(notes[0]).toEqual({ body: "first note", tag: null })
-    expect((await api.get("/components/probe/2.0.0/web.js", memberCookie)).status).toBe(200)
-    expect((await api.get("/components/probe/1.0.0/web.js", memberCookie)).status).toBe(404)
+    // The new package's files have a new address; the old one is gone.
+    const [listed] = await json<ReadonlyArray<{ web: string }>>(
+      await api.get("/api/components", memberCookie),
+    )
+    expect(listed?.web).not.toBe(`/components/probe/${probeSha}/web.js`)
+    expect((await api.get(listed?.web ?? "", memberCookie)).status).toBe(200)
+    expect((await api.get(`/components/probe/${probeSha}/web.js`, memberCookie)).status).toBe(404)
   })
 
   test("going back to an older version is refused", async () => {

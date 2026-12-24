@@ -114,7 +114,9 @@ export type NavGroup =
   | "admin-projects"
   | "admin-security"
   | "admin-infrastructure"
+  | "admin-components"
   | "account"
+  | "account-components"
 
 /** Where an entry is listed. The phone drawer shows the sidebar views, so `sidebar` covers it. */
 export type NavPlace = "sidebar" | "phone-tab" | "palette"
@@ -145,7 +147,24 @@ export interface NavEntry {
   readonly goKey?: string
   /** Active only on the exact path, not below it (overview pages). */
   readonly exact?: boolean
+  /** A count an installed component keeps, shown like `badge`. */
+  readonly liveBadge?: LiveBadge
 }
+
+/** A count kept outside React, such as an installed component's unread mail. */
+export interface LiveBadge {
+  readonly subscribe: (listener: () => void) => () => void
+  readonly count: () => number
+  /** What the count means, for screen readers: "3 unread". */
+  readonly label: (count: number) => string
+}
+
+const noBadge = () => () => {}
+const zero = () => 0
+
+/** The current count of a live badge; 0 without one. */
+export const useLiveBadge = (badge: LiveBadge | undefined): number =>
+  useSyncExternalStore(badge?.subscribe ?? noBadge, badge?.count ?? zero, badge?.count ?? zero)
 
 const everywhere: ReadonlyArray<NavPlace> = ["sidebar", "palette"]
 const withTab: ReadonlyArray<NavPlace> = ["sidebar", "phone-tab", "palette"]
@@ -435,6 +454,16 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     places: everywhere,
   },
   {
+    id: "admin-components",
+    group: "admin-components",
+    label: () => t`Components`,
+    icon: "puzzle",
+    path: "/admin/components",
+    role: "admin",
+    keywords: ["plugins", "extensions"],
+    places: everywhere,
+  },
+  {
     id: "settings-profile",
     group: "account",
     label: () => t`Profile`,
@@ -497,14 +526,15 @@ export const VIEW_GROUPS: Readonly<Record<NavView, ReadonlyArray<NavGroup>>> = {
     "admin-projects",
     "admin-security",
     "admin-infrastructure",
+    "admin-components",
   ],
-  settings: ["account"],
+  settings: ["account", "account-components"],
 }
 
 /** The view a group belongs to. */
 export const viewOfGroup = (group: NavGroup): NavView => {
   if (group === "project") return "project"
-  if (group === "account") return "settings"
+  if (group === "account" || group === "account-components") return "settings"
   if (group.startsWith("admin-")) return "admin"
   return "workspace"
 }
@@ -520,6 +550,8 @@ export const navGroupLabel = (group: NavGroup): string | undefined => {
     case "knowledge":
       return t`Knowledge`
     case "components":
+    case "admin-components":
+    case "account-components":
       return t`Components`
     case "project":
       return t`Project`
@@ -593,9 +625,21 @@ export interface ComponentNavEntry {
   readonly label: string
   /** A name from `NAV_ICONS`; anything else shows the generic component icon. */
   readonly icon: string
-  /** Absolute app path, e.g. `/c/mail`. */
+  /** Absolute app path, e.g. `/x/mail`. */
   readonly path: string
+  /**
+   * Where it is listed: the workspace's Components group (default), the settings view (a
+   * personal settings panel) or the admin console (a workspace settings panel, admins only).
+   */
+  readonly view?: "workspace" | "settings" | "admin"
+  readonly badge?: LiveBadge
 }
+
+const COMPONENT_GROUPS = {
+  workspace: "components",
+  settings: "account-components",
+  admin: "admin-components",
+} as const satisfies Record<NonNullable<ComponentNavEntry["view"]>, NavGroup>
 
 let runtimeEntries: ReadonlyArray<NavEntry> = []
 let allEntries: ReadonlyArray<NavEntry> = BUILT_IN_ENTRIES
@@ -608,7 +652,7 @@ const publish = (next: ReadonlyArray<NavEntry>) => {
 }
 
 /**
- * Adds an installed component's page to the sidebar's Components group and the command palette.
+ * Adds an installed component's page to a Components group of the sidebar and the command palette.
  * Returns a function that removes it again. Paths must stay inside the app.
  */
 export function registerNavigationEntry(entry: ComponentNavEntry): () => void {
@@ -616,13 +660,16 @@ export function registerNavigationEntry(entry: ComponentNavEntry): () => void {
     throw new Error(`Navigation entry "${entry.id}" needs an app path starting with "/".`)
   }
   const id = `component:${entry.id}`
+  const view = entry.view ?? "workspace"
   const navEntry: NavEntry = {
     id,
-    group: "components",
+    group: COMPONENT_GROUPS[view],
     label: () => entry.label,
     icon: entry.icon,
     path: entry.path,
     places: ["sidebar", "palette"],
+    ...(view === "admin" ? { role: "admin" as const } : {}),
+    ...(entry.badge === undefined ? {} : { liveBadge: entry.badge }),
   }
   publish([...runtimeEntries.filter((candidate) => candidate.id !== id), navEntry])
   return () => {

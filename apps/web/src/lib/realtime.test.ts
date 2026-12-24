@@ -19,7 +19,8 @@ import {
 import { docKeys } from "../components/docs/queries.ts"
 import { keys } from "./queries.ts"
 // Loaded after dom.ts: the realtime module reads `window` when it is evaluated.
-const { applyMessage, componentsKey } = await import("./realtime.ts")
+const { applyMessage } = await import("./realtime.ts")
+const { componentsKey } = await import("./extensions/enabled.ts")
 
 type TaskChanged = Extract<DomainEvent, { _tag: "TaskChanged" }>
 

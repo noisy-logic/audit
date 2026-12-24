@@ -34,6 +34,8 @@ const proxy = {
     changeOrigin: false,
     configure: (p) => p.on("proxyReq", (req) => req.setHeader("origin", API_ORIGIN)),
   },
+  // Installed components' web modules and stylesheets.
+  "/components": { target: API_ORIGIN, changeOrigin: false },
   "/ical": {
     target: API_ORIGIN,
     changeOrigin: false,

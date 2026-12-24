@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro"
 import type { Range } from "@tiptap/core"
+import { componentSlashItems } from "../extensions/slash-items.ts"
 import type { SlashItem } from "./slash.ts"
 
 /** What the slash menu asks the doc editor to do outside the document itself. */
@@ -13,7 +14,7 @@ export interface SlashActions {
 }
 
 /**
- * The doc editor's slash commands, in menu order. Built on each render so titles follow the active
+ * The doc editor's slash commands, in menu order, then those of enabled components. Built on each render so titles follow the active
  * language; the block commands edit the document directly, the rest hand off to `actions`.
  */
 export const docSlashItems = (actions: SlashActions): ReadonlyArray<SlashItem> => [
@@ -127,4 +128,5 @@ export const docSlashItems = (actions: SlashActions): ReadonlyArray<SlashItem> =
     // Types the trigger, so the ![[ picker opens with its doc, heading and block rows.
     run: (editor, range) => editor.chain().focus().deleteRange(range).insertContent("![[").run(),
   },
+  ...componentSlashItems(),
 ]

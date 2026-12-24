@@ -9,6 +9,8 @@ import { Effect, Layer, Stream } from "effect"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { Socket } from "effect/socket"
 import { chatKeys, messageChangeKeys } from "./chat.ts"
+import { adminComponentsKey, componentsKey } from "./extensions/enabled.ts"
+import { dispatchComponentRealtime } from "./extensions/realtime.ts"
 import { keys } from "./queries.ts"
 
 const MAX_BACKOFF_MS = 30_000
@@ -153,9 +155,6 @@ interface LiveHandle {
   updatePresence: (scope: string, focusEntityId: EntityId | null, typing?: boolean) => void
 }
 
-/** The enabled components (`GET /api/components`), reloaded when one is enabled or removed. */
-export const componentsKey = ["components"] as const
-
 let live: LiveHandle | null = null
 
 // --- Cache updates ----------------------------------------------------------
@@ -221,8 +220,8 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
     case "CalendarChanged":
       return [["calendars"], ["calendar-events"]]
     case "ComponentsChanged":
-      return [componentsKey]
-    // Read from the stream by the component's own web code; no app query depends on it.
+      return [componentsKey, adminComponentsKey]
+    // Handed to the component's own web code (`useHost().onRealtime`); no app query depends on it.
     case "ComponentRealtime":
       return []
   }
@@ -313,6 +312,10 @@ export const applyMessage = (queryClient: QueryClient, message: RealtimeMessage)
     return
   }
   const event = message.event
+  if (event._tag === "ComponentRealtime") {
+    dispatchComponentRealtime(event)
+    return
+  }
   if (event._tag === "TaskChanged") {
     applyTaskEvent(queryClient, event)
     return

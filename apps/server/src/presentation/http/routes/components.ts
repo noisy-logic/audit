@@ -3,7 +3,7 @@
  *
  *   /api/components/<id>/…          the component's routes, for signed-in members
  *   /hooks/<id>/…                   its hooks: no session and no origin check (it verifies callers)
- *   GET /components/<id>/<v>/<file> its web bundle and stylesheet, for signed-in members
+ *   GET /components/<id>/<sha256>/<file> its web bundle and stylesheet, for signed-in members
  *   POST /api/admin/components/upload  an uploaded package (multipart `file`, `password`, `totpCode`)
  */
 import * as components from "@audit/application/components/commands"
@@ -32,7 +32,8 @@ export interface ComponentHttp {
     userId: string,
   ) => Promise<Response | undefined>
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
-  readonly asset: (id: string, version: string, file: string) => ComponentAsset | undefined
+  /** By the package's hash, which the URL carries. */
+  readonly asset: (id: string, sha256: string, file: string) => ComponentAsset | undefined
   /** CSP sources and Permissions-Policy features the running components add. */
   readonly headers: () => {
     readonly csp: Readonly<Record<string, ReadonlyArray<string>>>
@@ -95,19 +96,19 @@ export const componentRoutes = (
     const id = c.req.param("id")
     return (await http.hook(id, restOf(c, "/hooks", id), c.req.raw)) ?? notFound()
   })
-  app.get("/components/:id/:version/:file{.+}", (c) =>
+  app.get("/components/:id/:sha256/:file{.+}", (c) =>
     route(
       runtime,
       c,
-      "http GET /components/:id/:version/:file",
+      "http GET /components/:id/:sha256/:file",
       Effect.sync(() => {
-        const asset = http.asset(c.req.param("id"), c.req.param("version"), c.req.param("file"))
+        const asset = http.asset(c.req.param("id"), c.req.param("sha256"), c.req.param("file"))
         if (asset === undefined) return notFound()
         return new Response(asset.body, {
           headers: {
             "content-type": asset.contentType,
             "x-content-type-options": "nosniff",
-            // The URL names the version: its content never changes.
+            // The URL names the package's hash: its content never changes.
             "cache-control": "private, max-age=31536000, immutable",
           },
         })

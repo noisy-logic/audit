@@ -85,9 +85,13 @@ export const ComponentContributions = Schema.Struct({
     ),
   ),
   pages: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ path: PagePath, title: LocalizedText })).check(
-      Schema.isMaxLength(100),
-    ),
+    Schema.Array(
+      Schema.Struct({
+        path: PagePath,
+        title: LocalizedText,
+        layout: Schema.optionalKey(Schema.Literals(["page", "full"])),
+      }),
+    ).check(Schema.isMaxLength(100)),
   ),
   settings: Schema.optionalKey(Schema.Array(Schema.Literals(["workspace", "user"]))),
   slashCommands: Schema.optionalKey(

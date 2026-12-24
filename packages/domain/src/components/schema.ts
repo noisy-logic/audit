@@ -79,7 +79,10 @@ export const EnabledComponent = Schema.Struct({
   name: Schema.String,
   contributes: ComponentContributions,
   permissionsPolicy: Schema.Array(ComponentPermissionsPolicy),
-  /** `/components/<id>/<version>/<file>`, or `null` without a web bundle or stylesheet. */
+  /**
+   * `/components/<id>/<package sha256>/<file>`, or `null` without a web bundle or stylesheet. The
+   * hash names the bytes, so a browser never keeps an older package's file.
+   */
   web: Schema.NullOr(Schema.String),
   style: Schema.NullOr(Schema.String),
 })

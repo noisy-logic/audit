@@ -56,6 +56,7 @@ import type { UserId } from "@audit/domain/ids"
 import { Cause, Context, Effect, Exit, Layer, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
+import { existsSync } from "node:fs"
 import { mkdir, readdir, rename, rm } from "node:fs/promises"
 import { dirname, join, resolve, sep } from "node:path"
 import { isIP } from "node:net"
@@ -221,10 +222,24 @@ const match = (routes: ReadonlyArray<Route>, method: string, path: string) => {
   return undefined
 }
 
+/**
+ * A code-split chunk of the web bundle: a `.js` file in the `chunks` folder beside it, which the
+ * package builder writes for the bundle's dynamic `import()`s.
+ */
+const isWebChunk = (web: string | undefined, file: string): boolean => {
+  if (web === undefined) return false
+  const folder = dirname(web)
+  const prefix = folder === "." ? "chunks/" : `${folder}/chunks/`
+  return (
+    file.startsWith(prefix) && /^[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/.test(file.slice(prefix.length))
+  )
+}
+
 interface Running {
   readonly id: ComponentId
   readonly version: string
   readonly manifest: ComponentManifest
+  readonly sha256: string
   readonly dir: string
   readonly routes: Array<Route>
   readonly hooks: Array<Route>
@@ -272,7 +287,8 @@ export interface ComponentGatewayShape {
   /** `/hooks/<id><path>`; `undefined` when the component or hook does not exist. */
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
   /** A web or style file the running component's manifest names, at its running version. */
-  readonly asset: (id: string, version: string, file: string) => ComponentAsset | undefined
+  /** A web file of a running component, by its package's hash. */
+  readonly asset: (id: string, sha256: string, file: string) => ComponentAsset | undefined
   /** What the running components add to the security headers. */
   readonly headers: () => ComponentHeaders
 }
@@ -625,6 +641,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           id: component.id,
           version: component.version,
           manifest: component.manifest,
+          sha256: component.sha256,
           dir,
           routes: [],
           hooks: [],
@@ -718,10 +735,17 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             ? undefined
             : dispatch(entry, entry.hooks, path, request, undefined)
         },
-        asset: (id, version, file) => {
+        asset: (id, sha256, file) => {
           const entry = running.get(id)
-          if (entry === undefined || entry.version !== version) return undefined
-          if (file !== entry.manifest.web && file !== entry.manifest.style) return undefined
+          if (entry === undefined || entry.sha256 !== sha256) return undefined
+          if (
+            file !== entry.manifest.web &&
+            file !== entry.manifest.style &&
+            !isWebChunk(entry.manifest.web, file)
+          ) {
+            return undefined
+          }
+          if (!existsSync(join(entry.dir, file))) return undefined
           const contentType = CONTENT_TYPES[file.slice(file.lastIndexOf(".") + 1)]
           if (contentType === undefined) return undefined
           return { body: Bun.file(join(entry.dir, file)), contentType }
@@ -831,10 +855,11 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           }),
         active: () =>
           Effect.sync(() =>
-            [...running.values()].map(({ id, version, manifest }): ActiveComponent => ({
+            [...running.values()].map(({ id, version, manifest, sha256 }): ActiveComponent => ({
               id,
               version,
               manifest,
+              sha256,
             })),
           ),
         search: (input) =>
