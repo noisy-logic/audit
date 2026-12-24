@@ -1,13 +1,8 @@
 import type { Notification } from "@audit/domain/notifications/schema"
 import { i18n } from "../i18n.ts"
-
-/** Where opening a notification goes. `null` means the kind has no page to open. */
-export type InboxTarget =
-  | { readonly to: "task"; readonly projectKey: string; readonly number: string }
-  | { readonly to: "doc"; readonly docId: string }
-  | { readonly to: "channel"; readonly channelId: string }
-  | { readonly to: "thread"; readonly channelId: string; readonly threadId: string }
-  | { readonly to: "calendar" }
+import { localDate } from "./calendar.ts"
+import { docHref, messageHref, taskHref } from "./entity-links.ts"
+import type { InboxView } from "../components/inbox/inbox-views.ts"
 
 const text = (payload: Record<string, unknown>, key: string): string | null => {
   const value = payload[key]
@@ -15,41 +10,88 @@ const text = (payload: Record<string, unknown>, key: string): string | null => {
 }
 
 /** Task keys look like `OPS-42`: the project key is everything before the last dash. */
-const taskTarget = (taskKey: string): InboxTarget | null => {
+const taskPath = (taskKey: string): string | null => {
   const dash = taskKey.lastIndexOf("-")
   if (dash <= 0) return null
-  return { to: "task", projectKey: taskKey.slice(0, dash), number: taskKey.slice(dash + 1) }
+  return taskHref(taskKey.slice(0, dash), taskKey.slice(dash + 1))
 }
 
-export const targetOf = (notification: Notification): InboxTarget | null => {
-  const { payload, kind } = notification
+const EVENT_KINDS: Readonly<Record<string, true>> = {
+  event_invited: true,
+  event_changed: true,
+  event_reminder: true,
+}
+
+/**
+ * Where opening a notification goes: the exact message (as its thread), the task, the doc, the
+ * event on the calendar or the person who joined. `null` when the kind has no page to open.
+ */
+export const inboxHref = (notification: Notification): string | null => {
+  const { payload, kind, entityId } = notification
   const taskKey = text(payload, "taskKey")
   if (taskKey !== null) {
-    const target = taskTarget(taskKey)
-    if (target !== null) return target
+    const path = taskPath(taskKey)
+    if (path !== null) return path
   }
   const docId = text(payload, "docId")
-  if (docId !== null) return { to: "doc", docId }
+  if (docId !== null) return docHref(docId, null)
   const channelId = text(payload, "channelId")
   if (channelId !== null) {
     const rootId = text(payload, "rootId")
-    if (kind === "thread_reply" && rootId !== null) {
-      return { to: "thread", channelId, threadId: rootId }
-    }
-    return { to: "channel", channelId }
+    if (kind === "thread_reply" && rootId !== null) return messageHref(channelId, rootId)
+    // A channel mention's entity is the message itself; DMs name it in the payload.
+    if (kind === "mention") return messageHref(channelId, entityId)
+    const messageId = text(payload, "messageId")
+    return messageId === null ? `/c/${channelId}` : messageHref(channelId, messageId)
   }
-  if (kind === "event_invited" || kind === "event_changed" || kind === "event_reminder") {
-    return { to: "calendar" }
+  if (EVENT_KINDS[kind] === true) {
+    const startsAt = text(payload, "startsAt")
+    const date = startsAt?.slice(0, 10)
+    return date === undefined
+      ? `/calendar?event=${entityId}`
+      : `/calendar?event=${entityId}&date=${date}`
   }
+  if (kind === "invite_accepted") return `/dm/${entityId}`
   return null
 }
 
-/** The line shown under the title: a preview when the server sent one, else the item title. */
+/** The line shown under the title: a preview when the server sent one, else nothing. */
 export const snippetOf = (notification: Notification): string =>
   text(notification.payload, "preview") ??
   text(notification.payload, "snippet") ??
-  text(notification.payload, "title") ??
+  text(notification.payload, "summary") ??
   ""
+
+/** What the notification is about, as people read it: `ENG-12 Fix login`, a doc or event title. */
+export const subjectOf = (notification: Notification): string => {
+  const { payload } = notification
+  const title = text(payload, "title")
+  const taskKey = text(payload, "taskKey")
+  if (taskKey !== null) return title === null ? taskKey : `${taskKey} ${title}`
+  return title ?? ""
+}
+
+const ASSIGNMENT_KINDS: Readonly<Record<string, true>> = {
+  task_assigned: true,
+  task_unassigned: true,
+}
+
+/** Whether a notification belongs in a view (the archived list is fetched on its own). */
+export const inView = (notification: Notification, view: InboxView): boolean => {
+  switch (view) {
+    case "all":
+    case "archived":
+      return true
+    case "unread":
+      return notification.readAt === null
+    case "read":
+      return notification.readAt !== null
+    case "mentions":
+      return notification.kind === "mention"
+    case "assignments":
+      return ASSIGNMENT_KINDS[notification.kind] === true
+  }
+}
 
 /** Notifications for one item (entity), newest first. */
 export interface InboxGroup {
@@ -72,6 +114,24 @@ export const groupByItem = (notifications: ReadonlyArray<Notification>): InboxGr
     if (latest === undefined) return []
     return [{ key, items, latest, unread: items.filter((item) => item.readAt === null).length }]
   })
+}
+
+/** One day of the inbox: its local date (`YYYY-MM-DD`) and the items whose latest entry is from it. */
+export interface InboxDay {
+  readonly date: string
+  readonly groups: ReadonlyArray<InboxGroup>
+}
+
+/** Splits item groups (newest first) into days by their latest entry, in the reader's time zone. */
+export const groupByDay = (groups: ReadonlyArray<InboxGroup>, timeZone: string): InboxDay[] => {
+  const days: Array<{ date: string; groups: InboxGroup[] }> = []
+  for (const group of groups) {
+    const date = localDate(group.latest.createdAt, timeZone)
+    const last = days.at(-1)
+    if (last?.date === date) last.groups.push(group)
+    else days.push({ date, groups: [group] })
+  }
+  return days
 }
 
 const RELATIVE_UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [

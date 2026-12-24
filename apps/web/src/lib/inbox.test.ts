@@ -1,0 +1,78 @@
+import { describe, expect, test } from "bun:test"
+import type { EntityId, NotificationId } from "@audit/domain/ids"
+import type { Notification } from "@audit/domain/notifications/schema"
+import { groupByDay, groupByItem, inboxHref, inView } from "./inbox.ts"
+
+const note = (fields: Partial<Notification>): Notification => ({
+  id: "n1" as NotificationId,
+  kind: "mention",
+  entityId: "m1" as EntityId,
+  actorId: null,
+  payload: {},
+  groupKey: "g",
+  readAt: null,
+  archivedAt: null,
+  createdAt: new Date("2026-06-10T12:00:00Z"),
+  ...fields,
+})
+
+describe("inboxHref", () => {
+  test.each<[string, Partial<Notification>, string | null]>([
+    ["task mention", { payload: { taskKey: "OPS-42" } }, "/p/OPS/t/42"],
+    ["chat mention opens the message", { payload: { channelId: "c1" } }, "/c/c1/t/m1"],
+    [
+      "thread reply opens the thread",
+      { kind: "thread_reply", payload: { channelId: "c1", rootId: "r1", messageId: "m2" } },
+      "/c/c1/t/r1",
+    ],
+    [
+      "direct message opens the message",
+      { kind: "direct_message", payload: { channelId: "d1", messageId: "m3" } },
+      "/c/d1/t/m3",
+    ],
+    ["doc review", { kind: "doc_review_due", payload: { docId: "doc1" } }, "/docs/doc1"],
+    [
+      "reminder opens the event on its day",
+      {
+        kind: "event_reminder",
+        entityId: "ev1" as EntityId,
+        payload: { startsAt: "2026-06-11T09:00:00.000Z" },
+      },
+      "/calendar?event=ev1&date=2026-06-11",
+    ],
+    ["new member", { kind: "invite_accepted", entityId: "u1" as EntityId }, "/dm/u1"],
+    ["AI proposal has no page", { kind: "ai_proposal" }, null],
+  ])("%s", (_name, fields, expected) => {
+    expect(inboxHref(note(fields))).toBe(expected)
+  })
+})
+
+describe("inView", () => {
+  test("mentions and assignments pick their kinds; unread and read split by readAt", () => {
+    const read = note({ kind: "task_assigned", readAt: new Date() })
+    expect(inView(read, "assignments")).toBe(true)
+    expect(inView(read, "mentions")).toBe(false)
+    expect(inView(read, "unread")).toBe(false)
+    expect(inView(read, "read")).toBe(true)
+  })
+})
+
+describe("groupByDay", () => {
+  test("splits items by the day of their latest entry in the reader's zone", () => {
+    const groups = groupByItem([
+      note({
+        id: "a" as NotificationId,
+        entityId: "x" as EntityId,
+        createdAt: new Date("2026-06-10T02:00:00Z"),
+      }),
+      note({
+        id: "b" as NotificationId,
+        entityId: "y" as EntityId,
+        createdAt: new Date("2026-06-10T01:00:00Z"),
+      }),
+    ])
+    const days = groupByDay(groups, "America/Sao_Paulo")
+    expect(days.map((day) => [day.date, day.groups.length])).toEqual([["2026-06-09", 2]])
+    expect(groupByDay(groups, "UTC").map((day) => day.date)).toEqual(["2026-06-10"])
+  })
+})

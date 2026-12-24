@@ -62,3 +62,14 @@ export const docLocation = (
   const projectKey = /^\/p\/([^/]+)/.exec(pathname)?.[1] ?? null
   return { docId: (match?.[1] as DocId | undefined) ?? null, projectKey }
 }
+
+/**
+ * Link props for an app-relative href that may carry a query (`/calendar?event=…`): the router
+ * matches `to` against route paths only, so the query goes in `search`.
+ */
+export const linkTo = (
+  href: string,
+): { readonly to: string; readonly search: Record<string, string> } => {
+  const url = new URL(href, "http://app.invalid")
+  return { to: url.pathname, search: Object.fromEntries(url.searchParams) }
+}

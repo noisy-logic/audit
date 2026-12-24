@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Pencil,
   Reply,
+  Sparkles,
   TriangleAlert,
   UserCheck,
   UserMinus,
@@ -77,11 +78,45 @@ export const useKindText = (): ((kind: string) => string) => {
     event_reminder: t`Event reminder`,
   }
   const fallback = t`Notification`
-  return (kind) => (isKind(kind) ? labels[kind] : fallback)
+  const proposal = t`AI proposal`
+  return (kind) => (isKind(kind) ? labels[kind] : kind === "ai_proposal" ? proposal : fallback)
+}
+
+/**
+ * What happened, as the rest of a sentence that starts with the actor ("mentioned you"). Kinds
+ * without an actor (reminders, due dates) read on their own ("Due soon").
+ */
+export const useActionText = (): ((kind: string) => string) => {
+  const { t } = useLingui()
+  const phrases: Record<NotificationKind, string> = {
+    task_due_soon: t`Due soon`,
+    task_overdue: t`Overdue`,
+    task_assigned: t`assigned you`,
+    task_unassigned: t`unassigned you from`,
+    task_changed: t`changed`,
+    mention: t`mentioned you`,
+    comment_added: t`commented on`,
+    doc_review_due: t`Review due`,
+    direct_message: t`sent you a message`,
+    thread_reply: t`replied in a thread`,
+    invite_accepted: t`joined the workspace`,
+    event_invited: t`invited you to`,
+    event_changed: t`changed the event`,
+    event_reminder: t`Starting soon`,
+  }
+  const proposal = t`An AI proposal is waiting for your review`
+  const fallback = t`New activity`
+  return (kind) => (isKind(kind) ? phrases[kind] : kind === "ai_proposal" ? proposal : fallback)
 }
 
 /** Decorative: the kind's text label sits next to it. */
-export function KindIcon({ kind }: { readonly kind: string }) {
-  const Icon = isKind(kind) ? ICONS[kind] : Bell
-  return <Icon aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
+export function KindIcon({
+  kind,
+  className = "size-4 shrink-0 text-fg-muted",
+}: {
+  readonly kind: string
+  readonly className?: string
+}) {
+  const Icon = isKind(kind) ? ICONS[kind] : kind === "ai_proposal" ? Sparkles : Bell
+  return <Icon aria-hidden="true" className={className} />
 }
