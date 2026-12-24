@@ -63,12 +63,8 @@ import { defineJob, Jobs } from "../shared/jobs.ts"
 import { emit, record } from "../trail.ts"
 import { baseName, folderOf } from "./paths.ts"
 import { planVault } from "./plan.ts"
-import {
-  type VaultArchiveError,
-  VaultArchive,
-  VaultImportStore,
-  type VaultImportRow,
-} from "./ports.ts"
+import { VaultImportStore, type VaultImportRow } from "./ports.ts"
+import { ZipArchive, type ZipArchiveError } from "../shared/zip.ts"
 import {
   headingKey,
   resolveInVault,
@@ -199,7 +195,7 @@ export const startVaultImport = Command.make("vault.import.start", {
     }),
 })
 
-const archiveFailure = (error: VaultArchiveError): VaultImportFailed =>
+const archiveFailure = (error: ZipArchiveError): VaultImportFailed =>
   failed(
     error.reason === "too_many_entries"
       ? "too_many_entries"
@@ -306,7 +302,7 @@ const readVault = (importId: VaultImportId) =>
   Effect.gen(function* () {
     const store = yield* VaultImportStore
     const blobs = yield* BlobStore
-    const archive = yield* VaultArchive
+    const archive = yield* ZipArchive
     const media = yield* MediaProcessor
     const reads = yield* DocsReads
     const actor = yield* CurrentActor

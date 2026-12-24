@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { VaultArchive, type ZipEntry, type ZipFile } from "@audit/application/vault/ports"
-import { vaultArchiveLayer } from "@audit/infrastructure/zip"
+import { ZipArchive, type ZipEntry, type ZipFile } from "@audit/application/shared/zip"
+import { zipArchiveLayer } from "@audit/infrastructure/zip"
 import { Effect, Stream } from "effect"
 import { crc32, deflateRawSync } from "node:zlib"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 const archive = await Effect.runPromise(
-  Effect.service(VaultArchive).pipe(Effect.provide(vaultArchiveLayer)),
+  Effect.service(ZipArchive).pipe(Effect.provide(zipArchiveLayer)),
 )
 
 const zipOf = async (files: ReadonlyArray<ZipFile>): Promise<Uint8Array> => {

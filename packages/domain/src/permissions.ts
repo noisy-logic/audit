@@ -23,6 +23,16 @@ const verbRoles = {
 export type ResourceVerb = keyof typeof verbRoles
 export type ResourceAction = `${string}.${ResourceVerb}`
 
+/** Whether `value` names a resource action, such as `doc.read`, from outside the type system. */
+export const isResourceAction = (value: string): value is ResourceAction => {
+  const dot = value.indexOf(".")
+  return (
+    dot > 0 &&
+    /^[a-z_]+$/.test(value.slice(0, dot)) &&
+    Object.hasOwn(verbRoles, value.slice(dot + 1))
+  )
+}
+
 /** `task.update` → `editor`. */
 export const minimumRole = (action: ResourceAction): ResourceRole => {
   const verb = action.slice(action.indexOf(".") + 1) as ResourceVerb
@@ -45,6 +55,8 @@ export const WorkspaceCapabilities = {
   "workspace.transfer": ["owner"],
   "workspace.delete": ["owner"],
   "members.delete": ["owner"],
+  /** Installs, updates, enables and removes components, which run with the server's full rights. */
+  "components.manage": ["owner"],
 } as const satisfies Record<string, ReadonlyArray<WorkspaceRole>>
 
 export type WorkspaceCapability = keyof typeof WorkspaceCapabilities

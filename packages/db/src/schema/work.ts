@@ -37,6 +37,7 @@ export const notificationKinds = [
   "event_changed",
   "event_reminder",
   "ai_proposal",
+  "component",
 ] as const
 
 /** A board belongs to a project. Its access grants live in `container_access` like other containers. */
@@ -203,9 +204,8 @@ export const notifications = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind").notNull().$type<(typeof notificationKinds)[number]>(),
-    entityId: uuid("entity_id")
-      .notNull()
-      .references(() => entities.id, { onDelete: "cascade" }),
+    /** `null` only for `component` notifications, which have no entity. */
+    entityId: uuid("entity_id").references(() => entities.id, { onDelete: "cascade" }),
     actorId: uuid("actor_id").references(() => user.id),
     payload: jsonb("payload").notNull().default({}).$type<Record<string, unknown>>(),
     groupKey: text("group_key").notNull(),
@@ -215,6 +215,7 @@ export const notifications = pgTable(
   },
   (t) => [
     check("notifications_kind_check", inList(t.kind, notificationKinds)),
+    check("notifications_entity_check", sql`(${t.kind} = 'component') = (${t.entityId} is null)`),
     index("notifications_inbox_idx").on(t.userId, t.archivedAt, t.createdAt),
     index("notifications_group_idx").on(t.userId, t.groupKey),
     index("notifications_entity_idx").on(t.entityId),

@@ -217,6 +217,24 @@ export const CalendarChanged = Schema.TaggedStruct("CalendarChanged", {
   kind: Schema.Literals(["created", "updated", "deleted"]),
 })
 
+/**
+ * A component told one person's open tabs that `topic` changed. Sent to that person's `inbox`
+ * only; `data` is small and carries ids, never private content.
+ */
+export const ComponentRealtime = Schema.TaggedStruct("ComponentRealtime", {
+  ...base,
+  userId: UserId,
+  componentId: Schema.String,
+  topic: Schema.String,
+  data: Schema.Unknown,
+})
+
+/** A component was enabled, disabled, updated or removed: clients reload the enabled list. */
+export const ComponentsChanged = Schema.TaggedStruct("ComponentsChanged", {
+  ...base,
+  componentId: Schema.String,
+})
+
 export const DomainEvent = Schema.Union([
   MembersChanged,
   InvitesChanged,
@@ -237,5 +255,7 @@ export const DomainEvent = Schema.Union([
   PreferencesChanged,
   EventChanged,
   CalendarChanged,
+  ComponentRealtime,
+  ComponentsChanged,
 ])
 export type DomainEvent = typeof DomainEvent.Type

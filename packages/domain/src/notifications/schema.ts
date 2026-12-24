@@ -17,6 +17,8 @@ export const NotificationKind = Schema.Literals([
   "event_changed",
   "event_reminder",
   "ai_proposal",
+  /** Sent by a component; the only kind without an entity. */
+  "component",
 ])
 export type NotificationKind = typeof NotificationKind.Type
 
@@ -26,7 +28,8 @@ export type NotificationChannel = typeof NotificationChannel.Type
 export const Notification = Schema.Struct({
   id: NotificationId,
   kind: NotificationKind,
-  entityId: EntityId,
+  /** `null` only for `component` notifications, which point at a component page instead. */
+  entityId: Schema.NullOr(EntityId),
   actorId: Schema.NullOr(UserId),
   payload: Schema.Record(Schema.String, Schema.Unknown),
   groupKey: Schema.String,

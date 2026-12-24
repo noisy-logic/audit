@@ -31,9 +31,10 @@ const ownNotification = (notificationId: NotificationId) =>
     return { userId: userId as UserId, entityId: row.entityId }
   })
 
-/** Project of the entity a notification points at. */
-const projectOf = (entityId: EntityId) =>
+/** Project of the entity a notification points at; `null` for a component notification. */
+const projectOf = (entityId: EntityId | null) =>
   Effect.gen(function* () {
+    if (entityId === null) return null
     const store = yield* NotificationStore
     return yield* store.findEntityProject(entityId)
   })

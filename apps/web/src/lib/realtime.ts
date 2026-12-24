@@ -153,6 +153,9 @@ interface LiveHandle {
   updatePresence: (scope: string, focusEntityId: EntityId | null, typing?: boolean) => void
 }
 
+/** The enabled components (`GET /api/components`), reloaded when one is enabled or removed. */
+export const componentsKey = ["components"] as const
+
 let live: LiveHandle | null = null
 
 // --- Cache updates ----------------------------------------------------------
@@ -217,6 +220,11 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
       return [["calendar-events"]]
     case "CalendarChanged":
       return [["calendars"], ["calendar-events"]]
+    case "ComponentsChanged":
+      return [componentsKey]
+    // Read from the stream by the component's own web code; no app query depends on it.
+    case "ComponentRealtime":
+      return []
   }
 }
 
