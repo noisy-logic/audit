@@ -10,6 +10,7 @@ import type { BoardView, TaskCard as TaskCardModel } from "@audit/domain/tasks/s
 import { Button } from "@audit/ui/button.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { columnDropId } from "./board-model.ts"
+import type { NewTaskInput } from "./board-mutations.ts"
 import { SortableTaskCard, type CardHandlers } from "./task-card.tsx"
 
 type BoardColumnModel = BoardView["columns"][number]
@@ -35,7 +36,7 @@ export interface BoardColumnProps extends CardHandlers {
   readonly onCollapsedChange: (columnId: string, collapsed: boolean) => void
   readonly onFocus: (taskId: string) => void
   /** Omitted for people who cannot create tasks. */
-  readonly onQuickAdd: ((columnId: string, title: string) => void) | undefined
+  readonly onQuickAdd: ((task: NewTaskInput) => void) | undefined
   readonly loadingMore: boolean
   readonly onLoadMore: (columnId: string) => void
 }
@@ -237,7 +238,7 @@ function QuickAdd({
   onAdd,
 }: {
   readonly column: BoardColumnModel
-  readonly onAdd: (columnId: string, title: string) => void
+  readonly onAdd: (task: NewTaskInput) => void
 }) {
   const { t } = useLingui()
   return (
@@ -249,7 +250,7 @@ function QuickAdd({
         const field = form.elements.namedItem("title")
         const title = field instanceof HTMLInputElement ? field.value.trim() : ""
         if (title.length === 0) return
-        onAdd(column.id, title)
+        onAdd({ title, columnId: column.id })
         form.reset()
       }}
     >

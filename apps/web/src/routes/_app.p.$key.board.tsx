@@ -8,7 +8,7 @@ import { roleAtLeast } from "@audit/domain/roles"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
-import type { BoardId, ColumnId, TaskId } from "@audit/domain/ids"
+import type { BoardId, TaskId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type {
   BoardView as BoardViewModel,
@@ -200,10 +200,6 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
     [setSelected],
   )
   const onMove = useCallback((request: MoveRequest) => moveTask(request), [moveTask])
-  const onQuickAdd = useCallback(
-    (columnId: string, title: string) => createTask({ title, columnId: columnId as ColumnId }),
-    [createTask],
-  )
   const onLoadMore = useCallback(
     (columnId: string) => {
       const column = queryClient
@@ -361,7 +357,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
         onOpen={openTask}
         onFocus={setFocusedId}
         onMove={onMove}
-        onQuickAdd={onQuickAdd}
+        onQuickAdd={createTask}
         onLoadMore={onLoadMore}
         loadingColumnId={loadMore.isPending ? (loadMore.variables?.columnId ?? null) : null}
       />
@@ -383,7 +379,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
         onOpenChange={(open) => {
           if (!open) void navigate({ search: withoutNewRequest, replace: true })
         }}
-        onCreate={onQuickAdd}
+        onCreate={createTask}
       />
       <TaskSheet
         project={project}

@@ -164,12 +164,18 @@ export const useBulkAction = (boardId: BoardId | null) => {
   })
 }
 
+/** A task to create from the board: one object, so the title and column can never trade places. */
+export interface NewTaskInput {
+  readonly title: string
+  readonly columnId: ColumnId
+}
+
 export const useCreateTask = (boardId: BoardId) => {
   const { t } = useLingui()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ title, columnId }: { readonly title: string; readonly columnId: ColumnId }) =>
+    mutationFn: ({ title, columnId }: NewTaskInput) =>
       callApi((api) => api.tasks.create({ params: { boardId }, payload: { title, columnId } })),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: viewsKey(boardId) })

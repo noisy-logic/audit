@@ -32,6 +32,7 @@ import {
   type MoveRequest,
 } from "./board-model.ts"
 import type { MoveColumn } from "../actions/types.ts"
+import type { NewTaskInput } from "./board-mutations.ts"
 import { BoardColumn } from "./board-column.tsx"
 import { TaskCardBody } from "./task-card.tsx"
 import { useCollapsedColumns } from "./hooks.ts"
@@ -53,7 +54,7 @@ export interface BoardViewProps {
   readonly onOpen: (card: TaskCardModel) => void
   readonly onFocus: (taskId: string) => void
   readonly onMove: (request: MoveRequest) => void
-  readonly onQuickAdd: (columnId: string, title: string) => void
+  readonly onQuickAdd: (task: NewTaskInput) => void
   /** Loads the next page of a column that has more cards than it shows. */
   readonly onLoadMore: (columnId: string) => void
   /** The column whose next page is loading, if any. */

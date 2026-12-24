@@ -49,3 +49,102 @@ test("a card dragged to another column stays there after reload", async ({ page 
     }),
   ).toBeVisible()
 })
+
+test("every way to start a new task creates it", async ({ page }) => {
+  const key = randomProjectKey()
+  const name = unique("Create paths")
+  await api<ProjectDetail>(page.request, "POST", "/api/projects", { key, name })
+  const todo = page.getByRole("region", { name: "To do", exact: true })
+
+  /** Fills the New task dialog, then expects the card in To do and the dialog gone. */
+  const createInDialog = async (title: string) => {
+    const dialog = page.getByRole("dialog", { name: "New task", exact: true })
+    await dialog.getByLabel("Task title", { exact: true }).fill(title)
+    await dialog.getByLabel("Task title", { exact: true }).press("Enter")
+    await expect(dialog).toBeHidden()
+    await expect(todo.getByRole("button", { name: title, exact: true })).toBeVisible()
+  }
+
+  // The board's own button.
+  await page.goto(`/p/${key}/board`)
+  await page.getByRole("button", { name: "New task", exact: true }).click()
+  await createInDialog(unique("From the board button"))
+
+  // A `?new=task` link.
+  await page.goto(`/p/${key}/board?new=task`)
+  await createInDialog(unique("From a link"))
+
+  // The command palette, from inside the project.
+  await page.keyboard.press("ControlOrMeta+k")
+  await page.getByRole("option", { name: "Create task", exact: true }).click()
+  await createInDialog(unique("From the palette"))
+
+  // The list view's New task.
+  await page.goto(`/p/${key}/list`)
+  await page.getByRole("link", { name: "New task", exact: true }).click()
+  await createInDialog(unique("From the list"))
+
+  // Home's New task menu.
+  await page.goto("/")
+  await page.getByRole("button", { name: "New task", exact: true }).click()
+  await page.getByRole("menuitem", { name: new RegExp(`${key}`) }).click()
+  await createInDialog(unique("From home"))
+
+  // Quick add in the column.
+  const quick = unique("From quick add")
+  await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).fill(quick)
+  await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).press("Enter")
+  await expect(todo.getByRole("button", { name: quick, exact: true })).toBeVisible()
+})
+
+test("the create dialogs of projects, chat and calendar create what they say", async ({ page }) => {
+  // New project.
+  const key = randomProjectKey()
+  const projectName = unique("Dialog project")
+  await page.goto("/projects?new=1")
+  const projectDialog = page.getByRole("dialog", { name: "New project", exact: true })
+  await projectDialog.getByLabel("Key", { exact: true }).fill(key)
+  await projectDialog.getByLabel("Name", { exact: true }).fill(projectName)
+  await projectDialog.getByRole("button", { name: "Create project", exact: true }).click()
+  await expect(projectDialog).toBeHidden()
+  await page.goto(`/p/${key}/board`)
+  await expect(page.getByRole("region", { name: "To do", exact: true })).toBeVisible()
+
+  // New channel.
+  const channelName = unique("dialog room").toLowerCase().replaceAll(" ", "-")
+  await page.goto("/chat")
+  await page.getByRole("button", { name: "New channel", exact: true }).click()
+  const channelDialog = page.getByRole("dialog", { name: "New channel", exact: true })
+  await channelDialog.getByLabel("Name", { exact: true }).fill(channelName)
+  await channelDialog.getByRole("button", { name: "Create channel", exact: true }).click()
+  await expect(channelDialog).toBeHidden()
+  await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/)
+
+  // Create task from a message.
+  const messageText = unique("Turn me into a task")
+  const composer = page.getByRole("textbox", { name: /^Message / })
+  await composer.click()
+  await page.keyboard.type(messageText)
+  await page.keyboard.press("Enter")
+  const message = page.getByRole("article").filter({ hasText: messageText }).first()
+  await message.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Create task", exact: true }).click()
+  const taskDialog = page.getByRole("dialog", { name: "Create task from message", exact: true })
+  await taskDialog.getByRole("combobox", { name: "Project" }).click()
+  await page.getByRole("option", { name: new RegExp(projectName) }).click()
+  await taskDialog.getByRole("combobox", { name: "Board" }).click()
+  await page.getByRole("option").first().click()
+  await taskDialog.getByRole("button", { name: "Create task", exact: true }).click()
+  await expect(taskDialog).toBeHidden()
+  await page.goto(`/p/${key}/board`)
+  await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
+
+  // New event.
+  const eventTitle = unique("Dialog event")
+  await page.goto("/calendar?new=1&view=agenda")
+  const eventDialog = page.getByRole("dialog")
+  await eventDialog.getByLabel("Title", { exact: true }).fill(eventTitle)
+  await eventDialog.locator("button[type=submit][form=event-form]").click()
+  await expect(eventDialog).toBeHidden()
+  await expect(page.getByText(eventTitle).first()).toBeVisible()
+})
