@@ -168,11 +168,20 @@ export interface SmtpServerHandle {
   readonly received: Array<SmtpMessage>
   /** Answers the next N messages with a temporary failure. */
   failNext: number
+  /** Takes the next N messages, then drops the connection instead of answering. */
+  dropNext: number
+  /** Recipients refused at RCPT TO. */
+  readonly refuse: Set<string>
   readonly close: () => Promise<void>
 }
 
 export const startSmtp = async (secure: boolean): Promise<SmtpServerHandle> => {
-  const handle: { received: Array<SmtpMessage>; failNext: number } = { received: [], failNext: 0 }
+  const handle: {
+    received: Array<SmtpMessage>
+    failNext: number
+    dropNext: number
+    refuse: Set<string>
+  } = { received: [], failNext: 0, dropNext: 0, refuse: new Set() }
   const server = new SMTPServer({
     secure,
     key: KEY,
@@ -183,6 +192,10 @@ export const startSmtp = async (secure: boolean): Promise<SmtpServerHandle> => {
       auth.username === USER && auth.password === PASSWORD
         ? callback(null, { user: USER })
         : callback(Object.assign(new Error("Invalid credentials"), { responseCode: 535 })),
+    onRcptTo: (address, _session, callback) =>
+      handle.refuse.has(address.address)
+        ? callback(Object.assign(new Error("No such user"), { responseCode: 550 }))
+        : callback(),
     onData: (stream, session, callback) => {
       const chunks: Array<Buffer> = []
       stream.on("data", (chunk: Buffer) => chunks.push(chunk))
@@ -197,6 +210,16 @@ export const startSmtp = async (secure: boolean): Promise<SmtpServerHandle> => {
           to: session.envelope.rcptTo.map((entry) => entry.address),
           raw: Buffer.concat(chunks).toString("utf8"),
         })
+        if (handle.dropNext > 0) {
+          // The message arrived; the answer never leaves.
+          handle.dropNext--
+          // smtp-server keeps each connection's socket in a private field.
+          const open = Reflect.get(server, "connections") as Set<object>
+          for (const connection of open) {
+            ;(Reflect.get(connection, "_socket") as { destroy(): void }).destroy()
+          }
+          return
+        }
         callback()
       })
     },

@@ -136,6 +136,10 @@ const imageServer = async (request: Request): Promise<Response> => {
       return new Response(Buffer.concat([PNG, Buffer.alloc(64 * 1024)]), {
         headers: { "content-type": "image/png" },
       })
+    case "/bomb.png":
+      return new Response(Bun.gzipSync(Buffer.concat([PNG, Buffer.alloc(20 * 1024 * 1024)])), {
+        headers: { "content-type": "image/png", "content-encoding": "gzip" },
+      })
     case "/huge-stream.png":
       return new Response(
         new ReadableStream({
@@ -251,6 +255,11 @@ describe("image proxy", () => {
     ],
     ["an image declared over the size limit", "https://images.mail.test/huge.png", "accepted size"],
     [
+      "a compressed image that expands over the limit",
+      "https://images.mail.test/bomb.png",
+      "too large",
+    ],
+    [
       "an image streamed over the size limit",
       "https://images.mail.test/huge-stream.png",
       "too large",
@@ -300,7 +309,7 @@ describe("image proxy", () => {
     const shown = await h.json<{ message: { document: string } }>(
       h.host.call(h.alice, "GET", `/messages/${id}?images=allow`),
     )
-    const src = /src="https:\/\/app\.example\.test\/hooks\/mail(\/img\/[^"]+)"/.exec(
+    const src = /src="https:\/\/app\.example\.test\/hooks\/mail(\/img\?t=[^"]+)"/.exec(
       shown.message.document,
     )?.[1]
     expect(src).toBeDefined()

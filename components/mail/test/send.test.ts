@@ -262,15 +262,26 @@ describe("sending under retries", () => {
     )
     h.imap.server.deleteMailbox("Sent")
     const draftId = await queueOne(h)
-    await eventually(async () => {
-      await h.host.runJobs()
-      return h.servers.smtp.received.length === 1
-    })
-    // Filing in Sent failed, so the job failed and stays queued for a retry.
-    expect(await state(h, draftId)).toBe("sending")
-    h.imap.server.createMailbox("Sent")
     await drain(h, draftId)
     expect(await state(h, draftId)).toBe("sent")
+    // Filing in Sent failed outside the send; the message is sent all the same.
+    await eventually(() =>
+      h.host.logs.some((entry) => entry.message.includes("could not be filed")),
+    )
+    h.imap.server.createMailbox("Sent")
+    // The scheduled sync files what is missing, once, and never sends again.
+    for (let pass = 0; pass < 2; pass++) {
+      await h.host.jobs.enqueue("sync", null)
+      await h.host.runJobs()
+      await eventually(() => h.imap.server.getMailbox("Sent").messages.length === 1)
+    }
+    await eventually(async () => {
+      const [row] = (await h.host
+        .sql`select sent_copy_done from mail.drafts where id = ${draftId}`) as Array<{
+        sent_copy_done: boolean
+      }>
+      return row!.sent_copy_done
+    })
     expect(h.servers.smtp.received).toHaveLength(1)
     expect(h.imap.server.getMailbox("Sent").messages).toHaveLength(1)
   })
@@ -282,6 +293,8 @@ describe("sending under retries", () => {
     const draftId = await queueOne(h)
     const job = h.host.jobQueue[0]!
     h.host.jobQueue.push({ ...job }, { ...job })
+    await Bun.sleep(400)
+    await h.host.runJobs({ concurrent: true })
     await drain(h, draftId)
     await h.host.runJobs({ ignoreDelay: true })
     expect(h.servers.smtp.received).toHaveLength(1)
