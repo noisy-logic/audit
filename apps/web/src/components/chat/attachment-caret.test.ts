@@ -83,4 +83,32 @@ describe("an attached file in the composer", () => {
       expect(blocks(editor)).not.toContain("fileAttachment")
     }
   })
+
+  test("a click on one of two attached files adds no empty line between them", () => {
+    const element = document.createElement("div")
+    document.body.append(element)
+    const editor = new Editor({
+      element,
+      extensions: [...chatExtensions, AttachmentCaret],
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "see" }] },
+          { type: "fileAttachment", attrs: { fileId: FILE, name: "a.txt", size: 1 } },
+          { type: "fileAttachment", attrs: { fileId: FILE, name: "b.txt", size: 1 } },
+        ],
+      },
+    })
+    created.push(editor)
+    const { view } = editor
+    const first = editor.state.doc.child(0).nodeSize
+    const node = editor.state.doc.nodeAt(first)
+    if (node === null) throw new Error("no attachment")
+    view.someProp("handleClickOn", (handle) =>
+      handle(view, first + 1, node, first, new MouseEvent("click"), true),
+    )
+    typeInto(editor, "more")
+    expect(blocks(editor)).toEqual(["paragraph", "fileAttachment", "fileAttachment", "paragraph"])
+    expect(editor.state.doc.lastChild?.textContent).toBe("more")
+  })
 })

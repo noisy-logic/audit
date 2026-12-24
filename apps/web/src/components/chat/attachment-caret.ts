@@ -12,10 +12,20 @@ const selectedAttachment = (state: EditorState): NodeSelection | null =>
     ? state.selection
     : null
 
-/** Puts the caret at the start of the text block after `node` at `pos`, adding one if none. */
+/**
+ * Puts the caret at the start of the text block after `node` at `pos` and the attachments right
+ * after it, adding one if none: never an empty line between two attachments.
+ */
 const caretAfter = (view: EditorView, pos: number, node: ProseMirrorNode) => {
-  const after = pos + node.nodeSize
   const tr = view.state.tr
+  let after = pos + node.nodeSize
+  for (
+    let next = tr.doc.resolve(after).nodeAfter;
+    next !== null && ATTACHMENTS[next.type.name] === true;
+    next = tr.doc.resolve(after).nodeAfter
+  ) {
+    after += next.nodeSize
+  }
   if (tr.doc.resolve(after).nodeAfter?.isTextblock !== true) {
     tr.insert(after, view.state.schema.node("paragraph"))
   }
