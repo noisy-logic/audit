@@ -9065,6 +9065,10 @@ msgstr ""
 msgid "The repeat end date is before the start."
 msgstr ""
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "The server ran into a problem. Try again in a moment."
+msgstr ""
+
 #. placeholder {0}: serverMessage(error) ?? t`the package is not valid.`
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "The server refused it: {0}"

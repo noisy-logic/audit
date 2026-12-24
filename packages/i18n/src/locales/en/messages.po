@@ -9244,6 +9244,10 @@ msgstr "The provider that answers, and the one that indexes for semantic search.
 msgid "The repeat end date is before the start."
 msgstr "The repeat end date is before the start."
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "The server ran into a problem. Try again in a moment."
+msgstr "The server ran into a problem. Try again in a moment."
+
 #. placeholder {0}: serverMessage(error) ?? t`the package is not valid.`
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 msgid "The server refused it: {0}"
