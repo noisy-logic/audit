@@ -56,7 +56,9 @@ describe("reading", () => {
 
     const page = await h.host.call(h.alice, "GET", `/messages/${id}/document`)
     expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8")
-    expect(page.headers.get("content-security-policy")).toEndWith("; sandbox")
+    expect(page.headers.get("content-security-policy")).toEndWith(
+      "; sandbox allow-popups allow-popups-to-escape-sandbox",
+    )
     expect(page.headers.get("content-security-policy")).toStartWith(
       "default-src 'none'; img-src https://app.example.test/hooks/mail/ data:",
     )

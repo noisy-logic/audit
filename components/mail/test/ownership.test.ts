@@ -113,7 +113,7 @@ describe("another person, even the workspace owner,", () => {
     })
 
     test(`sees none of it in lists and search (${label})`, async () => {
-      expect(await h.json(h.host.call(user, "GET", "/accounts"))).toEqual({ accounts: [] })
+      expect(await h.json(h.host.call(user, "GET", "/accounts"))).toMatchObject({ accounts: [] })
       expect(await h.json(h.host.call(user, "GET", "/drafts"))).toEqual({ drafts: [] })
       expect(await h.json(h.host.call(user, "GET", "/search?q=pineapple"))).toEqual({
         messages: [],

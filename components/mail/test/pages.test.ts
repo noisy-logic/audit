@@ -370,7 +370,10 @@ describe("images per sender", () => {
         }>
       )[0]!.id
     type Shown = {
-      message: { imagesAllowed: boolean; sender: { verified: boolean; imagesAlways: boolean } }
+      message: {
+        imagesAllowed: boolean
+        sender: { address: string; verified: boolean; imagesAlways: boolean }
+      }
     }
     const good = await idOf("good@x.org")
     const forged = await idOf("forged@x.org")

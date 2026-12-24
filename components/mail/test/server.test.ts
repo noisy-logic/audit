@@ -169,7 +169,9 @@ describe("Mail in the real server", () => {
     )
     expect(message.text).toContain("First")
     const page = await api.get(mail(`/messages/${messageId}/document`), memberCookie)
-    expect(page.headers.get("content-security-policy")).toEndWith("; sandbox")
+    expect(page.headers.get("content-security-policy")).toEndWith(
+      "; sandbox allow-popups allow-popups-to-escape-sandbox",
+    )
   })
 
   test("another member, even the owner, cannot read it", async () => {
