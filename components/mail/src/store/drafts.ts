@@ -4,7 +4,8 @@ import type { ComposeMode } from "../compose/compose.ts"
 import { notFound } from "../http/respond.ts"
 import { isUuid, type MailboxInput } from "../http/validate.ts"
 
-export type DraftState = "draft" | "queued" | "sending" | "sent" | "failed"
+/** `unknown`: the connection failed after the message was handed over; it is not sent again by itself. */
+export type DraftState = "draft" | "queued" | "sending" | "sent" | "failed" | "unknown"
 
 export interface Draft {
   readonly id: string
@@ -26,6 +27,7 @@ export interface Draft {
   readonly attempts: number
   readonly smtpAcceptedAt: Date | null
   readonly sentCopyDone: boolean
+  readonly rejected: ReadonlyArray<string>
   readonly lastError: string | null
   readonly createdAt: Date
   readonly updatedAt: Date
@@ -51,6 +53,7 @@ export interface DraftRow {
   attempts: number
   smtp_accepted_at: Date | string | null
   sent_copy_done: boolean
+  rejected: ReadonlyArray<string>
   last_error: string | null
   created_at: Date | string
   updated_at: Date | string
@@ -81,6 +84,7 @@ export const toDraft = (row: DraftRow): Draft => ({
   attempts: Number(row.attempts),
   smtpAcceptedAt: date(row.smtp_accepted_at),
   sentCopyDone: row.sent_copy_done,
+  rejected: row.rejected,
   lastError: row.last_error,
   createdAt: new Date(row.created_at),
   updatedAt: new Date(row.updated_at),
@@ -129,6 +133,8 @@ export interface DraftView {
   /** When the message leaves the outbox; it can be undone until then. */
   readonly sendAt: string | null
   readonly sentAt: string | null
+  /** Recipients the SMTP server refused while it accepted the others. */
+  readonly rejected: ReadonlyArray<string>
   readonly lastError: string | null
   readonly createdAt: string
   readonly updatedAt: string
@@ -164,6 +170,7 @@ export const draftView = async (db: ComponentQueries, draft: Draft): Promise<Dra
     })),
     sendAt: draft.sendAt?.toISOString() ?? null,
     sentAt: draft.smtpAcceptedAt?.toISOString() ?? null,
+    rejected: draft.rejected,
     lastError: draft.lastError,
     createdAt: draft.createdAt.toISOString(),
     updatedAt: draft.updatedAt.toISOString(),
