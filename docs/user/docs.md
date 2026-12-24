@@ -131,8 +131,9 @@ document or a heading never breaks them. Hovering a document link previews the l
 A target you cannot open shows **Restricted item**. Clicking a link opens the document at the
 heading or block; a link within the same document scrolls to it. A link to a private document
 still carries the title it was given in the document's shared editing state, which everyone who
-can open the document it is in receives, so don't link a private document from a wider-shared one
-when its title itself is confidential.
+can open the document it is in receives (source mode shows it, and copying from source mode copies
+it), so don't link a private document from a wider-shared one when its title itself is
+confidential.
 
 A link to a document that does not exist yet (`[[Not yet written]]`) is dimmed. In a document you
 can edit, click it and choose **Create “Not yet written”**: audit links an existing document with
