@@ -142,6 +142,9 @@
     "packages/component-sdk": {
       "name": "@audit/component-sdk",
       "version": "2.1.0",
+      "devDependencies": {
+        "@types/react": "19.3.0",
+      },
     },
     "packages/contracts": {
       "name": "@audit/contracts",
