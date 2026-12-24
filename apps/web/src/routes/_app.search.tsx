@@ -468,6 +468,9 @@ function DateRangeEditor({
   )
 }
 
+const HIT_LINK =
+  "block truncate text-base font-medium text-fg-strong outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-2 focus-visible:after:ring-focus focus-visible:after:ring-inset"
+
 function ResultRow({
   hit,
   typeLabel,
@@ -498,12 +501,16 @@ function ResultRow({
           <EntityTypeIcon type={hit.type} />
         </span>
         <div className="min-w-0 flex-1 space-y-1">
-          <Link
-            {...linkTo(hit.url)}
-            className="block truncate text-base font-medium text-fg-strong outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-2 focus-visible:after:ring-focus focus-visible:after:ring-inset"
-          >
-            {hit.title}
-          </Link>
+          {hit.url.startsWith("/files/") ? (
+            // A file's preview is served outside the app's routes.
+            <a href={hit.url} target="_blank" rel="noopener" className={HIT_LINK}>
+              {hit.title}
+            </a>
+          ) : (
+            <Link {...linkTo(hit.url)} className={HIT_LINK}>
+              {hit.title}
+            </Link>
+          )}
           {hit.snippet !== "" && (
             <p className="line-clamp-2 text-sm text-fg-muted">
               {snippetParts(hit.snippet).map((part, index) =>

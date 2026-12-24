@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router"
+import { openHref } from "../../lib/entity-links.ts"
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import {
   CommandDialog,
@@ -309,7 +310,9 @@ export function CommandPalette({ me }: { readonly me: Me }) {
                   >
                     <CommandItem
                       value={`hit-${hit.entityId}`}
-                      onSelect={() => choose(() => void router.history.push(hit.url))}
+                      onSelect={() =>
+                        choose(() => openHref(hit.url, (href) => router.history.push(href)))
+                      }
                     >
                       <span className="min-w-0 truncate">{titleOf(hit)}</span>
                       <span className="ms-auto shrink-0 text-xs text-fg-muted">

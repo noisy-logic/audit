@@ -103,3 +103,12 @@ export const backlinkHref = (item: Backlink): string | undefined => {
       return undefined
   }
 }
+
+/**
+ * Opens an app href: stored files (`/files/<id>`, a search hit's preview) are served by the server
+ * outside the app's routes, so they open in a new tab; everything else goes through `push`.
+ */
+export const openHref = (href: string, push: (href: string) => void): void => {
+  if (href.startsWith("/files/")) window.open(href, "_blank", "noopener")
+  else push(href)
+}

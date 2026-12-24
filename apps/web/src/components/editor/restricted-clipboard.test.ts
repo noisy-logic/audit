@@ -2,6 +2,7 @@ import "../../../test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
 import { QueryClient } from "@tanstack/react-query"
 import { Editor, type JSONContent } from "@tiptap/core"
+import type { EntityRef } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { entityRefQuery } from "../docs/queries.ts"
@@ -24,7 +25,7 @@ afterEach(() => {
 
 const readerCache = () => {
   const queryClient = new QueryClient()
-  const set = (id: string, ref: object) =>
+  const set = (id: string, ref: Partial<EntityRef>) =>
     queryClient.setQueryData(entityRefQuery(id as EntityId).queryKey, {
       id: id as EntityId,
       restricted: false,
