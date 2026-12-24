@@ -354,6 +354,9 @@ const en = {
   accountSaved: "Account saved.",
   syncNow: "Check for mail",
   removeAccount: "Remove account",
+  marksDeletedOnlyTitle: "Deleting only marks messages here",
+  marksDeletedOnly:
+    "This server cannot remove a single message for good. Deleted messages are hidden here but stay on the server, marked, until another mail app removes them.",
   removeTitle: "Remove {email}?",
   removeBody:
     "Its copied mail, drafts and saved password are deleted from this workspace. Your mailbox at your provider is not touched: everything stays there, and you can connect it again later.",

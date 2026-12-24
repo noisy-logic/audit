@@ -338,6 +338,9 @@ export const table: Table = {
   accountSaved: "Cuenta guardada.",
   syncNow: "Buscar correo",
   removeAccount: "Quitar cuenta",
+  marksDeletedOnlyTitle: "Aquí, eliminar solo marca los mensajes",
+  marksDeletedOnly:
+    "Este servidor no puede borrar un solo mensaje para siempre. Los mensajes eliminados se ocultan aquí, pero siguen en el servidor, marcados, hasta que otra aplicación de correo los borre.",
   removeTitle: "¿Quitar {email}?",
   removeBody:
     "Se borran de este espacio de trabajo su correo copiado, sus borradores y la contraseña guardada. Tu buzón en el proveedor no se toca: todo sigue allí y puedes volver a conectarlo más tarde.",

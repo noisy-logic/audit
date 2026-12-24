@@ -345,6 +345,9 @@ export const table: Table = {
   accountSaved: "Conta salva.",
   syncNow: "Buscar e-mails",
   removeAccount: "Remover conta",
+  marksDeletedOnlyTitle: "Aqui, excluir só marca as mensagens",
+  marksDeletedOnly:
+    "Este servidor não consegue apagar uma única mensagem de vez. As mensagens excluídas ficam ocultas aqui, mas continuam no servidor, marcadas, até outro aplicativo de e-mail apagá-las.",
   removeTitle: "Remover {email}?",
   removeBody:
     "Os e-mails copiados, os rascunhos e a senha salva são apagados deste espaço de trabalho. Sua caixa no provedor não é tocada: tudo continua lá, e você pode conectá-la de novo depois.",

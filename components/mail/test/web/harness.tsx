@@ -269,9 +269,9 @@ export const draft = (overrides: Partial<Draft> = {}): Draft => ({
 })
 
 /** A mailbox with one account, its inbox and archive, and `messages` in the inbox. */
-export const mailbox = (fake: FakeHost, messages: ReadonlyArray<MessageSummary>) => {
+export const mailbox = (server: FakeHost, messages: ReadonlyArray<MessageSummary>) => {
   let inbox = [...messages]
-  fake
+  server
     .on("GET", "/accounts", () => json({ accounts: [account()], limits: LIMITS }))
     .on("GET", `/accounts/${account().id}/folders`, () => json({ folders: [INBOX, ARCHIVE] }))
     .on("GET", `/folders/${INBOX.id}/threads`, () =>
@@ -281,8 +281,8 @@ export const mailbox = (fake: FakeHost, messages: ReadonlyArray<MessageSummary>)
     .on("GET", "/unread", () => json({ count: inbox.filter((m) => !m.seen).length, byAccount: [] }))
     .on("GET", "/drafts", () => json({ drafts: [] }))
   for (const message of messages) {
-    fake.on("GET", `/messages/${message.id}`, () => json({ message: fullMessage(message) }))
-    fake.on("GET", `/threads/${message.threadId}`, () =>
+    server.on("GET", `/messages/${message.id}`, () => json({ message: fullMessage(message) }))
+    server.on("GET", `/threads/${message.threadId}`, () =>
       json({ threadId: message.threadId, accountId: message.accountId, messages: [message] }),
     )
   }

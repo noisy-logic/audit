@@ -35,6 +35,7 @@ import {
   RefreshCw,
   ServerCog,
   ShieldAlert,
+  Trash2,
   TriangleAlert,
 } from "lucide-react"
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react"
@@ -610,6 +611,11 @@ function AccountCard({ account }: { readonly account: Account }) {
         className="x:flex x:flex-col x:gap-4"
       >
         {account.state !== "ok" && status}
+        {account.deletesPermanently === false && (
+          <Notice icon={Trash2} title={t("marksDeletedOnlyTitle")}>
+            {t("marksDeletedOnly")}
+          </Notice>
+        )}
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>{t("yourName")}</FieldLabel>
