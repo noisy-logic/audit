@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react"
 import type { DocId } from "@audit/domain/ids"
+import { onPersonChange, personKey } from "../../lib/person-storage.ts"
 
 export const MAX_TABS = 12
-const STORAGE_KEY = "audit.docTabs"
+/** The signed-in person's tabs. */
+const storageKey = () => personKey("audit.docTabs")
 
 export interface DocTab {
   readonly id: DocId
@@ -457,7 +459,7 @@ export const parseTabs = (raw: string | null): DocTabsState => {
 }
 
 const readStored = (): DocTabsState =>
-  typeof localStorage === "undefined" ? EMPTY_TABS : parseTabs(localStorage.getItem(STORAGE_KEY))
+  typeof localStorage === "undefined" ? EMPTY_TABS : parseTabs(localStorage.getItem(storageKey()))
 
 let state: DocTabsState | null = null
 const listeners = new Set<() => void>()
@@ -472,7 +474,7 @@ const commit = (next: DocTabsState) => {
   state = next
   if (typeof localStorage !== "undefined") {
     localStorage.setItem(
-      STORAGE_KEY,
+      storageKey(),
       JSON.stringify({
         tabs: next.tabs,
         split: next.split,
@@ -613,7 +615,8 @@ export interface UnsavedSource {
   readonly text: string
 }
 
-const UNSAVED_KEY = "audit.unsavedSource"
+/** The signed-in person's unsaved edits; signing out removes them (see `person-storage.ts`). */
+const unsavedKey = () => personKey("audit.unsavedSource")
 
 /** Parses the stored value; malformed entries are dropped. */
 export const parseUnsaved = (raw: string | null): Readonly<Record<string, UnsavedSource>> => {
@@ -643,9 +646,17 @@ export const parseUnsaved = (raw: string | null): Readonly<Record<string, Unsave
 let unsaved: Readonly<Record<string, UnsavedSource>> | null = null
 const unsavedListeners = new Set<() => void>()
 
+// Another person signed in: read their tabs and edits instead.
+onPersonChange(() => {
+  state = null
+  unsaved = null
+  for (const listener of listeners) listener()
+  for (const listener of unsavedListeners) listener()
+})
+
 const currentUnsaved = () => {
   unsaved ??=
-    typeof localStorage === "undefined" ? {} : parseUnsaved(localStorage.getItem(UNSAVED_KEY))
+    typeof localStorage === "undefined" ? {} : parseUnsaved(localStorage.getItem(unsavedKey()))
   return unsaved
 }
 
@@ -655,7 +666,7 @@ export const setUnsavedSource = (id: DocId, value: UnsavedSource | null) => {
   if (value === null && previous === undefined) return
   unsaved = value === null ? rest : { ...rest, [id]: value }
   if (typeof localStorage !== "undefined")
-    localStorage.setItem(UNSAVED_KEY, JSON.stringify(unsaved))
+    localStorage.setItem(unsavedKey(), JSON.stringify(unsaved))
   for (const listener of unsavedListeners) listener()
 }
 

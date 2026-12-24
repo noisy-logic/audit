@@ -8388,6 +8388,14 @@ msgstr "Sair"
 msgid "Sign out all other sessions?"
 msgstr "Encerrar todas as outras sessÃµes?"
 
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sign out and discard"
+msgstr "Sair e descartar"
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sign out and discard unsent work?"
+msgstr "Sair e descartar o trabalho não enviado?"
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Sign out everywhere"
 msgstr "Sair em todos os lugares"
@@ -10438,6 +10446,18 @@ msgstr "VocÃª tem uma nova notificaÃ§Ã£o"
 #: ../../apps/web/src/components/settings/parts.tsx
 msgid "You have unsaved changes."
 msgstr "VocÃª tem alteraÃ§Ãµes nÃ£o salvas."
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+msgstr "Você tem edições não salvas em documentos. Elas ficam só neste navegador e são apagadas quando você sai."
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsent chat messages and unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+msgstr "Você tem mensagens de chat não enviadas e edições não salvas em documentos. Elas ficam só neste navegador e são apagadas quando você sai."
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsent chat messages. They are kept only in this browser and are deleted when you sign out."
+msgstr "Você tem mensagens de chat não enviadas. Elas ficam só neste navegador e são apagadas quando você sai."
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts

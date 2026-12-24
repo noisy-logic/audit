@@ -8392,6 +8392,14 @@ msgstr "Sign out"
 msgid "Sign out all other sessions?"
 msgstr "Sign out all other sessions?"
 
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sign out and discard"
+msgstr "Sign out and discard"
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sign out and discard unsent work?"
+msgstr "Sign out and discard unsent work?"
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Sign out everywhere"
 msgstr "Sign out everywhere"
@@ -10442,6 +10450,18 @@ msgstr "You have a new notification"
 #: ../../apps/web/src/components/settings/parts.tsx
 msgid "You have unsaved changes."
 msgstr "You have unsaved changes."
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+msgstr "You have unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsent chat messages and unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+msgstr "You have unsent chat messages and unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsent chat messages. They are kept only in this browser and are deleted when you sign out."
+msgstr "You have unsent chat messages. They are kept only in this browser and are deleted when you sign out."
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts

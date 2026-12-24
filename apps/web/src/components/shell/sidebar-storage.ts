@@ -1,16 +1,22 @@
 import { useSyncExternalStore } from "react"
+import { onPersonChange, personKey } from "../../lib/person-storage.ts"
 
-/** Pinned project ids, newest pin last. */
-const PINS_KEY = "audit.sidebar.pins"
+/** The signed-in person's pinned project ids, newest pin last. */
+const pinsKey = () => personKey("audit.sidebar.pins")
 /** Whether the Recents group is expanded. */
 const RECENTS_KEY = "audit.sidebar.recents"
-/** The last workspace page, where the Back item of a project, admin or settings view goes. */
-const BACK_KEY = "audit.sidebar.back"
+/**
+ * The person's last workspace page, where the Back item of a project, admin or settings view goes.
+ */
+const backKey = () => personKey("audit.sidebar.back")
 
 const listeners = new Set<() => void>()
 const emit = () => {
   for (const listener of listeners) listener()
 }
+
+// Another person signed in: show their pins.
+onPersonChange(emit)
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
@@ -46,7 +52,7 @@ let pinsRaw: string | null = null
 let pinsCache: ReadonlyArray<string> = []
 
 const readPins = (): ReadonlyArray<string> => {
-  const raw = read(local, PINS_KEY)
+  const raw = read(local, pinsKey())
   if (raw === pinsRaw) return pinsCache
   pinsRaw = raw
   try {
@@ -67,7 +73,7 @@ export const usePinnedProjects = (): ReadonlyArray<string> =>
 /** Pins or unpins a project. */
 export const setProjectPinned = (projectId: string, pinned: boolean): void => {
   const rest = readPins().filter((id) => id !== projectId)
-  write(local, PINS_KEY, JSON.stringify(pinned ? [...rest, projectId] : rest))
+  write(local, pinsKey(), JSON.stringify(pinned ? [...rest, projectId] : rest))
 }
 
 const readRecentsOpen = () => read(local, RECENTS_KEY) !== "collapsed"
@@ -81,13 +87,13 @@ export const setRecentsOpen = (open: boolean): void =>
 
 /** Remembers a workspace page as the target of Back. Kept per tab, so it survives a reload. */
 export const rememberWorkspacePath = (href: string): void => {
-  if (read(session, BACK_KEY) === href) return
+  if (read(session, backKey()) === href) return
   try {
-    session().setItem(BACK_KEY, href)
+    session().setItem(backKey(), href)
   } catch {
     // Without storage Back goes home.
   }
 }
 
 /** Where Back goes: the last workspace page visited in this tab, or home. */
-export const workspaceBackPath = (): string => read(session, BACK_KEY) ?? "/"
+export const workspaceBackPath = (): string => read(session, backKey()) ?? "/"

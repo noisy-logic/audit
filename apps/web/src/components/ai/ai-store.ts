@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react"
 import type { EntityId } from "@audit/domain/ids"
+import { onPersonChange } from "../../lib/person-storage.ts"
 
 interface AssistantState {
   readonly open: boolean
@@ -47,6 +48,9 @@ const subscribe = (listener: () => void) => {
 }
 
 const snapshot = () => state
+
+// Another person signed in: the previous person's pending prompt is not theirs to send.
+onPersonChange(() => update({ pageContext: null, prompt: null }))
 
 /** Opens or closes the assistant panel; the choice is remembered for the docked panel. */
 export const setAssistantOpen = (open: boolean) => {

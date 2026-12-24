@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { useEffect } from "react"
 import { AppShell } from "../components/app-shell.tsx"
+import { setStoragePerson } from "../lib/person-storage.ts"
 import { startRealtime } from "../lib/realtime.ts"
 import { sessionQuery } from "../lib/queries.ts"
 
@@ -10,6 +11,8 @@ export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
     const me = await context.queryClient.fetchQuery(sessionQuery).catch(() => null)
     if (me === null) throw redirect({ to: "/login" })
+    // Before anything renders: the stores read this person's drafts, tabs and pins.
+    setStoragePerson(me.userId)
     // The workspace requires 2FA: the server refuses everything else until it is set up.
     if (me.twoFactorRequired && location.pathname !== "/settings/security") {
       throw redirect({ to: "/settings/security" })

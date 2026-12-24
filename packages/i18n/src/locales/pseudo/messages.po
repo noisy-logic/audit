@@ -8225,6 +8225,14 @@ msgstr ""
 msgid "Sign out all other sessions?"
 msgstr ""
 
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sign out and discard"
+msgstr ""
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "Sign out and discard unsent work?"
+msgstr ""
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Sign out everywhere"
 msgstr ""
@@ -10232,6 +10240,18 @@ msgstr ""
 
 #: ../../apps/web/src/components/settings/parts.tsx
 msgid "You have unsaved changes."
+msgstr ""
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+msgstr ""
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsent chat messages and unsaved document edits. They are kept only in this browser and are deleted when you sign out."
+msgstr ""
+
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
+msgid "You have unsent chat messages. They are kept only in this browser and are deleted when you sign out."
 msgstr ""
 
 #. js-lingui-explicit-id

@@ -11,7 +11,7 @@ import { formValue, TextField } from "../components/form.tsx"
 import { callApi } from "../lib/api.ts"
 import { authClient } from "../lib/auth.ts"
 import { validationField } from "../lib/errors.ts"
-import { invitePreviewQuery, keys } from "../lib/queries.ts"
+import { invitePreviewQuery } from "../lib/queries.ts"
 
 export const Route = createFileRoute("/join/$token")({
   component: JoinPage,
@@ -36,7 +36,8 @@ function JoinPage() {
       if (result.error) throw new Error(result.error.message ?? "sign-in failed")
     },
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: keys.session })
+      // Whatever is cached belongs to the session before this one, possibly another person's.
+      queryClient.removeQueries()
       await navigate({ to: "/" })
     },
   })

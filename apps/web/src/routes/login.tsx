@@ -9,7 +9,7 @@ import { KeyRound } from "lucide-react"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
-import { keys, sessionQuery, setupStatusQuery } from "../lib/queries.ts"
+import { sessionQuery, setupStatusQuery } from "../lib/queries.ts"
 
 export const Route = createFileRoute("/login")({
   beforeLoad: async ({ context }) => {
@@ -30,8 +30,9 @@ function LoginPage() {
   const [failed, setFailed] = useState<string | null>(null)
   const setup = useQuery(setupStatusQuery)
 
+  // Whatever is cached belongs to the session before this one, possibly another person's.
   const finish = async () => {
-    queryClient.removeQueries({ queryKey: keys.session })
+    queryClient.removeQueries()
     await navigate({ to: "/" })
   }
 

@@ -1,8 +1,9 @@
 import type { ChannelSummary } from "@audit/domain/chat/schema"
+import { personKey } from "../../lib/person-storage.ts"
 import { channelTitle } from "./channel-title.ts"
 
-/** Where the channel route remembers the last channel, so `/chat` can resume it. */
-export const LAST_CHANNEL_KEY = "audit.lastChannel"
+/** Where the channel route remembers the person's last channel, so `/chat` can resume it. */
+const lastChannelKey = () => personKey("audit.lastChannel")
 
 export const isRoom = (channel: ChannelSummary): boolean =>
   channel.kind === "public" || channel.kind === "private"
@@ -49,7 +50,7 @@ export const chatLandingChannelId = (
 
 export const readLastChannel = (): string | null => {
   try {
-    return localStorage.getItem(LAST_CHANNEL_KEY)
+    return localStorage.getItem(lastChannelKey())
   } catch {
     return null
   }
@@ -57,7 +58,7 @@ export const readLastChannel = (): string | null => {
 
 export const writeLastChannel = (channelId: string): void => {
   try {
-    localStorage.setItem(LAST_CHANNEL_KEY, channelId)
+    localStorage.setItem(lastChannelKey(), channelId)
   } catch {
     // Storage can be unavailable (private mode); the landing then falls back to the first channel.
   }
