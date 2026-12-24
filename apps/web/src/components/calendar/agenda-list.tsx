@@ -10,7 +10,7 @@ import type { GridHandlers } from "./time-grid.tsx"
 
 /**
  * Agenda view: the days of the range that have something on them, in order, each with its entries
- * (all-day first, then by start time). Opens scrolled to today when today is in the range.
+ * (events before task due dates; all-day first, then by start time). Opens scrolled to today when today is in the range.
  */
 export function AgendaList({
   days,
@@ -52,6 +52,7 @@ export function AgendaList({
             .filter((entry) => onDay(entry, date))
             .toSorted(
               (a, b) =>
+                Number(a.kind === "task") - Number(b.kind === "task") ||
                 Number(!a.spansDays) - Number(!b.spansDays) ||
                 a.start.getTime() - b.start.getTime(),
             ),
@@ -103,7 +104,7 @@ export function AgendaList({
                   ? t`Due`
                   : entry.spansDays
                     ? t`All day`
-                    : `${timeFormat.format(entry.start)} – ${timeFormat.format(entry.end)}`
+                    : timeFormat.formatRange(entry.start, entry.end)
               const row = (
                 <button
                   type="button"
@@ -111,7 +112,7 @@ export function AgendaList({
                   onClick={(event) => handlers.onOpen(entry, event.currentTarget)}
                   className="flex min-h-12 w-full items-start gap-3 px-4 py-2 text-start outline-none hover:bg-tint/50 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
                 >
-                  <span className="w-24 shrink-0 pt-px text-sm text-fg-muted tabular-nums md:w-32">
+                  <span className="w-20 shrink-0 pt-px text-sm text-fg-muted tabular-nums md:w-36">
                     {time}
                   </span>
                   <span

@@ -301,6 +301,11 @@ export function InboxList({
                             )}
                             {!read && <span className="sr-only">{t`(unread)`}</span>}
                           </p>
+                          <p className="mt-0.5 text-xs text-fg-muted md:hidden">
+                            <time dateTime={when.toISOString()}>
+                              {day.date === today ? relativeTime(when) : timeFormat.format(when)}
+                            </time>
+                          </p>
                           {snippet !== "" && (
                             <p className="mt-0.5 line-clamp-2 text-sm text-fg-muted">{snippet}</p>
                           )}
@@ -319,7 +324,7 @@ export function InboxList({
                             render={
                               <time
                                 dateTime={when.toISOString()}
-                                className="relative z-10 shrink-0 pt-0.5 text-xs text-fg-muted tabular-nums group-hover:md:hidden group-focus-within:md:hidden"
+                                className="relative z-10 shrink-0 pt-0.5 text-xs text-fg-muted tabular-nums max-md:hidden group-hover:md:hidden group-focus-within:md:hidden"
                               />
                             }
                           >
