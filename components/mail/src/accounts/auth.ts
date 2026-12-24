@@ -15,7 +15,7 @@ export type MailAuth = {
 
 export type AuthKind = MailAuth["kind"]
 
-const secretName = (accountId: string): string => `account/${accountId}/password`
+const secretName = (accountId: string): string => `account:${accountId}:password`
 
 export const imapAuth = (auth: MailAuth): { readonly user: string; readonly pass: string } => ({
   user: auth.username,

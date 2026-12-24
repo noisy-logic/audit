@@ -1,7 +1,7 @@
 /** A component activated on a test host against local mail servers, with one connected account. */
 import type { ComponentUser } from "@audit/component-sdk/server"
 import { ImapFlow } from "imapflow"
-import { createMailServer } from "../../src/server.ts"
+import { createMailServer } from "../../src/mail.ts"
 import type { MailOptions } from "../../src/options.ts"
 import { makeTestHost, member, type TestHost } from "./host.ts"
 import {
@@ -69,6 +69,7 @@ export const startHarness = async (
       reconnectMaxMs: 200,
       idleDebounceMs: 20,
       undoMs: 300,
+      sendRetryMs: 50,
       ...options.mail?.timings,
     },
   })

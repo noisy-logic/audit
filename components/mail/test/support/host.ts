@@ -1,11 +1,23 @@
 /**
- * A `ServerHost` for tests: the component's own schema in a fresh Postgres database (migrations
- * applied as the app would), in-memory secrets that record every value, a route table that
- * dispatches requests as a signed-in member, jobs that run when the test says so (with retries on
- * rejection), and `resolvePublic` with the app's private-range rule over a fake DNS table.
+ * A `ServerHost` for tests that applies the real host's rules: the component's own schema in a
+ * fresh Postgres database (migrations applied as the app would), secrets, job names, topics,
+ * realtime data, trail actions and notifications checked with `@audit/component-sdk/rules` (what
+ * the host itself uses), member ids that must be real ids, route bodies cut at their limit,
+ * routes answering 504 after 30 seconds, search cut off after 2 seconds and at `limit`, jobs run
+ * one at a time with the host's retries, and `resolvePublic` with the app's private-range rule
+ * and error codes over a fake DNS table.
  */
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import {
+  jobNameProblem,
+  notificationProblem,
+  realtimeDataProblem,
+  secretNameProblem,
+  secretValueProblem,
+  topicProblem,
+  trailActionProblem,
+} from "@audit/component-sdk/rules"
 import type {
   ComponentEvent,
   ComponentJobOptions,
@@ -18,17 +30,28 @@ import type {
   ComponentUserRequest,
   ServerHost,
 } from "@audit/component-sdk/server"
+import { UserId } from "@audit/domain/ids"
 import { isPublicAddress } from "@audit/infrastructure/address"
 import { SQL } from "bun"
+import { Schema } from "effect"
 
 const adminUrl = process.env.TEST_DATABASE_URL ?? "postgres://audit:audit@127.0.0.1:5432/audit"
 const migrations = join(import.meta.dir, "../../migrations")
 
-interface Route {
+const ROUTE_MS = 30_000
+const SEARCH_MS = 2_000
+const JOB_MS = 2 * 60_000
+const MAX_JOB_MS = 10 * 60_000
+const ROUTE_BODY = 10 * 1024 * 1024
+const HOOK_BODY = 1024 * 1024
+const RETRIES = 5
+
+interface Route<R> {
   readonly method: ComponentMethod
   readonly pattern: RegExp
   readonly names: ReadonlyArray<string>
-  readonly handler: (request: ComponentUserRequest) => Promise<Response>
+  readonly maxBodyBytes: number
+  readonly handler: (request: R) => Promise<Response>
 }
 
 interface Job {
@@ -39,7 +62,19 @@ interface Job {
   attempts: number
 }
 
-const compile = (method: ComponentMethod, path: string) => {
+const refuse = (problem: string | null): void => {
+  if (problem !== null) throw new Error(problem)
+}
+
+const isUserId = Schema.is(UserId)
+
+const compile = <R>(
+  method: ComponentMethod,
+  path: string,
+  handler: (request: R) => Promise<Response>,
+  maxBodyBytes: number,
+): Route<R> => {
+  if (!/^\/[A-Za-z0-9:._~/-]*$/.test(path)) throw new Error(`Route paths start with /: ${path}`)
   const names: Array<string> = []
   const pattern = new RegExp(
     `^${path.replace(/:(\w+)/g, (_, name: string) => {
@@ -47,7 +82,7 @@ const compile = (method: ComponentMethod, path: string) => {
       return "([^/]+)"
     })}$`,
   )
-  return { method, pattern, names }
+  return { method, pattern, names, maxBodyBytes, handler }
 }
 
 export interface LogEntry {
@@ -86,6 +121,8 @@ export interface TestHost extends ServerHost {
     init?: {
       readonly body?: unknown
       readonly raw?: Uint8Array
+      /** A body that arrives over time; the route reads it as it comes. */
+      readonly stream?: ReadableStream<Uint8Array>
       readonly headers?: Record<string, string>
     },
   ) => Promise<Response>
@@ -98,9 +135,34 @@ export interface TestHost extends ServerHost {
   }) => Promise<ReadonlyArray<ComponentSearchHit>>
   readonly jobQueue: Array<Job>
   readonly scheduled: Array<{ readonly name: string; readonly cron: string }>
-  /** Runs every job due now (or all with `ignoreDelay`) once; rejections are queued again. */
-  readonly runJobs: (options?: { readonly ignoreDelay?: boolean }) => Promise<Array<unknown>>
+  /**
+   * Runs every job due now (or all with `ignoreDelay`) once, one at a time as the host does; a
+   * rejected job is retried up to five times, 30 seconds later and doubling, as the host does.
+   */
+  readonly runJobs: (options?: {
+    readonly ignoreDelay?: boolean
+    readonly concurrent?: boolean
+  }) => Promise<Array<unknown>>
+  /** Delivers an app event to the component's handlers. */
+  readonly emit: (event: ComponentEvent) => Promise<void>
   readonly close: () => Promise<void>
+}
+
+class TimedOut extends Error {}
+
+const withTimeout = <A>(work: () => Promise<A>, ms: number): Promise<A> => {
+  const late = Promise.withResolvers<never>()
+  const timer = setTimeout(() => late.reject(new TimedOut(`took longer than ${ms} ms`)), ms)
+  return Promise.race([work(), late.promise]).finally(() => clearTimeout(timer))
+}
+
+/** A handler's answer as the host gives it: 504 after the route limit, 500 when it throws. */
+const answer = async (handler: () => Promise<Response>): Promise<Response> => {
+  try {
+    return await withTimeout(handler, ROUTE_MS)
+  } catch (error) {
+    return new Response(null, { status: error instanceof TimedOut ? 504 : 500 })
+  }
 }
 
 const queries = (client: SQL): ComponentQueries => ({
@@ -109,11 +171,11 @@ const queries = (client: SQL): ComponentQueries => ({
 })
 
 /** The route matching `path`, with its `:name` values and query. */
-const dispatch = <R extends Omit<Route, "handler">>(
-  table: ReadonlyArray<R>,
+const dispatch = <R>(
+  table: ReadonlyArray<Route<R>>,
   method: ComponentMethod,
   path: string,
-): { route: R; params: Record<string, string>; query: URLSearchParams } | null => {
+): { route: Route<R>; params: Record<string, string>; query: URLSearchParams } | null => {
   const [pathname = "", search = ""] = path.split("?")
   for (const route of table) {
     const match = route.method === method ? route.pattern.exec(pathname) : null
@@ -147,11 +209,10 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
   const notifications: Array<ComponentNotification> = []
   const published: Array<{ userId: string; topic: string; data: unknown }> = []
   const trailEntries: Array<{ action: string; userId: string | null; details: unknown }> = []
-  const routes: Array<Route> = []
-  const hooks: Array<
-    Omit<Route, "handler"> & { handler: (request: ComponentRequest) => Promise<Response> }
-  > = []
-  const handlers = new Map<string, (data: unknown) => Promise<void>>()
+  const routes: Array<Route<ComponentUserRequest>> = []
+  const hooks: Array<Route<ComponentRequest>> = []
+  const handlers = new Map<string, { run: (data: unknown) => Promise<void>; limitMs: number }>()
+  const eventHandlers = new Map<string, Array<(event: ComponentEvent) => Promise<void>>>()
   const jobQueue: Array<Job> = []
   const scheduled: Array<{ name: string; cron: string }> = []
   const dns = new Map<string, ReadonlyArray<string>>()
@@ -163,6 +224,38 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
         limit: number
       }) => Promise<ReadonlyArray<ComponentSearchHit>>)
     | null = null
+
+  /** The request as the host hands it on: a body over the route's limit is refused. */
+  const request = (
+    path: string,
+    method: ComponentMethod,
+    limit: number,
+    init: {
+      readonly body?: unknown
+      readonly raw?: Uint8Array
+      readonly stream?: ReadableStream<Uint8Array>
+      readonly headers?: Record<string, string>
+    },
+  ): Request | null => {
+    if (init.stream !== undefined) {
+      return new Request(`${url}${path}`, {
+        method,
+        body: init.stream,
+        headers: init.headers ?? {},
+        duplex: "half",
+      } as RequestInit)
+    }
+    const body = init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
+    const size =
+      body === undefined ? 0 : typeof body === "string" ? Buffer.byteLength(body) : body.byteLength
+    if (size > limit) return null
+    return new Request(`${url}${path}`, {
+      method,
+      ...(body === undefined ? {} : { body }),
+      headers:
+        init.headers ?? (init.body === undefined ? {} : { "content-type": "application/json" }),
+    })
+  }
 
   const host: TestHost = {
     id: "mail",
@@ -179,23 +272,42 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
       transaction: (run) => sql.begin((tx) => run(queries(tx as unknown as SQL))) as never,
     },
     secrets: {
-      get: async (key) => secretValues.get(key) ?? null,
-      set: async (key, value) => void secretValues.set(key, value),
-      delete: async (key) => void secretValues.delete(key),
+      get: async (key) => {
+        refuse(secretNameProblem(key))
+        return secretValues.get(key) ?? null
+      },
+      set: async (key, value) => {
+        refuse(secretNameProblem(key))
+        refuse(secretValueProblem(value))
+        secretValues.set(key, value)
+      },
+      delete: async (key) => {
+        refuse(secretNameProblem(key))
+        secretValues.delete(key)
+      },
     },
     users: {
-      get: async (id) => users.get(id) ?? null,
+      get: async (id) => (isUserId(id) ? (users.get(id) ?? null) : null),
       can: async () => false,
       add: (user) => void users.set(user.id, user),
       remove: (id) => void users.delete(id),
     },
     http: {
-      route: (method, path, handler) => void routes.push({ ...compile(method, path), handler }),
-      hook: (method, path, handler) => void hooks.push({ ...compile(method, path), handler }),
+      route: (method, path, handler, options) =>
+        void routes.push(compile(method, path, handler, options?.maxBodyBytes ?? ROUTE_BODY)),
+      hook: (method, path, handler, options) =>
+        void hooks.push(compile(method, path, handler, options?.maxBodyBytes ?? HOOK_BODY)),
     },
     jobs: {
-      handle: (jobName, handler) => void handlers.set(jobName, handler),
+      handle: (jobName, handler, options) => {
+        refuse(jobNameProblem(jobName))
+        handlers.set(jobName, {
+          run: handler,
+          limitMs: Math.min(options?.timeLimitMs ?? JOB_MS, MAX_JOB_MS),
+        })
+      },
       enqueue: async (jobName, data, options?: ComponentJobOptions) => {
+        refuse(jobNameProblem(jobName))
         if (
           options?.singletonKey !== undefined &&
           jobQueue.some((job) => job.singletonKey === options.singletonKey)
@@ -203,30 +315,65 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
           return
         jobQueue.push({
           name: jobName,
-          data: JSON.parse(JSON.stringify(data)),
+          data: JSON.parse(JSON.stringify(data ?? null)),
           startAfter: options?.startAfter?.getTime() ?? 0,
           singletonKey: options?.singletonKey,
           attempts: 0,
         })
       },
-      schedule: async (jobName, cron) => void scheduled.push({ name: jobName, cron }),
+      schedule: async (jobName, cron) => {
+        refuse(jobNameProblem(jobName))
+        scheduled.push({ name: jobName, cron })
+      },
     },
-    events: { on: (_type: string, _handler: (event: ComponentEvent) => Promise<void>) => {} },
-    notifications: { send: async (notification) => void notifications.push(notification) },
+    events: {
+      on: (type, handler) => {
+        const list = eventHandlers.get(type) ?? []
+        list.push(handler)
+        eventHandlers.set(type, list)
+      },
+    },
+    emit: async (event) => {
+      for (const handler of eventHandlers.get(event.type) ?? []) await handler(event)
+    },
+    notifications: {
+      send: async (notification) => {
+        refuse(notificationProblem(notification))
+        notifications.push(notification)
+      },
+    },
     sentNotifications: notifications,
     realtime: {
-      publish: async (userId, topic, data) => void published.push({ userId, topic, data }),
+      publish: async (userId, topic, data) => {
+        if (!isUserId(userId)) throw new Error("userId is not a member id")
+        refuse(topicProblem(topic))
+        refuse(realtimeDataProblem(data))
+        published.push({
+          userId,
+          topic,
+          data: data === undefined ? null : JSON.parse(JSON.stringify(data)),
+        })
+      },
     },
     search: { provide: (search) => void (provider = search) },
-    trail: { record: async (entry) => void trailEntries.push(entry) },
+    trail: {
+      record: async (entry) => {
+        refuse(trailActionProblem(entry.action))
+        trailEntries.push(entry)
+      },
+    },
     net: {
       resolvePublic: async (hostname) => {
         resolved.push(hostname)
         const addresses = dns.get(hostname.toLowerCase())
-        if (addresses === undefined || addresses.length === 0)
-          throw new Error(`${hostname} does not resolve`)
-        if (!addresses.every(isPublicAddress))
-          throw new Error(`${hostname} resolves to a private address`)
+        if (addresses === undefined || addresses.length === 0) {
+          throw Object.assign(new Error(`${hostname} does not resolve`), { code: "unresolved" })
+        }
+        if (!addresses.every(isPublicAddress)) {
+          throw Object.assign(new Error(`${hostname} resolves to a private address`), {
+            code: "not_public",
+          })
+        }
         return addresses
       },
     },
@@ -239,29 +386,29 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     jobQueue,
     scheduled,
     call: async (user, method, path, init = {}) => {
+      if ((await host.users.get(user.id)) === null) return new Response(null, { status: 403 })
       const found = dispatch(routes, method, path)
       if (found === null) return new Response("no route", { status: 404 })
-      const body = init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
-      const request = new Request(`${url}/api/components/mail${path}`, {
-        method,
-        ...(body === undefined ? {} : { body }),
-        headers:
-          init.headers ?? (init.body === undefined ? {} : { "content-type": "application/json" }),
-      })
-      return found.route.handler({ request, params: found.params, query: found.query, user })
+      const req = request(`/api/components/mail${path}`, method, found.route.maxBodyBytes, init)
+      if (req === null) return new Response(null, { status: 413 })
+      return answer(() =>
+        found.route.handler({ request: req, params: found.params, query: found.query, user }),
+      )
     },
     callHook: async (method, path) => {
       const found = dispatch(hooks, method, path)
       if (found === null) return new Response("no route", { status: 404 })
-      return found.route.handler({
-        request: new Request(`${url}/hooks/mail${path}`, { method }),
-        params: found.params,
-        query: found.query,
-      })
+      const req = request(`/hooks/mail${path}`, method, found.route.maxBodyBytes, {})!
+      return answer(() =>
+        found.route.handler({ request: req, params: found.params, query: found.query }),
+      )
     },
     searchProvider: () => {
-      if (provider === null) throw new Error("No search provider")
-      return provider
+      const search = provider
+      if (search === null) throw new Error("No search provider")
+      // As the host runs it: cut off after 2 seconds, then at most `limit` hits.
+      return async (input) =>
+        (await withTimeout(() => search(input), SEARCH_MS)).slice(0, input.limit)
     },
     runJobs: async (options = {}) => {
       const errors: Array<unknown> = []
@@ -269,17 +416,23 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
         (job) => options.ignoreDelay === true || job.startAfter <= Date.now(),
       )
       for (const job of due) jobQueue.splice(jobQueue.indexOf(job), 1)
-      await Promise.all(
-        due.map(async (job) => {
-          try {
-            await handlers.get(job.name)?.(job.data)
-          } catch (error) {
-            errors.push(error)
-            job.attempts++
+      const run = async (job: Job) => {
+        const handler = handlers.get(job.name)
+        try {
+          if (handler === undefined) throw new Error(`No handler for job ${job.name}`)
+          await withTimeout(() => handler.run(job.data), handler.limitMs)
+        } catch (error) {
+          errors.push(error)
+          job.attempts++
+          if (job.attempts <= RETRIES) {
+            job.startAfter = Date.now() + Math.min(30_000 * 2 ** (job.attempts - 1), 600_000)
             jobQueue.push(job)
           }
-        }),
-      )
+        }
+      }
+      // The host runs one job of a component at a time; tests of duplicate delivery ask for more.
+      if (options.concurrent === true) await Promise.all(due.map(run))
+      else for (const job of due) await run(job)
       return errors
     },
     close: async () => {
@@ -291,10 +444,11 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
   return host
 }
 
-export const member = (id: string, role: ComponentUser["role"] = "member"): ComponentUser => ({
-  id,
-  name: id,
-  email: `${id}@example.test`,
+/** A member with a real member id (a UUID), named `name`. */
+export const member = (name: string, role: ComponentUser["role"] = "member"): ComponentUser => ({
+  id: crypto.randomUUID(),
+  name,
+  email: `${name}@example.test`,
   role,
   locale: "en",
 })
