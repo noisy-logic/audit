@@ -93,3 +93,26 @@ export const client = (origin: string) => {
     delete: (path: string, cookie: string | null) => call("DELETE", path, cookie),
   }
 }
+
+/** A component of its own: `server` is the server module's source, with no imports. */
+export const buildCustom = (
+  outDir: string,
+  id: string,
+  server: string,
+  manifest: Record<string, unknown> = {},
+  files: Record<string, string> = {},
+) =>
+  buildProbe(outDir, {
+    manifest: {
+      id,
+      name: id,
+      web: undefined,
+      style: undefined,
+      migrations: undefined,
+      csp: undefined,
+      contributes: undefined,
+      permissionsPolicy: undefined,
+      ...manifest,
+    },
+    files: { "src/server.ts": server, ...files },
+  })

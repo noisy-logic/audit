@@ -146,8 +146,12 @@ any host. There is no sandbox; the permissions a manifest lists are not enforced
 
 - Only the workspace owner (`components.manage`) installs, updates, enables, disables, uninstalls
   and purges components, and confirms installing, updating and enabling with their password again
-  (or an authenticator code for an account without a password). Refused confirmations are limited
-  to 10 per 15 minutes per person.
+  (an authenticator code only for an account without a password). Confirmations are checked one
+  at a time; after 10 refusals within 15 minutes no credential is checked at all, and each refusal
+  is recorded as `component.confirmation_failed`.
+- A component's request bodies are capped (10 MiB for its routes unless a route asks for more, up
+  to 100 MiB; 1 MiB for hooks), and its database statements and transactions time out, so a
+  member or a stranger cannot make it buffer without bound or hold the app's connections.
 - Uploading packages is off unless `COMPONENT_UPLOADS=true`. A package is refused when it is over
   25 MB packed or 100 MB unpacked, holds an absolute path, a `..` segment, a symbolic link or an
   encrypted entry, or carries a manifest the server does not accept. The stored package's SHA-256

@@ -93,32 +93,54 @@ export default defineServer({
 `activate` runs when the component is enabled and at every server start; the function it returns
 runs when it is disabled, updated or the server stops. What the host offers:
 
-| API                      | What it does                                                                                                                                                                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `host.db`                | Queries (`$1` parameters) as the app's database role, with the component's schema first on the search path; `transaction` commits when its function resolves, rolls back when it rejects. |
-| `host.secrets`           | Values sealed under the server secret, re-sealed by `audit rotate-secret`.                                                                                                                |
-| `host.users`             | An active member by id, and whether they may do an action (`doc.read`, `task.update`, …) on an entity. Check it before returning app content: the host does not.                          |
-| `host.http.route`        | `/api/components/<id><path>` for signed-in members, with `:name` parameters. Writes need the app's origin like every API route.                                                           |
-| `host.http.hook`         | `/hooks/<id><path>` for anyone, without a session or origin check. Verify the caller yourself, for example with a signature or a secret.                                                  |
-| `host.jobs`              | `handle`, `enqueue` (JSON data, optional `startAfter` and `singletonKey`) and `schedule` (cron, UTC). Jobs of a stopped component wait; a rejected job is retried.                        |
-| `host.events.on`         | App events such as `TaskChanged` after they commit. Best effort: an event published while the server stops is lost.                                                                       |
-| `host.notifications`     | A notification to one member's inbox, push and email, by their settings and quiet hours. The same `groupKey` within five minutes folds into one.                                          |
-| `host.realtime`          | Tells one member's open tabs that a topic changed. Send ids, never private content (8 KB at most).                                                                                        |
-| `host.search.provide`    | Results for the search palette, under the manifest's `contributes.search.title`. Return only what that person may see.                                                                    |
-| `host.trail.record`      | An audit entry `component.<id>.<action>`, as the member who did it.                                                                                                                       |
-| `host.net.resolvePublic` | The public addresses of a host name someone typed; rejects private, loopback and link-local ones. Connect to a returned address, not the name again.                                      |
-| `host.log`               | Server logs, tagged with the component id.                                                                                                                                                |
+| API                      | What it does                                                                                                                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `host.db`                | Queries (`$1` parameters) as the app's database role, with the component's schema first on the search path; `transaction` commits when its function resolves, rolls back when it rejects.                                                              |
+| `host.secrets`           | Values sealed under the server secret, re-sealed by `audit rotate-secret`.                                                                                                                                                                             |
+| `host.users`             | An active member by id, and whether they may do an action (`doc.read`, `task.update`, …) on an entity. Check it before returning app content: the host does not.                                                                                       |
+| `host.http.route`        | `/api/components/<id><path>` for signed-in members, with `:name` parameters. Writes need the app's origin like every API route. Bodies up to 10 MiB, or `{ maxBodyBytes }` (at most 100 MiB) as the fourth argument.                                   |
+| `host.http.hook`         | `/hooks/<id><path>` for anyone, without a session or origin check. Verify the caller yourself, for example with a signature or a secret. Bodies up to 1 MiB unless it sets `maxBodyBytes`.                                                             |
+| `host.jobs`              | `handle` (with an optional `{ timeLimitMs }`), `enqueue` (JSON data, optional `startAfter` and `singletonKey`) and `schedule` (cron, UTC). See [Jobs](#jobs).                                                                                          |
+| `host.events.on`         | App events such as `TaskChanged` after they commit. Best effort: an event published while the server stops is lost.                                                                                                                                    |
+| `host.notifications`     | A notification to one member's inbox, push and email, by their settings and quiet hours. The same `groupKey` within five minutes folds into one.                                                                                                       |
+| `host.realtime`          | Tells one member's open tabs that a topic changed. Send ids, never private content (8 KB at most).                                                                                                                                                     |
+| `host.search.provide`    | Results for the search palette, under the manifest's `contributes.search.title`. Return only what that person may see.                                                                                                                                 |
+| `host.trail.record`      | An audit entry `component.<id>.<action>`, as the member who did it.                                                                                                                                                                                    |
+| `host.net.resolvePublic` | The public addresses of a host name someone typed; connect to a returned address, not the name again. Rejects with `code: "unresolved"` (no address or a failed lookup: retry later) or `code: "not_public"` (local, private, loopback or link-local). |
+| `host.log`               | Server logs, tagged with the component id.                                                                                                                                                                                                             |
 
 ### Limits
 
-| Call                      | Time limit | Beyond it                            |
-| ------------------------- | ---------- | ------------------------------------ |
-| `activate`, module import | 30 s       | the component is marked failed       |
-| its stop function         | 10 s       | logged; the server goes on           |
-| a route or hook           | 30 s       | `504`; a throw answers `500`, logged |
-| an event handler          | 30 s       | logged                               |
-| a job                     | 10 min     | the job fails and is retried         |
-| a search provider         | 2 s        | its results are left out             |
+| Call                                              | Time limit                                                               | Beyond it                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `activate`, module import                         | 30 s                                                                     | the component is marked failed                                  |
+| its stop function                                 | 10 s                                                                     | logged; the server goes on                                      |
+| a route or hook                                   | 30 s                                                                     | `504`; a throw answers `500`, logged                            |
+| an event handler                                  | 30 s                                                                     | logged                                                          |
+| a job                                             | 2 min, or its `timeLimitMs` up to 10 min                                 | the job fails and is retried                                    |
+| a search provider                                 | 2 s                                                                      | its results are left out                                        |
+| a `host.db` statement, or a transaction left idle | 30 s                                                                     | the statement fails; an idle transaction's connection is closed |
+| a request body                                    | 10 MiB for routes, 1 MiB for hooks, unless the route sets `maxBodyBytes` | `413`                                                           |
+
+A component's host stops answering once it is disabled, or when its `activate` took too long: its
+calls reject, and a stop function `activate` returns late is still called.
+
+## Jobs
+
+Jobs run at least once, not exactly once: a run that fails, passes its time limit, or is cut short
+by a restart runs again, so handlers must be safe to repeat. A failed job is retried up to 5 times,
+about 30 seconds apart at first and doubling up to 10 minutes; then it is dropped. A component runs
+one job at a time, and other components' jobs never wait for it. While a component is disabled its
+enqueued jobs wait and run once it is enabled again, keeping their `startAfter`; scheduled runs are
+skipped.
+
+## Testing against the host's rules
+
+`@audit/component-sdk/rules` exports what the host checks, for fake hosts in a component's own
+tests: `secretNameProblem`, `secretValueProblem`, `jobNameProblem`, `topicProblem`,
+`realtimeDataProblem`, `trailActionProblem` and `notificationProblem` (each returns the refusal
+message or `null`), and the limits `MAX_SECRET_BYTES`, `MAX_REALTIME_BYTES`,
+`MAX_NOTIFICATION_TITLE` and `MAX_NOTIFICATION_BODY`.
 
 ## Migrations
 
