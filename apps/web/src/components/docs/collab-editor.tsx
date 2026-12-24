@@ -387,10 +387,10 @@ const LiveEditor = (
     return () => onEditor?.(null)
   }, [editor, onEditor])
 
+  const report = useEffectEvent((users: ReadonlyArray<CollabUser>) => onPresence?.(users))
   useEffect(() => {
     const awareness = provider.awareness
-    const report = onPresence
-    if (awareness === null || report === undefined) return
+    if (awareness === null) return
     const publish = () => {
       const users: CollabUser[] = []
       for (const state of awareness.getStates().values()) {
@@ -413,7 +413,7 @@ const LiveEditor = (
     return () => {
       awareness.off("change", publish)
     }
-  }, [provider, onPresence])
+  }, [provider])
   // Rebuilt after each render so titles follow the active language; the actions touch refs, so the
   // list is built here rather than during render.
   useEffect(() => {

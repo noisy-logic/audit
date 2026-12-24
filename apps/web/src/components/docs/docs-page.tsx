@@ -708,11 +708,20 @@ export const DocsWorkspace = ({
     )
   }
 
+  // Awareness changes with every caret move; only a change in who is here re-renders.
   const reportStatus = (group: Group) => ({
     onPresence: (presence: ReadonlyArray<Collaborator>) =>
-      setStatus((current) => ({ ...current, [group]: { ...current[group], presence } })),
+      setStatus((current) =>
+        samePeople(current[group].presence, presence)
+          ? current
+          : { ...current, [group]: { ...current[group], presence } },
+      ),
     onSync: (sync: SyncState) =>
-      setStatus((current) => ({ ...current, [group]: { ...current[group], sync } })),
+      setStatus((current) =>
+        current[group].sync === sync
+          ? current
+          : { ...current, [group]: { ...current[group], sync } },
+      ),
   })
 
   const paneFor = (group: Group, id: DocId) => {
@@ -1063,6 +1072,10 @@ export const DocsWorkspace = ({
     </div>
   )
 }
+
+const samePeople = (a: ReadonlyArray<Collaborator>, b: ReadonlyArray<Collaborator>) =>
+  a.length === b.length &&
+  a.every((person, index) => person.name === b[index]?.name && person.color === b[index]?.color)
 
 /** The doc a link under `target` opens, when it is a doc of this scope; `null` otherwise. */
 const paneDocTarget = (target: EventTarget | null, projectKey: string | null): DocId | null => {

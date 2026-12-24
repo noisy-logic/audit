@@ -16,29 +16,30 @@ const movableDepth = ($pos: ResolvedPos): number => {
  * block) one place up or down among its siblings, keeping the caret in it. As Obsidian's
  * Alt+↑/↓ ("Move line up/down").
  */
-export const moveBlock = (editor: Editor, step: -1 | 1): boolean => {
-  const { state, view } = editor
-  const { $from } = state.selection
-  const depth = movableDepth($from)
-  if (depth < 1) return false
-  const parent = $from.node(depth - 1)
-  const index = $from.index(depth - 1)
-  const target = index + step
-  if (target < 0 || target >= parent.childCount) return false
-  const node = $from.node(depth)
-  const start = $from.before(depth)
-  const end = $from.after(depth)
-  const offset = state.selection.from - start
-  const span = Math.min(state.selection.to, end - 1) - state.selection.from
-  const tr = state.tr.delete(start, end)
-  const sibling = parent.child(target)
-  const insertAt = step === -1 ? start - sibling.nodeSize : start + sibling.nodeSize
-  tr.insert(insertAt, node)
-  const anchor = insertAt + offset
-  tr.setSelection(TextSelection.create(tr.doc, anchor, anchor + span)).scrollIntoView()
-  view.dispatch(tr)
-  return true
-}
+export const moveBlock = (editor: Editor, step: -1 | 1): boolean =>
+  editor.commands.command(({ tr, dispatch }) => {
+    const { $from } = tr.selection
+    const depth = movableDepth($from)
+    if (depth < 1) return false
+    const parent = $from.node(depth - 1)
+    const index = $from.index(depth - 1)
+    const target = index + step
+    if (target < 0 || target >= parent.childCount) return false
+    const start = $from.before(depth)
+    const end = $from.after(depth)
+    if (dispatch === undefined) return true
+    // The neighbour moves across, so the caret (and a collaborator's) stays where it is in the text.
+    const sibling = parent.child(target)
+    if (step === -1) {
+      tr.insert(end, sibling)
+      tr.delete(start - sibling.nodeSize, start)
+    } else {
+      tr.delete(end, end + sibling.nodeSize)
+      tr.insert(start, sibling)
+    }
+    tr.scrollIntoView()
+    return true
+  })
 
 /** Toggles the checkbox of the task item holding the caret, or turns the line into a task. */
 export const toggleCheckbox = (editor: Editor): boolean => {
@@ -47,13 +48,10 @@ export const toggleCheckbox = (editor: Editor): boolean => {
     const node = $from.node(depth)
     if (node.type.name !== "taskItem") continue
     const pos = $from.before(depth)
-    editor.view.dispatch(
-      editor.state.tr.setNodeMarkup(pos, undefined, {
-        ...node.attrs,
-        checked: node.attrs.checked !== true,
-      }),
-    )
-    return true
+    return editor.commands.command(({ tr }) => {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: node.attrs.checked !== true })
+      return true
+    })
   }
   return editor.commands.toggleTaskList()
 }

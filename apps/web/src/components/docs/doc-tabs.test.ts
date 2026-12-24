@@ -15,6 +15,15 @@ import {
   setReadingIn,
   setSourceIn,
   clearSourceIn,
+  closeAndRememberIn,
+  groupTabs,
+  historyOf,
+  navigateInTabIn,
+  setDirectionIn,
+  setPinnedIn,
+  setTabGroupIn,
+  stepTabIn,
+  takeClosedIn,
 } from "./doc-tabs.ts"
 
 const id = (n: number) => `doc-${n}` as DocId
@@ -182,5 +191,82 @@ describe("doc tab reducers", () => {
   test("a requested replacement without a current tab opens the doc as a new tab", () => {
     const state = requestReplaceIn(EMPTY_TABS, null, id(9))
     expect(ids(openTabIn(state, { id: id(9), projectKey: null }, 1))).toEqual([id(9)])
+  })
+})
+
+describe("tab history, pinning and groups", () => {
+  const open = (...ns: number[]) =>
+    ns.reduce((state, n) => openTabIn(state, { id: id(n), projectKey: null }, n), EMPTY_TABS)
+
+  test("following a link replaces the tab and remembers where it was; Back and Forward walk it", () => {
+    let state = navigateInTabIn(open(1, 2), id(2), { id: id(5), projectKey: null }, 10)
+    expect(ids(state)).toEqual([id(1), id(5)])
+    expect(historyOf(state, id(5))).toEqual({ back: [id(2)], forward: [] })
+    state = navigateInTabIn(state, id(5), { id: id(6), projectKey: null }, 11)
+    const back = stepTabIn(state, id(6), -1, 12)
+    expect(back.to).toBe(id(5))
+    expect(ids(back.state)).toEqual([id(1), id(5)])
+    expect(historyOf(back.state, id(5))).toEqual({ back: [id(2)], forward: [id(6)] })
+    const forward = stepTabIn(back.state, id(5), 1, 13)
+    expect(forward.to).toBe(id(6))
+    expect(historyOf(forward.state, id(6))).toEqual({ back: [id(2), id(5)], forward: [] })
+    // Nothing further that way.
+    expect(stepTabIn(forward.state, id(6), 1, 14).to).toBeNull()
+  })
+
+  test("a new link clears Forward, and a doc already open is activated instead", () => {
+    let state = navigateInTabIn(open(1), id(1), { id: id(2), projectKey: null }, 5)
+    state = stepTabIn(state, id(2), -1, 6).state
+    state = navigateInTabIn(state, id(1), { id: id(3), projectKey: null }, 7)
+    expect(historyOf(state, id(3))).toEqual({ back: [id(1)], forward: [] })
+    const reopened = navigateInTabIn(open(1, 2), id(1), { id: id(2), projectKey: null }, 9)
+    expect(ids(reopened)).toEqual([id(1), id(2)])
+    expect(reopened.tabs[1]?.lastActive).toBe(9)
+  })
+
+  test("a pinned tab stays: links followed in it open a new tab beside it", () => {
+    let state = setPinnedIn(open(1, 2), id(1), true)
+    state = navigateInTabIn(state, id(1), { id: id(7), projectKey: null }, 10)
+    expect(ids(state)).toEqual([id(1), id(7), id(2)])
+    expect(state.pinned).toEqual([id(1)])
+    expect(setPinnedIn(state, id(1), false).pinned).toEqual([])
+  })
+
+  test("closed tabs come back newest first, once", () => {
+    let state = closeAndRememberIn(open(1, 2, 3), id(2))
+    state = closeAndRememberIn(state, id(3))
+    const first = takeClosedIn(state)
+    expect(first.tab?.id).toBe(id(3))
+    const second = takeClosedIn(first.state)
+    expect(second.tab?.id).toBe(id(2))
+    expect(takeClosedIn(second.state).tab).toBeNull()
+  })
+
+  test("the second group holds its own tabs; moving its shown tab back shows its neighbour", () => {
+    let state = setSplitIn(open(1, 2, 3), id(2))
+    state = setSplitIn(state, id(3))
+    expect(groupTabs(state, "side").map((tab) => tab.id)).toEqual([id(2), id(3)])
+    expect(groupTabs(state, "main").map((tab) => tab.id)).toEqual([id(1)])
+    state = setTabGroupIn(state, id(3), "main")
+    expect(state.split).toBe(id(2))
+    state = setTabGroupIn(state, id(2), "main")
+    expect(state.split).toBeNull()
+    expect(groupTabs(state, "side")).toEqual([])
+  })
+
+  test("history, pins, groups and closed tabs survive a reload; bad entries are dropped", () => {
+    let state = navigateInTabIn(open(1, 2), id(2), { id: id(5), projectKey: null }, 10)
+    state = setSplitIn(setPinnedIn(state, id(1), true), id(5))
+    state = setDirectionIn(closeAndRememberIn(open(1, 9), id(9)), "down")
+    const stored = {
+      ...JSON.parse(JSON.stringify(state)),
+      history: { [id(1)]: { back: [id(3), 7], forward: "x" } },
+      pinned: [id(1), id(42)],
+    }
+    const parsed = parseTabs(JSON.stringify(stored))
+    expect(parsed.direction).toBe("down")
+    expect(parsed.pinned).toEqual([id(1)])
+    expect(historyOf(parsed, id(1))).toEqual({ back: [id(3)], forward: [] })
+    expect(parsed.closed?.map((tab) => tab.id)).toEqual([id(9)])
   })
 })
