@@ -15,6 +15,7 @@ import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
 import { CLEARED_FILTERS, TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import {
   countActiveFilters,
+  parseCommentId,
   parseOpenTask,
   parseTaskSearch,
   withTaskSearch,
@@ -25,14 +26,22 @@ import { taskNumber } from "../components/board/board-model.ts"
 import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
 import { boardsQuery, labelsQuery, membersQuery, taskListPagesQuery } from "../lib/queries.ts"
 
-/** The list query plus `task`, the number of the task open in the side panel. */
-type ListSearch = ListTasksQuery & { readonly task?: number }
+/**
+ * The list query plus `task`, the number of the task open in the side panel, and `comment`, a
+ * comment of it to bring into view.
+ */
+type ListSearch = ListTasksQuery & { readonly task?: number; readonly comment?: string }
 
 export const Route = createFileRoute("/_app/p/$key/list")({
   staticData: { crumb: () => ({ label: tMacro`List` }) },
   validateSearch: (search: Record<string, unknown>): ListSearch => {
     const task = parseOpenTask(search["task"])
-    return { ...parseTaskSearch(search), ...(task === undefined ? {} : { task }) }
+    const comment = parseCommentId(search["comment"])
+    return {
+      ...parseTaskSearch(search),
+      ...(task === undefined ? {} : { task }),
+      ...(task === undefined || comment === undefined ? {} : { comment }),
+    }
   },
   component: ListPage,
 })
@@ -61,7 +70,7 @@ function ListPage() {
 
 function ProjectList({ project }: { readonly project: ProjectSummary }) {
   const { t } = useLingui()
-  const { task: openNumber, ...search } = Route.useSearch()
+  const { task: openNumber, comment: openComment, ...search } = Route.useSearch()
   const navigate = Route.useNavigate()
   const tasks = useInfiniteQuery(taskListPagesQuery(project.id, search))
   const members = useQuery(membersQuery)
@@ -149,7 +158,12 @@ function ProjectList({ project }: { readonly project: ProjectSummary }) {
         selected={selected}
         onSelectedChange={setSelected}
         onOpen={(task) =>
-          void navigate({ search: (prev) => ({ ...prev, task: Number(taskNumber(task.key)) }) })
+          void navigate({
+            search: ({ comment: _comment, ...prev }) => ({
+              ...prev,
+              task: Number(taskNumber(task.key)),
+            }),
+          })
         }
       />
     )
@@ -195,7 +209,10 @@ function ProjectList({ project }: { readonly project: ProjectSummary }) {
       <TaskSheet
         project={project}
         number={openNumber}
-        onClose={() => void navigate({ search: ({ task: _task, ...rest }) => rest })}
+        commentId={openComment}
+        onClose={() =>
+          void navigate({ search: ({ task: _task, comment: _comment, ...rest }) => rest })
+        }
       />
     </>
   )

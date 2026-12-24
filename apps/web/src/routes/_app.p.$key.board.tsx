@@ -40,6 +40,7 @@ import { initials } from "../components/shell/path.ts"
 import {
   countActiveFilters,
   withTaskSearch,
+  parseCommentId,
   parseOpenTask,
 } from "../components/list/task-search.ts"
 import { useMe } from "../components/use-me.ts"
@@ -49,14 +50,22 @@ import { TriageButton, TriageResultPanel, useTriage } from "../components/board/
 import { useAiPageContext } from "../components/ai/ai-store.ts"
 
 /**
- * Filters, `new=task` (a one-shot request to open the new-task entry) and `task`, the number of
- * the task open in the side panel.
+ * Filters, `new=task` (a one-shot request to open the new-task entry), `task`, the number of
+ * the task open in the side panel, and `comment`, a comment of it to bring into view.
  */
-type BoardRouteSearch = ListTasksQuery & { readonly new?: "task"; readonly task?: number }
+type BoardRouteSearch = ListTasksQuery & {
+  readonly new?: "task"
+  readonly task?: number
+  readonly comment?: string
+}
 
 /** The filters alone: no new-task request and no open task. */
-const filtersOf = ({ new: _request, task: _task, ...rest }: BoardRouteSearch): ListTasksQuery =>
-  rest
+const filtersOf = ({
+  new: _request,
+  task: _task,
+  comment: _comment,
+  ...rest
+}: BoardRouteSearch): ListTasksQuery => rest
 
 /** Drops the one-shot `new` request so a refresh does not reopen the entry. */
 const withoutNewRequest = ({ new: _request, ...rest }: BoardRouteSearch): BoardRouteSearch => rest
@@ -65,10 +74,12 @@ export const Route = createFileRoute("/_app/p/$key/board")({
   staticData: { crumb: () => ({ label: tMacro`Board` }) },
   validateSearch: (search: Record<string, unknown>): BoardRouteSearch => {
     const task = parseOpenTask(search["task"])
+    const comment = parseCommentId(search["comment"])
     return {
       ...validateBoardSearch(search),
       ...(search["new"] === "task" ? { new: "task" as const } : {}),
       ...(task === undefined ? {} : { task }),
+      ...(task === undefined || comment === undefined ? {} : { comment }),
     }
   },
   component: BoardPage,
@@ -190,7 +201,12 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
 
   const openTask = useCallback(
     (card: TaskCardModel) =>
-      void navigate({ search: (prev) => ({ ...prev, task: Number(taskNumber(card.key)) }) }),
+      void navigate({
+        search: ({ comment: _comment, ...prev }) => ({
+          ...prev,
+          task: Number(taskNumber(card.key)),
+        }),
+      }),
     [navigate],
   )
 
@@ -384,7 +400,10 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
       <TaskSheet
         project={project}
         number={search.task}
-        onClose={() => void navigate({ search: ({ task: _task, ...rest }) => rest })}
+        commentId={search.comment}
+        onClose={() =>
+          void navigate({ search: ({ task: _task, comment: _comment, ...rest }) => rest })
+        }
       />
     </div>
   )

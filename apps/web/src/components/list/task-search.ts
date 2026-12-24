@@ -65,6 +65,10 @@ export const parseOpenTask = (value: unknown): number | undefined => {
   return Number.isInteger(number) && number > 0 ? number : undefined
 }
 
+/** `comment` in a task URL: the comment to scroll to and highlight (from the inbox or a link). */
+export const parseCommentId = (value: unknown): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined
+
 /**
  * Start of a `YYYY-MM-DD` day as the server reads the date filters: UTC midnight, the instant due
  * dates are stored at, so a task due that day is on that day in every time zone.

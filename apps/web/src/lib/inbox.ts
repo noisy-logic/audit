@@ -24,9 +24,9 @@ const EVENT_KINDS: Readonly<Record<string, true>> = {
 }
 
 /**
- * Where opening a notification goes: the exact message (as its thread), the task, the doc, the
- * event on the calendar, the person who joined or a component's page. `null` when the kind has no
- * page to open.
+ * Where opening a notification goes: the exact message (as its thread), the task (at the comment
+ * it is about, if any), the doc, the event on the calendar, the person who joined or a
+ * component's page. `null` when the kind has no page to open.
  */
 export const inboxHref = (notification: Notification): string | null => {
   const { payload, kind, entityId } = notification
@@ -41,7 +41,10 @@ export const inboxHref = (notification: Notification): string | null => {
   const taskKey = text(payload, "taskKey")
   if (taskKey !== null) {
     const path = taskPath(taskKey)
-    if (path !== null) return path
+    const commentId = text(payload, "commentId")
+    if (path !== null) {
+      return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
+    }
   }
   const docId = text(payload, "docId")
   if (docId !== null) return docHref(docId, null)

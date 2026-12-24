@@ -1,12 +1,13 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { Archive, ArchiveRestore, MailOpen, Mail, ExternalLink } from "lucide-react"
+import { Archive, ArchiveRestore, Copy, MailOpen, Mail, ExternalLink } from "lucide-react"
 import type { NotificationId } from "@audit/domain/ids"
 import { callApi } from "../../lib/api.ts"
+import { inboxHref } from "../../lib/inbox.ts"
 import { keys } from "../../lib/queries.ts"
 import type { ActionGroup, EntityTarget } from "./types.ts"
-import { useRunAction } from "./shared.ts"
+import { absoluteHref, useCopyText, useRunAction } from "./shared.ts"
 
 type NotificationTarget = Extract<EntityTarget, { kind: "notification" }>
 
@@ -16,7 +17,10 @@ export const useNotificationActions = (
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const run = useRunAction(() => queryClient.invalidateQueries({ queryKey: keys.notifications }))
+  const copy = useCopyText()
   if (target === null) return []
+  // The link goes where opening the row goes: the item, at the exact message or comment.
+  const href = inboxHref(target.notification)
   // With `items` (a bulk selection) the group applies to every item; a state flips
   // only when all items are in it, so one click never splits a selection.
   const items = target.items ?? [target.notification]
@@ -68,5 +72,17 @@ export const useNotificationActions = (
           ),
       },
     ],
+    ...(href === null
+      ? []
+      : [
+          [
+            {
+              id: "copy-link",
+              label: t`Copy link`,
+              icon: Copy,
+              run: () => copy(absoluteHref(href), t`Link copied`),
+            },
+          ],
+        ]),
   ]
 }

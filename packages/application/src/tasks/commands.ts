@@ -1014,7 +1014,7 @@ export const createComment = Command.make("comment.create", {
         projectId: state.projectId,
         actorId: userId,
         kind: "comment_added",
-        payload: { taskKey: state.key, title: state.title },
+        payload: { taskKey: state.key, title: state.title, commentId: id },
         groupKey: `comment:${input.taskId}`,
       })
       yield* syncMentions(id, input.taskId, body, userId, { commentId: id })

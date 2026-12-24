@@ -5,14 +5,24 @@ import { SearchX } from "lucide-react"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { EmptyState, ErrorMessage, PageBody } from "../components/feedback.tsx"
-import { TaskPanel, TaskSkeleton } from "../components/task-panel/task-panel.tsx"
+import { parseCommentId } from "../components/list/task-search.ts"
+import { TaskLoadError, TaskPanel, TaskSkeleton } from "../components/task-panel/task-panel.tsx"
 import { taskByNumberQuery } from "../components/task-panel/queries.ts"
 import { useBoardColumns } from "../components/task-panel/task-sheet.tsx"
 import { projectsQuery } from "../lib/queries.ts"
 
+/** `comment`: a comment to scroll to, highlight and focus once the task has loaded. */
+interface TaskSearch {
+  readonly comment?: string
+}
+
 export const Route = createFileRoute("/_app/p/$key/t/$number")({
   staticData: {
     crumb: ({ params }) => ({ label: `${params["key"] ?? ""}-${params["number"] ?? ""}` }),
+  },
+  validateSearch: (search: Record<string, unknown>): TaskSearch => {
+    const comment = parseCommentId(search["comment"])
+    return comment === undefined ? {} : { comment }
   },
   component: TaskPage,
 })
@@ -41,6 +51,15 @@ function TaskPage() {
   )
 }
 
+function BackToBoard({ projectKey }: { readonly projectKey: string }) {
+  const { t } = useLingui()
+  return (
+    <Button render={<Link to="/p/$key/board" params={{ key: projectKey }} />}>
+      {t`Back to the board`}
+    </Button>
+  )
+}
+
 function NotFound({
   title,
   projectKey,
@@ -58,9 +77,7 @@ function NotFound({
         projectKey === null ? (
           <Button render={<Link to="/projects" />}>{t`All projects`}</Button>
         ) : (
-          <Button render={<Link to="/p/$key/board" params={{ key: projectKey }} />}>
-            {t`Back to the board`}
-          </Button>
+          <BackToBoard projectKey={projectKey} />
         )
       }
     />
@@ -74,10 +91,19 @@ function TaskByNumber({
   readonly project: ProjectSummary
   readonly number: number
 }) {
+  const { comment } = Route.useSearch()
   const task = useQuery(taskByNumberQuery(project.id, number))
   const columns = useBoardColumns(project)
 
-  if (task.isError) return <ErrorMessage error={task.error} onRetry={() => void task.refetch()} />
+  if (task.isError) {
+    return (
+      <TaskLoadError
+        error={task.error}
+        onRetry={() => void task.refetch()}
+        action={<BackToBoard projectKey={project.key} />}
+      />
+    )
+  }
   if (task.data === undefined) return <TaskSkeleton />
   return (
     <TaskPanel
@@ -86,6 +112,7 @@ function TaskByNumber({
       taskId={task.data.id}
       initial={task.data}
       columns={columns}
+      commentId={comment}
     />
   )
 }

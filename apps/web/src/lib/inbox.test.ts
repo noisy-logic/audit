@@ -19,6 +19,16 @@ const note = (fields: Partial<Notification>): Notification => ({
 describe("inboxHref", () => {
   test.each<[string, Partial<Notification>, string | null]>([
     ["task mention", { payload: { taskKey: "OPS-42" } }, "/p/OPS/t/42"],
+    [
+      "comment mention opens the comment",
+      { payload: { taskKey: "OPS-42", commentId: "c9" } },
+      "/p/OPS/t/42?comment=c9",
+    ],
+    [
+      "new comment opens the comment",
+      { kind: "comment_added", payload: { taskKey: "OPS-42", commentId: "c9" } },
+      "/p/OPS/t/42?comment=c9",
+    ],
     ["chat mention opens the message", { payload: { channelId: "c1" } }, "/c/c1/t/m1"],
     [
       "thread reply opens the thread",
