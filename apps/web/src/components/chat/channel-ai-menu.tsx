@@ -2,14 +2,9 @@ import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Sparkles } from "lucide-react"
 import type { ChannelId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/components/ui/tooltip.tsx"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@audit/ui/components/ui/dropdown-menu.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@audit/ui/menu.tsx"
 import { AiTextDialog, useAiAction } from "../ai/ai-text-dialog.tsx"
 import { ErrorMessage } from "../feedback.tsx"
 
@@ -27,23 +22,32 @@ export function ChannelAiMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <Menu>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="max-xl:px-2" disabled={action.isPending}>
-                <Sparkles aria-hidden="true" className="size-4" />
-                <span className="max-xl:sr-only">
-                  <Trans>AI</Trans>
-                </span>
-              </Button>
-            </DropdownMenuTrigger>
+          <TooltipTrigger
+            render={
+              <MenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="max-xl:px-2"
+                    disabled={action.isPending}
+                  />
+                }
+              />
+            }
+          >
+            <Sparkles aria-hidden="true" className="size-4" />
+            <span className="max-xl:sr-only">
+              <Trans>AI</Trans>
+            </span>
           </TooltipTrigger>
           <TooltipContent>{t`AI actions`}</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() =>
+        <MenuContent align="end">
+          <MenuItem
+            onClick={() =>
               action.mutate(
                 { surface: "chat", action: "summarize_channel", channelId },
                 { onSuccess: (data) => setSummary(data.text ?? "") },
@@ -51,9 +55,9 @@ export function ChannelAiMenu({
             }
           >
             <Trans>Summarise unread messages</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() =>
+          </MenuItem>
+          <MenuItem
+            onClick={() =>
               action.mutate(
                 { surface: "chat", action: "draft_reply", channelId },
                 { onSuccess: (data) => onDraft(data.text ?? "") },
@@ -61,9 +65,9 @@ export function ChannelAiMenu({
             }
           >
             <Trans>Draft a reply</Trans>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </MenuItem>
+        </MenuContent>
+      </Menu>
       {action.isError ? <ErrorMessage error={action.error} /> : null}
       {summary === null ? null : (
         <AiTextDialog

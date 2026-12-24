@@ -14,13 +14,9 @@ import {
 import { toast } from "sonner"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@audit/ui/components/ui/hover-card.tsx"
-import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/components/ui/popover.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { PreviewCard, PreviewCardContent, PreviewCardTrigger } from "@audit/ui/preview-card.tsx"
+import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
 import { callApi } from "../../lib/api.ts"
 import { docAnchorHref, entityHref } from "../../lib/entity-links.ts"
 import { anchorBlockId, scrollToAnchor } from "../docs/anchor-scroll.ts"
@@ -55,10 +51,10 @@ export interface WikilinkAttrs {
 }
 
 const CHIP =
-  "inline-flex max-w-full items-center gap-1 rounded bg-primary/10 px-1.5 align-baseline font-medium text-link"
-const LINK = `${CHIP} cursor-pointer underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`
+  "inline-flex max-w-full items-center gap-1 rounded bg-accent/10 px-1.5 align-baseline font-medium text-link"
+const LINK = `${CHIP} cursor-pointer underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none`
 const DIMMED =
-  "inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 align-baseline text-muted-foreground"
+  "inline-flex max-w-full items-center gap-1 rounded bg-recessed px-1.5 align-baseline text-fg-muted"
 
 /** A plain left click; modified clicks keep the browser's behaviour (new tab, window). */
 const plainClick = (event: MouseEvent) =>
@@ -203,14 +199,14 @@ function ResolvedChip({
   )
   if (!isDoc) return link
   return (
-    <HoverCard openDelay={400}>
-      <HoverCardTrigger asChild>{link}</HoverCardTrigger>
-      <HoverCardContent className="w-80 text-sm">
+    <PreviewCard>
+      <PreviewCardTrigger render={link} />
+      <PreviewCardContent className="w-80 text-sm">
         <Suspense fallback={null}>
           <LinkPreview docId={targetId as DocId} anchor={attrs.anchor} />
         </Suspense>
-      </HoverCardContent>
-    </HoverCard>
+      </PreviewCardContent>
+    </PreviewCard>
   )
 }
 
@@ -242,16 +238,13 @@ function UnresolvedChip({
   if (!scope.canResolve || docId === null || attrs.targetType !== "doc") return chip
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={`${DIMMED} cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
-          data-link-chip=""
-          data-unresolved=""
-          title={t`Not created yet`}
-        >
-          {label}
-        </button>
+      <PopoverTrigger
+        className={`${DIMMED} cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none`}
+        data-link-chip=""
+        data-unresolved=""
+        title={t`Not created yet`}
+      >
+        {label}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-2" align="start">
         <Button size="sm" disabled={resolve.isPending} onClick={() => resolve.mutate(docId)}>

@@ -3,7 +3,7 @@ import { t as tMacro } from "@lingui/core/macro"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Hash } from "lucide-react"
 import { normalizeTag } from "@audit/domain/tags/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { EmptyState, PageBody, PageHeader } from "../components/feedback.tsx"
 import { TagItems, TagTree } from "../components/tags/tags-pane.tsx"
 
@@ -31,22 +31,26 @@ function TagsPage() {
         description={t`Tags shared by docs and tasks, with how many of each carry them.`}
         actions={
           tag === undefined ? undefined : (
-            <Button asChild variant="outline" size="sm">
-              <Link
-                to="/search"
-                search={{
-                  q: `tag:${tag}`,
-                  types: undefined,
-                  projectId: undefined,
-                  authorId: undefined,
-                  from: undefined,
-                  to: undefined,
-                  mentionsMe: undefined,
-                  cursor: undefined,
-                }}
-              >
-                {t`Search in #${tag}`}
-              </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              render={
+                <Link
+                  to="/search"
+                  search={{
+                    q: `tag:${tag}`,
+                    types: undefined,
+                    projectId: undefined,
+                    authorId: undefined,
+                    from: undefined,
+                    to: undefined,
+                    mentionsMe: undefined,
+                    cursor: undefined,
+                  }}
+                />
+              }
+            >
+              {t`Search in #${tag}`}
             </Button>
           )
         }

@@ -3,20 +3,21 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useRouterState } from "@tanstack/react-router"
 import type { Me } from "@audit/domain/identity/schema"
 import { isWorkspaceAdmin } from "@audit/domain/roles"
-import { Avatar, AvatarFallback } from "@audit/ui/components/ui/avatar.tsx"
+import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@audit/ui/components/ui/dropdown-menu.tsx"
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuLinkItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@audit/ui/menu.tsx"
 import {
   Sidebar,
   SidebarContent,
@@ -31,7 +32,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-} from "@audit/ui/components/ui/sidebar.tsx"
+} from "@audit/ui/sidebar.tsx"
 import { useTheme, type Density, type ThemeMode } from "@audit/ui/theme.tsx"
 import {
   Building2,
@@ -74,50 +75,42 @@ function WorkspaceMenu({ me }: { readonly me: Me }) {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip={workspaceName}>
-              <span className="flex aspect-square size-7 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
-                {initials(workspaceName)}
-              </span>
-              <span className="grid min-w-0 flex-1 text-start leading-tight">
-                <span className="truncate font-medium">{workspaceName}</span>
-              </span>
-              <ChevronsUpDown aria-hidden="true" className="ms-auto size-4 opacity-60" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="bottom" className="w-56">
+        <Menu>
+          <MenuTrigger render={<SidebarMenuButton size="lg" tooltip={workspaceName} />}>
+            <span className="flex aspect-square size-7 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-semibold text-accent-fg">
+              {initials(workspaceName)}
+            </span>
+            <span className="grid min-w-0 flex-1 text-start leading-tight">
+              <span className="truncate font-medium">{workspaceName}</span>
+            </span>
+            <ChevronsUpDown aria-hidden="true" className="ms-auto size-4 opacity-60" />
+          </MenuTrigger>
+          <MenuContent align="start" side="bottom" className="w-56">
             {admin && (
-              <DropdownMenuItem asChild>
-                <Link to="/admin/invites">
-                  <UserPlus aria-hidden="true" />
-                  <Trans>Invite people</Trans>
-                </Link>
-              </DropdownMenuItem>
+              <MenuLinkItem render={<Link to="/admin/invites" />}>
+                <UserPlus aria-hidden="true" />
+                <Trans>Invite people</Trans>
+              </MenuLinkItem>
             )}
             {admin && (
-              <DropdownMenuItem asChild>
-                <Link to="/admin">
-                  <Shield aria-hidden="true" />
-                  <Trans>Admin console</Trans>
-                </Link>
-              </DropdownMenuItem>
+              <MenuLinkItem render={<Link to="/admin" />}>
+                <Shield aria-hidden="true" />
+                <Trans>Admin console</Trans>
+              </MenuLinkItem>
             )}
             {admin && (
-              <DropdownMenuItem asChild>
-                <Link to="/admin/workspace">
-                  <Building2 aria-hidden="true" />
-                  <Trans>Workspace settings</Trans>
-                </Link>
-              </DropdownMenuItem>
+              <MenuLinkItem render={<Link to="/admin/workspace" />}>
+                <Building2 aria-hidden="true" />
+                <Trans>Workspace settings</Trans>
+              </MenuLinkItem>
             )}
-            {admin && <DropdownMenuSeparator />}
-            <DropdownMenuItem onSelect={openShortcutsHelp}>
+            {admin && <MenuSeparator />}
+            <MenuItem onClick={openShortcutsHelp}>
               <Keyboard aria-hidden="true" />
               {t`Keyboard shortcuts`}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </MenuItem>
+          </MenuContent>
+        </Menu>
       </SidebarMenuItem>
     </SidebarMenu>
   )
@@ -149,14 +142,12 @@ function MainNav() {
           {items.map((item) => (
             <SidebarMenuItem key={item.to}>
               <SidebarMenuButton
-                asChild
+                render={<Link to={item.to} />}
                 tooltip={item.label}
                 isActive={isPathActive(pathname, item.to)}
               >
-                <Link to={item.to}>
-                  <item.icon aria-hidden="true" />
-                  <span>{item.label}</span>
-                </Link>
+                <item.icon aria-hidden="true" />
+                <span>{item.label}</span>
               </SidebarMenuButton>
               {item.badge > 0 && (
                 <SidebarMenuBadge>{item.badge > 99 ? "99+" : item.badge}</SidebarMenuBadge>
@@ -197,17 +188,15 @@ function ProjectsNav() {
             <SidebarMenuItem key={project.id}>
               <EntityContextMenu target={{ kind: "project", project }}>
                 <SidebarMenuButton
-                  asChild
+                  render={<Link to="/p/$key/board" params={{ key: project.key }} />}
                   tooltip={project.name}
                   className="pe-8 max-md:pe-12"
                   isActive={pathname.startsWith(`/p/${project.key}/`)}
                 >
-                  <Link to="/p/$key/board" params={{ key: project.key }}>
-                    <span className="flex aspect-square size-5 shrink-0 items-center justify-center rounded bg-sidebar-accent font-mono text-[10px] font-semibold">
-                      {project.key.slice(0, 3)}
-                    </span>
-                    <span className="truncate">{project.name}</span>
-                  </Link>
+                  <span className="flex aspect-square size-5 shrink-0 items-center justify-center rounded bg-recessed font-mono text-[10px] font-semibold ring-1 ring-line">
+                    {project.key.slice(0, 3)}
+                  </span>
+                  <span className="truncate">{project.name}</span>
                 </SidebarMenuButton>
               </EntityContextMenu>
               <div className="absolute inset-y-0 end-1 flex items-center opacity-0 transition-opacity group-hover/menu-item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 group-data-[collapsible=icon]:hidden">
@@ -221,13 +210,11 @@ function ProjectsNav() {
           ))}
           {overflow && (
             <SidebarMenuItem>
-              <SidebarMenuButton asChild tooltip={t`View all projects`}>
-                <Link to="/projects">
-                  <FolderKanban aria-hidden="true" />
-                  <span>
-                    <Trans>View all projects</Trans>
-                  </span>
-                </Link>
+              <SidebarMenuButton render={<Link to="/projects" />} tooltip={t`View all projects`}>
+                <FolderKanban aria-hidden="true" />
+                <span>
+                  <Trans>View all projects</Trans>
+                </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
@@ -246,72 +233,60 @@ function AccountMenu({ me }: { readonly me: Me }) {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip={me.displayName}>
-              <Avatar className="size-7 shrink-0" aria-hidden="true">
-                <AvatarFallback>{initials(me.displayName)}</AvatarFallback>
-              </Avatar>
-              <span className="grid min-w-0 flex-1 text-start leading-tight">
-                <span className="truncate font-medium">{me.displayName}</span>
-                <span className="truncate text-xs text-muted-foreground">{me.email}</span>
-              </span>
-              <ChevronsUpDown aria-hidden="true" className="ms-auto size-4 opacity-60" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="top" className="w-64">
-            <DropdownMenuItem asChild>
-              <Link to="/settings/profile">
-                <User aria-hidden="true" />
-                <Trans>Profile</Trans>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to="/settings/notifications">
-                <Settings aria-hidden="true" />
-                <Trans>Settings</Trans>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>
-              <Trans>Theme</Trans>
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={theme}
-              onValueChange={(value) => setTheme(value as ThemeMode)}
-            >
-              <DropdownMenuRadioItem value="light">
+        <Menu>
+          <MenuTrigger render={<SidebarMenuButton size="lg" tooltip={me.displayName} />}>
+            <Avatar className="size-7 shrink-0" aria-hidden="true">
+              <AvatarFallback>{initials(me.displayName)}</AvatarFallback>
+            </Avatar>
+            <span className="grid min-w-0 flex-1 text-start leading-tight">
+              <span className="truncate font-medium">{me.displayName}</span>
+              <span className="truncate text-xs text-fg-muted">{me.email}</span>
+            </span>
+            <ChevronsUpDown aria-hidden="true" className="ms-auto size-4 opacity-60" />
+          </MenuTrigger>
+          <MenuContent align="start" side="top" className="w-64">
+            <MenuLinkItem render={<Link to="/settings/profile" />}>
+              <User aria-hidden="true" />
+              <Trans>Profile</Trans>
+            </MenuLinkItem>
+            <MenuLinkItem render={<Link to="/settings/notifications" />}>
+              <Settings aria-hidden="true" />
+              <Trans>Settings</Trans>
+            </MenuLinkItem>
+            <MenuSeparator />
+            <MenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as ThemeMode)}>
+              <MenuLabel>
+                <Trans>Theme</Trans>
+              </MenuLabel>
+              <MenuRadioItem value="light">
                 <Trans>Light</Trans>
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark">
+              </MenuRadioItem>
+              <MenuRadioItem value="dark">
                 <Trans>Dark</Trans>
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="system">
+              </MenuRadioItem>
+              <MenuRadioItem value="system">
                 <Trans>System</Trans>
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>
-              <Trans>Density</Trans>
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={density}
-              onValueChange={(value) => setDensity(value as Density)}
-            >
-              <DropdownMenuRadioItem value="comfortable">
+              </MenuRadioItem>
+            </MenuRadioGroup>
+            <MenuSeparator />
+            <MenuRadioGroup value={density} onValueChange={(value) => setDensity(value as Density)}>
+              <MenuLabel>
+                <Trans>Density</Trans>
+              </MenuLabel>
+              <MenuRadioItem value="comfortable">
                 <Trans>Comfortable</Trans>
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="compact">
+              </MenuRadioItem>
+              <MenuRadioItem value="compact">
                 <Trans>Compact</Trans>
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
+              </MenuRadioItem>
+            </MenuRadioGroup>
+            <MenuSeparator />
+            <MenuSub>
+              <MenuSubTrigger>
                 <Trans>Language</Trans>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup
+              </MenuSubTrigger>
+              <MenuSubContent>
+                <MenuRadioGroup
                   value={me.locale ?? ""}
                   onValueChange={(value) => {
                     const locale = LOCALES.find((candidate) => candidate === value)
@@ -319,20 +294,20 @@ function AccountMenu({ me }: { readonly me: Me }) {
                   }}
                 >
                   {LOCALES.map((locale) => (
-                    <DropdownMenuRadioItem key={locale} value={locale}>
+                    <MenuRadioItem key={locale} value={locale}>
                       {LOCALE_NAMES[locale]}
-                    </DropdownMenuRadioItem>
+                    </MenuRadioItem>
                   ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void signOut()}>
+                </MenuRadioGroup>
+              </MenuSubContent>
+            </MenuSub>
+            <MenuSeparator />
+            <MenuItem onClick={() => void signOut()}>
               <LogOut aria-hidden="true" />
               <Trans>Sign out</Trans>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </MenuItem>
+          </MenuContent>
+        </Menu>
       </SidebarMenuItem>
     </SidebarMenu>
   )
@@ -341,7 +316,7 @@ function AccountMenu({ me }: { readonly me: Me }) {
 /** Primary app navigation. Collapses to icons with `Ctrl/⌘ \`; on mobile it opens as a sheet. */
 export function AppSidebar({ me }: { readonly me: Me }) {
   return (
-    <Sidebar collapsible="icon" variant="inset">
+    <Sidebar>
       <SidebarHeader>
         <WorkspaceMenu me={me} />
       </SidebarHeader>
