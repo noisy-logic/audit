@@ -64,8 +64,9 @@ export const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
 /**
  * Navigation target per entity type, the paths the web's entity links use; the join aliases come
  * from `hitJoins`. An event opens its details on its day (UTC, as `EntityRef.startsAt`), a person
- * the conversation with them, a team its page (the project settings for a project's own team), and a
- * file its preview (`/files/<id>`, served outside the app).
+ * the conversation with them, a team its page (the project settings for a project's own team), a
+ * board its project's board, a calendar the calendar page showing it (its project's for a project
+ * calendar), and a file its preview (`/files/<id>`, served outside the app).
  */
 const hitUrl = sql`(case m.type
   when 'task' then '/p/' || p.key || '/t/' || t.number
@@ -78,6 +79,8 @@ const hitUrl = sql`(case m.type
   when 'user' then '/dm/' || m.id
   when 'team' then case when p.key is null then '/admin/teams?team=' || m.id else '/p/' || p.key || '/settings' end
   when 'file' then '/files/' || m.id
+  when 'board' then '/p/' || p.key || '/board'
+  when 'calendar' then case when p.key is null then '/calendar' else '/p/' || p.key || '/calendar' end
   else '/'
 end)`
 

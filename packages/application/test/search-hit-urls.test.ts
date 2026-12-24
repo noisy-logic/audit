@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createCalendar, createEvent } from "@audit/application/calendar/commands"
 import { uploadFile } from "@audit/application/files/commands"
 import { createTeam } from "@audit/application/identity/commands"
-import { createProject } from "@audit/application/projects/commands"
+import { createBoard, createProject, grantProjectAccess } from "@audit/application/projects/commands"
 import { quick, search } from "@audit/application/search/queries"
 import type { EntityId } from "@audit/domain/ids"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
@@ -19,7 +19,7 @@ beforeAll(async () => {
   reader = await addPerson(database, owner, "Quokkaperson Reader", "member")
   const as = runAs(database, owner.actor)
   const calendar = await as(
-    createCalendar.execute({ name: "Work", color: "#336699", teamId: null }),
+    createCalendar.execute({ name: "Quokkacal", color: "#336699", teamId: null }),
   )
   const event = await as(
     createEvent.execute({
@@ -40,7 +40,16 @@ beforeAll(async () => {
   const team = await as(createTeam.execute({ name: "Quokkateam", slug: "quokkateam" }))
   ids.team = team
   const project = await as(
-    createProject.execute({ key: "QHIT", name: "Hits", visibility: "workspace" }),
+    createProject.execute({ key: "QHIT", name: "Quokkahits", visibility: "workspace" }),
+  )
+  await as(createBoard.execute({ projectId: project.id, name: "Quokkaboard" }))
+  await as(
+    grantProjectAccess.execute({
+      projectId: project.id,
+      principalType: "user",
+      principalId: reader.userId,
+      role: "editor",
+    }),
   )
   const file = await as(
     uploadFile.execute({
@@ -83,5 +92,26 @@ describe("where a search hit opens", () => {
 
   test("a file opens its preview", async () => {
     expect(await urlOf("quokkafile", "file")).toEqual([["file", `/files/${ids.file}`]])
+  })
+
+  test("your own person opens your profile, not a conversation with yourself", async () => {
+    const page = await runAs(database, reader.actor)(search({ q: "Quokkaperson", types: "user" }))
+    expect(page.hits.map((hit) => hit.url)).toEqual(["/settings/profile"])
+    const quickHits = await runAs(database, reader.actor)(quick({ q: "Quokkaperson" }))
+    expect(quickHits.filter((hit) => hit.type === "user").map((hit) => hit.url)).toEqual([
+      "/settings/profile",
+    ])
+  })
+
+  test("a calendar opens the calendar page and a board its project's board", async () => {
+    expect(await urlOf("Quokkacal", "calendar")).toEqual([["calendar", "/calendar"]])
+    expect(await urlOf("Quokkaboard", "board")).toEqual([["board", "/p/QHIT/board"]])
+  })
+
+  test("a project's team is found by its managers only", async () => {
+    // The project's own team, named after it; the reader edits the project but does not manage it.
+    expect(await urlOf("Quokkahits", "team")).toEqual([["team", "/p/QHIT/settings"]])
+    const page = await runAs(database, reader.actor)(search({ q: "Quokkahits", types: "team" }))
+    expect(page.hits).toEqual([])
   })
 })
