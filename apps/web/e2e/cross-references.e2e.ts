@@ -74,12 +74,12 @@ test("backlinks and outgoing links list each other, and hovering a link previews
   await chip.hover()
   await expect(page.getByText("Preview body of the target.")).toBeVisible()
 
-  await openPanel(page, "Links")
+  await openPanel(page, "Outgoing links")
   const outgoing = page.getByRole("region", { name: "Outgoing links" })
   await expect(outgoing.getByRole("link", { name: target.title })).toBeVisible()
 
   await page.goto(`/p/${project.key}/docs/${target.id}`)
-  await openPanel(page, "Links")
+  await openPanel(page, "Backlinks")
   const linked = page.getByRole("region", { name: "Linked mentions" })
   await expect(linked.getByRole("link", { name: source.title })).toBeVisible()
 })
@@ -217,7 +217,7 @@ test("restoring a version brings its links back to the target's backlinks", asyn
   })
 
   await page.goto(`/p/${project.key}/docs/${target.id}`)
-  await openPanel(page, "Links")
+  await openPanel(page, "Backlinks")
   await expect(
     page.getByRole("region", { name: "Linked mentions" }).getByRole("link", { name: source.title }),
   ).toBeVisible()

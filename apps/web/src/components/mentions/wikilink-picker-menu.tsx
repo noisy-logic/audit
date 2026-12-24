@@ -250,7 +250,25 @@ export function useWikilinkPicker(options: WikilinkPickerOptions): WikilinkPicke
   }
 
   const handleKey = (event: KeyboardEvent): boolean => {
-    if (trigger === null || rows.length === 0) return false
+    if (trigger === null) return false
+    if (
+      event.key === "Enter" &&
+      event.shiftKey &&
+      parsed.kind !== "people" &&
+      parsed.kind !== "channel"
+    ) {
+      // As in Obsidian, Shift+Enter links what was typed, without picking a suggestion: closing
+      // the brackets turns `[[Title#Heading|alias` into that (unresolved) link.
+      const view = editor()?.view
+      if (view === undefined) return false
+      const { from, to } = view.state.selection
+      const typed = view.someProp("handleTextInput", (handle) =>
+        handle(view, from, to, "]]", () => view.state.tr.insertText("]]", from, to)),
+      )
+      if (typed !== true) view.dispatch(view.state.tr.insertText("]]", from, to))
+      return true
+    }
+    if (rows.length === 0) return false
     if (event.key === "ArrowDown") {
       setIndex((active + 1) % rows.length)
       return true

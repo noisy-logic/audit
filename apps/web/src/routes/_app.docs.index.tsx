@@ -5,6 +5,7 @@ import { docSearch } from "../components/docs/doc-search.ts"
 
 export const Route = createFileRoute("/_app/docs/")({
   validateSearch: docSearch,
+  staticData: { fullBleed: true },
   component: WorkspaceDocsIndex,
 })
 

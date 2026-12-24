@@ -53,6 +53,9 @@ import { LivePreview } from "../editor/live-preview.ts"
 import { selectionDoc, toMarkdown } from "../editor/markdown-clipboard.ts"
 import { useCopyText } from "../actions/shared.ts"
 import { Folding } from "../blocks/folding.ts"
+import type { SyncState } from "./status-bar.tsx"
+import { ObsidianKeys } from "../editor/obsidian-keys.ts"
+import { FindReplace } from "../editor/find-replace.ts"
 
 /** Hocuspocus endpoint on the page's own origin; the session cookie authenticates it. */
 const collabUrl = () => {
@@ -126,6 +129,8 @@ interface DocEditorProps {
   readonly onPresence?: ((users: ReadonlyArray<CollabUser>) => void) | undefined
   /** Reports the live editor once created, or `null` when it is torn down. */
   readonly onEditor?: ((editor: Editor | null) => void) | undefined
+  /** Reports the connection to the shared document as it changes. */
+  readonly onSync?: ((state: SyncState) => void) | undefined
   /** Reading mode: the editor is read-only and uses the reading typography. */
   readonly reading?: boolean | undefined
   /** Where this reader's fold state for this doc is kept (localStorage); never in the doc. */
@@ -154,6 +159,31 @@ export const DocEditor = (props: DocEditorProps) => {
     () => setFailed(true),
     () => setUnsaved(true),
   )
+  const report = useEffectEvent((state: SyncState) => props.onSync?.(state))
+  useEffect(() => {
+    if (live === null) return
+    const { provider } = live
+    const update = () => {
+      if (unsaved) report("unsaved")
+      else if (provider.isSynced) report("synced")
+      else report(navigator.onLine ? "connecting" : "offline")
+    }
+    const onStatus = ({ status }: { status: string }) => {
+      if (status === "disconnected" && !unsaved) report("offline")
+      else update()
+    }
+    update()
+    provider.on("status", onStatus)
+    provider.on("synced", update)
+    window.addEventListener("online", update)
+    window.addEventListener("offline", update)
+    return () => {
+      provider.off("status", onStatus)
+      provider.off("synced", update)
+      window.removeEventListener("online", update)
+      window.removeEventListener("offline", update)
+    }
+  }, [live, unsaved])
   if (failed)
     return (
       <p role="alert" className="text-danger text-sm">
@@ -309,11 +339,13 @@ const LiveEditor = (
         }),
         CommentHighlight.configure({ getAnchors: () => props.comments }),
         Folding.configure({ storageKey: props.foldKey ?? null }),
+        ObsidianKeys,
+        FindReplace,
       ],
       editable: writable && provider.isSynced,
       editorProps: {
         attributes: {
-          class: "rich-text max-w-[72ch] mx-auto min-h-[60vh] focus:outline-none",
+          class: "rich-text doc-text min-h-[50vh] focus:outline-none",
           "aria-label": t`Document content`,
           role: "textbox",
           "aria-multiline": "true",

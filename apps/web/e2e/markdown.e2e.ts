@@ -84,7 +84,7 @@ test("Markdown typed in a doc renders as formatting with a clickable link", asyn
   await expectRendered(editor, boardPath)
 
   // Reading mode: the same rendering, and a click on the link navigates inside the app.
-  await page.getByRole("radio", { name: "Read" }).click()
+  await page.getByRole("button", { name: /^Switch to reading view/ }).click()
   await expect(editor).toHaveAttribute("contenteditable", "false")
   const link = await expectRendered(editor, boardPath)
   await link.click()

@@ -66,6 +66,19 @@ export type EntityTarget =
       readonly onOpenSide?: (() => void) | undefined
       readonly onOpenTab?: (() => void) | undefined
       readonly onOpenProperties?: (() => void) | undefined
+      /** Opens the doc in a second tab group below the main one. Docs workspace only. */
+      readonly onOpenBelow?: (() => void) | undefined
+      /** Adds or removes the doc from the reader's bookmarks; `bookmarked` says which. */
+      readonly onToggleBookmark?: (() => void) | undefined
+      readonly bookmarked?: boolean | undefined
+      /** Pins or unpins the doc's tab; `pinned` says which. Tab menus only. */
+      readonly onTogglePin?: (() => void) | undefined
+      readonly pinned?: boolean | undefined
+      /** Closes the doc's tab, or every other tab of its group. Tab menus only. */
+      readonly onCloseTab?: (() => void) | undefined
+      readonly onCloseOthers?: (() => void) | undefined
+      /** Shows and selects the doc in the file tree. */
+      readonly onReveal?: (() => void) | undefined
     }
   | {
       readonly kind: "project"

@@ -1,18 +1,36 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeftRight, BookOpen, FileCode, Maximize2, Minimize2, Pencil, X } from "lucide-react"
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  SlidersHorizontal,
+  X,
+} from "lucide-react"
 import type { Editor } from "@tiptap/core"
-import type { DocDetail } from "@audit/domain/docs/schema"
+import type { DocDetail, DocNode } from "@audit/domain/docs/schema"
 import type { DocId, ProjectId } from "@audit/domain/ids"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import { Button } from "@audit/ui/button.tsx"
-import { Input } from "@audit/ui/input.tsx"
-import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuSeparator,
+  MenuShortcut,
+  MenuTrigger,
+} from "@audit/ui/menu.tsx"
 import { callApi } from "../../lib/api.ts"
 import { clockVars } from "@audit/editor/template-vars"
 import { projectsQuery, sessionQuery } from "../../lib/queries.ts"
 import { useRecordRecent } from "../../lib/search.ts"
+import { modKey } from "../../lib/platform.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { EntityActionsButton } from "../actions/entity-menu.tsx"
 import { useAiPageContext } from "../ai/ai-store.ts"
@@ -21,14 +39,17 @@ import { DocEditor } from "./collab-editor.tsx"
 import { DocAiMenu } from "./doc-ai-menu.tsx"
 import { useCopyText } from "../actions/shared.ts"
 import { toMarkdown } from "../editor/markdown-clipboard.ts"
+import { FindBar } from "../editor/find-bar.tsx"
+import { MobileToolbar } from "../editor/mobile-toolbar.tsx"
 import { editorSurface, type TextSurface } from "./text-surface.ts"
-import { clearTabSources, openTab, setTabSource, useDocTabs } from "./doc-tabs.ts"
+import { clearTabSources, openTab, setTabView, useDocTabs, viewOf } from "./doc-tabs.ts"
 import { sourceModeAvailable, vimKeysEnabled } from "../../lib/source-mode.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { PropertiesPanel } from "./properties-panel.tsx"
 import { DailyNotePanel } from "./daily-note.tsx"
 import { TypedProperties } from "./typed-properties.tsx"
 import { commentsQuery, docQuery, invalidateDoc } from "./queries.ts"
+import { usePaneCommands, type PaneCommand } from "./pane-commands.ts"
+import type { Collaborator, SyncState } from "./status-bar.tsx"
 
 /** Stable caret colour per user, so co-editors can tell each other apart. */
 const PALETTE = ["#2563eb", "#db2777", "#16a34a", "#ea580c", "#7c3aed", "#0891b2"]
@@ -56,29 +77,48 @@ const anchorsOf = (
     return typeof from === "string" && typeof to === "string" ? [{ id: comment.id, from, to }] : []
   })
 
+/** Back and forward through what the pane's tab has shown, as the arrows in Obsidian's view header. */
+export interface PaneHistory {
+  readonly canBack: boolean
+  readonly canForward: boolean
+  readonly onBack: () => void
+  readonly onForward: () => void
+}
+
 export interface DocEditorPaneProps {
   readonly docId: DocId
   readonly projectId: ProjectId | null
   readonly projectKey: string | null
   readonly template?: string | undefined
-  /** The main pane shows properties and reports its editor and comment selections to the workspace. */
+  /** The main pane reports its comment selections to the workspace and offers focus mode. */
   readonly primary: boolean
-  /** Effective reading mode (read-only users are always reading). */
-  readonly reading: boolean
-  readonly onReadingChange: (reading: boolean) => void
   readonly onEditor?: ((editor: Editor | null) => void) | undefined
   readonly onSelectionComment?:
     | ((anchor: { from: string; to: string }, quote: string) => void)
     | undefined
   readonly onOpenSide?: (() => void) | undefined
+  readonly onOpenBelow?: (() => void) | undefined
   readonly onNewSubDoc?: (() => void) | undefined
   readonly onImportVault?: (() => void) | undefined
+  readonly onReveal?: (() => void) | undefined
+  readonly onToggleBookmark?: (() => void) | undefined
+  readonly bookmarked?: boolean | undefined
   readonly focused?: boolean | undefined
   readonly onToggleFocus?: (() => void) | undefined
   readonly onSplit?: { readonly onClose: () => void; readonly onSwap: () => void } | undefined
+  readonly history?: PaneHistory | undefined
+  /** Readable line length: the text keeps a comfortable measure. */
+  readonly readable: boolean
+  readonly onReadableChange: (readable: boolean) => void
+  /** The docs of the tree, to show where the doc sits (its folders) in the header. */
+  readonly docs: ReadonlyArray<DocNode>
+  readonly onPresence?: ((users: ReadonlyArray<Collaborator>) => void) | undefined
+  readonly onSync?: ((state: SyncState) => void) | undefined
+  /** Phones: the formatting bar above the keyboard. */
+  readonly compact: boolean
 }
 
-/** One document with its header, properties, and collaborative editor. Used for the main and split panes. */
+/** One note: its view header, inline title, properties and editor. Used by every tab group. */
 export const DocEditorPane = (props: DocEditorPaneProps) => {
   const detail = useQuery(docQuery(props.docId))
   const session = useQuery(sessionQuery)
@@ -103,6 +143,49 @@ export const DocEditorPane = (props: DocEditorPaneProps) => {
   )
 }
 
+/** The doc's folders, outermost first. */
+const foldersOf = (docs: ReadonlyArray<DocNode>, doc: DocDetail) => {
+  const byId = new Map(docs.map((node) => [node.id as string, node]))
+  const out: DocNode[] = []
+  let parent = byId.get(doc.parentId)
+  while (parent !== undefined && !out.includes(parent)) {
+    out.unshift(parent)
+    parent = byId.get(parent.parentId)
+  }
+  return out
+}
+
+const HeaderButton = ({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  readonly label: string
+  readonly onClick: () => void
+  readonly disabled?: boolean
+  readonly children: React.ReactNode
+}) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          disabled={disabled}
+          onClick={onClick}
+          className="text-fg-muted"
+        />
+      }
+    >
+      {children}
+    </TooltipTrigger>
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>
+)
+
 const DocPaneBody = ({
   doc,
   me,
@@ -111,16 +194,25 @@ const DocPaneBody = ({
   projectKey,
   template,
   primary,
-  reading,
-  onReadingChange,
   onEditor,
   onSelectionComment,
   onOpenSide,
+  onOpenBelow,
   onNewSubDoc,
   onImportVault,
+  onReveal,
+  onToggleBookmark,
+  bookmarked,
   focused,
   onToggleFocus,
   onSplit,
+  history,
+  readable,
+  onReadableChange,
+  docs,
+  onPresence,
+  onSync,
+  compact,
 }: DocEditorPaneProps & {
   readonly doc: DocDetail
   readonly me: {
@@ -138,32 +230,48 @@ const DocPaneBody = ({
   const role = doc.myRole
   const canWrite = role === "manager" || role === "editor"
   const canComment = canWrite || role === "commenter"
-  const isManager = role === "manager"
   const comments = useQuery(commentsQuery(docId))
   const projects = useQuery({ ...projectsQuery, enabled: projectId !== null })
   const [title, setTitle] = useState(doc.title)
+  const [titleFor, setTitleFor] = useState(doc.title)
+  const [titleEditing, setTitleEditing] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [presence, setPresence] = useState<
-    ReadonlyArray<{ readonly name: string; readonly color: string }>
-  >([])
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [find, setFind] = useState<{ readonly replace: boolean; readonly request: number } | null>(
+    null,
+  )
+  const [propertiesOpen, setPropertiesOpen] = useState(true)
   const editorRef = useRef<Editor | null>(null)
   const sourceRef = useRef<TextSurface | null>(null)
-  const titleRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
   const copy = useCopyText()
   useAiPageContext(docId)
   const anchors = anchorsOf(comments.data ?? [])
-  const editing = canWrite && !reading
   const tabs = useDocTabs()
-  const source =
-    editing && me.sourceMode && tabs.tabs.some((tab) => tab.id === docId && tab.source === true)
+  const view = viewOf(
+    tabs.tabs.find((tab) => tab.id === docId),
+    canWrite,
+    me.sourceMode,
+  )
+  const editing = view !== "read"
+  const source = view === "source"
+
+  // A rename elsewhere (the tree, a collaborator) shows here unless the title is being edited.
+  if (titleFor !== doc.title) {
+    setTitleFor(doc.title)
+    if (!titleEditing) setTitle(doc.title)
+  }
 
   // The workspace switch (or the person's opt-in) went off: every source tab returns to live preview.
   useEffect(() => {
     if (!me.sourceMode) clearTabSources()
   }, [me.sourceMode])
 
-  const run = useMutation({
-    mutationFn: (action: () => Promise<unknown>) => action(),
+  const rename = useMutation({
+    mutationFn: (next: string) =>
+      callApi((api) =>
+        api.docs.rename({ params: { docId }, payload: { title: next, version: doc.version } }),
+      ),
     onSuccess: () => {
       setError(null)
       void invalidateDoc(queryClient, docId)
@@ -171,7 +279,11 @@ const DocPaneBody = ({
     onError: setError,
   })
 
-  const readingMode = !editing
+  const commitTitle = () => {
+    const next = title.replaceAll("\n", " ").trim()
+    if (next === "" || next === doc.title) setTitle(doc.title)
+    else rename.mutate(next)
+  }
 
   /** The editor showing the doc, for Copy as Markdown and the AI actions. */
   const surface = (): TextSurface | null => {
@@ -179,240 +291,348 @@ const DocPaneBody = ({
     return editorRef.current === null ? null : editorSurface(editorRef.current)
   }
 
+  const reportEditor = useCallback(
+    (next: Editor | null) => {
+      setEditor(next)
+      onEditor?.(next)
+    },
+    [onEditor],
+  )
+
+  const onCommand = useCallback(
+    (command: PaneCommand) => {
+      if (command === "title") {
+        titleRef.current?.focus()
+        titleRef.current?.select()
+        return
+      }
+      setFind((previous) => ({
+        replace: command === "replace" && canWrite,
+        request: (previous?.request ?? 0) + 1,
+      }))
+    },
+    [canWrite],
+  )
+  usePaneCommands(docId, onCommand)
+
+  const folders = foldersOf(docs, doc)
+  const views: ReadonlyArray<"read" | "edit" | "source"> = canWrite
+    ? me.sourceMode
+      ? ["read", "edit", "source"]
+      : ["read", "edit"]
+    : []
+
+  const measure = readable ? "mx-auto w-full max-w-[44rem]" : "w-full"
+
   return (
-    <div className="space-y-4">
-      <header className="space-y-2">
-        <div className="flex min-w-0 items-start gap-2">
-          {doc.icon !== null && doc.icon !== undefined && (
-            <span aria-hidden="true" className="text-2xl">
-              {doc.icon}
-            </span>
+    <article
+      aria-label={doc.title || t`Untitled`}
+      className="flex h-full min-h-0 flex-col"
+      onKeyDownCapture={(event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+        if (event.code === "KeyF" && !event.shiftKey) {
+          event.preventDefault()
+          event.stopPropagation()
+          onCommand("find")
+        } else if (event.code === "KeyH" && !event.shiftKey) {
+          event.preventDefault()
+          event.stopPropagation()
+          onCommand("replace")
+        }
+      }}
+    >
+      <header className="flex h-9 shrink-0 items-center gap-1 px-2 text-sm print:hidden">
+        {history !== undefined && (
+          <div className="flex items-center">
+            <HeaderButton
+              label={t`Navigate back`}
+              onClick={history.onBack}
+              disabled={!history.canBack}
+            >
+              <ArrowLeft aria-hidden="true" />
+            </HeaderButton>
+            <HeaderButton
+              label={t`Navigate forward`}
+              onClick={history.onForward}
+              disabled={!history.canForward}
+            >
+              <ArrowRight aria-hidden="true" />
+            </HeaderButton>
+          </div>
+        )}
+        <nav aria-label={t`Location`} className="min-w-0 flex-1 text-center">
+          <ol className="inline-flex max-w-full min-w-0 items-center gap-1 text-fg-muted">
+            {folders.slice(-2).map((folder) => (
+              <li key={folder.id} className="flex min-w-0 items-center gap-1 max-sm:hidden">
+                <span className="truncate">{folder.title || t`Untitled`}</span>
+                <span aria-hidden="true">/</span>
+              </li>
+            ))}
+            <li className="truncate text-fg" aria-current="page">
+              {doc.title || t`Untitled`}
+            </li>
+          </ol>
+        </nav>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <DocAiMenu docId={docId} title={doc.title} canWrite={canWrite} surface={surface} />
+          {canWrite && (
+            <HeaderButton
+              label={
+                editing
+                  ? t`Switch to reading view (${modKey()}+E)`
+                  : t`Switch to editing view (${modKey()}+E)`
+              }
+              onClick={() => setTabView(docId, editing ? "read" : "edit")}
+            >
+              {editing ? <BookOpen aria-hidden="true" /> : <Pencil aria-hidden="true" />}
+            </HeaderButton>
           )}
-          {canWrite ? (
-            <Input
-              ref={titleRef}
-              aria-label={t`Document title`}
-              value={title}
-              maxLength={200}
-              className="h-auto min-w-0 flex-1 truncate border-none bg-transparent px-0 text-xl font-semibold tracking-tight shadow-none focus-visible:ring-0 dark:bg-transparent md:text-2xl"
-              onChange={(event) => setTitle(event.target.value)}
-              onBlur={() => {
-                const next = title.trim()
-                if (next === "" || next === doc.title) return setTitle(doc.title)
-                run.mutate(() =>
-                  callApi((api) =>
-                    api.docs.rename({
-                      params: { docId },
-                      payload: { title: next, version: doc.version },
-                    }),
-                  ),
-                )
-              }}
-            />
-          ) : (
-            <h1 className="line-clamp-2 min-w-0 flex-1 break-words text-xl font-semibold tracking-tight md:text-2xl">
-              {doc.title}
-            </h1>
-          )}
+          <Menu>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <MenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t`View options`}
+                        className="text-fg-muted"
+                      />
+                    }
+                  />
+                }
+              >
+                <SlidersHorizontal aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{t`View options`}</TooltipContent>
+            </Tooltip>
+            <MenuContent align="end" className="min-w-60">
+              <MenuGroup>
+                {views.includes("source") && (
+                  <MenuItem onClick={() => setTabView(docId, source ? "edit" : "source")}>
+                    {source ? t`Leave source mode` : t`Source mode`}
+                  </MenuItem>
+                )}
+                <MenuItem onClick={() => onReadableChange(!readable)}>
+                  {readable ? t`Use the full line length` : t`Readable line length`}
+                </MenuItem>
+                {primary && onToggleFocus !== undefined && (
+                  <MenuItem onClick={onToggleFocus}>
+                    {focused === true ? t`Exit focus mode` : t`Focus mode`}
+                    <MenuShortcut>{modKey()}+.</MenuShortcut>
+                  </MenuItem>
+                )}
+              </MenuGroup>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuItem onClick={() => onCommand("find")}>
+                  {t`Find…`}
+                  <MenuShortcut>{modKey()}+F</MenuShortcut>
+                </MenuItem>
+                {canWrite && (
+                  <MenuItem onClick={() => onCommand("replace")}>
+                    {t`Find and replace…`}
+                    <MenuShortcut>{modKey()}+H</MenuShortcut>
+                  </MenuItem>
+                )}
+              </MenuGroup>
+              <MenuSeparator />
+              <MenuGroup>
+                {onOpenSide !== undefined && (
+                  <MenuItem onClick={onOpenSide}>{t`Split right`}</MenuItem>
+                )}
+                {onOpenBelow !== undefined && (
+                  <MenuItem onClick={onOpenBelow}>{t`Split down`}</MenuItem>
+                )}
+                {onToggleBookmark !== undefined && (
+                  <MenuItem onClick={onToggleBookmark}>
+                    {bookmarked === true ? t`Remove bookmark` : t`Bookmark`}
+                  </MenuItem>
+                )}
+                {onReveal !== undefined && (
+                  <MenuItem onClick={onReveal}>{t`Reveal in file tree`}</MenuItem>
+                )}
+              </MenuGroup>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuItem
+                  onClick={() => {
+                    const current = surface()
+                    if (current !== null) copy(toMarkdown(current.doc()), t`Copied as Markdown`)
+                  }}
+                >
+                  {t`Copy as Markdown`}
+                </MenuItem>
+                <MenuItem onClick={() => window.location.assign(`/api/docs/${docId}/export/md`)}>
+                  {t`Export Markdown`}
+                </MenuItem>
+                <MenuItem onClick={() => window.location.assign(`/api/docs/${docId}/export/html`)}>
+                  {t`Export HTML`}
+                </MenuItem>
+              </MenuGroup>
+            </MenuContent>
+          </Menu>
           <EntityActionsButton
+            size="icon-sm"
             label={t`Actions for ${doc.title}`}
             target={{
               kind: "doc",
               doc,
               projectKey: projectKey ?? undefined,
-              onRename: () => titleRef.current?.focus(),
+              onRename: () => onCommand("title"),
               onOpenTab: () => openTab({ id: docId, projectKey }),
               onOpenSide,
+              onOpenBelow,
               onNewSubDoc,
               onImportVault,
+              onToggleBookmark,
+              bookmarked,
+              onReveal,
               onOpenProperties: () => {
-                const panel = document.getElementById("doc-properties")
-                panel?.scrollIntoView({ block: "start" })
-                panel?.querySelector<HTMLElement>("button, input, select, [role=combobox]")?.focus()
+                setPropertiesOpen(true)
+                requestAnimationFrame(() => {
+                  const panel = document.getElementById(`doc-properties-${docId}`)
+                  panel?.scrollIntoView({ block: "start" })
+                  panel
+                    ?.querySelector<HTMLElement>("button, input, select, [role=combobox]")
+                    ?.focus()
+                })
               },
             }}
           />
-        </div>
-        <div className="flex flex-wrap items-center gap-1 print:hidden">
-          {canWrite && (
-            <SegmentedControl
-              value={source ? "source" : editing ? "edit" : "read"}
-              aria-label={t`Editing mode`}
-              onValueChange={(value) => {
-                if (value === "source") {
-                  // The editor keeps a version before its first write (see SourceEditor).
-                  setTabSource(docId, true)
-                  return
-                }
-                setTabSource(docId, false)
-                onReadingChange(value === "read")
-              }}
-            >
-              <SegmentedControlItem value="edit" aria-label={t`Edit`}>
-                <Pencil aria-hidden="true" />
-                <span>
-                  <Trans>Edit</Trans>
-                </span>
-              </SegmentedControlItem>
-              <SegmentedControlItem value="read" aria-label={t`Read`}>
-                <BookOpen aria-hidden="true" />
-                <span>
-                  <Trans>Read</Trans>
-                </span>
-              </SegmentedControlItem>
-              {me.sourceMode && (
-                <SegmentedControlItem value="source" aria-label={t`Source`}>
-                  <FileCode aria-hidden="true" />
-                  <span>
-                    <Trans>Source</Trans>
-                  </span>
-                </SegmentedControlItem>
-              )}
-            </SegmentedControl>
-          )}
-          {primary && onToggleFocus !== undefined && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={focused === true ? t`Exit focus mode` : t`Focus mode`}
-              title={focused === true ? t`Exit focus mode` : t`Focus mode`}
-              onClick={onToggleFocus}
-            >
-              {focused === true ? (
-                <Minimize2 aria-hidden="true" />
-              ) : (
-                <Maximize2 aria-hidden="true" />
-              )}
-            </Button>
-          )}
           {onSplit !== undefined && (
             <>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t`Swap panes`}
-                      onClick={onSplit.onSwap}
-                    />
-                  }
-                >
-                  <ArrowLeftRight aria-hidden="true" />
-                </TooltipTrigger>
-                <TooltipContent>{t`Swap panes`}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t`Close split`}
-                      onClick={onSplit.onClose}
-                    />
-                  }
-                >
-                  <X aria-hidden="true" />
-                </TooltipTrigger>
-                <TooltipContent>{t`Close split`}</TooltipContent>
-              </Tooltip>
+              <HeaderButton label={t`Swap panes`} onClick={onSplit.onSwap}>
+                <ArrowLeftRight aria-hidden="true" />
+              </HeaderButton>
+              <HeaderButton label={t`Close split`} onClick={onSplit.onClose}>
+                <X aria-hidden="true" />
+              </HeaderButton>
             </>
           )}
-          <DocAiMenu docId={docId} title={doc.title} canWrite={canWrite} surface={surface} />
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm print:hidden">
-          <a
-            href={`/api/docs/${docId}/export/md`}
-            download
-            className="inline-flex min-h-11 items-center text-link underline md:min-h-6"
-          >
-            <Trans>Export Markdown</Trans>
-          </a>
-          <a
-            href={`/api/docs/${docId}/export/html`}
-            download
-            className="inline-flex min-h-11 items-center text-link underline md:min-h-6"
-          >
-            <Trans>Export HTML</Trans>
-          </a>
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center text-link underline md:min-h-6"
-            onClick={() => {
-              const current = surface()
-              if (current !== null) copy(toMarkdown(current.doc()), t`Copied as Markdown`)
-            }}
-          >
-            <Trans>Copy as Markdown</Trans>
-          </button>
-          {presence.length > 0 && (
-            <ul aria-label={t`Also here`} className="ms-auto flex items-center -space-x-1">
-              {presence.map((user, index) => (
-                <li
-                  key={`${user.name}-${index}`}
-                  title={user.name}
-                  className="inline-flex size-6 items-center justify-center rounded-full border border-surface text-[11px] font-medium text-white"
-                  style={{ backgroundColor: user.color }}
-                >
-                  {user.name.slice(0, 1).toUpperCase()}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {error !== null && <ErrorMessage error={error} />}
       </header>
 
-      {primary && doc.dailyDate !== null && <DailyNotePanel doc={doc} />}
-      {primary && (
-        <div id="doc-properties" className="print:hidden">
-          <PropertiesPanel
-            doc={doc}
-            projectKey={projectKey}
-            canWrite={canWrite}
-            isManager={isManager}
-          />
-          <TypedProperties doc={doc} canWrite={canWrite} timezone={me.timezone} />
-        </div>
+      {find !== null && editor !== null && !source && (
+        <FindBar
+          editor={editor}
+          replace={find.replace}
+          editable={editing}
+          request={find.request}
+          onReplaceChange={(replace) => setFind({ ...find, replace })}
+          onClose={() => setFind(null)}
+        />
       )}
 
-      <div
-        className={
-          readingMode ? "[&_.ProseMirror]:leading-8 [&_.ProseMirror]:caret-transparent" : undefined
-        }
-      >
-        <DocEditor
-          docId={docId}
-          parentId={projectId ?? WORKSPACE_SPACE_ID}
-          projectId={projectId}
-          role={role}
-          user={{ name: me.name, color: colorFor(me.id) }}
-          foldKey={`audit.folds.${me.id}.${docId}`}
-          comments={anchors}
-          template={template}
-          templateVars={() => ({
-            ...clockVars(new Date(), me.timezone),
-            title: doc.title,
-            user: me.name,
-            project:
-              projects.data?.find((project) => project.id === projectId)?.name ?? me.workspaceName,
-          })}
-          editorRef={editorRef}
-          reading={readingMode}
-          source={
-            source ? { docTitle: doc.title, vimKeys: me.vimKeys, surfaceRef: sourceRef } : undefined
-          }
-          onPresence={setPresence}
-          onEditor={onEditor}
-          onSelectionComment={(anchor, quote) => {
-            if (primary && canComment) onSelectionComment?.(anchor, quote)
-          }}
-        />
+      <div data-doc-scroll="" className="min-h-0 flex-1 overflow-y-auto">
+        <div className={`${measure} px-6 pt-6 pb-[40vh] max-md:px-4 max-md:pt-3`}>
+          {doc.icon !== null && doc.icon !== undefined && (
+            <div aria-hidden="true" className="mb-1 text-4xl">
+              {doc.icon}
+            </div>
+          )}
+          {canWrite ? (
+            <textarea
+              ref={titleRef}
+              aria-label={t`Document title`}
+              value={title}
+              maxLength={200}
+              rows={1}
+              spellCheck
+              className="doc-inline-title field-sizing-content block w-full resize-none border-none bg-transparent p-0 focus:outline-none"
+              onChange={(event) => setTitle(event.target.value.replaceAll("\n", " "))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || (event.key === "ArrowDown" && !event.shiftKey)) {
+                  // As in Obsidian: Enter or ↓ in the title goes on to the note's first line.
+                  event.preventDefault()
+                  commitTitle()
+                  editorRef.current?.commands.focus("start")
+                } else if (event.key === "Escape") {
+                  setTitle(doc.title)
+                  event.currentTarget.blur()
+                }
+              }}
+              onFocus={() => setTitleEditing(true)}
+              onBlur={() => {
+                setTitleEditing(false)
+                commitTitle()
+              }}
+            />
+          ) : (
+            <h1 className="doc-inline-title">{doc.title || t`Untitled`}</h1>
+          )}
+          {error !== null && <ErrorMessage error={error} />}
+
+          {doc.dailyDate !== null && (
+            <div className="mt-3">
+              <DailyNotePanel doc={doc} />
+            </div>
+          )}
+          {(canWrite || Object.keys(doc.properties).length > 0) && (
+            <section
+              id={`doc-properties-${docId}`}
+              aria-label={t`Note properties`}
+              className="doc-properties mt-4 print:hidden"
+            >
+              <button
+                type="button"
+                aria-expanded={propertiesOpen}
+                onClick={() => setPropertiesOpen(!propertiesOpen)}
+                className="flex items-center gap-1 rounded text-sm font-medium text-fg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              >
+                {propertiesOpen ? (
+                  <ChevronDown aria-hidden="true" className="size-3.5" />
+                ) : (
+                  <ChevronRight aria-hidden="true" className="size-3.5" />
+                )}
+                <Trans>Properties</Trans>
+              </button>
+              {propertiesOpen && (
+                <div className="mt-2">
+                  <TypedProperties doc={doc} canWrite={canWrite} timezone={me.timezone} />
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className={`mt-6 ${editing ? "" : "[&_.ProseMirror]:caret-transparent"}`}>
+            <DocEditor
+              docId={docId}
+              parentId={projectId ?? WORKSPACE_SPACE_ID}
+              projectId={projectId}
+              role={role}
+              user={{ name: me.name, color: colorFor(me.id) }}
+              foldKey={`audit.folds.${me.id}.${docId}`}
+              comments={anchors}
+              template={template}
+              templateVars={() => ({
+                ...clockVars(new Date(), me.timezone),
+                title: doc.title,
+                user: me.name,
+                project:
+                  projects.data?.find((project) => project.id === projectId)?.name ??
+                  me.workspaceName,
+              })}
+              editorRef={editorRef}
+              reading={!editing}
+              source={
+                source
+                  ? { docTitle: doc.title, vimKeys: me.vimKeys, surfaceRef: sourceRef }
+                  : undefined
+              }
+              onPresence={onPresence}
+              onSync={onSync}
+              onEditor={reportEditor}
+              onSelectionComment={(anchor, quote) => {
+                if (primary && canComment) onSelectionComment?.(anchor, quote)
+              }}
+            />
+          </div>
+        </div>
       </div>
-    </div>
+      {compact && editor !== null && editing && !source && <MobileToolbar editor={editor} />}
+    </article>
   )
 }

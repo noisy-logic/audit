@@ -480,4 +480,118 @@
   .rich-text-compact hr {
     margin-block: 0.75em;
   }
+
+  /*
+   * The docs editor (`doc-text`): the rhythm of a Markdown note editor's default theme, on our
+   * neutral tokens and the workspace accent. 16 px text at 1.5, a heading scale of about 1.8,
+   * 1.6, 1.42, 1.27 and 1.13, a block gap of one line, bullets in the faint text colour, quotes
+   * with an accent rule, callouts as tinted boxes, and links and tags in the accent. Reading view
+   * is the same editor read-only, so it keeps the same rhythm.
+   */
+  .doc-text {
+    --rt-space: 0.85em;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .doc-text :is(h1, h2, h3, h4, h5, h6) {
+    line-height: 1.3;
+    letter-spacing: -0.012em;
+  }
+  .doc-text > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+    margin-top: 1.4em;
+  }
+  .doc-text h1 {
+    font-size: 1.802em;
+    font-weight: 700;
+  }
+  .doc-text h2 {
+    font-size: 1.602em;
+    font-weight: 650;
+  }
+  .doc-text h3 {
+    font-size: 1.424em;
+    font-weight: 650;
+  }
+  .doc-text h4 {
+    font-size: 1.266em;
+    font-weight: 650;
+  }
+  .doc-text h5 {
+    font-size: 1.125em;
+    font-weight: 650;
+  }
+  .doc-text h6 {
+    font-size: 1em;
+    font-weight: 650;
+  }
+  .doc-text :is(ul, ol) {
+    padding-inline-start: 1.6em;
+  }
+  .doc-text li::marker {
+    color: color-mix(in oklch, var(--fg-muted) 80%, transparent);
+  }
+  .doc-text blockquote {
+    border-inline-start: 2px solid var(--accent);
+    padding-inline-start: 1.25em;
+    color: var(--fg);
+  }
+  .doc-text aside[data-callout] {
+    border: 1px solid color-mix(in oklch, var(--callout) 22%, transparent);
+    border-radius: 0.5em;
+    background: color-mix(in oklch, var(--callout) 9%, transparent);
+    padding: 0.75em 1em 0.75em 1.25em;
+  }
+  .doc-text pre {
+    border: none;
+    border-radius: 0.5em;
+    padding: 0.9em 1.1em;
+  }
+  .doc-text hr {
+    border-top-width: 2px;
+    border-top-color: var(--hairline);
+    margin-block: 2em;
+  }
+  .doc-text .rich-link {
+    text-decoration-color: color-mix(in oklch, var(--link) 40%, transparent);
+  }
+  .doc-text [data-tag] {
+    border: 1px solid color-mix(in oklch, var(--accent) 22%, transparent);
+    background: color-mix(in oklch, var(--accent) 10%, transparent);
+    padding: 0.05em 0.55em;
+  }
+  .doc-text table {
+    font-size: 0.95em;
+  }
+  .doc-text th {
+    background: transparent;
+    border-bottom-width: 2px;
+  }
+  .doc-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input {
+    width: 1.05em;
+    height: 1.05em;
+    border-radius: 0.25em;
+  }
+
+  /* The note's inline title: as large as a first-level heading, editable in place. */
+  .doc-inline-title {
+    color: var(--fg-strong, var(--fg));
+    font-size: 1.802rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+  .doc-inline-title::placeholder {
+    color: var(--fg-muted);
+  }
+
+  /* Find in note: every match tinted, the current one in the accent. */
+  .rich-text .find-match {
+    border-radius: 2px;
+    background: color-mix(in oklch, var(--warning) 35%, transparent);
+  }
+  .rich-text .find-match-current {
+    background: color-mix(in oklch, var(--accent) 35%, transparent);
+    outline: 1px solid var(--accent);
+  }
 }

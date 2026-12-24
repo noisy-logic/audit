@@ -164,17 +164,15 @@ msgstr "{0, plural, one {Se eliminó # archivo.} other {Se eliminaron # archivos
 msgid "{0, plural, one {This deletes # task. This cannot be undone.} other {This deletes # tasks. This cannot be undone.}}"
 msgstr "{0, plural, one {Esto elimina # tarea. No se puede deshacer.} other {Esto elimina # tareas. No se puede deshacer.}}"
 
-#. placeholder {0}: reaction.emoji
-#. placeholder {1}: reaction.count
-#: ../../apps/web/src/components/chat/message-item.tsx
-msgid "{0} {1}"
-msgstr "{0} {1}"
+#. placeholder {0}: number(linkCount)
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0} backlinks"
+msgstr "{0} enlaces entrantes"
 
-#. placeholder {0}: reaction.emoji
-#. placeholder {1}: reaction.count
-#: ../../apps/web/src/components/chat/message-item.tsx
-msgid "{0} {1}, including you"
-msgstr "{0} {1}, incluyéndote"
+#. placeholder {0}: number(stats.characters)
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0} characters"
+msgstr "{0} caracteres"
 
 #. placeholder {0}: card.commentCount
 #: ../../apps/web/src/components/board/task-card.tsx
@@ -212,51 +210,11 @@ msgstr "{0} está viendo"
 msgid "{0} mentions"
 msgstr "{0} menciones"
 
-#. placeholder {0}: fresh.length
-#: ../../apps/web/src/components/chat/channel-view.tsx
-msgid "{0} new messages"
-msgstr "{0} mensajes nuevos"
-
-#. placeholder {0}: fresh.length
-#. placeholder {1}: names.join(", ")
-#: ../../apps/web/src/components/chat/channel-view.tsx
-msgid "{0} new messages from {1}"
-msgstr "{0} mensajes nuevos de {1}"
-
-#. placeholder {0}: fresh.length
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-msgid "{0} new replies"
-msgstr "{0} respuestas nuevas"
-
-#. placeholder {0}: grants.length
-#. placeholder {1}: person.data.grants.length
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-msgid "{0} of {1, plural, one {# container} other {# containers}}"
-msgstr "{0} de {1, plural, one {# contenedor} other {# contenedores}}"
-
-#. placeholder {0}: filtered.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-msgid "{0} of {1, plural, one {# invite} other {# invites}}"
-msgstr "{0} de {1, plural, one {# invitación} other {# invitaciones}}"
-
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-msgid "{0} of {1, plural, one {# member} other {# members}}"
-msgstr "{0} de {1, plural, one {# miembro} other {# miembros}}"
-
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-msgid "{0} of {1, plural, one {# project} other {# projects}}"
-msgstr "{0} de {1, plural, one {# proyecto} other {# proyectos}}"
-
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-msgid "{0} of {1, plural, one {# team} other {# teams}}"
-msgstr "{0} de {1, plural, one {# equipo} other {# equipos}}"
+#. placeholder {0}: i18n.number(Math.max(position, 1))
+#. placeholder {1}: i18n.number(total)
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
 
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
@@ -306,6 +264,16 @@ msgstr "{0} de {1} subtareas completadas"
 msgid "{0} restricted children need their own grant"
 msgstr "{0} hijos restringidos necesitan su propio permiso"
 
+#. placeholder {0}: hits.length
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "{0} results"
+msgstr "{0} resultados"
+
+#. placeholder {0}: selected.size
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "{0} selected"
+msgstr "{0} seleccionados"
+
 #. placeholder {0}: column.taskCount
 #. placeholder {0}: node.tasks
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
@@ -329,10 +297,15 @@ msgstr "{0} se soltó en {1}."
 msgid "{0} was dropped without moving."
 msgstr "{0} se soltó sin moverse."
 
-#. placeholder {0}: entry.title
-#: ../../apps/web/src/components/calendar/day-row.tsx
-msgid "{0}, due"
-msgstr "{0}, vence"
+#. placeholder {0}: number(stats.words)
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0} words"
+msgstr "{0} palabras"
+
+#. placeholder {0}: number(stats.words)
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "{0} words selected"
+msgstr "{0} palabras seleccionadas"
 
 #. placeholder {0}: kindText(kind)
 #. placeholder {1}: channel.label
@@ -389,32 +362,9 @@ msgstr "{actor} te mencionó en {title}"
 msgid "notify.task_unassigned"
 msgstr "{actor} te quitó de {title}"
 
-#: ../../apps/web/src/components/shell/sidebar-views.tsx
-msgid "{chat} unread messages"
-msgstr "{chat} mensajes sin leer"
-
-#: ../../apps/web/src/components/board/board-column.tsx
-msgid "{count} tasks"
-msgstr "{count} tareas"
-
-#. placeholder {0}: column.wipLimit
-#: ../../apps/web/src/components/board/board-column.tsx
-msgid "{count} tasks, limit {0}"
-msgstr "{count} tareas, límite {0}"
-
-#. placeholder {0}: column.wipLimit
-#: ../../apps/web/src/components/board/board-column.tsx
-msgid "{count} tasks, over the limit of {0}"
-msgstr "{count} tareas, por encima del límite de {0}"
-
-#: ../../apps/web/src/components/shell/mobile-tab-bar.tsx
-msgid "{count} unread"
-msgstr "{count} sin leer"
-
-#. placeholder {0}: steps.length
-#: ../../apps/web/src/components/home/home-page.tsx
-msgid "{done} of {0} done"
-msgstr "{done} de {0} hechos"
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "{count} documents inside"
+msgstr "{count} documentos dentro"
 
 #: ../../apps/web/src/components/chat/typing.ts
 msgid "{first} and {second} are typing…"
@@ -534,9 +484,13 @@ msgstr "#etiqueta"
 msgid "↵ open · {0}+↵ open in a new tab · Esc close"
 msgstr "↵ abrir · {0}+↵ abrir en una pestaña nueva · Esc cerrar"
 
-#: ../../apps/web/src/components/board/board-column.tsx
-msgid "+ Add a task"
-msgstr "+ Añadir una tarea"
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "1 backlink"
+msgstr "1 enlace entrante"
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "1 character"
+msgstr "1 carácter"
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "1 day"
@@ -561,6 +515,10 @@ msgstr "1 semana"
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "1 week before"
 msgstr "1 semana antes"
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "1 word"
+msgstr "1 palabra"
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "15 minutes before"
@@ -706,14 +664,18 @@ msgstr "Acciones"
 #: ../../apps/web/src/components/board/task-card.tsx
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#: ../../apps/web/src/components/docs/doc-tree.tsx
-#: ../../apps/web/src/components/list/task-table.tsx
+#: ../../apps/web/src/components/list/task-rows.tsx
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Actions for {name}"
+msgstr "Acciones para {name}"
 
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 msgid "Actions for {label}"
@@ -788,6 +750,10 @@ msgstr "Añadir una propiedad"
 #: ../../apps/web/src/components/task-panel/subtasks.tsx
 msgid "Add a subtask"
 msgstr "Añadir una subtarea"
+
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Add a tag"
+msgstr "Añadir una etiqueta"
 
 #: ../../apps/web/src/components/board/board-column.tsx
 #~ msgid "Add a task"
@@ -975,11 +941,10 @@ msgstr "Alias"
 msgid "All"
 msgstr "Todas"
 
-#: ../../apps/web/src/components/calendar/day-row.tsx
-msgid "all day"
-msgstr "todo el día"
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "All changes saved"
+msgstr "Todos los cambios guardados"
 
-#: ../../apps/web/src/components/calendar/agenda-list.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/calendar/time-grid.tsx
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -1035,7 +1000,7 @@ msgstr "Roles permitidos"
 msgid "Already have an account? Sign in"
 msgstr "¿Ya tienes una cuenta? Inicia sesión"
 
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../../apps/web/src/components/docs/status-bar.tsx
 msgid "Also here"
 msgstr "También aquí"
 
@@ -1373,9 +1338,9 @@ msgstr "Autor"
 msgid "Auto-approve these actions"
 msgstr "Aprobar automáticamente estas acciones"
 
-#: ../../apps/web/src/routes/_app.admin.email.tsx
-msgid "Available once email is configured."
-msgstr "Disponible cuando el correo esté configurado."
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Auto-reveal current document"
+msgstr "Mostrar siempre el documento actual"
 
 #: ../../apps/web/src/components/task-panel/rich-editor.tsx
 #~ msgid "B"
@@ -1414,17 +1379,9 @@ msgstr "Volver a la conversación"
 msgid "Back to sign in"
 msgstr "Volver a iniciar sesión"
 
-#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
-msgid "Back to the board"
-msgstr "Volver al tablero"
-
-#: ../../apps/web/src/components/shell/sidebar-views.tsx
-msgid "Back to workspace"
-msgstr "Volver al espacio de trabajo"
-
-#: ../../apps/web/src/components/docs/doc-view.tsx
-#~ msgid "Backlinks"
-#~ msgstr "Referencias"
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Backlinks"
+msgstr "Referencias"
 
 #: ../../apps/web/src/components/list/task-labels.ts
 #: ../../apps/web/src/components/project-settings/options.ts
@@ -1508,12 +1465,21 @@ msgstr "Los tableros se crean en la configuración del proyecto."
 msgid "Boards group the columns and tasks of this project."
 msgstr "Los tableros agrupan las columnas y tareas de este proyecto."
 
-#: ../../apps/web/src/components/chat/composer.tsx
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Bold"
 msgstr "Negrita"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Bookmark"
+msgstr "Añadir a marcadores"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Bookmarks"
+msgstr "Marcadores"
+
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 msgid "Branding"
 msgstr "Identidad visual"
@@ -1575,6 +1541,7 @@ msgstr "Lista con viñetas"
 
 #: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/docs/slash-items.ts
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 msgid "Bulleted list"
 msgstr "Lista con viñetas"
 
@@ -1691,21 +1658,9 @@ msgstr "Cambia o borra los filtros para ver más tareas."
 msgid "Change password"
 msgstr "Cambiar contraseña"
 
-#: ../../apps/web/src/components/actions/member-actions.ts
-msgid "Change role"
-msgstr "Cambiar rol"
-
-#: ../../apps/web/src/routes/_app.settings.security.tsx
-msgid "Change the password you sign in with. You need the current one."
-msgstr "Cambia la contraseña con la que inicias sesión. Necesitas la actual."
-
-#: ../../apps/web/src/components/inbox/kind.tsx
-msgid "changed"
-msgstr "cambió"
-
-#: ../../apps/web/src/components/inbox/kind.tsx
-msgid "changed the event"
-msgstr "cambió el evento"
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Change sort order"
+msgstr "Cambiar el orden"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 msgid "Changes"
@@ -1887,10 +1842,9 @@ msgstr "Elige un proyecto"
 msgid "Choose a team to see and manage its members."
 msgstr "Elige un equipo para ver y gestionar sus miembros."
 
-#: ../../apps/web/src/routes/join.$token.tsx
-#: ../../apps/web/src/routes/reset-password.tsx
-msgid "Choose another password: at least 10 characters, not one found in known breaches."
-msgstr "Elige otra contraseña: al menos 10 caracteres y que no aparezca en filtraciones conocidas."
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Choose Bookmark in a document's menu to keep it here."
+msgstr "Elige «Añadir a marcadores» en el menú de un documento para tenerlo aquí."
 
 #: ../../apps/web/src/components/calendar/calendar-board.tsx
 #~ msgid "Choose date"
@@ -1939,7 +1893,7 @@ msgid "Clear filters"
 msgstr "Borrar filtros"
 
 #: ../../apps/web/src/components/board/bulk-bar.tsx
-#: ../../apps/web/src/components/inbox/inbox-list.tsx
+#: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Clear selection"
 msgstr "Borrar selección"
 
@@ -1955,23 +1909,25 @@ msgstr "Borrar horas"
 msgid "Click to edit the formula"
 msgstr "Haz clic para editar la fórmula"
 
+#: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-sheet.tsx
 #: ../ui/src/dialog.tsx
 msgid "Close"
 msgstr "Cerrar"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
+#: ../../apps/web/src/components/docs/tab-bar.tsx
 msgid "Close {title}"
 msgstr "Cerrar {title}"
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
-msgid "Close details"
-msgstr "Cerrar detalles"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Close find"
+msgstr "Cerrar la búsqueda"
 
-#: ../../apps/web/src/components/shell/more-drawer.tsx
-msgid "Close navigation"
-msgstr "Cerrar navegación"
+#: ../../apps/web/src/components/actions/doc-actions.ts
+msgid "Close others"
+msgstr "Cerrar las demás"
 
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 msgid "Close split"
@@ -2011,8 +1967,21 @@ msgid "Code block"
 msgstr "Bloque de código"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "Collapse"
-msgstr "Contraer"
+#~ msgid "Collapse"
+#~ msgstr "Contraer"
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Collapse {name}"
+msgstr "Contraer {name}"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Collapse all"
+msgstr "Contraer todo"
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Collapse left sidebar"
+msgstr "Contraer la barra lateral izquierda"
 
 #. placeholder {0}: column.name
 #: ../../apps/web/src/components/board/board-column.tsx
@@ -2022,6 +1991,11 @@ msgstr "Contraer {0}"
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Collapse or expand the sidebar"
 msgstr "Contraer o expandir la barra lateral"
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Collapse right sidebar"
+msgstr "Contraer la barra lateral derecha"
 
 #: ../../apps/web/src/components/project-settings/labels-section.tsx
 msgid "Color"
@@ -2094,8 +2068,8 @@ msgstr "comentó en"
 msgid "Commenter"
 msgstr "Comentarista"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
-#: ../../apps/web/src/components/task-panel/task-panel.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
+#: ../../apps/web/src/components/task-panel/comments.tsx
 msgid "Comments"
 msgstr "Comentarios"
 
@@ -2157,6 +2131,10 @@ msgstr "Confirma que eres tú antes de configurar una app de autenticación."
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Connected"
 msgstr "Conectado"
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "Connecting…"
+msgstr "Conectando…"
 
 #. placeholder {0}: result.latencyMs
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -2289,6 +2267,7 @@ msgstr "No se pudo copiar"
 msgid "Could not copy the link"
 msgstr "No se pudo copiar el enlace"
 
+#: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/mentions/wikilink-chip.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 msgid "Could not create the doc"
@@ -2309,6 +2288,10 @@ msgstr "No se pudo exportar la bóveda."
 #: ../../apps/web/src/components/board/board-mutations.ts
 msgid "Could not load more tasks."
 msgstr "No se pudieron cargar más tareas."
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Could not move every document."
+msgstr "No se pudieron mover todos los documentos."
 
 #: ../../apps/web/src/components/board/board-mutations.ts
 msgid "Could not move the task."
@@ -2413,6 +2396,10 @@ msgstr "Crear invitación"
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Create label"
 msgstr "Crear etiqueta"
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Create new note"
+msgstr "Crear una nota"
 
 #: ../../apps/web/src/components/calendar/calendar-workspace.tsx
 msgid "Create one to start adding events."
@@ -2841,6 +2828,14 @@ msgstr "Docs"
 msgid "Docs and tasks that mention this doc appear here."
 msgstr "Aquí aparecen los documentos y tareas que mencionan este documento."
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "docs with both words"
+msgstr "documentos con ambas palabras"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "docs with the tag or one nested under it"
+msgstr "documentos con la etiqueta o una anidada bajo ella"
+
 #: ../../apps/web/src/routes/_app.graph.tsx
 msgid "Docs, tasks and events across the workspace, and what they link to."
 msgstr "Documentos, tareas y eventos de todo el espacio de trabajo, y lo que enlazan."
@@ -2854,6 +2849,7 @@ msgid "Document Markdown"
 msgstr "Markdown del documento"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "Document panel"
 msgstr "Panel del documento"
 
@@ -2943,6 +2939,10 @@ msgid "Drop cancelled."
 msgstr "Soltado cancelado."
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Drop to open below"
+msgstr "Suelta para abrir debajo"
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Drop to open to the side"
 msgstr "Suelta para abrir al lado"
 
@@ -3003,8 +3003,7 @@ msgid "Each one can be turned off on its own."
 msgstr "Cada una se puede desactivar por separado."
 
 #: ../../apps/web/src/components/actions/message-actions.ts
-#: ../../apps/web/src/components/calendar/event-details.tsx
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../../apps/web/src/components/docs/status-bar.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Edit"
@@ -3063,8 +3062,8 @@ msgid "Editing features people in the workspace can turn on for themselves."
 msgstr "Funciones de edición que las personas del espacio de trabajo pueden activar para sí mismas."
 
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-msgid "Editing mode"
-msgstr "Modo de edición"
+#~ msgid "Editing mode"
+#~ msgstr "Modo de edición"
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
@@ -3318,9 +3317,9 @@ msgstr "Todos están en este equipo"
 msgid "Everyone with role {0}"
 msgstr "Todos con el rol {0}"
 
-#: ../../apps/web/src/routes/_app.inbox.tsx
-msgid "Everything here has been read."
-msgstr "Ya leíste todo."
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Everything I can see"
+msgstr "Todo lo que puedo ver"
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 msgid "example.com"
@@ -3331,8 +3330,24 @@ msgid "Exit focus mode"
 msgstr "Salir del modo enfoque"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
-msgid "Expand"
-msgstr "Expandir"
+#~ msgid "Expand"
+#~ msgstr "Expandir"
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Expand {name}"
+msgstr "Expandir {name}"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Expand all"
+msgstr "Expandir todo"
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Expand left sidebar"
+msgstr "Expandir la barra lateral izquierda"
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Expand right sidebar"
+msgstr "Expandir la barra lateral derecha"
 
 #. placeholder {0}: column.name
 #: ../../apps/web/src/components/board/board-column.tsx
@@ -3435,6 +3450,11 @@ msgstr "Archivo"
 msgid "File attachment"
 msgstr "Adjunto de archivo"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "File tree"
+msgstr "Árbol de archivos"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
@@ -3485,6 +3505,10 @@ msgstr "Filtrar tareas"
 #~ msgid "Filters"
 #~ msgstr "Filtros"
 
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Find"
+msgstr "Buscar"
+
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
 msgid "Find a document"
 msgstr "Buscar un documento"
@@ -3501,13 +3525,22 @@ msgstr "Busca un documento por título, alias o encabezado; tag:area/sub deja lo
 msgid "Find a document…"
 msgstr "Buscar un documento…"
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-msgid "Find people"
-msgstr "Buscar personas"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Find and replace in note"
+msgstr "Buscar y reemplazar en la nota"
 
-#: ../../apps/web/src/routes/_app.search.tsx
-msgid "Find tasks, docs, messages, events, people and projects you can see."
-msgstr "Encuentra tareas, documentos, mensajes, eventos, personas y proyectos que puedes ver."
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Find and replace…"
+msgstr "Buscar y reemplazar…"
+
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Find in note"
+msgstr "Buscar en la nota"
+
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Find…"
+msgstr "Buscar…"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Finishing"
@@ -3566,7 +3599,7 @@ msgstr "He olvidado la contraseña"
 msgid "Forgot password?"
 msgstr "¿Olvidaste tu contraseña?"
 
-#: ../../apps/web/src/components/chat/composer.tsx
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 msgid "Formatting"
 msgstr "Formato"
 
@@ -3629,9 +3662,9 @@ msgstr "Recibe avisos de respuestas nuevas"
 msgid "Go home"
 msgstr "Ir al inicio"
 
-#: ../../apps/web/src/components/shortcuts-help.tsx
-msgid "Go to {place}"
-msgstr "Ir a {place}"
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Go to file"
+msgstr "Ir a un archivo"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "Go to My tasks"
@@ -3687,8 +3720,7 @@ msgstr "Permisos"
 msgid "graph"
 msgstr "grafo"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.graph.tsx
 #: ../../apps/web/src/routes/_app.p.$key.graph.tsx
 msgid "Graph"
@@ -3732,6 +3764,7 @@ msgstr "Grupos de miembros usados para accesos y notificaciones."
 msgid "Guest"
 msgstr "Invitado"
 
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 msgid "Heading"
 msgstr "Encabezado"
@@ -3765,13 +3798,9 @@ msgstr "Ocultar archivados"
 msgid "Hide calendars"
 msgstr "Ocultar calendarios"
 
-#: ../../apps/web/src/components/home/home-page.tsx
-msgid "Hide first steps"
-msgstr "Ocultar primeros pasos"
-
-#: ../../apps/web/src/components/chat/composer.tsx
-msgid "Hide formatting"
-msgstr "Ocultar formato"
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Hide keyboard"
+msgstr "Ocultar el teclado"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
@@ -3947,7 +3976,11 @@ msgstr "En el selector rápido, abrir en una pestaña nueva"
 msgid "Inbox"
 msgstr "Bandeja de entrada"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Indent"
+msgstr "Aumentar sangría"
+
+#: ../../apps/web/src/routes/_app.admin.tsx
 msgid "Infrastructure"
 msgstr "Infraestructura"
 
@@ -4018,35 +4051,7 @@ msgstr "te invitó a"
 msgid "Invites"
 msgstr "Invitaciones"
 
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "Invites and password resets must be copied and sent by hand."
-msgstr "Las invitaciones y los restablecimientos de contraseña se deben copiar y enviar a mano."
-
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-msgid "Invites you create above are listed here with their status, so you can revoke one that is no longer needed."
-msgstr "Las invitaciones que crees arriba aparecen aquí con su estado, para que puedas revocar las que ya no hagan falta."
-
-#: ../../apps/web/src/routes/_app.admin.email.tsx
-msgid "Invites, password resets and notifications are sent by email."
-msgstr "Las invitaciones, los restablecimientos de contraseña y las notificaciones se envían por correo."
-
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-msgid "IP address"
-msgstr "Dirección IP"
-
-#: ../../apps/web/src/routes/_app.settings.privacy.tsx
-msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
-msgstr "Contiene tu perfil, la configuración de notificaciones, las tareas, comentarios, mensajes y eventos que creaste o se te asignaron, y las entradas del registro de actividad sobre ti. El contenido se limita a lo que puedes ver actualmente."
-
-#: ../../apps/web/src/components/chat/channel-view.tsx
-msgid "It may be private, or it no longer exists. Public channels can be joined from Browse channels."
-msgstr "Puede ser privada o ya no existir. Puedes unirte a canales públicos desde Explorar canales."
-
-#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
-msgid "It may have been deleted, or you may not have access to it."
-msgstr "Puede que se haya eliminado o que no tengas acceso."
-
-#: ../../apps/web/src/components/chat/composer.tsx
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Italic"
 msgstr "Cursiva"
@@ -4248,6 +4253,10 @@ msgstr "Déjalo vacío para desactivar la revisión."
 #~ msgid "Leave message retention empty to keep messages indefinitely."
 #~ msgstr "Deja vacío el campo de retención de mensajes para conservarlos indefinidamente."
 
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Leave source mode"
+msgstr "Salir del modo fuente"
+
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Leave the email empty to create a link anyone with it can use."
 #~ msgstr "Deja el correo vacío para crear un enlace que cualquiera pueda usar."
@@ -4255,6 +4264,10 @@ msgstr "Déjalo vacío para desactivar la revisión."
 #: ../../apps/web/src/components/actions/channel-actions.ts
 msgid "Left channel"
 msgstr "Saliste del canal"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Left sidebar"
+msgstr "Barra lateral izquierda"
 
 #: ../../apps/web/src/components/graph/graph-view.tsx
 msgid "Legend"
@@ -4348,6 +4361,10 @@ msgstr "Enlazar la mención en {0}"
 msgid "Link the new property to"
 msgstr "Enlazar la nueva propiedad con"
 
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Link to a doc"
+msgstr "Enlazar a un documento"
+
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Link to another doc or task"
 msgstr "Enlazar a otro documento o tarea"
@@ -4374,8 +4391,8 @@ msgid "links"
 msgstr "enlaces"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
-msgid "Links"
-msgstr "Enlaces"
+#~ msgid "Links"
+#~ msgstr "Enlaces"
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Links not used yet"
@@ -4458,7 +4475,12 @@ msgstr "Cargando el tablero"
 msgid "Loading…"
 msgstr "Cargando…"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Local graph"
+msgstr "Grafo local"
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 msgid "Location"
 msgstr "Ubicación"
 
@@ -4545,6 +4567,7 @@ msgstr "Gestiona quién pertenece a este equipo."
 msgid "Manager"
 msgstr "Gestor"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Manual order"
 msgstr "Orden manual"
@@ -4595,6 +4618,10 @@ msgstr "Marcado como leído"
 #: ../../apps/web/src/components/actions/notification-actions.ts
 msgid "Marked as unread"
 msgstr "Marcado como no leído"
+
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Match case"
+msgstr "Distinguir mayúsculas"
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Maximum uses"
@@ -4773,11 +4800,14 @@ msgstr "Solo metadatos"
 msgid "Minimum password length"
 msgstr "Longitud mínima de la contraseña"
 
-#: ../../apps/web/src/routes/_app.admin.security.tsx
-#~ msgid "Minimum password length: {MIN_PASSWORD_LENGTH}"
-#~ msgstr "Longitud mínima de la contraseña: {MIN_PASSWORD_LENGTH}"
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Modified time (new to old)"
+msgstr "Fecha de modificación (reciente a antigua)"
 
-#: ../../apps/web/src/components/calendar/calendar-workspace.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Modified time (old to new)"
+msgstr "Fecha de modificación (antigua a reciente)"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Month"
 msgstr "Mes"
@@ -4867,6 +4897,12 @@ msgstr "Mover a"
 msgid "Move up"
 msgstr "Mover arriba"
 
+#. placeholder {0}: group.length
+#. placeholder {0}: ids.length
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Moved {0} documents."
+msgstr "Se movieron {0} documentos."
+
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Moved document."
 msgstr "Documento movido."
@@ -4935,10 +4971,17 @@ msgstr "Nombre, responsable, visibilidad y rol predeterminado de los miembros de
 msgid "Navigate"
 msgstr "Navegar"
 
-#: ../../apps/web/src/components/shell/more-drawer.tsx
-#: ../../apps/web/src/components/shortcuts-help.tsx
-msgid "Navigation"
-msgstr "Navegación"
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Navigate back"
+msgstr "Atrás"
+
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Navigate forward"
+msgstr "Adelante"
+
+#: ../../apps/web/src/components/app-shell.tsx
+#~ msgid "Navigation"
+#~ msgstr "Navegación"
 
 #: ../ui/src/sidebar.tsx
 #~ msgid "Navigation for the workspace"
@@ -5109,6 +5152,10 @@ msgstr "Nuevo subdocumento"
 msgid "New subtask title"
 msgstr "Título de la nueva subtarea"
 
+#: ../../apps/web/src/components/docs/tab-bar.tsx
+msgid "New tab"
+msgstr "Nueva pestaña"
+
 #: ../../apps/web/src/components/tags/tag-picker.tsx
 msgid "New tag"
 msgstr "Etiqueta nueva"
@@ -5124,13 +5171,9 @@ msgstr "Nueva tarea"
 msgid "New team"
 msgstr "Nuevo equipo"
 
-#: ../../apps/web/src/components/calendar/calendar-workspace.tsx
-msgid "Next"
-msgstr "Siguiente"
-
-#: ../../apps/web/src/components/home/home-page.tsx
-msgid "Next 7 days"
-msgstr "Próximos 7 días"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Next match"
+msgstr "Siguiente coincidencia"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Next tab"
@@ -5169,6 +5212,10 @@ msgstr "No hay asignaciones."
 #: ../../apps/web/src/components/docs/links-pane.tsx
 msgid "No backlinks yet."
 msgstr "Todavía no hay referencias entrantes."
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "No bookmarks yet."
+msgstr "Aún no hay marcadores."
 
 #: ../../apps/web/src/components/calendar/calendar-workspace.tsx
 msgid "No calendars yet"
@@ -5219,6 +5266,10 @@ msgstr "Aún no hay documentos."
 #: ../../apps/web/src/components/graph/global-graph.tsx
 msgid "No docs, tasks or events match these filters."
 msgstr "Ningún documento, tarea o evento coincide con estos filtros."
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "No document is open."
+msgstr "No hay ningún documento abierto."
 
 #: ../../apps/web/src/components/docs/nodes.tsx
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -5339,7 +5390,7 @@ msgid "No matches in the part searched so far."
 msgstr "Sin coincidencias en lo buscado hasta ahora."
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
-#: ../../apps/web/src/components/filter-bar.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 msgid "No matches."
 msgstr "No hay coincidencias."
@@ -5478,6 +5529,10 @@ msgstr "Sin respuesta"
 msgid "No result."
 msgstr "Sin resultado."
 
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "No results"
+msgstr "Sin resultados"
+
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "No results."
 msgstr "Sin resultados."
@@ -5497,6 +5552,10 @@ msgstr "No se sugirieron subtareas."
 #: ../../apps/web/src/components/task-panel/subtasks.tsx
 msgid "No subtasks yet."
 msgstr "Sin subtareas todavía."
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "No tags in this document."
+msgstr "Este documento no tiene etiquetas."
 
 #: ../../apps/web/src/components/tags/tag-field.tsx
 msgid "No tags yet."
@@ -5615,6 +5674,10 @@ msgstr "La nota “{subject}” supera 1 MiB y se omitió."
 msgid "Note (optional)"
 msgstr "Nota (opcional)"
 
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Note properties"
+msgstr "Propiedades de la nota"
+
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 msgid "Notes"
 msgstr "Notas"
@@ -5690,6 +5753,7 @@ msgstr "No hay nada que limpiar."
 msgid "Nothing to show yet."
 msgstr "Aún no hay nada que mostrar."
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 msgid "Nothing to show."
 msgstr "Nada que mostrar."
@@ -5773,9 +5837,9 @@ msgstr "de {0}"
 msgid "Off"
 msgstr "Desactivado"
 
-#: ../../apps/web/src/routes/_app.admin.retention.tsx
-msgid "Older records are removed by a daily job. Shortening a period removes records at the next run."
-msgstr "Una tarea diaria elimina los registros más antiguos. Acortar un periodo elimina registros en la siguiente ejecución."
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "Offline: changes are kept until the connection is back"
+msgstr "Sin conexión: los cambios se guardan hasta que vuelva la conexión"
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
@@ -5899,6 +5963,10 @@ msgstr "Abrir documento"
 #: ../../apps/web/src/components/docs/docs-page.tsx
 msgid "Open documents"
 msgstr "Documentos abiertos"
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Open documents beside"
+msgstr "Documentos abiertos al lado"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Open editor commands"
@@ -6057,11 +6125,12 @@ msgid "Outgoing email delivery for invitations and notifications."
 msgstr "Envío de correo saliente para invitaciones y notificaciones."
 
 #: ../../apps/web/src/components/docs/links-pane.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "Outgoing links"
 msgstr "Enlaces salientes"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/docs/outline-pane.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "Outline"
 msgstr "Esquema"
 
@@ -6254,11 +6323,12 @@ msgstr "Elige por dónde te llega cada tipo de notificación. Las notificaciones
 msgid "Picked up {0} in {1}."
 msgstr "Se recogió {0} de {1}."
 
-#. placeholder {0}: String(active.id)
+#. placeholder {0}: byId.get(String(active.id))?.title ?? String(active.id)
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Picked up {0}."
 msgstr "Recogido {0}."
 
+#: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/actions/message-actions.ts
 msgid "Pin"
 msgstr "Fijar"
@@ -6327,13 +6397,9 @@ msgstr "Preparando el archivo…"
 msgid "Preparing the vault…"
 msgstr "Preparando la bóveda…"
 
-#: ../../apps/web/src/components/calendar/calendar-workspace.tsx
-msgid "Previous"
-msgstr "Anterior"
-
-#: ../../apps/web/src/components/shortcuts-help.tsx
-msgid "Previous or next period"
-msgstr "Periodo anterior o siguiente"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Previous match"
+msgstr "Coincidencia anterior"
 
 #: ../../apps/web/src/components/shell/mobile-tab-bar.tsx
 msgid "Primary"
@@ -6469,7 +6535,9 @@ msgid "Projects people create appear here, with their status and who can see the
 msgstr "Los proyectos que crean las personas aparecen aquí, con su estado y quién puede verlos."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/docs/properties-panel.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 msgid "Properties"
@@ -6597,18 +6665,14 @@ msgstr "Reaccionar con {emoji}"
 msgid "Reactivate"
 msgstr "Reactivar"
 
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../../apps/web/src/components/docs/status-bar.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
 msgid "Read"
 msgstr "Leídas"
 
-#: ../../apps/web/src/components/inbox/inbox-list.tsx
-msgid "read or unread"
-msgstr "leída o sin leer"
-
-#: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
-msgid "Read-only"
-msgstr "Solo lectura"
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Readable line length"
+msgstr "Longitud de línea legible"
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Reading mode. Choose Edit to change this document."
@@ -6695,9 +6759,9 @@ msgstr "Cambios registrados"
 msgid "Recurrence rule (RFC 5545)"
 msgstr "Regla de recurrencia (RFC 5545)"
 
-#: ../../apps/web/src/components/task-panel/task-panel.tsx
-msgid "References"
-msgstr "Referencias"
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Redo"
+msgstr "Rehacer"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
 msgid "Regenerate"
@@ -6756,13 +6820,15 @@ msgstr "Quitar"
 msgid "Remove {key}"
 msgstr "Quitar {key}"
 
-#: ../../apps/web/src/routes/_app.admin.storage.tsx
-msgid "Remove files"
-msgstr "Eliminar archivos"
+#: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Remove bookmark"
+msgstr "Quitar de marcadores"
 
-#: ../../apps/web/src/components/filter-bar.tsx
-msgid "Remove filter: {label}"
-msgstr "Quitar filtro: {label}"
+#. placeholder {0}: bookmark.title
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Remove bookmark {0}"
+msgstr "Quitar {0} de marcadores"
 
 #: ../../apps/web/src/components/chat/message-item.tsx
 #~ msgid "Remove from saved"
@@ -6833,21 +6899,21 @@ msgstr "Reabrir"
 msgid "Repeat"
 msgstr "Repetir"
 
-#: ../../apps/web/src/routes/_app.settings.security.tsx
-msgid "Repeat new password"
-msgstr "Repite la nueva contraseña"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Replace"
+msgstr "Reemplazar"
 
-#: ../../apps/web/src/components/calendar/agenda-list.tsx
-msgid "Repeats"
-msgstr "Se repite"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Replace all"
+msgstr "Reemplazar todo"
 
-#: ../../apps/web/src/routes/_app.admin.branding.tsx
-msgid "Replace logo"
-msgstr "Reemplazar logotipo"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Replace with"
+msgstr "Reemplazar por"
 
-#: ../../apps/web/src/components/inbox/kind.tsx
-msgid "replied in a thread"
-msgstr "respondió en un hilo"
+#: ../../apps/web/src/components/editor/find-bar.tsx
+msgid "Replace with…"
+msgstr "Reemplazar por…"
 
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/docs/comments-panel.tsx
@@ -7010,9 +7076,14 @@ msgstr "Períodos de retención"
 msgid "Retry"
 msgstr "Reintentar"
 
-#: ../../apps/web/src/components/inbox/kind.tsx
-msgid "Review due"
-msgstr "Revisión pendiente"
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Reveal current document"
+msgstr "Mostrar el documento actual"
+
+#: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Reveal in file tree"
+msgstr "Mostrar en el árbol de archivos"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 msgid "Review every (days)"
@@ -7201,11 +7272,8 @@ msgstr "Escanea el código con tu app de autenticación o introduce esta clave:"
 msgid "schedules"
 msgstr "programa"
 
-#: ../../apps/web/src/components/chat/channel-header.tsx
-#: ../../apps/web/src/components/home/home-page.tsx
-#: ../../apps/web/src/components/shell/app-header.tsx
-#: ../../apps/web/src/components/shortcuts-help.tsx
-#: ../../apps/web/src/routes/_app.$.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
+#: ../../apps/web/src/components/shell/more-drawer.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Search"
 msgstr "Buscar"
@@ -7234,6 +7302,10 @@ msgstr "Buscar contenedores"
 msgid "Search docs to link"
 msgstr "Buscar documentos para vincular"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Search documents"
+msgstr "Buscar documentos"
+
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Search everything…"
 msgstr "Buscar en todo…"
@@ -7245,6 +7317,10 @@ msgstr "Filtros de búsqueda"
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Search further"
 msgstr "Buscar más"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Search in"
+msgstr "Buscar en"
 
 #: ../../apps/web/src/routes/_app.tags.tsx
 msgid "Search in #{tag}"
@@ -7259,13 +7335,9 @@ msgstr "Índice de búsqueda"
 msgid "Search index rebuilt for {0} items."
 msgstr "Índice de búsqueda reconstruido para {0} elementos."
 
-#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
-msgid "Search may be slow while it runs."
-msgstr "La búsqueda puede ir lenta mientras se ejecuta."
-
-#: ../../apps/web/src/components/chat/channel-header.tsx
-msgid "Search messages"
-msgstr "Buscar mensajes"
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Search options"
+msgstr "Opciones de búsqueda"
 
 #: ../../apps/web/src/components/shell/app-header.tsx
 #~ msgid "Search or jump to…"
@@ -7275,10 +7347,11 @@ msgstr "Buscar mensajes"
 msgid "Search or run a command…"
 msgstr "Busca o ejecuta un comando…"
 
-#: ../../apps/web/src/routes/_app.projects.index.tsx
-msgid "Search projects"
-msgstr "Buscar proyectos"
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Search results"
+msgstr "Resultados de la búsqueda"
 
+#: ../../apps/web/src/components/board/filters-bar.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Search tasks"
 msgstr "Buscar tareas"
@@ -7295,6 +7368,10 @@ msgstr "Buscar equipos"
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 msgid "Search to link…"
 msgstr "Buscar para enlazar…"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Search…"
+msgstr "Buscar…"
 
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
@@ -7366,9 +7443,9 @@ msgstr "Seleccionar o deseleccionar el elemento de la bandeja"
 msgid "Select some text first."
 msgstr "Primero selecciona algo de texto."
 
-#: ../../apps/web/src/components/filter-bar.tsx
-msgid "Selected"
-msgstr "Seleccionado"
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Selected documents"
+msgstr "Documentos seleccionados"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Semantic search"
@@ -7574,8 +7651,8 @@ msgid "Showing the first {0} nodes. Narrow the filters to see the rest."
 msgstr "Se muestran los primeros {0} nodos. Acota los filtros para ver el resto."
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
-msgid "Shown to the side"
-msgstr "Abierto al lado"
+#~ msgid "Shown to the side"
+#~ msgstr "Abierto al lado"
 
 #: ../ui/src/sidebar.tsx
 #~ msgid "Sidebar"
@@ -7717,6 +7794,7 @@ msgstr "Algo salió mal. Inténtalo de nuevo."
 #~ msgid "Sort ascending"
 #~ msgstr "Ordenar ascendente"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 msgid "Sort by"
 msgstr "Ordenar por"
@@ -7729,10 +7807,11 @@ msgstr "Ordenar por: {current}"
 #~ msgid "Sort descending"
 #~ msgstr "Ordenar descendente"
 
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../../apps/web/src/components/docs/status-bar.tsx
 msgid "Source"
 msgstr "Fuente"
 
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #: ../../apps/web/src/routes/_app.settings.editor.tsx
 msgid "Source mode"
@@ -7754,6 +7833,15 @@ msgstr "Espacio"
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 msgid "Space used by uploaded files across the workspace."
 msgstr "Espacio usado por los archivos subidos en todo el espacio de trabajo."
+
+#: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Split down"
+msgstr "Dividir hacia abajo"
+
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Split right"
+msgstr "Dividir a la derecha"
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "Start"
@@ -7794,6 +7882,10 @@ msgstr "Empieza"
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 msgid "Status"
 msgstr "Estado"
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "Status bar"
+msgstr "Barra de estado"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "Stop"
@@ -7891,9 +7983,15 @@ msgstr "Cambiar de proyecto"
 msgid "Switch theme"
 msgstr "Cambiar tema"
 
-#: ../../apps/web/src/components/shell/breadcrumbs.tsx
-msgid "Switch to a doc in this folder"
-msgstr "Cambiar a un documento de esta carpeta"
+#. placeholder {0}: modKey()
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Switch to editing view ({0}+E)"
+msgstr "Cambiar a la vista de edición ({0}+E)"
+
+#. placeholder {0}: modKey()
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Switch to reading view ({0}+E)"
+msgstr "Cambiar a la vista de lectura ({0}+E)"
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -7933,6 +8031,7 @@ msgstr "Etiqueta {path}"
 msgid "tags"
 msgstr "etiquetas"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
@@ -7943,6 +8042,10 @@ msgstr "etiquetas"
 #: ../../apps/web/src/routes/_app.tags.tsx
 msgid "Tags"
 msgstr "Etiquetas"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Tags in this document"
+msgstr "Etiquetas de este documento"
 
 #: ../../apps/web/src/routes/_app.tags.tsx
 msgid "Tags shared by docs and tasks, with how many of each carry them."
@@ -8529,6 +8632,10 @@ msgstr "Se agotó el presupuesto de IA de este mes."
 msgid "This occurrence"
 msgstr "Esta ocurrencia"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "This project"
+msgstr "Este proyecto"
+
 #: ../../apps/web/src/routes/_app.p.$key.tsx
 msgid "This project does not exist or you cannot see it."
 msgstr "Este proyecto no existe o no puedes verlo."
@@ -8628,7 +8735,14 @@ msgstr "Horas en {timezone}"
 msgid "Title"
 msgstr "Cargo"
 
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Title (A to Z)"
+msgstr "Título (A a Z)"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Title (Z to A)"
+msgstr "Título (Z a A)"
+
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "To"
 msgstr "Para"
@@ -8654,9 +8768,9 @@ msgstr "Hoy"
 msgid "Today's project note"
 msgstr "Nota del proyecto de hoy"
 
-#: ../../apps/web/src/components/home/home-page.tsx
-msgid "Today's schedule"
-msgstr "Agenda de hoy"
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Toggle checkbox"
+msgstr "Marcar o desmarcar la casilla"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../ui/src/sidebar.tsx
@@ -8815,6 +8929,10 @@ msgstr "Escribe {0} para confirmar"
 msgid "Type {required} to confirm"
 msgstr "Escribe {required} para confirmar"
 
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "Type # and a name to tag it."
+msgstr "Escribe # y un nombre para etiquetarlo."
+
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Type a word or a task key such as ENG-12 to search."
 msgstr "Escribe una palabra o una clave de tarea como ENG-12 para buscar."
@@ -8852,13 +8970,17 @@ msgstr "Desarchivar proyecto"
 msgid "Unassigned"
 msgstr "Sin asignar"
 
-#: ../../apps/web/src/components/inbox/kind.tsx
-msgid "unassigned you from"
-msgstr "te quitó de"
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Undo"
+msgstr "Deshacer"
 
 #: ../../apps/web/src/components/blocks/folding.ts
 msgid "Unfold {label}"
 msgstr "Desplegar {label}"
+
+#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+msgid "Unindent"
+msgstr "Reducir sangría"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -8897,15 +9019,16 @@ msgstr "Menciones sin enlace"
 msgid "Unnamed passkey"
 msgstr "Clave de acceso sin nombre"
 
+#: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 msgid "Unpin"
 msgstr "Desfijar"
 
-#: ../../apps/web/src/components/shell/sidebar-views.tsx
-msgid "Unpin {name}"
-msgstr "Desfijar {name}"
+#: ../../apps/web/src/components/docs/tab-bar.tsx
+msgid "Unpin {title}"
+msgstr "Desfijar {title}"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
 msgid "Unpinned"
@@ -8934,11 +9057,12 @@ msgid "Until {0}"
 msgstr "Hasta {0}"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
-#: ../../apps/web/src/components/chat/hit-title.ts
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
+#: ../../apps/web/src/components/docs/tab-bar.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #: ../../apps/web/src/components/home/home-page.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -9047,6 +9171,10 @@ msgstr "Usa al menos 10 caracteres."
 msgid "Use letters, digits, _ and -, with / between levels."
 msgstr "Usa letras, dígitos, _ y -, con / entre niveles."
 
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "Use the full line length"
+msgstr "Usar todo el ancho de línea"
+
 #: ../../apps/web/src/routes/setup.tsx
 msgid "Use the setup token printed by the server when it first started."
 msgstr "Usa el token de configuración que el servidor imprimió al iniciarse por primera vez."
@@ -9116,15 +9244,15 @@ msgstr "Nombre de la versión"
 msgid "Version preview"
 msgstr "Vista previa de la versión"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
+#: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "Versions"
 msgstr "Versiones"
 
-#: ../../apps/web/src/components/calendar/calendar-workspace.tsx
+#: ../../apps/web/src/components/docs/status-bar.tsx
 msgid "View"
 msgstr "Vista"
 
-#: ../../apps/web/src/components/home/home-page.tsx
+#: ../../apps/web/src/routes/_app.index.tsx
 msgid "View all"
 msgstr "Ver todo"
 
@@ -9137,9 +9265,18 @@ msgstr "Ver todos los proyectos"
 msgid "View deleted."
 msgstr "Vista eliminada."
 
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+msgid "View options"
+msgstr "Opciones de vista"
+
 #: ../../apps/web/src/components/board/saved-filters.tsx
 msgid "View saved."
 msgstr "Vista guardada."
+
+#. placeholder {0}: viewLabel[view]
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "View: {0}"
+msgstr "Vista: {0}"
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
@@ -9257,9 +9394,9 @@ msgstr "Espacio de trabajo completo"
 msgid "WIP limit"
 msgstr "Límite de WIP"
 
-#: ../../apps/web/src/routes/_app.admin.email.tsx
-msgid "Without it, invite and reset links are copied and sent by hand, and email notifications are off."
-msgstr "Sin él, los enlaces de invitación y de restablecimiento se copian y envían a mano, y las notificaciones por correo están desactivadas."
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "word other"
+msgstr "palabra otra"
 
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/shell/navigation.tsx
@@ -9466,6 +9603,10 @@ msgstr "Después, tu cuenta queda protegida solo por tu contraseña. Tus código
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 msgid "Your file was downloaded."
 msgstr "Tu archivo se descargó."
+
+#: ../../apps/web/src/components/docs/status-bar.tsx
+msgid "Your latest changes were not saved"
+msgstr "Tus últimos cambios no se guardaron"
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Your latest changes were not saved."

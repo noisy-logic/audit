@@ -115,3 +115,62 @@ export const moveDown = (docs: ReadonlyArray<DocNode>, docId: DocId): MoveTarget
   if (index < 0 || next === undefined) return undefined
   return { parentId: doc.parentId, afterId: next.id }
 }
+
+/** How the file tree orders siblings: their stored order, by title, or by last change. */
+export type TreeOrder = "manual" | "title-asc" | "title-desc" | "updated-desc" | "updated-asc"
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })
+
+const compareFor = (order: Exclude<TreeOrder, "manual">) => (a: TreeNode, b: TreeNode) => {
+  switch (order) {
+    case "title-asc":
+      return collator.compare(a.doc.title, b.doc.title)
+    case "title-desc":
+      return collator.compare(b.doc.title, a.doc.title)
+    case "updated-desc":
+      return b.doc.updatedAt.getTime() - a.doc.updatedAt.getTime()
+    case "updated-asc":
+      return a.doc.updatedAt.getTime() - b.doc.updatedAt.getTime()
+  }
+}
+
+/** The tree with every level ordered by `order`; `manual` keeps the stored order. */
+export const sortTree = (
+  nodes: ReadonlyArray<TreeNode>,
+  order: TreeOrder,
+): ReadonlyArray<TreeNode> => {
+  if (order === "manual") return nodes
+  const compare = compareFor(order)
+  const sort = (level: ReadonlyArray<TreeNode>): ReadonlyArray<TreeNode> =>
+    level
+      .toSorted(compare)
+      .map((node) =>
+        node.children.length === 0 ? node : { ...node, children: sort(node.children) },
+      )
+  return sort(nodes)
+}
+
+/** How many docs sit below each doc that has any, keyed by doc id. */
+export const descendantCounts = (nodes: ReadonlyArray<TreeNode>): ReadonlyMap<string, number> => {
+  const counts = new Map<string, number>()
+  const count = (node: TreeNode): number => {
+    let total = 0
+    for (const child of node.children) total += 1 + count(child)
+    if (total > 0) counts.set(node.doc.id, total)
+    return total
+  }
+  for (const node of nodes) count(node)
+  return counts
+}
+
+/** Ids of the docs above `docId`, nearest first. */
+export const ancestorIds = (docs: ReadonlyArray<DocNode>, docId: DocId): ReadonlyArray<string> => {
+  const byId = new Map(docs.map((doc) => [doc.id as string, doc]))
+  const out: string[] = []
+  let current = byId.get(docId)
+  while (current !== undefined && byId.has(current.parentId) && !out.includes(current.parentId)) {
+    out.push(current.parentId)
+    current = byId.get(current.parentId)
+  }
+  return out
+}

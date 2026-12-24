@@ -187,6 +187,7 @@ test("a heading shows in the outline and clicking it scrolls to it", async ({ pa
   await page.keyboard.type(`# ${heading}`)
 
   await expect(editor.getByRole("heading", { name: heading })).toBeVisible()
+  await page.getByRole("tab", { name: "Outline", exact: true }).click()
   const outline = page.getByRole("navigation", { name: "Outline", exact: true })
   const entry = outline.getByRole("button", { name: heading, exact: true })
   await expect(entry).toBeVisible({ timeout: 10_000 })

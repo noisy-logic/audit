@@ -72,3 +72,12 @@ export const mentionDoc = (mention: { id: string; type: string; label: string })
     },
   ],
 })
+
+/** Switches the active note to a view (Read, Edit or Source) from the status bar's view menu. */
+export const chooseView = async (page: Page, view: "Read" | "Edit" | "Source") => {
+  await page
+    .getByRole("region", { name: "Status bar" })
+    .getByRole("button", { name: /^View: / })
+    .click()
+  await page.getByRole("menuitemradio", { name: view, exact: true }).click()
+}
