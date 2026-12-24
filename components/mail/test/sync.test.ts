@@ -189,7 +189,7 @@ for (const [name, plugins] of [
       const h = harness
       const accountId = await h.connectAccount()
       await eventually(async () => (await rows(h)).length === 3)
-      expect(h.host.notifications_).toHaveLength(0)
+      expect(h.host.sentNotifications).toHaveLength(0)
 
       h.imap.deliver(
         "INBOX",
@@ -199,8 +199,8 @@ for (const [name, plugins] of [
       await eventually(async () => (await rows(h)).some((row) => row.subject === "Fresh news"))
       await syncNow(h, accountId)
       await eventually(async () => (await rows(h)).some((row) => row.subject === "Elsewhere"))
-      await eventually(() => h.host.notifications_.length > 0)
-      expect(h.host.notifications_).toEqual([
+      await eventually(() => h.host.sentNotifications.length > 0)
+      expect(h.host.sentNotifications).toEqual([
         {
           userId: "alice",
           title: "Carol",

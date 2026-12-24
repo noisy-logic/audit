@@ -113,61 +113,64 @@ describe("account hosts", () => {
   })
 })
 
+const requests: Array<{ path: string; headers: Record<string, string> }> = []
+
+/** The remote image server, recording what each request carried. */
+const imageServer = async (request: Request): Promise<Response> => {
+  const url = new URL(request.url)
+  requests.push({ path: url.pathname, headers: Object.fromEntries(request.headers) })
+  switch (url.pathname) {
+    case "/pixel.png":
+      return new Response(PNG, { headers: { "content-type": "image/png" } })
+    case "/fake.png":
+      return new Response("<script>alert(1)</script>", {
+        headers: { "content-type": "image/png" },
+      })
+    case "/page.html":
+      return new Response("<html></html>", { headers: { "content-type": "text/html" } })
+    case "/drawing.svg":
+      return new Response("<svg xmlns='http://www.w3.org/2000/svg'/>", {
+        headers: { "content-type": "image/svg+xml" },
+      })
+    case "/huge.png":
+      return new Response(Buffer.concat([PNG, Buffer.alloc(64 * 1024)]), {
+        headers: { "content-type": "image/png" },
+      })
+    case "/huge-stream.png":
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(PNG)
+            controller.enqueue(new Uint8Array(64 * 1024))
+            controller.close()
+          },
+        }),
+        { headers: { "content-type": "image/png" } },
+      )
+    case "/slow.png":
+      await Bun.sleep(2000)
+      return new Response(PNG, { headers: { "content-type": "image/png" } })
+    case "/to-private":
+      return Response.redirect("https://internal.mail.test/pixel.png", 302)
+    case "/to-public":
+      return Response.redirect("/pixel.png", 302)
+    default:
+      return new Response("missing", { status: 404 })
+  }
+}
+
 describe("image proxy", () => {
-  const requests: Array<{ path: string; headers: Record<string, string> }> = []
   let https: ReturnType<typeof Bun.serve>
   let http: ReturnType<typeof Bun.serve>
 
   beforeAll(() => {
-    const handler = async (request: Request) => {
-      const url = new URL(request.url)
-      requests.push({ path: url.pathname, headers: Object.fromEntries(request.headers) })
-      switch (url.pathname) {
-        case "/pixel.png":
-          return new Response(PNG, { headers: { "content-type": "image/png" } })
-        case "/fake.png":
-          return new Response("<script>alert(1)</script>", {
-            headers: { "content-type": "image/png" },
-          })
-        case "/page.html":
-          return new Response("<html></html>", { headers: { "content-type": "text/html" } })
-        case "/drawing.svg":
-          return new Response("<svg xmlns='http://www.w3.org/2000/svg'/>", {
-            headers: { "content-type": "image/svg+xml" },
-          })
-        case "/huge.png":
-          return new Response(Buffer.concat([PNG, Buffer.alloc(64 * 1024)]), {
-            headers: { "content-type": "image/png" },
-          })
-        case "/huge-stream.png":
-          return new Response(
-            new ReadableStream({
-              start(controller) {
-                controller.enqueue(PNG)
-                controller.enqueue(new Uint8Array(64 * 1024))
-                controller.close()
-              },
-            }),
-            { headers: { "content-type": "image/png" } },
-          )
-        case "/slow.png":
-          await Bun.sleep(2000)
-          return new Response(PNG, { headers: { "content-type": "image/png" } })
-        case "/to-private":
-          return Response.redirect("https://internal.mail.test/pixel.png", 302)
-        case "/to-public":
-          return Response.redirect("/pixel.png", 302)
-        default:
-          return new Response("missing", { status: 404 })
-      }
-    }
     https = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",
       tls: { key: KEY, cert: CERT },
-      fetch: handler,
+      fetch: imageServer,
     })
-    http = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: handler })
+    http = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: imageServer })
   })
 
   afterAll(() => {

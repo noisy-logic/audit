@@ -218,27 +218,28 @@ describe("sending", () => {
   })
 })
 
-describe("sending under retries", () => {
-  const queueOne = async (h: Harness): Promise<string> => {
-    const [{ id: accountId }] = (await h.host.sql`select id from mail.accounts`) as [
-      {
-        id: string
+/** Queues a new message from the harness's account and returns its draft id. */
+const queueOne = async (h: Harness): Promise<string> => {
+  const [{ id: accountId }] = (await h.host.sql`select id from mail.accounts`) as [
+    {
+      id: string
+    },
+  ]
+  const created = await h.json<DraftAnswer>(
+    h.host.call(h.alice, "POST", "/drafts", {
+      body: {
+        accountId,
+        to: [{ address: "bob@example.org" }],
+        subject: "Once",
+        text: "Only once",
       },
-    ]
-    const created = await h.json<DraftAnswer>(
-      h.host.call(h.alice, "POST", "/drafts", {
-        body: {
-          accountId,
-          to: [{ address: "bob@example.org" }],
-          subject: "Once",
-          text: "Only once",
-        },
-      }),
-    )
-    await h.json(h.host.call(h.alice, "POST", `/drafts/${created.draft.id}/send`))
-    return created.draft.id
-  }
+    }),
+  )
+  await h.json(h.host.call(h.alice, "POST", `/drafts/${created.draft.id}/send`))
+  return created.draft.id
+}
 
+describe("sending under retries", () => {
   test("a temporary SMTP failure is retried and the message goes once", async () => {
     harness = await startHarness({ imap: { inbox: [{ raw: original }] } })
     const h = harness
