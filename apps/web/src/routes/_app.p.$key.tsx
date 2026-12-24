@@ -61,7 +61,9 @@ function ProjectHeader({ projectId }: { readonly projectId: ProjectId }) {
   // Only the board bounds its height (columns scroll internally); other project pages grow with
   // their content so <main> scrolls them and its bottom padding clears the mobile tab bar.
   const matchRoute = useMatchRoute()
-  const bounded = matchRoute({ to: "/p/$key/board", params: { key } }) !== false
+  const bounded =
+    matchRoute({ to: "/p/$key/board", params: { key } }) !== false ||
+    matchRoute({ to: "/p/$key/calendar", params: { key } }) !== false
 
   if (detail.isPending) return <LoadingRows />
   if (detail.isError) return <ErrorMessage error={detail.error} />
