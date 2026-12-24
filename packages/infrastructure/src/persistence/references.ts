@@ -64,6 +64,29 @@ export const ReferenceStoreLive = Layer.effect(
             Effect.orDie,
           ),
 
+      listTargetsOfKinds: (sourceId, kinds) =>
+        db
+          .select({
+            id: references.id,
+            kind: references.kind,
+            targetId: references.targetId,
+            anchor: references.targetAnchor,
+            title: references.targetTitle,
+            snippet: references.snippet,
+          })
+          .from(references)
+          .where(and(eq(references.sourceId, sourceId), inArray(references.kind, [...kinds])))
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row) => ({
+                ...row,
+                kind: row.kind as ReferenceKind,
+                targetId: row.targetId as EntityId | null,
+              })),
+            ),
+            Effect.orDie,
+          ),
+
       filterVisible: (viewer, ids) =>
         entityIdsWhere(ids, visibilityCondition(viewer, sql`${entities.id}`)),
 

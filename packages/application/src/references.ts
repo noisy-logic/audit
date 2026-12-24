@@ -104,6 +104,11 @@ export interface ReferenceStoreShape {
     sourceId: EntityId,
     kind: ReferenceKind,
   ) => Effect.Effect<ReadonlyArray<StoredReference>>
+  /** The references of any of `kinds` from `sourceId`, each with its kind: one query. */
+  readonly listTargetsOfKinds: (
+    sourceId: EntityId,
+    kinds: ReadonlyArray<ReferenceKind>,
+  ) => Effect.Effect<ReadonlyArray<StoredReference & { readonly kind: ReferenceKind }>>
   /**
    * The existing ids among `ids` that `viewer` can see. People see live entities only; the system
    * sees every row, soft-deleted included.
@@ -174,11 +179,13 @@ export const syncReferences = (
   sourceId: EntityId,
   kind: ReferenceKind,
   targets: ReadonlyArray<ReferenceTarget>,
+  /** The `kind` rows already stored, when the caller read them (`listTargetsOfKinds`). */
+  stored?: ReadonlyArray<StoredReference>,
 ) =>
   Effect.gen(function* () {
     const store = yield* ReferenceStore
     const actor = yield* CurrentActor
-    const existing = yield* store.listTargets(sourceId, kind)
+    const existing = stored ?? (yield* store.listTargets(sourceId, kind))
     const wanted = new Map(targets.map((target) => [targetKey(target), target]))
     const current = new Map(existing.map((row) => [targetKey(row), row]))
 
@@ -260,12 +267,17 @@ export const syncContentReferences = (
   options: { readonly unresolved?: boolean } = {},
 ) =>
   Effect.gen(function* () {
+    const store = yield* ReferenceStore
+    // One read of the stored rows for the three kinds; a save is on every message's path.
+    const stored = yield* store.listTargetsOfKinds(sourceId, ["mention", "wikilink", "embed"])
+    const ofKind = (kind: ReferenceKind) => stored.filter((row) => row.kind === kind)
     const added = yield* syncReferences(
       sourceId,
       "mention",
       extractMentions(json)
         .filter((mention) => !isBroadcast(mention))
         .map((mention) => ({ targetId: mention.id as EntityId, snippet: mention.snippet })),
+      ofKind("mention"),
     )
     const links = extractLinks(json).filter(
       (link) =>
@@ -283,6 +295,7 @@ export const syncContentReferences = (
             title: link.title,
             snippet: link.snippet,
           })),
+        ofKind(kind),
       )
     }
     return added

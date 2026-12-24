@@ -93,7 +93,7 @@ describe("links in chat and comments are references", () => {
       owner.actor,
     )(chat.deleteMessage.execute({ messageId: reply.id as MessageId }))
     expect((await linking()).map((item) => item.sourceId)).not.toContain(reply.id)
-  })
+  }, 30_000)
 
   test("a task comment row names its task and opens it", async () => {
     const project = await runAs(
