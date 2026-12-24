@@ -84,8 +84,9 @@ export function useCrumbs(): ReadonlyArray<Crumb> | null {
 }
 
 /**
- * Crumbs for an open doc: the Docs index, its folder path, then its title with a switcher for
- * the docs beside it. All ancestors but the nearest fold into a menu. Empty until it has loaded.
+ * Crumbs for an open doc: the Docs index and its folder path, the nearest with a switcher to the
+ * docs beside it; the doc's name is in its tab and title. All ancestors but the nearest fold into
+ * a menu. Empty until it has loaded.
  */
 function useDocCrumbs(docId: DocId | undefined, projectKey: string | null): Array<Crumb> {
   const doc = useQuery({ ...docQuery(docId ?? ("" as DocId)), enabled: docId !== undefined })
@@ -101,15 +102,19 @@ function useDocCrumbs(docId: DocId | undefined, projectKey: string | null): Arra
     ancestors.unshift(parent)
     parent = byId.get(parent.parentId)
   }
-  return [
+  // The note's own name is left to its tab and inline title; its folder (or Docs) carries the
+  // switcher to the notes beside it.
+  const crumbs: Array<Crumb> = [
     { label: tMacro`Docs`, to: projectKey === null ? "/docs" : `/p/${projectKey}/docs` },
     ...ancestors.map((node, index) => ({
       label: node.title,
       to: docHref(node.id, projectKey),
       collapsed: index < ancestors.length - 1,
     })),
-    { label: doc.data.title, to: docHref(docId, projectKey), switcher: { kind: "doc", docId } },
   ]
+  const folder = crumbs.length - 1
+  crumbs[folder] = { ...crumbs[folder]!, switcher: { kind: "doc", docId } }
+  return crumbs
 }
 
 type Segment =

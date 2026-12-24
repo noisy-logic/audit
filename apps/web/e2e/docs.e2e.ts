@@ -437,3 +437,18 @@ test("?comment=<id> opens the Comments panel on that comment and leaves the URL"
   await expect(target).toBeInViewport()
   await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${doc.id}$`))
 })
+
+test("the breadcrumb leaves the note's name to its tab and title, and keeps the doc switcher", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Named once"))
+  const sibling = await createDoc(page, project.id, unique("Beside it"))
+  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
+  await expect(crumbs.getByRole("link", { name: "Docs" })).toBeVisible()
+  await expect(crumbs).not.toContainText(doc.title)
+  await crumbs.getByRole("button", { name: "Switch to a doc in this folder" }).click()
+  await page.getByRole("menuitem", { name: sibling.title }).click()
+  await expect(page).toHaveURL(new RegExp(`/docs/${sibling.id}$`))
+})
