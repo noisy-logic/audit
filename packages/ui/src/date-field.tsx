@@ -170,15 +170,7 @@ export function DateField({
             <ChevronRight aria-hidden="true" />
           </Button>
         </div>
-        {/* The days' buttons take focus; the grid itself only gathers their keys. */}
-        <table
-          ref={grid}
-          role="grid"
-          tabIndex={-1}
-          aria-label={monthName}
-          onKeyDown={onKeyDown}
-          className="border-collapse outline-none"
-        >
+        <table ref={grid} aria-label={monthName} className="border-collapse">
           <thead>
             <tr>
               {days.slice(0, 7).map((day) => (
@@ -201,10 +193,12 @@ export function DateField({
                   const inMonth = day.getUTCMonth() === monthStart.getUTCMonth()
                   const isChosen = key === value
                   return (
-                    <td key={key} aria-selected={isChosen} className="p-0">
+                    <td key={key} className="p-0">
                       <button
                         type="button"
                         data-date={key}
+                        aria-pressed={isChosen}
+                        onKeyDown={onKeyDown}
                         tabIndex={key === format(focused) ? 0 : -1}
                         aria-label={dayName.format(day)}
                         aria-current={key === today ? "date" : undefined}
