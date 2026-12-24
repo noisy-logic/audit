@@ -134,6 +134,10 @@ export const useFormCheck = (): FormCheck => {
       }
     })
     setErrors(next)
+    // Again once the errors are drawn: a click on a submit button outside the form (a dialog's
+    // footer) can take focus back after the submit event.
+    const first = next.keys().next().value
+    if (first !== undefined) requestAnimationFrame(() => document.getElementById(first)?.focus())
     return next.size === 0
   }
   const clear = (id: string) => {
@@ -144,7 +148,7 @@ export const useFormCheck = (): FormCheck => {
   }
   const fail = (id: string, message: string) => {
     setErrors(new Map([[id, message]]))
-    document.getElementById(id)?.focus()
+    requestAnimationFrame(() => document.getElementById(id)?.focus())
   }
   const invalid = (id: string) =>
     errors.has(id) ? { "aria-invalid": true as const, "aria-describedby": `${id}-error` } : {}

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useMemo, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import type { CalendarId } from "@audit/domain/ids"
 import type {
@@ -232,6 +232,11 @@ function EventForm({
   const queryClient = useQueryClient()
   const [form, setForm] = useState(() => initialState(target, viewerTimezone, defaultCalendarId))
   const check = useFormCheck()
+  // The form can mount after the dialog opened (its calendars still loading, as from `?new=1`),
+  // past the dialog's own first focus: Title takes it then.
+  useEffect(() => {
+    document.getElementById("event-title")?.focus()
+  }, [])
   const [scopeAction, setScopeAction] = useState<"edit" | "delete" | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   useRecordRecent(target?.kind === "edit" ? target.occurrence.eventId : null)

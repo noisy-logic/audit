@@ -285,7 +285,10 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   await expect(two).toBeFocused()
   await page.keyboard.press("ArrowRight")
   await expect(third).toBeFocused()
+  // Left lands on the card at the same place in the column before: the first one.
   await page.keyboard.press("ArrowLeft")
+  await expect(one).toBeFocused()
+  await page.keyboard.press("End")
   await expect(two).toBeFocused()
   await page.keyboard.press("Home")
   await expect(one).toBeFocused()
