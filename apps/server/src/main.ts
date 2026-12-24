@@ -14,7 +14,7 @@ import type { AppConfigShape } from "@audit/application/shared/config"
 import { migrateDatabase, migrationStatus } from "@audit/infrastructure/database"
 import { ensureAppLogin } from "@audit/infrastructure/app-login"
 import type { ServerWebSocket } from "bun"
-import { Effect, Fiber, Layer, ManagedRuntime } from "effect"
+import { Cause, Effect, Fiber, Layer, ManagedRuntime } from "effect"
 import { type AuthHandle, makeAuth } from "@audit/infrastructure/auth/better-auth"
 import { authSessionLookupLayer } from "@audit/infrastructure/auth/session-lookup"
 import { setupLinkFileLayer } from "@audit/infrastructure/setup-link-file"
@@ -55,6 +55,8 @@ const isCollabSocket = (ws: ServerWebSocket<SocketData>): ws is ServerWebSocket<
 
 export interface RunningServer {
   readonly server: Bun.Server<SocketData>
+  /** Settles once the enabled components have started or failed; the server does not wait. */
+  readonly componentsStarted: Promise<void>
   readonly stop: () => Promise<void>
 }
 
@@ -161,8 +163,6 @@ export const startServer = async (
     memoMap: runtime.memoMap,
   })
   const upgrade = await serverRuntime.runPromise(Effect.service(RpcUpgrade))
-  // Each enabled component starts, or is marked failed; none can keep the server from starting.
-  await serverRuntime.runPromise(startComponents)
   const components = await serverRuntime.runPromise(Effect.service(ComponentGateway))
   await collab.start()
   await tracker.start()
@@ -232,8 +232,29 @@ export const startServer = async (
     },
   })
 
+  // Components start once the server listens, so `/readyz` never waits on a slow or hung one.
+  const componentsStarted = serverRuntime.runPromise(startComponents).catch(() => undefined)
+
+  // A component's own timers and sockets run outside every call the host makes, so an error
+  // there would end the process (and, with a restart policy, loop on the same component). While
+  // components may load, such errors are logged instead. With COMPONENTS=false the default stays:
+  // an unhandled error is then the app's own, and ending the process is the safe answer.
+  const unhandled = (error: unknown) => {
+    serverRuntime.runFork(
+      Effect.logError(
+        "Unhandled error outside any request, most likely in a component",
+        Cause.pretty(Cause.die(error)),
+      ),
+    )
+  }
+  if (config.components) {
+    process.on("unhandledRejection", unhandled)
+    process.on("uncaughtException", unhandled)
+  }
+
   return {
     server,
+    componentsStarted,
     stop: async () => {
       // In order: stop accepting connections (in-flight requests finish); land collab stores while
       // their runtime is alive; then drop what remains (open RPC sockets) before the services
@@ -244,11 +265,16 @@ export const startServer = async (
         () => collab.shutdown(),
         () => tracker.stop(),
         () => server.stop(true),
+        () => Promise.race([componentsStarted, Bun.sleep(gracefulStopMs)]),
         () => serverRuntime.dispose(),
         () => collabRuntime.dispose(),
         () => runtime.runPromise(Fiber.interrupt(chainer)),
         () => runtime.dispose(),
         () => auth.close(),
+        async () => {
+          process.off("unhandledRejection", unhandled)
+          process.off("uncaughtException", unhandled)
+        },
       ]
       let failure: { readonly error: unknown } | undefined
       for (const step of steps) {

@@ -24,12 +24,14 @@ import type {
 } from "@audit/domain/components/schema"
 import { compareVersions, parseVersion } from "@audit/domain/components/semver"
 import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
+import type { UserId } from "@audit/domain/ids"
 import { Effect, Schema, Semaphore } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { Reauthentication } from "../identity/ports.ts"
 import { AppConfig } from "../shared/config.ts"
+import { RateLimiter } from "../shared/rate-limiter.ts"
 import { emit, record } from "../trail.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
 import {
@@ -48,6 +50,17 @@ const requireManage = Effect.gen(function* () {
 /** One lifecycle change at a time on this instance. */
 const lifecycle = Semaphore.makeUnsafe(1)
 
+/**
+ * Runs a lifecycle change holding the lifecycle lock. Waiting for the lock can be interrupted (a
+ * client going away); once held, the change runs to the end, so a disconnect never leaves a
+ * component half-enabled, an update with migrations but its old code, or a purge unrecorded.
+ */
+const exclusively = <A, E, R>(change: Effect.Effect<A, E, R>) =>
+  lifecycle.withPermit(Effect.uninterruptible(change))
+
+/** Refused confirmations allowed per person; past them, no credential is even checked. */
+const REAUTH_BUCKET = "reauth"
+
 const requireLoading = Effect.gen(function* () {
   const config = yield* AppConfig
   if (!config.components) {
@@ -60,36 +73,60 @@ const requireLoading = Effect.gen(function* () {
 
 const refused = (message: string) => new Forbidden({ action: "components.manage", message })
 
+/** An audit entry for a refused confirmation, as failed sign-ins have. */
+const recordRefusal = (reason: string) =>
+  Command.make("component.confirmation_failed", {
+    input: Schema.Struct({}),
+    output: Schema.Void,
+    idempotent: false,
+    authorize: () => Effect.void,
+    run: () => record({ action: "component.confirmation_failed", details: { reason } }),
+  }).execute({})
+
+/** Checks the proof itself; `null` when it is accepted, else why not. */
+const checkProof = (userId: UserId, proof: ReauthProof) =>
+  Effect.gen(function* () {
+    const reauth = yield* Reauthentication
+    // A code stands in for the password only where there is no password: with one, it would
+    // trade the password for a six-digit search.
+    if (yield* reauth.hasPassword(userId)) {
+      if (proof.password === undefined || proof.password.length === 0) return "missing" as const
+      const outcome = yield* reauth.password(userId, proof.password)
+      return outcome === "ok" ? null : "The password is not correct"
+    }
+    if (proof.totpCode === undefined) {
+      return "This account has no password; confirm with a code from your authenticator app instead"
+    }
+    const outcome = yield* reauth.totp(userId, proof.totpCode)
+    if (outcome === "ok") return null
+    return outcome === "wrong"
+      ? "The two-factor code is not correct"
+      : "This account has neither a password nor an authenticator app to confirm with; set a password first"
+  })
+
 /**
  * The owner proves it is them again: their password, or for an account without one, a current
  * code from their authenticator app. Passkeys cannot be checked here without a browser ceremony.
+ * Runs inside the lifecycle lock, so parallel attempts are counted one after the other: once 10
+ * were refused within 15 minutes, the next is refused without checking anything. Each refusal is
+ * recorded in the audit trail.
  */
-export const confirmOwner = (proof: ReauthProof) =>
+const confirmOwner = (proof: ReauthProof) =>
   Effect.gen(function* () {
     const userId = yield* currentUser("components.manage")
-    const reauth = yield* Reauthentication
-    if (proof.password !== undefined && proof.password.length > 0) {
-      const outcome = yield* reauth.password(userId, proof.password)
-      if (outcome === "ok") return
-      if (outcome === "wrong") return yield* refused("The password is not correct")
-      if (proof.totpCode === undefined) {
-        return yield* refused(
-          "This account has no password; confirm with a code from your authenticator app instead",
-        )
-      }
+    const limiter = yield* RateLimiter
+    yield* limiter.peek(REAUTH_BUCKET, userId)
+    const problem = yield* checkProof(userId, proof)
+    if (problem === null) return
+    if (problem === "missing") {
+      return yield* new ValidationError({
+        message: "Enter your password to confirm",
+        field: "password",
+      })
     }
-    if (proof.totpCode !== undefined) {
-      const outcome = yield* reauth.totp(userId, proof.totpCode)
-      if (outcome === "ok") return
-      if (outcome === "wrong") return yield* refused("The two-factor code is not correct")
-      return yield* refused(
-        "This account has neither a password nor an authenticator app to confirm with; set a password first",
-      )
-    }
-    return yield* new ValidationError({
-      message: "Enter your password to confirm",
-      field: "password",
-    })
+    yield* limiter.check(REAUTH_BUCKET, userId).pipe(Effect.ignore)
+    yield* recordRefusal(problem)
+    return yield* refused(problem)
   })
 
 /**
@@ -207,6 +244,16 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
     const installedBy = actor._tag === "user" ? actor.userId : null
     const row = { manifest, bytes: inspected.bytes, sha256: inspected.sha256, source, installedBy }
     const existing = yield* store.find(id)
+    const order =
+      existing === undefined
+        ? 1
+        : compareVersions(parseVersion(manifest.version)!, parseVersion(existing.version)!)
+    // Its kept data was migrated for the version that wrote it: older code may not fit it.
+    if (existing?.status === "uninstalled" && order < 0) {
+      return yield* failed(
+        `${manifest.name} ${existing.version} left its data behind; going back to ${manifest.version} needs a purge of that data first`,
+      )
+    }
 
     if (existing === undefined || existing.status === "uninstalled") {
       yield* step(
@@ -233,7 +280,6 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
       return yield* describe(id)
     }
 
-    const order = compareVersions(parseVersion(manifest.version)!, parseVersion(existing.version)!)
     if (order === 0) {
       return yield* new Conflict({
         message: `${manifest.name} ${manifest.version} is already installed`,
@@ -277,7 +323,7 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
     )
     yield* step("component.activated", id, { version: manifest.version })
     return yield* describe(id)
-  }).pipe(lifecycle.withPermit)
+  }).pipe(exclusively)
 
 /** Installs (or updates to) a package from the bundled components folder. */
 export const installBundled = (file: string, proof: ReauthProof) =>
@@ -336,7 +382,7 @@ export const enableComponent = (id: ComponentId, proof: ReauthProof) =>
     yield* activateOrMark(row, "failed")
     yield* step("component.activated", id, { version: row.version })
     return yield* describe(id)
-  }).pipe(lifecycle.withPermit)
+  }).pipe(exclusively)
 
 export const disableComponent = (id: ComponentId) =>
   Effect.gen(function* () {
@@ -353,7 +399,7 @@ export const disableComponent = (id: ComponentId) =>
       store.setStatus(id, "disabled", null),
     )
     return yield* describe(id)
-  }).pipe(lifecycle.withPermit)
+  }).pipe(exclusively)
 
 export const uninstallComponent = (id: ComponentId) =>
   Effect.gen(function* () {
@@ -365,7 +411,7 @@ export const uninstallComponent = (id: ComponentId) =>
     yield* runtime.retire(id, { dropJobs: true })
     yield* step("component.uninstalled", id, { version: row.version }, store.uninstall(id))
     return yield* describe(id)
-  }).pipe(lifecycle.withPermit)
+  }).pipe(exclusively)
 
 /** Drops an uninstalled component's schema and secrets; the owner types its id to confirm. */
 export const purgeComponent = (id: ComponentId, confirm: string) =>
@@ -389,7 +435,7 @@ export const purgeComponent = (id: ComponentId, confirm: string) =>
     // The purge runs on the owner login; the entry is written once it is done.
     yield* schemas.purge(id)
     yield* step("component.purged", id, { version: row.version })
-  }).pipe(lifecycle.withPermit)
+  }).pipe(exclusively)
 
 /** Installed and bundled components, for the owner. */
 export const listComponents = Effect.gen(function* () {
@@ -476,24 +522,31 @@ export const startComponents = Effect.gen(function* () {
   }
   const store = yield* ComponentStore
   const runtime = yield* ComponentRuntime
-  for (const row of yield* store.list()) {
-    if (row.status !== "enabled" && row.status !== "failed") continue
-    const started = yield* Effect.result(runtime.activate(row))
-    if (started._tag === "Success") {
-      if (row.status === "failed") {
-        yield* step(
-          "component.activated",
-          row.id,
-          { version: row.version },
-          store.setStatus(row.id, "enabled", null),
-        )
-      }
-      continue
-    }
-    const message = started.failure.message
-    yield* Effect.logError(`Component ${row.id} failed to start`, message)
-    if (row.status !== "failed" || row.lastError !== message)
-      yield* markFailed(row.id, "failed", message)
+  for (const listed of yield* store.list()) {
+    if (listed.status !== "enabled" && listed.status !== "failed") continue
+    // Each one under the lifecycle lock, as a change the owner makes meanwhile could race it.
+    yield* exclusively(
+      Effect.gen(function* () {
+        const row = yield* store.find(listed.id)
+        if (row === undefined || (row.status !== "enabled" && row.status !== "failed")) return
+        const started = yield* Effect.result(runtime.activate(row))
+        if (started._tag === "Success") {
+          if (row.status === "failed") {
+            yield* step(
+              "component.activated",
+              row.id,
+              { version: row.version },
+              store.setStatus(row.id, "enabled", null),
+            )
+          }
+          return
+        }
+        const message = started.failure.message
+        yield* Effect.logError(`Component ${row.id} failed to start`, message)
+        if (row.status !== "failed" || row.lastError !== message)
+          yield* markFailed(row.id, "failed", message)
+      }),
+    )
   }
 }).pipe(
   Effect.provideService(CurrentActor, { _tag: "system", reason: "components" }),

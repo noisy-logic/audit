@@ -12,7 +12,6 @@ import { CurrentActor } from "@audit/domain/actor"
 import { Forbidden } from "@audit/domain/errors"
 import { Effect, type ManagedRuntime } from "effect"
 import type { Context, Hono } from "hono"
-import { withReauthLimit } from "../api/components.ts"
 import { MULTIPART_OVERHEAD_BYTES } from "../body.ts"
 import type { AppEnv } from "../env.ts"
 import type { ServerServices } from "../services.ts"
@@ -64,7 +63,7 @@ const upload = (c: Context<AppEnv>) =>
       ...(totpCode === undefined || !/^\d{6}$/.test(totpCode) ? {} : { totpCode }),
     })
     return json(installed, 200)
-  }).pipe(Effect.scoped, withReauthLimit)
+  }).pipe(Effect.scoped)
 
 export const componentRoutes = (
   app: Hono<AppEnv>,
