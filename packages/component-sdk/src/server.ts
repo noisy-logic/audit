@@ -50,6 +50,17 @@ export interface ComponentUsers {
   readonly get: (userId: string) => Promise<ComponentUser | null>
   /** Whether the person may do `action` (such as `doc.read`) on an entity. */
   readonly can: (userId: string, action: string, entityId: string) => Promise<boolean>
+  /**
+   * Active members whose name or email contains `query` (ignoring case; empty matches everyone),
+   * those starting with it first, then by name; at most `limit` (1 to 50). It lists whom the app's
+   * member directory shows `viewerId`, which is every active member for any active member, guests
+   * included. An unknown or deactivated viewer gets an empty list.
+   */
+  readonly search: (
+    viewerId: string,
+    query: string,
+    limit: number,
+  ) => Promise<ReadonlyArray<ComponentUser>>
 }
 
 export interface ComponentRequest {

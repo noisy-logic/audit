@@ -17,6 +17,8 @@ import {
   secretValueProblem,
   topicProblem,
   trailActionProblem,
+  userMatches,
+  userSearchProblem,
 } from "@audit/component-sdk/rules"
 import type {
   ComponentEvent,
@@ -298,6 +300,17 @@ export const makeTestHost = async (url = "https://app.example.test"): Promise<Te
     users: {
       get: async (id) => (isUserId(id) ? (users.get(id) ?? null) : null),
       can: async () => false,
+      search: async (viewerId, query, limit) => {
+        refuse(userSearchProblem(query, limit))
+        if (!users.has(viewerId)) return []
+        const text = query.trim().toLowerCase()
+        const starts = (user: ComponentUser) =>
+          user.name.toLowerCase().startsWith(text) || user.email.toLowerCase().startsWith(text)
+        return [...users.values()]
+          .filter((user) => userMatches(user, query))
+          .toSorted((a, b) => Number(starts(b)) - Number(starts(a)) || a.name.localeCompare(b.name))
+          .slice(0, limit)
+      },
       add: (user) => void users.set(user.id, user),
       remove: (id) => void users.delete(id),
     },

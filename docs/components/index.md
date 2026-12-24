@@ -93,21 +93,21 @@ export default defineServer({
 `activate` runs when the component is enabled and at every server start; the function it returns
 runs when it is disabled, updated or the server stops. What the host offers:
 
-| API                      | What it does                                                                                                                                                                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `host.db`                | Queries (`$1` parameters) as the app's database role, with the component's schema first on the search path; `transaction` commits when its function resolves, rolls back when it rejects.                                                              |
-| `host.secrets`           | Values sealed under the server secret, re-sealed by `audit rotate-secret`.                                                                                                                                                                             |
-| `host.users`             | An active member by id, and whether they may do an action (`doc.read`, `task.update`, …) on an entity. Check it before returning app content: the host does not.                                                                                       |
-| `host.http.route`        | `/api/components/<id><path>` for signed-in members, with `:name` parameters. Writes need the app's origin like every API route. Bodies up to 10 MiB, or `{ maxBodyBytes }` (at most 100 MiB) as the fourth argument.                                   |
-| `host.http.hook`         | `/hooks/<id><path>` for anyone, without a session or origin check. Verify the caller yourself, for example with a signature or a secret. Bodies up to 1 MiB unless it sets `maxBodyBytes`.                                                             |
-| `host.jobs`              | `handle` (with an optional `{ timeLimitMs }`), `enqueue` (JSON data, optional `startAfter` and `singletonKey`) and `schedule` (cron, UTC). See [Jobs](#jobs).                                                                                          |
-| `host.events.on`         | App events such as `TaskChanged` after they commit. Best effort: an event published while the server stops is lost.                                                                                                                                    |
-| `host.notifications`     | A notification to one member's inbox, push and email, by their settings and quiet hours. The same `groupKey` within five minutes folds into one.                                                                                                       |
-| `host.realtime`          | Tells one member's open tabs that a topic changed. Send ids, never private content (8 KB at most).                                                                                                                                                     |
-| `host.search.provide`    | Results for the search palette, under the manifest's `contributes.search.title`. Return only what that person may see.                                                                                                                                 |
-| `host.trail.record`      | An audit entry `component.<id>.<action>`, as the member who did it.                                                                                                                                                                                    |
-| `host.net.resolvePublic` | The public addresses of a host name someone typed; connect to a returned address, not the name again. Rejects with `code: "unresolved"` (no address or a failed lookup: retry later) or `code: "not_public"` (local, private, loopback or link-local). |
-| `host.log`               | Server logs, tagged with the component id.                                                                                                                                                                                                             |
+| API                      | What it does                                                                                                                                                                                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `host.db`                | Queries (`$1` parameters) as the app's database role, with the component's schema first on the search path; `transaction` commits when its function resolves, rolls back when it rejects.                                                                                                                                      |
+| `host.secrets`           | Values sealed under the server secret, re-sealed by `audit rotate-secret`.                                                                                                                                                                                                                                                     |
+| `host.users`             | An active member by id; whether they may do an action (`doc.read`, `task.update`, …) on an entity (check it before returning app content: the host does not); and `search(viewerId, query, limit)`, active members whose name or email contains the text, at most 50, as the app's member directory shows them to that viewer. |
+| `host.http.route`        | `/api/components/<id><path>` for signed-in members, with `:name` parameters. Writes need the app's origin like every API route. Bodies up to 10 MiB, or `{ maxBodyBytes }` (at most 100 MiB) as the fourth argument.                                                                                                           |
+| `host.http.hook`         | `/hooks/<id><path>` for anyone, without a session or origin check. Verify the caller yourself, for example with a signature or a secret. Bodies up to 1 MiB unless it sets `maxBodyBytes`.                                                                                                                                     |
+| `host.jobs`              | `handle` (with an optional `{ timeLimitMs }`), `enqueue` (JSON data, optional `startAfter` and `singletonKey`) and `schedule` (cron, UTC). See [Jobs](#jobs).                                                                                                                                                                  |
+| `host.events.on`         | App events such as `TaskChanged` after they commit. Best effort: an event published while the server stops is lost.                                                                                                                                                                                                            |
+| `host.notifications`     | A notification to one member's inbox, push and email, by their settings and quiet hours. The same `groupKey` within five minutes folds into one.                                                                                                                                                                               |
+| `host.realtime`          | Tells one member's open tabs that a topic changed. Send ids, never private content (8 KB at most).                                                                                                                                                                                                                             |
+| `host.search.provide`    | Results for the search palette, under the manifest's `contributes.search.title`. Return only what that person may see.                                                                                                                                                                                                         |
+| `host.trail.record`      | An audit entry `component.<id>.<action>`, as the member who did it.                                                                                                                                                                                                                                                            |
+| `host.net.resolvePublic` | The public addresses of a host name someone typed; connect to a returned address, not the name again. Rejects with `code: "unresolved"` (no address or a failed lookup: retry later) or `code: "not_public"` (local, private, loopback or link-local).                                                                         |
+| `host.log`               | Server logs, tagged with the component id.                                                                                                                                                                                                                                                                                     |
 
 ### Limits
 
@@ -157,9 +157,14 @@ the server logs it and shows it on the component, and only a restart ends it.
 
 `@audit/component-sdk/rules` exports what the host checks, for fake hosts in a component's own
 tests: `secretNameProblem`, `secretValueProblem`, `jobNameProblem`, `topicProblem`,
-`realtimeDataProblem`, `trailActionProblem` and `notificationProblem` (each returns the refusal
-message or `null`), and the limits `MAX_SECRET_BYTES`, `MAX_REALTIME_BYTES`,
-`MAX_NOTIFICATION_TITLE` and `MAX_NOTIFICATION_BODY`.
+`realtimeDataProblem`, `trailActionProblem`, `notificationProblem` and `userSearchProblem` (each
+returns the refusal message or `null`); `userMatches`, whether a member matches a search; and the
+limits `MAX_SECRET_BYTES`, `MAX_REALTIME_BYTES`, `MAX_NOTIFICATION_TITLE`,
+`MAX_NOTIFICATION_BODY`, `MAX_USER_SEARCH_RESULTS` and `MAX_USER_SEARCH_QUERY`.
+
+`host.users.search` lists every active member to any active viewer, guests included, because the
+app's member directory shows a guest everyone too. An unknown or deactivated viewer gets an empty
+list. Results whose name or email starts with the text come first, then by name.
 
 ## Migrations
 

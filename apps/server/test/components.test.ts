@@ -7,7 +7,8 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, type Person, setupWorkspace, PASSWORD } from "@audit/testkit/fixtures"
+import { addPerson, type Person, runAs, setupWorkspace, PASSWORD } from "@audit/testkit/fixtures"
+import * as identity from "@audit/application/identity/commands"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { PgBoss } from "pg-boss"
@@ -489,6 +490,37 @@ describe("the host API", () => {
     expect(installed.events[0]?.meta.details).toMatchObject({
       componentId: "probe",
       version: "1.0.0",
+    })
+  })
+
+  test("members are searched by name and email as the viewer's directory shows them", async () => {
+    const guest = await addPerson(db, owner, "Gus Guest", "guest")
+    const gone = await addPerson(db, owner, "Miles Gone", "member")
+    await runAs(db, owner.actor)(identity.deactivateMember.execute(gone.userId))
+    const search = async (viewer: string, q: string, limit = 10) =>
+      json<ReadonlyArray<{ id: string; name: string }> | { error: string }>(
+        await api.get(
+          `/api/components/probe/users-search?${new URLSearchParams({ viewer, q, limit: String(limit) })}`,
+          memberCookie,
+        ),
+      )
+    const names = (result: Awaited<ReturnType<typeof search>>) =>
+      Array.isArray(result) ? result.map((user) => user.name) : result
+    // By name, ignoring case; a deactivated member is left out.
+    expect(names(await search(member.userId, "mi"))).toEqual(["Mia"])
+    // By email; a guest sees whom the app's directory shows a guest: every active member.
+    expect(names(await search(guest.userId, "OWNER@example"))).toEqual(["Owner"])
+    expect(names(await search(guest.userId, ""))).toEqual(["Ada", "Gus Guest", "Mia", "Owner"])
+    // Those starting with the text come first; `limit` caps the list.
+    expect(names(await search(member.userId, "a", 2))).toEqual(["Ada", "Gus Guest"])
+    // LIKE wildcards are literal.
+    expect(names(await search(member.userId, "%"))).toEqual([])
+    // An unknown, malformed or deactivated viewer gets nobody.
+    expect(await search("00000000-0000-4000-8000-000000000000", "")).toEqual([])
+    expect(await search("not-an-id", "")).toEqual([])
+    expect(await search(gone.userId, "")).toEqual([])
+    expect(await search(member.userId, "", 51)).toEqual({
+      error: "A member search returns 1 to 50 people",
     })
   })
 

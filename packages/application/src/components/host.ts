@@ -13,7 +13,9 @@ import {
   secretValueProblem,
   topicProblem,
   trailActionProblem,
+  userSearchProblem,
 } from "@audit/domain/components/host-rules"
+import { Locale } from "@audit/domain/identity/schema"
 import { EntityId, UserId } from "@audit/domain/ids"
 import { isResourceAction } from "@audit/domain/permissions"
 import type { WorkspaceRole } from "@audit/domain/roles"
@@ -21,7 +23,7 @@ import { Effect, Redacted, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { IdentityReads } from "../identity/ports.ts"
-import { recipientLocale } from "../notifications/locale.ts"
+import { recipientLocale, workspaceLocale } from "../notifications/locale.ts"
 import { notifyComponent } from "../notifications/notify.ts"
 import { EventBus } from "../shared/event-bus.ts"
 import { defineJob } from "../shared/jobs.ts"
@@ -111,6 +113,28 @@ export const findMember = (userId: string) =>
       role,
       locale: yield* recipientLocale(userId),
     } satisfies ComponentMember
+  })
+
+/**
+ * Active members matching `query`, as the app's member directory shows them to `viewerId`: every
+ * active member to any active member, guests included. An unknown or deactivated viewer gets none.
+ */
+export const searchMembers = (viewerId: string, query: string, limit: number) =>
+  Effect.gen(function* () {
+    yield* check(userSearchProblem(query, limit))
+    if (!Schema.is(UserId)(viewerId)) return []
+    const authz = yield* Authz
+    if ((yield* authz.workspaceRole(viewerId)) === null) return []
+    const rows = yield* (yield* IdentityReads).searchMembers(query.trim(), limit)
+    if (rows.length === 0) return []
+    const fallback = yield* workspaceLocale
+    return rows.map((row): ComponentMember => ({
+      id: row.userId,
+      name: row.displayName,
+      email: row.email,
+      role: row.role,
+      locale: Schema.is(Locale)(row.locale) ? row.locale : fallback,
+    }))
   })
 
 /** Whether an active member may do `action` (such as `doc.read`) on an entity. */

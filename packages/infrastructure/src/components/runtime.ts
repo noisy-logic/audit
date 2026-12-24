@@ -14,6 +14,7 @@ import {
   componentScheduleKey,
   findMember,
   memberCan,
+  searchMembers,
   publishComponentRealtime,
   readSecret,
   recordComponentTrail,
@@ -486,6 +487,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           users: {
             get: (userId) => run(findMember(userId)),
             can: (userId, action, entityId) => run(memberCan(userId, action, entityId)),
+            search: (viewerId, text, limit) => run(searchMembers(viewerId, text, limit)),
           },
           http: {
             route: (method, path, handler, routeOptions) =>
