@@ -37,7 +37,7 @@ export function UnlinkedMentions({ docId }: { readonly docId: DocId }) {
 
   return (
     <section className="space-y-2" aria-label={t`Unlinked mentions`}>
-      <h3 className="text-xs font-medium uppercase text-fg-muted">
+      <h3 className="text-xs font-medium text-fg-muted">
         <Trans>Unlinked mentions</Trans>
       </h3>
       {error !== null && <ErrorMessage error={error} />}

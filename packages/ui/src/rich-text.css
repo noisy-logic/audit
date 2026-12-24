@@ -483,8 +483,8 @@
 
   /*
    * The docs editor (`doc-text`): the rhythm of a Markdown note editor's default theme, on our
-   * neutral tokens and the workspace accent. 16 px text at 1.5, a heading scale of about 1.8,
-   * 1.6, 1.42, 1.27 and 1.13, a block gap of one line, bullets in the faint text colour, quotes
+   * neutral tokens and the workspace accent. 16 px text at 1.6, a heading scale of 2, 1.6, 1.37,
+   * 1.25 and 1.12 (the first level clearly above the second, the inline title above both), a block gap of one line, bullets in the faint text colour, quotes
    * with an accent rule, callouts as tinted boxes, and links and tags in the accent. Reading view
    * is the same editor read-only, so it keeps the same rhythm.
    */
@@ -501,7 +501,7 @@
     margin-top: 1.4em;
   }
   .doc-text h1 {
-    font-size: 1.802em;
+    font-size: 2em;
     font-weight: 700;
   }
   .doc-text h2 {
@@ -509,15 +509,15 @@
     font-weight: 650;
   }
   .doc-text h3 {
-    font-size: 1.424em;
+    font-size: 1.37em;
     font-weight: 650;
   }
   .doc-text h4 {
-    font-size: 1.266em;
+    font-size: 1.25em;
     font-weight: 650;
   }
   .doc-text h5 {
-    font-size: 1.125em;
+    font-size: 1.12em;
     font-weight: 650;
   }
   .doc-text h6 {
@@ -572,10 +572,10 @@
     border-radius: 0.25em;
   }
 
-  /* The note's inline title: as large as a first-level heading, editable in place. */
+  /* The note's inline title: larger than any heading in it, editable in place. */
   .doc-inline-title {
     color: var(--fg-strong, var(--fg));
-    font-size: 1.802rem;
+    font-size: 2.25rem;
     font-weight: 700;
     line-height: 1.25;
     letter-spacing: -0.015em;

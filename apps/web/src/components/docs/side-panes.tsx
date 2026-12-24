@@ -90,7 +90,7 @@ function SidePane<V extends string>({
       }}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-hairline px-1.5">
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-hairline px-1.5 max-md:h-14">
         <TabsList aria-label={label} className="min-w-0 flex-1 gap-0.5 overflow-x-auto border-none">
           {views.map((view) => (
             <Tooltip key={view.value}>

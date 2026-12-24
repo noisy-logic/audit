@@ -407,19 +407,24 @@ const DocPaneBody = ({
             </HeaderButton>
           </div>
         )}
-        <nav aria-label={t`Location`} className="min-w-0 flex-1 text-center">
-          <ol className="inline-flex max-w-full min-w-0 items-center gap-1 text-fg-muted">
-            {folders.slice(-2).map((folder) => (
-              <li key={folder.id} className="flex min-w-0 items-center gap-1 max-sm:hidden">
-                <span className="truncate">{folder.title || t`Untitled`}</span>
-                <span aria-hidden="true">/</span>
+        {/* The main note's path and title are in the page breadcrumb, its tab and its inline title. */}
+        {primary ? (
+          <div className="flex-1" />
+        ) : (
+          <nav aria-label={t`Location`} className="min-w-0 flex-1 text-center">
+            <ol className="inline-flex max-w-full min-w-0 items-center gap-1 text-fg-muted">
+              {folders.slice(-2).map((folder) => (
+                <li key={folder.id} className="flex min-w-0 items-center gap-1 max-sm:hidden">
+                  <span className="truncate">{folder.title || t`Untitled`}</span>
+                  <span aria-hidden="true">/</span>
+                </li>
+              ))}
+              <li className="truncate text-fg" aria-current="page">
+                {doc.title || t`Untitled`}
               </li>
-            ))}
-            <li className="truncate text-fg" aria-current="page">
-              {doc.title || t`Untitled`}
-            </li>
-          </ol>
-        </nav>
+            </ol>
+          </nav>
+        )}
         <div className="flex shrink-0 items-center gap-0.5">
           <DocAiMenu docId={docId} title={doc.title} canWrite={canWrite} surface={surface} />
           {canWrite && (

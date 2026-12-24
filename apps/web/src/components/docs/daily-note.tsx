@@ -120,7 +120,7 @@ export const DailyNotePanel = ({ doc }: { readonly doc: DocNode }) => {
       <Link to="/calendar" search={{ date: doc.dailyDate }} className="text-link">
         <Trans>Open {doc.dailyDate} in the calendar</Trans>
       </Link>
-      <h2 className="text-xs font-medium uppercase text-fg-muted">
+      <h2 className="text-xs font-medium text-fg-muted">
         <Trans>Your tasks due this day</Trans>
       </h2>
       {tasks.isError ? (

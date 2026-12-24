@@ -26,7 +26,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/sheet.ts
 import { Kbd } from "@audit/ui/kbd.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { useSidebar } from "@audit/ui/sidebar.tsx"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { callApi } from "../../lib/api.ts"
 import { docHref, docLocation } from "../../lib/entity-links.ts"
 import { modKey } from "../../lib/platform.ts"
@@ -126,6 +126,11 @@ interface PaneStatus {
 
 const NO_STATUS: PaneStatus = { presence: [], sync: "connecting" }
 
+/** Narrowest file tree, note and side panel, in pixels. */
+const TREE_MIN = 200
+const NOTE_MIN = 400
+const PANEL_MIN = 240
+
 /** How far a swipe from a screen edge must travel to open a side pane on a phone, in px. */
 const SWIPE_DISTANCE = 60
 const EDGE = 28
@@ -205,6 +210,16 @@ export const DocsWorkspace = ({
   const sidebarBeforeFocus = useRef<boolean | null>(null)
   const splitPaneRef = useRef<HTMLDivElement>(null)
   const workspaceRef = useRef<HTMLDivElement>(null)
+  const [workspaceWidth, setWorkspaceWidth] = useState(Number.POSITIVE_INFINITY)
+  useEffect(() => {
+    const element = workspaceRef.current
+    if (element === null) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setWorkspaceWidth(entry.contentRect.width)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const [dragging, setDragging] = useState(false)
   // Content, version and comment changes of a doc reach only the clients that have it open.
   useRealtimeScopes([
@@ -494,8 +509,17 @@ export const DocsWorkspace = ({
     setRevealRequest((count) => count + 1)
   }
 
+  // Too narrow for the tree, a readable note and the side panel at once: the side panel goes first.
+  const crowded = workspaceWidth < TREE_MIN + NOTE_MIN + PANEL_MIN
+  const rightShown = layout.rightOpen && !(crowded && layout.leftOpen)
+
   const showRight = (view: RightView) => {
-    setLayout((current) => ({ ...current, rightOpen: true, rightView: view }))
+    setLayout((current) => ({
+      ...current,
+      rightOpen: true,
+      rightView: view,
+      leftOpen: crowded ? false : current.leftOpen,
+    }))
     if (!md) setPhonePane("right")
   }
 
@@ -611,7 +635,23 @@ export const DocsWorkspace = ({
   const treeBody = tree.isPending ? (
     <LoadingRows />
   ) : tree.isError ? (
-    <ErrorMessage error={tree.error} />
+    <ErrorMessage error={tree.error} onRetry={() => void tree.refetch()} size="sm" />
+  ) : tree.data.length === 0 ? (
+    <EmptyState
+      size="sm"
+      icon={FilePlus}
+      title={t`No documents yet`}
+      action={
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => createNote.mutate()}
+          disabled={createNote.isPending}
+        >
+          {t`New document`}
+        </Button>
+      }
+    />
   ) : (
     <div className="space-y-3">
       {projectId !== null && dailySetting.data?.enabled === true && (
@@ -696,7 +736,7 @@ export const DocsWorkspace = ({
   )
 
   const sidebarToggle = (side: "left" | "right") => {
-    const open = side === "left" ? layout.leftOpen : layout.rightOpen
+    const open = side === "left" ? layout.leftOpen : rightShown
     const label =
       side === "left"
         ? open
@@ -724,7 +764,14 @@ export const DocsWorkspace = ({
                 setLayout((current) =>
                   side === "left"
                     ? { ...current, leftOpen: !current.leftOpen }
-                    : { ...current, rightOpen: !current.rightOpen },
+                    : rightShown
+                      ? { ...current, rightOpen: false }
+                      : // Opened where the three panes do not fit: the tree makes room.
+                        {
+                          ...current,
+                          rightOpen: true,
+                          leftOpen: crowded ? false : current.leftOpen,
+                        },
                 )
               }}
               className="text-fg-muted"
@@ -936,7 +983,7 @@ export const DocsWorkspace = ({
       <ResizablePanel id="docs-group-main" defaultSize="50%" minSize="25%" className="min-w-0">
         {group("main")}
       </ResizablePanel>
-      <ResizableHandle withHandle />
+      <ResizableHandle withHandle aria-label={t`Resize split panes`} />
       <ResizablePanel id="docs-group-side" defaultSize="50%" minSize="25%" className="min-w-0">
         {group("side")}
       </ResizablePanel>
@@ -986,6 +1033,10 @@ export const DocsWorkspace = ({
       onTouchStart={md ? undefined : onTouchStart}
       onTouchEnd={md ? undefined : onTouchEnd}
     >
+      {/* The note's own title is a field: this heading names the page for headings navigation. */}
+      <h1 className="sr-only">
+        {(docId === null ? undefined : docs.find((doc) => doc.id === docId)?.title) || t`Documents`}
+      </h1>
       {md ? (
         <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
           {!focused && layout.leftOpen && (
@@ -993,7 +1044,7 @@ export const DocsWorkspace = ({
               <ResizablePanel
                 id="docs-tree"
                 defaultSize={`${layout.leftSize}%`}
-                minSize="12%"
+                minSize={`${TREE_MIN}px`}
                 maxSize="45%"
                 onResize={(size) => {
                   const next = Math.round(size.asPercentage)
@@ -1006,19 +1057,19 @@ export const DocsWorkspace = ({
                   {leftPane}
                 </aside>
               </ResizablePanel>
-              <ResizableHandle />
+              <ResizableHandle aria-label={t`Resize file tree`} />
             </>
           )}
-          <ResizablePanel id="docs-editor" minSize="30%" className="min-w-0">
+          <ResizablePanel id="docs-editor" minSize={`${NOTE_MIN}px`} className="min-w-0">
             <div className="flex h-full min-h-0 flex-col">{editorArea}</div>
           </ResizablePanel>
-          {!focused && layout.rightOpen && (
+          {!focused && rightShown && (
             <>
-              <ResizableHandle />
+              <ResizableHandle aria-label={t`Resize side panel`} />
               <ResizablePanel
                 id="docs-pane"
                 defaultSize={`${layout.rightSize}%`}
-                minSize="16%"
+                minSize={`${PANEL_MIN}px`}
                 maxSize="45%"
                 onResize={(size) => {
                   const next = Math.round(size.asPercentage)
@@ -1072,7 +1123,11 @@ export const DocsWorkspace = ({
                   <Trans>Documents</Trans>
                 </SheetTitle>
               </SheetHeader>
-              <aside aria-label={t`Documents`} className="h-full min-h-0">
+              {/* The sheet's close button sits at the end of the tab row: keep the tabs clear of it. */}
+              <aside
+                aria-label={t`Documents`}
+                className="h-full min-h-0 [&_div:has(>[role=tablist])]:pe-12"
+              >
                 {leftPane}
               </aside>
             </SheetContent>
@@ -1087,7 +1142,10 @@ export const DocsWorkspace = ({
                   <Trans>Panel</Trans>
                 </SheetTitle>
               </SheetHeader>
-              <section aria-label={t`Document panel`} className="h-full min-h-0">
+              <section
+                aria-label={t`Document panel`}
+                className="h-full min-h-0 [&_div:has(>[role=tablist])]:pe-12"
+              >
                 {rightPane}
               </section>
             </SheetContent>

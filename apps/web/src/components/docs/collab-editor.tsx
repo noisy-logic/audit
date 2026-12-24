@@ -220,8 +220,7 @@ export const DocEditor = (props: DocEditorProps) => {
 }
 
 /**
- * Why the document is read-only: the reader chose reading mode (and can switch back), can only
- * comment, or can only read.
+ * Why the document is read-only for someone who cannot edit it: they can only comment, or only read.
  */
 export const ReadOnlyNotice = ({
   role,
@@ -229,17 +228,17 @@ export const ReadOnlyNotice = ({
 }: {
   readonly role: ResourceRole
   readonly canEdit: boolean
-}) => (
-  <output className="bg-recessed mb-3 block rounded-md p-2 text-sm">
-    {canEdit ? (
-      <Trans>Reading mode. Choose Edit to change this document.</Trans>
-    ) : role === "commenter" ? (
-      <Trans>You can comment on this document but not edit it.</Trans>
-    ) : (
-      <Trans>You can read this document. Ask an editor to change it.</Trans>
-    )}
-  </output>
-)
+}) =>
+  // A writer in reading mode needs no notice: the status bar says Read, as in Obsidian.
+  canEdit ? null : (
+    <output className="bg-recessed mb-3 block rounded-md p-2 text-sm">
+      {role === "commenter" ? (
+        <Trans>You can comment on this document but not edit it.</Trans>
+      ) : (
+        <Trans>You can read this document. Ask an editor to change it.</Trans>
+      )}
+    </output>
+  )
 
 const LiveEditor = (
   props: DocEditorProps & { readonly ydoc: Y.Doc; readonly provider: HocuspocusProvider },

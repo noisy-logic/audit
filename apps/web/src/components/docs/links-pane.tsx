@@ -15,7 +15,7 @@ import { UnlinkedMentions } from "./unlinked-mentions.tsx"
 import { BacklinkKinds } from "./backlink-kinds.tsx"
 
 const SectionTitle = ({ children }: { readonly children: ReactNode }) => (
-  <h3 className="text-xs font-medium uppercase text-fg-muted">{children}</h3>
+  <h3 className="text-xs font-medium text-fg-muted">{children}</h3>
 )
 
 /** A mention, or a wikilink or embed: resolved to an entity, or unresolved with only a title. */

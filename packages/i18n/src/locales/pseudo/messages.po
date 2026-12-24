@@ -3082,8 +3082,17 @@ msgstr ""
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
+#: ../../apps/web/src/routes/_app.p.$key.docs.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
 msgid "Docs"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.tags.tsx
+#~ msgid "Docs and tasks tagged # or a tag nested under it."
+#~ msgstr ""
+
+#: ../../apps/web/src/routes/_app.tags.tsx
+msgid "Docs and tasks tagged #{tag} or a tag nested under it."
 msgstr ""
 
 #: ../../apps/web/src/components/docs/links-pane.tsx
@@ -5522,6 +5531,7 @@ msgstr ""
 msgid "New doc"
 msgstr ""
 
+#: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 msgid "New document"
 msgstr ""
@@ -5740,6 +5750,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "No document is open."
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "No documents yet"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/nodes.tsx
@@ -7171,8 +7185,8 @@ msgid "Readable line length"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
-msgid "Reading mode. Choose Edit to change this document."
-msgstr ""
+#~ msgid "Reading mode. Choose Edit to change this document."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 msgid "Reading the unread messages…"
@@ -7519,8 +7533,20 @@ msgstr ""
 msgid "email.reset_subject"
 msgstr ""
 
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Resize file tree"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Resize side panel"
+msgstr ""
+
 #: ../ui/src/sidebar.tsx
 msgid "Resize sidebar"
+msgstr ""
+
+#: ../../apps/web/src/components/docs/docs-page.tsx
+msgid "Resize split panes"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
