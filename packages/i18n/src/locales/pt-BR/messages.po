@@ -164,6 +164,11 @@ msgstr "{0, plural, one {# arquivo removido.} other {# arquivos removidos.}}"
 msgid "{0, plural, one {This deletes # task. This cannot be undone.} other {This deletes # tasks. This cannot be undone.}}"
 msgstr "{0, plural, one {Isto exclui # tarefa. Não é possível desfazer.} other {Isto exclui # tarefas. Não é possível desfazer.}}"
 
+#. placeholder {0}: calendar.name
+#: ../../apps/web/src/components/calendar/calendar-list.tsx
+msgid "{0} ({projectKey})"
+msgstr "{0} ({projectKey})"
+
 #. placeholder {0}: reaction.emoji
 #. placeholder {1}: reaction.count
 #: ../../apps/web/src/components/chat/message-item.tsx
@@ -175,6 +180,11 @@ msgstr "{0} {1}"
 #: ../../apps/web/src/components/chat/message-item.tsx
 msgid "{0} {1}, including you"
 msgstr "{0} {1}, incluindo você"
+
+#. placeholder {0}: option.label
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "{0} added"
+msgstr "{0} adicionado"
 
 #. placeholder {0}: update.version ?? ""
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
@@ -346,6 +356,11 @@ msgstr "{0} de {1} subtarefas concluídas"
 #~ msgid "{0} project {1}"
 #~ msgstr "{0} projeto {1}"
 
+#. placeholder {0}: nameOf(key)
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "{0} removed"
+msgstr "{0} removido"
+
 #. placeholder {0}: message.replyCount
 #. placeholder {0}: replies.length
 #. placeholder {0}: thread.root.replyCount
@@ -412,8 +427,8 @@ msgstr "{0}, {1}"
 #. placeholder {0}: entry.title
 #. placeholder {1}: dayFormat.format(new Date(`${date}T12:00:00Z`))
 #: ../../apps/web/src/components/calendar/time-grid.tsx
-msgid "{0}, {1}, {time}"
-msgstr "{0}, {1}, {time}"
+#~ msgid "{0}, {1}, {time}"
+#~ msgstr "{0}, {1}, {time}"
 
 #. placeholder {0}: entry.title
 #. placeholder {1}: time ?? ""
@@ -425,6 +440,11 @@ msgstr "{0}, {day}, {1}"
 #: ../../apps/web/src/components/calendar/day-row.tsx
 msgid "{0}, {day}, all day"
 msgstr "{0}, {day}, dia inteiro"
+
+#. placeholder {0}: entry.title
+#: ../../apps/web/src/components/calendar/time-grid.tsx
+msgid "{0}, {dayName}, {time}"
+msgstr "{0}, {dayName}, {time}"
 
 #. placeholder {0}: entry.title
 #: ../../apps/web/src/components/calendar/day-row.tsx
@@ -532,6 +552,10 @@ msgstr "{count} tarefas, acima do limite de {0}"
 #: ../../apps/web/src/components/shell/mobile-tab-bar.tsx
 msgid "{count} unread"
 msgstr "{count} não lidas"
+
+#: ../../apps/web/src/components/calendar/day-row.tsx
+msgid "{dayName}, all day"
+msgstr "{dayName}, dia inteiro"
 
 #. placeholder {0}: steps.length
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -877,11 +901,10 @@ msgstr "A ação começa com"
 msgid "Actions"
 msgstr "Ações"
 
-#. placeholder {0}: calendar.name
 #. placeholder {0}: card.key
 #. placeholder {0}: component.name
+#. placeholder {0}: doc.title
 #: ../../apps/web/src/components/board/task-card.tsx
-#: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #: ../../apps/web/src/components/list/task-table.tsx
@@ -900,6 +923,10 @@ msgstr "Ações de {label}"
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 msgid "Actions for {name}"
 msgstr "Ações de {name}"
+
+#: ../../apps/web/src/components/calendar/calendar-list.tsx
+msgid "Actions for {subject}"
+msgstr "Ações de {subject}"
 
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "Actions for {title}"
@@ -1024,6 +1051,10 @@ msgstr "Adicionar chave de acesso"
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Add people after creating it."
 msgstr "Adicione pessoas depois de criá-la."
+
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "Add people or teams"
+msgstr "Adicionar pessoas ou equipes"
 
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
@@ -2332,8 +2363,12 @@ msgstr "Cor"
 
 #. placeholder {0}: calendar.name
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
-msgid "Colour of {0}"
-msgstr "Cor de {0}"
+#~ msgid "Colour of {0}"
+#~ msgstr "Cor de {0}"
+
+#: ../../apps/web/src/components/calendar/calendar-list.tsx
+msgid "Colour of {subject}"
+msgstr "Cor de {subject}"
 
 #: ../../apps/web/src/components/board/new-task-dialog.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
@@ -3668,6 +3703,10 @@ msgstr "Ações do evento"
 msgid "Event changed"
 msgstr "Evento alterado"
 
+#: ../../apps/web/src/components/calendar/event-dialog.tsx
+msgid "Event created"
+msgstr "Evento criado"
+
 #: ../../apps/web/src/components/actions/event-actions.ts
 msgid "Event deleted"
 msgstr "Evento excluído"
@@ -3688,7 +3727,10 @@ msgstr "Evento não encontrado"
 msgid "Event reminder"
 msgstr "Lembrete de evento"
 
-#: ../../apps/web/src/components/docs/backlinks-panel.tsx
+#: ../../apps/web/src/components/calendar/event-dialog.tsx
+msgid "Event saved"
+msgstr "Evento salvo"
+
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
@@ -4032,6 +4074,10 @@ msgstr "Esqueceu a senha?"
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 msgid "Formatting"
 msgstr "Formatação"
+
+#: ../../apps/web/src/components/calendar/event-dialog.tsx
+msgid "Former member"
+msgstr "Ex-membro"
 
 #: ../../apps/web/src/components/blocks/math-node.tsx
 msgid "Formula (TeX)"
@@ -4539,6 +4585,10 @@ msgstr "Convite indisponível"
 #: ../../apps/web/src/components/home/home-page.tsx
 msgid "Invite your team"
 msgstr "Convide sua equipe"
+
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "Invited"
+msgstr "Convidados"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "invited you to"
@@ -6088,6 +6138,11 @@ msgstr "Ninguém"
 msgid "No one is invited yet."
 msgstr "Ninguém foi convidado ainda."
 
+#. placeholder {0}: query.trim()
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "No one matches “{0}”."
+msgstr "Ninguém corresponde a “{0}”."
+
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "No one matches that name."
 msgstr "Ninguém corresponde a esse nome."
@@ -6981,6 +7036,10 @@ msgstr "Cadastros pendentes"
 msgid "People"
 msgstr "Pessoas"
 
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "People and teams"
+msgstr "Pessoas e equipes"
+
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "People in this workspace and their access."
 msgstr "Pessoas neste espaço de trabalho e seus acessos."
@@ -7578,6 +7637,10 @@ msgstr "Remover"
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 msgid "Remove {key}"
 msgstr "Remover {key}"
+
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "Remove {name}"
+msgstr "Remover {name}"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
@@ -8438,8 +8501,12 @@ msgstr "Mostrar"
 
 #. placeholder {0}: calendar.name
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
-msgid "Show {0}"
-msgstr "Mostrar {0}"
+#~ msgid "Show {0}"
+#~ msgstr "Mostrar {0}"
+
+#: ../../apps/web/src/components/calendar/calendar-list.tsx
+msgid "Show {subject}"
+msgstr "Mostrar {subject}"
 
 #. placeholder {0}: filtered.length
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
@@ -8497,6 +8564,12 @@ msgstr "Mostrar os dados"
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Show this list"
 msgstr "Mostrar esta lista"
+
+#. placeholder {0}: shown.length
+#. placeholder {1}: matches.length
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
+msgid "Showing {0} of {1}. Type to narrow the list."
+msgstr "Mostrando {0} de {1}. Digite para filtrar a lista."
 
 #. placeholder {0}: data.nodes.length
 #: ../../apps/web/src/components/graph/graph-view.tsx
@@ -9022,6 +9095,7 @@ msgid "Tasks someone assigns to you, or takes off you, show up here."
 msgstr "Tarefas que alguém atribui a você, ou tira de você, aparecem aqui."
 
 #: ../../apps/web/src/components/calendar/event-details.tsx
+#: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
@@ -9049,9 +9123,10 @@ msgstr "Papel na equipe"
 
 #. placeholder {0}: team.name
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
-msgid "Team: {0}"
-msgstr "Equipe: {0}"
+#~ msgid "Team: {0}"
+#~ msgstr "Equipe: {0}"
 
+#: ../../apps/web/src/components/calendar/attendee-picker.tsx
 #: ../../apps/web/src/components/calendar/event-details.tsx
 msgid "Team: {name}"
 msgstr "Equipe: {name}"
@@ -9778,7 +9853,6 @@ msgstr "Triagem do backlog"
 msgid "Try a wider date range or remove a filter."
 msgstr "Tente um período maior ou remova um filtro."
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/extensions/frame.tsx
 #: ../../apps/web/src/components/feedback.tsx
 msgid "Try again"
@@ -10625,6 +10699,11 @@ msgstr "Você tem mensagens de chat não enviadas e edições não salvas em doc
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 msgid "You have unsent chat messages. They are kept only in this browser and are deleted when you sign out."
 msgstr "Você tem mensagens de chat não enviadas. Elas ficam só neste navegador e são apagadas quando você sai."
+
+#. placeholder {0}: channelTitle(joined)
+#: ../../apps/web/src/components/chat/channel-view.tsx
+msgid "You joined {0}"
+msgstr "Você entrou em {0}"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
