@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { api, paragraph, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -183,4 +183,65 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
   const inProgress = page.getByRole("region", { name: "In progress", exact: true })
   await expect(inProgress.getByRole("button", { name: title, exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: gripName, exact: true })).toBeFocused()
+})
+
+test("a comment link opens the task at that comment, on its page and in the side panel", async ({
+  page,
+}) => {
+  const key = randomProjectKey()
+  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Comment links"),
+  })
+  await page.goto(`/p/${key}/board`)
+  const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  await add.fill(unique("Discussed"))
+  await add.press("Enter")
+  await expect(page.locator("[id^='board-card-']")).toHaveCount(1)
+  const task = await api<{ readonly id: string }>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/tasks/by-number/1`,
+  )
+  let target = ""
+  for (let index = 0; index < 8; index++) {
+    const comment = await api<{ readonly id: string }>(
+      page.request,
+      "POST",
+      `/api/tasks/${task.id}/comments`,
+      { body: paragraph(`Point ${index}. `.repeat(30)) },
+    )
+    if (index === 1) target = comment.id
+  }
+
+  await page.goto(`/p/${key}/t/1?comment=${target}`)
+  const onPage = page.locator(`#comment-${target}`)
+  await expect(onPage).toBeFocused()
+  await expect(onPage).toHaveAttribute("data-highlighted", "")
+  await expect(onPage).toBeInViewport()
+
+  await page.goto(`/p/${key}/board?task=1&comment=${target}`)
+  const inPanel = page.getByRole("dialog").locator(`#comment-${target}`)
+  await expect(inPanel).toBeFocused()
+  await expect(inPanel).toBeInViewport()
+})
+
+test("a missing task says so at once, and a key in any case leads to the project", async ({
+  page,
+}) => {
+  const key = randomProjectKey()
+  await api<ProjectDetail>(page.request, "POST", "/api/projects", { key, name: unique("Keys") })
+  const missing: string[] = []
+  page.on("request", (request) => {
+    if (request.url().includes("/tasks/by-number/999")) missing.push(request.url())
+  })
+  await page.goto(`/p/${key}/t/999`)
+  // Without retries the answer comes in well under the first retry's delay.
+  await expect(page.getByText("Task not found.")).toBeVisible({ timeout: 3_000 })
+  expect(missing).toHaveLength(1)
+
+  await page.goto(`/p/${key.toLowerCase()}/list`)
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/list$`))
+  await page.goto(`/p/${key}`)
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/board$`))
 })
