@@ -14,6 +14,14 @@ export const myNotifications = (archived: boolean) =>
     return yield* reads.listNotifications(userId, archived)
   })
 
+/** How many of the caller's open notifications are unread: the Inbox badge. */
+export const myUnreadNotificationCount = () =>
+  Effect.gen(function* () {
+    const reads = yield* NotificationReads
+    const userId = yield* currentUser("notification.read")
+    return { unread: yield* reads.countUnreadNotifications(userId) }
+  })
+
 /** Preferences, quiet hours and push/email availability for the caller. */
 export const notificationSettings = () =>
   Effect.gen(function* () {

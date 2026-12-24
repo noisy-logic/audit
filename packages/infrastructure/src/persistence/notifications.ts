@@ -359,6 +359,25 @@ export const NotificationReadsLive = Layer.effect(
             ),
             Effect.orDie,
           ),
+      countUnreadNotifications: (viewer) =>
+        db
+          .select({ unread: sql<number>`count(*)::int` })
+          .from(notifications)
+          .where(
+            and(
+              eq(notifications.userId, viewer),
+              isNull(notifications.archivedAt),
+              isNull(notifications.readAt),
+              or(
+                and(isNull(notifications.entityId), eq(notifications.kind, "component")),
+                visibleTo(viewer, sql`${notifications.entityId}`),
+              ),
+            ),
+          )
+          .pipe(
+            Effect.map((rows) => rows[0]?.unread ?? 0),
+            Effect.orDie,
+          ),
       listPrefs: (userId) =>
         db
           .select({

@@ -243,6 +243,12 @@ export const ChatApi = HttpApiGroup.make("chat")
     }),
   )
   .add(
+    HttpApiEndpoint.get("unreadThreadReplies", "/api/chat/threads/unread-count", {
+      success: Schema.Struct({ unreadReplies: Schema.Int }),
+      error: CommandErrors,
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("followThread", "/api/chat/messages/:messageId/thread/follow", {
       ...messageParams,
       success: ThreadView,

@@ -47,6 +47,7 @@ export const keys = {
   notifications: ["notifications"] as const,
   notificationList: (archived: boolean) => ["notifications", "list", archived] as const,
   notificationSettings: ["notifications", "settings"] as const,
+  notificationUnreadCount: ["notifications", "unread-count"] as const,
   adminOverview: ["admin", "overview"] as const,
   adminEmail: ["admin", "email"] as const,
   adminStorage: ["admin", "storage"] as const,
@@ -314,6 +315,13 @@ export const notificationsQuery = (archived: boolean) =>
         api.notifications.list({ query: { archived: archived ? "true" : "false" } }),
       ),
   })
+
+/** The Inbox badge: a count, not the list. Realtime invalidates it with the notifications prefix. */
+export const notificationUnreadCountQuery = queryOptions({
+  queryKey: keys.notificationUnreadCount,
+  queryFn: () => callApi((api) => api.notifications.unreadCount()),
+  select: (data) => data.unread,
+})
 
 export const notificationSettingsQuery = queryOptions({
   queryKey: keys.notificationSettings,

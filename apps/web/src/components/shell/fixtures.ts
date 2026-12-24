@@ -1,11 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { ChannelSummary } from "@audit/domain/chat/schema"
 import type { Me } from "@audit/domain/identity/schema"
-import type { Notification } from "@audit/domain/notifications/schema"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { channelsQuery } from "../../lib/chat.ts"
-import { notificationsQuery, projectsQuery } from "../../lib/queries.ts"
+import { notificationUnreadCountQuery, projectsQuery } from "../../lib/queries.ts"
 import { quickFindQuery } from "../../lib/search.ts"
 
 /** Shared data for the shell's component tests. */
@@ -42,13 +41,6 @@ export const projects = [
 export const seedShell = (queryClient: QueryClient, inboxUnread = 0) => {
   queryClient.setQueryData(projectsQuery.queryKey, projects)
   queryClient.setQueryData(quickFindQuery("").queryKey, [] as Array<SearchHit>)
-  queryClient.setQueryData(
-    notificationsQuery(false).queryKey,
-    Array.from(
-      { length: inboxUnread },
-      (_, index) =>
-        ({ id: `n${index}`, readAt: null, archivedAt: null }) as unknown as Notification,
-    ),
-  )
+  queryClient.setQueryData(notificationUnreadCountQuery.queryKey, { unread: inboxUnread })
   queryClient.setQueryData(channelsQuery.queryKey, [] as Array<ChannelSummary>)
 }

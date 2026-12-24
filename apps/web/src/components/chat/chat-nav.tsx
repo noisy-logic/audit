@@ -25,7 +25,7 @@ import { Input } from "@audit/ui/input.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
-import { channelsQuery, threadsQuery } from "../../lib/chat.ts"
+import { channelsQuery, unreadThreadRepliesQuery } from "../../lib/chat.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
 import { initials } from "../shell/path.ts"
 import { ErrorMessage } from "../feedback.tsx"
@@ -241,7 +241,7 @@ interface ChatNavProps {
 export function ChatNav({ meId, standalone = false, closeGutter = false }: ChatNavProps) {
   const { t } = useLingui()
   const channels = useQuery(channelsQuery)
-  const threads = useQuery(threadsQuery)
+  const unreadThreads = useQuery(unreadThreadRepliesQuery).data ?? 0
   const [filter, setFilter] = useState("")
   const [creating, setCreating] = useState(false)
   const [browsing, setBrowsing] = useState(false)
@@ -253,7 +253,6 @@ export function ChatNav({ meId, standalone = false, closeGutter = false }: ChatN
   const rooms = visible.filter(isRoom)
   const direct = visible.filter((channel) => !isRoom(channel))
   const filtering = filter.trim() !== ""
-  const unreadThreads = (threads.data ?? []).reduce((sum, thread) => sum + thread.unreadReplies, 0)
 
   return (
     <nav aria-label={t`Chat`} className="flex h-full min-h-0 flex-1 flex-col">

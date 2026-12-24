@@ -82,6 +82,8 @@ export const chatHandlers: GroupHandlers<"chat", ServerServices> = {
       ),
     ),
   threads: () => currentUser("chat.read").pipe(Effect.flatMap((me) => chatQueries.threads(me))),
+  unreadThreadReplies: () =>
+    currentUser("chat.read").pipe(Effect.flatMap((me) => chatQueries.unreadThreadReplies(me))),
   followThread: ({ params }) => chatCommands.followThread.execute({ messageId: params.messageId }),
   unfollowThread: ({ params }) =>
     chatCommands.unfollowThread.execute({ messageId: params.messageId }),

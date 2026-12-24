@@ -97,6 +97,13 @@ export const threadsQuery = queryOptions({
   queryFn: () => callApi((api) => api.chat.threads()),
 })
 
+/** The unread replies across followed threads, for the badge; under `threads`, so it refreshes with it. */
+export const unreadThreadRepliesQuery = queryOptions({
+  queryKey: [...chatKeys.threads, "unread"] as const,
+  queryFn: () => callApi((api) => api.chat.unreadThreadReplies()),
+  select: (data) => data.unreadReplies,
+})
+
 export const savedQuery = queryOptions({
   queryKey: chatKeys.saved,
   queryFn: () => callApi((api) => api.chat.saved()),

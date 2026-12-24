@@ -6,6 +6,7 @@ import type { ServerServices } from "../services.ts"
 
 export const notificationsHandlers: GroupHandlers<"notifications", ServerServices> = {
   list: ({ query }) => notificationQueries.myNotifications(query.archived === "true"),
+  unreadCount: () => notificationQueries.myUnreadNotificationCount(),
   readAll: () => notificationCommands.markAllNotificationsRead.execute({}),
   read: ({ params }) =>
     notificationCommands.markNotificationRead.execute({ notificationId: params.notificationId }),
