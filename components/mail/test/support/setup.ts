@@ -1,8 +1,8 @@
 /** A component activated on a test host against local mail servers, with one connected account. */
 import type { ComponentUser } from "@audit/component-sdk/server"
 import { ImapFlow } from "imapflow"
-import { createMailServer } from "../../server/index.ts"
-import type { MailOptions } from "../../server/options.ts"
+import { createMailServer } from "../../src/server.ts"
+import type { MailOptions } from "../../src/options.ts"
 import { makeTestHost, member, type TestHost } from "./host.ts"
 import {
   CERT,

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import type { ComponentNet } from "@audit/component-sdk/server"
 import { isPublicAddress } from "@audit/infrastructure/address"
-import { fetchImage, type ProxyOptions } from "../server/media/proxy.ts"
+import { fetchImage, type ProxyOptions } from "../src/media/proxy.ts"
 import { CERT, eventually, IMAGES_ADDRESS, KEY, MAIL_ADDRESS, raw } from "./support/servers.ts"
 import { ACCOUNT_BODY, type Harness, startHarness } from "./support/setup.ts"
 

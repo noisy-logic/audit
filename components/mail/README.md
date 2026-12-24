@@ -48,7 +48,7 @@ yet. So:
 
 ## Developing
 
-`bun run --cwd components/mail build` bundles `server/index.ts` into `dist/server.js`.
+`bun packages/component-sdk/src/build.ts components/mail` builds the package `components/dist/mail-<version>.zip`.
 
 The tests (`bun test components/mail`) run against
 [hoodiecrow-imap](https://github.com/postalsys/hoodiecrow-imap) and nodemailer's

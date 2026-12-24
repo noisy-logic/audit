@@ -4,9 +4,6 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "scripts": {
-    "build": "bun build server/index.ts --target=bun --format=esm --outfile=dist/server.js"
-  },
   "dependencies": {
     "@audit/component-sdk": "workspace:*",
     "htmlparser2": "12.0.0",

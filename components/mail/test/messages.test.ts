@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { discover } from "../server/accounts/discovery.ts"
+import { discover } from "../src/accounts/discovery.ts"
 import { PDF_BYTES, PNG_BYTES, withParts } from "./support/fixtures.ts"
 import { eventually, raw } from "./support/servers.ts"
 import { type Harness, startHarness } from "./support/setup.ts"
