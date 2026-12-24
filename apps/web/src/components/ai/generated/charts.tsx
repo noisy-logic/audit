@@ -2,9 +2,18 @@
  * Charts a generated block draws itself, in SVG: bars, lines and shares. Each is a figure named by
  * its title, with an image description a screen reader reads in one go and the numbers as a table
  * behind a disclosure, so nothing is only visual. The viewBox is fixed, so a chart keeps its size
- * while its data streams in, and colours come from the theme tokens, so dark mode just works.
+ * while its data streams in, and colours come from the theme tokens, so dark mode just works. Its
+ * text is sized for the width the chart is drawn at, so it stays readable in the narrow panel.
  */
-import { useId, type ReactNode } from "react"
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { useLingui } from "@lingui/react/macro"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { MarkdownText } from "../../rich-text/rich-text.tsx"
@@ -17,6 +26,12 @@ export interface ChartSeries {
 const WIDTH = 480
 const HEIGHT = 200
 const PAD = { top: 8, right: 8, bottom: 28, left: 40 }
+
+/** Axis text in CSS pixels, at any drawn width. */
+const TEXT_PX = 12
+
+/** ViewBox units per CSS pixel of the drawn chart: 1 at `WIDTH` pixels, more when narrower. */
+const UnitsPerPixel = createContext(1)
 
 /** Series colours, distinct in both themes (see `generated.css`). */
 const colour = (index: number) => `var(--chart-${(index % 6) + 1})`
@@ -57,6 +72,18 @@ function ChartFrame({
 }) {
   const { t } = useLingui()
   const titleId = useId()
+  const svg = useRef<SVGSVGElement>(null)
+  const [unitsPerPixel, setUnitsPerPixel] = useState(1)
+  useEffect(() => {
+    const element = svg.current
+    if (element === null) return
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry?.contentRect.width ?? 0
+      if (width > 0) setUnitsPerPixel(WIDTH / width)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   return (
     <figure aria-labelledby={titleId} className="generated-chart space-y-2">
       <figcaption id={titleId} className="text-sm font-medium text-fg-strong">
@@ -64,12 +91,13 @@ function ChartFrame({
       </figcaption>
       <Legend series={series} />
       <svg
+        ref={svg}
         role="img"
         aria-label={description}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="h-auto w-full overflow-visible text-fg-muted"
       >
-        {children}
+        <UnitsPerPixel.Provider value={unitsPerPixel}>{children}</UnitsPerPixel.Provider>
       </svg>
       {caption === "" ? null : (
         <MarkdownText markdown={caption} className="text-xs text-fg-muted" />
@@ -171,6 +199,7 @@ function Axis({
   readonly y: (value: number) => number
 }) {
   const { i18n } = useLingui()
+  const fontSize = TEXT_PX * useContext(UnitsPerPixel)
   return (
     <g aria-hidden="true">
       {ticks.map((tick) => (
@@ -188,7 +217,7 @@ function Axis({
             y={y(tick)}
             dy="0.32em"
             textAnchor="end"
-            fontSize="10"
+            fontSize={fontSize}
             fill="currentColor"
           >
             {format(tick, i18n.locale)}
@@ -206,8 +235,11 @@ function XLabels({
   readonly labels: ReadonlyArray<string>
   readonly x: (index: number) => number
 }) {
-  // Long label lists show every nth label so they never overlap.
-  const every = Math.max(1, Math.ceil(labels.length / 8))
+  const units = useContext(UnitsPerPixel)
+  // Long label lists show every nth label, and long labels are cut, so they never overlap; fewer
+  // and shorter when the chart is drawn narrow.
+  const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(8 / units))))
+  const longest = Math.max(6, Math.floor(14 / units))
   return (
     <g aria-hidden="true">
       {labels.map((label, index) =>
@@ -217,10 +249,10 @@ function XLabels({
             x={x(index)}
             y={HEIGHT - 8}
             textAnchor="middle"
-            fontSize="10"
+            fontSize={TEXT_PX * units}
             fill="currentColor"
           >
-            {label.length > 14 ? `${label.slice(0, 13)}…` : label}
+            {label.length > longest ? `${label.slice(0, longest - 1)}…` : label}
           </text>
         ) : null,
       )}
