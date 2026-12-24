@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test"
+import { expect, type APIRequestContext, type Browser, type Page } from "@playwright/test"
 
 /** Base URL of the running server (set by `bun run e2e`). */
 export const BASE_URL = process.env.E2E_BASE_URL ?? ""
@@ -80,4 +80,36 @@ export const chooseView = async (page: Page, view: "Read" | "Edit" | "Source") =
     .getByRole("button", { name: /^View: / })
     .click()
   await page.getByRole("menuitemradio", { name: view, exact: true }).click()
+}
+
+/**
+ * A new workspace member in a browser context of their own, joined through an invite and signed
+ * in through the API (no sign-in form, so the form's rate limit is left alone).
+ */
+export const newMember = async (owner: Page, browser: Browser, label = "Member") => {
+  const email = `${unique(label.toLowerCase()).replaceAll(" ", ".")}@e2e.test`
+  const invite = await api<{ url: string }>(owner.request, "POST", "/api/invites", {
+    email,
+    role: "member",
+  })
+  const token = new URL(invite.url).pathname.split("/").at(-1) ?? ""
+  const context = await browser.newContext({
+    baseURL: BASE_URL,
+    storageState: { cookies: [], origins: [] },
+    permissions: ["clipboard-read", "clipboard-write"],
+  })
+  const name = unique(label)
+  const password = "a member password 123"
+  const joined = await context.request.post("/api/join", {
+    data: { token, name, password },
+    headers: { origin: BASE_URL },
+  })
+  if (!joined.ok()) throw new Error(`join failed: ${joined.status()}`)
+  const signedIn = await context.request.post("/api/auth/sign-in/email", {
+    data: { email, password },
+    headers: { origin: BASE_URL },
+  })
+  if (!signedIn.ok()) throw new Error(`sign-in failed: ${signedIn.status()}`)
+  const page = await context.newPage()
+  return { context, page, name }
 }
