@@ -7,6 +7,8 @@ import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { DEFAULT_GRAPH_TYPES, type GraphNodeType } from "@audit/domain/graph/schema"
 import type { DocId, ProjectId } from "@audit/domain/ids"
+import { Settings2 } from "lucide-react"
+import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
@@ -42,6 +44,7 @@ export function GlobalGraph({
 }) {
   const { t } = useLingui()
   const [tagDraft, setTagDraft] = useState(search.tag ?? "")
+  const [settingsOpen, setSettingsOpen] = useState(true)
   const docs = useQuery(docTreeQuery(projectId))
   const graph = useQuery(
     graphQuery({
@@ -70,87 +73,114 @@ export function GlobalGraph({
     tag: t`Tags`,
   }
 
-  return (
-    <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-      <form
-        aria-label={t`Graph filters`}
-        className="space-y-4 text-sm"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSearchChange({ tag: text(tagDraft) })
-        }}
-      >
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-medium uppercase text-fg-muted">{t`Show`}</legend>
-          {GRAPH_TYPES.map((type) => (
-            <div key={type} className="flex items-center gap-2">
-              <Checkbox
-                id={`graph-type-${type}`}
-                checked={selected.includes(type)}
-                onCheckedChange={(checked) => toggle(type, checked === true)}
-              />
-              <Label htmlFor={`graph-type-${type}`}>{typeLabel[type]}</Label>
-            </div>
-          ))}
-        </fieldset>
+  const filters = (
+    <form
+      id="graph-settings"
+      aria-label={t`Graph filters`}
+      className="space-y-4 text-sm"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSearchChange({ tag: text(tagDraft) })
+      }}
+    >
+      <fieldset className="space-y-2">
+        <legend className="text-xs font-medium uppercase text-fg-muted">{t`Show`}</legend>
+        {GRAPH_TYPES.map((type) => (
+          <div key={type} className="flex items-center gap-2">
+            <Checkbox
+              id={`graph-type-${type}`}
+              checked={selected.includes(type)}
+              onCheckedChange={(checked) => toggle(type, checked === true)}
+            />
+            <Label htmlFor={`graph-type-${type}`}>{typeLabel[type]}</Label>
+          </div>
+        ))}
+      </fieldset>
+      <div className="space-y-1">
+        <Label htmlFor="graph-tag">{t`Tag`}</Label>
+        <Input
+          id="graph-tag"
+          value={tagDraft}
+          placeholder={t`area/sub-tag`}
+          onChange={(event) => setTagDraft(event.target.value)}
+          onBlur={() => onSearchChange({ tag: text(tagDraft) })}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="graph-folder">{t`Folder`}</Label>
+        <Select
+          value={search.folder ?? ALL}
+          onValueChange={(value) => onSearchChange({ folder: value === ALL ? undefined : value })}
+          id="graph-folder"
+          className="w-full"
+          options={[
+            { value: ALL, label: t`All folders` },
+            ...folders.map((doc) => ({ value: doc.id, label: doc.title })),
+          ]}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label htmlFor="graph-tag">{t`Tag`}</Label>
+          <Label htmlFor="graph-from">{t`Updated from`}</Label>
           <Input
-            id="graph-tag"
-            value={tagDraft}
-            placeholder={t`area/sub-tag`}
-            onChange={(event) => setTagDraft(event.target.value)}
-            onBlur={() => onSearchChange({ tag: text(tagDraft) })}
+            id="graph-from"
+            type="date"
+            value={search.from ?? ""}
+            onChange={(event) => onSearchChange({ from: day(event.target.value) })}
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="graph-folder">{t`Folder`}</Label>
-          <Select
-            value={search.folder ?? ALL}
-            onValueChange={(value) => onSearchChange({ folder: value === ALL ? undefined : value })}
-            id="graph-folder"
-            className="w-full"
-            options={[
-              { value: ALL, label: t`All folders` },
-              ...folders.map((doc) => ({ value: doc.id, label: doc.title })),
-            ]}
+          <Label htmlFor="graph-to">{t`Updated to`}</Label>
+          <Input
+            id="graph-to"
+            type="date"
+            value={search.to ?? ""}
+            onChange={(event) => onSearchChange({ to: day(event.target.value) })}
           />
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <Label htmlFor="graph-from">{t`Updated from`}</Label>
-            <Input
-              id="graph-from"
-              type="date"
-              value={search.from ?? ""}
-              onChange={(event) => onSearchChange({ from: day(event.target.value) })}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="graph-to">{t`Updated to`}</Label>
-            <Input
-              id="graph-to"
-              type="date"
-              value={search.to ?? ""}
-              onChange={(event) => onSearchChange({ to: day(event.target.value) })}
-            />
-          </div>
-        </div>
-      </form>
-      <section aria-label={label} className="min-w-0">
+      </div>
+    </form>
+  )
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <section aria-label={label} className="relative min-h-0 flex-1">
         {graph.isPending ? (
-          <LoadingRows rows={6} />
+          <div className="p-6">
+            <LoadingRows rows={6} />
+          </div>
         ) : graph.isError ? (
           <ErrorMessage error={graph.error} />
         ) : graph.data.nodes.length === 0 ? (
-          <EmptyState
-            title={t`Nothing to show.`}
-            description={t`No docs, tasks or events match these filters.`}
-          />
+          <div className="p-6">
+            <EmptyState
+              title={t`Nothing to show.`}
+              description={t`No docs, tasks or events match these filters.`}
+            />
+          </div>
         ) : (
-          <GraphView data={graph.data} label={label} className="h-[calc(100vh-16rem)] min-h-96" />
+          <GraphView data={graph.data} label={label} fill />
         )}
       </section>
+      <div className="absolute end-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] w-72 flex-col items-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label={t`Graph settings`}
+          aria-expanded={settingsOpen}
+          aria-controls="graph-settings"
+          className="bg-surface/90 backdrop-blur"
+          onClick={() => setSettingsOpen(!settingsOpen)}
+        >
+          <Settings2 aria-hidden="true" />
+        </Button>
+        {settingsOpen && (
+          <div className="w-full overflow-y-auto rounded-lg border border-hairline bg-surface/95 p-3 shadow-md backdrop-blur">
+            {filters}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -30,7 +30,8 @@ export const VaultMenu = ({ projectId, onImport }: VaultMenuProps) => {
           <Button
             type="button"
             size="icon-sm"
-            variant="outline"
+            variant="ghost"
+            className="text-fg-muted"
             aria-label={t`Vault import and export`}
           />
         }

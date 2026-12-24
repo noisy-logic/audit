@@ -8,6 +8,7 @@ import { yUndoPluginKey } from "@tiptap/y-tiptap"
 import { typeInto } from "../../../test/editor.ts"
 import { findKey, findMatches, FindReplace } from "./find-replace.ts"
 import { moveBlock, ObsidianKeys } from "./obsidian-keys.ts"
+import { WikilinkInput } from "../mentions/wikilink-query.ts"
 
 /** A doc editor bound to its own Y.Doc, as the collaborative editor is. */
 const makeEditor = (html: string, ydoc = new Y.Doc()) => {
@@ -18,6 +19,7 @@ const makeEditor = (html: string, ydoc = new Y.Doc()) => {
       Collaboration.configure({ document: ydoc, field: "default" }),
       ObsidianKeys,
       FindReplace,
+      WikilinkInput,
     ],
   })
   editor.commands.setContent(html)
@@ -75,6 +77,15 @@ describe("find and replace in a note", () => {
     expect(lines(editor)).toEqual(["goal the goal.", "goal again"])
     editor.commands.undo()
     expect(lines(editor)).toEqual(["Plan the plan.", "PLAN again"])
+    editor.destroy()
+  })
+
+  test("ignores accents, and a replacement covers the accented letters", () => {
+    const { editor } = makeEditor("<p>Un café, un CAFÉ.</p>")
+    expect(findMatches(editor.state.doc, "cafe", false)).toHaveLength(2)
+    editor.commands.setFindQuery("cafe")
+    editor.commands.replaceAllMatches("tea")
+    expect(lines(editor)).toEqual(["Un tea, un tea."])
     editor.destroy()
   })
 
@@ -166,6 +177,44 @@ describe("Obsidian's editing keys", () => {
     editor.commands.setTextSelection(1)
     await typeInto(editor, "(")
     expect(lines(editor)).toEqual(["(very (important) note"])
+    editor.destroy()
+  })
+})
+
+describe("paired brackets", () => {
+  test("an opening bracket closes itself; typing the closer steps over it", async () => {
+    const { editor } = makeEditor("<p>x</p>")
+    editor.commands.setTextSelection(2)
+    await typeInto(editor, " (a")
+    expect(lines(editor)).toEqual(["x (a)"])
+    await typeInto(editor, ") b")
+    expect(lines(editor)).toEqual(["x (a) b"])
+    editor.destroy()
+  })
+
+  test("[[Title]] typed with pairing still becomes one link, with no brackets left over", async () => {
+    const { editor } = makeEditor("<p></p>")
+    editor.commands.setTextSelection(1)
+    await typeInto(editor, "See [[Plan")
+    expect(lines(editor)).toEqual(["See [[Plan]]"])
+    await typeInto(editor, "]]")
+    const links: unknown[] = []
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "wikilink") links.push(node.attrs.title)
+    })
+    expect(links).toEqual(["Plan"])
+    expect(editor.state.doc.textContent).not.toContain("]")
+    editor.destroy()
+  })
+
+  test("Ctrl/⌘+K starts a Markdown link around the selection", () => {
+    const { editor } = makeEditor("<p>docs here</p>")
+    editor.commands.setTextSelection({ from: 1, to: 5 })
+    editor.view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }),
+    )
+    expect(lines(editor)).toEqual(["[docs]( here"])
+    expect(editor.state.selection.from).toBe(8)
     editor.destroy()
   })
 })

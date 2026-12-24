@@ -58,6 +58,11 @@ export interface PickerConfig<Item> {
   readonly node: (item: Item) => JSONContent
   /** The node is a block: it replaces the trigger's now-empty paragraph, with no space after it. */
   readonly block?: boolean
+  /**
+   * Closing text an editor may have typed already after the query (the `]]` brackets pair to);
+   * a chosen item takes its place too.
+   */
+  readonly close?: string
 }
 
 /**
@@ -90,7 +95,14 @@ export const createPickerExtension = <Item>(config: PickerConfig<Item>): PickerE
               state.doc.textBetween(Math.max(range.from - 1, 0), range.from, "\n", "\n"),
             ) ?? true,
           items: () => [],
-          command: ({ editor, range, props }) => {
+          command: ({ editor, range: typed, props }) => {
+            const close = config.close ?? ""
+            const after = editor.state.doc.textBetween(
+              typed.to,
+              Math.min(typed.to + close.length, editor.state.doc.content.size),
+            )
+            const range =
+              close !== "" && after === close ? { ...typed, to: typed.to + close.length } : typed
             if (config.block === true) {
               editor.chain().focus().deleteRange(range).insertContent(config.node(props)).run()
               return
@@ -140,6 +152,7 @@ export const MentionPicker: MentionPickerExtension = createPickerExtension<Menti
 export const WikilinkPicker: PickerExtension<WikilinkItem> = createPickerExtension<WikilinkItem>({
   name: "wikilinkPicker",
   char: "[[",
+  close: "]]",
   allowSpaces: true,
   allowedPrefixes: null,
   allow: (text, before) => before !== "!" && !text.includes("]]"),

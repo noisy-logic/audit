@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import { textStats } from "./doc-stats.ts"
+import { matchesDocSearch, parseDocSearch } from "./doc-search-query.ts"
 import { ancestorIds, buildTree, descendantCounts, sortTree } from "./tree.ts"
 import { DEFAULT_LAYOUT, parseLayout, toggleBookmarkIn } from "./workspace-layout.ts"
 
@@ -86,5 +87,22 @@ describe("workspace layout", () => {
     const once = toggleBookmarkIn(DEFAULT_LAYOUT, mark)
     expect(once.bookmarks).toEqual([mark])
     expect(toggleBookmarkIn(once, mark).bookmarks).toEqual([])
+  })
+})
+
+describe("search operators", () => {
+  test("file: and path: are split from the words, quoted or not", () => {
+    expect(parseDocSearch('launch file:plan path:"Weekly notes" tag:ops')).toEqual({
+      words: "launch tag:ops",
+      file: ["plan"],
+      path: ["weekly notes"],
+    })
+  })
+
+  test("path: matches a folder above the doc; file: the doc's own title", () => {
+    const docs = [doc("w", "root", "Weekly notes", 1), doc("n", "w", "Monday plan", 1)]
+    const query = parseDocSearch('file:plan path:"weekly"')
+    expect(matchesDocSearch(query, "n" as DocId, "Monday plan", docs)).toBe(true)
+    expect(matchesDocSearch(query, "w" as DocId, "Weekly notes", docs)).toBe(false)
   })
 })

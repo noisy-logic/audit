@@ -102,7 +102,7 @@ export const StatusBar = ({
   })
   const stats = useStats(editor)
   const linkCount = backlinks.data?.reduce((sum, group) => sum + group.items.length, 0) ?? 0
-  const number = (value: number) => i18n.number(value)
+  const number = (value: number) => new Intl.NumberFormat(i18n.locale).format(value)
   const viewLabel: Record<DocView, string> = {
     read: t`Read`,
     edit: t`Edit`,

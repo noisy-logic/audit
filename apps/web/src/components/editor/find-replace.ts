@@ -30,6 +30,23 @@ const EMPTY: FindState = {
 /** One character stands for every inline leaf (a chip, an image), so offsets map to positions. */
 const LEAF = "\ufffc"
 
+/**
+ * Text as find compares it: accents dropped (`cafe` finds `café`, as Obsidian 1.16 does) and,
+ * unless case matters, lower-cased; `source[i]` is the index in the original of folded char `i`.
+ */
+const fold = (raw: string, caseSensitive: boolean) => {
+  let text = ""
+  const source: number[] = []
+  for (let index = 0; index < raw.length; index++) {
+    const char = raw[index] ?? ""
+    const base = char.normalize("NFD").replace(/\p{M}/gu, "")
+    const folded = caseSensitive ? base : base.toLocaleLowerCase()
+    for (let at = 0; at < folded.length; at++) source.push(index)
+    text += folded
+  }
+  return { text, source }
+}
+
 /** Every match of `query` in the text blocks of `doc`, in document order. */
 export const findMatches = (
   doc: ProseMirrorNode,
@@ -37,18 +54,19 @@ export const findMatches = (
   caseSensitive: boolean,
 ): ReadonlyArray<FindRange> => {
   if (query === "") return []
-  const needle = caseSensitive ? query : query.toLocaleLowerCase()
+  const needle = fold(query, caseSensitive).text
+  if (needle === "") return []
   const out: FindRange[] = []
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true
     const raw = node.textBetween(0, node.content.size, undefined, LEAF)
-    const text = caseSensitive ? raw : raw.toLocaleLowerCase()
-    // Lower-casing can change a string's length (e.g. "İ"); such blocks are searched as written.
-    const haystack = text.length === raw.length ? text : raw
-    let at = haystack.indexOf(needle)
+    const { text, source } = fold(raw, caseSensitive)
+    let at = text.indexOf(needle)
     while (at !== -1) {
-      out.push({ from: pos + 1 + at, to: pos + 1 + at + needle.length })
-      at = haystack.indexOf(needle, at + Math.max(needle.length, 1))
+      const start = source[at] ?? 0
+      const end = (source[at + needle.length - 1] ?? start) + 1
+      out.push({ from: pos + 1 + start, to: pos + 1 + end })
+      at = text.indexOf(needle, at + needle.length)
     }
     return false
   })

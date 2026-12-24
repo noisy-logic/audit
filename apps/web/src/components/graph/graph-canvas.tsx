@@ -39,6 +39,7 @@ interface NodeAttributes {
   y: number
   readonly size: number
   readonly color: string
+  readonly faded: string
   readonly label: string
   readonly index: number
 }
@@ -48,7 +49,15 @@ interface NodeState {
   isNear: boolean
 }
 
+/** `#rrggbb` at `alpha`, the faded colour of a node while another one is hovered. */
+const faded = (hex: string, alpha: number) => {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`
+}
+
 const EDGE = { light: "#c4c4cc", dark: "#52525b" }
+const EDGE_FADED = { light: "rgba(196, 196, 204, 0.25)", dark: "rgba(82, 82, 91, 0.3)" }
+const EDGE_NEAR = { light: "#8b8b96", dark: "#a1a1aa" }
 const LABEL = { light: "#18181b", dark: "#f4f4f5" }
 /** Nodes the no-WebGL list shows. */
 const FALLBACK_ROWS = 500
@@ -93,8 +102,10 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
       graph.addNode(node.id, {
         x: positions[index * 2] ?? 0,
         y: positions[index * 2 + 1] ?? 0,
-        size: (node.id === rootId ? 9 : 3) + Math.min(9, Math.sqrt(links) * 1.5),
+        // Small dots that grow with their links, as in Obsidian's graph view.
+        size: (node.id === rootId ? 6 : 2.5) + Math.min(7, Math.sqrt(links) * 1.2),
         color: NODE_COLORS[node.type],
+        faded: faded(NODE_COLORS[node.type], 0.2),
         label: node.title,
         index,
       })
@@ -105,7 +116,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
       const source = indexOf.get(edge.source)
       const target = indexOf.get(edge.target)
       if (source === undefined || target === undefined) continue
-      graph.addEdge(edge.source, edge.target, { color: EDGE[theme], size: 1 })
+      graph.addEdge(edge.source, edge.target, { color: EDGE[theme], size: 0.6 })
       edges.push(source, target)
     }
 
@@ -125,6 +136,12 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
           nodes: [
             DEFAULT_STYLES.nodes,
             { labelColor: LABEL[theme] },
+            {
+              color: (attributes, state, graphState) =>
+                graphState.hasHovered && !state.isNear && !state.isHovered
+                  ? attributes.faded
+                  : attributes.color,
+            },
             { whenState: "isNear", then: { labelVisibility: "visible", depth: "topNodes" } },
             {
               whenState: "isHighlighted",
@@ -135,7 +152,16 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
               },
             },
           ],
-          edges: [DEFAULT_STYLES.edges, { whenState: "isHighlighted", then: { size: 2 } }],
+          edges: [
+            DEFAULT_STYLES.edges,
+            {
+              color: (attributes, state, graphState) =>
+                graphState.hasHovered && !state.isHighlighted
+                  ? EDGE_FADED[theme]
+                  : attributes.color,
+            },
+            { whenState: "isHighlighted", then: { size: 1.5, color: EDGE_NEAR[theme] } },
+          ],
         },
         /* oxlint-enable unicorn/no-thenable */
         settings: {

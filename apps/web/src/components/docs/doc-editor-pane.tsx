@@ -241,6 +241,8 @@ const DocPaneBody = ({
     null,
   )
   const [propertiesOpen, setPropertiesOpen] = useState(true)
+  const [addingProperty, setAddingProperty] = useState(false)
+  const hasProperties = Object.keys(doc.properties).length > 0
   const editorRef = useRef<Editor | null>(null)
   const sourceRef = useRef<TextSurface | null>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
@@ -415,6 +417,16 @@ const DocPaneBody = ({
                     {source ? t`Leave source mode` : t`Source mode`}
                   </MenuItem>
                 )}
+                {canWrite && (
+                  <MenuItem
+                    onClick={() => {
+                      setPropertiesOpen(true)
+                      setAddingProperty(true)
+                    }}
+                  >
+                    {t`Add property`}
+                  </MenuItem>
+                )}
                 <MenuItem onClick={() => onReadableChange(!readable)}>
                   {readable ? t`Use the full line length` : t`Readable line length`}
                 </MenuItem>
@@ -492,6 +504,7 @@ const DocPaneBody = ({
               onReveal,
               onOpenProperties: () => {
                 setPropertiesOpen(true)
+                if (!hasProperties && canWrite) setAddingProperty(true)
                 requestAnimationFrame(() => {
                   const panel = document.getElementById(`doc-properties-${docId}`)
                   panel?.scrollIntoView({ block: "start" })
@@ -570,7 +583,7 @@ const DocPaneBody = ({
               <DailyNotePanel doc={doc} />
             </div>
           )}
-          {(canWrite || Object.keys(doc.properties).length > 0) && (
+          {(hasProperties || addingProperty) && (
             <section
               id={`doc-properties-${docId}`}
               aria-label={t`Note properties`}
@@ -591,7 +604,13 @@ const DocPaneBody = ({
               </button>
               {propertiesOpen && (
                 <div className="mt-2">
-                  <TypedProperties doc={doc} canWrite={canWrite} timezone={me.timezone} />
+                  <TypedProperties
+                    doc={doc}
+                    canWrite={canWrite}
+                    timezone={me.timezone}
+                    adding={addingProperty}
+                    onAddingChange={setAddingProperty}
+                  />
                 </div>
               )}
             </section>

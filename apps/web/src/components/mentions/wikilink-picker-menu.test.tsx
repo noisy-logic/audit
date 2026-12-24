@@ -13,6 +13,8 @@ import { BlockId, Wikilink } from "@audit/editor/extensions"
 import { apiRequests, serveApi } from "../../../test/api.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 import { WikilinkInput } from "./wikilink-query.ts"
+import { ObsidianKeys } from "../editor/obsidian-keys.ts"
+import { typeInto } from "../../../test/editor.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { useWikilinkPicker, WikilinkPickerMenu } = await import("./wikilink-picker-menu.tsx")
 
@@ -100,6 +102,7 @@ function DocLinkEditor({
       Wikilink,
       BlockId.configure({ updateDocument: false }),
       WikilinkInput,
+      ObsidianKeys,
       picker.extension,
     ],
     content: {
@@ -363,5 +366,29 @@ describe("Shift+Enter in the [[ picker", () => {
     press(editor, "Enter", true)
     expect(wikilinksOf(editor.getJSON())).toEqual([])
     expect(editor.getText()).toContain("plain text")
+  })
+})
+
+describe("[[ with paired brackets", () => {
+  test("typing [[ pairs to [[]], and picking a doc leaves no brackets behind", async () => {
+    const editor = await render()
+    await typeInto(editor, "See [[Ro")
+    expect(editor.getText()).toContain("[[Ro]]")
+    await waitFor(() => expect(rows()).toContain("RoadmapDoc"))
+    press(editor, "ArrowDown")
+    press(editor, "Enter")
+    await waitFor(() =>
+      expect(wikilinksOf(editor.getJSON())).toEqual([
+        {
+          targetType: "doc",
+          targetId: roadmap.entityId,
+          title: "Roadmap",
+          anchor: null,
+          alias: null,
+        },
+      ]),
+    )
+    expect(editor.getText()).not.toContain("]")
+    expect(editor.getText()).not.toContain("[")
   })
 })

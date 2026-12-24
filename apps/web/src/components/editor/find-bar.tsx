@@ -67,6 +67,7 @@ export const FindBar = ({
     close()
     return true
   }
+  const number = (value: number) => new Intl.NumberFormat(i18n.locale).format(value)
   const total = counts?.total ?? 0
   const position = (counts?.current ?? -1) + 1
 
@@ -99,7 +100,7 @@ export const FindBar = ({
             ? ""
             : total === 0
               ? t`No results`
-              : t`${i18n.number(Math.max(position, 1))} of ${i18n.number(total)}`}
+              : t`${number(Math.max(position, 1))} of ${number(total)}`}
         </span>
         <Button
           type="button"

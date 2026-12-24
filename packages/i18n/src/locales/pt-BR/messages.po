@@ -210,8 +210,8 @@ msgstr "{0} está visualizando"
 msgid "{0} mentions"
 msgstr "{0} menções"
 
-#. placeholder {0}: i18n.number(Math.max(position, 1))
-#. placeholder {1}: i18n.number(total)
+#. placeholder {0}: number(Math.max(position, 1))
+#. placeholder {1}: number(total)
 #: ../../apps/web/src/components/editor/find-bar.tsx
 msgid "{0} of {1}"
 msgstr "{0} de {1}"
@@ -749,8 +749,8 @@ msgid "Add a filter"
 msgstr "Adicionar um filtro"
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
-msgid "Add a property"
-msgstr "Adicionar uma propriedade"
+#~ msgid "Add a property"
+#~ msgstr "Adicionar uma propriedade"
 
 #: ../../apps/web/src/components/task-panel/subtasks.tsx
 msgid "Add a subtask"
@@ -810,9 +810,10 @@ msgstr "Adicionar ou remover pessoas"
 msgid "Add passkey"
 msgstr "Adicionar chave de acesso"
 
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-msgid "Add people after creating it."
-msgstr "Adicione pessoas depois de criá-la."
+#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../../apps/web/src/components/docs/typed-properties.tsx
+msgid "Add property"
+msgstr "Adicionar propriedade"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Add provider"
@@ -1618,6 +1619,7 @@ msgstr "Chamadas"
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/chat/composer.tsx
+#: ../../apps/web/src/components/docs/typed-properties.tsx
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 #: ../../apps/web/src/components/task-panel/description.tsx
@@ -2605,12 +2607,17 @@ msgstr "Padrões e políticas para todos no espaço de trabalho."
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/docs/comments-panel.tsx
+#: ../../apps/web/src/components/docs/doc-tree.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #: ../../apps/web/src/components/project-settings/labels-section.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Delete"
 msgstr "Excluir"
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+#~ msgid "Delete  documents?"
+#~ msgstr ""
 
 #. placeholder {0}: event.title
 #. placeholder {0}: project.name
@@ -2633,6 +2640,11 @@ msgstr "Excluir “{title}” e seu 1 subdocumento?"
 #: ../../apps/web/src/components/actions/doc-actions.ts
 msgid "Delete “{title}”?"
 msgstr "Excluir “{title}”?"
+
+#. placeholder {0}: selected.size
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Delete {0} documents?"
+msgstr "Excluir {0} documentos?"
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
@@ -2697,9 +2709,29 @@ msgstr "Excluir esta ocorrência"
 msgid "Delete view"
 msgstr "Excluir visualização"
 
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Delete…"
+msgstr "Excluir…"
+
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 msgid "Deleted"
 msgstr "Excluído"
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+#~ msgid "Deleted  documents."
+#~ msgstr ""
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+#~ msgid "Deleted  of  documents; you may not delete the others."
+#~ msgstr ""
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Deleted {deleted} documents."
+msgstr "{deleted} documentos excluídos."
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Deleted {deleted} of {total} documents; you may not delete the others."
+msgstr "{deleted} de {total} documentos excluídos; você não pode excluir os outros."
 
 #: ../../apps/web/src/components/task-panel/activity.tsx
 msgid "Deleted a comment"
@@ -2855,6 +2887,14 @@ msgid "Docs and tasks that mention this doc appear here."
 msgstr "Documentos e tarefas que mencionam este documento aparecem aqui."
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "docs inside a folder with that name"
+msgstr "documentos dentro de uma pasta com esse nome"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
+msgid "docs whose title has the text"
+msgstr "documentos cujo título contém o texto"
+
+#: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "docs with both words"
 msgstr "documentos com as duas palavras"
 
@@ -2863,8 +2903,8 @@ msgid "docs with the tag or one nested under it"
 msgstr "documentos com a tag ou uma aninhada nela"
 
 #: ../../apps/web/src/routes/_app.graph.tsx
-msgid "Docs, tasks and events across the workspace, and what they link to."
-msgstr "Documentos, tarefas e eventos de todo o espaço de trabalho, e o que eles vinculam."
+#~ msgid "Docs, tasks and events across the workspace, and what they link to."
+#~ msgstr "Documentos, tarefas e eventos de todo o espaço de trabalho, e o que eles vinculam."
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 msgid "Document content"
@@ -3185,6 +3225,10 @@ msgstr "incorporações"
 #: ../../apps/web/src/components/docs/embed.tsx
 msgid "Embeds stop at three levels."
 msgstr "Incorporações param em três níveis."
+
+#: ../../apps/web/src/components/docs/typed-properties.tsx
+msgid "Empty"
+msgstr "Vazio"
 
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 msgid "Enabled"
@@ -3776,6 +3820,10 @@ msgstr "Profundidade do grafo"
 msgid "Graph filters"
 msgstr "Filtros do grafo"
 
+#: ../../apps/web/src/routes/_app.p.$key.graph.tsx
+#~ msgid "Graph of "
+#~ msgstr ""
+
 #. placeholder {0}: project.name
 #: ../../apps/web/src/routes/_app.p.$key.graph.tsx
 msgid "Graph of {0}"
@@ -3784,6 +3832,10 @@ msgstr "Grafo de {0}"
 #: ../../apps/web/src/components/graph/local-graph-pane.tsx
 msgid "Graph of {title}"
 msgstr "Grafo de {title}"
+
+#: ../../apps/web/src/components/graph/global-graph.tsx
+msgid "Graph settings"
+msgstr "Configurações do grafo"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
@@ -4892,13 +4944,23 @@ msgid "move"
 msgstr "mover"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Move"
 msgstr "Mover"
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+#~ msgid "Move  documents"
+#~ msgstr ""
 
 #. placeholder {0}: card.key
 #: ../../apps/web/src/components/board/task-quick-edit.tsx
 msgid "Move {0}"
 msgstr "Mover {0}"
+
+#. placeholder {0}: selected.size
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Move {0} documents"
+msgstr "Mover {0} documentos"
 
 #. placeholder {0}: column.name
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
@@ -4939,7 +5001,7 @@ msgid "Move the line or list item up or down"
 msgstr "Mover a linha ou o item de lista para cima ou para baixo"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
-#: ../../apps/web/src/components/board/bulk-bar.tsx
+#: ../../apps/web/src/components/docs/doc-tree.tsx
 msgid "Move to"
 msgstr "Mover para"
 
@@ -4950,6 +5012,10 @@ msgstr "Mover para"
 #: ../../apps/web/src/components/actions/doc-actions.ts
 msgid "Move up"
 msgstr "Mover para cima"
+
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Move…"
+msgstr "Mover…"
 
 #. placeholder {0}: group.length
 #. placeholder {0}: ids.length
@@ -6632,6 +6698,10 @@ msgstr "A propriedade “{subject}” foi deixada de fora: um documento aceita n
 #: ../../apps/web/src/components/docs/import-issues.tsx
 msgid "Property link “{subject}” names nothing you can see and was kept as text."
 msgstr "O link de propriedade “{subject}” não aponta para nada que você possa ver e foi mantido como texto."
+
+#: ../../apps/web/src/components/docs/typed-properties.tsx
+msgid "Property name"
+msgstr "Nome da propriedade"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Protect your account and manage sign-ins."
@@ -8583,13 +8653,9 @@ msgstr "A conta e o acesso da pessoa são removidos."
 msgid "Theme"
 msgstr "Tema"
 
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "They are not linked to anything any more."
-msgstr "Não estão mais vinculados a nada."
-
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "They cannot sign in until an admin approves them."
-msgstr "Elas não podem entrar até um administrador aprovar."
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "They and the documents inside them are removed from the tree. Documents you may not delete are left as they are."
+msgstr "Eles e os documentos dentro deles saem da árvore. Os documentos que você não pode excluir ficam como estão."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "They lose access until reactivated."
@@ -8878,7 +8944,10 @@ msgstr "Resultado da ferramenta: {name}"
 msgid "Tool: {name}"
 msgstr "Ferramenta: {name}"
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
+#: ../../apps/web/src/components/docs/doc-tree.tsx
+msgid "Top level"
+msgstr "Nível superior"
+
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "Topic"
 msgstr "Tópico"

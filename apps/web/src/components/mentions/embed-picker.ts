@@ -7,6 +7,7 @@ import { createPickerExtension, type PickerExtension, type WikilinkItem } from "
 export const EmbedPicker: PickerExtension<WikilinkItem> = createPickerExtension<WikilinkItem>({
   name: "embedPicker",
   char: "![[",
+  close: "]]",
   allowSpaces: true,
   allowedPrefixes: null,
   allow: (text) => !text.includes("]]"),

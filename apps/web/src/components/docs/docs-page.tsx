@@ -69,6 +69,7 @@ import { StatusBar, type Collaborator, type DocView, type SyncState } from "./st
 import { TabBar, TAB_DRAG_TYPE } from "./tab-bar.tsx"
 import { sendPaneCommand } from "./pane-commands.ts"
 import { setQuickSwitcherOpen } from "./quick-switcher.tsx"
+import { openCommandPalette } from "../palette/palette-store.ts"
 import {
   toggleBookmarkIn,
   updateLayout,
@@ -235,6 +236,22 @@ export const DocsWorkspace = ({
       navigateInTab(before, { id: docId, projectKey })
     }
   }, [docId, projectKey])
+
+  // A new-doc request (the command palette, a sub-doc) opens its dialog from the file tree's
+  // toolbar, so the files view must be on screen.
+  useEffect(() => {
+    if (newRequest === undefined && subNew === null) return
+    setLayout((current) =>
+      current.leftOpen && current.leftView === "files"
+        ? current
+        : { ...current, leftOpen: true, leftView: "files" },
+    )
+  }, [newRequest, subNew, setLayout])
+  const [shownRequest, setShownRequest] = useState(newRequest)
+  if (shownRequest !== newRequest) {
+    setShownRequest(newRequest)
+    if (newRequest !== undefined && !md) setPhonePane("left")
+  }
 
   // The split shows one of the second group's tabs; it is remembered with the tabs, so browsing
   // in the main group, or coming back to the docs page later, keeps it.
@@ -546,6 +563,10 @@ export const DocsWorkspace = ({
       // Pressed outside the note's own text (the title, a side pane): find in the active note.
       handled()
       sendPaneCommand(here, code === "KeyF" ? "find" : "replace")
+    } else if (code === "KeyP" && !altKey && !shiftKey) {
+      // Ctrl/⌘+K inserts a link in a note, so the palette also answers to Ctrl/⌘+P here.
+      handled()
+      openCommandPalette()
     } else if (code === "KeyG" && !altKey && !shiftKey) {
       handled()
       void navigate({ to: projectKey === null ? "/graph" : `/p/${projectKey}/graph` })
@@ -594,16 +615,6 @@ export const DocsWorkspace = ({
           label={t`Today's project note`}
         />
       )}
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <NewDocDialog
-            parentId={activeSubNew?.parent ?? parentId}
-            hrefFor={hrefFor}
-            requestId={activeSubNew?.request ?? newRequest}
-          />
-        </div>
-        <VaultMenu projectId={projectId} onImport={() => setVaultParent(parentId)} />
-      </div>
       <DocTree
         docs={tree.data}
         activeDocId={docId}
@@ -619,6 +630,7 @@ export const DocsWorkspace = ({
         revealRequest={revealRequest}
         collapsed={collapsed}
         onCollapsedChange={setCollapsed}
+        rootId={parentId}
       />
     </div>
   )
@@ -628,6 +640,16 @@ export const DocsWorkspace = ({
       view={layout.leftView}
       onViewChange={(leftView) => setLayout((current) => ({ ...current, leftView }))}
       files={treeBody}
+      fileActions={
+        <>
+          <NewDocDialog
+            parentId={activeSubNew?.parent ?? parentId}
+            hrefFor={hrefFor}
+            requestId={activeSubNew?.request ?? newRequest}
+          />
+          <VaultMenu projectId={projectId} onImport={() => setVaultParent(parentId)} />
+        </>
+      }
       order={layout.treeSort}
       onOrderChange={(treeSort) => setLayout((current) => ({ ...current, treeSort }))}
       autoReveal={layout.autoReveal}
@@ -637,6 +659,7 @@ export const DocsWorkspace = ({
       onReveal={() => reveal()}
       projectId={projectId}
       projectKey={projectKey}
+      docs={docs}
       bookmarks={layout.bookmarks}
       onRemoveBookmark={(id) =>
         setLayout((current) => ({
@@ -761,9 +784,10 @@ export const DocsWorkspace = ({
         }}
         onOpenSide={wide ? () => openSide(id) : undefined}
         onOpenBelow={wide ? () => openSide(id, "down") : undefined}
-        onNewSubDoc={() =>
+        onNewSubDoc={() => {
           setSubNew({ parent: id, request: crypto.randomUUID(), forNewRequest: newRequest })
-        }
+          if (!md) setPhonePane("left")
+        }}
         onImportVault={() => setVaultParent(id)}
         focused={focused}
         onToggleFocus={toggleDocFocus}

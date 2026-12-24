@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react"
 import type { Editor } from "@tiptap/core"
+import type { DocNode } from "@audit/domain/docs/schema"
 import type { DocId, ProjectId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
@@ -38,7 +39,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { docHref } from "../../lib/entity-links.ts"
-import { searchResultsQuery, snippetParts } from "../../lib/search.ts"
+import { docSwitchQuery, searchResultsQuery, snippetParts } from "../../lib/search.ts"
+import { matchesDocSearch, parseDocSearch } from "./doc-search-query.ts"
 import { TagChip } from "../tags/tag-chip.tsx"
 import { TagTree } from "../tags/tags-pane.tsx"
 import { LocalGraphPane } from "../graph/local-graph-pane.tsx"
@@ -125,8 +127,10 @@ function SidePane<V extends string>({
 export interface LeftSidebarProps {
   readonly view: LeftView
   readonly onViewChange: (view: LeftView) => void
-  /** The file tree with its new-note row, rendered by the workspace. */
+  /** The file tree, rendered by the workspace. */
   readonly files: ReactNode
+  /** New document and vault buttons, first in the file tree's toolbar. */
+  readonly fileActions: ReactNode
   readonly order: TreeOrder
   readonly onOrderChange: (order: TreeOrder) => void
   readonly autoReveal: boolean
@@ -136,6 +140,8 @@ export interface LeftSidebarProps {
   readonly onReveal: () => void
   readonly projectId: ProjectId | null
   readonly projectKey: string | null
+  /** The docs of the tree, for `path:` searches. */
+  readonly docs: ReadonlyArray<DocNode>
   readonly bookmarks: ReadonlyArray<Bookmark>
   readonly onRemoveBookmark: (id: DocId) => void
   readonly onClose: () => void
@@ -175,6 +181,7 @@ export const LeftSidebar = (props: LeftSidebarProps) => {
             return (
               <SearchView
                 projectId={props.projectId}
+                docs={props.docs}
                 query={props.search}
                 onQueryChange={props.onSearchChange}
               />
@@ -262,6 +269,7 @@ const FilesView = (props: LeftSidebarProps) => {
   return (
     <div className="space-y-2 pt-2">
       <div role="toolbar" aria-label={t`File tree`} className="flex items-center gap-0.5">
+        {props.fileActions}
         <Menu>
           <Tooltip>
             <TooltipTrigger
@@ -328,10 +336,12 @@ const FilesView = (props: LeftSidebarProps) => {
  */
 const SearchView = ({
   projectId,
+  docs,
   query,
   onQueryChange,
 }: {
   readonly projectId: ProjectId | null
+  readonly docs: ReadonlyArray<DocNode>
   readonly query: string
   readonly onQueryChange: (query: string) => void
 }) => {
@@ -342,7 +352,9 @@ const SearchView = ({
   useEffect(() => {
     inputRef.current?.focus()
   }, [])
-  const q = query.trim()
+  const parsed = parseDocSearch(query)
+  const q = parsed.words
+  const titlesOnly = q === "" && parsed.file.length > 0
   const results = useQuery({
     ...searchResultsQuery({
       q,
@@ -353,7 +365,38 @@ const SearchView = ({
     enabled: q !== "",
     placeholderData: keepPreviousData,
   })
-  const hits = results.data?.hits ?? []
+  // `file:` alone needs no full-text search: the title matches answer it.
+  const titles = useQuery({
+    ...docSwitchQuery(parsed.file[0] ?? ""),
+    enabled: titlesOnly,
+    placeholderData: keepPreviousData,
+  })
+  const answer = titlesOnly ? titles : results
+  const hits: ReadonlyArray<{
+    readonly id: DocId
+    readonly title: string
+    readonly url: string
+    readonly snippet: string
+  }> = (
+    titlesOnly
+      ? (titles.data ?? [])
+          .filter(
+            (hit, index, all) => all.findIndex((other) => other.docId === hit.docId) === index,
+          )
+          .filter((hit) => scope === "all" || projectId === null || hit.projectId === projectId)
+          .map((hit) => ({
+            id: hit.docId,
+            title: hit.title,
+            url: docHref(hit.docId, hit.projectKey),
+            snippet: "",
+          }))
+      : (results.data?.hits ?? []).map((hit) => ({
+          id: hit.entityId as DocId,
+          title: hit.title,
+          url: hit.url,
+          snippet: hit.snippet,
+        }))
+  ).filter((hit) => matchesDocSearch(parsed, hit.id, hit.title, docs))
   return (
     <div className="space-y-3 pt-3 text-sm">
       <div className="flex items-center gap-1">
@@ -394,7 +437,7 @@ const SearchView = ({
           </Menu>
         )}
       </div>
-      {q === "" ? (
+      {q === "" && !titlesOnly ? (
         <dl className="space-y-1 text-xs text-fg-muted">
           <div>
             <dt className="inline font-mono text-fg">{t`word other`}</dt>{" "}
@@ -404,11 +447,19 @@ const SearchView = ({
             <dt className="inline font-mono text-fg">tag:area/sub</dt>{" "}
             <dd className="inline">{t`docs with the tag or one nested under it`}</dd>
           </div>
+          <div>
+            <dt className="inline font-mono text-fg">file:plan</dt>{" "}
+            <dd className="inline">{t`docs whose title has the text`}</dd>
+          </div>
+          <div>
+            <dt className="inline font-mono text-fg">path:"Weekly notes"</dt>{" "}
+            <dd className="inline">{t`docs inside a folder with that name`}</dd>
+          </div>
         </dl>
-      ) : results.isPending ? (
+      ) : answer.isPending ? (
         <LoadingRows />
-      ) : results.isError ? (
-        <ErrorMessage error={results.error} />
+      ) : answer.isError ? (
+        <ErrorMessage error={answer.error} />
       ) : hits.length === 0 ? (
         <EmptyState size="sm" icon={Search} title={t`No matches.`} />
       ) : (
@@ -418,7 +469,7 @@ const SearchView = ({
           </p>
           <ul aria-label={t`Search results`} className="space-y-2">
             {hits.map((hit) => (
-              <li key={hit.entityId}>
+              <li key={hit.id}>
                 <Link
                   to={hit.url}
                   className="block rounded-md px-2 py-1 hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"

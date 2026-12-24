@@ -1,7 +1,17 @@
 import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { X } from "lucide-react"
+import {
+  AlignLeft,
+  Calendar,
+  Hash,
+  Link2,
+  List,
+  Plus,
+  SquareCheck,
+  X,
+  type LucideIcon,
+} from "lucide-react"
 import type {
   DocNode,
   DocProperties,
@@ -94,25 +104,47 @@ const LinkPicker = ({
   )
 }
 
+const TYPE_ICONS: Record<DocPropertyType, LucideIcon> = {
+  text: AlignLeft,
+  number: Hash,
+  date: Calendar,
+  checkbox: SquareCheck,
+  list: List,
+  link: Link2,
+}
+
+/** A value field that looks like text until it is hovered or focused, as in a properties table. */
+const FIELD =
+  "h-7 border-transparent bg-transparent px-1.5 shadow-none hover:bg-tint focus-visible:border-control focus-visible:bg-surface dark:bg-transparent"
+
 /**
- * Typed properties of a doc (text, number, date, checkbox, list, link), Obsidian style. Every
- * change saves the whole set through `doc.properties`; read-only for viewers.
+ * Typed properties of a doc (text, number, date, checkbox, list, link), as a compact table: type
+ * icon, name and value on each row, and a quiet "Add property" line that opens the name and type
+ * fields. Every change saves the whole set through `doc.properties`; read-only for viewers.
  */
 export const TypedProperties = ({
   doc,
   canWrite,
   timezone,
+  adding: addingProp,
+  onAddingChange,
 }: {
   readonly doc: DocNode
   readonly canWrite: boolean
   /** The person's time zone: a new date property starts on their today. */
   readonly timezone: string
+  /** The add-property fields are open; kept by the caller when it opens them from a menu. */
+  readonly adding?: boolean
+  readonly onAddingChange?: (adding: boolean) => void
 }) => {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const [name, setName] = useState("")
   const [type, setType] = useState<DocPropertyType>("text")
   const [listDrafts, setListDrafts] = useState<Readonly<Record<string, string>>>({})
+  const [ownAdding, setOwnAdding] = useState(false)
+  const adding = addingProp ?? ownAdding
+  const setAdding = onAddingChange ?? setOwnAdding
   const save = useMutation({
     mutationFn: (properties: DocProperties) =>
       callApi((api) =>
@@ -140,17 +172,26 @@ export const TypedProperties = ({
   }
   const entries = Object.entries(properties)
   const newName = name.trim()
+  const added = () => {
+    setName("")
+    setAdding(false)
+  }
 
   return (
-    <section aria-label={t`Properties`} className="space-y-2 text-sm">
-      {entries.length === 0 && !canWrite ? null : (
-        <dl className="grid grid-cols-[minmax(6rem,10rem)_1fr_auto] items-center gap-x-3 gap-y-2">
+    <section aria-label={t`Properties`} className="text-sm">
+      {entries.length > 0 && (
+        <dl className="grid grid-cols-[minmax(7rem,11rem)_1fr_auto] items-center gap-x-1 gap-y-0.5">
           {entries.map(([key, property]) => {
             const label = t`${key} (${typeLabels[property.type]})`
+            const Icon = TYPE_ICONS[property.type]
             return (
-              <div key={key} className="contents">
-                <dt className="truncate text-fg-muted" title={key}>
-                  {key}
+              <div key={key} className="group contents">
+                <dt
+                  className="flex min-w-0 items-center gap-1.5 px-1 text-fg-muted"
+                  title={`${key} · ${typeLabels[property.type]}`}
+                >
+                  <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="truncate">{key}</span>
                 </dt>
                 <dd className="min-w-0">
                   {property.type === "text" && (
@@ -158,7 +199,8 @@ export const TypedProperties = ({
                       aria-label={label}
                       defaultValue={property.value}
                       disabled={!canWrite}
-                      className="h-8"
+                      placeholder={t`Empty`}
+                      className={FIELD}
                       onBlur={(event) => {
                         if (event.target.value !== property.value)
                           put(key, { type: "text", value: event.target.value })
@@ -171,7 +213,7 @@ export const TypedProperties = ({
                       type="number"
                       defaultValue={property.value}
                       disabled={!canWrite}
-                      className="h-8"
+                      className={FIELD}
                       onBlur={(event) => {
                         const value = Number(event.target.value)
                         if (Number.isFinite(value) && value !== property.value)
@@ -185,7 +227,7 @@ export const TypedProperties = ({
                       type="date"
                       value={property.value}
                       disabled={!canWrite}
-                      className="h-8"
+                      className={FIELD}
                       onChange={(event) => {
                         if (event.target.value !== "")
                           put(key, { type: "date", value: event.target.value })
@@ -198,7 +240,7 @@ export const TypedProperties = ({
                       type="checkbox"
                       checked={property.value}
                       disabled={!canWrite}
-                      className="size-4"
+                      className="ms-1.5 size-4 accent-[var(--accent)]"
                       onChange={(event) =>
                         put(key, { type: "checkbox", value: event.target.checked })
                       }
@@ -209,7 +251,8 @@ export const TypedProperties = ({
                       aria-label={label}
                       value={listDrafts[key] ?? property.value.join(", ")}
                       disabled={!canWrite}
-                      className="h-8"
+                      placeholder={t`Empty`}
+                      className={FIELD}
                       onChange={(event) =>
                         setListDrafts({ ...listDrafts, [key]: event.target.value })
                       }
@@ -224,7 +267,7 @@ export const TypedProperties = ({
                     />
                   )}
                   {property.type === "link" && (
-                    <div className="space-y-1">
+                    <div className="space-y-1 px-1.5">
                       <LinkTitle id={property.value} />
                       {canWrite && (
                         <LinkPicker
@@ -239,8 +282,9 @@ export const TypedProperties = ({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-xs"
                     aria-label={t`Remove ${key}`}
+                    className="text-fg-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                     onClick={() => remove(key)}
                   >
                     <X aria-hidden="true" />
@@ -253,21 +297,38 @@ export const TypedProperties = ({
           })}
         </dl>
       )}
-      {canWrite && (
-        <div className="flex flex-wrap items-end gap-2">
+      {canWrite && !adding && (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="mt-0.5 inline-flex items-center gap-1.5 rounded px-1 py-1 text-fg-muted hover:bg-tint hover:text-fg focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+        >
+          <Plus aria-hidden="true" className="size-3.5" />
+          <Trans>Add property</Trans>
+        </button>
+      )}
+      {canWrite && adding && (
+        <div className="mt-1 flex flex-wrap items-start gap-2">
           <Input
+            ref={(element) => element?.focus()}
             aria-label={t`New property name`}
-            placeholder={t`Add a property`}
+            placeholder={t`Property name`}
             value={name}
             maxLength={64}
-            className="h-8 w-40"
+            className="h-7 w-40"
             onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") added()
+            }}
           />
           <select
             aria-label={t`New property type`}
             value={type}
-            onChange={(event) => setType(event.target.value as DocPropertyType)}
-            className="h-8 rounded-md border bg-transparent px-2"
+            onChange={(event) => {
+              const next = TYPES.find((option) => option === event.target.value)
+              if (next !== undefined) setType(next)
+            }}
+            className="h-7 rounded-md border bg-transparent px-2"
           >
             {TYPES.map((option) => (
               <option key={option} value={option}>
@@ -281,7 +342,7 @@ export const TypedProperties = ({
               onPick={(id) => {
                 if (newName === "" || newName in properties) return
                 put(newName, { type: "link", value: id })
-                setName("")
+                added()
               }}
             />
           ) : (
@@ -293,12 +354,15 @@ export const TypedProperties = ({
                 const value = emptyValue(type, clockVars(new Date(), timezone).date)
                 if (value === null) return
                 put(newName, value)
-                setName("")
+                added()
               }}
             >
               <Trans>Add</Trans>
             </Button>
           )}
+          <Button type="button" size="sm" variant="ghost" onClick={added}>
+            <Trans>Cancel</Trans>
+          </Button>
         </div>
       )}
       {save.isError && <ErrorMessage error={save.error} />}

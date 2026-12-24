@@ -595,3 +595,49 @@
     outline: 1px solid var(--accent);
   }
 }
+
+/*
+ * Internal links in the docs editor read as text, as in a Markdown note editor: the accent colour
+ * with a quiet underline that firms up on hover, no box. Doc links show no icon; tasks, people,
+ * events and files keep their small one. Links to docs that do not exist yet are dimmer. Chat,
+ * comments and previews keep their chips. Unlayered, so it wins over the chip's own utilities.
+ */
+.doc-text [data-link-chip] {
+  display: inline;
+  gap: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  font-weight: inherit;
+  white-space: normal;
+}
+.doc-text [data-link-chip] > span {
+  white-space: normal;
+}
+.doc-text [data-link-chip] > svg {
+  display: inline;
+  width: 0.85em;
+  height: 0.85em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.05em;
+  opacity: 0.75;
+}
+.doc-text [data-link-chip][data-link-type="doc"] > svg {
+  display: none;
+}
+.doc-text a[data-link-chip] {
+  color: var(--link);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, var(--link) 35%, transparent);
+}
+.doc-text a[data-link-chip]:hover {
+  text-decoration-color: var(--link);
+}
+.doc-text [data-link-chip][data-unresolved] {
+  color: color-mix(in oklch, var(--link) 55%, var(--fg-muted));
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in oklch, var(--link) 35%, transparent);
+}

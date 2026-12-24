@@ -19,7 +19,18 @@ import {
 } from "@dnd-kit/core"
 import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react"
 import type { DocNode } from "@audit/domain/docs/schema"
-import type { DocId } from "@audit/domain/ids"
+import type { DocId, EntityId } from "@audit/domain/ids"
+import { Button } from "@audit/ui/button.tsx"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@audit/ui/dialog.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { ConfirmDialog } from "../actions/confirm-dialog.tsx"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { useMoveDoc } from "../actions/doc-actions.ts"
 import type { EntityTarget } from "../actions/types.ts"
@@ -29,6 +40,7 @@ import {
   descendantCounts,
   moveFor,
   sortTree,
+  subtreeIds,
   visibleRows,
   type DropPlacement,
   type MoveTarget,
@@ -58,12 +70,17 @@ interface DocTreeProps {
   readonly autoReveal?: boolean | undefined
   /** Bumped to reveal the active doc once (the "Reveal in file tree" command). */
   readonly revealRequest?: number | undefined
+  /** Where "Top level" moves selected docs: the project or the space. */
+  readonly rootId?: EntityId | undefined
   /** Collapsed rows; the tree keeps its own when the caller does not. */
   readonly collapsed?: ReadonlySet<string> | undefined
   readonly onCollapsedChange?: ((next: ReadonlySet<string>) => void) | undefined
 }
 
 const ROW_ATTR = "data-doc-row"
+const TOP = "top"
+const BAR_BUTTON =
+  "rounded px-1 hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
 
 /**
  * The file tree: docs as an indented tree, like Obsidian's file explorer. Drag to reorder or nest
@@ -86,6 +103,7 @@ export const DocTree = ({
   revealRequest,
   collapsed: controlled,
   onCollapsedChange,
+  rootId,
 }: DocTreeProps) => {
   const { t } = useLingui()
   const navigate = useNavigate()
@@ -99,6 +117,9 @@ export const DocTree = ({
   const anchor = useRef<string | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [bulk, setBulk] = useState<"move" | "delete" | null>(null)
+  const [bulkPending, setBulkPending] = useState(false)
+  const [moveTarget, setMoveTarget] = useState<string>(TOP)
   const listRef = useRef<HTMLUListElement>(null)
   // A drag starts only after the pointer moves: a drag swallows the click that ends it, so a
   // plain click on a row would skip the router and reload the whole page at the link's href.
@@ -170,6 +191,44 @@ export const DocTree = ({
     } catch {
       toast.error(t`Could not move every document.`)
     }
+    void queryClient.invalidateQueries({ queryKey: ["docs"] })
+  }
+
+  /** The selected docs in tree order, without those inside another selected doc. */
+  const selectedRoots = () => {
+    const ids = rows.map((row) => row.doc.id as DocId).filter((id) => selected.has(id))
+    return ids.filter((id) => !ancestorIds(docs, id).some((above) => selected.has(above)))
+  }
+  // A doc cannot move into itself or anything below it.
+  const blockedTargets = new Set<string>(
+    bulk === "move" ? [...selected].flatMap((id) => [...subtreeIds(docs, id as DocId)]) : [],
+  )
+
+  const moveSelected = async (parentId: EntityId) => {
+    setBulkPending(true)
+    await moveMany(selectedRoots(), { parentId })
+    setBulkPending(false)
+    setBulk(null)
+    setSelected(new Set())
+  }
+
+  const deleteSelected = async () => {
+    setBulkPending(true)
+    let deleted = 0
+    for (const id of selectedRoots()) {
+      try {
+        await callApi((api) => api.docs.delete({ params: { docId: id }, payload: {} }))
+        deleted++
+      } catch {
+        // Counted below: the rest still go.
+      }
+    }
+    const total = selectedRoots().length
+    if (deleted === total) toast.success(t`Deleted ${deleted} documents.`)
+    else toast.error(t`Deleted ${deleted} of ${total} documents; you may not delete the others.`)
+    setBulkPending(false)
+    setBulk(null)
+    setSelected(new Set())
     void queryClient.invalidateQueries({ queryKey: ["docs"] })
   }
 
@@ -328,6 +387,14 @@ export const DocTree = ({
               {t`Bookmark`}
             </button>
           )}
+          {rootId !== undefined && (
+            <button type="button" className={BAR_BUTTON} onClick={() => setBulk("move")}>
+              {t`Move…`}
+            </button>
+          )}
+          <button type="button" className={BAR_BUTTON} onClick={() => setBulk("delete")}>
+            {t`Delete…`}
+          </button>
           <button
             type="button"
             className="rounded px-1 hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
@@ -337,6 +404,57 @@ export const DocTree = ({
           </button>
         </div>
       )}
+      <ConfirmDialog
+        open={bulk === "delete"}
+        title={t`Delete ${selected.size} documents?`}
+        description={t`They and the documents inside them are removed from the tree. Documents you may not delete are left as they are.`}
+        confirmLabel={t`Delete`}
+        pending={bulkPending}
+        onOpenChange={(open) => {
+          if (!open) setBulk(null)
+        }}
+        onConfirm={() => void deleteSelected()}
+      />
+      <Dialog
+        open={bulk === "move"}
+        onOpenChange={(open) => {
+          if (!open) setBulk(null)
+        }}
+      >
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>{t`Move ${selected.size} documents`}</DialogTitle>
+          </DialogHeader>
+          <Label htmlFor="bulk-move-target">{t`Move to`}</Label>
+          <Select
+            id="bulk-move-target"
+            value={moveTarget}
+            onValueChange={setMoveTarget}
+            options={[
+              { value: TOP, label: t`Top level` },
+              ...rows
+                .filter((row) => !blockedTargets.has(row.doc.id))
+                .map((row) => ({
+                  value: row.doc.id as string,
+                  label: `${"\u2003".repeat(row.depth)}${row.doc.title || t`Untitled`}`,
+                })),
+            ]}
+          />
+          <DialogFooter>
+            <Button
+              type="button"
+              disabled={bulkPending}
+              onClick={() =>
+                void moveSelected(
+                  moveTarget === TOP ? (rootId as EntityId) : (moveTarget as EntityId),
+                )
+              }
+            >
+              {t`Move`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <DndContext
         sensors={sensors}
         onDragEnd={onDragEnd}
