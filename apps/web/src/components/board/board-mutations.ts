@@ -117,7 +117,8 @@ export const useUpdateCard = (boardId: BoardId) => {
   })
 }
 
-export const useBulkAction = (boardId: BoardId) => {
+/** Bulk changes; `null` when the tasks may sit on several boards (My tasks). */
+export const useBulkAction = (boardId: BoardId | null) => {
   const { t } = useLingui()
   const queryClient = useQueryClient()
 
@@ -149,8 +150,13 @@ export const useBulkAction = (boardId: BoardId) => {
       }
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["board", boardId] })
-      await queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: boardId === null ? ["board"] : ["board", boardId],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+        queryClient.invalidateQueries({ queryKey: keys.mine }),
+      ])
     },
     onError: () => {
       toast.error(t`The bulk action failed. Nothing was changed.`)

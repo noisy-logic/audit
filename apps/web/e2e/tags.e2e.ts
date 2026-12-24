@@ -89,8 +89,8 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
   // The board's tag filter keeps only the tagged task, and stays in the URL.
   await page.goto(`/p/${key}/board`)
   await expect(page.getByRole("button", { name: otherTitle, exact: true })).toBeVisible()
-  const filters = page.getByRole("button", { name: "Filters", exact: true })
-  if (await filters.isVisible()) await filters.click()
+  await page.getByRole("button", { name: "Filter", exact: true }).click()
+  await page.getByRole("option", { name: "Tag", exact: true }).click()
   const tagFilter = page.getByRole("combobox", { name: "Tag", exact: true })
   await tagFilter.fill(area)
   await tagFilter.press("Enter")

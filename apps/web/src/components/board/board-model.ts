@@ -135,18 +135,3 @@ const decodeQuery = Schema.decodeUnknownOption(ListTasksQuery)
 /** Search params for the board route: invalid input resets to no filters. */
 export const validateBoardSearch = (search: Record<string, unknown>): ListTasksQuery =>
   Option.getOrElse(decodeQuery(search), (): ListTasksQuery => ({}))
-
-/** Filter changes; `undefined`, `""` or `false` clear a field, except `completed: false`. */
-export type FilterPatch = { readonly [K in keyof ListTasksQuery]?: string | boolean | undefined }
-
-/**
- * Merges a patch into a query, dropping empty values so the URL stays clean. `completed: false`
- * is a filter (open tasks only), not an empty value.
- */
-export const patchQuery = (query: ListTasksQuery, patch: FilterPatch): ListTasksQuery =>
-  Object.fromEntries(
-    Object.entries({ ...query, ...patch }).filter(
-      ([key, value]) =>
-        value !== undefined && value !== "" && (value !== false || key === "completed"),
-    ),
-  ) as ListTasksQuery

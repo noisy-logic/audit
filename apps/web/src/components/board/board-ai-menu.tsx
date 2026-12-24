@@ -3,6 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { Sparkles } from "lucide-react"
 import type { AiProposalId, BoardId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
+import { Spinner } from "@audit/ui/spinner.tsx"
 import { ProposalCard } from "../ai/assistant-parts.tsx"
 import { useAiAction } from "../ai/ai-text-dialog.tsx"
 import { ErrorMessage } from "../feedback.tsx"
@@ -44,10 +45,17 @@ export function useTriage(boardId: BoardId): TriageState {
 
 /** Toolbar trigger. Suggested changes arrive as proposals and are applied only after approval. */
 export function TriageButton({ triage }: { readonly triage: TriageState }) {
+  const { t } = useLingui()
   return (
-    <Button variant="outline" size="sm" disabled={triage.pending} onClick={triage.run}>
-      <Sparkles aria-hidden="true" className="size-4" />
-      <Trans>Triage backlog</Trans>
+    <Button
+      variant="outline"
+      disabled={triage.pending}
+      aria-busy={triage.pending}
+      aria-label={t`Triage backlog`}
+      onClick={triage.run}
+    >
+      {triage.pending ? <Spinner /> : <Sparkles aria-hidden="true" />}
+      <span className="max-lg:sr-only">{t`Triage backlog`}</span>
     </Button>
   )
 }
@@ -58,10 +66,17 @@ export function TriageResultPanel({ triage }: { readonly triage: TriageState }) 
   const { result } = triage
   if (!triage.isError && result === null) return null
   return (
-    <div className="space-y-3">
-      {triage.isError ? <ErrorMessage error={triage.error} /> : null}
+    <div className="mb-3 max-h-[40vh] shrink-0 space-y-3 overflow-y-auto">
+      {triage.isError ? <ErrorMessage error={triage.error} onRetry={triage.run} /> : null}
       {result === null ? null : (
-        <section aria-label={t`Backlog triage`} className="space-y-3 rounded-lg border p-4">
+        <section
+          aria-label={t`Backlog triage`}
+          className="space-y-3 rounded-lg border border-hairline bg-surface p-4"
+        >
+          <h2 className="flex items-center gap-2 text-base font-semibold text-fg-strong">
+            <Sparkles aria-hidden="true" className="size-4 text-fg-muted" />
+            {t`Backlog triage`}
+          </h2>
           {result.text === "" ? null : <MarkdownText markdown={result.text} className="text-sm" />}
           {result.proposals.length === 0 ? (
             <p className="text-sm text-fg-muted">

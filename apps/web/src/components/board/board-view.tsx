@@ -13,7 +13,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core"
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { Member } from "@audit/domain/identity/schema"
 import type { Label } from "@audit/domain/projects/schema"
 import type {
@@ -34,13 +34,19 @@ import {
 import type { MoveColumn } from "../actions/types.ts"
 import { BoardColumn } from "./board-column.tsx"
 import { TaskCardBody } from "./task-card.tsx"
+import { useCollapsedColumns } from "./hooks.ts"
 
+const NO_IDS: ReadonlyArray<string> = []
+
+/** Handlers must keep their identity across renders: columns and cards are memoised on them. */
 export interface BoardViewProps {
   readonly view: BoardViewModel
   readonly labels: ReadonlyMap<string, Label>
   readonly members: ReadonlyMap<string, Member>
   readonly selected: ReadonlySet<string>
   readonly reduced: boolean
+  /** Shows each column's quick-add field; off for people who cannot create tasks. */
+  readonly canAdd?: boolean
   readonly onToggle: (taskId: string) => void
   readonly onOpen: (card: TaskCardModel) => void
   readonly onFocus: (taskId: string) => void
@@ -58,6 +64,7 @@ export function BoardView({
   members,
   selected,
   reduced,
+  canAdd = true,
   onToggle,
   onOpen,
   onFocus,
@@ -162,10 +169,15 @@ export function BoardView({
   }
 
   const activeTask = activeId === null ? undefined : findTask(view, activeId)
-  const moveColumns: ReadonlyArray<MoveColumn> = view.columns.map((column) => ({
-    id: column.id,
-    name: column.name,
-  }))
+  const moveColumns: ReadonlyArray<MoveColumn> = useMemo(
+    () => view.columns.map((column) => ({ id: column.id, name: column.name })),
+    [view.columns],
+  )
+  const [collapsed, setCollapsed] = useCollapsedColumns(view.boardId)
+  const onCollapsedChange = useCallback(
+    (columnId: string, next: boolean) => setCollapsed(columnId, next),
+    [setCollapsed],
+  )
 
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [moreEnd, setMoreEnd] = useState(false)
@@ -205,8 +217,8 @@ export function BoardView({
         ref={scrollerRef}
         className={
           moreEnd
-            ? "flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto pb-2 [mask-image:linear-gradient(to_left,transparent,black_2.5rem)] motion-reduce:[mask-image:none]"
-            : "flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto pb-2"
+            ? "flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-2 [mask-image:linear-gradient(to_left,transparent,black_2.5rem)] motion-reduce:[mask-image:none]"
+            : "flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto pb-2"
         }
       >
         {view.columns.map((column) => (
@@ -214,20 +226,20 @@ export function BoardView({
             key={column.id}
             column={column}
             columns={moveColumns}
-            cards={(current[column.id] ?? []).flatMap((id) => {
-              const task = tasksById.get(id)
-              return task === undefined ? [] : [task]
-            })}
+            laneIds={current[column.id] ?? NO_IDS}
+            tasksById={tasksById}
             labels={labels}
             members={members}
             selected={selected}
             reduced={reduced}
+            collapsed={collapsed.has(column.id)}
+            onCollapsedChange={onCollapsedChange}
             onFocus={onFocus}
             onToggle={onToggle}
             onOpen={onOpen}
-            onQuickAdd={(title) => onQuickAdd(column.id, title)}
+            onQuickAdd={canAdd ? onQuickAdd : undefined}
             loadingMore={loadingColumnId === column.id}
-            onLoadMore={() => onLoadMore(column.id)}
+            onLoadMore={onLoadMore}
           />
         ))}
       </div>
@@ -238,6 +250,7 @@ export function BoardView({
             labels={labels}
             members={members}
             selected={selected.has(activeTask.id)}
+            selecting={selected.size > 0}
             onToggle={onToggle}
             onOpen={onOpen}
           />

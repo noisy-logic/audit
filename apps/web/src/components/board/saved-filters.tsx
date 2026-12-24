@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { Bookmark, Plus, Trash2 } from "lucide-react"
 import type { ProjectId } from "@audit/domain/ids"
 import type { ListTasksQuery, SavedFilter } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
@@ -12,14 +13,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
-import { Select } from "@audit/ui/select.tsx"
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "@audit/ui/menu.tsx"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { keys, savedFiltersQuery } from "../../lib/queries.ts"
 import { formValue, TextField } from "../form.tsx"
-
-/** Option value standing for "no saved view selected". */
-const NONE = "none"
 
 export interface SavedFiltersProps {
   readonly projectId: ProjectId
@@ -27,13 +38,24 @@ export interface SavedFiltersProps {
   readonly onApply: (filter: ListTasksQuery) => void
 }
 
+/** Same filters, whatever the key order or how the URL spelled them. */
+const sameQuery = (a: ListTasksQuery, b: ListTasksQuery) => {
+  const entries = (query: ListTasksQuery) =>
+    JSON.stringify(Object.entries(query).sort(([x], [y]) => (x < y ? -1 : 1)))
+  return entries(a) === entries(b)
+}
+
+/**
+ * Saved views as one menu: pick a view to apply its filters, save the current filters as a new
+ * view, or delete one. The button names the view the filters match, if any.
+ */
 export function SavedFilters({ projectId, query, onApply }: SavedFiltersProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const saved = useQuery(savedFiltersQuery(projectId))
-  const [selectedId, setSelectedId] = useState(NONE)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const selected = saved.data?.find((filter) => filter.id === selectedId)
+  const views = saved.data ?? []
+  const current = views.find((view) => sameQuery(view.filter, query))
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: keys.savedFilters(projectId) })
 
@@ -42,8 +64,7 @@ export function SavedFilters({ projectId, query, onApply }: SavedFiltersProps) {
       callApi((api) =>
         api.tasks.createSavedFilter({ params: { projectId }, payload: { name, filter: query } }),
       ),
-    onSuccess: async (filter: SavedFilter) => {
-      setSelectedId(filter.id)
+    onSuccess: async () => {
       setDialogOpen(false)
       await invalidate()
       toast.success(t`View saved.`)
@@ -61,7 +82,6 @@ export function SavedFilters({ projectId, query, onApply }: SavedFiltersProps) {
     mutationFn: (filter: SavedFilter) =>
       callApi((api) => api.tasks.deleteSavedFilter({ params: { filterId: filter.id } })),
     onSuccess: async () => {
-      setSelectedId(NONE)
       await invalidate()
       toast.success(t`View deleted.`)
     },
@@ -77,37 +97,66 @@ export function SavedFilters({ projectId, query, onApply }: SavedFiltersProps) {
     create.mutate(name)
   }
 
+  const label = current?.name ?? t`Views`
+
   return (
-    <div className="flex items-center gap-2">
-      <Select
-        value={selectedId}
-        onValueChange={(id) => {
-          setSelectedId(id)
-          const filter = saved.data?.find((candidate) => candidate.id === id)
-          if (filter !== undefined) onApply(filter.filter)
-        }}
-        aria-label={t`Saved views`}
-        className="min-w-48 max-w-full"
-        options={[
-          { value: NONE, label: t`No saved view` },
-          ...(saved.data ?? []).map((filter) => ({ value: filter.id, label: filter.name })),
-        ]}
-      />
-      <Button variant="outline" size="sm" onClick={() => setDialogOpen(true)}>
-        {t`Save view`}
-      </Button>
-      {selected === undefined ? null : (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(selected)}
-        >
-          {t`Delete view`}
-        </Button>
-      )}
+    <>
+      <Menu>
+        <MenuTrigger render={<Button variant="outline" aria-label={t`Saved views: ${label}`} />}>
+          <Bookmark aria-hidden="true" />
+          <span className="max-w-40 truncate max-sm:sr-only">{label}</span>
+        </MenuTrigger>
+        <MenuContent align="end" className="w-60">
+          {views.length === 0 ? (
+            <MenuGroup>
+              <MenuLabel>{t`Saved views`}</MenuLabel>
+              <MenuItem disabled>{t`No saved views yet`}</MenuItem>
+            </MenuGroup>
+          ) : (
+            <MenuRadioGroup
+              value={current?.id ?? ""}
+              onValueChange={(id) => {
+                const view = views.find((candidate) => candidate.id === id)
+                if (view !== undefined) onApply(view.filter)
+              }}
+            >
+              <MenuLabel>{t`Saved views`}</MenuLabel>
+              {views.map((view) => (
+                <MenuRadioItem key={view.id} value={view.id}>
+                  <span className="truncate">{view.name}</span>
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          )}
+          <MenuSeparator />
+          <MenuItem onClick={() => setDialogOpen(true)}>
+            <Plus aria-hidden="true" />
+            {t`Save view`}
+          </MenuItem>
+          {views.length > 0 && (
+            <MenuSub>
+              <MenuSubTrigger>
+                <Trash2 aria-hidden="true" />
+                {t`Delete view`}
+              </MenuSubTrigger>
+              <MenuSubContent>
+                {views.map((view) => (
+                  <MenuItem
+                    key={view.id}
+                    variant="destructive"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(view)}
+                  >
+                    <span className="truncate">{view.name}</span>
+                  </MenuItem>
+                ))}
+              </MenuSubContent>
+            </MenuSub>
+          )}
+        </MenuContent>
+      </Menu>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>{t`Save view`}</DialogTitle>
           </DialogHeader>
@@ -121,6 +170,6 @@ export function SavedFilters({ projectId, query, onApply }: SavedFiltersProps) {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

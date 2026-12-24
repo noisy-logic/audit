@@ -1,9 +1,9 @@
 import { Plural, useLingui } from "@lingui/react/macro"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
+import { ArrowRightLeft, Tag, Trash2, UserPlus, X } from "lucide-react"
 import type { BoardId, ColumnId, LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { Label } from "@audit/domain/projects/schema"
 import type { Member } from "@audit/domain/identity/schema"
-import type { BoardView } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
@@ -13,18 +13,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
-import { Select } from "@audit/ui/select.tsx"
+import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from "@audit/ui/menu.tsx"
 import { useBulkAction, type BulkAction } from "./board-mutations.ts"
 
 export interface BulkBarProps {
-  readonly boardId: BoardId
+  /** The board the tasks sit on; `null` when they may come from several (My tasks). */
+  readonly boardId: BoardId | null
   readonly taskIds: ReadonlyArray<TaskId>
-  readonly columns: BoardView["columns"]
+  /** Columns to move to; empty hides "Move to". */
+  readonly columns: ReadonlyArray<{ readonly id: string; readonly name: string }>
+  /** Labels to add; empty hides "Add label". */
   readonly labels: ReadonlyArray<Label>
   readonly members: ReadonlyArray<Member>
   readonly onDone: () => void
 }
 
+/**
+ * Actions on the selected tasks, floating above the page's bottom edge (and the phone tab bar):
+ * move, assign, label and delete, each a menu or a confirmed button.
+ */
 export function BulkBar({ boardId, taskIds, columns, labels, members, onDone }: BulkBarProps) {
   const { t } = useLingui()
   const bulk = useBulkAction(boardId)
@@ -40,43 +47,54 @@ export function BulkBar({ boardId, taskIds, columns, labels, members, onDone }: 
   return (
     <section
       aria-label={t`Bulk actions`}
-      className="bg-surface fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 rounded-lg border p-2 text-sm shadow-lg md:bottom-4"
+      className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit max-w-[calc(100vw-1rem)] flex-wrap items-center gap-1 rounded-lg bg-surface p-1.5 text-base shadow-lg ring-1 ring-line md:bottom-4"
     >
-      <span className="font-medium">
-        <Plural value={taskIds.length} one="# task selected" other="# tasks selected" />
+      <span className="px-2 font-medium tabular-nums">
+        <Plural value={taskIds.length} one="# selected" other="# selected" />
       </span>
-      <Select
-        value={null}
-        onValueChange={(columnId) => run({ _tag: "move", taskIds, columnId: columnId as ColumnId })}
-        aria-label={t`Move selected to column`}
-        className="min-w-36 max-w-full"
-        placeholder={t`Move to column`}
-        options={columns.map((column) => ({ value: column.id, label: column.name }))}
-      />
-      <Select
-        value={null}
-        onValueChange={(userId) => run({ _tag: "assign", taskIds, add: [userId as UserId] })}
-        aria-label={t`Assign selected to`}
-        className="min-w-36 max-w-full"
-        placeholder={t`Assign to`}
+      {columns.length > 0 && (
+        <BulkMenu
+          icon={<ArrowRightLeft aria-hidden="true" />}
+          label={t`Move to`}
+          triggerLabel={t`Move selected to column`}
+          disabled={bulk.isPending}
+          options={columns.map((column) => ({ value: column.id, label: column.name }))}
+          onPick={(columnId) => run({ _tag: "move", taskIds, columnId: columnId as ColumnId })}
+        />
+      )}
+      <BulkMenu
+        icon={<UserPlus aria-hidden="true" />}
+        label={t`Assign`}
+        triggerLabel={t`Assign selected to`}
+        disabled={bulk.isPending}
         options={members.map((member) => ({ value: member.userId, label: member.displayName }))}
+        onPick={(userId) => run({ _tag: "assign", taskIds, add: [userId as UserId] })}
       />
-      <Select
-        value={null}
-        onValueChange={(labelId) => run({ _tag: "label", taskIds, add: [labelId as LabelId] })}
-        aria-label={t`Add label to selected`}
-        className="min-w-36 max-w-full"
-        placeholder={t`Add label`}
-        options={labels.map((label) => ({ value: label.id, label: label.name }))}
-      />
-      <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)}>
-        {t`Delete`}
+      {labels.length > 0 && (
+        <BulkMenu
+          icon={<Tag aria-hidden="true" />}
+          label={t`Label`}
+          triggerLabel={t`Add label to selected`}
+          disabled={bulk.isPending}
+          options={labels.map((label) => ({ value: label.id, label: label.name }))}
+          onPick={(labelId) => run({ _tag: "label", taskIds, add: [labelId as LabelId] })}
+        />
+      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-danger"
+        aria-label={t`Delete`}
+        onClick={() => setConfirmOpen(true)}
+      >
+        <Trash2 aria-hidden="true" />
+        <span className="max-sm:sr-only">{t`Delete`}</span>
       </Button>
-      <Button variant="ghost" size="sm" onClick={onDone} className="ms-auto">
-        {t`Clear selection`}
+      <Button variant="ghost" size="icon-sm" aria-label={t`Clear selection`} onClick={onDone}>
+        <X aria-hidden="true" />
       </Button>
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent>
+        <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>{t`Delete selected tasks?`}</DialogTitle>
             <DialogDescription>
@@ -92,7 +110,7 @@ export function BulkBar({ boardId, taskIds, columns, labels, members, onDone }: 
               {t`Cancel`}
             </Button>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               disabled={bulk.isPending}
               onClick={() => {
                 setConfirmOpen(false)
@@ -105,5 +123,43 @@ export function BulkBar({ boardId, taskIds, columns, labels, members, onDone }: 
         </DialogContent>
       </Dialog>
     </section>
+  )
+}
+
+function BulkMenu({
+  icon,
+  label,
+  triggerLabel,
+  disabled,
+  options,
+  onPick,
+}: {
+  readonly icon: ReactNode
+  readonly label: string
+  readonly triggerLabel: string
+  readonly disabled: boolean
+  readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
+  readonly onPick: (value: string) => void
+}) {
+  return (
+    <Menu>
+      <MenuTrigger
+        disabled={disabled}
+        render={<Button variant="ghost" size="sm" aria-label={triggerLabel} />}
+      >
+        {icon}
+        <span className="max-sm:sr-only">{label}</span>
+      </MenuTrigger>
+      <MenuContent side="top" className="max-h-72">
+        <MenuGroup>
+          <MenuLabel>{triggerLabel}</MenuLabel>
+          {options.map((option) => (
+            <MenuItem key={option.value} onClick={() => onPick(option.value)}>
+              <span className="truncate">{option.label}</span>
+            </MenuItem>
+          ))}
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   )
 }
