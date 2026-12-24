@@ -224,6 +224,8 @@ describe("mail HTML sanitiser", () => {
     const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(document)?.[1]
     expect(csp?.split("; ")).toEqual([
       "default-src 'none'",
+      "script-src 'none'",
+      "object-src 'none'",
       `img-src ${ORIGIN} data:`,
       "style-src 'unsafe-inline'",
       "font-src 'none'",

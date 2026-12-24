@@ -248,3 +248,80 @@ describe("search operators", () => {
     expect(await search("from:carol", h.bob)).toEqual([])
   })
 })
+
+const policyFor = async (h: Harness, id: string, headers: Record<string, string>) =>
+  (await h.host.call(h.alice, "GET", `/messages/${id}/document`, { headers })).headers.get(
+    "content-security-policy",
+  ) ?? ""
+
+describe("the message document", () => {
+  test("keeps the app's origin only in the app's own frame, and never runs anything", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(1) } })
+    const h = harness
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 1)
+    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const framed = await policyFor(h, message!.id, {
+      "sec-fetch-dest": "iframe",
+      "sec-fetch-site": "same-origin",
+    })
+    const direct = await policyFor(h, message!.id, {
+      "sec-fetch-dest": "document",
+      "sec-fetch-site": "none",
+    })
+    const elsewhere = await policyFor(h, message!.id, {
+      "sec-fetch-dest": "iframe",
+      "sec-fetch-site": "cross-site",
+    })
+    expect(framed).toContain(
+      "sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+    )
+    for (const policy of [direct, elsewhere]) {
+      expect(policy).toContain("sandbox allow-popups allow-popups-to-escape-sandbox")
+      expect(policy).not.toContain("allow-same-origin")
+    }
+    for (const policy of [framed, direct, elsewhere]) {
+      for (const part of [
+        "script-src 'none'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+      ]) {
+        expect(policy).toContain(part)
+      }
+      expect(policy).not.toMatch(/allow-scripts|allow-forms|allow-top-navigation|connect-src/)
+    }
+  })
+
+  test("marks quotes for folding and keeps nothing that names or retargets", async () => {
+    const html = [
+      '<base href="https://evil.example/">',
+      '<p id="app" name="app" class="mail-quote note">Hello</p>',
+      '<a href="https://example.org/" target="_top" ping="https://evil.example/" name="x" id="y">link</a>',
+      '<blockquote type="cite">quoted</blockquote>',
+      '<div class="gmail_quote">gmail</div>',
+      '<div class="yahoo_quoted">yahoo</div>',
+      '<div id="divRplyFwdMsg">outlook</div>',
+    ].join("")
+    harness = await startHarness({
+      imap: { inbox: [{ raw: raw({ id: "q@x.org", subject: "Quotes", html }) }] },
+    })
+    const h = harness
+    await h.connectAccount()
+    await eventually(async () => (await messageCount(h)) === 1)
+    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const document = await (
+      await h.host.call(h.alice, "GET", `/messages/${message!.id}/document`)
+    ).text()
+    const body = document.slice(document.indexOf("<body>"))
+    expect(body).not.toMatch(/<base|\sid=|\sname=|ping=|target="_top"/)
+    expect(body).toContain('<p class="note">Hello</p>')
+    expect(body).toContain(
+      '<a href="https://example.org/" target="_blank" rel="noopener noreferrer">link</a>',
+    )
+    expect(body.match(/mail-quote/g)).toHaveLength(4)
+    expect(body).toContain('<div class="gmail_quote mail-quote">gmail</div>')
+    expect(body).toContain('<blockquote type="cite" class="mail-quote">quoted</blockquote>')
+  })
+})

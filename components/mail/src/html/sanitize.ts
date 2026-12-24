@@ -127,7 +127,8 @@ const COMMON_ATTRIBUTES = [
 
 const ATTRIBUTES: Record<string, Array<string>> = {
   "*": COMMON_ATTRIBUTES,
-  a: ["href", "name", "target", "rel"],
+  // No `id` or `name` anywhere: nothing in a message can clobber names the page might read.
+  a: ["href", "target", "rel"],
   img: ["src", "alt", "border", "hspace", "vspace"],
   font: ["color", "face", "size"],
   table: ["border", "cellpadding", "cellspacing", "bgcolor", "summary", "frame", "rules"],
@@ -145,6 +146,17 @@ const ATTRIBUTES: Record<string, Array<string>> = {
 }
 
 const LINK_SCHEMES = ["http", "https", "mailto"]
+
+/** The class the sanitiser gives quoted text, so the page can fold it; senders cannot set it. */
+export const QUOTE_CLASS = "mail-quote"
+
+/** Containers mail programs put quoted text in. */
+const isQuote = (tagName: string, attribs: Record<string, string>, classes: Array<string>) =>
+  (tagName === "blockquote" && attribs["type"]?.toLowerCase() === "cite") ||
+  ((tagName === "div" || tagName === "blockquote") &&
+    (classes.includes("gmail_quote") ||
+      classes.includes("yahoo_quoted") ||
+      attribs["id"] === "divRplyFwdMsg"))
 
 /** Raster `data:` images, the only inline image URLs kept as they are. */
 const DATA_IMAGE = /^data:image\/(png|gif|jpeg|webp|avif);base64,[a-z0-9+/=\s]+$/i
@@ -289,6 +301,14 @@ export const sanitizeMailHtml = (
     enforceHtmlBoundary: false,
     nestingLimit: 100,
     transformTags: {
+      // Runs after the tag's own transform, on every element.
+      "*": (tagName, attribs) => {
+        const { class: given, ...rest } = attribs
+        const classes = (given ?? "").split(/\s+/).filter((name) => name !== "")
+        const kept = classes.filter((name) => name !== QUOTE_CLASS)
+        if (isQuote(tagName, attribs, classes)) kept.push(QUOTE_CLASS)
+        return { tagName, attribs: kept.length === 0 ? rest : { ...rest, class: kept.join(" ") } }
+      },
       a: (tagName, attribs) => {
         const kept = { ...attribs }
         delete kept["target"]
@@ -344,6 +364,8 @@ const BASE_CSS =
 export const documentPolicy = (imageSource: string): string =>
   [
     "default-src 'none'",
+    "script-src 'none'",
+    "object-src 'none'",
     `img-src ${imageSource} data:`,
     "style-src 'unsafe-inline'",
     "font-src 'none'",
