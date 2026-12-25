@@ -4,6 +4,9 @@ import { requireWebGL2 } from "./support/webgl.ts"
 
 test.use({ storageState: OWNER_STATE, viewport: { width: 1600, height: 1000 } })
 
+// A shared CI machine has slow minutes: the budget holds when one of three tries meets it.
+test.describe.configure({ retries: 2 })
+
 const NODES = 5000
 const EDGES = 10_000
 

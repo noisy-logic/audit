@@ -7,6 +7,20 @@ if (baseURL === undefined || baseURL === "") {
   throw new Error("E2E_BASE_URL is required. Run `bun run e2e` from the repository root.")
 }
 
+const launchOptions =
+  process.env.PW_CHROMIUM === undefined || process.env.PW_CHROMIUM === ""
+    ? {}
+    : { executablePath: process.env.PW_CHROMIUM }
+
+/** The specs that draw the graph view, which needs WebGL 2. */
+const GRAPH = "graph*.e2e.ts"
+
+const signedIn = {
+  ...devices["Desktop Chrome"],
+  // Relative to the working directory (`apps/web`), where the runner invokes Playwright.
+  storageState: "e2e/.auth/owner.json",
+}
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "*.e2e.ts",
@@ -20,13 +34,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "retain-on-failure",
-    // Without a GPU (CI), SwiftShader gives the graph view (Sigma) its WebGL 2.
-    launchOptions: {
-      args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
-      ...(process.env.PW_CHROMIUM === undefined || process.env.PW_CHROMIUM === ""
-        ? {}
-        : { executablePath: process.env.PW_CHROMIUM }),
-    },
+    launchOptions,
   },
   projects: [
     {
@@ -36,12 +44,22 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testIgnore: "setup.e2e.ts",
+      testIgnore: ["setup.e2e.ts", GRAPH],
+      dependencies: ["setup"],
+      use: signedIn,
+    },
+    {
+      // Without a GPU (CI), SwiftShader gives the graph view (Sigma) its WebGL 2. Only here: it
+      // then draws every page on the CPU, which froze other specs for up to 17 s on CI.
+      name: "graph",
+      testMatch: GRAPH,
       dependencies: ["setup"],
       use: {
-        ...devices["Desktop Chrome"],
-        // Relative to the working directory (`apps/web`), where the runner invokes Playwright.
-        storageState: "e2e/.auth/owner.json",
+        ...signedIn,
+        launchOptions: {
+          ...launchOptions,
+          args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+        },
       },
     },
   ],
