@@ -78,7 +78,7 @@ export function GraphView({
         <ul
           aria-label={t`Legend`}
           className={`flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted ${
-            fill ? "rounded-md bg-surface/80 px-2 py-1 backdrop-blur" : ""
+            fill ? "rounded-md bg-surface px-2 py-1 shadow-xs ring-1 ring-line" : ""
           }`}
         >
           {[...counts].map(([type, count]) => (
@@ -94,7 +94,7 @@ export function GraphView({
         </ul>
         {data.truncated && (
           <output
-            className={`block text-xs text-fg-muted ${fill ? "rounded-md bg-surface/80 px-2 py-1 backdrop-blur" : ""}`}
+            className={`block text-xs text-fg-muted ${fill ? "rounded-md bg-surface px-2 py-1 shadow-xs ring-1 ring-line" : ""}`}
           >
             <Trans>
               Showing the first {data.nodes.length} nodes. Narrow the filters to see the rest.

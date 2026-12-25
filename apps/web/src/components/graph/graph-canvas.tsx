@@ -6,6 +6,7 @@
  * direction, Home goes back to the root, Enter opens the focused node, + and - zoom, 0 resets the
  * view and Escape clears the focus. A live region announces the focused node.
  */
+import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import Graph from "graphology"
 import {
@@ -447,7 +448,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
 
   if (unsupported) {
     return (
-      <div className="h-full overflow-auto p-3 pt-14 pb-24 text-sm">
+      <div className="h-full overflow-auto p-3 pt-14 pb-28 text-sm">
         <p className="mb-2 text-fg-muted">
           {t`This browser cannot draw the graph (no WebGL 2), so it is listed instead.`}
         </p>
@@ -460,7 +461,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
                   className="text-start hover:underline"
                   onClick={() => callbacks.current.onOpen(node)}
                 >
-                  {t`${typeLabel[node.type]}: ${node.title}, ${degree.get(node.id) ?? 0} links`}
+                  {t`${typeLabel[node.type]}: ${node.title}, ${plural(degree.get(node.id) ?? 0, { one: "# link", other: "# links" })}`}
                 </button>
               </NodeMenu>
             </li>
@@ -497,7 +498,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
       <p aria-live="polite" className="sr-only" data-testid="graph-focus">
         {current === undefined
           ? ""
-          : t`${typeLabel[current.type]}: ${current.title}, ${links} links`}
+          : t`${typeLabel[current.type]}: ${current.title}, ${plural(links, { one: "# link", other: "# links" })}`}
       </p>
     </>
   )

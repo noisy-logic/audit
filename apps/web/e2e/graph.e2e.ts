@@ -37,13 +37,13 @@ test("the local graph shows the doc's neighbours and opens one from the keyboard
   // Home focuses the root; an arrow key moves to the neighbour; Enter opens it.
   await graph.focus()
   await graph.press("Home")
-  await expect(page.getByTestId("graph-focus")).toHaveText(`Doc: ${hub.title}, 1 links`)
+  await expect(page.getByTestId("graph-focus")).toHaveText(`Doc: ${hub.title}, 1 link`)
   for (const key of ARROWS) {
     await graph.press(key)
     if ((await graph.getAttribute("data-focused")) === near.id) break
   }
   await expect(graph).toHaveAttribute("data-focused", near.id)
-  await expect(page.getByTestId("graph-focus")).toHaveText(`Doc: ${near.title}, 1 links`)
+  await expect(page.getByTestId("graph-focus")).toHaveText(`Doc: ${near.title}, 1 link`)
   await graph.press("Enter")
   await expect(page).toHaveURL(new RegExp(`/docs/${near.id}$`))
 

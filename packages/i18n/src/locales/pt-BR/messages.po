@@ -481,14 +481,27 @@ msgstr "{0}: {1}"
 #. placeholder {1}: node.title
 #. placeholder {2}: degree.get(node.id) ?? 0
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
-msgid "{0}: {1}, {2} links"
-msgstr "{0}: {1}, {2} links"
+msgid "{0}: {1}, {2, plural, one {# link} other {# links}}"
+msgstr ""
+
+#. placeholder {0}: typeLabel[node.type]
+#. placeholder {1}: node.title
+#. placeholder {2}: degree.get(node.id) ?? 0
+#: ../../apps/web/src/components/graph/graph-canvas.tsx
+#~ msgid "{0}: {1}, {2} links"
+#~ msgstr "{0}: {1}, {2} links"
 
 #. placeholder {0}: typeLabel[current.type]
 #. placeholder {1}: current.title
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
-msgid "{0}: {1}, {links} links"
-msgstr "{0}: {1}, {links} links"
+msgid "{0}: {1}, {links, plural, one {# link} other {# links}}"
+msgstr ""
+
+#. placeholder {0}: typeLabel[current.type]
+#. placeholder {1}: current.title
+#: ../../apps/web/src/components/graph/graph-canvas.tsx
+#~ msgid "{0}: {1}, {links} links"
+#~ msgstr "{0}: {1}, {links} links"
 
 #. placeholder {0}: first.author.name
 #: ../../apps/web/src/components/chat/channel-view.tsx
