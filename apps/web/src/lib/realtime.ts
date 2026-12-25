@@ -225,6 +225,10 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
         ["calendar"],
         ["mine"],
         ["task", event.entityId],
+        // The project's open task count changes when a task is added, removed, opened or closed.
+        ...(event.kind === "updated" || event.projectId === null
+          ? []
+          : [keys.project(event.projectId)]),
         ...(event.entityId === null ? [] : linkedEntityKeys(event.entityId)),
       ]
     case "CommentChanged":

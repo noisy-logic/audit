@@ -132,6 +132,19 @@ describe("realtime task events on the board", () => {
     expect(stale(queryClient, keys.members)).toBe(false)
   })
 
+  test("adding, moving or deleting a task refreshes its project's open count; an edit does not", () => {
+    const project = keys.project(projectId)
+    const seeded = () => cacheWith((client) => client.setQueryData(project, {}))
+    for (const kind of ["created", "moved", "deleted", "restored"] as const) {
+      const queryClient = seeded()
+      deliver(queryClient, taskEvent("z", { kind }))
+      expect(stale(queryClient, project)).toBe(true)
+    }
+    const queryClient = seeded()
+    deliver(queryClient, taskEvent("a", { kind: "updated" }))
+    expect(stale(queryClient, project)).toBe(false)
+  })
+
   test("the echo of the client's own move, already applied, changes nothing", () => {
     const queryClient = cacheWith()
     deliver(
