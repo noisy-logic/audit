@@ -72,11 +72,18 @@ const isFolded = (folds: Folds, block: Foldable) =>
 
 const key = new PluginKey<Folds>("folding")
 
+/**
+ * Editing, the toggles are out of the tab order: Tab stays with the text, and the fold shortcuts
+ * reach the section the caret is in. Reading, there is no caret, so Tab reaches them.
+ */
+const toggleTabIndex = (view: EditorView) => (view.editable ? -1 : 0)
+
 const toggleButton = (view: EditorView, blockKey: string, folded: boolean, label: string) => {
   const button = document.createElement("button")
   button.type = "button"
   button.className = "fold-toggle"
   button.contentEditable = "false"
+  button.tabIndex = toggleTabIndex(view)
   button.setAttribute("aria-expanded", String(!folded))
   button.setAttribute("aria-label", folded ? t`Unfold ${label}` : t`Fold ${label}`)
   button.addEventListener("mousedown", (event) => event.preventDefault())
@@ -256,6 +263,20 @@ export const Folding = Extension.create<FoldingOptions>({
         },
         props: {
           decorations: (state) => decorate(state, key.getState(state) ?? {}),
+        },
+        // Switching between editing and reading keeps the drawn toggles: retab them.
+        view: (initial) => {
+          let editable = initial.editable
+          return {
+            update: (view) => {
+              if (view.editable === editable) return
+              editable = view.editable
+              const tabIndex = toggleTabIndex(view)
+              for (const button of view.dom.querySelectorAll<HTMLElement>(".fold-toggle")) {
+                button.tabIndex = tabIndex
+              }
+            },
+          }
         },
       }),
     ]
