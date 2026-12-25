@@ -159,21 +159,23 @@ export function CalendarWorkspace({
   const range = useMemo(() => fetchRange(first, count, timezone), [first, count, timezone])
   const dueWindow = useMemo(() => dueRange(first, count), [first, count])
 
+  // `?new=` opens the dialog, on arrival or later (the palette, while the calendar is open); the
+  // address then drops it.
   const [createTarget, setCreateTarget] = useState<EventDialogTarget | null>(null)
-  // `?new=` opens the dialog, on arrival or later (the palette, while the calendar is open).
-  const takeNewRequest = useEffectEvent(() => {
-    setCreateTarget(
-      (prev) =>
-        prev ?? {
-          kind: "create",
-          start: newEventStart(anchor, Date.now(), timezone),
-          allDay: false,
-        },
-    )
-    onNewRequestDone?.()
-  })
+  const [seenNewRequest, setSeenNewRequest] = useState<string | undefined>(undefined)
+  if (newRequest !== seenNewRequest) {
+    setSeenNewRequest(newRequest)
+    if (newRequest !== undefined && createTarget === null) {
+      setCreateTarget({
+        kind: "create",
+        start: newEventStart(anchor, now, timezone),
+        allDay: false,
+      })
+    }
+  }
+  const newRequestDone = useEffectEvent(() => onNewRequestDone?.())
   useEffect(() => {
-    if (newRequest !== undefined) takeNewRequest()
+    if (newRequest !== undefined) newRequestDone()
   }, [newRequest])
   const [editing, setEditing] = useState<EventOccurrence | null>(null)
   const [detailKey, setDetailKey] = useState<string | null>(null)

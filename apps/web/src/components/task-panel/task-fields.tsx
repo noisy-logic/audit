@@ -129,9 +129,7 @@ export function TaskFields({
           placeholder={t`None`}
           className="w-full"
           value={task.startAt === null ? "" : toDayString(task.startAt)}
-          onValueChange={(value) =>
-            onSave({ startAt: value === "" ? null : fromDayString(value) })
-          }
+          onValueChange={(value) => onSave({ startAt: value === "" ? null : fromDayString(value) })}
         />
       </Property>
       <Property label={t`Due date`} htmlFor="task-due">

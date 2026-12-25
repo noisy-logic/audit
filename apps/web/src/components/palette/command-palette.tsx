@@ -34,7 +34,6 @@ import { ComponentPaletteResults } from "../extensions/palette-results.tsx"
 import { todayIn, useOpenDailyNote } from "../docs/daily-note.tsx"
 import {
   entryPath,
-  type NavEntry,
   type NavView,
   navEntriesFor,
   type LiveBadge,

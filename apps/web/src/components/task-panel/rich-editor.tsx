@@ -24,7 +24,7 @@ interface RichEditorProps {
   /** Typing `#tag` makes a tag, with autocomplete: where tags count (task descriptions). */
   readonly tags?: boolean
   /** Puts the caret at the end on mount: the editor opened because someone asked to write. */
-  readonly autoFocus?: boolean
+  readonly focusOnMount?: boolean
 }
 
 /** No doc is being edited: `[[` lists other items only. */
@@ -40,7 +40,7 @@ export function RichEditor({
   label,
   onChange,
   tags = false,
-  autoFocus = false,
+  focusOnMount = false,
 }: RichEditorProps) {
   const picker = useMentionPicker()
   const editorRef = useRef<Editor | null>(null)
@@ -69,7 +69,7 @@ export function RichEditor({
       links,
     ],
     content: (value ?? emptyDoc) as JSONContent,
-    autofocus: autoFocus ? "end" : false,
+    autofocus: focusOnMount ? "end" : false,
     immediatelyRender: false,
     onCreate: ({ editor: instance }) => {
       editorRef.current = instance

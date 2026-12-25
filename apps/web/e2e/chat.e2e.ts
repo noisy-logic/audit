@@ -595,9 +595,14 @@ test("a reply typed just before Escape closes the thread is still there when it 
     name: unique("draft room").toLowerCase().replaceAll(" ", "-"),
     kind: "public",
   })
-  const root = await api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
-    body: paragraph(unique("Draft root")),
-  })
+  const root = await api<Message>(
+    page.request,
+    "POST",
+    `/api/chat/channels/${channel.id}/messages`,
+    {
+      body: paragraph(unique("Draft root")),
+    },
+  )
   await page.goto(`/c/${channel.id}/t/${root.id}`)
   const composer = page.getByRole("textbox", { name: "Reply in thread", exact: true })
   await expect(composer).toBeFocused()
@@ -616,9 +621,14 @@ test("a followed thread whose root was deleted says so, and phones show one head
     name: unique("gone room").toLowerCase().replaceAll(" ", "-"),
     kind: "public",
   })
-  const root = await api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
-    body: paragraph(unique("Soon gone")),
-  })
+  const root = await api<Message>(
+    page.request,
+    "POST",
+    `/api/chat/channels/${channel.id}/messages`,
+    {
+      body: paragraph(unique("Soon gone")),
+    },
+  )
   const replyText = unique("Reply under a gone root")
   await api(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
     body: paragraph(replyText),

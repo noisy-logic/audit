@@ -219,7 +219,12 @@ export function SavedView() {
                         <time
                           className="shrink-0 text-xs text-fg-muted"
                           dateTime={new Date(message.createdAt).toISOString()}
-                          title={formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
+                          title={formatMessageTime(
+                            message.createdAt,
+                            i18n.locale,
+                            "full",
+                            timeZone,
+                          )}
                         >
                           {formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
                         </time>

@@ -19,7 +19,6 @@ import type { ListTasksQuery } from "@audit/domain/tasks/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { DateField } from "@audit/ui/date-field.tsx"
-import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import {
   Menu,

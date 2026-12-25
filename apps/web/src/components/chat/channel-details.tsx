@@ -175,9 +175,7 @@ function Members({
             <>
               <span className="relative shrink-0">
                 <Avatar className="size-7">
-                  <AvatarFallback className="bg-tint">
-                    {initials(member.name)}
-                  </AvatarFallback>
+                  <AvatarFallback className="bg-tint">{initials(member.name)}</AvatarFallback>
                 </Avatar>
                 <PresenceDot
                   online={here}

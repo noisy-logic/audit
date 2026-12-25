@@ -90,7 +90,7 @@ export function Description({ task, canEdit, disabled, onSave }: DescriptionProp
           label={t`Description`}
           onChange={setDraft}
           tags
-          autoFocus
+          focusOnMount
         />
       ) : blank ? (
         <div className="flex flex-wrap items-center gap-3">

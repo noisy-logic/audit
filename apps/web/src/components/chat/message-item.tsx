@@ -67,9 +67,7 @@ function Gutter({
   }
   return (
     <Avatar className="mt-0.5 size-8">
-      <AvatarFallback className="bg-tint">
-        {initials(message.author.name)}
-      </AvatarFallback>
+      <AvatarFallback className="bg-tint">{initials(message.author.name)}</AvatarFallback>
     </Avatar>
   )
 }

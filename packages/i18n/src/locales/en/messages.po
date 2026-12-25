@@ -23,11 +23,16 @@ msgstr "“{subject}” is a hidden or system entry and was skipped."
 msgid "“{subject}” is a symlink, encrypted or unsupported entry and was skipped."
 msgstr "“{subject}” is a symlink, encrypted or unsupported entry and was skipped."
 
+#: ../ui/src/time-field.tsx
+msgid "“{typed}” is not a time; it stays {kept}."
+msgstr "“{typed}” is not a time; it stays {kept}."
+
 #: ../../apps/web/src/components/home/home-page.tsx
 msgid "(done)"
 msgstr "(done)"
 
 #: ../../apps/web/src/components/chat/message-item.tsx
+#: ../../apps/web/src/components/docs/comments-panel.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 msgid "(edited)"
 msgstr "(edited)"
@@ -424,7 +429,7 @@ msgid "{0} words selected"
 msgstr "{0} words selected"
 
 #. placeholder {0}: message.author.name
-#. placeholder {1}: formatMessageTime(message.createdAt, i18n.locale, "full")
+#. placeholder {1}: formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)
 #: ../../apps/web/src/components/chat/message-item.tsx
 msgid "{0}, {1}"
 msgstr "{0}, {1}"
@@ -450,6 +455,11 @@ msgstr "{0}, {day}, all day"
 #: ../../apps/web/src/components/calendar/time-grid.tsx
 msgid "{0}, {dayName}, {time}"
 msgstr "{0}, {dayName}, {time}"
+
+#. placeholder {0}: entry.title
+#: ../../apps/web/src/components/calendar/day-row.tsx
+msgid "{0}, {range}"
+msgstr "{0}, {range}"
 
 #. placeholder {0}: entry.title
 #: ../../apps/web/src/components/calendar/day-row.tsx
@@ -574,6 +584,10 @@ msgstr "{first} and {second} are typing…"
 #: ../../apps/web/src/components/chat/typing.ts
 msgid "{first} is typing…"
 msgstr "{first} is typing…"
+
+#: ../../apps/web/src/components/calendar/agenda-list.tsx
+msgid "{from} – {to}"
+msgstr "{from} – {to}"
 
 #: ../../apps/web/src/components/calendar/event-details.tsx
 msgid "{from}, all day"
@@ -1661,7 +1675,6 @@ msgid "Back to channel"
 msgstr "Back to channel"
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
-#: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "Back to chat"
 msgstr "Back to chat"
 
@@ -2235,6 +2248,7 @@ msgid "Clean up"
 msgstr "Clean up"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
+#: ../ui/src/date-field.tsx
 msgid "Clear"
 msgstr "Clear"
 
@@ -4938,8 +4952,8 @@ msgstr "Last edited"
 msgid "Last error: {0}"
 msgstr "Last error: {0}"
 
-#. placeholder {0}: formatMessageTime(message.lastReplyAt, i18n.locale, "short")
-#. placeholder {0}: formatMessageTime(thread.lastReplyAt, i18n.locale, "short")
+#. placeholder {0}: formatMessageTime(message.lastReplyAt, i18n.locale, "short", timeZone)
+#. placeholder {0}: formatMessageTime(thread.lastReplyAt, i18n.locale, "short", timeZone)
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "Last reply {0}"
@@ -6466,6 +6480,7 @@ msgstr "Nobody is in this team yet. Add someone below."
 #: ../../apps/web/src/components/docs/doc-aliases.tsx
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
+#: ../../apps/web/src/components/task-panel/task-fields.tsx
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "None"
@@ -9777,6 +9792,7 @@ msgid "This Markdown cannot be saved yet. Fix it to save your changes."
 msgstr "This Markdown cannot be saved yet. Fix it to save your changes."
 
 #: ../../apps/web/src/components/chat/message-item.tsx
+#: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "This message was deleted."
 msgstr "This message was deleted."
 
@@ -10213,6 +10229,7 @@ msgid "Unknown device"
 msgstr "Unknown device"
 
 #: ../../apps/web/src/components/board/task-card.tsx
+#: ../../apps/web/src/components/docs/comments-panel.tsx
 #: ../../apps/web/src/components/list/task-table.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 msgid "Unknown user"
