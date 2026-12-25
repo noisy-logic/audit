@@ -141,11 +141,11 @@ export const TabBar = ({
             return (
               <li
                 key={tab.id}
-                className={`group relative flex h-8 w-44 max-w-56 min-w-24 shrink items-center rounded-t-md ${
+                className={`group relative flex h-8 shrink items-center rounded-t-md ${isPinned ? "w-auto max-w-40 min-w-24" : "w-44 max-w-56 min-w-32"} ${
                   active
                     ? "bg-surface text-fg-strong shadow-[0_-1px_0_var(--hairline),1px_0_0_var(--hairline),-1px_0_0_var(--hairline)]"
                     : "text-fg-muted hover:bg-tint/60 hover:text-fg"
-                } ${isPinned ? "w-auto min-w-0 max-w-40" : ""}`}
+                }`}
               >
                 {node === undefined ? (
                   link
