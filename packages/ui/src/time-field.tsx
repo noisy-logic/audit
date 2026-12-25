@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { cn } from "cn"
-import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import { toast } from "sonner"
 import { fieldClass } from "./input.tsx"
 
 /** Minutes between the suggested times. */
@@ -48,7 +49,8 @@ export interface TimeFieldProps {
  * A time field in place of the browser's: type any time (`10:50`, `1050`, `2:05 pm`) or pick one
  * of the suggestions every 15 minutes, written the way the reader's language writes times
  * (`9:30 AM`, `09:30`). A combobox: the arrows move through the suggestions, Enter picks, Escape
- * closes; leaving the field keeps what was typed, or the last good time if it was not a time.
+ * closes; leaving the field keeps what was typed, or the last good time, with a notice, if it was
+ * not a time.
  */
 export function TimeField({
   value,
@@ -58,8 +60,11 @@ export function TimeField({
   className,
   ...aria
 }: TimeFieldProps) {
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
   const listId = useId()
+  const listRef = useRef<HTMLDivElement>(null)
+  // Opening the list shows the value's time at its top; the arrows then scroll only as needed.
+  const activeAtTop = useRef(false)
   const shown = useMemo(
     () =>
       new Intl.DateTimeFormat(i18n.locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }),
@@ -92,9 +97,18 @@ export function TimeField({
   const activeId = open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined
 
   useEffect(() => {
-    if (activeId !== undefined)
-      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" })
+    if (activeId === undefined) return
+    const option = document.getElementById(activeId)
+    // The list is the options' offset parent; scrolling it alone leaves the page where it is.
+    if (activeAtTop.current && listRef.current !== null && option !== null) {
+      listRef.current.scrollTop = option.offsetTop
+    } else option?.scrollIntoView({ block: "nearest" })
+    activeAtTop.current = false
   }, [activeId])
+  // Typing filters the list: its first match is at the top.
+  useEffect(() => {
+    if (text !== null) listRef.current?.scrollTo({ top: 0 })
+  }, [text])
 
   const commit = (time: string | null) => {
     if (time !== null && time !== value) onValueChange(time)
@@ -104,7 +118,19 @@ export function TimeField({
   }
   const openList = () => {
     setOpen(true)
-    if (!typing) setActive(nearest)
+    if (typing) return
+    activeAtTop.current = true
+    setActive(nearest)
+  }
+  const leave = () => {
+    if (!typing) return commit(null)
+    const time = parseTime(text)
+    if (time === null && text.trim() !== "") {
+      const typed = text.trim()
+      const kept = /^\d{2}:\d{2}$/.test(value) ? label(value) : value
+      toast.error(t`“${typed}” is not a time; it stays ${kept}.`)
+    }
+    commit(time)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -162,11 +188,12 @@ export function TimeField({
         }}
         onFocus={(event) => event.currentTarget.select()}
         onClick={openList}
-        onBlur={() => commit(typing ? parseTime(text) : null)}
+        onBlur={leave}
         onKeyDown={onKeyDown}
         className={cn(fieldClass, "h-(--control-md) max-md:h-11")}
       />
       <div
+        ref={listRef}
         id={listId}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- focus stays in the field, which a <select> cannot allow
         role="listbox"
