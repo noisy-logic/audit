@@ -161,7 +161,7 @@ const play = (steps: ReadonlyArray<Step>, seed: number, trace?: (line: string) =
       } else if (step.kind === "live") {
         const texts = blockTexts(live)
         const target = texts[step.block % texts.length]!
-        const plain = target.toString()
+        const plain: string = target.toString()
         const spots = [0, ...plain.split("").flatMap((char, i) => (char === " " ? [i + 1] : []))]
         target.insert(spots[step.at % spots.length]!, `${step.word} `)
         typed.push(step.word)
