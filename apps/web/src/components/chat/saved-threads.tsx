@@ -3,7 +3,7 @@ import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { ArrowLeft, Bookmark, MessageSquare } from "lucide-react"
+import { Bookmark, MessageSquare } from "lucide-react"
 import type { Message, ThreadSummary } from "@audit/domain/chat/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
@@ -19,7 +19,10 @@ import { channelTitle } from "./channel-title.ts"
 import { formatMessageTime } from "./format-time.ts"
 import { useWideScreen } from "./use-wide-screen.ts"
 
-/** A Chat page that is not a conversation: 48 px header (Back on phones) and a scrolling list. */
+/**
+ * A Chat page that is not a conversation: 48 px header and a scrolling list. On phones the app's
+ * header already shows Back to Chat and the page's name, so the heading is for screen readers only.
+ */
 function ChatPage({
   title,
   description,
@@ -29,28 +32,26 @@ function ChatPage({
   readonly description: string
   readonly children: ReactNode
 }) {
-  const { t } = useLingui()
   const wide = useWideScreen()
   return (
     <section aria-labelledby="chat-page-title" className="flex min-h-0 flex-1 flex-col bg-surface">
-      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-hairline ps-2 pe-2 md:ps-4">
-        {wide ? null : (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t`Back to chat`}
-            render={<Link to="/chat" />}
+      {wide ? (
+        <header className="flex h-12 shrink-0 items-center gap-1 border-b border-hairline ps-4 pe-2">
+          <h1
+            id="chat-page-title"
+            className="truncate px-1.5 text-base font-semibold text-fg-strong"
           >
-            <ArrowLeft className="rtl:-scale-x-100" aria-hidden />
-          </Button>
-        )}
-        <h1 id="chat-page-title" className="truncate px-1.5 text-base font-semibold text-fg-strong">
+            {title}
+          </h1>
+          <p className="hidden min-w-0 flex-1 truncate border-s border-hairline ps-3 text-sm text-fg-muted lg:block">
+            {description}
+          </p>
+        </header>
+      ) : (
+        <h1 id="chat-page-title" className="sr-only">
           {title}
         </h1>
-        <p className="hidden min-w-0 flex-1 truncate border-s border-hairline ps-3 text-sm text-fg-muted lg:block">
-          {description}
-        </p>
-      </header>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl p-3 md:p-6">{children}</div>
       </div>
@@ -137,7 +138,13 @@ export function ThreadsView() {
                         </span>
                       ) : null}
                     </div>
-                    <p className="line-clamp-2 text-base text-fg">{thread.root.bodyText}</p>
+                    {thread.root.deletedAt === null ? (
+                      <p className="line-clamp-2 text-base text-fg">{thread.root.bodyText}</p>
+                    ) : (
+                      <p className="text-sm text-fg-muted italic">
+                        <Trans>This message was deleted.</Trans>
+                      </p>
+                    )}
                     <p className="flex items-center gap-1.5 text-xs text-fg-muted">
                       <MessageSquare className="size-3" aria-hidden />
                       {plural(thread.root.replyCount, { one: "# reply", other: "# replies" })}

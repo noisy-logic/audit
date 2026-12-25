@@ -608,3 +608,30 @@ test("a reply typed just before Escape closes the thread is still there when it 
   await page.goto(`/c/${channel.id}/t/${root.id}`)
   await expect(composer).toContainText(draft)
 })
+
+test("a followed thread whose root was deleted says so, and phones show one header on Threads", async ({
+  page,
+}) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("gone room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const root = await api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+    body: paragraph(unique("Soon gone")),
+  })
+  const replyText = unique("Reply under a gone root")
+  await api(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+    body: paragraph(replyText),
+    threadRootId: root.id,
+  })
+  await api(page.request, "POST", `/api/chat/messages/${root.id}/delete`)
+
+  await page.goto("/threads")
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "This message was deleted." }).first(),
+  ).toBeVisible()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole("heading", { name: "Threads", level: 1 })).toHaveCount(1)
+  await expect(page.getByRole("link", { name: /^Back to /, includeHidden: false })).toHaveCount(1)
+})
