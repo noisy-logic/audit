@@ -6,6 +6,7 @@ import type { ComponentRuntime } from "@audit/component-sdk/web"
 
 const { loadSharedModules, publishRuntime } = await import("./runtime.ts")
 const { componentLayout } = await import("../../components/extensions/layout.tsx")
+const { useHost } = await import("../../components/extensions/host-context.tsx")
 
 describe("the modules the app shares with components", () => {
   test("are exactly the ones the package builder shims", async () => {
@@ -23,9 +24,7 @@ describe("the modules the app shares with components", () => {
   })
 
   test("are published with the host hook and page parts, React with its default export", async () => {
-    const useHost = () => {
-      throw new Error("not in a component")
-    }
+    // The real hook: the runtime is published once and other test files render components with it.
     await publishRuntime(useHost, componentLayout)
     const runtime = (globalThis as Record<string, unknown>)[RUNTIME_KEY] as ComponentRuntime
     expect(Object.keys(runtime.modules).toSorted()).toEqual([...SHARED_MODULES].toSorted())
