@@ -211,15 +211,24 @@ export const IdentityStoreLive = Layer.effect(
         db.delete(session).where(eq(session.userId, userId)).pipe(Effect.asVoid, Effect.orDie),
       deleteSession: (sessionId) =>
         db.delete(session).where(eq(session.id, sessionId)).pipe(Effect.asVoid, Effect.orDie),
+      // Also the person's "Last seen": written with the session, so at most once an interval.
       touchSession: (sessionId) =>
-        db
-          .update(session)
-          .set({
-            updatedAt: sql`now()`,
-            expiresAt: sql`now() + make_interval(secs => ${SESSION_EXPIRES_IN_SECONDS})`,
-          })
-          .where(eq(session.id, sessionId))
-          .pipe(Effect.asVoid, Effect.orDie),
+        Effect.gen(function* () {
+          const touched = yield* db
+            .update(session)
+            .set({
+              updatedAt: sql`now()`,
+              expiresAt: sql`now() + make_interval(secs => ${SESSION_EXPIRES_IN_SECONDS})`,
+            })
+            .where(eq(session.id, sessionId))
+            .returning({ userId: session.userId })
+          const userId = touched[0]?.userId
+          if (userId === undefined) return
+          yield* db
+            .update(userProfiles)
+            .set({ lastSeenAt: sql`now()` })
+            .where(eq(userProfiles.userId, userId))
+        }).pipe(Effect.orDie),
       deleteTwoFactor: (userId) =>
         Effect.gen(function* () {
           yield* db.delete(twoFactor).where(eq(twoFactor.userId, userId))
@@ -525,7 +534,12 @@ export const IdentityReadsLive = Layer.effect(
             twoFactorEnabled: user.twoFactorEnabled,
             displayName: userProfiles.displayName,
             title: userProfiles.title,
-            lastSeenAt: userProfiles.lastSeenAt,
+            // The last recorded use of any of their sessions (a sign-in counts), or of one since
+            // signed out.
+            lastSeenAt:
+              sql<Date | null>`greatest(${userProfiles.lastSeenAt}, (select max(${session.updatedAt}) from ${session} where ${session.userId} = ${user.id}))`.mapWith(
+                userProfiles.lastSeenAt,
+              ),
             deactivatedAt: userProfiles.deactivatedAt,
             role: workspaceMembers.role,
             joinedAt: workspaceMembers.joinedAt,
