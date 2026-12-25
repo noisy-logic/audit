@@ -489,9 +489,14 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   await expect(item(last.title)).toBeFocused()
   await page.keyboard.press("Home")
   await expect(item(folder.title)).toBeFocused()
-  // Typing finds a row by the start of its name.
+  // Typing finds a row by the start of its name; the same letter again moves to the next match.
   await page.keyboard.type("zu")
   await expect(item(zulu.title)).toBeFocused()
+  await page.keyboard.press("Home")
+  await page.keyboard.type("k")
+  await expect(item(child.title)).toBeFocused()
+  await page.keyboard.type("k")
+  await expect(item(last.title)).toBeFocused()
 
   // Space selects, Shift+arrow extends, Escape clears.
   await page.keyboard.press("Home")
@@ -523,4 +528,10 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   await item(zulu.title).focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(zulu.id))
+
+  // Loading a doc leaves focus alone, and its row is the tree's tab stop.
+  await page.reload()
+  await expect(item(zulu.title)).toHaveAttribute("aria-current", "page")
+  await expect(tree.locator(":focus")).toHaveCount(0)
+  await expect(item(zulu.title)).toHaveAttribute("tabindex", "0")
 })
