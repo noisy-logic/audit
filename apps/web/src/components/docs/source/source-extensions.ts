@@ -29,6 +29,8 @@ import type { JsonNode } from "@audit/editor/json"
 
 /** `<!--audit:…-->` comments carrying ids, and the empty `<!---->` separator. */
 const HIDDEN = /<!--audit:[^\n]*?-->|<!---->/g
+/** The id of a list item's first paragraph, written at the end of its text: `<!--audit:^a1b2c3-->`. */
+const PARAGRAPH_ID = /<!--audit:\^[A-Za-z0-9-]+-->$/
 /** A block id at the end of a line: ` ^a1b2c3`. */
 const BLOCK_ID = / \^[A-Za-z0-9-]+$/
 /** Obsidian syntax the Markdown grammar does not know. */
@@ -106,9 +108,10 @@ const decorations = ViewPlugin.fromClass(
 )
 
 /**
- * Typing next to an id keeps the id attached to its block: text typed just before a hidden
+ * Typing next to an id keeps the id attached to its block: text typed just before a link's hidden
  * comment goes after it (the comment belongs to the link before it), and text typed after a
- * line's ` ^id` goes before the id, unless it starts a new line.
+ * line's ` ^id` goes before the id, and before a paragraph's `<!--audit:^id-->` in front of it
+ * (which must end the paragraph's text), unless it starts a new line.
  */
 export const keepIdsAttached = EditorState.transactionFilter.of((tr) => {
   if (!tr.docChanged || !tr.isUserEvent("input")) return tr
@@ -121,12 +124,15 @@ export const keepIdsAttached = EditorState.transactionFilter.of((tr) => {
   const doc = tr.startState.doc
   const line = doc.lineAt(only.from)
   const after = line.text.slice(only.from - line.from)
-  const comment = /^(?:<!--audit:[^\n]*?-->|<!---->)+/.exec(after)
+  const comment = /^(?:<!--audit:(?!\^)[^\n]*?-->|<!---->)+/.exec(after)
   let at = only.from
   if (comment !== null && !only.insert.startsWith("\n")) at = only.from + comment[0].length
-  else if (only.from === line.to && !only.insert.includes("\n")) {
+  else if (!only.insert.includes("\n")) {
+    const offset = only.from - line.from
     const id = BLOCK_ID.exec(line.text)
-    if (id !== null) at = line.from + id.index
+    const end = id !== null && only.from === line.to ? id.index : offset
+    const paragraphId = PARAGRAPH_ID.exec(line.text.slice(0, end))
+    at = line.from + (paragraphId?.index ?? end)
   }
   if (at === only.from) return tr
   return {
