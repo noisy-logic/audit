@@ -111,7 +111,7 @@ export interface CollabUser {
  * get stable ids (`BlockId`), the targets of heading and block links.
  */
 export const collabExtensions = (ydoc: Y.Doc, provider: HocuspocusProvider, user: CollabUser) => {
-  // Two panes showing one doc share its Yjs document (`unsynced-docs.ts`), and every editor
+  // Two panes showing one doc share its Yjs document (`live-docs.ts`), and every editor
   // writes to it with the same origin. Each pane's history takes only the changes made while it
   // was applying its own transaction, so undo there never takes back what the other pane typed.
   let applying = false

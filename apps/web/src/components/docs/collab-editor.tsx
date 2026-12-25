@@ -54,7 +54,7 @@ import { selectionDoc } from "../editor/markdown-clipboard.ts"
 import { useCopyMarkdown, useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { Folding } from "../blocks/folding.ts"
 import { syncState, type SyncState } from "./sync-state.ts"
-import { closeLiveDoc, openLiveDoc, setLiveDocTitle, type LiveDoc } from "./unsynced-docs.ts"
+import { closeLiveDoc, openLiveDoc, setLiveDocTitle, type LiveDoc } from "./live-docs.ts"
 import { useOnline } from "../../lib/connection.ts"
 import { ObsidianKeys } from "../editor/obsidian-keys.ts"
 import { FindReplace } from "../editor/find-replace.ts"
@@ -68,7 +68,7 @@ export interface CollabUser {
 const canWrite = (role: ResourceRole) => role === "manager" || role === "editor"
 
 /**
- * Takes the live copy of one doc while the editor shows it (`unsynced-docs.ts`): one this tab kept
+ * Takes the live copy of one doc while the editor shows it (`live-docs.ts`): one this tab kept
  * with waiting edits, or a new connection. Leaving keeps it while edits wait for the server.
  */
 const useLiveDoc = (docId: DocId, onFailed: () => void, onUnsaved: () => void): LiveDoc | null => {

@@ -4,16 +4,10 @@ import { WebSocketStatus, type HocuspocusProvider } from "@hocuspocus/provider"
 import { toast } from "sonner"
 import type * as Y from "yjs"
 import { CHANGES_NOT_SAVED } from "@audit/contracts/collab"
-import type { LiveDocHandlers } from "./unsynced-docs.ts"
+import type { LiveDocHandlers } from "./live-docs.ts"
+import { discardUnsynced, otherUnsyncedTitles, unsyncedDocCount } from "./unsynced-docs.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
-const {
-  closeLiveDoc,
-  discardUnsynced,
-  openLiveDoc,
-  otherUnsyncedTitles,
-  setLiveDocTitle,
-  unsyncedDocCount,
-} = await import("./unsynced-docs.ts")
+const { closeLiveDoc, openLiveDoc, setLiveDocTitle } = await import("./live-docs.ts")
 
 /** Stands in for the Hocuspocus connection: the test plays the server. */
 class FakeProvider {
