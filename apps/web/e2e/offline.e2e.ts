@@ -251,7 +251,7 @@ test("an offline reload shows the app at once", async ({ page, context }) => {
   try {
     const started = Date.now()
     await page.reload()
-    await expect(page.getByRole("navigation", { name: "Primary", exact: true })).toBeVisible({
+    await expect(page.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible({
       timeout: 3_000,
     })
     expect(Date.now() - started).toBeLessThan(3_000)

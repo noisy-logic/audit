@@ -302,8 +302,8 @@ test.describe("everyday flows", () => {
     const dialog = page.getByRole("dialog", { name: "New event" })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByLabel("Title", { exact: true })).toBeFocused()
-    const date = await dialog.locator('input[type="date"]').first().inputValue()
-    expect([name, Number(date.slice(8))]).toEqual([name, 15])
+    // The start date field shows the day in the reader's language, e.g. "Dec 15, 2026".
+    await expect(dialog.locator("#event-start-date"), name).toContainText(/\b15\b/)
   })
 
   test("docs reorder by dragging between rows, and the order stays", async ({ page }) => {
@@ -373,7 +373,7 @@ test.describe("everyday flows", () => {
     expect(names.some((name) => name.endsWith("/A.md"))).toBe(true)
     expect(names.some((name) => name.endsWith("/B.md"))).toBe(true)
     await importZip(zip, `${vault} again`)
-    await tree.getByRole("button", { name: "A", exact: true }).last().click()
+    await tree.getByRole("link", { name: "A", exact: true }).last().click()
     const editor = page.locator(".ProseMirror").first()
     await editor.locator("a[data-link-chip]").filter({ hasText: /^B$/ }).first().click()
     await expect(
