@@ -71,9 +71,9 @@ const useSettled = (value: string, ms: number): string => {
   return settled
 }
 
-/** Whether every word of `query` starts a word of the entry's label or keywords. */
-const matchesQuery = (entry: NavEntry, query: string): boolean => {
-  const words = [entry.label(), ...(entry.keywords ?? [])].join(" ").toLowerCase().split(/\s+/)
+/** Whether every word of `query` starts a word of `texts` (a label and its keywords). */
+const matchesQuery = (texts: ReadonlyArray<string>, query: string): boolean => {
+  const words = texts.join(" ").toLowerCase().split(/\s+/)
   return query
     .toLowerCase()
     .split(/\s+/)
@@ -184,7 +184,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   }).filter(
     (entry) =>
       (viewOfGroup(entry.group) !== "project" || pathProjectKey !== undefined) &&
-      matchesQuery(entry, query),
+      matchesQuery([entry.label(), ...(entry.keywords ?? [])], query),
   )
   const navGroups: ReadonlyArray<readonly [NavView, string]> = [
     ["workspace", t`Navigate`],
@@ -192,18 +192,73 @@ export function CommandPalette({ me }: { readonly me: Me }) {
     ["settings", t`Settings`],
     ["admin", t`Admin console`],
   ]
-  const actions: ReadonlyArray<{ readonly value: string; readonly label: string }> = [
-    { value: "action-create-task", label: t`Create task` },
-    { value: "action-new-doc", label: t`New doc` },
-    { value: "action-daily-note", label: t`Open today's daily note` },
-    { value: "action-open-doc", label: t`Open a doc…` },
-    { value: "action-new-event", label: t`New event` },
-    { value: "action-new-project", label: t`New project` },
-    { value: "action-my-tasks", label: t`Go to My tasks` },
-    { value: "action-inbox", label: t`Inbox` },
-    { value: "action-toggle-sidebar", label: t`Toggle sidebar` },
-  ]
-  const label = Object.fromEntries(actions.map((action) => [action.value, action.label]))
+  // Commands, themes and languages, narrowed by the query like the pages above them.
+  const actions = (
+    [
+      {
+        value: "action-create-task",
+        label: t`Create task`,
+        disabled: currentProjectKey === undefined,
+        run: () => {
+          if (currentProjectKey === undefined) return
+          void navigate({
+            to: "/p/$key/board",
+            params: { key: currentProjectKey },
+            search: { new: "task" },
+          })
+        },
+      },
+      {
+        value: "action-new-doc",
+        label: t`New doc`,
+        run: () => void navigate({ to: "/docs", search: { new: "1" } }),
+      },
+      {
+        value: "action-daily-note",
+        label: t`Open today's daily note`,
+        shortcut: `${modKey()}+Shift+D`,
+        run: () => openDaily.mutate({ date: todayIn(me.timezone) }),
+      },
+      {
+        value: "action-open-doc",
+        label: t`Open a doc…`,
+        shortcut: `${modKey()}+O`,
+        run: () => setQuickSwitcherOpen(true),
+      },
+      {
+        value: "action-new-event",
+        label: t`New event`,
+        run: () => void navigate({ to: "/calendar", search: { new: "1" } }),
+      },
+      {
+        value: "action-new-project",
+        label: t`New project`,
+        run: () => void navigate({ to: "/projects", search: { new: "1" } }),
+      },
+      {
+        value: "action-my-tasks",
+        label: t`Go to My tasks`,
+        run: () => void navigate({ to: "/my-tasks" }),
+      },
+      { value: "action-inbox", label: t`Inbox`, run: () => void navigate({ to: "/inbox" }) },
+      {
+        value: "action-toggle-sidebar",
+        label: t`Toggle sidebar`,
+        shortcut: `${modKey()}+\\`,
+        run: () => toggleSidebar(),
+      },
+    ] satisfies ReadonlyArray<{
+      readonly value: string
+      readonly label: string
+      readonly disabled?: boolean
+      readonly shortcut?: string
+      readonly run: () => void
+    }>
+  ).filter((action) => matchesQuery([action.label], query))
+  const themes = THEMES.filter((mode) => matchesQuery([themeLabels[mode], t`Switch theme`], query))
+  const locales = LOCALES.filter((locale) =>
+    matchesQuery([LOCALE_NAMES[locale], locale, t`Switch language`], query),
+  )
   const firstHit = hits.data?.[0]
   const preferred = preferredRow(
     query,
@@ -353,102 +408,48 @@ export function CommandPalette({ me }: { readonly me: Me }) {
               </CommandGroup>
             )
           })}
-          <CommandGroup heading={t`Actions`}>
-            <CommandItem
-              value="action-create-task"
-              disabled={currentProjectKey === undefined}
-              onSelect={() =>
-                choose(() => {
-                  if (currentProjectKey === undefined) return
-                  void navigate({
-                    to: "/p/$key/board",
-                    params: { key: currentProjectKey },
-                    search: { new: "task" },
-                  })
-                })
-              }
-            >
-              {label["action-create-task"]}
-            </CommandItem>
-            <CommandItem
-              value="action-new-doc"
-              onSelect={() => choose(() => void navigate({ to: "/docs", search: { new: "1" } }))}
-            >
-              {label["action-new-doc"]}
-            </CommandItem>
-            <CommandItem
-              value="action-daily-note"
-              onSelect={() => choose(() => openDaily.mutate({ date: todayIn(me.timezone) }))}
-            >
-              {label["action-daily-note"]}
-              <CommandShortcut>{modKey()}+Shift+D</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              value="action-open-doc"
-              onSelect={() => choose(() => setQuickSwitcherOpen(true))}
-            >
-              {label["action-open-doc"]}
-              <CommandShortcut>{modKey()}+O</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              value="action-new-event"
-              onSelect={() =>
-                choose(() => void navigate({ to: "/calendar", search: { new: "1" } }))
-              }
-            >
-              {label["action-new-event"]}
-            </CommandItem>
-            <CommandItem
-              value="action-new-project"
-              onSelect={() =>
-                choose(() => void navigate({ to: "/projects", search: { new: "1" } }))
-              }
-            >
-              {label["action-new-project"]}
-            </CommandItem>
-            <CommandItem
-              value="action-my-tasks"
-              onSelect={() => choose(() => void navigate({ to: "/my-tasks" }))}
-            >
-              {label["action-my-tasks"]}
-            </CommandItem>
-            <CommandItem
-              value="action-inbox"
-              onSelect={() => choose(() => void navigate({ to: "/inbox" }))}
-            >
-              {label["action-inbox"]}
-            </CommandItem>
-            <CommandItem
-              value="action-toggle-sidebar"
-              onSelect={() => choose(() => toggleSidebar())}
-            >
-              {label["action-toggle-sidebar"]}
-              <CommandShortcut>{modKey()}+\</CommandShortcut>
-            </CommandItem>
-          </CommandGroup>
-          <CommandGroup heading={t`Switch theme`}>
-            {THEMES.map((mode) => (
-              <CommandItem
-                key={mode}
-                value={`theme-${mode}`}
-                onSelect={() => choose(() => setTheme(mode))}
-              >
-                {themeLabels[mode]}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          <CommandGroup heading={t`Switch language`}>
-            {LOCALES.map((locale) => (
-              <CommandItem
-                key={locale}
-                value={`locale-${locale}`}
-                onSelect={() => choose(() => changeLocale.mutate(locale))}
-              >
-                {LOCALE_NAMES[locale]}
-                <CommandShortcut>{locale}</CommandShortcut>
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          {actions.length > 0 && (
+            <CommandGroup heading={t`Actions`}>
+              {actions.map((action) => (
+                <CommandItem
+                  key={action.value}
+                  value={action.value}
+                  disabled={"disabled" in action ? action.disabled : false}
+                  onSelect={() => choose(action.run)}
+                >
+                  {action.label}
+                  {"shortcut" in action && <CommandShortcut>{action.shortcut}</CommandShortcut>}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {themes.length > 0 && (
+            <CommandGroup heading={t`Switch theme`}>
+              {themes.map((mode) => (
+                <CommandItem
+                  key={mode}
+                  value={`theme-${mode}`}
+                  onSelect={() => choose(() => setTheme(mode))}
+                >
+                  {themeLabels[mode]}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {locales.length > 0 && (
+            <CommandGroup heading={t`Switch language`}>
+              {locales.map((locale) => (
+                <CommandItem
+                  key={locale}
+                  value={`locale-${locale}`}
+                  onSelect={() => choose(() => changeLocale.mutate(locale))}
+                >
+                  {LOCALE_NAMES[locale]}
+                  <CommandShortcut>{locale}</CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
         </CommandList>
       </Command>
     </CommandDialog>

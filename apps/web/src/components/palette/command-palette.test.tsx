@@ -80,3 +80,20 @@ describe("command palette highlight", () => {
     expect(selected(dialog)).toBe("New doc")
   })
 })
+
+describe("command palette filtering", () => {
+  test("actions, themes and languages narrow with the query, down to No matches.", async () => {
+    serveApi((request) =>
+      request.url.pathname === "/api/search/quick" ? Response.json([]) : undefined,
+    )
+    const { dialog, input } = await renderPalette()
+    await userEvent.type(input, "dark")
+    await waitFor(() => expect(within(dialog).getByText("Dark theme")).toBeTruthy())
+    expect(within(dialog).queryByText("New doc")).toBeNull()
+    expect(within(dialog).queryByText("Light theme")).toBeNull()
+    await userEvent.clear(input)
+    await userEvent.type(input, "zzqx")
+    await waitFor(() => expect(within(dialog).getByText("No matches.")).toBeTruthy())
+    expect(within(dialog).queryByText("Toggle sidebar")).toBeNull()
+  })
+})
