@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
@@ -8,6 +8,7 @@ import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
+import { setupStatusQuery } from "../lib/queries.ts"
 
 export const Route = createFileRoute("/forgot-password")({
   component: ForgotPasswordPage,
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/forgot-password")({
 /** Sends a reset email. The reply is the same whether or not the address has an account. */
 function ForgotPasswordPage() {
   const { t } = useLingui()
+  const setup = useQuery(setupStatusQuery)
 
   const request = useMutation({
     mutationFn: async (email: string) => {
@@ -37,6 +39,17 @@ function ForgotPasswordPage() {
       <Trans>Back to sign in</Trans>
     </Link>
   )
+
+  // Without email nothing could be sent: say so instead of promising a link.
+  if (setup.data?.emailEnabled === false) {
+    return (
+      <AuthLayout
+        title={t`Password reset by email is off`}
+        description={t`This workspace cannot send email. Ask an administrator to reset your password.`}
+        footer={backToSignIn}
+      />
+    )
+  }
 
   if (request.isSuccess) {
     return (

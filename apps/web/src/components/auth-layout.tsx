@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query"
 import type { ReactNode } from "react"
+import { setupStatusQuery } from "../lib/queries.ts"
 
 /**
  * Centred card for pre-session screens (setup, sign-in, invites, password reset), with the
@@ -14,13 +16,15 @@ export function AuthLayout({
 }: {
   readonly title: string
   readonly description?: string
-  /** Shown in the brand row; the app name is used when the caller has no workspace yet. */
+  /** Shown in the brand row; else the workspace's, else the app's name (before setup). */
   readonly workspaceName?: string
   /** Links under the card, e.g. "Back to sign in". */
   readonly footer?: ReactNode
-  readonly children: ReactNode
+  readonly children?: ReactNode
 }) {
-  const brand = workspaceName ?? "audit"
+  const setup = useQuery({ ...setupStatusQuery, enabled: workspaceName === undefined })
+  // Nothing until the name is known, rather than the app's name flashing first.
+  const brand = workspaceName ?? (setup.isPending ? "" : (setup.data?.workspaceName ?? "audit"))
   return (
     <div className="flex min-h-svh flex-col items-center bg-canvas px-4 pt-10 pb-8 sm:justify-center sm:pt-8">
       <div className="mb-6 flex max-w-full items-center gap-2.5">

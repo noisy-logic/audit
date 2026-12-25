@@ -7147,6 +7147,10 @@ msgstr "Password changed"
 msgid "Password changed."
 msgstr "Password changed."
 
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "Password reset by email is off"
+msgstr "Password reset by email is off"
+
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Password reset link"
 msgstr "Password reset link"
@@ -9852,6 +9856,10 @@ msgstr "This task changed elsewhere. The board was refreshed."
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 msgid "This task changed while you were editing"
 msgstr "This task changed while you were editing"
+
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "This workspace cannot send email. Ask an administrator to reset your password."
+msgstr "This workspace cannot send email. Ask an administrator to reset your password."
 
 #: ../../apps/web/src/routes/signup.tsx
 msgid "This workspace is not accepting new accounts right now. Ask an administrator for an invite."

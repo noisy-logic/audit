@@ -7139,6 +7139,10 @@ msgstr "Contraseña cambiada"
 msgid "Password changed."
 msgstr "Contraseña cambiada."
 
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "Password reset by email is off"
+msgstr "El restablecimiento de contraseña por correo está desactivado"
+
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Password reset link"
 msgstr "Enlace para restablecer la contraseña"
@@ -9844,6 +9848,10 @@ msgstr "Esta tarea cambió en otro lugar. El tablero se actualizó."
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 msgid "This task changed while you were editing"
 msgstr "Esta tarea cambió mientras editabas"
+
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "This workspace cannot send email. Ask an administrator to reset your password."
+msgstr "Este espacio de trabajo no puede enviar correos. Pide a un administrador que restablezca tu contraseña."
 
 #: ../../apps/web/src/routes/signup.tsx
 msgid "This workspace is not accepting new accounts right now. Ask an administrator for an invite."

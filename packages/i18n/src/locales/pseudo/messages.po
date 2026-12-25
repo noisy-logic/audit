@@ -7001,6 +7001,10 @@ msgstr ""
 msgid "Password changed."
 msgstr ""
 
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "Password reset by email is off"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Password reset link"
 msgstr ""
@@ -9664,6 +9668,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 msgid "This task changed while you were editing"
+msgstr ""
+
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "This workspace cannot send email. Ask an administrator to reset your password."
 msgstr ""
 
 #: ../../apps/web/src/routes/signup.tsx

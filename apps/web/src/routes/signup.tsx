@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
@@ -7,6 +7,7 @@ import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { callApi } from "../lib/api.ts"
+import { setupStatusQuery } from "../lib/queries.ts"
 import { errorKind, validationField } from "../lib/errors.ts"
 
 export const Route = createFileRoute("/signup")({
@@ -22,6 +23,7 @@ type SignupInput = { readonly name: string; readonly email: string }
  */
 function SignupPage() {
   const { t } = useLingui()
+  const setup = useQuery(setupStatusQuery)
 
   const signup = useMutation({
     mutationFn: (input: SignupInput) => callApi((api) => api.signup.signup({ payload: input })),
@@ -41,6 +43,17 @@ function SignupPage() {
       <Trans>Back to sign in</Trans>
     </Link>
   )
+
+  // Closed for everyone: said before anyone fills in the form.
+  if (setup.data?.signupOpen === false) {
+    return (
+      <AuthLayout
+        title={t`Sign-up is closed`}
+        description={t`This workspace is not accepting new accounts right now. Ask an administrator for an invite.`}
+        footer={backToSignIn}
+      />
+    )
+  }
 
   if (signup.error !== null && errorKind(signup.error) === "forbidden") {
     return (

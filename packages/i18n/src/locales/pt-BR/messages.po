@@ -7138,6 +7138,10 @@ msgstr "Senha alterada"
 msgid "Password changed."
 msgstr "Senha alterada."
 
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "Password reset by email is off"
+msgstr "A redefinição de senha por e-mail está desativada"
+
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Password reset link"
 msgstr "Link de redefinição de senha"
@@ -9843,6 +9847,10 @@ msgstr "Esta tarefa foi alterada em outro lugar. O quadro foi atualizado."
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 msgid "This task changed while you were editing"
 msgstr "Esta tarefa foi alterada enquanto você editava"
+
+#: ../../apps/web/src/routes/forgot-password.tsx
+msgid "This workspace cannot send email. Ask an administrator to reset your password."
+msgstr "Este espaço de trabalho não pode enviar e-mails. Peça a um administrador para redefinir sua senha."
 
 #: ../../apps/web/src/routes/signup.tsx
 msgid "This workspace is not accepting new accounts right now. Ask an administrator for an invite."

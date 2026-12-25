@@ -5,7 +5,7 @@ import { Toaster } from "@audit/ui/toaster.tsx"
 import { ThemeProvider } from "@audit/ui/theme.tsx"
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react"
 import { hasCatalog, i18n, loadCatalog, rememberedLocale, rememberLocale } from "../i18n.ts"
-import { sessionQuery } from "../lib/queries.ts"
+import { sessionQuery, setupStatusQuery } from "../lib/queries.ts"
 
 const PSEUDO_LOCALE = "pseudo"
 const PSEUDO_STORAGE_KEY = "audit.pseudo"
@@ -36,6 +36,8 @@ function usePseudoLocale(): boolean {
 export function AppProviders({ children }: { readonly children: ReactNode }) {
   const session = useQuery(sessionQuery)
   const me = session.data ?? null
+  // Signed out (sign-in, sign-up, password pages): the workspace's accent all the same.
+  const setup = useQuery({ ...setupStatusQuery, enabled: session.isSuccess && me === null })
   const pseudo = usePseudoLocale()
 
   const locale = detectLocale({
@@ -65,7 +67,7 @@ export function AppProviders({ children }: { readonly children: ReactNode }) {
   return (
     <ThemeProvider
       defaultTheme={me?.workspace.defaultTheme ?? "system"}
-      accentColor={me?.workspace.accentColor}
+      accentColor={me?.workspace.accentColor ?? setup.data?.accentColor ?? undefined}
     >
       <I18nProvider i18n={i18n}>
         {children}

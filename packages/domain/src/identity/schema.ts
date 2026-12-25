@@ -27,9 +27,15 @@ export const WorkspaceName = Schema.String.check(
 
 // --- Setup ---------------------------------------------------------------
 
+/** What the signed-out pages need: whether to set up, what they may offer, and whose it is. */
 export const SetupStatus = Schema.Struct({
   needsSetup: Schema.Boolean,
   emailEnabled: Schema.Boolean,
+  /** Some addresses may ask to join (`SignupPolicy` with domains). */
+  signupOpen: Schema.Boolean,
+  /** The workspace's name and accent, for the sign-in pages; `null` before setup. */
+  workspaceName: Schema.NullOr(Schema.String),
+  accentColor: Schema.NullOr(Schema.String),
 })
 export type SetupStatus = typeof SetupStatus.Type
 
