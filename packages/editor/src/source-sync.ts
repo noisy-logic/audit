@@ -11,14 +11,15 @@
 import { ChangeSet, type ChangeSpec, Text } from "@codemirror/state"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type * as Y from "yjs"
-import { FIELD, ydocToJson } from "./ydoc.ts"
+import { FIELD } from "./ydoc.ts"
 import {
   applyBlockOps,
   assignBlockIds,
   diffBlocks,
+  docSource,
   fromSource,
-  RemoteEdits,
   toSource,
+  RemoteEdits,
   ydocNode,
 } from "./source.ts"
 
@@ -210,7 +211,7 @@ export class SourceSync {
     this.#now = options.now ?? Date.now
     this.#onState = options.onState ?? (() => {})
     this.#remote = new RemoteEdits(this.#fragment, this.#now)
-    this.#base = toSource(ydocToJson(this.#ydoc))
+    this.#base = docSource(this.#ydoc)
     this.#pending = ChangeSet.empty(this.#base.length)
     this.#fragment.observeDeep(this.#observe)
     this.#beforeFirstWrite = options.beforeFirstWrite
@@ -403,7 +404,7 @@ export class SourceSync {
    * edits; the document's changes since `base` are mapped over them and applied to the view.
    */
   #rebase(base: string, pending: ChangeSet) {
-    const next = toSource(ydocToJson(this.#ydoc))
+    const next = docSource(this.#ydoc)
     const theirs = changeSet(base, next)
     if (!theirs.empty) this.#view.applyRemote(theirs.map(pending))
     this.#pending = pending.map(theirs, true)

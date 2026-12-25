@@ -12,6 +12,7 @@ import { updateYFragment } from "@tiptap/y-tiptap"
 import * as Y from "yjs"
 import { BLOCK_ID_TYPES, newBlockId } from "./extensions.ts"
 import { type JsonNode, isJsonNode } from "./json.ts"
+import { commonSubsequence } from "./lcs.ts"
 import { jsonToMarkdown, markdownToJson } from "./markdown.ts"
 import { sanitizeRichDoc } from "./sanitize.ts"
 import { schema } from "./schema.ts"
@@ -34,6 +35,14 @@ export const fromSource = (markdown: string): ProseMirrorNode => {
 export const ydocNode = (ydoc: Y.Doc): ProseMirrorNode => schema.nodeFromJSON(ydocToJson(ydoc))
 
 /**
+ * The source-mode text of a Yjs document. Written from ProseMirror's normal form (default
+ * attributes filled in), the form the text's own blocks are written in after a write: the raw
+ * Yjs JSON leaves defaults out, and a table's hidden JSON comment would then differ between the
+ * two, so a write would read as a change to the table and repeat its rows.
+ */
+export const docSource = (ydoc: Y.Doc): string => toSource(ydocNode(ydoc).toJSON())
+
+/**
  * One step of a top-level block diff. `from` indexes the old blocks, `to` the new ones. `update`
  * pairs an old block with a changed new block of the same type (and id), so the block is edited
  * in place and concurrent edits inside it merge; `delete` and `insert` replace whole blocks.
@@ -43,9 +52,6 @@ export type BlockOp =
   | { readonly kind: "update"; readonly from: number; readonly to: number }
   | { readonly kind: "delete"; readonly from: number }
   | { readonly kind: "insert"; readonly to: number }
-
-/** Largest middle section (old × new blocks) matched block by block; larger ones are replaced. */
-const MAX_LCS_CELLS = 250_000
 
 const idOf = (node: ProseMirrorNode): string | null => {
   const id: unknown = node.attrs.id
@@ -58,36 +64,6 @@ const pairable = (from: ProseMirrorNode, to: ProseMirrorNode) => {
   const a = idOf(from)
   const b = idOf(to)
   return a === null || b === null || a === b
-}
-
-/** Indices of a longest common subsequence of `a` and `b`, as `[i, j]` pairs in order. */
-const commonBlocks = (
-  a: ReadonlyArray<string>,
-  b: ReadonlyArray<string>,
-): ReadonlyArray<readonly [number, number]> => {
-  if (a.length === 0 || b.length === 0 || a.length * b.length > MAX_LCS_CELLS) return []
-  const width = b.length + 1
-  const lengths = new Uint32Array((a.length + 1) * width)
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      lengths[i * width + j] =
-        a[i] === b[j]
-          ? (lengths[(i + 1) * width + j + 1] ?? 0) + 1
-          : Math.max(lengths[(i + 1) * width + j] ?? 0, lengths[i * width + j + 1] ?? 0)
-    }
-  }
-  const pairs: Array<readonly [number, number]> = []
-  let i = 0
-  let j = 0
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      pairs.push([i, j])
-      i++
-      j++
-    } else if ((lengths[(i + 1) * width + j] ?? 0) >= (lengths[i * width + j + 1] ?? 0)) i++
-    else j++
-  }
-  return pairs
 }
 
 /** Ops for one run of removed old blocks and added new ones between two kept blocks. */
@@ -158,7 +134,7 @@ export const diffBlocks = (
   const middleBase = base.slice(start, base.length - end)
   const middleNext = next.slice(start, next.length - end)
   // Blocks compare by their normalised JSON.
-  const anchors = commonBlocks(
+  const anchors = commonSubsequence(
     middleBase.map((node) => JSON.stringify(node.toJSON())),
     middleNext.map((node) => JSON.stringify(node.toJSON())),
   )
