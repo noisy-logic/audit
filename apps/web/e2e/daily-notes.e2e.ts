@@ -1,5 +1,5 @@
-import { expect, test, type Browser } from "@playwright/test"
-import { OWNER_STATE, api, unique } from "./helpers.ts"
+import { expect, test } from "@playwright/test"
+import { OWNER_STATE, anotherMember, api, newMember, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -7,26 +7,6 @@ interface CreatedDoc {
   readonly id: string
   readonly title: string
   readonly parentId: string
-}
-
-const MEMBER_PASSWORD = "a member password 123"
-
-/** Invites a member through the admin console and signs them in in a fresh browser context. */
-const newMember = async (owner: import("@playwright/test").Page, browser: Browser) => {
-  const email = `${unique("daily").replaceAll(" ", ".")}@e2e.test`
-  await owner.goto("/admin/invites")
-  await owner.getByLabel("Email", { exact: true }).fill(email)
-  await owner.getByRole("button", { name: "Create invite", exact: true }).click()
-  const inviteUrl = await owner.getByLabel("Invite link", { exact: true }).inputValue()
-  const context = await browser.newContext()
-  const guest = await context.newPage()
-  await guest.goto(inviteUrl)
-  const name = unique("Dana Daily")
-  await guest.getByLabel("Your name", { exact: true }).fill(name)
-  await guest.getByLabel("Password", { exact: true }).fill(MEMBER_PASSWORD)
-  await guest.getByRole("button", { name: "Create account and join", exact: true }).click()
-  await expect(guest).toHaveURL(/\/$/)
-  return { context, page: guest, name }
 }
 
 test("Ctrl/Cmd+Shift+D opens today's private daily note", async ({ page, browser }) => {
@@ -46,7 +26,7 @@ test("Ctrl/Cmd+Shift+D opens today's private daily note", async ({ page, browser
   await expect(page).toHaveURL(new RegExp(`/docs/${id}`))
 
   // Another member cannot see it.
-  const member = await newMember(page, browser)
+  const member = await anotherMember(page, browser)
   try {
     const response = await member.page.request.get(`/api/docs/${id}`)
     expect(response.status()).toBe(404)
@@ -65,7 +45,7 @@ test("an owner opens a member's personal note read-only from the members page", 
   page,
   browser,
 }) => {
-  const member = await newMember(page, browser)
+  const member = await newMember(page, browser, "Dana Daily")
   const note = await api<CreatedDoc>(member.page.request, "POST", "/api/docs/daily", {
     date: "2026-02-03",
   }).finally(() => member.context.close())

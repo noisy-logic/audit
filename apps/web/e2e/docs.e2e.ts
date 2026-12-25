@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test"
-import { OWNER_STATE, api, paragraph, randomProjectKey, unique } from "./helpers.ts"
+import { expect, test, type Page } from "@playwright/test"
+import { OWNER_STATE, anotherMember, api, paragraph, randomProjectKey, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -11,8 +11,6 @@ interface CreatedDoc {
   readonly id: string
   readonly title: string
 }
-
-const MEMBER_PASSWORD = "a member password 123"
 
 /** A fresh project with a unique key, created by the signed-in owner of `page`. */
 const createProject = async (page: Page) => {
@@ -26,23 +24,6 @@ const createProject = async (page: Page) => {
 
 const createDoc = async (page: Page, parentId: string, title: string) =>
   api<CreatedDoc>(page.request, "POST", "/api/docs", { parentId, title })
-
-/** Invites a member through the admin console and signs them in in a fresh browser context. */
-const newMember = async (owner: Page, browser: Browser): Promise<BrowserContext> => {
-  const email = `${unique("member").replaceAll(" ", ".")}@e2e.test`
-  await owner.goto("/admin/invites")
-  await owner.getByLabel("Email", { exact: true }).fill(email)
-  await owner.getByRole("button", { name: "Create invite", exact: true }).click()
-  const inviteUrl = await owner.getByLabel("Invite link", { exact: true }).inputValue()
-  const context = await browser.newContext()
-  const guest = await context.newPage()
-  await guest.goto(inviteUrl)
-  await guest.getByLabel("Your name", { exact: true }).fill("Mona Member")
-  await guest.getByLabel("Password", { exact: true }).fill(MEMBER_PASSWORD)
-  await guest.getByRole("button", { name: "Create account and join", exact: true }).click()
-  await expect(guest).toHaveURL(/\/$/)
-  return context
-}
 
 /** Opens the doc header "Actions for …" menu and returns the menu locator. */
 const openDocActions = async (page: Page, title: string) => {
@@ -100,7 +81,7 @@ test("a member deletes their own doc, but not one created by the owner", async (
 }) => {
   const project = await createProject(page)
   const ownerDoc = await createDoc(page, project.id, unique("Owner doc"))
-  const member = await newMember(page, browser)
+  const { context: member } = await anotherMember(page, browser)
   try {
     const memberPage = await member.newPage()
     const memberDoc = await createDoc(memberPage, project.id, unique("Member doc"))
@@ -130,7 +111,7 @@ test("a member deletes their own doc, but not one created by the owner", async (
 
 test("an owner deletes a doc a member created inside a project", async ({ page, browser }) => {
   const project = await createProject(page)
-  const member = await newMember(page, browser)
+  const { context: member } = await anotherMember(page, browser)
   let memberDocId = ""
   let memberDocTitle = ""
   try {
