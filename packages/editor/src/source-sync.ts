@@ -11,6 +11,7 @@
 import { ChangeSet, type ChangeSpec, Text } from "@codemirror/state"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type * as Y from "yjs"
+import { onWordBoundaries, type TextEdit } from "./text-diff.ts"
 import { FIELD } from "./ydoc.ts"
 import {
   applyBlockOps,
@@ -41,12 +42,11 @@ const middleChange = (a: string, b: string, at: number) => {
 /**
  * Changes turning `a` into `b`, as non-overlapping `{ from, to, insert }` in `a`'s positions: a
  * line diff of the part between the common prefix and suffix, each changed run of lines narrowed
- * to the characters that differ. Small, so mapping them over someone's edits keeps those edits.
+ * to the characters that differ, then put on word boundaries (`onWordBoundaries`). Small and
+ * where the edit was made, so mapping them over someone's edits keeps those edits whole: a
+ * deletion placed across the point where the person typed would move their text into a word.
  */
-export const textChanges = (
-  a: string,
-  b: string,
-): Array<{ readonly from: number; readonly to: number; readonly insert: string }> => {
+export const textChanges = (a: string, b: string): TextEdit[] => {
   if (a === b) return []
   let start = 0
   const max = Math.min(a.length, b.length)
@@ -110,7 +110,10 @@ export const textChanges = (
     }
   }
   closeRun()
-  return changes.filter((change) => change.from !== change.to || change.insert !== "")
+  return onWordBoundaries(
+    a,
+    changes.filter((change) => change.from !== change.to || change.insert !== ""),
+  )
 }
 
 const changeSet = (from: string, to: string): ChangeSet =>
