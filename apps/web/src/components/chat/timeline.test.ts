@@ -29,6 +29,7 @@ describe("buildRows", () => {
         message("f", "bruno", "2026-03-02T10:13:00Z"),
       ],
       null,
+      "me",
       labels,
       false,
     )
@@ -44,6 +45,7 @@ describe("buildRows", () => {
         message("c", "ana", "2026-03-03T00:01:00Z"),
       ],
       "a",
+      "me",
       labels,
       true,
     )
@@ -54,7 +56,28 @@ describe("buildRows", () => {
   })
 
   test("no divider when the newest message is already read", () => {
-    const rows = buildRows([message("a", "ana", "2026-03-02T10:00:00Z")], "a", labels, false)
+    const rows = buildRows([message("a", "ana", "2026-03-02T10:00:00Z")], "a", "me", labels, false)
     expect(shape(rows)).toEqual(["day", "a"])
+  })
+
+  test("what you send yourself after your last read is not under a New divider", () => {
+    const messages = [
+      message("a", "ana", "2026-03-02T10:00:00Z"),
+      message("b", "me", "2026-03-02T10:01:00Z"),
+      message("c", "ana", "2026-03-02T10:02:00Z"),
+    ]
+    expect(shape(buildRows(messages.slice(0, 2), "a", "me", labels, false))).toEqual([
+      "day",
+      "a",
+      "b",
+    ])
+    // A reply from someone else after yours is new.
+    expect(shape(buildRows(messages, "a", "me", labels, false))).toEqual([
+      "day",
+      "a",
+      "b",
+      "divider",
+      "c",
+    ])
   })
 })

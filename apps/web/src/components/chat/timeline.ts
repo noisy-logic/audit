@@ -34,19 +34,23 @@ const dayLabel = (date: Date, now: Date, labels: DayLabels): string => {
 
 /**
  * The timeline's rows: the channel's start (once no older page is left), a separator at each
- * calendar-day change, the "New" divider before the first message after `lastReadId`, and the
- * messages, each marked `compact` when it continues the previous author's group.
+ * calendar-day change, the "New" divider before the first message after `lastReadId` written by
+ * someone other than `meId` (what you send yourself is never new to you), and the messages, each
+ * marked `compact` when it continues the previous author's group.
  */
 export const buildRows = (
   messages: ReadonlyArray<Message>,
   lastReadId: string | null,
+  meId: string,
   labels: DayLabels,
   atStart: boolean,
 ): Row[] => {
   const rows: Row[] = atStart ? [{ kind: "intro" }] : []
   if (messages.length === 0) return rows
   const index = lastReadId === null ? -1 : messages.findIndex((m) => m.id === lastReadId)
-  const dividerAt = lastReadId !== null && index === messages.length - 1 ? -1 : index + 1
+  const dividerAt = messages.findIndex(
+    (message, position) => position > index && message.author.id !== meId,
+  )
   const now = new Date()
   let previousDay: string | null = null
   let previous: Message | undefined

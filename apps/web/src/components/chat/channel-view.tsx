@@ -181,10 +181,11 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
       buildRows(
         allMessages,
         anchor?.channelId === channelId ? anchor.lastRead : null,
+        meId,
         { today: todayLabel, yesterday: yesterdayLabel, locale },
         atStart,
       ),
-    [allMessages, anchor, channelId, todayLabel, yesterdayLabel, locale, atStart],
+    [allMessages, anchor, channelId, meId, todayLabel, yesterdayLabel, locale, atStart],
   )
 
   const scrollRef = useRef<HTMLDivElement>(null)
