@@ -76,11 +76,14 @@ export const TabBar = ({
 }: TabBarProps) => {
   const { t } = useLingui()
   const listRef = useRef<HTMLUListElement>(null)
+  // The open tab is a link once its doc has loaded: scroll to it then too (a reload).
+  const activeLoaded = docs.some((doc) => doc.id === activeId)
   useEffect(() => {
+    if (!activeLoaded) return
     listRef.current
       ?.querySelector('[aria-current="page"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [activeId])
+  }, [activeId, activeLoaded])
   return (
     <div
       data-tab-bar=""
