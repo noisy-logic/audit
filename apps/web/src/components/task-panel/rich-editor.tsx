@@ -23,6 +23,8 @@ interface RichEditorProps {
   readonly onChange?: (doc: RichDoc) => void
   /** Typing `#tag` makes a tag, with autocomplete: where tags count (task descriptions). */
   readonly tags?: boolean
+  /** Puts the caret at the end on mount: the editor opened because someone asked to write. */
+  readonly autoFocus?: boolean
 }
 
 /** No doc is being edited: `[[` lists other items only. */
@@ -33,7 +35,13 @@ const NO_DOC = "" as DocId
  * keyboard-operable toolbar, `@` mentions and `[[` links (the picker chat uses). Content is read
  * once at mount. Read-only text renders with `RichText` instead.
  */
-export function RichEditor({ value, label, onChange, tags = false }: RichEditorProps) {
+export function RichEditor({
+  value,
+  label,
+  onChange,
+  tags = false,
+  autoFocus = false,
+}: RichEditorProps) {
   const picker = useMentionPicker()
   const editorRef = useRef<Editor | null>(null)
   const wikilink = useWikilinkPicker({
@@ -61,6 +69,7 @@ export function RichEditor({ value, label, onChange, tags = false }: RichEditorP
       links,
     ],
     content: (value ?? emptyDoc) as JSONContent,
+    autofocus: autoFocus ? "end" : false,
     immediatelyRender: false,
     onCreate: ({ editor: instance }) => {
       editorRef.current = instance
