@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { BASE_URL, api, newMember, randomProjectKey, unique } from "./helpers.ts"
+import { BASE_URL, api, anotherMember, newMember, randomProjectKey, unique } from "./helpers.ts"
 import { readFile } from "node:fs/promises"
 import { storedZip, zipEntryNames } from "./support/zip.ts"
 
@@ -79,7 +79,7 @@ test.describe("what cannot be opened says so once", () => {
     })
     expect(deleted.ok()).toBe(true)
 
-    const member = await newMember(page, browser, "Docless")
+    const member = await anotherMember(page, browser)
     try {
       for (const doc of [hidden, gone]) {
         const reads = countRequests(member.page, `/api/docs/${doc.id}`)

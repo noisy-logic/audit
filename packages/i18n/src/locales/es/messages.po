@@ -10894,11 +10894,11 @@ msgstr "Tú:"
 msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
 msgstr "Después, tu cuenta queda protegida solo por tu contraseña. Tus códigos de respaldo dejan de funcionar."
 
-#: ../../apps/web/src/components/docs/unsynced-docs.ts
+#: ../../apps/web/src/components/docs/live-docs.ts
 msgid "Your edits to “{title}” could not be saved: you can no longer open this document."
 msgstr "No se pudieron guardar tus cambios en «{title}»: ya no puedes abrir este documento."
 
-#: ../../apps/web/src/components/docs/unsynced-docs.ts
+#: ../../apps/web/src/components/docs/live-docs.ts
 msgid "Your edits to “{title}” could not be saved."
 msgstr "No se pudieron guardar tus cambios en «{title}»."
 

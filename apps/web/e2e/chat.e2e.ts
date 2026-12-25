@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { BASE_URL, OWNER, api, newMember, paragraph, signIn, unique } from "./helpers.ts"
+import { BASE_URL, OWNER, api, anotherMember, paragraph, signIn, unique } from "./helpers.ts"
 
 interface Channel {
   readonly id: string
@@ -308,7 +308,7 @@ test("a plain member attaches files picked, pasted and dropped in a channel", as
     name: unique("member files").toLowerCase().replaceAll(" ", "-"),
     kind: "public",
   })
-  const member = await newMember(page, browser, "Attacher")
+  const member = await anotherMember(page, browser)
   try {
     const me = await api<{ userId: string }>(member.context.request, "GET", "/api/me")
     await api(page.request, "POST", `/api/chat/channels/${channel.id}/members`, {

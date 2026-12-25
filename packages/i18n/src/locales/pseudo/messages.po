@@ -10689,11 +10689,11 @@ msgstr ""
 msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
 msgstr ""
 
-#: ../../apps/web/src/components/docs/unsynced-docs.ts
+#: ../../apps/web/src/components/docs/live-docs.ts
 msgid "Your edits to “{title}” could not be saved: you can no longer open this document."
 msgstr ""
 
-#: ../../apps/web/src/components/docs/unsynced-docs.ts
+#: ../../apps/web/src/components/docs/live-docs.ts
 msgid "Your edits to “{title}” could not be saved."
 msgstr ""
 

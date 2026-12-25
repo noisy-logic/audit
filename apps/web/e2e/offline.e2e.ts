@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, newMember, randomProjectKey, unique } from "./helpers.ts"
+import { api, anotherMember, randomProjectKey, unique } from "./helpers.ts"
 
 test("an app route opens offline from the service worker's shell, a server path does not", async ({
   page,
@@ -190,7 +190,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
   expect(dialogs).toEqual([])
 
   // Back online, the kept edits sync on their own: someone else reads them.
-  const member = await newMember(page, browser, "Reader")
+  const member = await anotherMember(page, browser)
   try {
     await expect(async () => {
       await member.page.goto(`/p/${key}/docs/${first.id}`)
@@ -264,7 +264,7 @@ test("signing out offline says what happened and ends the session once the serve
   page,
   browser,
 }) => {
-  const member = await newMember(page, browser, "Leaver")
+  const member = await anotherMember(page, browser)
   try {
     const shared = member.page
     await shared.goto("/")

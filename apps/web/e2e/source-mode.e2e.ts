@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
-import { BASE_URL, OWNER_STATE, api, chooseView, newMember, unique } from "./helpers.ts"
+import { BASE_URL, OWNER_STATE, api, chooseView, anotherMember, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -129,7 +129,7 @@ test("a table in source mode: edits around it leave it alone, edits to its Markd
   browser,
 }) => {
   await setWorkspaceSourceMode(page.request, true)
-  const member = await newMember(page, browser, "Co-editor")
+  const member = await anotherMember(page, browser)
   try {
     await api(page.request, "PATCH", "/api/me/editor", { sourceMode: true, vimKeys: false })
     // Cells with ids, as the editor makes them: written as the table's JSON before the GFM table.
