@@ -4,6 +4,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type Key,
@@ -83,12 +84,17 @@ const firstMessageAt = (virtualizer: Virtualizer<HTMLDivElement, Element>, top: 
   return cut
 }
 
+/**
+ * Heights of rows not measured yet, as one-line rows measure when drawn. An estimate far off (it
+ * was 28 px for a compact message that measures 46) moves every row below an older page as the
+ * page is measured, and each move is a scroll correction.
+ */
 const estimateRow = (row: Row | undefined): number => {
-  if (row === undefined) return 64
+  if (row === undefined) return 51
   if (row.kind === "intro") return 120
-  if (row.kind === "day") return 40
-  if (row.kind === "divider") return 28
-  return row.compact ? 28 : 64
+  if (row.kind === "day") return 46
+  if (row.kind === "divider") return 24
+  return row.compact ? 46 : 51
 }
 
 /** The skeleton of a timeline while the first page loads, shaped like messages. */
@@ -196,6 +202,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   // from the top of the viewport. Put back there once the page has `landed`, then held there while
   // the rows around it are measured, until the reader scrolls.
   const readingAnchor = useRef<{ key: Key; offset: number; landed: boolean } | null>(null)
+  const [, redraw] = useReducer((count: number) => count + 1, 0)
   const seenNewest = useRef<string | null>(null)
 
   useEffect(() => {
@@ -282,6 +289,9 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
       if (item === undefined) return
       el.scrollTop = item.start - anchor.offset
       virtualizer.scrollOffset = el.scrollTop
+      // The rows drawn are those of the old position; an update from a layout effect renders
+      // before the paint, so the first frame shows the rows around the held one, not a gap.
+      redraw()
     } else if (atBottom.current) {
       el.scrollTop = el.scrollHeight
     }
@@ -542,9 +552,21 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
       />
 
       <div className="relative min-h-0 flex-1">
+        {/* A focusable scroll region: it takes the scrolling keys, Home among them (below). */}
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <section
           ref={scrollRef}
           onScroll={onScroll}
+          onKeyDown={(event) => {
+            // Home is the top of what is loaded. The browser's own Home targets the top of the
+            // rows as estimated, and rows measured on the way (each correction holding the row
+            // read) stop it short of the top. The virtualizer's command re-aims at the first row
+            // as rows are measured. Inside a row (a message being edited) Home moves the caret.
+            if (event.key !== "Home" || event.target !== event.currentTarget) return
+            if (event.altKey || event.shiftKey) return
+            event.preventDefault()
+            virtualizer.scrollToIndex(0, { align: "start" })
+          }}
           // Focusable so the timeline scrolls from the keyboard (Page Up/Down, arrows).
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}

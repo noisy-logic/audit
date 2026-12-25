@@ -497,8 +497,8 @@ test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the
 
   // Home, with the next older page held back until the view is measured: the message at the top
   // when the page is asked for is at the same place once it is in (its name and time may go, as
-  // it joins the group above).
-  // Without motion Home jumps: a smooth scroll that stalls on a busy machine looks finished.
+  // it joins the group above). Without motion: a smooth scroll that stalls on a busy machine
+  // looks finished, and reduced motion is where a row once lagged a frame behind the scroll.
   await page.emulateMedia({ reducedMotion: "reduce" })
   const held = Promise.withResolvers<void>()
   await page.route(/\/messages\?(.*&)?before=/, async (route) => {
@@ -508,20 +508,14 @@ test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the
   await open()
   await timeline.focus()
   const loading = page.getByText("Loading older messages…", { exact: true })
-  // The first message starting in view; not one cut by the top edge, which a pixel of rounding
-  // could take out of view.
-  const topRow = () =>
+  /** Each message drawn, by its text, with its distance from the top of the timeline. */
+  const positions = () =>
     timeline.evaluate((element) => {
       const top = element.getBoundingClientRect().top
-      const row = [...element.querySelectorAll("article")].find(
-        (article) => article.getBoundingClientRect().top >= top + 4,
-      )
-      return row === undefined
-        ? null
-        : {
-            text: /History (\d+|first message)/.exec(row.textContent ?? "")?.[0],
-            y: row.getBoundingClientRect().top - top,
-          }
+      return [...element.querySelectorAll("article")].map((article) => ({
+        text: /History (\d+|first message)/.exec(article.textContent ?? "")?.[0],
+        y: article.getBoundingClientRect().top - top,
+      }))
     })
   await page.keyboard.press("Home")
   await expect(loading).toBeVisible()
@@ -535,13 +529,16 @@ test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the
       return (await scrollTop()) === first
     })
     .toBe(true)
-  const before = await topRow()
-  expect(before?.text).toBeDefined()
+  // Home goes all the way up: the loaded history's top is in view.
+  expect(await scrollTop()).toBe(0)
+  // The first message starting in view. Rows above it can change once the page lands (the first
+  // one joins the group above and loses its name line), so it is found by its text afterwards.
+  const read = (await positions()).find((row) => row.y >= 0)
+  expect(read?.text).toBeDefined()
   held.resolve()
   await expect(loading).toBeHidden()
-  const after = await topRow()
-  expect(after?.text).toBe(before?.text)
-  expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1)
+  const after = (await positions()).find((row) => row.text === read?.text)
+  expect(Math.abs((after?.y ?? Number.NaN) - (read?.y ?? 0))).toBeLessThanOrEqual(1)
   await reachStart(() => page.keyboard.press("Home"))
 })
 
