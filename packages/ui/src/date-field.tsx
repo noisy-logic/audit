@@ -33,6 +33,11 @@ export interface DateFieldProps {
   readonly id?: string
   readonly disabled?: boolean
   readonly placeholder?: string
+  /** Offers Clear, which sets `""`: for dates that may be left empty. */
+  readonly clearable?: boolean
+  /** Earliest and latest days that can be picked, `YYYY-MM-DD`; `""` for no limit. */
+  readonly min?: string
+  readonly max?: string
   readonly className?: string
   readonly "aria-label"?: string
   readonly "aria-labelledby"?: string
@@ -62,6 +67,9 @@ export function DateField({
   id,
   disabled,
   placeholder,
+  clearable = false,
+  min = "",
+  max = "",
   className,
   today: readerToday,
   ...aria
@@ -194,6 +202,7 @@ export function DateField({
                   const key = format(day)
                   const inMonth = day.getUTCMonth() === monthStart.getUTCMonth()
                   const isChosen = key === value
+                  const blocked = (min !== "" && key < min) || (max !== "" && key > max)
                   return (
                     <td key={key} className="p-0">
                       <button
@@ -204,13 +213,18 @@ export function DateField({
                         tabIndex={key === format(focused) ? 0 : -1}
                         aria-label={dayName.format(day)}
                         aria-current={key === today ? "date" : undefined}
-                        onClick={() => pick(day)}
+                        // Still focusable, so the arrows can cross it.
+                        aria-disabled={blocked || undefined}
+                        onClick={() => {
+                          if (!blocked) pick(day)
+                        }}
                         onFocus={() => {
                           if (key !== format(focused)) setFocused(day)
                         }}
                         className={cn(
                           "flex size-8 items-center justify-center rounded-md text-sm tabular-nums hover:bg-tint max-md:size-11",
                           !inMonth && "text-fg-muted",
+                          blocked && "cursor-not-allowed text-fg-muted line-through",
                           key === today && "font-semibold underline underline-offset-4",
                           isChosen && "bg-accent text-accent-fg hover:bg-accent/90",
                         )}
@@ -224,6 +238,21 @@ export function DateField({
             ))}
           </tbody>
         </table>
+        {clearable && value !== "" && (
+          <div className="mt-1 flex justify-end border-t border-hairline pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onValueChange("")
+                setOpen(false)
+              }}
+            >
+              {t`Clear`}
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   )

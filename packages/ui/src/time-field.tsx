@@ -42,7 +42,9 @@ export interface TimeFieldProps {
   readonly className?: string
   readonly "aria-label"?: string
   readonly "aria-labelledby"?: string
-  readonly "aria-describedby"?: string
+  readonly "aria-describedby"?: string | undefined
+  /** Marks the field wrong for a reason of the form's (it is required); typos mark it anyway. */
+  readonly "aria-invalid"?: boolean | undefined
 }
 
 /**
@@ -58,6 +60,7 @@ export function TimeField({
   id,
   disabled,
   className,
+  "aria-invalid": invalidForForm,
   ...aria
 }: TimeFieldProps) {
   const { t, i18n } = useLingui()
@@ -178,7 +181,7 @@ export function TimeField({
         aria-expanded={open && suggestions.length > 0}
         aria-controls={listId}
         aria-activedescendant={activeId}
-        aria-invalid={invalid || undefined}
+        aria-invalid={invalid || invalidForForm || undefined}
         {...aria}
         value={shownText}
         onChange={(event) => {

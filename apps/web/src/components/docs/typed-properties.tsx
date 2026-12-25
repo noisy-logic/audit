@@ -21,6 +21,7 @@ import type {
 import type { EntityId } from "@audit/domain/ids"
 import { clockVars } from "@audit/editor/template-vars"
 import { Button } from "@audit/ui/button.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { quickFindQuery } from "../../lib/search.ts"
@@ -222,16 +223,12 @@ export const TypedProperties = ({
                     />
                   )}
                   {property.type === "date" && (
-                    <Input
+                    <DateField
                       aria-label={label}
-                      type="date"
                       value={property.value}
                       disabled={!canWrite}
                       className={FIELD}
-                      onChange={(event) => {
-                        if (event.target.value !== "")
-                          put(key, { type: "date", value: event.target.value })
-                      }}
+                      onValueChange={(value) => put(key, { type: "date", value })}
                     />
                   )}
                   {property.type === "checkbox" && (

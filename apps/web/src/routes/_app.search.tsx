@@ -7,6 +7,7 @@ import { AtSign, CalendarRange, FolderKanban, Search, SearchX, User } from "luci
 import type { ProjectId, UserId } from "@audit/domain/ids"
 import type { SearchHit, SearchQuery } from "@audit/domain/search/schema"
 import { Button } from "@audit/ui/button.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
@@ -444,22 +445,23 @@ function DateRangeEditor({
   readonly onApply: (from: string | undefined, to: string | undefined) => void
 }) {
   const { t } = useLingui()
+  const [start, setStart] = useState(from ?? "")
+  const [end, setEnd] = useState(to ?? "")
   return (
     <form
       className="grid gap-3 p-3"
       onSubmit={(event) => {
         event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        onApply(text(data.get("from")), text(data.get("to")))
+        onApply(text(start), text(end))
       }}
     >
       <div className="grid gap-1">
         <Label htmlFor="search-from">{t`From`}</Label>
-        <Input id="search-from" name="from" type="date" defaultValue={from ?? ""} />
+        <DateField id="search-from" clearable value={start} max={end} onValueChange={setStart} />
       </div>
       <div className="grid gap-1">
         <Label htmlFor="search-to">{t`To`}</Label>
-        <Input id="search-to" name="to" type="date" defaultValue={to ?? ""} />
+        <DateField id="search-to" clearable value={end} min={start} onValueChange={setEnd} />
       </div>
       <Button type="submit" size="sm">
         {t`Apply`}

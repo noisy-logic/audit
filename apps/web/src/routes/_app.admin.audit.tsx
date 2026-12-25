@@ -8,6 +8,7 @@ import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import type { TrailEvent, TrailFilter } from "@audit/domain/trail/schema"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import {
@@ -448,22 +449,24 @@ function DateFilter({
     >
       <div className="space-y-2">
         <Label htmlFor={`${id}-from`}>{t`From`}</Label>
-        <Input
+        <DateField
           id={`${id}-from`}
-          type="date"
+          clearable
+          className="w-full"
           value={start}
-          max={end || undefined}
-          onChange={(event) => setStart(event.currentTarget.value)}
+          max={end}
+          onValueChange={setStart}
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor={`${id}-to`}>{t`To`}</Label>
-        <Input
+        <DateField
           id={`${id}-to`}
-          type="date"
+          clearable
+          className="w-full"
           value={end}
-          min={start || undefined}
-          onChange={(event) => setEnd(event.currentTarget.value)}
+          min={start}
+          onValueChange={setEnd}
         />
       </div>
       <Button type="submit" size="sm" className="w-full">

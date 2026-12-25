@@ -7,6 +7,7 @@ import type { Priority, TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
@@ -121,27 +122,27 @@ export function TaskFields({
         />
       </Property>
       <Property label={t`Start date`} htmlFor="task-start">
-        <Input
+        <DateField
           id="task-start"
-          type="date"
+          clearable
           disabled={!canEdit}
+          placeholder={t`None`}
+          className="w-full"
           value={task.startAt === null ? "" : toDayString(task.startAt)}
-          onChange={(event) =>
-            onSave({
-              startAt: event.target.value === "" ? null : fromDayString(event.target.value),
-            })
+          onValueChange={(value) =>
+            onSave({ startAt: value === "" ? null : fromDayString(value) })
           }
         />
       </Property>
       <Property label={t`Due date`} htmlFor="task-due">
-        <Input
+        <DateField
           id="task-due"
-          type="date"
+          clearable
           disabled={!canEdit}
+          placeholder={t`None`}
+          className="w-full"
           value={task.dueAt === null ? "" : toDayString(task.dueAt)}
-          onChange={(event) =>
-            onSave({ dueAt: event.target.value === "" ? null : fromDayString(event.target.value) })
-          }
+          onValueChange={(value) => onSave({ dueAt: value === "" ? null : fromDayString(value) })}
         />
       </Property>
       <EstimateField key={task.version} task={task} canEdit={canEdit} onSave={onSave} />

@@ -6,10 +6,12 @@ import { useState, type FormEvent } from "react"
 import type { NotificationChannel, NotificationSettings } from "@audit/domain/notifications/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { TimeField } from "@audit/ui/time-field.tsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { BellOff, BellRing } from "lucide-react"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
-import { TextField } from "../components/form.tsx"
+import { fieldWidth } from "../components/form.tsx"
 import { NOTIFICATION_KINDS, useKindText } from "../components/inbox/kind.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
@@ -240,24 +242,34 @@ function QuietHoursCard({ settings }: { readonly settings: NotificationSettings 
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          name="quietStart"
-          width="xs"
-          type="time"
-          label={t`Start`}
-          value={draft.value.start}
-          error={problem !== undefined && draft.value.start === "" ? problem : undefined}
-          onChange={(event) => draft.set({ start: event.currentTarget.value })}
-        />
-        <TextField
-          name="quietEnd"
-          width="xs"
-          type="time"
-          label={t`End`}
-          value={draft.value.end}
-          error={problem !== undefined && draft.value.end === "" ? problem : undefined}
-          onChange={(event) => draft.set({ end: event.currentTarget.value })}
-        />
+        {(
+          [
+            { key: "start", id: "quietStart", label: t`Start` },
+            { key: "end", id: "quietEnd", label: t`End` },
+          ] as const
+        ).map(({ key, id, label }) => {
+          const error = problem !== undefined && draft.value[key] === "" ? problem : undefined
+          return (
+            <div key={key} className="space-y-2">
+              <Label htmlFor={id}>{label}</Label>
+              <TimeField
+                id={id}
+                className={fieldWidth.xs}
+                value={draft.value[key]}
+                aria-invalid={error !== undefined || undefined}
+                aria-describedby={error === undefined ? undefined : `${id}-error`}
+                onValueChange={(value) =>
+                  draft.set(key === "start" ? { start: value } : { end: value })
+                }
+              />
+              {error !== undefined && (
+                <p id={`${id}-error`} className="text-sm text-danger">
+                  {error}
+                </p>
+              )}
+            </div>
+          )
+        })}
       </div>
       {save.error !== null && <ErrorMessage error={save.error} />}
     </SettingsCard>

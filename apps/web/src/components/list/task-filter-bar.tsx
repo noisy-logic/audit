@@ -18,6 +18,7 @@ import type { ProjectId } from "@audit/domain/ids"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import {
@@ -452,7 +453,7 @@ function DayEditor({
       <Label htmlFor={id} className="sr-only">
         {label}
       </Label>
-      <Input id={id} type="date" value={draft} onChange={(event) => setDraft(event.target.value)} />
+      <DateField id={id} clearable value={draft} onValueChange={setDraft} />
       <Button type="submit" size="sm" className="justify-self-end">
         {t`Apply`}
       </Button>
