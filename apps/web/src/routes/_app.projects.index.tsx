@@ -21,7 +21,7 @@ import {
   TableRow,
 } from "@audit/ui/table.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../components/actions/entity-menu.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { FilterBar } from "../components/filter-bar.tsx"
 import { useSettingsLabels } from "../components/project-settings/options.ts"
 import { ProjectCreateDialog } from "../components/project-create-dialog.tsx"
@@ -71,15 +71,17 @@ function ProjectsPage() {
   const body = (() => {
     if (projects.isPending) {
       return (
-        <div aria-busy="true" className="divide-y divide-hairline">
-          {Array.from({ length: 5 }, (_, index) => (
-            <div key={index} className="flex items-center gap-3 px-3 py-3">
-              <Skeleton className="h-5 w-12" />
-              <Skeleton className="h-4 flex-1" />
-              <Skeleton className="h-4 w-20 max-sm:hidden" />
-            </div>
-          ))}
-        </div>
+        <Pending>
+          <div aria-busy="true" className="divide-y divide-hairline">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="flex items-center gap-3 px-3 py-3">
+                <Skeleton className="h-5 w-12" />
+                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="h-4 w-20 max-sm:hidden" />
+              </div>
+            ))}
+          </div>
+        </Pending>
       )
     }
     if (projects.isError) {

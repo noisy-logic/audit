@@ -9643,6 +9643,10 @@ msgstr ""
 msgid "This page is not available offline."
 msgstr ""
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "This page loads once the connection is back."
+msgstr ""
+
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "This project"
 msgstr ""
@@ -10596,6 +10600,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "You are not following any threads yet."
+msgstr ""
+
+#: ../../apps/web/src/components/feedback.tsx
+msgid "You are offline"
 msgstr ""
 
 #: ../../apps/web/src/components/shell/connection-notice.tsx

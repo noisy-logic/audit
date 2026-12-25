@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { useId, type FormEvent, type ReactNode } from "react"
-import { CircleAlert, Lock, RotateCw, type LucideIcon } from "lucide-react"
+import { CircleAlert, CloudOff, Lock, RotateCw, type LucideIcon } from "lucide-react"
 import {
   Empty,
   EmptyContent,
@@ -11,6 +11,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@audit/ui/empty.tsx"
+import { useOnline } from "../lib/connection.ts"
 import { errorKind } from "../lib/errors.ts"
 
 export interface ErrorMessageProps {
@@ -265,11 +266,30 @@ export function SettingsCard({
 
 export function LoadingRows({ rows = 3 }: { readonly rows?: number }) {
   return (
-    <div className="space-y-3" aria-busy="true">
-      {Array.from({ length: rows }, (_, index) => (
-        <Skeleton key={index} className="h-10 w-full" />
-      ))}
-    </div>
+    <Pending>
+      <div className="space-y-3" aria-busy="true">
+        {Array.from({ length: rows }, (_, index) => (
+          <Skeleton key={index} className="h-10 w-full" />
+        ))}
+      </div>
+    </Pending>
+  )
+}
+
+/**
+ * A page part still loading: its skeleton (`children`) while the server can be reached; offline,
+ * nothing more will arrive until the connection is back, so it says that instead.
+ */
+export function Pending({ children }: { readonly children: ReactNode }) {
+  const { t } = useLingui()
+  const online = useOnline()
+  if (online) return children
+  return (
+    <EmptyState
+      icon={CloudOff}
+      title={t`You are offline`}
+      description={t`This page loads once the connection is back.`}
+    />
   )
 }
 

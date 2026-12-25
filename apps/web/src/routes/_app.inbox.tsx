@@ -22,7 +22,7 @@ import { useWideScreen } from "../components/chat/use-wide-screen.ts"
 import { useScrollFade } from "../components/use-scroll-fade.ts"
 import { useInboxActions } from "../components/inbox/actions.ts"
 import { InboxList } from "../components/inbox/inbox-list.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { isInboxView, type InboxView } from "../components/inbox/inbox-views.ts"
 import { inView } from "../lib/inbox.ts"
 import { notificationsQuery } from "../lib/queries.ts"
@@ -161,7 +161,11 @@ function InboxPage() {
       {current.isError && (
         <ErrorMessage error={current.error} onRetry={() => void current.refetch()} />
       )}
-      {current.isPending && !current.isError && <InboxSkeleton />}
+      {current.isPending && !current.isError && (
+        <Pending>
+          <InboxSkeleton />
+        </Pending>
+      )}
       {current.isSuccess && visible.length === 0 && <InboxEmpty view={view} />}
       {current.isSuccess && visible.length > 0 && (
         <InboxList notifications={visible} archived={archived} timezone={me.timezone} />

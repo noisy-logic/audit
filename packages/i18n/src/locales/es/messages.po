@@ -9818,6 +9818,10 @@ msgstr "Esta ocurrencia"
 msgid "This page is not available offline."
 msgstr "Esta página no está disponible sin conexión."
 
+#: ../../apps/web/src/components/feedback.tsx
+msgid "This page loads once the connection is back."
+msgstr "Esta página se carga cuando vuelva la conexión."
+
 #: ../../apps/web/src/components/docs/side-panes.tsx
 msgid "This project"
 msgstr "Este proyecto"
@@ -10798,6 +10802,10 @@ msgstr "Estás al día."
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 msgid "You are not following any threads yet."
 msgstr "Todavía no sigues ningún hilo."
+
+#: ../../apps/web/src/components/feedback.tsx
+msgid "You are offline"
+msgstr "Estás sin conexión"
 
 #: ../../apps/web/src/components/shell/connection-notice.tsx
 msgid "You are offline. Changes will not save until the connection is back."

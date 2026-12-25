@@ -9,7 +9,7 @@ import type { ListTasksQuery, TaskCard, TaskGroup } from "@audit/domain/tasks/sc
 import { Button } from "@audit/ui/button.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { ChoiceMenu, CLEARED_FILTERS, TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { useTaskText } from "../components/list/task-labels.ts"
 import {
@@ -107,7 +107,12 @@ function MyTasksPage() {
     })
 
   const body = (() => {
-    if (mine.isPending) return <TaskTableSkeleton />
+    if (mine.isPending)
+      return (
+        <Pending>
+          <TaskTableSkeleton />
+        </Pending>
+      )
     if (mine.isError) {
       return (
         <div className="p-4">
