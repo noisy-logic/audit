@@ -104,9 +104,6 @@ const resolveDocLinkCommand = Command.make("doc.link.resolve", {
   run: (input) =>
     Effect.gen(function* () {
       const authz = yield* Authz
-      const reads = yield* DocsReads
-      const references = yield* ReferenceStore
-      const actor = yield* CurrentActor
       const source = yield* loadDoc(input.docId)
       const existing = yield* findTitled(source, input.title)
       let target: { readonly id: DocId; readonly title: string }
@@ -117,25 +114,89 @@ const resolveDocLinkCommand = Command.make("doc.link.resolve", {
       } else {
         target = { id: existing.id, title: existing.title }
       }
-      const change = resolveTo(input.title, target, yield* reads.listAnchors(target.id))
-      // Docs the actor cannot see are never listed; those they may read but not edit are skipped.
-      const candidates = new Set<DocId>([
-        input.docId,
-        ...((yield* references.listUnresolvedSources(actor, input.title)) as DocId[]),
-      ])
-      const sources: DocId[] = []
-      let rewritten = false
-      for (const docId of candidates) {
-        if (!(yield* authz.can("doc.update", docId))) continue
-        if ((yield* reads.findDocProjectStatus(docId)) === "archived") continue
-        sources.push(docId)
-        if (yield* rewriteStored(docId, change, input.title)) rewritten = true
-      }
+      const { sources, rewritten } = yield* rewriteEditable(input.title, target, [input.docId])
       // A save already resolved the stored links (`resolveLinks`); live sessions still take it.
       if (!rewritten && existing !== undefined) yield* nothingChanged
       return { docId: target.id, title: target.title, created: existing === undefined, sources }
     }),
 })
+
+/**
+ * Points the unresolved links titled `title` in `first` and in every doc the actor may edit at
+ * `target`. Docs the actor cannot see are never listed; those they may read but not edit, and
+ * those in archived projects, are skipped.
+ */
+const rewriteEditable = (
+  title: string,
+  target: { readonly id: DocId; readonly title: string },
+  first: ReadonlyArray<DocId>,
+) =>
+  Effect.gen(function* () {
+    const authz = yield* Authz
+    const reads = yield* DocsReads
+    const references = yield* ReferenceStore
+    const change = resolveTo(title, target, yield* reads.listAnchors(target.id))
+    const candidates = new Set<DocId>([
+      ...first,
+      ...((yield* references.listUnresolvedSources(yield* CurrentActor, title)) as DocId[]),
+    ])
+    candidates.delete(target.id)
+    const sources: DocId[] = []
+    let rewritten = false
+    for (const docId of candidates) {
+      if (!(yield* authz.can("doc.update", docId))) continue
+      if ((yield* reads.findDocProjectStatus(docId)) === "archived") continue
+      sources.push(docId)
+      if (yield* rewriteStored(docId, change, title)) rewritten = true
+    }
+    return { sources, rewritten }
+  })
+
+/** Once the command has committed, the docs open in the collaboration server take it live. */
+const updateOpenDocs = (
+  title: string,
+  target: { readonly id: DocId; readonly title: string },
+  sources: ReadonlyArray<DocId>,
+) =>
+  Effect.gen(function* () {
+    const actor = yield* CurrentActor
+    const live = yield* LiveDocuments
+    const reads = yield* DocsReads
+    const open = sources.filter((docId) => live.isOpen(docId))
+    if (actor._tag !== "user" || open.length === 0) return
+    const change = resolveTo(title, target, yield* reads.listAnchors(target.id))
+    for (const docId of open) {
+      yield* live.updateLinks(docId, (ydoc) => void updateLinks(ydoc, change), actor)
+    }
+  })
+
+const resolveLinksToImportedCommand = Command.make("doc.links.resolve_imported", {
+  input: Schema.Struct({ docId: DocId }),
+  output: Schema.Struct({ title: Schema.String, sources: Schema.Array(DocId) }),
+  authorize: (input) =>
+    Effect.gen(function* () {
+      const authz = yield* Authz
+      yield* authz.requireOn("doc.update", input.docId)
+    }),
+  run: (input) =>
+    Effect.gen(function* () {
+      const doc = yield* loadDoc(input.docId)
+      const target = { id: input.docId, title: doc.title }
+      const { sources, rewritten } = yield* rewriteEditable(doc.title, target, [])
+      if (!rewritten) yield* nothingChanged
+      return { title: doc.title, sources }
+    }),
+})
+
+/**
+ * A doc just imported answers the `[[links]]` already waiting for its title: as when the missing
+ * doc is created from such a link, they point at it in every doc the importer may edit.
+ */
+export const resolveLinksToImported = (docId: DocId) =>
+  Effect.gen(function* () {
+    const result = yield* resolveLinksToImportedCommand.execute({ docId })
+    yield* updateOpenDocs(result.title, { id: docId, title: result.title }, result.sources)
+  })
 
 /**
  * Resolves the unresolved links titled `title`, starting from the doc `docId` the link was clicked
@@ -147,19 +208,6 @@ const resolveDocLinkCommand = Command.make("doc.link.resolve", {
 export const resolveDocLink = (input: { readonly docId: DocId; readonly title: string }) =>
   Effect.gen(function* () {
     const result = yield* resolveDocLinkCommand.execute(input)
-    const actor = yield* CurrentActor
-    const live = yield* LiveDocuments
-    const reads = yield* DocsReads
-    const open = result.sources.filter((docId) => live.isOpen(docId))
-    if (actor._tag === "user" && open.length > 0) {
-      const change = resolveTo(
-        input.title,
-        { id: result.docId, title: result.title },
-        yield* reads.listAnchors(result.docId),
-      )
-      for (const docId of open) {
-        yield* live.updateLinks(docId, (ydoc) => void updateLinks(ydoc, change), actor)
-      }
-    }
+    yield* updateOpenDocs(input.title, { id: result.docId, title: result.title }, result.sources)
     return { docId: result.docId, title: result.title, created: result.created }
   })

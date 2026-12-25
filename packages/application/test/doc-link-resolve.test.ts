@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { createDoc, grantDocAccess, setDocRestricted } from "@audit/application/docs/commands"
+import {
+  createDoc,
+  grantDocAccess,
+  importDoc,
+  setDocRestricted,
+} from "@audit/application/docs/commands"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
-import { resolveDocLink } from "@audit/application/docs/link-resolve"
+import { resolveDocLink, resolveLinksToImported } from "@audit/application/docs/link-resolve"
 import { LiveDocuments, type LiveEdit } from "@audit/application/docs/live-documents"
 import { getDoc } from "@audit/application/docs/queries"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
@@ -226,5 +231,31 @@ describe("doc.link.resolve", () => {
     )(resolveDocLink({ docId: "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b" as DocId, title: "X" }))
     expect(tag(exit)).toBe(tag(missing))
     expect(tag(exit)).not.toBe("success")
+  })
+})
+
+describe("importing a doc a link was waiting for", () => {
+  test("points the waiting links at it in the docs the importer may edit, not in the others", async () => {
+    const mine = await newDoc(member, "Mia's import notes")
+    await linking(member, mine, "Imported later")
+    const others = await newDoc(owner, "Owner's import notes")
+    await linking(owner, others, "Imported later")
+    await runAs(
+      database,
+      owner.actor,
+    )(setDocRestricted.execute({ docId: others, restricted: true }))
+
+    const imported = await runAs(
+      database,
+      member.actor,
+    )(
+      importDoc
+        .execute({ parentId: space, title: "Imported later", markdown: "Here at last." })
+        .pipe(Effect.tap((doc) => resolveLinksToImported(doc.id))),
+    )
+
+    expect((await linksIn(mine))[0]?.["targetId"]).toBe(imported.id)
+    expect(await unresolvedTitles(mine)).toEqual([])
+    expect(await unresolvedTitles(others)).toEqual(["Imported later"])
   })
 })
