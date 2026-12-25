@@ -318,3 +318,30 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   await page.keyboard.press("Enter")
   await expect(page.getByRole("button", { name: "Collapse To do", exact: true })).toBeFocused()
 })
+
+test("a card dropped in the middle of an empty column lands in it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1200 })
+  const key = randomProjectKey()
+  await api<ProjectDetail>(page.request, "POST", "/api/projects", { key, name: unique("Far drop") })
+  await page.goto(`/p/${key}/board`)
+  const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  const title = unique("Carry me far")
+  // Cards beside the empty column, whose corners are nearer to the drop than the column's own.
+  for (const name of [title, ...Array.from({ length: 11 }, (_, i) => unique(`Other ${i}`))]) {
+    await add.fill(name)
+    await add.press("Enter")
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible()
+  }
+  const target = page.getByRole("region", { name: "In progress", exact: true })
+  const from = await page.getByRole("button", { name: title, exact: true }).boundingBox()
+  const to = await target.boundingBox()
+  if (from === null || to === null) throw new Error("nothing to drag")
+  await page.mouse.move(from.x + 20, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 60, from.y + from.height / 2 + 10, { steps: 5 })
+  await page.mouse.move(to.x + 24, to.y + to.height / 2, { steps: 15 })
+  await page.mouse.up()
+  await expect(target.getByRole("button", { name: title, exact: true })).toBeVisible()
+  await page.reload()
+  await expect(target.getByRole("button", { name: title, exact: true })).toBeVisible()
+})
