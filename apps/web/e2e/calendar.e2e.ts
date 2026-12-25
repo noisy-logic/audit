@@ -290,6 +290,35 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
   const dialog = page.getByRole("dialog")
   const title = dialog.getByRole("textbox", { name: "Title", exact: true })
   await expect(title).toBeFocused()
+  // The address forgets the request, so a reload does not open a second dialog.
+  await expect(page).not.toHaveURL(/new=/)
+  // Save and Cancel stay in view however long the form is.
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeInViewport({
+    ratio: 1,
+  })
+
+  // The time list opens with the start time at its top; typing shows the first match at the top.
+  const start = dialog.getByRole("combobox", { name: "Start time", exact: true })
+  const startValue = await start.inputValue()
+  await start.click()
+  const times = dialog.getByRole("listbox", { name: "Start time", exact: true })
+  const topOption = async () =>
+    times.evaluate((list) => {
+      const top = list.getBoundingClientRect().top
+      return [...list.querySelectorAll("[role='option']")].find(
+        (option) => option.getBoundingClientRect().bottom > top + 2,
+      )?.textContent
+    })
+  expect(await topOption()).toBe(startValue)
+  await start.fill("1")
+  await expect(times.getByRole("option").first()).toHaveText(/^1/)
+  expect(await topOption()).toBe(await times.getByRole("option").first().textContent())
+  // A time that is not one is refused out loud, and the field keeps its time.
+  await start.fill("99:99")
+  await start.press("Tab")
+  await expect(page.getByText(`“99:99” is not a time; it stays ${startValue}.`)).toBeVisible()
+  await expect(start).toHaveValue(startValue)
+  await title.focus()
 
   // Our own check, not the browser's: the error sits under Title, which takes focus.
   await dialog.getByRole("button", { name: "Save", exact: true }).click()
@@ -305,4 +334,20 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
   const active = page.locator(`[id="${activeId}"]`)
   await expect(active).toHaveText(new RegExp(`Pick ${stamp} 09`))
   await expect(active).toBeInViewport({ ratio: 1 })
+})
+
+test("the agenda's toolbar fits on one row at 1440 px, with the calendar list open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/calendar?view=agenda&date=2026-12-24")
+  const today = page.getByRole("button", { name: "Today", exact: true })
+  const create = page.getByRole("button", { name: "New event", exact: true })
+  await expect(create).toBeVisible()
+  if ((await page.getByRole("button", { name: "Show calendars" }).count()) > 0) {
+    await page.getByRole("button", { name: "Show calendars" }).click()
+  }
+  await expect(page.getByRole("button", { name: "Hide calendars" })).toBeVisible()
+  const top = async (button: typeof today) => (await button.boundingBox())?.y ?? -1
+  expect(Math.abs((await top(today)) - (await top(create)))).toBeLessThan(4)
 })

@@ -55,6 +55,9 @@ function CalendarView({ project }: { readonly project: ProjectSummary }) {
         onEventParamDone={() =>
           void navigate({ search: (prev) => ({ ...prev, event: undefined }), replace: true })
         }
+        onNewRequestDone={() =>
+          void navigate({ search: (prev) => ({ ...prev, new: undefined }), replace: true })
+        }
       />
     </div>
   )

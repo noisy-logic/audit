@@ -700,7 +700,7 @@ function EventForm({
         </p>
       )}
 
-      <DialogFooter className="flex-wrap sm:justify-between">
+      <DialogFooter className="sticky bottom-0 z-10 flex-wrap sm:justify-between">
         <div>
           {occurrence !== null && (
             <Button

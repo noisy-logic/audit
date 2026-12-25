@@ -19,7 +19,6 @@ function CalendarPage() {
   return (
     <PageBody width="fill" className="min-h-0">
       <CalendarWorkspace
-        key={newRequest ?? "none"}
         scope={{ kind: "all" }}
         title={t`Calendar`}
         timezone={me.timezone}
@@ -32,6 +31,9 @@ function CalendarPage() {
         }
         onEventParamDone={() =>
           void navigate({ search: (prev) => ({ ...prev, event: undefined }), replace: true })
+        }
+        onNewRequestDone={() =>
+          void navigate({ search: (prev) => ({ ...prev, new: undefined }), replace: true })
         }
       />
     </PageBody>

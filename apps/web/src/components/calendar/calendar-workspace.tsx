@@ -20,7 +20,7 @@ import { Temporal } from "temporal-polyfill"
 import type { ProjectId, TaskId } from "@audit/domain/ids"
 import type { CalendarSummary, EventOccurrence, EventScope } from "@audit/domain/calendar/schema"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { Button } from "@audit/ui/button.tsx"
 import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { Select } from "@audit/ui/select.tsx"
@@ -123,6 +123,7 @@ export function CalendarWorkspace({
   location,
   onLocationChange,
   onEventParamDone,
+  onNewRequestDone,
 }: {
   readonly scope: CalendarScope
   readonly timezone: string
@@ -135,6 +136,8 @@ export function CalendarWorkspace({
   readonly location: CalendarLocation
   readonly onLocationChange: (next: CalendarLocation) => void
   readonly onEventParamDone?: (() => void) | undefined
+  /** `?new=` opened the dialog: the address drops it, so a reload does not open it again. */
+  readonly onNewRequestDone?: (() => void) | undefined
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -156,11 +159,22 @@ export function CalendarWorkspace({
   const range = useMemo(() => fetchRange(first, count, timezone), [first, count, timezone])
   const dueWindow = useMemo(() => dueRange(first, count), [first, count])
 
-  const [createTarget, setCreateTarget] = useState<EventDialogTarget | null>(() =>
-    newRequest === undefined
-      ? null
-      : { kind: "create", start: newEventStart(anchor, now, timezone), allDay: false },
-  )
+  const [createTarget, setCreateTarget] = useState<EventDialogTarget | null>(null)
+  // `?new=` opens the dialog, on arrival or later (the palette, while the calendar is open).
+  const takeNewRequest = useEffectEvent(() => {
+    setCreateTarget(
+      (prev) =>
+        prev ?? {
+          kind: "create",
+          start: newEventStart(anchor, Date.now(), timezone),
+          allDay: false,
+        },
+    )
+    onNewRequestDone?.()
+  })
+  useEffect(() => {
+    if (newRequest !== undefined) takeNewRequest()
+  }, [newRequest])
   const [editing, setEditing] = useState<EventOccurrence | null>(null)
   const [detailKey, setDetailKey] = useState<string | null>(null)
   // The deep-linked event the user closed; kept until the `event` param is cleared from the URL.
@@ -608,10 +622,11 @@ export function CalendarWorkspace({
             </Button>
           </div>
           {title !== undefined && <h1 className="sr-only">{title}</h1>}
-          {/* Never cut: with too little room the view and New event wrap to a second row. */}
+          {/* Never cut: the title wraps onto two lines before the toolbar does; with less room than
+              that the view and New event wrap to a second row. */}
           <h2
             aria-live="polite"
-            className="order-first w-full px-1 text-base font-semibold text-balance text-fg-strong md:order-none md:w-auto md:grow md:px-0 md:text-lg"
+            className="order-first w-full px-1 text-base font-semibold text-balance text-fg-strong md:order-none md:w-auto md:min-w-40 md:grow md:basis-40 md:px-0 md:text-lg"
           >
             {rangeTitle}
           </h2>
