@@ -297,6 +297,11 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
 test("a new event from ?new=1 starts in Title; the attendee list keeps the active option in view", async ({
   page,
 }) => {
+  // A project brings a calendar to add the event to.
+  await api(page.request, "POST", "/api/projects", {
+    key: randomProjectKey(),
+    name: unique("New event"),
+  })
   const stamp = Date.now().toString(36)
   for (let n = 0; n < 12; n++) {
     await api(page.request, "POST", "/api/teams", {
@@ -318,6 +323,9 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
 
   // The time list opens with the start time at its top; typing shows the first match at the top.
   const start = dialog.getByRole("combobox", { name: "Start time", exact: true })
+  // Not the default, the next half hour: late in the evening the list ends before it is at the top.
+  await start.fill("9:00 AM")
+  await start.press("Tab")
   const startValue = await start.inputValue()
   await start.click()
   const times = dialog.getByRole("listbox", { name: "Start time", exact: true })
