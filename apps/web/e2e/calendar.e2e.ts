@@ -211,6 +211,11 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
   for (const view of ["month", "week", "day"] as const) {
     test(`Copy link and Open in ${view} view, by mouse and by touch`, async ({ page }) => {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+      // A project brings a calendar.
+      await api(page.request, "POST", "/api/projects", {
+        key: randomProjectKey(),
+        name: unique("Event menu"),
+      })
       const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
         page.request,
         "GET",
@@ -219,7 +224,10 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
       const calendar = calendars[0]
       if (calendar === undefined) throw new Error("no calendar for the owner")
-      const date = new Date().toISOString().slice(0, 10)
+      // A day with nothing else on it: a full one hides events behind "+2 more".
+      const date = new Date(Date.now() + (400 + Math.floor(Math.random() * 3000)) * 86_400_000)
+        .toISOString()
+        .slice(0, 10)
       const title = unique(`Menu ${view}`)
       const event = await api<{ readonly eventId: string }>(
         page.request,
