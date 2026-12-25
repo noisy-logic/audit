@@ -10,6 +10,7 @@
  */
 import { parseFrontMatter } from "./frontmatter.ts"
 import { type JsonNode, attr, childrenOf, isJsonNode, stringAttr } from "./json.ts"
+import { commonSubsequence } from "./lcs.ts"
 import {
   BOUNDARY,
   type InlineWriter,
@@ -533,7 +534,11 @@ const parseTable = (cursor: Cursor): JsonNode => {
   return { type: "table", content: rows }
 }
 
-/** A table the GFM syntax cannot express, stored as JSON; the GFM table after it is a preview. */
+/**
+ * A table the GFM syntax cannot express, stored as JSON; the GFM table after it is a preview. When
+ * the preview no longer says what the JSON says (someone edited the visible table), the preview
+ * wins: see `editedTable`.
+ */
 const parseTableComment = (cursor: Cursor, line: string): JsonNode | null => {
   cursor.index += 1
   let parsed: unknown
@@ -542,9 +547,97 @@ const parseTableComment = (cursor: Cursor, line: string): JsonNode | null => {
   } catch {
     return null
   }
+  const stored = isJsonNode(parsed) && parsed.type === "table" ? parsed : null
   const next = cursor.lines[cursor.index] ?? ""
-  if (next.includes("|") && isTableRule(cursor.lines[cursor.index + 1] ?? "")) parseTable(cursor)
-  return isJsonNode(parsed) && parsed.type === "table" ? parsed : null
+  if (!next.includes("|") || !isTableRule(cursor.lines[cursor.index + 1] ?? "")) return stored
+  const shown = parseTable(cursor)
+  return stored === null ? null : editedTable(stored, shown)
+}
+
+/** A table row's cells without their attributes, to compare what the text says of them. */
+const cellKeys = (row: JsonNode): string[] =>
+  childrenOf(row).map((cell) => JSON.stringify(childrenOf(cell)))
+
+/** Table rows as strings that are equal when the text says the same of their cells. */
+const rowKeys = (rows: ReadonlyArray<JsonNode>): string[] =>
+  rows.map((row) => cellKeys(row).join("\u0000"))
+
+/** The alignment a table's header row gives `column`, as the GFM rule line says it. */
+const alignOf = (table: JsonNode, column: number) =>
+  attr(childrenOf(childrenOf(table)[0] ?? {})[column] ?? {}, "align") ?? null
+
+/**
+ * The table a comment's JSON and the GFM table after it describe together. When the GFM table is
+ * the JSON's own preview, the JSON. Otherwise the text wins, keeping what the JSON knows and the
+ * text does not contradict: the table's attributes and, when the columns are the same and no cell
+ * spans several, each row the text left alone whole, and in an edited row each cell's type, width
+ * and alignment (unless the column's alignment changed) and its first paragraph's id. Rows pair as
+ * in source mode's block diff: unchanged rows by a longest common subsequence, the edited ones
+ * between them in order.
+ */
+const editedTable = (stored: JsonNode, shown: JsonNode): JsonNode => {
+  const preview = parseTable({
+    lines: pipeLines(stored, LOSSLESS_WRITER),
+    index: 0,
+    level: 0,
+    context: { footnotes: null, paragraphIds: new WeakMap() },
+  })
+  if (JSON.stringify(preview) === JSON.stringify(shown)) return stored
+  const attrs = stored.attrs === undefined ? {} : { attrs: stored.attrs }
+  const shownRows = childrenOf(shown)
+  const previewRows = childrenOf(preview)
+  const storedRows = childrenOf(stored)
+  const width = childrenOf(shownRows[0] ?? {}).length
+  const spans = storedRows.some((row) =>
+    childrenOf(row).some(
+      (cell) => (attr(cell, "colspan") ?? 1) !== 1 || (attr(cell, "rowspan") ?? 1) !== 1,
+    ),
+  )
+  // Merged cells do not line up with the text's columns, so nothing in them can be matched.
+  if (spans || width !== childrenOf(previewRows[0] ?? {}).length) return { ...shown, ...attrs }
+  const realigned = Array.from(
+    { length: width },
+    (_, column) => alignOf(preview, column) !== alignOf(shown, column),
+  )
+  /** Row `index` of the stored table, with the text's `row` where its cells differ. */
+  const editedRow = (index: number, row: JsonNode): JsonNode => {
+    const storedCells = childrenOf(storedRows[index] ?? {})
+    const previewKeys = cellKeys(previewRows[index] ?? {})
+    const shownKeys = cellKeys(row)
+    return {
+      ...storedRows[index],
+      content: childrenOf(row).map((cell, column) => {
+        const kept = storedCells[column]
+        if (kept === undefined) return cell
+        const keptAttrs =
+          realigned[column] === true
+            ? { ...kept.attrs, align: attr(cell, "align") ?? null }
+            : kept.attrs
+        const cellAttrs = keptAttrs === undefined ? {} : { attrs: keptAttrs }
+        if (previewKeys[column] === shownKeys[column]) return { ...kept, ...cellAttrs }
+        const paragraph = childrenOf(cell)[0] ?? { type: "paragraph" }
+        const first = childrenOf(kept)[0]
+        const id = first?.type === "paragraph" ? attr(first, "id") : undefined
+        return {
+          ...kept,
+          ...cellAttrs,
+          content: [typeof id === "string" ? { ...paragraph, attrs: { id } } : paragraph],
+        }
+      }),
+    }
+  }
+  const rows: JsonNode[] = []
+  let i = 0
+  let j = 0
+  const pairs = commonSubsequence(rowKeys(previewRows), rowKeys(shownRows))
+  for (const [a, b] of [...pairs, [previewRows.length, shownRows.length] as const]) {
+    // Between two unchanged rows the edited rows pair in order; the rest are new or gone.
+    for (; j < b; j++, i++) rows.push(i < a ? editedRow(i, shownRows[j]!) : shownRows[j]!)
+    if (b < shownRows.length) rows.push(editedRow(a, shownRows[b]!))
+    i = a + 1
+    j = b + 1
+  }
+  return { ...shown, ...attrs, content: rows }
 }
 
 const parseParagraph = (cursor: Cursor): JsonNode => {
@@ -762,7 +855,8 @@ const isGfmTable = (node: JsonNode, writer: Writer): boolean => {
   })
 }
 
-const tableLines = (node: JsonNode, writer: Writer): string[] => {
+/** A table as GFM: header row, rule line with the header row's alignment, body rows. */
+const pipeLines = (node: JsonNode, writer: Writer): string[] => {
   const cellWriter: Writer = { ...writer, singleLine: true }
   const cellText = (cell: JsonNode) =>
     childrenOf(cell)
@@ -785,7 +879,11 @@ const tableLines = (node: JsonNode, writer: Writer): string[] => {
     }),
   ).map((rule) => (rule === "" ? "---" : rule))
   const line = (cells: string[]) => `| ${pad(cells).join(" | ")} |`
-  const lines = [line(rows[0] ?? []), `| ${aligns.join(" | ")} |`, ...rows.slice(1).map(line)]
+  return [line(rows[0] ?? []), `| ${aligns.join(" | ")} |`, ...rows.slice(1).map(line)]
+}
+
+const tableLines = (node: JsonNode, writer: Writer): string[] => {
+  const lines = pipeLines(node, writer)
   if (writer.lossless && !isGfmTable(node, writer)) {
     // `<` and `>` only occur inside JSON strings, so escaping them keeps `-->` out of the comment.
     const json = JSON.stringify(node).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e")
@@ -896,11 +994,10 @@ const joinBlocks = (nodes: ReadonlyArray<JsonNode>, writer: Writer, top: boolean
   return out
 }
 
-/** Markdown from Tiptap JSON; `portable` unless `options.mode` says `lossless`. */
-export const jsonToMarkdown = (json: JsonNode, options: MarkdownExportOptions = {}): string => {
+const writerFor = (options: MarkdownExportOptions): Writer => {
   const lossless = options.mode === "lossless"
   const blockIds = options.blockIds ?? new Set<string>()
-  const writer: Writer = {
+  return {
     lossless,
     singleLine: false,
     resolveTitle: (targetType, targetId, title) =>
@@ -913,6 +1010,14 @@ export const jsonToMarkdown = (json: JsonNode, options: MarkdownExportOptions = 
       return typeof id === "string" && id.length > 0 && (lossless || blockIds.has(id)) ? id : null
     },
   }
+}
+
+/** The writer of source mode's text, which a table comment's preview is compared against. */
+const LOSSLESS_WRITER = writerFor({ mode: "lossless" })
+
+/** Markdown from Tiptap JSON; `portable` unless `options.mode` says `lossless`. */
+export const jsonToMarkdown = (json: JsonNode, options: MarkdownExportOptions = {}): string => {
+  const writer = writerFor(options)
   const children = childrenOf(json)
   const lines =
     children.length === 1 && isEmptyParagraph(children[0], writer)
