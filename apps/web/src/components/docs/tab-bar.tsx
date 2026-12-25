@@ -76,13 +76,20 @@ export const TabBar = ({
 }: TabBarProps) => {
   const { t } = useLingui()
   const listRef = useRef<HTMLUListElement>(null)
-  // The open tab is a link once its doc has loaded: scroll to it then too (a reload).
+  // The open tab stays in view: when it changes, once its doc has loaded (it is a link then), and
+  // when the bar narrows (the panels beside it settle after a reload).
   const activeLoaded = docs.some((doc) => doc.id === activeId)
   useEffect(() => {
-    if (!activeLoaded) return
-    listRef.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    const list = listRef.current
+    if (!activeLoaded || list === null) return
+    const reveal = () =>
+      list
+        .querySelector('[aria-current="page"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(list)
+    return () => observer.disconnect()
   }, [activeId, activeLoaded])
   return (
     <div
