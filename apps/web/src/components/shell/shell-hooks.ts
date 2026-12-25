@@ -1,5 +1,5 @@
 import { callApi } from "../../lib/api.ts"
-import { endSession } from "../../lib/auth.ts"
+import { endSession } from "../../lib/sign-out.ts"
 import { forgetPersonContent } from "../../lib/person-storage.ts"
 import { discardUnsynced } from "../docs/unsynced-docs.ts"
 

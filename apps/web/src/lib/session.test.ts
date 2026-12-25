@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import { apiRequests, serveApi } from "../../test/api.ts"
 import type { Me } from "@audit/domain/identity/schema"
 import { sessionQuery } from "./queries.ts"
-import { endSession, pendingSignOut } from "./auth.ts"
+import { endSession, pendingSignOut } from "./sign-out.ts"
 
 const member: Me = {
   userId: "0190a3c4-0000-7000-8000-0000000000aa" as Me["userId"],

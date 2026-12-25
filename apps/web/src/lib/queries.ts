@@ -9,7 +9,7 @@ import type {
   TaskFilter,
 } from "@audit/domain/tasks/schema"
 import { callApi } from "./api.ts"
-import { clearPendingSignOut, endSession, pendingSignOut } from "./auth.ts"
+import { clearPendingSignOut, endSession, pendingSignOut } from "./sign-out.ts"
 import { LAST_PERSON_KEY } from "./person-storage.ts"
 import { appendColumnPage } from "./board-view.ts"
 import { errorKind } from "./errors.ts"
