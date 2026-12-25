@@ -1,12 +1,15 @@
 import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { MessageSquare } from "lucide-react"
 import type { DocComment } from "@audit/domain/docs/schema"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import type { CommentId, DocId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
 import { callApi } from "../../lib/api.ts"
+import { formatDateTime } from "../../lib/format.ts"
+import { membersQuery } from "../../lib/queries.ts"
+import { useTimeZone } from "../use-me.ts"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { RichEditor } from "../task-panel/rich-editor.tsx"
@@ -55,6 +58,21 @@ export const CommentsPanel = ({
 }: CommentsPanelProps) => {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const members = useQuery(membersQuery)
+  const timeZone = useTimeZone()
+  // Who wrote it and when, as task comments show it.
+  const byline = (comment: DocComment) => (
+    <header className="mb-1 flex flex-wrap items-center gap-2 text-sm">
+      <span className="font-medium text-fg">
+        {members.data?.find((member) => member.userId === comment.authorId)?.displayName ??
+          t`Unknown user`}
+      </span>
+      <time className="text-fg-muted" dateTime={comment.createdAt.toISOString()}>
+        {formatDateTime(comment.createdAt, timeZone)}
+      </time>
+      {comment.editedAt !== null && <span className="text-fg-muted">{t`(edited)`}</span>}
+    </header>
+  )
   const [draft, setDraft] = useState<RichDoc>(emptyDoc)
   const [replyTo, setReplyTo] = useState<CommentId | null>(null)
   const [replyDraft, setReplyDraft] = useState<RichDoc>(emptyDoc)
@@ -166,41 +184,45 @@ export const CommentsPanel = ({
               data-comment-id={comment.id}
               className="rounded-md border p-3 text-sm focus-visible:outline-none data-targeted:border-accent data-targeted:bg-accent/5"
             >
+              {byline(comment)}
               {typeof quote === "string" && quote !== "" && (
                 <q className="mb-2 block text-xs text-fg-muted">{quote}</q>
               )}
               <div className={resolved ? "text-fg-muted line-through" : undefined}>
                 <RichText doc={comment.body} variant="compact" />
               </div>
-              <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {canComment && (
-                  <button
+                  <Button
                     type="button"
-                    className="underline"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setReplyTo(replyTo === comment.id ? null : comment.id)}
                   >
                     <Trans>Reply</Trans>
-                  </button>
+                  </Button>
                 )}
                 {canComment && (
-                  <button
+                  <Button
                     type="button"
-                    className="underline"
+                    variant="ghost"
+                    size="sm"
                     disabled={update.isPending}
                     onClick={() => update.mutate(comment)}
                   >
                     {resolved ? <Trans>Reopen</Trans> : <Trans>Resolve</Trans>}
-                  </button>
+                  </Button>
                 )}
                 {(canManage || comment.authorId === currentUserId) && (
-                  <button
+                  <Button
                     type="button"
-                    className="text-danger underline"
+                    variant="ghost"
+                    size="sm"
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(comment.id)}
                   >
                     <Trans>Delete</Trans>
-                  </button>
+                  </Button>
                 )}
               </div>
               {repliesOf(comment.id).length > 0 && (
@@ -211,15 +233,19 @@ export const CommentsPanel = ({
                       data-comment-id={reply.id}
                       className="rounded text-sm focus-visible:outline-none data-targeted:bg-accent/5"
                     >
+                      {byline(reply)}
                       <RichText doc={reply.body} variant="compact" />
                       {(canManage || reply.authorId === currentUserId) && (
-                        <button
+                        <Button
                           type="button"
-                          className="ml-2 text-xs text-danger underline"
+                          variant="ghost"
+                          size="sm"
+                          className="mt-1"
+                          disabled={remove.isPending}
                           onClick={() => remove.mutate(reply.id)}
                         >
                           <Trans>Delete</Trans>
-                        </button>
+                        </Button>
                       )}
                     </li>
                   ))}
