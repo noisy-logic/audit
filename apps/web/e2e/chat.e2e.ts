@@ -587,3 +587,24 @@ test("a thread and the details take focus when they open, and Escape gives it ba
   await expect(details).toHaveCount(0)
   await expect(members).toBeFocused()
 })
+
+test("a reply typed just before Escape closes the thread is still there when it opens again", async ({
+  page,
+}) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("draft room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const root = await api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+    body: paragraph(unique("Draft root")),
+  })
+  await page.goto(`/c/${channel.id}/t/${root.id}`)
+  const composer = page.getByRole("textbox", { name: "Reply in thread", exact: true })
+  await expect(composer).toBeFocused()
+  const draft = unique("Quick draft")
+  await page.keyboard.type(draft)
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL(new RegExp(`/c/${channel.id}$`))
+  await page.goto(`/c/${channel.id}/t/${root.id}`)
+  await expect(composer).toContainText(draft)
+})

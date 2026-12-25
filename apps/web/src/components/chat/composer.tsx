@@ -47,6 +47,7 @@ import { ErrorMessage } from "../feedback.tsx"
 import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-menu.tsx"
 import { MentionShortcuts } from "../mentions/mention-shortcuts.ts"
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
+import { draftPrefix } from "../../lib/person-storage.ts"
 import { readDraft, writeDraft } from "./drafts.ts"
 
 const TYPING_REFRESH_MS = 2000
@@ -436,6 +437,9 @@ export function Composer({
   const submitRef = useRef<() => void>(() => undefined)
   const attachRef = useRef<(files: ReadonlyArray<File>) => void>(() => undefined)
   const draftTimer = useRef(0)
+  // The draft waiting for its timer, and whose it is: closing the composer (Escape from a thread)
+  // stores it at once rather than dropping it, unless someone else has signed in meanwhile.
+  const pendingDraft = useRef<{ doc: RichDoc; person: string } | null>(null)
   useEffect(() => {
     pickerOpen.current = picker.trigger !== null || wikilink.trigger !== null || slash !== null
   })
@@ -443,10 +447,11 @@ export function Composer({
   const saveDraft = (doc: RichDoc) => {
     if (draftKey === undefined) return
     window.clearTimeout(draftTimer.current)
-    draftTimer.current = window.setTimeout(
-      () => writeDraft(draftKey, isBlankDoc(doc) ? null : doc),
-      DRAFT_SAVE_MS,
-    )
+    pendingDraft.current = { doc, person: draftPrefix() }
+    draftTimer.current = window.setTimeout(() => {
+      pendingDraft.current = null
+      writeDraft(draftKey, isBlankDoc(doc) ? null : doc)
+    }, DRAFT_SAVE_MS)
   }
 
   const editor = useEditor({
@@ -523,7 +528,15 @@ export function Composer({
     },
   })
 
-  useEffect(() => () => window.clearTimeout(draftTimer.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(draftTimer.current)
+      const pending = pendingDraft.current
+      if (draftKey === undefined || pending === null || pending.person !== draftPrefix()) return
+      writeDraft(draftKey, isBlankDoc(pending.doc) ? null : pending.doc)
+    },
+    [draftKey],
+  )
 
   // Rebuilt after each render so the titles follow the active language.
   useEffect(() => {
@@ -543,6 +556,7 @@ export function Composer({
       await onSubmit(doc)
       editor.commands.clearContent(true)
       window.clearTimeout(draftTimer.current)
+      pendingDraft.current = null
       if (draftKey !== undefined) writeDraft(draftKey, null)
       typingAt.current = 0
       onTyping?.(false)
