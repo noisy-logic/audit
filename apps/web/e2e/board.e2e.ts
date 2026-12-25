@@ -294,6 +294,14 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   await page.keyboard.press("Home")
   await expect(one).toBeFocused()
 
+  // `c` goes to the column's quick add; Escape comes back to the card.
+  await page.keyboard.press("c")
+  await expect(add).toBeFocused()
+  await page.keyboard.type("half typed")
+  await page.keyboard.press("Escape")
+  await expect(one).toBeFocused()
+  await expect(add).toHaveValue("")
+
   // Tab goes from the focused card to its own grip, checkbox and menu, then leaves the cards.
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Drag [A-Z]+-\d+$/)

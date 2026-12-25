@@ -11,7 +11,7 @@ import { Button } from "@audit/ui/button.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { columnDropId } from "./board-model.ts"
 import type { NewTaskInput } from "./board-mutations.ts"
-import { SortableTaskCard, type CardHandlers } from "./task-card.tsx"
+import { focusCardTitle, SortableTaskCard, type CardHandlers } from "./task-card.tsx"
 
 type BoardColumnModel = BoardView["columns"][number]
 
@@ -269,6 +269,9 @@ function QuickAdd({
   readonly onAdd: (task: NewTaskInput) => void
 }) {
   const { t } = useLingui()
+  // Escape gives focus back to where it came from (the card `c` was pressed on), else the
+  // column's last card.
+  const cameFrom = useRef<HTMLElement | null>(null)
   return (
     <form
       className="shrink-0 p-1.5"
@@ -290,8 +293,17 @@ function QuickAdd({
         aria-label={t`Add a task to ${column.name}`}
         autoComplete="off"
         className="h-(--control-md) w-full rounded-md border border-transparent bg-transparent px-2 text-base text-fg placeholder:text-fg-muted hover:bg-surface/60 focus:border-control focus:bg-surface focus-visible:outline-2 focus-visible:outline-focus max-md:min-h-11"
+        onFocus={(event) => {
+          cameFrom.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null
+        }}
         onKeyDown={(event) => {
-          if (event.key === "Escape") event.currentTarget.blur()
+          if (event.key !== "Escape") return
+          event.currentTarget.value = ""
+          const back = cameFrom.current
+          const last = column.tasks.at(-1)
+          if (back?.isConnected === true) back.focus()
+          else if (last !== undefined) focusCardTitle(last.id)
+          else event.currentTarget.blur()
         }}
       />
     </form>
