@@ -1,8 +1,9 @@
-import type { AnyExtension } from "@tiptap/core"
+import { Extension, type AnyExtension } from "@tiptap/core"
+import { defaultDeleteFilter, defaultProtectedNodes, ySyncPluginKey } from "@tiptap/y-tiptap"
 import { Collaboration } from "@tiptap/extension-collaboration"
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret"
 import type { HocuspocusProvider } from "@hocuspocus/provider"
-import type * as Y from "yjs"
+import * as Y from "yjs"
 import { Embed, extensions as sharedExtensions } from "@audit/editor/extensions"
 import { isSafeHref } from "@audit/editor/sanitize"
 import { MarkdownPaste } from "../editor/markdown-clipboard.ts"
@@ -109,10 +110,38 @@ export interface CollabUser {
  * Extensions for a live document bound to `ydoc`, with caret presence over `provider`. Doc blocks
  * get stable ids (`BlockId`), the targets of heading and block links.
  */
-export const collabExtensions = (ydoc: Y.Doc, provider: HocuspocusProvider, user: CollabUser) => [
-  ...baseExtensions.map((extension) =>
-    extension.name === "blockId" ? extension.configure({ updateDocument: true }) : extension,
-  ),
-  Collaboration.configure({ document: ydoc, field: "default" }),
-  CollaborationCaret.configure({ provider, user }),
-]
+export const collabExtensions = (ydoc: Y.Doc, provider: HocuspocusProvider, user: CollabUser) => {
+  // Two panes showing one doc share its Yjs document (`unsynced-docs.ts`), and every editor
+  // writes to it with the same origin. Each pane's history takes only the changes made while it
+  // was applying its own transaction, so undo there never takes back what the other pane typed.
+  let applying = false
+  const undoManager = new Y.UndoManager(ydoc.getXmlFragment("default"), {
+    trackedOrigins: new Set([ySyncPluginKey]),
+    deleteFilter: (item) => defaultDeleteFilter(item, defaultProtectedNodes),
+    captureTransaction: (transaction) => applying && transaction.meta.get("addToHistory") !== false,
+  })
+  const start = () => {
+    applying = true
+  }
+  const PaneHistory = Extension.create({
+    name: "paneHistory",
+    onBeforeCreate() {
+      this.editor.on("beforeTransaction", start)
+    },
+    onTransaction() {
+      applying = false
+    },
+    onDestroy() {
+      this.editor.off("beforeTransaction", start)
+      undoManager.destroy()
+    },
+  })
+  return [
+    ...baseExtensions.map((extension) =>
+      extension.name === "blockId" ? extension.configure({ updateDocument: true }) : extension,
+    ),
+    Collaboration.configure({ document: ydoc, field: "default", yUndoOptions: { undoManager } }),
+    PaneHistory,
+    CollaborationCaret.configure({ provider, user }),
+  ]
+}

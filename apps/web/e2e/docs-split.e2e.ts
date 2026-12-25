@@ -51,3 +51,34 @@ test("split panes open by keyboard or by dragging a tab, and come back after a r
   await expect(page).toHaveURL(new RegExp(`split=${second.id}`))
   await expect(page.locator(".ProseMirror")).toHaveCount(2)
 })
+
+test("one doc in both panes: typing shows in both, undo stays in its pane, no second caret of yours", async ({
+  page,
+}) => {
+  const doc = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
+    parentId: SPACE_ID,
+    title: unique("Split same"),
+  })
+  await page.goto(`/docs/${doc.id}?split=${doc.id}`)
+  const [left, right] = [page.locator(".ProseMirror").first(), page.locator(".ProseMirror").nth(1)]
+  await expect(page.locator(".ProseMirror")).toHaveCount(2)
+  const mine = unique("left words")
+  const theirs = unique("right words")
+  await left.click()
+  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.type(mine)
+  await right.click()
+  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type(theirs)
+  await expect(left).toContainText(theirs)
+  await expect(right).toContainText(mine)
+  // Both panes are one person on one connection: neither draws the other as someone else.
+  await expect(page.locator(".collaboration-carets__caret")).toHaveCount(0)
+
+  await left.click()
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(left).not.toContainText(mine)
+  await expect(left).toContainText(theirs)
+  await expect(right).toContainText(theirs)
+})
