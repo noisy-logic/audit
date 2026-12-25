@@ -482,7 +482,7 @@ msgstr "{0}: {1}"
 #. placeholder {2}: degree.get(node.id) ?? 0
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 msgid "{0}: {1}, {2, plural, one {# link} other {# links}}"
-msgstr ""
+msgstr "{0}: {1}, {2, plural, one {# link} other {# links}}"
 
 #. placeholder {0}: typeLabel[node.type]
 #. placeholder {1}: node.title
@@ -495,7 +495,7 @@ msgstr ""
 #. placeholder {1}: current.title
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 msgid "{0}: {1}, {links, plural, one {# link} other {# links}}"
-msgstr ""
+msgstr "{0}: {1}, {links, plural, one {# link} other {# links}}"
 
 #. placeholder {0}: typeLabel[current.type]
 #. placeholder {1}: current.title
