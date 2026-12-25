@@ -21,6 +21,7 @@ class FakeProvider {
   unsyncedChanges = 0
   isSynced = false
   destroyed = false
+  authorizedScope: "read-write" | "readonly" | undefined = undefined
   awareness = { setLocalState: () => {} }
   configuration = { websocketProvider: { status: WebSocketStatus.Disconnected } }
   constructor(readonly ydoc: Y.Doc) {
@@ -177,5 +178,54 @@ describe("edits made offline outlive the editor", () => {
     expect(unsyncedDocCount()).toBe(0)
     expect(asks()).toBe(false)
     expect(created[0]?.destroyed).toBe(true)
+  })
+})
+
+describe("what the tab keeps", () => {
+  test("fifty docs opened and left online keep nothing alive", async () => {
+    for (let index = 0; index < 50; index += 1) {
+      const handlers = editor()
+      const doc = openLiveDoc(`doc-${index}`, handlers, connect)
+      created.at(-1)?.connect()
+      // Opening writes block ids; the server confirms them.
+      type(doc.ydoc, "id")
+      created.at(-1)?.confirm()
+      closeLiveDoc(doc, handlers)
+    }
+    await settle()
+    expect(created.filter((provider) => !provider.destroyed)).toEqual([])
+    expect(unsyncedDocCount()).toBe(0)
+  })
+
+  test("a read-only reader's editor writes are never waited for", async () => {
+    const handlers = editor()
+    const doc = openLiveDoc("read-only", handlers, connect)
+    const provider = created[0]
+    if (provider === undefined) throw new Error("no provider")
+    provider.authorizedScope = "readonly"
+    type(doc.ydoc, "id")
+    closeLiveDoc(doc, handlers)
+    await settle()
+    expect(provider.destroyed).toBe(true)
+  })
+
+  test("access lost while the doc is shown names its unsaved edits and keeps nothing after", async () => {
+    const error = spyOn(toast, "error")
+    try {
+      let failed = false
+      const handlers = { onFailed: () => (failed = true), onUnsaved: () => {} }
+      const doc = openLiveDoc("revoked", handlers, connect)
+      setLiveDocTitle("revoked", "Salaries")
+      type(doc.ydoc, "x")
+      created[0]?.emit("authenticationFailed", { reason: "permission-denied" })
+      expect(failed).toBe(true)
+      expect(error.mock.calls[0]?.[0]).toContain("Salaries")
+      expect(unsyncedDocCount()).toBe(0)
+      closeLiveDoc(doc, handlers)
+      await settle()
+      expect(created[0]?.destroyed).toBe(true)
+    } finally {
+      error.mockRestore()
+    }
   })
 })

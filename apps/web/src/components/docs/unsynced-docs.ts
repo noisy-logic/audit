@@ -116,15 +116,14 @@ const refresh = (entry: Entry) => {
   }
 }
 
-/** Tells the person about edits kept after leaving their doc that the server will not take. */
-const lostKeptEdits = (entry: Entry, noAccess: boolean) => {
+/** Tells the person which doc's edits the server will not take. */
+const sayNotSaved = (entry: Entry, noAccess: boolean) => {
   const title = entry.title
   toast.error(
     noAccess
       ? t`Your edits to “${title}” could not be saved: you can no longer open this document.`
       : t`Your edits to “${title}” could not be saved.`,
   )
-  drop(entry)
 }
 
 const create = (docId: string, connect: Connect): Entry => {
@@ -141,7 +140,8 @@ const create = (docId: string, connect: Connect): Entry => {
     refused: false,
   }
   ydoc.on("update", (_update: Uint8Array, origin: unknown) => {
-    if (origin === provider) return
+    // A read-only connection never sends what the editor writes (block ids): nothing waits.
+    if (origin === provider || provider.authorizedScope === "readonly") return
     entry.edited = true
     refresh(entry)
   })
@@ -152,16 +152,28 @@ const create = (docId: string, connect: Connect): Entry => {
   provider.on("synced", () => refresh(entry))
   provider.on("unsyncedChanges", () => refresh(entry))
   provider.on("authenticationFailed", () => {
-    if (entry.editors.size === 0) lostKeptEdits(entry, true)
-    else for (const editor of entry.editors) editor.onFailed()
+    if (entry.editors.size === 0) {
+      sayNotSaved(entry, true)
+      drop(entry)
+      return
+    }
+    // Shown, the editor says the doc cannot be opened; edits it still held are named too, and
+    // nothing keeps the doc once the editor goes.
+    if (waiting(entry)) sayNotSaved(entry, true)
+    entry.refused = true
+    provider.disconnect()
+    refresh(entry)
+    for (const editor of entry.editors) editor.onFailed()
   })
   provider.on("close", ({ event }: { event: CloseEvent }) => {
     if (event.code !== CHANGES_NOT_SAVED) return
     // The server refused this person's edits, so reconnecting would only replay them.
     entry.refused = true
     provider.disconnect()
-    if (entry.editors.size === 0) lostKeptEdits(entry, false)
-    else for (const editor of entry.editors) editor.onUnsaved()
+    if (entry.editors.size === 0) {
+      sayNotSaved(entry, false)
+      drop(entry)
+    } else for (const editor of entry.editors) editor.onUnsaved()
     refresh(entry)
   })
   entries.set(docId, entry)
