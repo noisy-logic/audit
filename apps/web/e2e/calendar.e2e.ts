@@ -197,6 +197,15 @@ const longPress = async (page: Page, target: Locator) => {
   const box = await target.boundingBox()
   if (box === null) throw new Error("nothing to press")
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  // A raw touch skips the checks of `tap`: a closing dialog's backdrop may still cover the target.
+  await expect
+    .poll(() =>
+      target.evaluate(
+        (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+        point,
+      ),
+    )
+    .toBe(true)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
   await expect(page.getByRole("menu")).toBeVisible()
