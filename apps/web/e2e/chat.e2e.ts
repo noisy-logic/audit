@@ -554,6 +554,17 @@ test("a thread and the details take focus when they open, and Escape gives it ba
 
   // The reply composer takes focus, so typing goes into the thread.
   await expect(page.getByRole("textbox", { name: "Reply in thread", exact: true })).toBeFocused()
+  // Escape with a suggestion list open closes the list and keeps the thread.
+  const thread = page.getByRole("complementary", { name: "Thread", exact: true })
+  for (const trigger of ["/", "@o", "[[F"]) {
+    await page.keyboard.type(trigger)
+    await expect(thread.getByRole("listbox")).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(thread.getByRole("listbox")).toHaveCount(0)
+    await expect(page).toHaveURL(/\/t\//)
+    await page.keyboard.press("ControlOrMeta+a")
+    await page.keyboard.press("Backspace")
+  }
   await page.keyboard.press("Escape")
   await expect(page).toHaveURL(new RegExp(`/c/${channel.id}$`))
   await expect(reply).toBeFocused()

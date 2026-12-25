@@ -92,6 +92,14 @@ function ChannelRoute() {
     }
     focusInto(sideRef.current)
   }, [sideKey])
+  // The editor closes its suggestion list on Escape before the event bubbles here, so whether a
+  // list was open is read on the way down.
+  const listOpenOnEscape = useRef(false)
+  const noteOpenList = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape") return
+    listOpenOnEscape.current =
+      sideRef.current?.querySelector("[role='listbox']:not([hidden])") != null
+  }
   const closeOnEscape = (event: KeyboardEvent<HTMLDivElement>) => {
     // Popups inside the panel render elsewhere in the page; their Escape is theirs.
     if (event.key !== "Escape") return
@@ -100,8 +108,7 @@ function ChannelRoute() {
     // The editor marks every key it sees as handled; an open suggestion list is what Escape
     // closes there, and that list sits inside the panel.
     const inEditor = event.target.closest("[contenteditable='true']") !== null
-    const listOpen = panelEl.querySelector("[role='listbox']:not([hidden])") !== null
-    if (event.defaultPrevented && !(inEditor && !listOpen)) return
+    if (event.defaultPrevented && !(inEditor && !listOpenOnEscape.current)) return
     event.preventDefault()
     void navigate({ to: "/c/$channelId", params: { channelId } })
   }
@@ -114,7 +121,12 @@ function ChannelRoute() {
   const side =
     panel === null ? null : (
       // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from anywhere in the panel closes it
-      <div ref={sideRef} className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={closeOnEscape}>
+      <div
+        ref={sideRef}
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+        onKeyDownCapture={noteOpenList}
+        onKeyDown={closeOnEscape}
+      >
         {panel}
       </div>
     )
