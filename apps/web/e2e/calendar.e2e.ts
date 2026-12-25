@@ -199,8 +199,10 @@ const longPress = async (page: Page, target: Locator) => {
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const cdp = await page.context().newCDPSession(page)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
-  // Held until the menu shows, as a person does.
+  // Held until the menu shows and a moment longer, as a person does: lifted in the same instant,
+  // the browser still counts it as a tap, which closes the menu.
   await expect(page.getByRole("menu")).toBeVisible()
+  await page.waitForTimeout(400)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
   await cdp.detach()
 }
