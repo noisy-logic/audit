@@ -709,8 +709,8 @@ function NewDmForm({ open, onOpenChange, meId }: NewDmDialogProps) {
                 onCheckedChange={() => toggle(person.userId)}
               />
               <span className="relative shrink-0">
-                <Avatar className="size-6 rounded-md">
-                  <AvatarFallback className="bg-tint rounded-md text-[10px]">
+                <Avatar className="size-6">
+                  <AvatarFallback className="bg-tint text-[10px]">
                     {initials(person.displayName)}
                   </AvatarFallback>
                 </Avatar>

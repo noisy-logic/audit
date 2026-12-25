@@ -24,6 +24,15 @@ test("a reply in a message thread shows up in the thread", async ({ page }) => {
     hasText: rootText,
   })
   await expect(root).toBeVisible()
+  // Avatars are round here as everywhere else.
+  const round = await root
+    .locator(".overflow-hidden.size-8")
+    .first()
+    .evaluate(
+      (avatar: HTMLElement) =>
+        Number.parseFloat(getComputedStyle(avatar).borderTopLeftRadius) >= avatar.offsetWidth / 2,
+    )
+  expect(round).toBe(true)
   await root.hover()
   await root.getByRole("button", { name: "Reply", exact: true }).click()
 

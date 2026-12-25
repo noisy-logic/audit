@@ -12,6 +12,7 @@ import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.t
 import { channelsQuery, savedQuery, threadsQuery } from "../../lib/chat.ts"
 import { messageHref } from "../../lib/entity-links.ts"
 import { initials } from "../shell/path.ts"
+import { useTimeZone } from "../use-me.ts"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { channelTitle } from "./channel-title.ts"
@@ -76,6 +77,7 @@ function ListSkeleton() {
 /** Threads you follow, with unread reply counts. */
 export function ThreadsView() {
   const { t, i18n } = useLingui()
+  const timeZone = useTimeZone()
   const threads = useQuery(threadsQuery)
   return (
     <ChatPage title={t`Threads`} description={t`Threads you follow, newest reply first.`}>
@@ -112,8 +114,8 @@ export function ThreadsView() {
                   to={messageHref(thread.root.channelId, thread.root.id)}
                   className="flex gap-3 p-3 hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >
-                  <Avatar className="size-8 rounded-md">
-                    <AvatarFallback className="bg-tint rounded-md">
+                  <Avatar className="size-8">
+                    <AvatarFallback className="bg-tint">
                       {initials(thread.root.author.name)}
                     </AvatarFallback>
                   </Avatar>
@@ -142,7 +144,7 @@ export function ThreadsView() {
                       {thread.lastReplyAt === null ? null : (
                         <time dateTime={new Date(thread.lastReplyAt).toISOString()}>
                           {" · "}
-                          {t`Last reply ${formatMessageTime(thread.lastReplyAt, i18n.locale, "short")}`}
+                          {t`Last reply ${formatMessageTime(thread.lastReplyAt, i18n.locale, "short", timeZone)}`}
                         </time>
                       )}
                     </p>
@@ -160,6 +162,7 @@ export function ThreadsView() {
 /** Messages saved by you, newest first. */
 export function SavedView() {
   const { t, i18n } = useLingui()
+  const timeZone = useTimeZone()
   const saved = useQuery(savedQuery)
   const channels = useQuery(channelsQuery)
   const titles = new Map(
@@ -196,8 +199,8 @@ export function SavedView() {
               <li key={message.id}>
                 <EntityContextMenu target={target}>
                   <article aria-label={t`Message`} className="flex gap-3 p-3">
-                    <Avatar className="size-8 rounded-md">
-                      <AvatarFallback className="bg-tint rounded-md">
+                    <Avatar className="size-8">
+                      <AvatarFallback className="bg-tint">
                         {initials(message.author.name)}
                       </AvatarFallback>
                     </Avatar>
@@ -209,9 +212,9 @@ export function SavedView() {
                         <time
                           className="shrink-0 text-xs text-fg-muted"
                           dateTime={new Date(message.createdAt).toISOString()}
-                          title={formatMessageTime(message.createdAt, i18n.locale, "full")}
+                          title={formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
                         >
-                          {formatMessageTime(message.createdAt, i18n.locale, "full")}
+                          {formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
                         </time>
                       </div>
                       <div className="text-base text-fg">

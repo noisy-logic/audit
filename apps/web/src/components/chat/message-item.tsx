@@ -16,6 +16,7 @@ import type { EntityTarget } from "../actions/types.ts"
 import { callApi } from "../../lib/api.ts"
 import { messageChangeKeys } from "../../lib/chat.ts"
 import { initials } from "../shell/path.ts"
+import { useTimeZone } from "../use-me.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { Composer } from "./composer.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
@@ -46,25 +47,27 @@ function Gutter({
   message,
   compact,
   locale,
+  timeZone,
 }: {
   readonly message: Message
   readonly compact: boolean
   readonly locale: string
+  readonly timeZone: string | undefined
 }) {
   if (compact) {
     return (
       <time
         className="block pt-0.5 text-end text-[11px] leading-5 text-fg-muted opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100"
         dateTime={new Date(message.createdAt).toISOString()}
-        title={formatMessageTime(message.createdAt, locale, "full")}
+        title={formatMessageTime(message.createdAt, locale, "full", timeZone)}
       >
-        {formatMessageTime(message.createdAt, locale, "short")}
+        {formatMessageTime(message.createdAt, locale, "short", timeZone)}
       </time>
     )
   }
   return (
-    <Avatar className="mt-0.5 size-8 rounded-md">
-      <AvatarFallback className="bg-tint rounded-md">
+    <Avatar className="mt-0.5 size-8">
+      <AvatarFallback className="bg-tint">
         {initials(message.author.name)}
       </AvatarFallback>
     </Avatar>
@@ -103,6 +106,7 @@ export const MessageItem = memo(function MessageItem({
   onCreateTask,
 }: MessageItemProps) {
   const { t, i18n } = useLingui()
+  const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   // Leaving the editor puts focus back on the message's More actions, where editing started.
@@ -166,7 +170,7 @@ export const MessageItem = memo(function MessageItem({
         </span>
         {message.lastReplyAt === null ? null : (
           <span className="truncate text-xs text-fg-muted">
-            {t`Last reply ${formatMessageTime(message.lastReplyAt, i18n.locale, "short")}`}
+            {t`Last reply ${formatMessageTime(message.lastReplyAt, i18n.locale, "short", timeZone)}`}
           </span>
         )}
       </button>
@@ -205,14 +209,14 @@ export const MessageItem = memo(function MessageItem({
   const rowVisible = isTouched || picking
   const article = (
     <article
-      aria-label={t`${message.author.name}, ${formatMessageTime(message.createdAt, i18n.locale, "full")}`}
+      aria-label={t`${message.author.name}, ${formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}`}
       onPointerUp={onPointerUp}
       className={`group/message relative flex gap-3 px-4 ${compact ? "py-0.5" : "pt-2 pb-0.5"} ${
         threadActive ? "bg-tint" : message.pinned ? "bg-warning/5" : "hover:bg-elevated"
       } ${rowVisible ? "bg-elevated" : ""} focus-within:bg-elevated`}
     >
       <div className="w-8 shrink-0">
-        <Gutter message={message} compact={compact} locale={i18n.locale} />
+        <Gutter message={message} compact={compact} locale={i18n.locale} timeZone={timeZone} />
       </div>
       <div className="min-w-0 flex-1">
         {message.pinned || message.saved ? (
@@ -239,9 +243,9 @@ export const MessageItem = memo(function MessageItem({
             <time
               className="shrink-0 text-xs text-fg-muted"
               dateTime={new Date(message.createdAt).toISOString()}
-              title={formatMessageTime(message.createdAt, i18n.locale, "full")}
+              title={formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
             >
-              {formatMessageTime(message.createdAt, i18n.locale, "short")}
+              {formatMessageTime(message.createdAt, i18n.locale, "short", timeZone)}
             </time>
           </header>
         )}
