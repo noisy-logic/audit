@@ -171,6 +171,8 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
   await page.keyboard.press("Space")
   const live = page.locator("[id^='DndLiveRegion']")
   await expect(live).toContainText(`${taskKey} is over To do, position`)
+  // The drag listens for arrow keys a moment after the lift.
+  await page.waitForTimeout(250)
   await page.keyboard.press("ArrowRight")
   await expect(live).toContainText(`${taskKey} is over In progress, position 1 of 1.`)
   // Every press is one step, back included, and each says where the card is.
