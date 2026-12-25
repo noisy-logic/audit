@@ -23,18 +23,8 @@ const addMonths = (date: Date, months: number) => {
   return target
 }
 
-/** First day of the week in the locale, 1 (Monday) to 7 (Sunday). */
-const weekStart = (locale: string): number => {
-  try {
-    const info = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number }
-      weekInfo?: { firstDay: number }
-    }
-    return info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay ?? 1
-  } catch {
-    return 1
-  }
-}
+/** Weeks start on Monday, as in the calendar's grid (`getUTCDay` numbering). */
+const WEEK_START = 1
 
 export interface DateFieldProps {
   /** `YYYY-MM-DD`, or `""` for none. */
@@ -89,9 +79,8 @@ export function DateField({
     chosen === null
       ? (placeholder ?? t`Choose a date`)
       : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(chosen)
-  const first = weekStart(locale) % 7
   const monthStart = new Date(Date.UTC(focused.getUTCFullYear(), focused.getUTCMonth(), 1))
-  const gridStart = addDays(monthStart, -((monthStart.getUTCDay() - first + 7) % 7))
+  const gridStart = addDays(monthStart, -((monthStart.getUTCDay() - WEEK_START + 7) % 7))
   const days = Array.from({ length: 42 }, (_, index) => addDays(gridStart, index))
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
   const weekdayLong = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" })
@@ -114,7 +103,7 @@ export function DateField({
     setOpen(false)
   }
   const onKeyDown = (event: KeyboardEvent) => {
-    const column = (focused.getUTCDay() - first + 7) % 7
+    const column = (focused.getUTCDay() - WEEK_START + 7) % 7
     const step: Record<string, () => Date> = {
       ArrowLeft: () => addDays(focused, -1),
       ArrowRight: () => addDays(focused, 1),

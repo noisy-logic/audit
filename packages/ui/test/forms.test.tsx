@@ -134,3 +134,15 @@ describe("Checkbox and Switch in a form", () => {
     expect(changes).toEqual([true, false])
   })
 })
+
+describe("DateField", () => {
+  test("starts its weeks on Monday, like the calendar's grid, in every language", async () => {
+    const user = userEvent.setup()
+    const { DateField } = await import("../src/date-field.tsx")
+    render(<DateField value="2026-12-25" onValueChange={() => {}} aria-label="Due" />)
+    await user.click(page().getByRole("button", { name: "Due" }))
+    const headers = await page().findAllByRole("columnheader")
+    expect(headers[0]?.getAttribute("abbr")).toBe("Monday")
+    expect(headers[6]?.getAttribute("abbr")).toBe("Sunday")
+  })
+})
