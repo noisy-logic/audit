@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@audit/ui/table.tsx"
+import { Pending } from "../feedback.tsx"
 import { allDayDate } from "../../lib/calendar.ts"
 import { taskHref } from "../../lib/entity-links.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
@@ -349,16 +350,18 @@ function StatusText({
 /** Rows the table's size while it loads, so the page does not jump. */
 export function TaskTableSkeleton({ rows = 8 }: { readonly rows?: number }) {
   return (
-    <div aria-busy="true" className="divide-y divide-hairline">
-      <div className="h-9 bg-elevated" />
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-center gap-3 px-3 py-3">
-          <Skeleton className="size-4" />
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-4 flex-1" />
-          <Skeleton className="h-4 w-20 max-sm:hidden" />
-        </div>
-      ))}
-    </div>
+    <Pending>
+      <div aria-busy="true" className="divide-y divide-hairline">
+        <div className="h-9 bg-elevated" />
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="flex items-center gap-3 px-3 py-3">
+            <Skeleton className="size-4" />
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="h-4 w-20 max-sm:hidden" />
+          </div>
+        ))}
+      </div>
+    </Pending>
   )
 }

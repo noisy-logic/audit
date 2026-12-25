@@ -155,4 +155,20 @@ describe("quick switcher", () => {
       title: "Brand new page",
     })
   })
+
+  test("similar docs do not hide creating one; a doc of that very name does", async () => {
+    const { router } = await render()
+    await openSwitcher()
+    const input = await typeQuery("Quarterly")
+    const create = await page().findByText("Create doc “Quarterly”")
+    const options = page().getAllByRole("option")
+    expect(options.at(-1)?.contains(create)).toBe(true)
+    expect(options[0]?.getAttribute("aria-selected")).toBe("true")
+    await userEvent.type(input, " ROADMAP")
+    await waitFor(() => expect(page().queryByText(/^Create doc/)).toBeNull())
+    expect(page().getAllByRole("option")).toHaveLength(2)
+    await userEvent.type(input, " 2")
+    await userEvent.click(await page().findByText("Create doc “Quarterly ROADMAP 2”"))
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/docs/${CREATED}`))
+  })
 })

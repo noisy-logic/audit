@@ -9,7 +9,7 @@ import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { FolderX } from "lucide-react"
 import { EntityActionsButton } from "../components/actions/entity-menu.tsx"
 import { ProjectKey } from "../components/project-key.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { canonicalProjectHref } from "../lib/project-path.ts"
 import { projectQuery, projectsQuery } from "../lib/queries.ts"
 import { useRealtimeScopes } from "../lib/realtime.ts"
@@ -72,10 +72,12 @@ function ProjectLayout() {
 /** The header's size while the project loads, so the page below does not jump. */
 function ProjectSkeleton() {
   return (
-    <div aria-busy="true" className="mb-6 space-y-2 border-b border-hairline pb-4">
-      <Skeleton className="h-8 w-64 max-w-full" />
-      <Skeleton className="h-5 w-32" />
-    </div>
+    <Pending>
+      <div aria-busy="true" className="mb-6 space-y-2 border-b border-hairline pb-4">
+        <Skeleton className="h-8 w-64 max-w-full" />
+        <Skeleton className="h-5 w-32" />
+      </div>
+    </Pending>
   )
 }
 

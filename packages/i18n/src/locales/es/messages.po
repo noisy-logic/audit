@@ -4761,6 +4761,7 @@ msgstr "Puede ser privada o ya no existir. Puedes unirte a canales públicos des
 msgid "It may have been deleted, or you may not have access to it."
 msgstr "Puede que se haya eliminado o que no tengas acceso."
 
+#: ../../apps/web/src/components/route-error.tsx
 #: ../../apps/web/src/lib/app-update.ts
 msgid "It opens once you are back online."
 msgstr "Se abrirá cuando vuelvas a estar en línea."
@@ -5867,6 +5868,7 @@ msgstr "Nuevo documento"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
+#: ../../apps/web/src/components/docs/quick-switcher.tsx
 msgid "New document"
 msgstr "Nuevo documento"
 
@@ -9814,6 +9816,7 @@ msgstr "Se agotó el presupuesto de IA de este mes."
 msgid "This occurrence"
 msgstr "Esta ocurrencia"
 
+#: ../../apps/web/src/components/route-error.tsx
 #: ../../apps/web/src/lib/app-update.ts
 msgid "This page is not available offline."
 msgstr "Esta página no está disponible sin conexión."

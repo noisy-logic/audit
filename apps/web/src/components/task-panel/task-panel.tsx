@@ -14,7 +14,7 @@ import { Input } from "@audit/ui/input.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
-import { EmptyState, ErrorMessage } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, Pending } from "../feedback.tsx"
 import { useAiPageContext } from "../ai/ai-store.ts"
 import { useRealtimeScopes, usePresence } from "../../lib/realtime.ts"
 import { sessionQuery, taskDetailQuery } from "../../lib/queries.ts"
@@ -128,18 +128,20 @@ export function TaskLoadError({
 /** The task's shape while it loads: header, title, description and the properties column. */
 export function TaskSkeleton({ variant = "page" }: { readonly variant?: TaskPanelVariant }) {
   return (
-    <div aria-busy="true" className="space-y-6">
-      <Skeleton className="h-4 w-24" />
-      <Skeleton className="h-8 w-3/4" />
-      <div className={variant === "page" ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
-        <div className="space-y-3">
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-          <Skeleton className="h-4 w-2/3" />
+    <Pending>
+      <div aria-busy="true" className="space-y-6">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-3/4" />
+        <div className={variant === "page" ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+          {variant === "page" && <Skeleton className="h-64 w-full max-lg:hidden" />}
         </div>
-        {variant === "page" && <Skeleton className="h-64 w-full max-lg:hidden" />}
       </div>
-    </div>
+    </Pending>
   )
 }
 

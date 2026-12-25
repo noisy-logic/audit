@@ -44,7 +44,7 @@ import { useWideScreen } from "../chat/use-wide-screen.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
 import { spaceTreeQuery } from "../docs/queries.ts"
-import { ErrorMessage, PageBody, PageHeader } from "../feedback.tsx"
+import { ErrorMessage, PageBody, PageHeader, Pending } from "../feedback.tsx"
 import { useInboxActions } from "../inbox/actions.ts"
 import { NotificationSentence, useNotificationParts } from "../inbox/notification-text.tsx"
 import { EntityTypeIcon, useEntityTypeLabel } from "../search/entity-type.tsx"
@@ -413,26 +413,28 @@ export function HomePage({ me }: { readonly me: Me }) {
 /** Home while its sections load: blocks only, no titles, so nothing in it reads as content. */
 function HomeSkeleton() {
   return (
-    <div aria-busy="true" className="@container space-y-8">
-      {[3, 2].map((cards) => (
-        <div
-          key={cards}
-          className={`grid gap-4 ${cards === 3 ? "@2xl:grid-cols-2 @4xl:grid-cols-3" : "@2xl:grid-cols-2"}`}
-        >
-          {Array.from({ length: cards }, (_, card) => (
-            <div
-              key={card}
-              className="space-y-3 rounded-lg bg-surface p-4 shadow-xs ring-1 ring-line"
-            >
-              <Skeleton className="h-4 w-1/2" />
-              {Array.from({ length: 3 }, (_, row) => (
-                <Skeleton key={row} className="h-4" />
-              ))}
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
+    <Pending>
+      <div aria-busy="true" className="@container space-y-8">
+        {[3, 2].map((cards) => (
+          <div
+            key={cards}
+            className={`grid gap-4 ${cards === 3 ? "@2xl:grid-cols-2 @4xl:grid-cols-3" : "@2xl:grid-cols-2"}`}
+          >
+            {Array.from({ length: cards }, (_, card) => (
+              <div
+                key={card}
+                className="space-y-3 rounded-lg bg-surface p-4 shadow-xs ring-1 ring-line"
+              >
+                <Skeleton className="h-4 w-1/2" />
+                {Array.from({ length: 3 }, (_, row) => (
+                  <Skeleton key={row} className="h-4" />
+                ))}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Pending>
   )
 }
 

@@ -42,7 +42,7 @@ import {
 } from "../../lib/queries.ts"
 import { taskHref } from "../../lib/entity-links.ts"
 import { useOpenDailyNote } from "../docs/daily-note.tsx"
-import { EmptyState, ErrorMessage } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, Pending } from "../feedback.tsx"
 import { filterOf, parseTaskSearch } from "../list/task-search.ts"
 import { isShortcutBlocked } from "../shortcuts-keys.ts"
 import { useMediaQuery } from "../chat/use-wide-screen.ts"
@@ -835,20 +835,22 @@ export function CalendarWorkspace({
 /** The board's shape while calendars and events load: a toolbar-less grid of hours. */
 function BoardSkeleton() {
   return (
-    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-px p-3">
-      <div className="grid grid-cols-7 gap-2 pb-3">
-        {Array.from({ length: 7 }, (_, index) => (
-          <Skeleton key={index} className="h-8" />
-        ))}
+    <Pending>
+      <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-px p-3">
+        <div className="grid grid-cols-7 gap-2 pb-3">
+          {Array.from({ length: 7 }, (_, index) => (
+            <Skeleton key={index} className="h-8" />
+          ))}
+        </div>
+        <div className="grid flex-1 grid-cols-7 gap-2">
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="space-y-2">
+              <Skeleton className="h-16" style={{ marginTop: `${(index % 3) * 2 + 1}rem` }} />
+              <Skeleton className="h-10" />
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="grid flex-1 grid-cols-7 gap-2">
-        {Array.from({ length: 7 }, (_, index) => (
-          <div key={index} className="space-y-2">
-            <Skeleton className="h-16" style={{ marginTop: `${(index % 3) * 2 + 1}rem` }} />
-            <Skeleton className="h-10" />
-          </div>
-        ))}
-      </div>
-    </div>
+    </Pending>
   )
 }

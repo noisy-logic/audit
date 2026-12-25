@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, anotherMember, randomProjectKey, unique } from "./helpers.ts"
+import { BASE_URL, OWNER_STATE, api, anotherMember, randomProjectKey, unique } from "./helpers.ts"
 
 test("an app route opens offline from the service worker's shell, a server path does not", async ({
   page,
@@ -76,7 +76,9 @@ test("a heavy page never opened says it is not available offline instead of brea
   try {
     // The docs page (with the editor) is cached when it first opens, not precached.
     await page.goto("/docs")
-    await expect(page.getByText("This page is not available offline.")).toBeVisible()
+    await expect(
+      page.getByRole("main").getByText("This page is not available offline."),
+    ).toBeVisible()
   } finally {
     await context.setOffline(false)
   }
@@ -204,6 +206,68 @@ test("edits typed offline survive opening another doc and the calendar, and reac
   // Nothing waits any more: leaving the page does not ask.
   await page.close({ runBeforeUnload: true })
   expect(dialogs).toEqual([])
+})
+
+test("offline, opening a page the browser never stored keeps the tab and its edits; it opens once back", async ({
+  browser,
+}) => {
+  // Without the service worker no page is stored, whatever the browser had time to download.
+  const context = await browser.newContext({
+    baseURL: BASE_URL,
+    storageState: OWNER_STATE,
+    serviceWorkers: "block",
+  })
+  try {
+    const page = await context.newPage()
+    const key = randomProjectKey()
+    const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
+      key,
+      name: unique("Never stored"),
+    })
+    const doc = await api<{ readonly id: string; readonly title: string }>(
+      page.request,
+      "POST",
+      "/api/docs",
+      {
+        parentId: project.id,
+        title: unique("Held doc"),
+      },
+    )
+    const dialogs: string[] = []
+    page.on("dialog", (dialog) => {
+      dialogs.push(dialog.type())
+      void dialog.accept()
+    })
+    // The board first: the project itself is known, only the calendar's code is missing.
+    await page.goto(`/p/${key}/board`)
+    const views = page.getByRole("navigation", { name: "Project views" })
+    await expect(page.getByRole("region", { name: "To do", exact: true })).toBeVisible()
+    await views.getByRole("link", { name: "Docs", exact: true }).click()
+    await page
+      .getByRole("tree", { name: "Documents", exact: true })
+      .getByRole("link", { name: doc.title, exact: true })
+      .click()
+    const status = page.getByRole("region", { name: "Status bar" }).getByRole("status")
+    await expect(status).toHaveAccessibleName(/All changes saved/)
+    await context.setOffline(true)
+    await expect(status).toHaveAccessibleName(/kept in this tab/)
+    const typed = unique("held while the page fails")
+    await page.locator(".ProseMirror").first().click()
+    await page.keyboard.type(typed)
+    await views.getByRole("link", { name: "Calendar", exact: true }).click()
+    await expect(
+      page.getByRole("main").getByText("This page is not available offline."),
+    ).toBeVisible()
+    await context.setOffline(false)
+    await expect(page.locator("[data-calendar-board]")).toBeVisible({ timeout: 20_000 })
+    expect(dialogs).toEqual([])
+    await expect(async () => {
+      const response = await page.request.get(`/api/docs/${doc.id}/export/md`)
+      expect(await response.text()).toContain(typed)
+    }).toPass({ timeout: 20_000 })
+  } finally {
+    await context.close()
+  }
 })
 
 test("an edit typed just before leaving a doc online still reaches the server", async ({

@@ -4765,6 +4765,7 @@ msgstr "It may be private, or it no longer exists. Public channels can be joined
 msgid "It may have been deleted, or you may not have access to it."
 msgstr "It may have been deleted, or you may not have access to it."
 
+#: ../../apps/web/src/components/route-error.tsx
 #: ../../apps/web/src/lib/app-update.ts
 msgid "It opens once you are back online."
 msgstr "It opens once you are back online."
@@ -5871,6 +5872,7 @@ msgstr "New doc"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
+#: ../../apps/web/src/components/docs/quick-switcher.tsx
 msgid "New document"
 msgstr "New document"
 
@@ -9822,6 +9824,7 @@ msgstr "This month's AI budget is used up."
 msgid "This occurrence"
 msgstr "This occurrence"
 
+#: ../../apps/web/src/components/route-error.tsx
 #: ../../apps/web/src/lib/app-update.ts
 msgid "This page is not available offline."
 msgstr "This page is not available offline."

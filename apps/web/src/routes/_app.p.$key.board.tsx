@@ -34,7 +34,7 @@ import { NewTaskDialog } from "../components/board/new-task-dialog.tsx"
 import { focusCardTitle } from "../components/board/task-card.tsx"
 import { TaskQuickEdit, type QuickEditMode } from "../components/board/task-quick-edit.tsx"
 import { LazyTaskSheet } from "../components/task-panel/lazy-task-sheet.tsx"
-import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, Pending } from "../components/feedback.tsx"
 import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { initials } from "../components/shell/path.ts"
 import {
@@ -408,18 +408,20 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
 
 function BoardSkeletonColumns() {
   return (
-    <div aria-busy="true" className="flex min-h-0 flex-1 gap-2 overflow-hidden">
-      {[5, 3, 4, 2].map((cards, column) => (
-        <div
-          key={column}
-          className="flex min-w-[17.5rem] flex-[0_1_17.5rem] md:min-w-60 flex-col gap-1.5 rounded-lg border border-hairline bg-recessed p-1.5"
-        >
-          <Skeleton className="m-1.5 h-4 w-24" />
-          {Array.from({ length: cards }, (_, card) => (
-            <Skeleton key={card} className="h-20 w-full rounded-lg" />
-          ))}
-        </div>
-      ))}
-    </div>
+    <Pending>
+      <div aria-busy="true" className="flex min-h-0 flex-1 gap-2 overflow-hidden">
+        {[5, 3, 4, 2].map((cards, column) => (
+          <div
+            key={column}
+            className="flex min-w-[17.5rem] flex-[0_1_17.5rem] md:min-w-60 flex-col gap-1.5 rounded-lg border border-hairline bg-recessed p-1.5"
+          >
+            <Skeleton className="m-1.5 h-4 w-24" />
+            {Array.from({ length: cards }, (_, card) => (
+              <Skeleton key={card} className="h-20 w-full rounded-lg" />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Pending>
   )
 }

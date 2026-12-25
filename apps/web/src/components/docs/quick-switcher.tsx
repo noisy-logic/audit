@@ -163,13 +163,17 @@ export const QuickSwitcher = () => {
     return [{ tab, title: ref.title ?? "" }]
   })
   const title = query.trim()
+  // Similar docs do not stand in the way of a new one; only a doc of that very name (or alias) does.
+  const exists = results.some(
+    (hit) => hit.match !== "heading" && hit.text.trim().toLowerCase() === title.toLowerCase(),
+  )
   // A `tag:` query filters by tag; it names no doc to create.
   const offerCreate =
     q !== "" &&
     q === title &&
     parseTagQuery(q).tags.length === 0 &&
     hits.isSuccess &&
-    results.length === 0 &&
+    !exists &&
     !create.isPending
   const canCreate = here.projectKey === null || projectId !== null
   // The options on screen, in order. The highlighted one is the last one picked while it is still
@@ -260,7 +264,7 @@ export const QuickSwitcher = () => {
             </CommandGroup>
           )}
           {offerCreate && canCreate && (
-            <CommandGroup heading={t`No matches`}>
+            <CommandGroup heading={results.length === 0 ? t`No matches` : t`New document`}>
               <CommandItem value="create" onSelect={() => choose("create", false)}>
                 <Plus aria-hidden="true" />
                 <span className="min-w-0 truncate">{t`Create doc “${title}”`}</span>

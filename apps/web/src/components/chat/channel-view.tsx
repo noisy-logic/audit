@@ -28,7 +28,7 @@ import { channelQuery, chatKeys, messageChangeKeys, messagesQuery } from "../../
 import { sendTyping, usePresence, useRealtimeScopes } from "../../lib/realtime.ts"
 import { useRecordRecent } from "../../lib/search.ts"
 import { useAiPageContext } from "../ai/ai-store.ts"
-import { EmptyState, ErrorMessage } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, Pending } from "../feedback.tsx"
 import { ChannelAiMenu, ChannelAiReply, useChannelAi } from "./channel-ai-menu.tsx"
 import type { DetailsTab } from "./chat-model.ts"
 import { ChannelHeader } from "./channel-header.tsx"
@@ -117,17 +117,19 @@ function TimelineSkeleton() {
 /** While the header loads: the same frame as a loaded conversation, so nothing shifts. */
 function ConversationSkeleton() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-surface" aria-busy="true">
-      <div className="flex h-12 shrink-0 items-center border-b border-hairline px-4">
-        <Skeleton className="h-4 w-40" />
+    <Pending>
+      <div className="flex min-h-0 flex-1 flex-col bg-surface" aria-busy="true">
+        <div className="flex h-12 shrink-0 items-center border-b border-hairline px-4">
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <div className="min-h-0 flex-1">
+          <TimelineSkeleton />
+        </div>
+        <div className="shrink-0 px-3 pt-5 pb-3 md:px-4">
+          <Skeleton className="h-[86px] w-full rounded-lg" />
+        </div>
       </div>
-      <div className="min-h-0 flex-1">
-        <TimelineSkeleton />
-      </div>
-      <div className="shrink-0 px-3 pt-5 pb-3 md:px-4">
-        <Skeleton className="h-[86px] w-full rounded-lg" />
-      </div>
-    </div>
+    </Pending>
   )
 }
 
