@@ -35,3 +35,44 @@ describe("createQueryClient", () => {
     expect(await callsUntilFailure("HttpClientError")).toBe(4)
   })
 })
+
+describe("a change during a query's first load", () => {
+  const setup = () => {
+    const client = createQueryClient()
+    const answers: Array<(value: string) => void> = []
+    const observer = new QueryObserver(client, {
+      queryKey: ["backlinks", "a"],
+      queryFn: () => {
+        const { promise, resolve } = Promise.withResolvers<string>()
+        answers.push(resolve)
+        return promise
+      },
+    })
+    const stop = observer.subscribe(() => {})
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+    return { client, answers, observer, stop, settle }
+  }
+
+  test("asks again after the first answer, once for many changes", async () => {
+    const { client, answers, observer, stop, settle } = setup()
+    void client.invalidateQueries({ queryKey: ["backlinks"] })
+    void client.invalidateQueries({ queryKey: ["backlinks", "a"] })
+    expect(answers).toHaveLength(1)
+    answers[0]?.("read before the change")
+    await settle()
+    expect(answers).toHaveLength(2)
+    answers[1]?.("read after it")
+    await settle()
+    expect(observer.getCurrentResult().data).toBe("read after it")
+    expect(answers).toHaveLength(2)
+    stop()
+  })
+
+  test("asks only once when nothing changed", async () => {
+    const { answers, stop, settle } = setup()
+    answers[0]?.("first")
+    await settle()
+    expect(answers).toHaveLength(1)
+    stop()
+  })
+})

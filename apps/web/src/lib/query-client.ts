@@ -1,4 +1,10 @@
-import { QueryClient } from "@tanstack/react-query"
+import {
+  QueryClient,
+  type InvalidateOptions,
+  type InvalidateQueryFilters,
+  type Query,
+  type QueryKey,
+} from "@tanstack/react-query"
 import { errorKind, type ErrorKind } from "./errors.ts"
 
 /** Failures that asking again cannot fix: the item is gone, hidden from this person, or the session ended. */
@@ -75,9 +81,46 @@ const share = (previous: unknown, next: unknown, byId: Map<string, unknown>): un
 export const shareStructure = (previous: unknown, next: unknown): unknown =>
   previous === undefined ? next : share(previous, next, indexById(previous, new Map()))
 
+/**
+ * TanStack restarts a running fetch on invalidation only when the query already has data. A change
+ * that arrives during a query's first load would be lost: the answer read before the change stays,
+ * and nothing asks again. Such a query is asked once more as soon as its first answer is in.
+ */
+class LiveQueryClient extends QueryClient {
+  readonly #again = new WeakSet<Query>()
+
+  override invalidateQueries<TKey extends QueryKey = QueryKey>(
+    filters?: InvalidateQueryFilters<TKey>,
+    options?: InvalidateOptions,
+  ): Promise<void> {
+    const loading = this.getQueryCache()
+      .findAll(filters)
+      .filter((query) => query.state.data === undefined && query.state.fetchStatus === "fetching")
+    const done = super.invalidateQueries(filters, options)
+    for (const query of loading) this.#askAgain(query)
+    return done
+  }
+
+  #askAgain(query: Query) {
+    if (this.#again.has(query)) return
+    this.#again.add(query)
+    const cache = this.getQueryCache()
+    const stop = cache.subscribe((event) => {
+      if (event.query !== query) return
+      if (event.type !== "removed" && query.state.fetchStatus !== "idle") return
+      stop()
+      this.#again.delete(query)
+      if (event.type === "removed" || query.state.data === undefined) return
+      queueMicrotask(() => {
+        void super.invalidateQueries({ queryKey: query.queryKey, exact: true })
+      })
+    })
+  }
+}
+
 /** The app's query client: a missing or forbidden item answers at once instead of after retries. */
 export const createQueryClient = () =>
-  new QueryClient({
+  new LiveQueryClient({
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
