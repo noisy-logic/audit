@@ -146,11 +146,14 @@ export function DayRow({
                 const timedDay = !entry.spansDays
                 const time = timedDay ? timeFormat.format(entry.start) : undefined
                 const day = dateFormat.format(new Date(`${entry.startDate}T12:00:00Z`))
+                const range = timeFormat.formatRange(entry.start, entry.end)
                 const label = timedDay
                   ? t`${entry.title}, ${day}, ${time ?? ""}`
                   : entry.kind === "task"
                     ? t`${entry.title}, due ${day}`
-                    : t`${entry.title}, ${day}, all day`
+                    : entry.allDay
+                      ? t`${entry.title}, ${day}, all day`
+                      : t`${entry.title}, ${range}`
                 return (
                   <EventChip
                     key={entry.id}

@@ -120,3 +120,35 @@ describe("task due dates on the calendar", () => {
     expect(page.queryByText(/OPS-2 /)).toBeNull()
   })
 })
+
+test("a timed event that crosses midnight shows its times, not all day", async () => {
+  serveApi(({ url }) => {
+    if (url.pathname === `/api/projects/${PROJECT}/calendar`) return Response.json([])
+    if (url.pathname !== "/api/events") return undefined
+    return Response.json([
+      {
+        eventId: "00000000-0000-4000-8000-0000000000e1",
+        calendarId: calendar.id,
+        title: "Late call",
+        occurrenceStart: "2026-12-24T23:30:00.000Z",
+        startsAt: "2026-12-24T23:30:00.000Z",
+        endsAt: "2026-12-25T00:30:00.000Z",
+        allDay: false,
+        timezone: "UTC",
+        rrule: null,
+        isOverride: false,
+        location: "",
+        description: null,
+        attendees: [],
+        reminders: [],
+        version: 1,
+        createdBy: null,
+        links: [],
+      },
+    ])
+  })
+  await renderCalendar("UTC", "2026-12-24", "agenda")
+  await waitFor(() => expect(agendaDay("2026-12-24").join()).toContain("Late call"))
+  expect(agendaDay("2026-12-24").join()).toContain("11:30 PM – 12:30 AM")
+  expect(agendaDay("2026-12-24").join()).not.toContain("All day")
+})
