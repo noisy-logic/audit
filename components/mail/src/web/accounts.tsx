@@ -453,7 +453,8 @@ export function ConnectForm({
 
   return (
     <form onSubmit={submit} noValidate className="x:flex x:flex-col x:gap-4" aria-busy={busy}>
-      <FieldGroup>
+      {/* Fields as wide as an address, like the app's settings cards. */}
+      <FieldGroup className="x:max-w-sm">
         <Field>
           <FieldLabel htmlFor={`${id}-email`}>{t("emailAddress")}</FieldLabel>
           <Input
@@ -821,7 +822,9 @@ export function AccountsPage() {
   const list = accounts.data?.accounts ?? []
   const first = accounts.data !== undefined && list.length === 0
   return (
-    <div className="x:flex x:w-full x:flex-col x:gap-6">
+    // The page header keeps its own bottom margin, as on the app's settings pages; the gap is
+    // only between the cards.
+    <div className="x:flex x:w-full x:flex-col">
       <PageHeader
         title={t("accountsTitle")}
         description={t("accountsDescription")}
@@ -842,45 +845,47 @@ export function AccountsPage() {
           ) : undefined
         }
       />
-      {accounts.isPending ? (
-        <LoadingRows rows={4} />
-      ) : accounts.isError ? (
-        <Notice
-          tone="danger"
-          announce="alert"
-          icon={CircleAlert}
-          title={t("mailFailed")}
-          actions={
-            <Button size="sm" variant="outline" onClick={() => void accounts.refetch()}>
-              {t("retry")}
-            </Button>
-          }
-        >
-          {errorText(accounts.error, t)}
-        </Notice>
-      ) : (
-        <>
-          {(first || adding) && (
-            // The first visit says what Mail does in the form's own card, not in a second block.
-            <SettingsCard
-              title={first ? t("welcomeTitle") : t("connectTitle")}
-              description={first ? t("welcomeBody") : t("connectDescription")}
-            >
-              <ConnectForm
-                onConnected={() => {
-                  setAdding(false)
-                  if (first) host.navigate("/")
-                }}
-                {...(first ? {} : { onCancel: () => setAdding(false) })}
-              />
-            </SettingsCard>
-          )}
-          {list.map((account) => (
-            <AccountCard key={account.id} account={account} />
-          ))}
-          <p className="x:m-0 x:text-sm x:text-fg-muted">{t("privacyNote")}</p>
-        </>
-      )}
+      <div className="x:flex x:flex-col x:gap-6">
+        {accounts.isPending ? (
+          <LoadingRows rows={4} />
+        ) : accounts.isError ? (
+          <Notice
+            tone="danger"
+            announce="alert"
+            icon={CircleAlert}
+            title={t("mailFailed")}
+            actions={
+              <Button size="sm" variant="outline" onClick={() => void accounts.refetch()}>
+                {t("retry")}
+              </Button>
+            }
+          >
+            {errorText(accounts.error, t)}
+          </Notice>
+        ) : (
+          <>
+            {(first || adding) && (
+              // The first visit says what Mail does in the form's own card, not in a second block.
+              <SettingsCard
+                title={first ? t("welcomeTitle") : t("connectTitle")}
+                description={first ? t("welcomeBody") : t("connectDescription")}
+              >
+                <ConnectForm
+                  onConnected={() => {
+                    setAdding(false)
+                    if (first) host.navigate("/")
+                  }}
+                  {...(first ? {} : { onCancel: () => setAdding(false) })}
+                />
+              </SettingsCard>
+            )}
+            {list.map((account) => (
+              <AccountCard key={account.id} account={account} />
+            ))}
+            <p className="x:m-0 x:text-sm x:text-fg-muted">{t("privacyNote")}</p>
+          </>
+        )}
+      </div>
     </div>
   )
 }

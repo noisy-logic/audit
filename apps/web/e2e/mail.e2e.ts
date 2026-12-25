@@ -121,6 +121,14 @@ test("a first visit leads to connecting an account, and a wrong password is expl
   await expect(page.getByText("Connect your mailbox")).toBeVisible()
   await shoot(page, "first-run")
   await expectAccessible(page)
+  // Laid out like the app's settings pages: one gap under the header, fields as wide as an address.
+  const header = await page
+    .getByRole("heading", { level: 1 })
+    .locator("xpath=ancestor::header[1]")
+    .boundingBox()
+  const card = await page.getByRole("region", { name: "Connect your mailbox" }).boundingBox()
+  expect((card?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0))).toBeLessThanOrEqual(25)
+  expect((await page.getByLabel("Email address").boundingBox())?.width).toBeLessThanOrEqual(385)
 
   await page.getByLabel("Email address").fill(USER)
   await page.getByLabel("Password", { exact: true }).fill("not the password")
