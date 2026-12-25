@@ -303,7 +303,7 @@ test.describe("everyday flows", () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByLabel("Title", { exact: true })).toBeFocused()
     // The start date field shows the day in the reader's language, e.g. "Dec 15, 2026".
-    await expect(dialog.locator("#event-start-date"), name).toContainText(/\b15\b/)
+    await expect(dialog.locator("#event-start-date")).toContainText(/\b15\b/)
   })
 
   test("docs reorder by dragging between rows, and the order stays", async ({ page }) => {
