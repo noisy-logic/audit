@@ -45,7 +45,7 @@ import { channelSearchText } from "../search/text.ts"
 import { createTask } from "../tasks/commands.ts"
 import { notify, plainText } from "../notifications/notify.ts"
 import { NotificationStore } from "../notifications/ports.ts"
-import { emit, record } from "../trail.ts"
+import { emit, nothingChanged, record } from "../trail.ts"
 import {
   channelRow,
   channelSummary,
@@ -524,6 +524,8 @@ export const markRead = Command.make("channel.read_state", {
         return yield* invalid("That message is not in this channel", "messageId")
       }
       yield* channelStore.advanceLastRead(input.channelId, userId, input.messageId)
+      // The person's own reading position: no audit entry (`nothingChanged`).
+      yield* nothingChanged
       yield* emit({
         _tag: "ReadStateChanged",
         entityId: null,
@@ -1246,6 +1248,8 @@ export const threadMarkRead = Command.make("thread.read", {
         return yield* invalid("That message is not in this thread", "messageId")
       }
       yield* messageStore.advanceThreadRead(rootId, userId, input.messageId)
+      // The person's own reading position: no audit entry (`nothingChanged`).
+      yield* nothingChanged
       yield* threadEvent(root.channelId as ChannelId, userId, "read")
       return yield* threadView(rootId, {}, userId)
     }),

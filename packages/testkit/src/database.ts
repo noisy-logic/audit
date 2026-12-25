@@ -109,7 +109,6 @@ const SUBJECTLESS_ACTIONS = new Set([
   "ai.conversation.delete",
   "ai.preferences.update",
   "channel.notify",
-  "channel.read_state",
   "ical.disable",
   "ical.regenerate",
   "message.save",
@@ -128,7 +127,6 @@ const SUBJECTLESS_ACTIONS = new Set([
   "task.unwatch",
   "task.watch",
   "thread.follow",
-  "thread.read",
   "thread.unfollow",
   // Scheduled jobs, and job runs that found nothing to do.
   "ai.digest.post",

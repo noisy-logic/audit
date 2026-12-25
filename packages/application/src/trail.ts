@@ -201,8 +201,10 @@ export const record = (entry: TrailEntry) =>
   })
 
 /**
- * Marks the running command as a no-op (the request matched what is stored): it writes nothing,
- * so it records no audit entry. Only for commands that then write nothing at all.
+ * Marks the running command as leaving no audit entry: a no-op (the request matched what is
+ * stored), or a change to the person's own reading position (a channel or thread read up to a
+ * message), which nothing reads from the audit log and which would fill it. Its events still
+ * publish. For nothing else.
  */
 export const nothingChanged = Effect.gen(function* () {
   const scope = yield* CommandScope

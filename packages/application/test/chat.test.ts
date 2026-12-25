@@ -407,6 +407,34 @@ describe("channels and unread state", () => {
     expect((await summaryFor(mia, channel.id)).lastReadMessageId).toBe(second.id)
   })
 
+  test("reading a channel or a thread leaves no row in the audit log", async () => {
+    const channel = await newChannel("quiet-reads", "public")
+    await runAs(database, mia.actor)(chat.joinChannel.execute({ channelId: channel.id }))
+    const root = await runAs(
+      database,
+      owner.actor,
+    )(chat.postMessage.execute({ channelId: channel.id, body: paragraph("root") }))
+    await runAs(
+      database,
+      owner.actor,
+    )(
+      chat.postMessage.execute({
+        channelId: channel.id,
+        body: paragraph("reply"),
+        threadRootId: root.id,
+      }),
+    )
+    const trailRows = async () =>
+      (
+        await database.superuser<Array<{ n: number }>>`select count(*)::int as n from trail_events`
+      )[0]!.n
+    const before = await trailRows()
+    await runAs(database, mia.actor)(chat.markRead.execute({ channelId: channel.id, messageId: root.id }))
+    await runAs(database, mia.actor)(chat.threadMarkRead.execute({ messageId: root.id }))
+    expect(await trailRows()).toBe(before)
+    expect((await summaryFor(mia, channel.id)).lastReadMessageId).toBe(root.id)
+  })
+
   test("a guest reads and posts in a public channel only after being added", async () => {
     const guest = await addPerson(database, owner, "Gia Guest", "guest")
     const channel = await newChannel("guest-room", "public")
