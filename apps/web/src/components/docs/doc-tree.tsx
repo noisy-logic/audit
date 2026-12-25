@@ -271,6 +271,8 @@ export const DocTree = ({
       focusRow(row.doc.id)
     }
     const plain = !event.altKey && !event.ctrlKey && !event.metaKey
+    // Any other key ends what was being typed.
+    if (event.key.length !== 1) typed.current = { text: "", at: 0 }
     switch (event.key) {
       case "ArrowDown":
         if (!plain) return
@@ -327,11 +329,14 @@ export const DocTree = ({
         const fresh = now - typed.current.at > TYPEAHEAD_MS
         // `?` opens the shortcut list (`ShortcutsHelp`) unless it continues a name being typed.
         if (event.key === "?" && fresh) return
-        const text = fresh ? event.key : typed.current.text + event.key
-        typed.current = { text, at: now }
+        const typedText = fresh ? event.key : typed.current.text + event.key
+        typed.current = { text: typedText, at: now }
+        // One letter, or the same letter again and again, moves on to the next match; more
+        // letters refine this one.
+        const repeat = [...typedText].every((char) => char === event.key)
+        const text = repeat ? event.key : typedText
         const needle = text.toLocaleLowerCase()
-        // One letter typed again moves on to the next match; more letters refine this one.
-        const from = text.length === 1 ? index + 1 : index
+        const from = repeat ? index + 1 : index
         const name = (row: TreeNode) => (row.doc.title || t`Untitled`).toLocaleLowerCase()
         const match =
           rows.slice(from).find((row) => name(row).startsWith(needle)) ??
@@ -750,13 +755,14 @@ const TreeRow = memo(function TreeRow({
   const name = doc.title || t`Untitled`
   const rowRef = useRef<HTMLLIElement>(null)
   // Leaving the rename field with Enter or Escape unmounts it; focus returns to the row.
-  const [wasRenaming, setWasRenaming] = useState(renaming)
-  if (wasRenaming !== renaming) setWasRenaming(renaming)
+  const wasRenaming = useRef(renaming)
   useEffect(() => {
-    if (wasRenaming || renaming) return
+    const ended = wasRenaming.current && !renaming
+    wasRenaming.current = renaming
+    if (!ended) return
     const current = document.activeElement
     if (current === null || current === document.body) rowRef.current?.focus()
-  }, [wasRenaming, renaming])
+  }, [renaming])
   return (
     <li
       ref={rowRef}

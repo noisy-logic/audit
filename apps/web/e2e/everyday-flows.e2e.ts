@@ -294,7 +294,6 @@ test.describe("everyday flows", () => {
     await page.locator("body").press("m")
     const day = page.getByRole("group", { name: /15/ }).first()
     await expect(day).toBeVisible()
-    const name = (await day.textContent()) ?? ""
     const box = await day.boundingBox()
     if (box === null) throw new Error("no day")
     // Below the day number, clear of the next week (rows share the height, so a cell may be cut).
@@ -436,4 +435,29 @@ test.describe("everyday flows", () => {
     await expect(tabs.getByRole("link", { name: second.title })).toHaveCount(0)
     await expect(page).toHaveURL(new RegExp(first.id))
   })
+})
+
+test("a task's due date is picked from the app's own date picker, weeks from Monday, and cleared", async ({
+  page,
+}) => {
+  const created = await project(page)
+  const item = await task(page, created.id, unique("Dated task"))
+  await page.goto(`/p/${created.key}/t/${item.key.slice(item.key.lastIndexOf("-") + 1)}`)
+  const due = page.getByRole("button", { name: "Due date", exact: true })
+  await expect(due).toHaveText("None")
+  await due.click()
+  const picker = page.getByRole("dialog", { name: "Choose a date" })
+  await expect(picker.getByRole("columnheader").first()).toHaveAttribute("abbr", "Monday")
+  await picker.getByRole("button", { pressed: false }).filter({ hasText: /^15$/ }).first().click()
+  await expect(due).toHaveText(/\b15\b/)
+  await expect
+    .poll(
+      async () =>
+        (await api<{ dueAt: string | null }>(page.request, "GET", `/api/tasks/${item.id}`)).dueAt,
+    )
+    .toMatch(/-15T/)
+  await due.click()
+  await picker.getByRole("button", { name: "Clear", exact: true }).click()
+  await expect(due).toHaveText("None")
+  await expect(due).toBeFocused()
 })
