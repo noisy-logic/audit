@@ -28,7 +28,7 @@ const focusedWithoutIndicator = (page: Page) =>
       }
       return parts.join("|")
     }
-    // Reduced motion leaves transitions of 0.01 ms: a style read at once is still the old one.
+    // Read after two frames, so a style that changes with focus has been applied.
     const settled = () =>
       new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),

@@ -105,7 +105,10 @@
     ::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      /* 0s, not 0.01ms: every element has `transition-property: all` by default, so any duration turns
+         every style change (a virtual row's transform, a list's height) into a transition that shows
+         the old value for a frame, while a scroll position written with it moves at once. */
+      transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
   }
