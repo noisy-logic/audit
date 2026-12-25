@@ -498,6 +498,8 @@ test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the
   // Home, with the next older page held back until the view is measured: the message at the top
   // when the page is asked for is at the same place once it is in (its name and time may go, as
   // it joins the group above).
+  // Without motion Home jumps: a smooth scroll that stalls on a busy machine looks finished.
+  await page.emulateMedia({ reducedMotion: "reduce" })
   const held = Promise.withResolvers<void>()
   await page.route(/\/messages\?(.*&)?before=/, async (route) => {
     await held.promise
@@ -523,8 +525,8 @@ test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the
     })
   await page.keyboard.press("Home")
   await expect(loading).toBeVisible()
-  // Home scrolls smoothly, and rows measured on the way keep the row read in place: measure once
-  // the view is still (the page is held, so nothing else moves it).
+  // Rows measured on the way keep the row read in place: measure once the view is still (the page
+  // is held, so nothing else moves it).
   const scrollTop = () => timeline.evaluate((element) => element.scrollTop)
   await expect
     .poll(async () => {

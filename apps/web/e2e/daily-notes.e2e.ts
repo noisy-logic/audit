@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { OWNER_STATE, anotherMember, api, newMember, unique } from "./helpers.ts"
+import { OWNER_STATE, anotherMember, api, newMember } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
