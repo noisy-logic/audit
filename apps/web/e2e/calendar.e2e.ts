@@ -199,7 +199,8 @@ const longPress = async (page: Page, target: Locator) => {
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const cdp = await page.context().newCDPSession(page)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
-  await page.waitForTimeout(800)
+  // Held until the menu shows, as a person does.
+  await expect(page.getByRole("menu")).toBeVisible()
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
   await cdp.detach()
 }
