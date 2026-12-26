@@ -65,6 +65,11 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
 
     await policy.load()
     await repositories.load()
+    // Someone deleted while the component was off kept their grant and its copy: revoked now.
+    for (const { user_id } of await host.db.query<{ user_id: string }>(
+      "select distinct user_id from accounts",
+    ))
+      await accounts.revokeInactive(user_id)
     host.settings.onChange(async (change) => {
       if (change.scope === "workspace") await policy.load()
     })

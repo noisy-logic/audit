@@ -381,3 +381,12 @@ test("someone installing or removing the app on their own account drops nobody's
   await host.runJobs()
   expect(host.invalidations.slice(before)).toEqual([])
 })
+
+test("an installation removed on GitHub takes its cards with it", async () => {
+  expect(await view("https://github.com/octo/vault/issues/1")).toMatchObject({ state: "visible" })
+  await fake.deliver("installation", { action: "deleted", installation: { id: installation } })
+  await host.runJobs()
+  expect(await host.sql.unsafe("select key from cards where repository = $1", [vault.id])).toEqual(
+    [],
+  )
+})

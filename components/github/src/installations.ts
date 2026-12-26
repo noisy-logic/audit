@@ -103,6 +103,12 @@ export class Installations {
       "delete from installations where app = $1 and id = $2 returning account_login, confirmed_at",
       [app.id, id],
     )
+    // What only its token could read goes with it, not after a day.
+    await this.host.db.query(
+      `delete from cards c using repositories r
+       where r.host = c.host and r.id = c.repository and r.app = $1 and r.installation = $2`,
+      [app.id, id],
+    )
     await this.host.db.query(
       "update repositories set app = null, installation = null where app = $1 and installation = $2",
       [app.id, id],
