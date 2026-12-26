@@ -13,6 +13,9 @@ export const router = createRouter({
   defaultPreload: "intent",
   // The query cache decides what is fresh; the router keeps no loader data of its own.
   defaultPreloadStaleTime: 0,
+  // Another object is another page: it mounts anew (and claims focus, see page-title.ts) instead of
+  // keeping the last object's state. A change of the search (a filter, a panel) keeps the page.
+  defaultRemountDeps: ({ params }) => params,
   defaultErrorComponent: RouteError,
   defaultNotFoundComponent: NotFoundPage,
   scrollRestoration: true,

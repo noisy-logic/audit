@@ -140,6 +140,33 @@ test("the breadcrumb switcher moves to another project on the same page", async 
   )
 })
 
+test("every page change moves focus to the new page's heading and announces it by name", async ({
+  page,
+}) => {
+  const first = await createProject(page, "Focus from")
+  const second = await createProject(page, "Focus to")
+  const announcer = page.locator("[data-announcer]")
+  const heading = (name: string) => page.getByRole("heading", { level: 1, name, exact: true })
+  await page.goto("/projects")
+
+  await page.getByRole("link", { name: first.name, exact: true }).first().focus()
+  await page.keyboard.press("Enter")
+  await expect(heading(`${first.name} board`)).toBeFocused()
+  await expect(announcer).toHaveText(`${first.name} board`)
+
+  // The same page for another project is another page.
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
+  await crumbs.getByRole("button", { name: "Switch project" }).click()
+  await page.getByRole("link", { name: new RegExp(`^${second.key} `) }).click()
+  await expect(heading(`${second.name} board`)).toBeFocused()
+  await expect(announcer).toHaveText(`${second.name} board`)
+
+  await crumbs.getByRole("link", { name: "Projects" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(heading("Projects")).toBeFocused()
+  await expect(announcer).toHaveText("Projects")
+})
+
 test("/ opens search and g then p goes to Projects, but not while typing", async ({ page }) => {
   const project = await createProject(page, "Keys project")
   await page.goto(`/p/${project.key}/board`)
