@@ -154,3 +154,33 @@ test("a changed occurrence belongs to whoever created the series", async () => {
   const editorsSeries = await create(people.editor, "FREQ=WEEKLY;COUNT=3")
   expect(await remove(people.editor, await change(people.manager, editorsSeries))).toBe("deleted")
 })
+
+test.each([
+  ["a later occurrence", 1],
+  ["the first occurrence", 0],
+] as const)("changing a series from %s on does not change whose it is", async (_, index) => {
+  /** `person` renames the occurrences from `index` on, which moves them to a series of their own. */
+  const split = async (person: Person, seriesId: EventId) => {
+    const target = (await occurrences()).filter((entry) => entry.eventId === seriesId)[index]!
+    const before = new Set((await occurrences()).map((entry) => entry.eventId))
+    await runAs(
+      database,
+      person.actor,
+    )(
+      updateEvent.execute({
+        eventId: seriesId,
+        patch: {
+          scope: "following",
+          occurrenceStart: target.occurrenceStart,
+          title: "Renamed",
+          version: target.version,
+        },
+      }),
+    )
+    return (await occurrences()).find((entry) => !before.has(entry.eventId))!.eventId as EventId
+  }
+  const ownersSeries = await create(owner, "FREQ=WEEKLY;COUNT=3")
+  expect(await remove(people.editor, await split(people.editor, ownersSeries))).toBe("Forbidden")
+  const editorsSeries = await create(people.editor, "FREQ=WEEKLY;COUNT=3")
+  expect(await remove(people.editor, await split(people.manager, editorsSeries))).toBe("deleted")
+})

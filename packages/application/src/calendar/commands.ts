@@ -220,6 +220,8 @@ const insertEvent = (input: {
   exdates?: ReadonlyArray<Date>
   recurrenceParentId?: EventId
   originalStart?: Date
+  /** Who the event belongs to, when that is not the person acting. */
+  createdBy?: UserId | null
 }) =>
   Effect.gen(function* () {
     const store = yield* CalendarStore
@@ -230,6 +232,7 @@ const insertEvent = (input: {
       searchText: eventSearchText(input.description, input.location),
       parentId: input.calendarId,
       projectId: input.projectId,
+      ...(input.createdBy === undefined ? {} : { createdBy: input.createdBy }),
     })
     yield* store.insertEvent({
       id: input.id,
@@ -716,6 +719,8 @@ const updateFollowing = (
       location: patch.location ?? series.location,
       description: patch.description !== undefined ? patch.description : series.description,
       exdates: series.exdates.filter((d) => d.getTime() >= occurrence.getTime()),
+      // Still the same person's series: whoever changes it does not come to own it (and to delete it).
+      createdBy: yield* store.findCreator(series.id),
     })
     const attendees = patch.attendees ?? (yield* store.listAttendees(series.id))
     yield* replaceAttendees(id, attendees)

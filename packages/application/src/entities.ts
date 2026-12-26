@@ -19,6 +19,8 @@ export interface NewEntity<Id extends EntityId> {
   readonly parentId?: EntityId | null
   readonly projectId?: ProjectId | null
   readonly restricted?: boolean
+  /** Who it belongs to, when that is not the person acting (the default). */
+  readonly createdBy?: UserId | null
 }
 
 /** The row `EntityStore.create` inserts: `NewEntity` with its id and creator resolved. */
@@ -32,7 +34,8 @@ export const createEntity = <Id extends EntityId>(input: NewEntity<Id>) =>
     const store = yield* EntityStore
     const actor = yield* CurrentActor
     const id = input.id ?? (yield* newId<Id>())
-    yield* store.create({ ...input, id, createdBy: actorUserId(actor) })
+    const createdBy = input.createdBy === undefined ? actorUserId(actor) : input.createdBy
+    yield* store.create({ ...input, id, createdBy })
     return id
   })
 
