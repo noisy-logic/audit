@@ -30,6 +30,13 @@ throws. Statements have a time limit of 30 seconds.
 has `query`, `items`, `tasks`, `docs`, `chat` and `emit`. If anything throws, both sides roll back.
 Core's statements in it use core's tables even when the component has a table of the same name.
 
+Never call the network (`fetch`, another service, `host.net`) inside `host.transaction` or
+`host.db.transaction`: the transaction holds a database connection for as long as the call waits,
+and a few such waits can take every connection and stop the whole server. Fetch first, then write
+in a short transaction. The host shields itself: all components together hold at most 4 of the
+server's connections at once (further statements and transactions wait their turn), and a
+transaction is cut off and rolled back after 60 seconds.
+
 Show only what a person may read. `host.items.readableSql(userId, "item_id")` gives a SQL condition
 for the component's own queries:
 

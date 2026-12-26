@@ -98,7 +98,7 @@ import { parseRange, parseVersion, satisfies } from "@audit/domain/components/se
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId } from "@audit/domain/ids"
 import type { Permission } from "@audit/domain/permissions"
-import { type Context, Effect, Schema } from "effect"
+import { type Context, Effect, Schema, type Semaphore } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { readableCondition } from "../persistence/component-data.ts"
@@ -237,6 +237,8 @@ export interface HostContext {
   /** The running provider of a service, if any. */
   readonly provider: (service: string) => HostEntry | undefined
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
+  /** Shared by every component: `limits.transactions` connections held by their code at once. */
+  readonly connections: Semaphore.Semaphore
 }
 
 /** Runs a use case for the component, inside whatever transaction is current. */
@@ -302,7 +304,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         .unsafe<Row>(text, (params ?? []) as Array<never>)
         .unprepared.pipe(Effect.map((rows) => rows as ReadonlyArray<Row>))
 
-  /** Work in a transaction with the component's schema first on the search path. */
+  /**
+   * Work in a transaction with the component's schema first on the search path. It holds a
+   * connection all along, so it waits for one of the permits all components share: however many
+   * statements or transactions they start, and however long their code awaits inside one, the
+   * rest of the server keeps connections of its own.
+   */
   const scoped = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -316,6 +323,13 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           return yield* work
         }),
       )
+    }).pipe(context.connections.withPermit)
+
+  /** The component's code inside a transaction, cut off (and rolled back) at its time limit. */
+  const transactionBody = <A>(body: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: () => withTimeout(body, limits.transactionMs, "The transaction"),
+      catch: codeFailed,
     })
 
   /** Queries on the transaction's connection, from the component's promise code. */
@@ -336,10 +350,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         scoped(
           Effect.gen(function* () {
             const inner = yield* Effect.context<SqlClient.SqlClient>()
-            return yield* Effect.tryPromise({
-              try: () => body(queriesIn(inner)),
-              catch: codeFailed,
-            })
+            return yield* transactionBody(() => body(queriesIn(inner)))
           }),
         ),
       ),
@@ -552,7 +563,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
                 scope.events.push(emitted(name, data))
               },
             }
-            const value = yield* Effect.tryPromise({ try: () => body(tx), catch: codeFailed })
+            const value = yield* transactionBody(() => body(tx))
             // Durable subscribers get the transaction's events from rows it commits with them.
             yield* (yield* DurableOutbox).write(scope.events)
             return value

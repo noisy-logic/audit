@@ -70,7 +70,7 @@ import { parseRange, parseVersion, satisfies } from "@audit/domain/components/se
 import { ValidationError } from "@audit/domain/errors"
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId, UserId } from "@audit/domain/ids"
-import { Cause, Context, Effect, Exit, Layer, Stream } from "effect"
+import { Cause, Context, Effect, Exit, Layer, Semaphore, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
@@ -491,6 +491,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         compile,
         provider,
         resolvePublic,
+        connections: Semaphore.makeUnsafe(limits.transactions),
       }
 
       /** Calls a stop function, bounded and logged; it never throws. */
