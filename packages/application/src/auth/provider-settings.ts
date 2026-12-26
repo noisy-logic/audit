@@ -62,17 +62,24 @@ export const visibleSettings = (provider: AuthProvider, stored: ProviderSettings
   return { settings, secretsSet }
 }
 
-/** A save's settings: a secret field left out or empty keeps the value stored (`opened`). */
+/**
+ * A save's settings: a secret field left out or empty keeps the value stored (`opened`). `kept`
+ * names those fields, which must be entered again when the address changes.
+ */
 export const withKeptSecrets = (
   provider: AuthProvider,
   input: ProviderSettings,
   opened: ProviderSettings,
-): ProviderSettings => {
+) => {
   const merged: Record<string, unknown> = { ...input }
+  const kept: Array<string> = []
   for (const name of secretNames(provider)) {
-    if (!present(merged[name]) && present(opened[name])) merged[name] = opened[name]
+    if (!present(merged[name]) && present(opened[name])) {
+      merged[name] = opened[name]
+      kept.push(name)
+    }
   }
-  return merged
+  return { settings: merged as ProviderSettings, kept }
 }
 
 /** Stored settings with each sealed value passed through `reseal` (`audit rotate-secret`). */

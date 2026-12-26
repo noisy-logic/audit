@@ -185,6 +185,17 @@ describe("a provider component", () => {
     expect((again.body as { digest: string }).digest).toBe(
       (saved.body as { digest: string }).digest,
     )
+
+    // Another address keeps no secret: it would go to a server it was never meant for.
+    const moved = await ownerBrowser.json(
+      "PUT",
+      "/api/auth/providers/gatekeeper/settings",
+      { settings: { ...settings(), issuer: "https://elsewhere.example", key: "" } },
+      await ownerBrowser.proof("auth.settings", { password: currentPassword }),
+    )
+    expect(moved.status).toBe(422)
+    expect(JSON.stringify(moved.body)).toContain("key")
+    expect((await overview())?.settings).toMatchObject({ issuer: ISSUER })
   })
 
   test("the connection test tells the owner what is wrong, and nobody else", async () => {

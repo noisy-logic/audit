@@ -24,7 +24,8 @@ server; link-local addresses never work.
 1. **Install** the component.
 2. **Fill in its settings** in the sign-in settings (`PUT /api/auth/providers/<id>/settings`).
    This saves a draft; nobody signs in with it yet. Secret fields are stored encrypted and never
-   shown again; leaving one empty keeps it.
+   shown again; leaving one empty keeps it, unless the address (issuer, base URL) changed: a
+   secret is only ever sent to the address it was entered for.
 3. **Run the connection test** (`POST /api/auth/providers/<id>/check`). Each step says what failed
    and what to change.
 4. **Sign in yourself** with the draft (`POST /api/auth/providers/<id>/test`, or the redirect for

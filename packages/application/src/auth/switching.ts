@@ -153,9 +153,23 @@ export const saveProviderSettings = Command.make("auth.provider_settings_updated
       const store = yield* AuthStore
       const provider = yield* loaded(id)
       const before = yield* store.providerSettings(id)
-      const configured = yield* provider.configure(
-        withKeptSecrets(provider, input.settings, yield* openSettings(id, before.settings)),
-      )
+      const opened = yield* openSettings(id, before.settings)
+      const merged = withKeptSecrets(provider, input.settings, opened)
+      const configured = yield* provider.configure(merged.settings)
+      // A secret goes only to the address it was entered for (an issuer, a service).
+      const [kept] = merged.kept
+      if (kept !== undefined) {
+        const previous = yield* provider.configure(opened).pipe(
+          Effect.map((stored) => stored.issuer),
+          Effect.catch(() => Effect.succeed(null)),
+        )
+        if (previous !== configured.issuer) {
+          return yield* new ValidationError({
+            field: kept,
+            message: "The address changed: enter the secret for it again",
+          })
+        }
+      }
       const next = {
         provider: id,
         settings: yield* sealSettings(provider, configured.settings),
