@@ -360,10 +360,13 @@ export const ComponentDataLive = Layer.effect(
         Effect.gen(function* () {
           const found: Record<string, ReadonlyArray<Record<string, unknown>>> = {}
           for (const { table, column } of yield* existingTables(componentId, tables)) {
-            found[table] = yield* rows<Record<string, unknown>>(
-              sql`select * from ${tableOf(componentId, table)}
-                  where ${sql.identifier(column)}::text = ${userId}`,
+            // As JSON from Postgres: timestamps, bigints and numerics become values an export
+            // can hold.
+            const selected = yield* rows<{ row: Record<string, unknown> }>(
+              sql`select to_jsonb(t) as row from ${tableOf(componentId, table)} t
+                  where t.${sql.identifier(column)}::text = ${userId}`,
             )
+            found[table] = selected.map((item) => item.row)
           }
           return found
         }),
