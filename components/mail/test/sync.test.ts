@@ -355,6 +355,65 @@ describe("a pass under concurrent changes", () => {
   })
 })
 
+describe("a move on a server that does not report new UIDs", () => {
+  test("sent by an inbox pass, is found in its folder by that same pass", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(3), plugins: BASIC_PLUGINS } })
+    const h = harness
+    await h.connectAccount()
+    // The first full pass is over, Archive included: nothing else will sync Archive by itself.
+    await eventually(
+      async () =>
+        (await h.host.sql`select 1 from component_mail.accounts where last_sync_at is not null`)
+          .length === 1,
+    )
+    const [one, two] = (await rows(h)).filter((row) => row.folder === "INBOX")
+
+    // Reads of pending actions from here on: the second waits until the test lets it go, the
+    // third is reported.
+    const db = h.host.db as { query: typeof h.host.db.query }
+    const query = db.query.bind(db)
+    const reached = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const third = Promise.withResolvers<void>()
+    let reads = 0
+    db.query = (async (text: string, params?: ReadonlyArray<unknown>) => {
+      if (text.includes("kind, data from pending_actions")) {
+        reads++
+        if (reads === 2) {
+          reached.resolve()
+          await release.promise
+        }
+        if (reads === 3) third.resolve()
+      }
+      return query(text, params)
+    }) as typeof db.query
+
+    // The person opens a message, which marks it read. Sending that (the first read) makes the
+    // server echo the flag in the inbox, so an inbox pass starts and reads the pending actions.
+    await h.json(
+      h.host.call(h.alice, "POST", "/messages/actions", {
+        body: { messageIds: [one!.id], action: "read" },
+      }),
+    )
+    await reached.promise
+    // Meanwhile they archive another one: its own flush queues behind that inbox pass, which
+    // sends the move.
+    await h.json(
+      h.host.call(h.alice, "POST", "/messages/actions", {
+        body: { messageIds: [two!.id], action: "archive" },
+      }),
+    )
+    release.resolve()
+    // The archive's own flush starts (the third read) only once the inbox pass has ended.
+    await third.promise
+    expect(h.imap.server.getMailbox("Archive").messages).toHaveLength(1)
+    const archived = (await rows(h)).filter((row) => row.folder === "Archive")
+    expect(archived.map((row) => [row.message_id, row.uid === null])).toEqual([
+      ["m2@example.org", false],
+    ])
+  })
+})
+
 describe("conflicts", () => {
   test("resolve in the server's favour", async () => {
     harness = await startHarness({ imap: { inbox: inbox(3) } })

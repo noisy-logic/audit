@@ -240,29 +240,43 @@ export class AccountSession {
   /** Sends pending actions, then syncs the folders they touched. */
   requestFlush(): Promise<void> {
     return this.run(async (client) => {
-      const account = await this.current()
-      const changed = new Set<string>()
-      // An action can wait for the sync of the folder a move went to (a new UID to find), so
-      // a few rounds of sending and syncing run while that makes progress.
-      for (let round = 0; round < 3; round++) {
-        const touched = await flushActions(this.deps, client, account, (refusal) =>
-          this.deps.refused(account, refusal),
-        )
-        const folders = await syncFolderList(this.deps, client, account)
-        for (const folder of folders.filter(
-          (entry) => touched.includes(entry.id) && entry.selectable,
-        )) {
-          const result = await syncFolder(this.deps, client, account, folder)
-          if (result.changed) changed.add(folder.id)
-        }
-        const [left] = await this.deps.db.query<{ count: string | number }>(
-          `select count(*) as count from pending_actions where account_id = $1`,
-          [account.id],
-        )
-        if (Number(left?.count ?? 0) === 0) break
-      }
-      if (changed.size > 0) await this.deps.changed(account, [...changed])
+      await this.flush(client, await this.current())
     })
+  }
+
+  /**
+   * Sends pending actions and syncs the folders they touched in the same task, whichever task
+   * sends them: a message moved on a server that does not report new UIDs waits in its new
+   * folder, without a UID, until a pass over that folder finds it. Returns the folders synced.
+   */
+  private async flush(client: ImapFlow, account: Account): Promise<ReadonlySet<string>> {
+    const synced = new Set<string>()
+    const changed = new Set<string>()
+    // An action can wait for the sync of the folder a move went to (a new UID to find), so
+    // a few rounds of sending and syncing run while that makes progress.
+    for (let round = 0; round < 3; round++) {
+      const touched = await flushActions(this.deps, client, account, (refusal) =>
+        this.deps.refused(account, refusal),
+      )
+      // Nothing was sent and nothing waits: no folder to sync.
+      if (touched.length === 0) break
+      const folders = await syncFolderList(this.deps, client, account)
+      for (const folder of folders.filter(
+        (entry) => touched.includes(entry.id) && entry.selectable,
+      )) {
+        const result = await syncFolder(this.deps, client, account, folder)
+        synced.add(folder.id)
+        if (result.changed) changed.add(folder.id)
+        if (result.arrived.length > 0) await this.deps.arrived(account, result.arrived)
+      }
+      const [left] = await this.deps.db.query<{ count: string | number }>(
+        `select count(*) as count from pending_actions where account_id = $1`,
+        [account.id],
+      )
+      if (Number(left?.count ?? 0) === 0) break
+    }
+    if (changed.size > 0) await this.deps.changed(account, [...changed])
+    return synced
   }
 
   /**
@@ -315,12 +329,13 @@ export class AccountSession {
 
   private async syncInbox(client: ImapFlow): Promise<void> {
     const account = await this.current()
-    await flushActions(this.deps, client, account, (refusal) => this.deps.refused(account, refusal))
+    const synced = await this.flush(client, account)
     const inbox = await folderByRole(this.deps.db, account.id, "inbox")
     if (inbox === null) {
       this.requestSyncAll()
       return
     }
+    if (synced.has(inbox.id)) return
     const result = await syncFolder(this.deps, client, account, inbox)
     if (result.changed) await this.deps.changed(account, [inbox.id])
     if (result.arrived.length > 0) await this.deps.arrived(account, result.arrived)
