@@ -73,7 +73,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
             <ChevronsLeftRight size={14} aria-hidden="true" />
           </button>
           <p class="mt-2 flex items-center gap-2 text-sm font-medium text-fg-subtle [writing-mode:vertical-rl]">
-            <span>{props.title}</span>
+            <span dir="auto">{props.title}</span>
             {count()}
           </p>
         </section>
@@ -95,7 +95,9 @@ export const BoardColumn = (props: BoardColumnProps) => {
               props.onCollapsedChange?.(true)
           }}
         >
-          <h2 class="min-w-0 truncate text-sm font-medium text-fg-subtle">{props.title}</h2>
+          <h2 dir="auto" class="min-w-0 truncate text-sm font-medium text-fg-subtle">
+            {props.title}
+          </h2>
           <span
             class={cx(
               "rounded-full px-1.5 text-xs leading-5",

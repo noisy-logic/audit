@@ -26,6 +26,26 @@ const send = (taskId: TaskId, patch: TaskPatch, version: number | undefined) =>
     }),
   )
 
+/**
+ * Saves `patch` on the task as it was at `version`. When someone else changed the task since,
+ * the patch goes again on top of their version: it carries only what this person changed, so
+ * their choice is kept without undoing the other edit.
+ */
+export const saveTaskPatch = async (
+  queryClient: QueryClient,
+  taskId: TaskId,
+  patch: TaskPatch,
+  version: number | undefined,
+): Promise<TaskCard> => {
+  try {
+    return await send(taskId, patch, version)
+  } catch (error) {
+    if (errorKind(error) !== "conflict") throw error
+    const latest = await queryClient.fetchQuery({ ...taskDetailQuery(taskId), staleTime: 0 })
+    return send(taskId, patch, latest.version)
+  }
+}
+
 /** Puts a card the server returned on every cached view of its board. */
 export const placeOnBoards = (queryClient: QueryClient, card: TaskCard): void => {
   for (const [key, view] of queryClient.getQueriesData<BoardView>({
@@ -37,16 +57,13 @@ export const placeOnBoards = (queryClient: QueryClient, card: TaskCard): void =>
 
 export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
   mutationOptions({
-    mutationFn: async (patch: TaskPatch): Promise<TaskCard> => {
-      const known = queryClient.getQueryData<TaskDetail>(keys.task(taskId))
-      try {
-        return await send(taskId, patch, known?.version)
-      } catch (error) {
-        if (errorKind(error) !== "conflict") throw error
-        const latest = await queryClient.fetchQuery({ ...taskDetailQuery(taskId), staleTime: 0 })
-        return send(taskId, patch, latest.version)
-      }
-    },
+    mutationFn: (patch: TaskPatch): Promise<TaskCard> =>
+      saveTaskPatch(
+        queryClient,
+        taskId,
+        patch,
+        queryClient.getQueryData<TaskDetail>(keys.task(taskId))?.version,
+      ),
     onMutate: async (patch: TaskPatch) => {
       await queryClient.cancelQueries({ queryKey: keys.task(taskId), exact: true })
       const before = queryClient.getQueryData<TaskDetail>(keys.task(taskId))

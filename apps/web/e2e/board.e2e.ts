@@ -709,3 +709,162 @@ test("on a phone, a strip of the columns says which one is shown and jumps to an
     "true",
   )
 })
+
+/** The ids of a column's cards in order, every page of it, as the server has them. */
+const columnOrder = async (request: Parameters<typeof api>[0], board: Created, column: string) => {
+  interface Page {
+    readonly tasks: ReadonlyArray<{ readonly id: string }>
+    readonly nextCursor: string | null
+  }
+  const columnId = board.columns.get(column)!
+  const view = await api<{ columns: ReadonlyArray<Page & { readonly id: string }> }>(
+    request,
+    "GET",
+    `/api/boards/${board.boardId}/view`,
+  )
+  const first = view.columns.find((candidate) => candidate.id === columnId)!
+  const ids = first.tasks.map((task) => task.id)
+  let cursor = first.nextCursor
+  while (cursor !== null) {
+    const page: Page = await api<Page>(
+      request,
+      "GET",
+      `/api/boards/${board.boardId}/columns/${columnId}/tasks?cursor=${encodeURIComponent(cursor)}`,
+    )
+    ids.push(...page.tasks.map((task) => task.id))
+    cursor = page.nextCursor
+  }
+  return ids
+}
+
+test("the card menu moves a card to the bottom of a column longer than what is loaded", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const board = await projectWithBoard(page.request, "Long reorder")
+  const tasks = []
+  // One after another, so the column's order is the order they were made in.
+  for (let index = 0; index < 52; index++)
+    tasks.push(await createTask(page.request, board, `Row ${String(index).padStart(2, "0")}`))
+  const first = tasks[0]!
+  await page.goto(`/p/${board.key}/board`)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  await backlog.getByRole("button", { name: `Actions for ${first.key}`, exact: true }).click()
+  await page.getByRole("menuitem", { name: "Position", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Move to bottom", exact: true }).click()
+  await expect(page.locator("[data-announcer]")).toContainText(
+    `${first.key} is now at position 52 of 52.`,
+  )
+  await expect
+    .poll(async () => (await columnOrder(page.request, board, "Backlog")).at(-1))
+    .toBe(first.id)
+})
+
+test("a column whose next cards were overtaken by another column's still loads the rest", async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Overtaken")
+  const backlogId = board.columns.get("Backlog")!
+  const todoId = board.columns.get("To do")!
+  for (const [columnId, count] of [
+    [backlogId, 101],
+    [todoId, 60],
+  ] as const) {
+    for (let start = 0; start < count; start += 25)
+      await Promise.all(
+        Array.from({ length: Math.min(25, count - start) }, (_, index) =>
+          createTask(page.request, board, `Card ${start + index}`, columnId),
+        ),
+      )
+  }
+  // Backlog's pages arrive late, so To do's page is asked for while Backlog's is on its way.
+  await page.route(`**/api/boards/*/columns/${backlogId}/tasks*`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await route.continue()
+  })
+  await page.goto(`/p/${board.key}/board`)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  const todo = page.getByRole("region", { name: "To do", exact: true })
+  const toEnd = async (column: typeof backlog) => {
+    await column.locator("[data-card-title]").first().hover()
+    for (let turn = 0; turn < 8; turn++) await page.mouse.wheel(0, 3_000)
+  }
+  await expect(backlog.locator("[data-card-title]").first()).toBeVisible()
+  await toEnd(backlog)
+  await toEnd(todo)
+  await expect(todo.locator('li[data-index="59"]')).toBeAttached()
+  // Backlog's second page lands; scrolled to its end again, its last card loads too.
+  await expect
+    .poll(
+      async () => {
+        await toEnd(backlog)
+        return backlog.locator('li[data-index="99"]').count()
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(1)
+  await expect
+    .poll(
+      async () => {
+        await toEnd(backlog)
+        return backlog.locator('li[data-index="100"]').count()
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(1)
+})
+
+test("after a status change in the panel, Escape leaves focus on the task's card", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Status focus")
+  const task = await createTask(page.request, board, unique("Restatus"))
+  await page.goto(`/p/${board.key}/board`)
+  await page.locator(`[data-task-id="${task.id}"] [data-card-title]`).click()
+  const panel = page.getByRole("dialog", { name: new RegExp(`^${task.key}`) })
+  await panel.getByRole("button", { name: /^Status/ }).click()
+  await page.getByRole("option", { name: "Done", exact: true }).click()
+  const done = page.getByRole("region", { name: "Done", exact: true })
+  await expect(done.locator(`[data-task-id="${task.id}"]`)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(done.locator(`[data-task-id="${task.id}"] [data-card-title]`)).toBeFocused()
+})
+
+test("while the board first loads, its outline shows", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Slow board")
+  await page.route("**/api/boards/*/view*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000))
+    await route.continue()
+  })
+  await page.goto(`/p/${board.key}/board`)
+  await expect(page.locator("main [aria-busy='true']").first()).toBeVisible()
+  await expect(page.getByRole("region", { name: "Tasks by column", exact: true })).toBeVisible()
+})
+
+test("renaming a saved view keeps the view and gives it its new name", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Views")
+  const view = await api<{ readonly id: string }>(
+    page.request,
+    "POST",
+    `/api/projects/${board.projectId}/saved-filters`,
+    { name: "Urgent", filter: { priority: "urgent" } },
+  )
+  await page.goto(`/p/${board.key}/board?priority=urgent&view=${view.id}`)
+  await page.getByRole("button", { name: "Options for the view Urgent", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Rename view…", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Rename view", exact: true })
+  await dialog.getByLabel("Name", { exact: true }).fill("On fire")
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole("radio", { name: "On fire", exact: true })).toBeChecked()
+  expect(new URL(page.url()).searchParams.get("view")).toBe(view.id)
+  const views = await api<ReadonlyArray<{ readonly id: string; readonly name: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${board.projectId}/saved-filters`,
+  )
+  expect(views.map((saved) => [saved.id, saved.name])).toEqual([[view.id, "On fire"]])
+})

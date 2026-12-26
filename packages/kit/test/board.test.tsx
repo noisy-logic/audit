@@ -27,6 +27,21 @@ describe("BoardColumn", () => {
     )
   })
 
+  test("a name in a right-to-left script reads in its own direction, open or collapsed", () => {
+    const [collapsed, setCollapsed] = createSignal(false)
+    const { screen } = render(() => (
+      <BoardColumn
+        title="قيد التنفيذ"
+        count={1}
+        collapsed={collapsed()}
+        onCollapsedChange={setCollapsed}
+      />
+    ))
+    expect(screen.getByRole("heading", { name: "قيد التنفيذ" }).getAttribute("dir")).toBe("auto")
+    setCollapsed(true)
+    expect(screen.getByText("قيد التنفيذ").getAttribute("dir")).toBe("auto")
+  })
+
   test("an empty column says so", () => {
     const { screen } = render(() => <BoardColumn title="Blocked" count={0} />)
     expect(screen.getByText("No tasks")).toBeTruthy()

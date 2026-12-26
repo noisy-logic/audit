@@ -4195,8 +4195,8 @@ msgstr "Everyone in the workspace"
 #~ msgstr "Everyone is in this team"
 
 #: ../../apps/web/src/board/board-page.tsx
-msgid "Everyone on the project can switch to it from the board."
-msgstr "Everyone on the project can switch to it from the board."
+#~ msgid "Everyone on the project can switch to it from the board."
+#~ msgstr "Everyone on the project can switch to it from the board."
 
 #. placeholder {0}: grant.principalRole ?? ""
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -5166,8 +5166,8 @@ msgstr "Invites"
 #~ msgstr "It could not be uninstalled. Try again."
 
 #: ../../apps/web/src/board/board-page.tsx
-msgid "It goes for everyone on the project. The tasks stay as they are."
-msgstr "It goes for everyone on the project. The tasks stay as they are."
+#~ msgid "It goes for everyone on the project. The tasks stay as they are."
+#~ msgstr "It goes for everyone on the project. The tasks stay as they are."
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
@@ -7387,6 +7387,10 @@ msgstr "Only the owner can sign in, with the one-time link the server prints for
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "Only the workspace owner manages components"
 #~ msgstr "Only the workspace owner manages components"
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Only you see it; switch to it from the board."
+msgstr "Only you see it; switch to it from the board."
 
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "open"
@@ -10241,6 +10245,10 @@ msgstr "That value was not accepted."
 #~ msgid "The .zip is larger than 1 GiB."
 #~ msgstr "The .zip is larger than 1 GiB."
 
+#: ../../apps/web/src/board/board-page.tsx
+msgid "The address holds a filter the board cannot use."
+msgstr "The address holds a filter the board cannot use."
+
 #: ../../apps/web/src/shell/route-states.tsx
 msgid "The address may be mistyped, or the page was moved."
 msgstr "The address may be mistyped, or the page was moved."
@@ -10539,6 +10547,10 @@ msgstr "The task could not load. Check your connection."
 #~ msgid "The task will be removed from its board."
 #~ msgstr "The task will be removed from its board."
 
+#: ../../apps/web/src/board/board-page.tsx
+msgid "The tasks stay as they are."
+msgstr "The tasks stay as they are."
+
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "The vault has more than {VAULT_MAX_ENTRIES} files and folders."
 #~ msgstr "The vault has more than {VAULT_MAX_ENTRIES} files and folders."
@@ -10560,8 +10572,8 @@ msgstr "The task could not load. Check your connection."
 #~ msgstr "The vault's folders are nested more than {VAULT_MAX_DEPTH} levels deep."
 
 #: ../../apps/web/src/board/board-page.tsx
-msgid "The view under its old name could not be removed."
-msgstr "The view under its old name could not be removed."
+#~ msgid "The view under its old name could not be removed."
+#~ msgstr "The view under its old name could not be removed."
 
 #: ../../apps/web/src/texts.ts
 #~ msgid "The web interface of this audit server is being replaced by a new one. Until it is ready, this page is all the server shows in a browser."
@@ -10595,6 +10607,10 @@ msgstr "Their account and access are removed."
 #: ../../apps/web/src/shell/user-menu.tsx
 msgid "Theme"
 msgstr "Theme"
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "These filters do not work"
+msgstr "These filters do not work"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "They and the documents inside them are removed from the tree. Documents you may not delete are left as they are."

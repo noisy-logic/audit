@@ -58,7 +58,12 @@ export const ColumnView = (props: ColumnViewProps) => {
     },
     getScrollElement: () => attachedScroller() ?? null,
     estimateSize: () => ESTIMATE + GAP,
-    getItemKey: (index) => props.ids[index] ?? index,
+    // A new function for each new order: the virtualizer lays out its rows again only when the
+    // count or this function changes, and a card moved within its column keeps the count.
+    get getItemKey() {
+      const ids = props.ids
+      return (index: number) => ids[index] ?? index
+    },
     overscan: 6,
   })
 

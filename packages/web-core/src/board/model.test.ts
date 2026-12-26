@@ -4,7 +4,13 @@ import type { BoardId, ColumnId, EntityId, ProjectId, TaskId } from "@audit/doma
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import { appendColumnPage } from "./view.ts"
 import { patchBoardView } from "../tasks/realtime.ts"
-import { dropPosition, keyboardTarget, optimisticMove, placeCard } from "./model.ts"
+import {
+  dropPosition,
+  keyboardTarget,
+  optimisticMove,
+  placeCard,
+  validateBoardSearch,
+} from "./model.ts"
 
 const todo = "col-todo" as ColumnId
 const doing = "col-doing" as ColumnId
@@ -157,5 +163,21 @@ describe("keyboard drag", () => {
       position: 2,
       total: 2,
     })
+  })
+})
+
+describe("the board's address", () => {
+  test("a filter the server would refuse is dropped and the others stay", () => {
+    const label = "01a2b363-73df-7306-9ef0-7300e0b1de6c"
+    expect(
+      validateBoardSearch({
+        priority: "zzz",
+        assigneeId: "garbage",
+        dueBefore: "x",
+        dueAfter: "2026-12-01",
+        labelId: label,
+        text: "retry",
+      }),
+    ).toEqual({ dueAfter: "2026-12-01", labelId: label, text: "retry" } as never)
   })
 })

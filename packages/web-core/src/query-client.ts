@@ -7,11 +7,15 @@ import {
 } from "@tanstack/query-core"
 import { errorKind, type ErrorKind } from "./errors.ts"
 
-/** Failures that asking again cannot fix: the item is gone, hidden from this person, or the session ended. */
+/**
+ * Failures that asking again cannot fix: the item is gone, hidden from this person, the session
+ * ended, or the server refused the request itself (a filter it does not accept).
+ */
 const FINAL: Partial<Record<ErrorKind, true>> = {
   notFound: true,
   forbidden: true,
   unauthorized: true,
+  validation: true,
 }
 
 /** Retries a failed query up to three times, but never one the server refused or could not find. */

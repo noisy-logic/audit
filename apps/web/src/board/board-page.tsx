@@ -18,6 +18,7 @@ import { announce } from "@audit/web-core/announce"
 import { callApi } from "@audit/web-core/api"
 import { readCollapsedColumns, writeCollapsedColumn } from "@audit/web-core/board/collapsed"
 import { deleteTasksLater } from "@audit/web-core/board/delete-later"
+import { errorKind } from "@audit/web-core/errors"
 import {
   cardStep,
   lanesOf,
@@ -61,6 +62,7 @@ import ArrowUp from "lucide-solid/icons/arrow-up"
 import ArrowUpDown from "lucide-solid/icons/arrow-up-down"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
 import ArrowUpToLine from "lucide-solid/icons/arrow-up-to-line"
+import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import Columns3 from "lucide-solid/icons/columns-3"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Ellipsis from "lucide-solid/icons/ellipsis"
@@ -133,7 +135,10 @@ export const BoardPage = (props: BoardPageProps) => {
       }
     >
       {(boardId) => (
-        <BoardScreen {...props} project={project()} boardId={boardId} onTitle={setOpenTitle} />
+        // Solid Query suspends while the board first loads: its outline shows meanwhile.
+        <Suspense fallback={<ProjectSkeleton />}>
+          <BoardScreen {...props} project={project()} boardId={boardId} onTitle={setOpenTitle} />
+        </Suspense>
       )}
     </Show>
   )
@@ -204,7 +209,10 @@ const BoardScreen = (
   const shown = () => columns().reduce((sum, column) => sum + column.taskCount, 0)
   const all = () =>
     filtered()
-      ? (total.data?.columns.reduce((sum, column) => sum + column.taskCount, 0) ?? shown())
+      ? // Not `total.data` until it is in: reading it earlier would suspend the whole board.
+        ((total.isSuccess
+          ? total.data.columns.reduce((sum, column) => sum + column.taskCount, 0)
+          : undefined) ?? shown())
       : shown()
   const memberNames = createMemo(
     () =>
@@ -219,8 +227,33 @@ const BoardScreen = (
   const moveMany = useMutation(() => moveManyMutation(queryClient, props.boardId))
   const create = useMutation(() => createTaskMutation(queryClient, props.boardId))
   const bulk = useMutation(() => bulkActionMutation(queryClient, props.boardId))
+  // One observer serves every column, and TanStack calls the callbacks given to `mutate` only for
+  // the last call: each write below waits on its own promise instead, so a column whose page was
+  // overtaken by another column's still finishes loading.
   const loadMore = useMutation(() => loadMoreColumnMutation(queryClient, props.boardId, filters()))
   const [loading, setLoading] = createSignal<ReadonlySet<string>>(new Set())
+  /** The page each column is loading, so a second ask waits for it instead of asking again. */
+  const pages = new Map<string, Promise<void>>()
+  /** Loads a column's next page; resolves once it is in, or once it failed (the toast says so). */
+  const loadNext = (columnId: string): Promise<void> => {
+    const pending = pages.get(columnId)
+    if (pending !== undefined) return pending
+    const cursor = columns().find((column) => column.id === columnId)?.nextCursor
+    if (cursor === null || cursor === undefined) return Promise.resolve()
+    setLoading(new Set([...loading(), columnId]))
+    const page = loadMore
+      .mutateAsync({ columnId: columnId as ColumnId, cursor })
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .finally(() => {
+        pages.delete(columnId)
+        setLoading(new Set([...loading()].filter((id) => id !== columnId)))
+      })
+    pages.set(columnId, page)
+    return page
+  }
 
   // --- Selection, focus, collapse --------------------------------------------
   const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set())
@@ -329,27 +362,44 @@ const BoardScreen = (
     },
   })
 
-  /** Moves one card before `before` in `column` (`null`: at its end); `false` when it stays. */
-  const place = (id: string, column: string, before: string | null) => {
+  /**
+   * Moves one card before `before` in `column` (`null`: after its last loaded card); `false` when
+   * it stays. `last` puts it after every card of the column, loaded or not.
+   */
+  const place = (id: string, column: string, before: string | null, last = false) => {
     const current = view.data
     if (current === undefined) return false
     const from = lanes()
     const next = moveInLanes(from, id, column, before)
-    if (locate(from, id) === column && (from[column] ?? []).join() === (next[column] ?? []).join())
+    const unloaded = columns().find((candidate) => candidate.id === column)?.nextCursor !== null
+    if (
+      !(last && unloaded) &&
+      locate(from, id) === column &&
+      (from[column] ?? []).join() === (next[column] ?? []).join()
+    )
       return false
-    const request = planMove(current, next, id, column)
-    if (request === undefined) return false
+    const planned = planMove(current, next, id, column)
+    if (planned === undefined) return false
+    // Past what is loaded, the card it would follow is not known here: the server finds the end.
+    const request = last && unloaded ? { ...planned, afterTaskId: undefined } : planned
     moving.add(id)
-    move.mutate(request, { onSettled: () => moving.delete(id) })
+    void move
+      .mutateAsync(request)
+      .catch(() => undefined)
+      .finally(() => moving.delete(id))
     return true
   }
 
   /** Up, down, to the top or the bottom of its column: the menu's way to reorder (no drag). */
-  const reorder = (id: string, to: "up" | "down" | "top" | "bottom") => {
+  const reorder = async (id: string, to: "up" | "down" | "top" | "bottom") => {
     const column = locate(lanes(), id)
-    const lane = column === undefined ? [] : (lanes()[column] ?? [])
+    if (column === undefined) return
+    // The card below the last loaded one is on the next page: it loads first.
+    const end = () => (lanes()[column] ?? []).at(-1) === id
+    if (to === "down" && end()) await loadNext(column)
+    const lane = lanes()[column] ?? []
     const index = lane.indexOf(id)
-    if (column === undefined || index < 0) return
+    if (index < 0 || (to === "down" && index === lane.length - 1)) return
     const before =
       to === "top"
         ? (lane[0] ?? null)
@@ -358,10 +408,9 @@ const BoardScreen = (
           : to === "down"
             ? (lane[index + 2] ?? null)
             : null
-    if (!place(id, column, before)) return
-    const position =
-      to === "top" ? 1 : to === "up" ? index : to === "down" ? index + 2 : lane.length
+    if (!place(id, column, before, to === "bottom")) return
     const total = columns().find((candidate) => candidate.id === column)?.taskCount ?? lane.length
+    const position = to === "top" ? 1 : to === "up" ? index : to === "down" ? index + 2 : total
     announce(t`${taskKey(id)} is now at position ${position} of ${total}.`)
   }
 
@@ -370,10 +419,10 @@ const BoardScreen = (
     const column = locate(lanes(), id)
     const lane = column === undefined ? [] : (lanes()[column] ?? [])
     const index = lane.indexOf(id)
-    // The bottom of a column not fully loaded is not known here.
+    // Last only when nothing of the column is left to load.
     const end =
-      index === lane.length - 1 ||
-      columns().find((candidate) => candidate.id === column)?.nextCursor !== null
+      index === lane.length - 1 &&
+      columns().find((candidate) => candidate.id === column)?.nextCursor === null
     return {
       type: "submenu",
       label: t`Position`,
@@ -383,25 +432,25 @@ const BoardScreen = (
           label: t`Move to top`,
           icon: ArrowUpToLine,
           disabled: index <= 0,
-          onSelect: () => reorder(id, "top"),
+          onSelect: () => void reorder(id, "top"),
         },
         {
           label: t`Move up`,
           icon: ArrowUp,
           disabled: index <= 0,
-          onSelect: () => reorder(id, "up"),
+          onSelect: () => void reorder(id, "up"),
         },
         {
           label: t`Move down`,
           icon: ArrowDown,
-          disabled: index === lane.length - 1,
-          onSelect: () => reorder(id, "down"),
+          disabled: end,
+          onSelect: () => void reorder(id, "down"),
         },
         {
           label: t`Move to bottom`,
           icon: ArrowDownToLine,
           disabled: end,
-          onSelect: () => reorder(id, "bottom"),
+          onSelect: () => void reorder(id, "bottom"),
         },
       ],
     }
@@ -543,23 +592,13 @@ const BoardScreen = (
   const currentView = () =>
     savedViews.data?.find((candidate) => candidate.id === props.search().view)
   const [viewEdit, setViewEdit] = createSignal<"rename" | "delete">()
-  // A view keeps its filter under its new name: saved anew, then the old one goes.
   const renameView = async (name: string) => {
     const old = currentView()
     if (old === undefined) return
-    const saved = await callApi((api) =>
-      api.tasks.createSavedFilter({
-        params: { projectId: props.project.id },
-        payload: { name, filter: old.filter },
-      }),
+    await callApi((api) =>
+      api.tasks.renameSavedFilter({ params: { filterId: old.id }, payload: { name } }),
     )
-    try {
-      await callApi((api) => api.tasks.deleteSavedFilter({ params: { filterId: old.id } }))
-    } catch {
-      toast({ tone: "error", title: t`The view under its old name could not be removed.` })
-    }
     await queryClient.invalidateQueries({ queryKey: keys.savedFilters(props.project.id) })
-    update({ view: saved.id }, true)
     announce(t`Renamed the view to ${name}.`)
   }
   const deleteView = async () => {
@@ -846,13 +885,41 @@ const BoardScreen = (
    * width: making room at once would leave an empty strip where the panel has not arrived yet.
    */
   const [settled, setSettled] = createSignal(false)
+  /** The card of the task the panel shows, wherever it now is on the board. */
+  let shownId: string | undefined
+  createEffect(() => {
+    const id = openId()
+    if (id !== undefined) shownId = id
+  })
+  /**
+   * Once the panel has left: focus is on the card it was opened from, else (that card was drawn
+   * anew, in the column a new status put it) on the task's card; then the board goes back to
+   * where it was. Not sooner: the panel gives focus back only after it slid out, and a focus
+   * that scrolls the card into view would undo the way back.
+   */
+  const afterClose = (panel: HTMLElement | null | undefined) => {
+    const id = shownId
+    shownId = undefined
+    const leaving = panel?.getAnimations() ?? []
+    void Promise.allSettled(leaving.map((animation) => animation.finished)).then(() =>
+      // The panel hands focus back in a task of its own after it is gone: after that one.
+      window.setTimeout(() =>
+        requestAnimationFrame(() => {
+          if (props.search().task !== undefined) return
+          const focus = document.activeElement
+          if (id !== undefined && (focus === null || focus === document.body)) focusCard(id)
+          restoreScroll()
+        }),
+      ),
+    )
+  }
   createEffect(
     on(
       () => props.search().task !== undefined,
       (open) => {
         if (!open) {
           setSettled(false)
-          restoreScroll()
+          afterClose(panelTitle?.closest<HTMLElement>("[role='dialog']"))
           return
         }
         requestAnimationFrame(() => {
@@ -1100,15 +1167,30 @@ const BoardScreen = (
         when={!(view.isError && view.data === undefined)}
         fallback={
           <div class={page.frame}>
-            <ErrorState
-              title={t`The board could not load`}
-              description={t`Check your connection and try again.`}
-              onRetry={() => void view.refetch()}
-            />
+            {/* Filters the server refuses fail every time: asking again cannot help, clearing can. */}
+            <Show
+              when={filtered() && errorKind(view.error) === "validation"}
+              fallback={
+                <ErrorState
+                  title={t`The board could not load`}
+                  description={t`Check your connection and try again.`}
+                  onRetry={() => void view.refetch()}
+                />
+              }
+            >
+              <div role="alert">
+                <EmptyState
+                  icon={CircleAlert}
+                  title={t`These filters do not work`}
+                  description={t`The address holds a filter the board cannot use.`}
+                  actions={<Button onClick={() => props.setSearch({})}>{t`Clear filters`}</Button>}
+                />
+              </div>
+            </Show>
           </div>
         }
       >
-        <Show when={view.data !== undefined} fallback={<ProjectSkeleton />}>
+        <Show when={view.data !== undefined}>
           <ColumnStrip
             columns={columns()}
             board={() => board}
@@ -1180,20 +1262,7 @@ const BoardScreen = (
                           .then(showAdded)
                       }
                       loadingMore={loading().has(column().id)}
-                      onLoadMore={() => {
-                        const cursor = column().nextCursor
-                        if (cursor === null || loading().has(column().id)) return
-                        setLoading(new Set([...loading(), column().id]))
-                        loadMore.mutate(
-                          { columnId: column().id, cursor },
-                          {
-                            onSettled: () =>
-                              setLoading(
-                                new Set([...loading()].filter((id) => id !== column().id)),
-                              ),
-                          },
-                        )
-                      }}
+                      onLoadMore={() => void loadNext(column().id)}
                       card={(id) => {
                         const task = () => tasks().get(id)
                         return (
@@ -1277,10 +1346,10 @@ const BoardScreen = (
           const ids = [...selected()]
           const name = columns().find((column) => column.id === columnId)?.name ?? ""
           for (const id of ids) moving.add(id)
-          moveMany.mutate(
-            { taskIds: ids as Array<TaskId>, columnId: columnId as ColumnId },
-            { onSettled: () => ids.forEach((id) => moving.delete(id)) },
-          )
+          void moveMany
+            .mutateAsync({ taskIds: ids as Array<TaskId>, columnId: columnId as ColumnId })
+            .catch(() => undefined)
+            .finally(() => ids.forEach((id) => moving.delete(id)))
           setSelected(new Set<string>())
           announce(
             ids.length === 1
@@ -1292,16 +1361,15 @@ const BoardScreen = (
         onAssign={(userId) => {
           const ids = [...selected()] as Array<TaskId>
           const name = memberNames().get(userId) ?? ""
-          bulk.mutate(
-            { _tag: "assign", taskIds: ids, add: [userId as UserId] },
-            {
-              onSuccess: () =>
-                announce(
-                  ids.length === 1
-                    ? t`Assigned ${taskKey(ids[0] ?? "")} to ${name}.`
-                    : t`Assigned ${ids.length} tasks to ${name}.`,
-                ),
-            },
+          bulk.mutateAsync({ _tag: "assign", taskIds: ids, add: [userId as UserId] }).then(
+            () =>
+              announce(
+                ids.length === 1
+                  ? t`Assigned ${taskKey(ids[0] ?? "")} to ${name}.`
+                  : t`Assigned ${ids.length} tasks to ${name}.`,
+              ),
+            // The mutation's toast says it failed.
+            () => undefined,
           )
         }}
         members={(members.data ?? []).map((member) => ({
@@ -1330,7 +1398,15 @@ const BoardScreen = (
         }}
         title={
           // The key shows; the dialog's name carries the title too.
-          <span ref={(element) => (panelTitle = element)}>
+          <span
+            ref={(element) => {
+              panelTitle = element
+              // The board outlives each panel: it does not keep the last one's elements.
+              onCleanup(() => {
+                if (panelTitle === element) panelTitle = undefined
+              })
+            }}
+          >
             {shownKey()}
             <Show when={shownTitle()}>{(title) => <span class="sr-only">: {title()}</span>}</Show>
           </span>
@@ -1396,7 +1472,7 @@ const BoardScreen = (
         open={viewEdit() === "delete"}
         onOpenChange={(open) => setViewEdit(open ? "delete" : undefined)}
         title={t`Delete the view “${currentView()?.name ?? ""}”?`}
-        description={t`It goes for everyone on the project. The tasks stay as they are.`}
+        description={t`The tasks stay as they are.`}
         confirmLabel={t`Delete view`}
         danger
         onConfirm={deleteView}
@@ -1446,7 +1522,7 @@ const SaveViewDialog = (props: {
         props.onOpenChange(open)
       }}
       title={props.renaming === undefined ? t`Save view` : t`Rename view`}
-      description={t`Everyone on the project can switch to it from the board.`}
+      description={t`Only you see it; switch to it from the board.`}
       footer={
         <>
           <Button onClick={() => props.onOpenChange(false)}>{t`Cancel`}</Button>

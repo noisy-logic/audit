@@ -11,7 +11,9 @@ export type Lanes = Readonly<Record<string, ReadonlyArray<string>>>
 export interface MoveRequest {
   readonly taskId: TaskId
   readonly columnId: ColumnId
-  readonly afterTaskId: TaskId | null
+  /** `null`: first; left out: last, past cards this view has not loaded. */
+  readonly afterTaskId?: TaskId | null
+  /** Where the card shows until the server answers. */
   readonly position: string
   readonly version: number
   readonly columnCategory: ColumnCategory
@@ -132,9 +134,25 @@ export const optimisticMove = (view: BoardView, request: MoveRequest): BoardView
 
 const decodeQuery = Schema.decodeUnknownOption(ListTasksQuery)
 
-/** Search params for the board route: invalid input resets to no filters. */
-export const validateBoardSearch = (search: Record<string, unknown>): ListTasksQuery =>
-  Option.getOrElse(decodeQuery(search), (): ListTasksQuery => ({}))
+/** The address's due bounds go to the server as dates, which reads them with `new Date`. */
+const dueKeys: Readonly<Record<string, true>> = { dueAfter: true, dueBefore: true }
+
+/**
+ * Search params for the board route, each filter on its own: a value the server would refuse (an
+ * unknown priority, an id that is no id, a due bound that is no date) is dropped, and the other
+ * filters stay.
+ */
+export const validateBoardSearch = (search: Record<string, unknown>): ListTasksQuery => {
+  const kept: Record<string, unknown> = {}
+  for (const key of Object.keys(ListTasksQuery.fields)) {
+    const value = search[key]
+    if (value === undefined) continue
+    if (dueKeys[key] === true && Number.isNaN(new Date(String(value)).getTime())) continue
+    const one = decodeQuery({ [key]: value })
+    if (Option.isSome(one)) Object.assign(kept, one.value)
+  }
+  return Option.getOrElse(decodeQuery(kept), (): ListTasksQuery => ({}))
+}
 
 /**
  * Which droppables a keyboard step may land on. Left and Right go to another column: the card's

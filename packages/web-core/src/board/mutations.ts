@@ -15,6 +15,7 @@ import { mutationOptions } from "../query.ts"
 import { toast } from "../toast.ts"
 import { keyBetween } from "@audit/domain/ordering"
 import { findTask, optimisticMove, placeCard, type MoveRequest } from "./model.ts"
+import { saveTaskPatch } from "../tasks/update.ts"
 import { appendColumnPage } from "./view.ts"
 
 /** Prefix matching every cached board view of one board (all query variants). */
@@ -50,7 +51,7 @@ export const moveTaskMutation = (queryClient: QueryClient, boardId: BoardId) =>
           params: { taskId: request.taskId },
           payload: {
             columnId: request.columnId,
-            afterTaskId: request.afterTaskId,
+            ...(request.afterTaskId === undefined ? {} : { afterTaskId: request.afterTaskId }),
             version: request.version,
           },
         }),
@@ -89,17 +90,17 @@ export const moveTaskMutation = (queryClient: QueryClient, boardId: BoardId) =>
 
 export const updateCardMutation = (queryClient: QueryClient, boardId: BoardId) =>
   mutationOptions({
+    // The card may be older than the task: a change elsewhere does not undo this person's choice.
     mutationFn: (input: UpdateCardInput) =>
-      callApi((api) =>
-        api.tasks.update({
-          params: { taskId: input.taskId },
-          payload: {
-            version: input.version,
-            ...(input.assignees === undefined ? {} : { assignees: [...input.assignees] }),
-            ...(input.labels === undefined ? {} : { labels: [...input.labels] }),
-            ...(input.priority === undefined ? {} : { priority: input.priority }),
-          },
-        }),
+      saveTaskPatch(
+        queryClient,
+        input.taskId,
+        {
+          ...(input.assignees === undefined ? {} : { assignees: [...input.assignees] }),
+          ...(input.labels === undefined ? {} : { labels: [...input.labels] }),
+          ...(input.priority === undefined ? {} : { priority: input.priority }),
+        },
+        input.version,
       ),
     onSuccess: (card: TaskCard) => {
       for (const [key, view] of queryClient.getQueriesData<BoardView>({

@@ -9,7 +9,8 @@ import { projectRights, useProject } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
-import { TaskLoader } from "./task-loader.tsx"
+import { Suspense } from "solid-js"
+import { TaskLoader, TaskSkeleton } from "./task-loader.tsx"
 
 /** A task on a page of its own: the address to share; the board opens it in its side panel. */
 export const TaskPage = (props: { number: number; comment?: string }) => {
@@ -40,19 +41,22 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
         {key()}
       </h1>
-      <TaskLoader project={project()} number={props.number}>
-        {(task) => (
-          <TaskDetailView
-            task={task()}
-            layout="page"
-            projectWritable={projectRights(project()).write}
-            members={members.data ?? []}
-            labels={labels.data ?? []}
-            columns={board.data?.columns ?? []}
-            comment={props.comment}
-          />
-        )}
-      </TaskLoader>
+      {/* Solid Query suspends while the task first loads: its outline shows meanwhile. */}
+      <Suspense fallback={<TaskSkeleton />}>
+        <TaskLoader project={project()} number={props.number}>
+          {(task) => (
+            <TaskDetailView
+              task={task()}
+              layout="page"
+              projectWritable={projectRights(project()).write}
+              members={members.data ?? []}
+              labels={labels.data ?? []}
+              columns={board.data?.columns ?? []}
+              comment={props.comment}
+            />
+          )}
+        </TaskLoader>
+      </Suspense>
     </div>
   )
 }

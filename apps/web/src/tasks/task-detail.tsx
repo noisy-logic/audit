@@ -101,11 +101,14 @@ export const TaskDetailView = (props: TaskDetailProps) => {
   const page = () => props.layout === "page"
 
   // A new status puts the task at the bottom of its column, as "Move to" and New task do.
-  const moveTo = (columnId: string) =>
-    move.mutate(
-      { taskIds: [props.task.id], columnId: columnId as ColumnId },
-      { onSettled: () => queryClient.invalidateQueries({ queryKey: keys.task(props.task.id) }) },
-    )
+  // Its own promise, not callbacks to `mutate`: those run only for the last of two quick changes.
+  const moveTo = (columnId: string) => {
+    const taskId = props.task.id
+    void move
+      .mutateAsync({ taskIds: [taskId], columnId: columnId as ColumnId })
+      .catch(() => undefined)
+      .finally(() => queryClient.invalidateQueries({ queryKey: keys.task(taskId) }))
+  }
 
   return (
     <div
