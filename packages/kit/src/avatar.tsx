@@ -53,6 +53,8 @@ export type AvatarProps = {
   class?: string
   /** Inside a group: a ring in the surface colour separates overlapping avatars. */
   grouped?: boolean
+  /** Beside the person's visible name: hidden from screen readers, so the name is read once. */
+  decorative?: boolean
 }
 
 /** A person's picture, or their initials on a tint of their own until it loads or when there is none. */
@@ -69,10 +71,18 @@ export const Avatar = (props: AvatarProps) => {
       )}
     >
       <Show when={props.src}>
-        <Image.Img src={props.src} alt={props.name} class="size-full object-cover" />
+        <Image.Img
+          src={props.src}
+          alt={props.decorative ? "" : props.name}
+          class="size-full object-cover"
+        />
       </Show>
       <Image.Fallback class="flex size-full items-center justify-center leading-none">
-        <span role="img" aria-label={props.name}>
+        <span
+          role={props.decorative ? undefined : "img"}
+          aria-label={props.decorative ? undefined : props.name}
+          aria-hidden={props.decorative || undefined}
+        >
           {initials(props.name, size())}
         </span>
       </Image.Fallback>
@@ -85,6 +95,8 @@ export type AvatarGroupProps = {
   /** How many to draw before "+N". */
   max?: number
   size?: AvatarSize
+  /** Beside the people's visible names: hidden from screen readers. */
+  decorative?: boolean
 }
 
 /** Overlapping avatars, the first on top, with a "+N" count for the rest. */
@@ -102,6 +114,7 @@ export const AvatarGroup = (props: AvatarGroupProps) => {
             src={person.src}
             size={size()}
             grouped
+            decorative={props.decorative}
             class={zIndex[Math.min(index(), zIndex.length - 1)]}
           />
         )}

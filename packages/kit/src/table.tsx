@@ -28,7 +28,15 @@ export type Column<Row> = {
    * (for values that do not explain themselves), `hidden` drops it.
    */
   phone?: "labelled" | "hidden"
+  /**
+   * Shown from this width up (`lg` 1024 px, `xl` 1280 px), for a column that matters less than the
+   * room it takes: below it the title keeps its width instead of the table scrolling sideways.
+   * On phones `phone` decides.
+   */
+  from?: "lg" | "xl"
 }
+
+const fromClass = { lg: "md:max-lg:hidden", xl: "md:max-xl:hidden" } as const
 
 export type Sort = { column: string; direction: "ascending" | "descending" }
 
@@ -80,10 +88,15 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
     else next.delete(id)
     props.onSelectedChange?.(next)
   }
-  const keyColumn = () => props.columns.find((column) => column.kind === "key")
-  const titleColumn = () => props.columns.find((column) => column.kind !== "key")
+  // Columns are told apart by id: a caller writing `columns={[…]}` inline gets new objects on
+  // every read, so object identity never matches.
+  const keyId = createMemo(() => props.columns.find((column) => column.kind === "key")?.id)
+  const titleId = createMemo(() => props.columns.find((column) => column.kind !== "key")?.id)
+  const keyColumn = () => props.columns.find((column) => column.id === keyId())
+  const titleColumn = () => props.columns.find((column) => column.id === titleId())
+  const isTitle = (column: Column<Row>) => column.id === titleId()
   const restColumns = () =>
-    props.columns.filter((column) => column !== keyColumn() && column !== titleColumn())
+    props.columns.filter((column) => column.id !== keyId() && column.id !== titleId())
   const cellPad = () => (props.compact ? "px-3 py-2" : "p-3")
   const head = () =>
     props.compact
@@ -98,7 +111,7 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
     if (stack()) return undefined
     if (column.kind === "key")
       return cx("max-md:sticky max-md:z-10", selectable() ? "max-md:left-10" : "max-md:left-0")
-    if (column !== titleColumn()) return undefined
+    if (!isTitle(column)) return undefined
     const left = keyColumn()
       ? selectable()
         ? "max-md:left-30"
@@ -117,6 +130,9 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
     "max-md:bg-surface max-md:group-hover/row:bg-tint max-md:group-data-selected/row:bg-tint"
   const keyText = "whitespace-nowrap font-mono text-sm text-fg-subtle tabular-nums"
   const keyCell = cx("w-20", keyText)
+  // The title takes the width the other columns leave, and no more: a long name truncates in its
+  // cell (`truncate` inside it) instead of pushing the other columns and the row menu away.
+  const titleWidth = "w-full max-w-0 min-w-40"
 
   const sortHeader = (column: Column<Row>) => {
     const current = () => (props.sort?.column === column.id ? props.sort.direction : undefined)
@@ -233,7 +249,9 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                     cellPad(),
                     column.align === "end" ? "text-end" : "text-start",
                     column.kind === "key" ? "w-20" : column.width,
+                    isTitle(column) && column.width === undefined && titleWidth,
                     column.phone === "hidden" && "max-md:hidden",
+                    column.from && fromClass[column.from],
                     pinOf(column),
                     pinOf(column) && "max-md:z-30",
                   )}
@@ -299,8 +317,13 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                             cellPad(),
                             column.align === "end" && "text-end tabular-nums",
                             column.kind === "key" && keyCell,
-                            column === titleColumn() && "font-medium text-fg-strong",
+                            isTitle(column) &&
+                              cx(
+                                "font-medium text-fg-strong",
+                                column.width === undefined && titleWidth,
+                              ),
                             column.phone === "hidden" && "max-md:hidden",
+                            column.from && fromClass[column.from],
                             pinOf(column) && cx(pinOf(column), pinnedFill),
                           )}
                         >
@@ -354,14 +377,16 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                       <div class="flex w-8 shrink-0 justify-center pt-0.5">{selectBox(row)}</div>
                     </Show>
                     <div class="min-w-0 flex-1">
-                      {/* Inline, so a long title wraps under its key and uses the full width. */}
-                      <p class="min-w-0 text-base">
+                      {/* One line: the key, then the title, cut with an ellipsis at the edge. */}
+                      <p class="flex min-w-0 items-baseline gap-2 text-base">
                         <Show when={keyColumn()}>
-                          {(key) => <span class={cx(keyText, "me-2")}>{key().cell(row)}</span>}
+                          {(key) => <span class={cx(keyText, "shrink-0")}>{key().cell(row)}</span>}
                         </Show>
                         <Show when={titleColumn()}>
                           {(title) => (
-                            <span class="font-medium text-fg-strong">{title().cell(row)}</span>
+                            <span class="flex min-w-0 flex-1 font-medium text-fg-strong [&>*]:max-w-full">
+                              {title().cell(row)}
+                            </span>
                           )}
                         </Show>
                       </p>

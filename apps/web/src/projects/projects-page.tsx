@@ -186,10 +186,12 @@ export const ProjectsPage = (props: {
                     id: "name",
                     header: t`Name`,
                     cell: (project) => (
-                      <span class="inline-flex min-w-0 items-center gap-2">
+                      <span class="flex min-w-0 items-center gap-2">
                         <a
                           href={`/p/${project.key}/board`}
                           class="truncate rounded-sm font-medium text-fg-strong underline-offset-2 hover:underline"
+                          title={project.name}
+                          dir="auto"
                         >
                           {project.name}
                         </a>
@@ -242,6 +244,7 @@ export const ProjectsPage = (props: {
                     header: t`Lead`,
                     width: "w-44",
                     phone: "hidden",
+                    from: "xl",
                     cell: (project) => <Lead project={project} members={members.data ?? []} />,
                   },
                   {
@@ -249,6 +252,7 @@ export const ProjectsPage = (props: {
                     header: t`People`,
                     width: "w-32",
                     phone: "hidden",
+                    from: "xl",
                     cell: (project) => <People project={project} members={members.data ?? []} />,
                   },
                   {
@@ -305,7 +309,7 @@ const Lead = (props: { project: ProjectSummary; members: ReadonlyArray<Member> }
     <Show when={name()} fallback={<span class="text-fg-subtle">—</span>}>
       {(lead) => (
         <span class="inline-flex min-w-0 items-center gap-2">
-          <AvatarGroup people={[{ name: lead() }]} size="xs" />
+          <AvatarGroup people={[{ name: lead() }]} size="xs" decorative />
           <span class="truncate">{lead()}</span>
         </span>
       )}
@@ -341,8 +345,9 @@ const PeopleNow = (props: { project: ProjectSummary; members: ReadonlyArray<Memb
     <Show
       when={restricted()}
       fallback={
-        <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-subtle tabular-nums">
-          <Users size={14} aria-hidden="true" />
+        // The row's baseline is the text's: the icon is centred beside it and takes no part in it.
+        <span class="inline-flex items-baseline gap-1.5 whitespace-nowrap text-fg-subtle tabular-nums">
+          <Users size={14} aria-hidden="true" class="self-center" />
           <span>{plural(props.members.length, { one: "# member", other: "# members" })}</span>
         </span>
       }

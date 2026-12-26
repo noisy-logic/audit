@@ -128,6 +128,8 @@ describe("DataTable on phones", () => {
         hidden: "secret",
       },
     ]
+    // A header read from a signal makes the inline array a getter, as in a translated app.
+    const [keyHeader] = createSignal("Key")
     const { screen } = render(() => (
       <DataTable
         label="Tasks"
@@ -136,7 +138,7 @@ describe("DataTable on phones", () => {
         rowId={(task) => task.id}
         rowLabel={(task) => task.key}
         columns={[
-          { id: "key", header: "Key", kind: "key", cell: (task) => task.key },
+          { id: "key", header: keyHeader(), kind: "key", cell: (task) => task.key },
           { id: "title", header: "Task", cell: (task) => task.title },
           { id: "status", header: "Status", cell: (task) => task.status },
           { id: "points", header: "Points", phone: "labelled", cell: (task) => task.points },
@@ -146,6 +148,9 @@ describe("DataTable on phones", () => {
     ))
     const item = screen.getByRole("list", { name: "Tasks" }).querySelector("li")
     expect(item?.querySelector("p")?.textContent).toBe("WEB-128Pricing table")
+    // Columns written inline are new objects on every read: key and title still show once.
+    expect(item?.textContent?.split("Pricing table").length).toBe(2)
+    expect(item?.textContent?.split("WEB-128").length).toBe(2)
     expect(item?.textContent).toContain("In progress")
     expect(item?.textContent).toContain("Points3")
     expect(item?.textContent).not.toContain("secret")
