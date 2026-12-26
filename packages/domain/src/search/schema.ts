@@ -42,8 +42,13 @@ export const SearchResults = Schema.Struct({
 })
 export type SearchResults = typeof SearchResults.Type
 
+/**
+ * `engineering#34` and `engineering/onb` search only that project; `#34`, and `#` alone, search the
+ * tasks of `projectId`, the project the text being written belongs to.
+ */
 export const QuickQuery = Schema.Struct({
   q: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
+  projectId: Schema.optionalKey(ProjectId),
 })
 export type QuickQuery = typeof QuickQuery.Type
 
