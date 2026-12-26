@@ -1,4 +1,4 @@
-import { primaryKey, index, pgTable, uuid } from "drizzle-orm/pg-core"
+import { primaryKey, index, pgTable, text, uuid } from "drizzle-orm/pg-core"
 import { user } from "./auth.ts"
 import { timestamptz } from "./columns.ts"
 import { entities } from "./core.ts"
@@ -20,3 +20,12 @@ export const recentItems = pgTable(
     index("recent_items_user_viewed_idx").on(t.userId, t.viewedAt),
   ],
 )
+
+/**
+ * Rebuilds of derived data (search text, reference snippets, references read from content) an
+ * upgrade needs, by name, once each has run. The server queues a missing one when it starts.
+ */
+export const derivedUpgrades = pgTable("derived_upgrades", {
+  name: text("name").primaryKey(),
+  completedAt: timestamptz("completed_at").notNull().defaultNow(),
+})

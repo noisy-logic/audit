@@ -1,5 +1,6 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 import { cn } from "cn"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 /** Shares open delays between tooltips. Mounted once by the app shell. */
 export function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
@@ -18,7 +19,7 @@ export function TooltipContent({
 }: Omit<TooltipPrimitive.Popup.Props, "className"> &
   Pick<TooltipPrimitive.Positioner.Props, "side" | "align"> & { readonly className?: string }) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal {...usePortalAttributes()}>
       <TooltipPrimitive.Positioner className="z-50" side={side} align={align} sideOffset={6}>
         <TooltipPrimitive.Popup
           className={cn(

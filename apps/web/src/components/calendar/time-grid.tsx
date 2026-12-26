@@ -76,6 +76,10 @@ export function TimeGrid({
       new Intl.DateTimeFormat(i18n.locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }),
     [i18n.locale],
   )
+  const dayFormat = useMemo(
+    () => new Intl.DateTimeFormat(i18n.locale, { dateStyle: "full", timeZone: "UTC" }),
+    [i18n.locale],
+  )
   const hourFormat = useMemo(
     () => new Intl.DateTimeFormat(i18n.locale, { hour: "numeric", timeZone: "UTC" }),
     [i18n.locale],
@@ -267,9 +271,14 @@ export function TimeGrid({
           >
             {days.map((date, dayIndex) => {
               const placed = layoutDay(timed.filter((entry) => onDay(entry, date)))
+              const dayName = dayFormat.format(new Date(`${date}T12:00:00Z`))
               return (
+                // The day's events inside a group named by the date, for screen readers.
                 <div
                   key={date}
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a day is not a form section, which <fieldset> would announce
+                  role="group"
+                  aria-label={dayName}
                   data-day={date}
                   className={`relative border-s border-hairline ${date === today ? "bg-accent/3" : ""}`}
                 >
@@ -285,7 +294,7 @@ export function TimeGrid({
                         key={entry.id}
                         entry={entry}
                         variant="block"
-                        label={`${entry.title}, ${time}`}
+                        label={t`${entry.title}, ${dayName}, ${time}`}
                         time={height >= 36 ? time : undefined}
                         titleLines={height >= 64 ? 2 : 1}
                         target={handlers.targetFor(entry)}

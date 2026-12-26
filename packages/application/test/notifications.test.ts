@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createChannel } from "@audit/application/chat/commands"
 import { createDoc } from "@audit/application/docs/commands"
+import { createDocComment } from "@audit/application/docs/comments"
+import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import * as identity from "@audit/application/identity/commands"
 import {
   archiveNotification,
   markAllNotificationsRead,
+  markNotificationRead,
   subscribePush,
   updateNotificationPref,
   updateQuietHours,
@@ -13,7 +16,10 @@ import { MAX_PUSH_SUBSCRIPTIONS } from "@audit/application/notifications/push"
 import { inviteMailJob, sendInviteEmail } from "@audit/application/notifications/account-mail"
 import { deliverNotification } from "@audit/application/notifications/deliver"
 import { deliverJobs, notify, quietHoursEnd } from "@audit/application/notifications/notify"
-import { myNotifications } from "@audit/application/notifications/queries"
+import {
+  myNotifications,
+  myUnreadNotificationCount,
+} from "@audit/application/notifications/queries"
 import { defaultBoardId } from "@audit/application/projects/read"
 import {
   createProject,
@@ -349,6 +355,47 @@ describe("preferences and delivery", () => {
   })
 })
 
+describe("mentions in doc comments", () => {
+  test("name the doc in the inbox and the email and point at the comment", async () => {
+    const person = await addPerson(database, owner, "Rui", "member")
+    const doc = await runAs(
+      database,
+      owner.actor,
+    )(createDoc.execute({ parentId: WORKSPACE_SPACE_ID as EntityId, title: "Quarterly plan" }))
+    const comment = await runAs(
+      database,
+      owner.actor,
+    )(
+      createDocComment.execute({
+        docId: doc.id,
+        body: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "mention", attrs: { id: person.userId, type: "user", label: "Rui" } },
+              ],
+            },
+          ],
+        } as never,
+      }),
+    )
+    const notice = (await inboxOf(person)).find((item) => item.kind === "mention")!
+    expect(notice.entityId).toBe(doc.id)
+    expect(notice.payload).toMatchObject({
+      docId: doc.id,
+      title: "Quarterly plan",
+      commentId: comment.id,
+    })
+    await runAs(
+      database,
+      system,
+    )(deliverNotification({ notificationId: notice.id, channel: "email" }))
+    expect(database.mail.at(-1)!.text).toContain("Quarterly plan")
+  })
+})
+
 describe("inbox actions", () => {
   test("read-all clears unread state and archive hides a notice from the active list", async () => {
     const person = await addPerson(database, owner, "Julia", "member")
@@ -370,6 +417,27 @@ describe("inbox actions", () => {
         (item) => item.id === target,
       ),
     ).toBe(true)
+  })
+
+  test("the badge counts the unread notices the inbox lists, so reading them clears it", async () => {
+    const person = await addPerson(database, owner, "Lia", "member")
+    await notifyTo(person, "mention", person.userId, "badge-0")
+    // 120 unread notices: more than the inbox lists.
+    await database.superuser`
+      insert into notifications (user_id, kind, entity_id, actor_id, payload, group_key, created_at)
+      select user_id, kind, entity_id, actor_id, payload, group_key || '-' || n,
+        created_at - n * interval '1 minute'
+      from notifications, generate_series(1, 119) as n
+      where user_id = ${person.userId}`
+    const badge = async () =>
+      (await runAs(database, person.actor)(myUnreadNotificationCount())).unread
+    const listed = await inboxOf(person)
+    expect(await badge()).toBe(listed.filter((item) => item.readAt === null).length)
+
+    for (const item of listed) {
+      await runAs(database, person.actor)(markNotificationRead.execute({ notificationId: item.id }))
+    }
+    expect(await badge()).toBe(0)
   })
 })
 

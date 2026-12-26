@@ -17,7 +17,7 @@ export function Switch({
     <SwitchPrimitive.Root
       data-size={size}
       className={cn(
-        "peer group/switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-control bg-recessed p-px outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-checked:border-accent data-checked:bg-accent data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=sm]:h-4 data-[size=sm]:w-7",
+        "peer group/switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-control bg-recessed p-px after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-checked:border-accent data-checked:bg-accent data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=sm]:h-4 data-[size=sm]:w-7",
         className,
       )}
       {...props}

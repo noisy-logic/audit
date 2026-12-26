@@ -22,6 +22,12 @@ export const NotificationsApi = HttpApiGroup.make("notifications")
     }),
   )
   .add(
+    HttpApiEndpoint.get("unreadCount", "/api/notifications/unread-count", {
+      success: Schema.Struct({ unread: Schema.Int }),
+      error: CommandErrors,
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("readAll", "/api/notifications/read-all", {
       error: CommandErrors,
     }),

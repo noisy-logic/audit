@@ -7,6 +7,7 @@ import type { TaskId } from "@audit/domain/ids"
 import { TaskEmbed as TaskEmbedNode, FileAttachment as FileNode } from "@audit/editor/extensions"
 import { taskDetailQuery } from "../../lib/queries.ts"
 import { taskHref } from "../../lib/entity-links.ts"
+import { formatDate } from "../../lib/format.ts"
 
 const stringAttr = (props: NodeViewProps, name: string): string => {
   const value: unknown = props.node.attrs[name]
@@ -36,7 +37,10 @@ export const TaskEmbedCard = ({ taskId }: { readonly taskId: TaskId }) => {
       </Link>{" "}
       {data.title}
       <div className="text-fg-muted mt-1 text-xs">
-        {data.dueAt === null ? t`No due date` : t`Due ${data.dueAt.toLocaleDateString()}`}
+        {data.dueAt === null
+          ? t`No due date`
+          : // A due date is a day, stored as its UTC midnight.
+            t`Due ${formatDate(data.dueAt, "UTC")}`}
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import * as chat from "@audit/application/chat/commands"
+import { ChatReads } from "@audit/application/chat/ports"
 import * as chatQueries from "@audit/application/chat/queries"
 import * as chatThreadDoc from "@audit/application/chat/thread-doc"
 import * as docQueries from "@audit/application/docs/queries"
@@ -406,6 +407,37 @@ describe("channels and unread state", () => {
     expect((await summaryFor(mia, channel.id)).lastReadMessageId).toBe(second.id)
   })
 
+  test("reading a channel or a thread leaves no row in the audit log", async () => {
+    const channel = await newChannel("quiet-reads", "public")
+    await runAs(database, mia.actor)(chat.joinChannel.execute({ channelId: channel.id }))
+    const root = await runAs(
+      database,
+      owner.actor,
+    )(chat.postMessage.execute({ channelId: channel.id, body: paragraph("root") }))
+    await runAs(
+      database,
+      owner.actor,
+    )(
+      chat.postMessage.execute({
+        channelId: channel.id,
+        body: paragraph("reply"),
+        threadRootId: root.id,
+      }),
+    )
+    const trailRows = async () =>
+      (
+        await database.superuser<Array<{ n: number }>>`select count(*)::int as n from trail_events`
+      )[0]!.n
+    const before = await trailRows()
+    await runAs(
+      database,
+      mia.actor,
+    )(chat.markRead.execute({ channelId: channel.id, messageId: root.id }))
+    await runAs(database, mia.actor)(chat.threadMarkRead.execute({ messageId: root.id }))
+    expect(await trailRows()).toBe(before)
+    expect((await summaryFor(mia, channel.id)).lastReadMessageId).toBe(root.id)
+  })
+
   test("a guest reads and posts in a public channel only after being added", async () => {
     const guest = await addPerson(database, owner, "Gia Guest", "guest")
     const channel = await newChannel("guest-room", "public")
@@ -427,7 +459,113 @@ describe("channels and unread state", () => {
   })
 })
 
+describe("messages without text", () => {
+  test("a message of only an image or a file is posted and named by it; an empty one is refused", async () => {
+    const channel = await newChannel("files-only", "public")
+    const post = (content: ReadonlyArray<unknown>) =>
+      exitAs(
+        database,
+        owner.actor,
+      )(chat.postMessage.execute({ channelId: channel.id, body: { type: "doc", content } }))
+    const image = await post([
+      {
+        type: "image",
+        attrs: { src: "/files/00000000-0000-4000-8000-0000000000f1", alt: "chart.png" },
+      },
+      { type: "paragraph" },
+    ])
+    expect(Exit.isSuccess(image) && image.value.bodyText).toBe("chart.png")
+    const file = await post([
+      {
+        type: "fileAttachment",
+        attrs: { fileId: "00000000-0000-4000-8000-0000000000f2", name: "notes.txt", size: 3 },
+      },
+    ])
+    expect(Exit.isSuccess(file) && file.value.bodyText).toBe("notes.txt")
+    expect(failureTag(await post([{ type: "paragraph" }]))).toBe("ValidationError")
+  })
+
+  test("a message of only a link is posted, and its shared text does not quote the title", async () => {
+    const channel = await newChannel("links-only", "public")
+    const targetId = "00000000-0000-4000-8000-0000000000f3"
+    const link = {
+      type: "wikilink",
+      attrs: {
+        targetType: "doc",
+        targetId,
+        anchor: null,
+        alias: "the plan",
+        title: "Layoffs plan",
+      },
+    }
+    const mention = { type: "mention", attrs: { id: targetId, type: "doc", label: "Layoffs plan" } }
+    for (const node of [link, mention]) {
+      const posted = await exitAs(
+        database,
+        owner.actor,
+      )(
+        chat.postMessage.execute({
+          channelId: channel.id,
+          body: { type: "doc", content: [{ type: "paragraph", content: [node] }] },
+        }),
+      )
+      expect(Exit.isSuccess(posted)).toBe(true)
+      if (Exit.isSuccess(posted)) expect(posted.value.bodyText).not.toContain("Layoffs")
+    }
+  })
+})
+
 describe("threads", () => {
+  test("the Threads badge counts unread replies in one query, over the channels still readable", async () => {
+    const gus = await addPerson(database, owner, "Badge Reader", "member")
+    const as = (person: Person) => runAs(database, person.actor)
+    const open = [await newChannel("badge-a", "public"), await newChannel("badge-b", "public")]
+    const closed = await newChannel("badge-private", "private")
+    for (const channel of open) {
+      await as(gus)(chat.joinChannel.execute({ channelId: channel.id }))
+    }
+    await as(owner)(chat.addMembers.execute({ channelId: closed.id, userIds: [gus.userId] }))
+    const thread = async (channelId: ChannelId, replies: ReadonlyArray<Person>) => {
+      const root = await as(gus)(chat.postMessage.execute({ channelId, body: paragraph("root") }))
+      await as(gus)(chat.followThread.execute({ messageId: root.id }))
+      const posted = []
+      for (const person of replies) {
+        posted.push(
+          await as(person)(
+            chat.postMessage.execute({ channelId, body: paragraph("re"), threadRootId: root.id }),
+          ),
+        )
+      }
+      return posted
+    }
+    await thread(open[0]!.id, [owner, owner])
+    // Gus's own reply does not count, nor one deleted since.
+    const [, deleted] = await thread(open[0]!.id, [gus, owner])
+    await as(owner)(chat.deleteMessage.execute({ messageId: deleted!.id }))
+    await thread(open[1]!.id, [mia])
+    // A thread in a channel Gus has left since: followed, but no longer readable.
+    await thread(closed.id, [owner])
+    await as(owner)(chat.removeMember.execute({ channelId: closed.id, userIds: [gus.userId] }))
+
+    let reads = 0
+    const badge = await as(gus)(
+      Effect.gen(function* () {
+        const live = yield* ChatReads
+        const counted = new Proxy(live, {
+          get: (target, key) => {
+            reads += 1
+            return target[key as keyof typeof target]
+          },
+        })
+        return yield* chatQueries
+          .unreadThreadReplies(gus.userId as UserId)
+          .pipe(Effect.provideService(ChatReads, counted))
+      }),
+    )
+    expect(badge.unreadReplies).toBe(3)
+    expect(reads).toBe(1)
+  })
+
   test("a reply bumps the root's reply count and auto-follows the thread for its author", async () => {
     const channel = await newChannel("threads", "public")
     await runAs(database, mia.actor)(chat.joinChannel.execute({ channelId: channel.id }))

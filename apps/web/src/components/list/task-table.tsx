@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { Link } from "@tanstack/react-router"
-import { Fragment, useState, type KeyboardEvent, type MouseEvent } from "react"
+import { Fragment, type KeyboardEvent, type MouseEvent } from "react"
 import { CalendarDays, ListChecks } from "lucide-react"
 import type { Member } from "@audit/domain/identity/schema"
 import type { Label } from "@audit/domain/projects/schema"
@@ -18,12 +18,15 @@ import {
   TableHeader,
   TableRow,
 } from "@audit/ui/table.tsx"
+import { Pending } from "../feedback.tsx"
+import { allDayDate } from "../../lib/calendar.ts"
 import { taskHref } from "../../lib/entity-links.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { taskNumber } from "../board/board-model.ts"
 import { useTaskText } from "./task-labels.ts"
 import { initials } from "../shell/path.ts"
+import { useToday } from "../use-me.ts"
 
 const CATEGORY_DOT: Readonly<Record<TaskCard["columnCategory"], string>> = {
   backlog: "border border-fg-muted",
@@ -128,7 +131,7 @@ export function TaskTable({
           <TableHead className="w-px">{t`Key`}</TableHead>
           <TableHead className="w-full">{t`Title`}</TableHead>
           <TableHead className="w-px max-md:hidden">{t`Status`}</TableHead>
-          <TableHead className="w-px max-md:hidden">{t`Priority`}</TableHead>
+          <TableHead className="w-px max-lg:hidden">{t`Priority`}</TableHead>
           <TableHead className="w-px max-lg:hidden">{t`Assignees`}</TableHead>
           <TableHead className="w-px">{t`Due`}</TableHead>
           <TableActionsHead label={t`Actions`} />
@@ -192,9 +195,9 @@ function TaskRow({
 }) {
   const { t, i18n } = useLingui()
   const { priorities, categories } = useTaskText()
-  const [now] = useState(Date.now)
+  const today = useToday()
   const done = task.columnCategory === "done" || task.columnCategory === "canceled"
-  const overdue = task.dueAt !== null && !done && task.dueAt.getTime() < now
+  const overdue = task.dueAt !== null && !done && allDayDate(task.dueAt) < today
   const taskLabels = task.labels.flatMap((id) => labels?.get(id) ?? [])
   const names = task.assignees.map((id) => members.get(id)?.displayName ?? t`Unknown user`)
   const due =
@@ -204,9 +207,12 @@ function TaskRow({
         className={`inline-flex items-center gap-1 tabular-nums ${overdue ? "font-medium text-danger" : ""}`}
       >
         <CalendarDays aria-hidden="true" className="size-3.5 sm:hidden" />
-        {new Intl.DateTimeFormat(i18n.locale, { month: "short", day: "numeric" }).format(
-          task.dueAt,
-        )}
+        {new Intl.DateTimeFormat(i18n.locale, {
+          month: "short",
+          day: "numeric",
+          // The due day is stored as UTC midnight.
+          timeZone: "UTC",
+        }).format(task.dueAt)}
         {overdue && <span className="sr-only">{t`Overdue`}</span>}
       </time>
     )
@@ -235,7 +241,7 @@ function TaskRow({
                 event.preventDefault()
                 onOpen(task)
               }}
-              className="min-w-0 rounded-sm font-medium text-fg-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-focus sm:truncate"
+              className="min-w-0 rounded-sm font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus sm:truncate"
             >
               <span className="me-1.5 font-mono text-xs font-normal text-fg-muted sm:hidden">
                 {task.key}
@@ -280,7 +286,7 @@ function TaskRow({
         </TableCell>
         <TableCell
           label={t`Priority`}
-          className={`max-md:hidden max-sm:hidden ${PRIORITY_TONE[task.priority]}`}
+          className={`max-lg:hidden max-sm:hidden ${PRIORITY_TONE[task.priority]}`}
         >
           {task.priority === "none" ? (
             <span className="text-fg-muted">—</span>
@@ -344,16 +350,18 @@ function StatusText({
 /** Rows the table's size while it loads, so the page does not jump. */
 export function TaskTableSkeleton({ rows = 8 }: { readonly rows?: number }) {
   return (
-    <div aria-busy="true" className="divide-y divide-hairline">
-      <div className="h-9 bg-elevated" />
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-center gap-3 px-3 py-3">
-          <Skeleton className="size-4" />
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-4 flex-1" />
-          <Skeleton className="h-4 w-20 max-sm:hidden" />
-        </div>
-      ))}
-    </div>
+    <Pending>
+      <div aria-busy="true" className="divide-y divide-hairline">
+        <div className="h-9 bg-elevated" />
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="flex items-center gap-3 px-3 py-3">
+            <Skeleton className="size-4" />
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="h-4 w-20 max-sm:hidden" />
+          </div>
+        ))}
+      </div>
+    </Pending>
   )
 }

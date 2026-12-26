@@ -2,6 +2,11 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 
 /** Pixels a pointer must travel before a press turns into a drag. */
 const DRAG_THRESHOLD = 4
+/**
+ * A touch held this long is a long press: it opens the entry's context menu (Base UI waits 500 ms),
+ * so lifting the finger afterwards must not also open the entry or start a new event.
+ */
+const LONG_PRESS_MS = 450
 
 export interface DragPoint {
   /** Day column under the pointer, clamped to the grid. */
@@ -23,8 +28,9 @@ export interface DragState {
 /**
  * Pointer handling shared by the calendar grids. A press on empty space starts a create drag, on an
  * entry (`data-entry`) a move, on its handle (`data-resize`) a resize. Mouse and pen drag; touch
- * keeps scrolling, so a tap only clicks. `locate` maps a pointer to a day and minute; `onDone`
- * gets the final state, with `moved: false` for a click.
+ * keeps scrolling, so a tap only clicks and a long press is left to the context menu. `locate`
+ * maps a pointer to a day and minute; `onDone` gets the final state, with `moved: false` for a
+ * click.
  */
 export function useCalendarDrag({
   locate,
@@ -36,11 +42,19 @@ export function useCalendarDrag({
   readonly canMove: (entryId: string) => boolean
 }) {
   const [drag, setDrag] = useState<DragState | null>(null)
-  const start = useRef<{ x: number; y: number; element: HTMLElement | null } | null>(null)
+  const start = useRef<{
+    x: number
+    y: number
+    at: number
+    element: HTMLElement | null
+  } | null>(null)
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey) return
     const target = event.target as HTMLElement
+    // React passes events from portals (context menus, popovers, dialogs opened from a chip) up to
+    // the grid; a press there is not on the grid and must not start creating an event.
+    if (!event.currentTarget.contains(target)) return
     // Buttons inside the grid ("+2 more", day numbers) keep their own clicks.
     if (target.closest("button:not([data-entry]), a") !== null) return
     const chip = target.closest<HTMLElement>("[data-entry]")
@@ -53,7 +67,12 @@ export function useCalendarDrag({
           ? "resize"
           : "move"
     const point = locate(event.clientX, event.clientY)
-    start.current = { x: event.clientX, y: event.clientY, element: chip ?? null }
+    start.current = {
+      x: event.clientX,
+      y: event.clientY,
+      at: event.timeStamp,
+      element: chip ?? null,
+    }
     if (!touch) {
       event.currentTarget.setPointerCapture(event.pointerId)
       // No text selection while dragging.
@@ -81,9 +100,13 @@ export function useCalendarDrag({
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
     const element = start.current?.element ?? null
+    const longPress =
+      event.pointerType === "touch" &&
+      start.current !== null &&
+      event.timeStamp - start.current.at >= LONG_PRESS_MS
     start.current = null
     setDrag(null)
-    if (!cancelled) onDone(drag, element)
+    if (!cancelled && !longPress) onDone(drag, element)
   }
 
   return {

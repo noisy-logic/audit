@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -25,9 +26,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/sheet.ts
 import { Kbd } from "@audit/ui/kbd.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { useSidebar } from "@audit/ui/sidebar.tsx"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { callApi } from "../../lib/api.ts"
 import { docHref, docLocation } from "../../lib/entity-links.ts"
+import { errorKind } from "../../lib/errors.ts"
 import { modKey } from "../../lib/platform.ts"
 import { sessionQuery } from "../../lib/queries.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
@@ -65,9 +67,11 @@ import { headingsFromDoc } from "./outline.ts"
 import { scrollToAnchor } from "./anchor-scroll.ts"
 import { DailyNoteButton, dailySettingQuery, todayIn } from "./daily-note.tsx"
 import { LeftSidebar, RightSidebar } from "./side-panes.tsx"
-import { StatusBar, type Collaborator, type DocView, type SyncState } from "./status-bar.tsx"
+import { StatusBar, type Collaborator, type DocView } from "./status-bar.tsx"
+import type { SyncState } from "./sync-state.ts"
 import { TabBar, TAB_DRAG_TYPE } from "./tab-bar.tsx"
-import { sendPaneCommand } from "./pane-commands.ts"
+import { requestPaneCommand, sendPaneCommand } from "./pane-commands.ts"
+import { usePageTitle } from "../shell/page-title.ts"
 import { setQuickSwitcherOpen } from "./quick-switcher.tsx"
 import { openCommandPalette } from "../palette/palette-store.ts"
 import {
@@ -89,12 +93,17 @@ interface DocsWorkspaceProps {
   readonly onSplitChange: (split: DocId | undefined) => void
   /** Template chosen when the doc was created; applied by the editor on first open. */
   readonly template?: string | undefined
+  /** The template was applied, or the doc turned out not to need it: the route drops `template`. */
+  readonly onTemplateDone?: (() => void) | undefined
   /** Heading to scroll the main doc to once it loads (route search `heading`). */
   readonly heading?: string | undefined
   readonly onHeadingDone?: (() => void) | undefined
   /** Heading or block id to scroll the main doc to once it loads (route search `anchor`). */
   readonly anchor?: string | undefined
   readonly onAnchorDone?: (() => void) | undefined
+  /** A comment of the main doc to show in the Comments panel once it loads (route search `comment`). */
+  readonly comment?: string | undefined
+  readonly onCommentDone?: (() => void) | undefined
   /** Id of a new-doc request from elsewhere (for example the command palette). */
   readonly newRequest?: string | undefined
 }
@@ -125,6 +134,11 @@ interface PaneStatus {
 
 const NO_STATUS: PaneStatus = { presence: [], sync: "connecting" }
 
+/** Narrowest file tree, note and side panel, in pixels. */
+const TREE_MIN = 200
+const NOTE_MIN = 400
+const PANEL_MIN = 240
+
 /** How far a swipe from a screen edge must travel to open a side pane on a phone, in px. */
 const SWIPE_DISTANCE = 60
 const EDGE = 28
@@ -141,6 +155,9 @@ const allIds = (nodes: ReadonlyArray<TreeNode>): string[] =>
  * collapse and resize, remembered per person. On a phone one pane shows at a time; the side panes
  * slide in from the edges. The same workspace serves the space and each project.
  */
+/** How long a linked comment may take to load before the page stops looking for it. */
+const COMMENT_WAIT_MS = 10_000
+
 export const DocsWorkspace = ({
   projectId,
   projectKey,
@@ -148,10 +165,13 @@ export const DocsWorkspace = ({
   split,
   onSplitChange,
   template,
+  onTemplateDone,
   heading,
   onHeadingDone,
   anchor,
   onAnchorDone,
+  comment,
+  onCommentDone,
   newRequest,
 }: DocsWorkspaceProps) => {
   const { t } = useLingui()
@@ -203,6 +223,17 @@ export const DocsWorkspace = ({
   const [vaultParent, setVaultParent] = useState<EntityId | null>(null)
   const sidebarBeforeFocus = useRef<boolean | null>(null)
   const splitPaneRef = useRef<HTMLDivElement>(null)
+  const workspaceRef = useRef<HTMLDivElement>(null)
+  const [workspaceWidth, setWorkspaceWidth] = useState(Number.POSITIVE_INFINITY)
+  useEffect(() => {
+    const element = workspaceRef.current
+    if (element === null) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setWorkspaceWidth(entry.contentRect.width)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const [dragging, setDragging] = useState(false)
   // Content, version and comment changes of a doc reach only the clients that have it open.
   useRealtimeScopes([
@@ -211,6 +242,9 @@ export const DocsWorkspace = ({
   ])
 
   const docs: ReadonlyArray<DocNode> = tree.data ?? []
+  // The tab reads "<note> · <workspace>": the breadcrumb leaves the note's name out.
+  const openDoc = docId === null ? undefined : docs.find((doc) => doc.id === docId)
+  usePageTitle(openDoc === undefined ? undefined : openDoc.title || t`Untitled`)
   const showSplit = split !== undefined && wide
   const mainTabs = groupTabs(tabs, "main")
   const sideTabs = groupTabs(tabs, "side")
@@ -223,11 +257,20 @@ export const DocsWorkspace = ({
   // The route moved to a doc: as in Obsidian, the current tab follows it (keeping where it was
   // for Back), unless the doc is open in a tab already, the move asked for a new tab, or the
   // current tab is pinned. Opening the page fresh (a reload, a typed address) opens a tab.
+  // A doc this person cannot open gets no tab (it would read "Untitled"); one already open for it
+  // (it was deleted, or access was taken away) closes.
+  const routeDoc = useQuery({ ...docQuery(docId ?? ("" as DocId)), enabled: docId !== null })
+  const routeDocLoaded = routeDoc.isSuccess
+  const routeDocKind = routeDoc.isError ? errorKind(routeDoc.error) : null
+  const routeDocFailed = routeDocKind === "notFound" || routeDocKind === "forbidden"
+  useEffect(() => {
+    if (docId !== null && routeDocFailed) closeTab(docId)
+  }, [docId, routeDocFailed])
   const shownDoc = useRef<DocId | null>(null)
   useEffect(() => {
+    if (docId === null || !routeDocLoaded) return
     const before = shownDoc.current
     shownDoc.current = docId
-    if (docId === null) return
     const now = docTabsNow()
     const isOpen = now.tabs.some((tab) => tab.id === docId)
     if (before === null || before === docId || isOpen || now.pendingReplace?.to === docId) {
@@ -235,7 +278,7 @@ export const DocsWorkspace = ({
     } else {
       navigateInTab(before, { id: docId, projectKey })
     }
-  }, [docId, projectKey])
+  }, [docId, projectKey, routeDocLoaded])
 
   // A new-doc request (the command palette, a sub-doc) opens its dialog from the file tree's
   // toolbar, so the files view must be on screen.
@@ -290,6 +333,9 @@ export const DocsWorkspace = ({
     ...docQuery(activeDoc ?? ("" as DocId)),
     enabled: activeDoc !== null,
   })
+  // A doc this person cannot open (hidden, deleted) shows only its pane's notice: no status, links or
+  // outline for it.
+  const openableDoc = activeDetail.isError ? null : (activeDoc ?? null)
   const activeRole = activeDetail.data?.myRole
   const activeCanWrite = activeRole === "manager" || activeRole === "editor"
   const sourceMode =
@@ -303,20 +349,6 @@ export const DocsWorkspace = ({
     const tab = docTabsNow().tabs.find((candidate) => candidate.id === id)
     setTabView(id, tab?.reading === true ? "edit" : "read")
   }
-
-  // Making the editor read-only drops focus to <body>; keep Ctrl+E working from there.
-  useEffect(() => {
-    if (activeDoc === null || activeDoc === undefined) return
-    const onBodyKey = (event: KeyboardEvent) => {
-      if (document.activeElement !== document.body) return
-      if (event.code !== "KeyE" || !(event.ctrlKey || event.metaKey)) return
-      if (event.altKey || event.shiftKey) return
-      event.preventDefault()
-      toggleReading(activeDoc)
-    }
-    document.addEventListener("keydown", onBodyKey)
-    return () => document.removeEventListener("keydown", onBodyKey)
-  }, [activeDoc])
 
   // A heading picked in the quick switcher: jump to it once the doc's content has arrived.
   useEffect(() => {
@@ -468,6 +500,7 @@ export const DocsWorkspace = ({
     if (to === null) return
     if (group === "side") onSplitChange(to)
     else showInMain(to)
+    requestPaneCommand(to, "focus")
   }
 
   const reopen = () => {
@@ -483,10 +516,7 @@ export const DocsWorkspace = ({
       openTab({ id: doc.id, projectKey })
       showInMain(doc.id)
       // As in Obsidian, a new note starts with its title selected for typing.
-      const focusTitle = () => {
-        if (!sendPaneCommand(doc.id, "title")) requestAnimationFrame(focusTitle)
-      }
-      requestAnimationFrame(focusTitle)
+      requestPaneCommand(doc.id, "title")
     },
     onError: () => toast.error(t`Could not create the doc`),
   })
@@ -508,12 +538,53 @@ export const DocsWorkspace = ({
     setRevealRequest((count) => count + 1)
   }
 
+  // Too narrow for the tree, a readable note and the side panel at once: the side panel goes first.
+  const crowded = workspaceWidth < TREE_MIN + NOTE_MIN + PANEL_MIN
+  const rightShown = layout.rightOpen && !(crowded && layout.leftOpen)
+
   const showRight = (view: RightView) => {
-    setLayout((current) => ({ ...current, rightOpen: true, rightView: view }))
+    setLayout((current) => ({
+      ...current,
+      rightOpen: true,
+      rightView: view,
+      leftOpen: crowded ? false : current.leftOpen,
+    }))
     if (!md) setPhonePane("right")
   }
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  // A link to a doc comment (a backlink, a notification): open the Comments panel, then scroll to
+  // the comment and put focus on it once it has rendered.
+  const openComments = useEffectEvent(() => showRight("comments"))
+  const commentDone = useEffectEvent(() => onCommentDone?.())
+  useEffect(() => {
+    if (comment === undefined) return
+    const started = Date.now()
+    const find = () => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-comment-id="${CSS.escape(comment)}"]`,
+      )
+      if (element === null) {
+        // A deleted or hidden comment never renders: stop looking after a while.
+        if (Date.now() - started < COMMENT_WAIT_MS) frame = requestAnimationFrame(find)
+        else commentDone()
+        return
+      }
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      element.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
+      if (!element.hasAttribute("tabindex")) element.tabIndex = -1
+      element.focus({ preventScroll: true })
+      element.dataset.targeted = ""
+      commentDone()
+    }
+    // On the next frame: the panel opens once the doc page itself is on screen.
+    let frame = requestAnimationFrame(() => {
+      openComments()
+      find()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [comment])
+
+  const onKeyDown = (event: KeyboardEvent | ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && focused && !insideOverlay(event.target)) {
       setDocFocus(false)
       return
@@ -533,7 +604,13 @@ export const DocsWorkspace = ({
     const { code, altKey, shiftKey } = event
     if (code === "KeyE" && !altKey && !shiftKey && here !== null) {
       handled()
+      // The editor gives way to the reading view (or back); focus that was in the text follows it
+      // there instead of falling to the page.
+      const inText =
+        event.target instanceof Element &&
+        event.target.closest(".ProseMirror, textarea, .cm-content") !== null
       toggleReading(here)
+      if (inText) requestPaneCommand(here, "focus")
     } else if (code === "Period" && !altKey) {
       handled()
       toggleDocFocus()
@@ -598,13 +675,50 @@ export const DocsWorkspace = ({
       if (next === undefined) return
       if (inSplit) onSplitChange(next.id)
       else showInMain(next.id, next.projectKey)
+      requestPaneCommand(next.id, "focus")
     }
   }
+  // Keys pressed outside the workspace (on the page itself once focus left a removed control, the
+  // shell's sidebar) work too, except where they type text or belong to a dialog or menu.
+  const onOutsideKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented) return
+    const target = event.target
+    if (target instanceof Node && workspaceRef.current?.contains(target) === true) return
+    if (
+      target instanceof Element &&
+      target.closest(
+        "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='alertdialog'], [role='menu']",
+      ) !== null
+    ) {
+      return
+    }
+    onKeyDown(event)
+  })
+  useEffect(() => {
+    document.addEventListener("keydown", onOutsideKey)
+    return () => document.removeEventListener("keydown", onOutsideKey)
+  }, [])
 
   const treeBody = tree.isPending ? (
     <LoadingRows />
   ) : tree.isError ? (
-    <ErrorMessage error={tree.error} />
+    <ErrorMessage error={tree.error} onRetry={() => void tree.refetch()} size="sm" />
+  ) : tree.data.length === 0 ? (
+    <EmptyState
+      size="sm"
+      icon={FilePlus}
+      title={t`No documents yet`}
+      action={
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => createNote.mutate()}
+          disabled={createNote.isPending}
+        >
+          {t`New document`}
+        </Button>
+      }
+    />
   ) : (
     <div className="space-y-3">
       {projectId !== null && dailySetting.data?.enabled === true && (
@@ -675,7 +789,7 @@ export const DocsWorkspace = ({
 
   const rightPane = (
     <RightSidebar
-      docId={activeDoc ?? null}
+      docId={openableDoc}
       view={layout.rightView}
       onViewChange={(rightView) => setLayout((current) => ({ ...current, rightView }))}
       editor={activeGroup === "side" && showSplit ? sideEditor : mainEditor}
@@ -689,7 +803,7 @@ export const DocsWorkspace = ({
   )
 
   const sidebarToggle = (side: "left" | "right") => {
-    const open = side === "left" ? layout.leftOpen : layout.rightOpen
+    const open = side === "left" ? layout.leftOpen : rightShown
     const label =
       side === "left"
         ? open
@@ -717,7 +831,14 @@ export const DocsWorkspace = ({
                 setLayout((current) =>
                   side === "left"
                     ? { ...current, leftOpen: !current.leftOpen }
-                    : { ...current, rightOpen: !current.rightOpen },
+                    : rightShown
+                      ? { ...current, rightOpen: false }
+                      : // Opened where the three panes do not fit: the tree makes room.
+                        {
+                          ...current,
+                          rightOpen: true,
+                          leftOpen: crowded ? false : current.leftOpen,
+                        },
                 )
               }}
               className="text-fg-muted"
@@ -776,6 +897,7 @@ export const DocsWorkspace = ({
         key={id}
         {...common}
         template={template}
+        onTemplateDone={onTemplateDone}
         primary
         onEditor={setMainEditor}
         onSelectionComment={(selection, quote) => {
@@ -820,6 +942,7 @@ export const DocsWorkspace = ({
         onActivate={(tab) => {
           if (group === "side") onSplitChange(tab.id)
           else showInMain(tab.id, tab.projectKey)
+          requestPaneCommand(tab.id, "focus")
         }}
         onClose={closeDocTab}
         onCloseOthers={closeOthers}
@@ -928,7 +1051,7 @@ export const DocsWorkspace = ({
       <ResizablePanel id="docs-group-main" defaultSize="50%" minSize="25%" className="min-w-0">
         {group("main")}
       </ResizablePanel>
-      <ResizableHandle withHandle />
+      <ResizableHandle withHandle aria-label={t`Resize split panes`} />
       <ResizablePanel id="docs-group-side" defaultSize="50%" minSize="25%" className="min-w-0">
         {group("side")}
       </ResizablePanel>
@@ -939,7 +1062,7 @@ export const DocsWorkspace = ({
 
   const statusBar = (
     <StatusBar
-      docId={activeDoc ?? null}
+      docId={openableDoc}
       editor={activeGroup === "side" && showSplit ? sideEditor : mainEditor}
       view={activeView}
       views={activeCanWrite ? (sourceMode ? ["read", "edit", "source"] : ["read", "edit"]) : []}
@@ -972,11 +1095,16 @@ export const DocsWorkspace = ({
 
   return (
     <div
+      ref={workspaceRef}
       className="flex min-h-0 flex-1 flex-col print:block"
       onKeyDownCapture={onKeyDown}
       onTouchStart={md ? undefined : onTouchStart}
       onTouchEnd={md ? undefined : onTouchEnd}
     >
+      {/* The note's own title is a field: this heading names the page for headings navigation. */}
+      <h1 className="sr-only">
+        {(docId === null ? undefined : docs.find((doc) => doc.id === docId)?.title) || t`Documents`}
+      </h1>
       {md ? (
         <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
           {!focused && layout.leftOpen && (
@@ -984,7 +1112,7 @@ export const DocsWorkspace = ({
               <ResizablePanel
                 id="docs-tree"
                 defaultSize={`${layout.leftSize}%`}
-                minSize="12%"
+                minSize={`${TREE_MIN}px`}
                 maxSize="45%"
                 onResize={(size) => {
                   const next = Math.round(size.asPercentage)
@@ -997,19 +1125,19 @@ export const DocsWorkspace = ({
                   {leftPane}
                 </aside>
               </ResizablePanel>
-              <ResizableHandle />
+              <ResizableHandle aria-label={t`Resize file tree`} />
             </>
           )}
-          <ResizablePanel id="docs-editor" minSize="30%" className="min-w-0">
+          <ResizablePanel id="docs-editor" minSize={`${NOTE_MIN}px`} className="min-w-0">
             <div className="flex h-full min-h-0 flex-col">{editorArea}</div>
           </ResizablePanel>
-          {!focused && layout.rightOpen && (
+          {!focused && rightShown && (
             <>
-              <ResizableHandle />
+              <ResizableHandle aria-label={t`Resize side panel`} />
               <ResizablePanel
                 id="docs-pane"
                 defaultSize={`${layout.rightSize}%`}
-                minSize="16%"
+                minSize={`${PANEL_MIN}px`}
                 maxSize="45%"
                 onResize={(size) => {
                   const next = Math.round(size.asPercentage)
@@ -1063,7 +1191,11 @@ export const DocsWorkspace = ({
                   <Trans>Documents</Trans>
                 </SheetTitle>
               </SheetHeader>
-              <aside aria-label={t`Documents`} className="h-full min-h-0">
+              {/* The sheet's close button sits at the end of the tab row: keep the tabs clear of it. */}
+              <aside
+                aria-label={t`Documents`}
+                className="h-full min-h-0 [&_div:has(>[role=tablist])]:pe-12"
+              >
                 {leftPane}
               </aside>
             </SheetContent>
@@ -1078,7 +1210,10 @@ export const DocsWorkspace = ({
                   <Trans>Panel</Trans>
                 </SheetTitle>
               </SheetHeader>
-              <section aria-label={t`Document panel`} className="h-full min-h-0">
+              <section
+                aria-label={t`Document panel`}
+                className="h-full min-h-0 [&_div:has(>[role=tablist])]:pe-12"
+              >
                 {rightPane}
               </section>
             </SheetContent>
@@ -1131,6 +1266,14 @@ const NewTabView = ({
   readonly onClose: (() => void) | undefined
 }): ReactNode => {
   const { t } = useLingui()
+  const create = useRef<HTMLButtonElement>(null)
+  // A new tab takes focus, as an opened note does, unless focus is already in a field elsewhere.
+  useEffect(() => {
+    const active = document.activeElement
+    if (active === null || active === document.body || active.closest("a, button") !== null) {
+      create.current?.focus()
+    }
+  }, [])
   const item =
     "inline-flex items-center gap-2 rounded-md px-2 py-1 text-link hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
   return (
@@ -1138,7 +1281,7 @@ const NewTabView = ({
       <p className="mb-2 text-fg-muted">
         <Trans>Select a document to read or edit it.</Trans>
       </p>
-      <button type="button" className={item} onClick={onCreate}>
+      <button ref={create} type="button" className={item} onClick={onCreate}>
         <FilePlus aria-hidden="true" className="size-4" />
         {t`Create new note`}
         <Kbd>{modKey()}+Alt+N</Kbd>

@@ -51,6 +51,18 @@ const render = (
   }
 }
 
+/** A component writes its own text, and its page is the link. */
+const componentMessage = (
+  payload: Record<string, unknown>,
+): Rendered & { readonly url: string } => {
+  const text = (key: string) => (typeof payload[key] === "string" ? payload[key] : "")
+  return {
+    title: text("title"),
+    body: text("body"),
+    url: `/x/${text("componentId")}${text("path")}`,
+  }
+}
+
 /** Sends one notification on one out-of-app channel. */
 export const deliverNotification = (input: {
   readonly notificationId: string
@@ -67,21 +79,26 @@ export const deliverNotification = (input: {
     const userId = row.userId
     const entityId = row.entityId
     // As the recipient: they must still be an active member, and the entity live and readable.
+    // A component notification has no entity: being a member is enough.
     const role = yield* authz.workspaceRole(userId)
     if (role === null) return
-    const visible = yield* authz
-      .can("entity.read", entityId)
-      .pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role }))
-    if (!visible) return
+    if (entityId !== null) {
+      const visible = yield* authz
+        .can("entity.read", entityId)
+        .pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role }))
+      if (!visible) return
+    }
     const enabled = yield* channelEnabled(userId, row.kind, input.channel)
     if (!enabled) return
     const locale = yield* recipientLocale(userId)
     const account = yield* store.findAccount(userId)
     const actor = row.actorId ? ((yield* store.findAccount(row.actorId))?.name ?? "") : ""
-    const message = render(row.kind, row.payload, actor, locale)
+    const component = row.kind === "component" ? componentMessage(row.payload) : null
+    const message = component ?? render(row.kind, row.payload, actor, locale)
     if (input.channel === "push") {
       const subscriptions = yield* store.listPushSubscriptions(userId)
-      const payload = JSON.stringify({ title: message.title, body: message.body, url: "/inbox" })
+      const url = component?.url ?? "/inbox"
+      const payload = JSON.stringify({ title: message.title, body: message.body, url })
       yield* Effect.forEach(
         subscriptions,
         (subscription) =>

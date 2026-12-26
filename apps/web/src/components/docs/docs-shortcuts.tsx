@@ -35,6 +35,21 @@ export const DocsShortcutGroup = ({
         <ShortcutRow keys={[`${mod}+E`]} label={t`Switch between reading and editing`} />
         <ShortcutRow keys={[`${mod}+.`]} label={t`Focus mode`} />
       </ShortcutGroup>
+      <ShortcutGroup heading={t`File tree`}>
+        <ShortcutRow
+          keys={["↑", "↓", "Home", "End"]}
+          label={t`Move between docs; the tree is one Tab stop`}
+        />
+        <ShortcutRow keys={["→", "←"]} label={t`Open or close a folder, or go in or up`} />
+        <ShortcutRow keys={["a–z"]} label={t`Go to the next doc whose name starts so`} />
+        <ShortcutRow keys={["Enter"]} label={t`Open the doc`} />
+        <ShortcutRow
+          keys={["Space", "Shift+↑", "Shift+↓"]}
+          label={t`Select the doc, or extend the selection`}
+        />
+        <ShortcutRow keys={["F2"]} label={t`Rename the doc`} />
+        <ShortcutRow keys={["Delete"]} label={t`Delete the doc or the selection, after asking`} />
+      </ShortcutGroup>
       <ShortcutGroup heading={t`Tabs and panes`}>
         <ShortcutRow
           keys={[`${mod}+${alt}+T`]}
@@ -85,6 +100,10 @@ export const DocsShortcutGroup = ({
         />
         <ShortcutRow keys={["Shift+Enter"]} label={t`In the link list, link what you typed`} />
         <ShortcutRow keys={["@"]} label={t`Mention a person`} />
+        <ShortcutRow
+          keys={[`${alt}+←`, `${alt}+→`]}
+          label={t`In the mention list, change the type shown`}
+        />
         <ShortcutRow keys={["/"]} label={t`Open editor commands`} />
       </ShortcutGroup>
     </>

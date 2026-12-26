@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Schema } from "effect"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   BoardColumnPage,
   TaskCard,
@@ -25,7 +25,8 @@ import { boardViewQuery, keys } from "../../lib/queries.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { BoardView } = await import("./board-view.tsx")
 const { TaskQuickEdit } = await import("./task-quick-edit.tsx")
-const { useLoadMoreColumn, useMoveTask } = await import("./board-mutations.ts")
+const { useCreateTask, useLoadMoreColumn, useMoveTask } = await import("./board-mutations.ts")
+const { useAnnouncement } = await import("../../lib/announce.ts")
 const { applyMessage } = await import("../../lib/realtime.ts")
 
 const encodeCard = Schema.encodeSync(TaskCard)
@@ -289,5 +290,132 @@ describe("realtime updates on the board", () => {
     await waitFor(() => expect(titles("Doing")).toEqual([]))
     expect(count("Doing")).toBe("0")
     expect(boardViewRequests()).toEqual([])
+  })
+})
+
+describe("a long column and the focused card", () => {
+  /** "To do" with `names` as its cards, in that order: over 80, so it renders only what is in view. */
+  const longView = (names: ReadonlyArray<string>): BoardViewModel => {
+    const view = boardView()
+    const [first, ...rest] = view.columns
+    if (first === undefined) throw new Error("no column")
+    const tasks = names.map((name, index) => card(name, todo, `a${String(index).padStart(3, "0")}`))
+    return {
+      ...view,
+      columns: [
+        { ...first, wipLimit: null, taskCount: tasks.length, tasks, nextCursor: null },
+        ...rest,
+      ],
+    }
+  }
+  const names = Array.from({ length: 100 }, (_, index) => `n${index}`)
+
+  interface ColumnProps {
+    readonly view: BoardViewModel
+    readonly focusedId: string | null
+  }
+  let show: (props: ColumnProps) => void = () => {}
+  const Column = (initial: ColumnProps) => {
+    const [{ view, focusedId }, setProps] = useState(initial)
+    useEffect(() => {
+      show = (props) => act(() => setProps(props))
+    })
+    return (
+      <BoardView
+        view={view}
+        labels={new Map()}
+        members={new Map()}
+        selected={new Set()}
+        reduced
+        focusedId={focusedId}
+        onToggle={() => {}}
+        onOpen={() => {}}
+        onFocus={() => {}}
+        onMove={() => {}}
+        onQuickAdd={() => {}}
+        onLoadMore={() => {}}
+        loadingColumnId={null}
+      />
+    )
+  }
+
+  test("scrolls when focus moves to another card, not when cards above the focused one change", async () => {
+    const scrolls: unknown[] = []
+    const original = HTMLElement.prototype.scrollTo
+    HTMLElement.prototype.scrollTo = function (this: HTMLElement, ...args: unknown[]) {
+      scrolls.push(args[0])
+    } as typeof HTMLElement.prototype.scrollTo
+    try {
+      const focused = taskId("n60")
+      await renderWithProviders(<Column view={longView(names)} focusedId={null} />)
+      // A keyboard step focuses a card far down: the column scrolls to it.
+      show({ view: longView(names), focusedId: focused })
+      await waitFor(() => expect(scrolls.length).toBeGreaterThan(0))
+      // Meanwhile someone adds cards at the top, shifting the focused card's place.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      scrolls.length = 0
+      show({ view: longView(["new1", "new2", ...names]), focusedId: focused })
+      show({ view: longView(["new1", ...names]), focusedId: focused })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(scrolls).toEqual([])
+      // The next step scrolls again.
+      show({ view: longView(["new1", ...names]), focusedId: taskId("n61") })
+      await waitFor(() => expect(scrolls.length).toBeGreaterThan(0))
+    } finally {
+      HTMLElement.prototype.scrollTo = original
+    }
+  })
+
+  test("the board keeps its tab stop when that card is scrolled out of view", async () => {
+    // A column tall enough for a few cards: the virtual list renders only those.
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get: () => 400,
+    })
+    try {
+      const view = await renderWithProviders(<Column view={longView(names)} focusedId={null} />)
+      const stop = () =>
+        [...view.container.querySelectorAll('[data-card-title][tabindex="0"]')].map((title) =>
+          title.closest("[data-card-id]")?.getAttribute("data-card-id"),
+        )
+      // The first card is the tab stop. The reader scrolls the column to its end.
+      await waitFor(() => expect(stop()).toEqual([taskId("n0")]))
+      const list = view.getByRole("region", { name: "To do" }).querySelector(".overflow-y-auto")
+      if (!(list instanceof HTMLElement)) throw new Error("no card list")
+      list.scrollTop = 100_000
+      fireEvent.scroll(list)
+      await waitFor(() =>
+        expect(view.container.querySelector(`[data-card-id="${taskId("n99")}"]`)).not.toBeNull(),
+      )
+      expect(stop()).toEqual([taskId("n0")])
+    } finally {
+      delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight
+    }
+  })
+})
+
+describe("adding a task", () => {
+  test("says which task was added, since focus stays in the quick-add field", async () => {
+    serveApi(({ method, url }) =>
+      method === "POST" && url.pathname === `/api/boards/${boardId}/tasks`
+        ? Response.json(encodeCard(card("new", todo, "z", { key: "OPS-9", title: "Ship it" })))
+        : undefined,
+    )
+    const Add = () => {
+      const create = useCreateTask(boardId)
+      return (
+        <>
+          <output data-testid="spoken">{useAnnouncement().text}</output>
+          <button type="button" onClick={() => create.mutate({ title: "Ship it", columnId: todo })}>
+            Add
+          </button>
+        </>
+      )
+    }
+    await renderWithProviders(<Add />)
+    fireEvent.click(within(document.body).getByRole("button", { name: "Add" }))
+    await waitFor(() =>
+      expect(within(document.body).getByTestId("spoken").textContent).toBe("Added OPS-9: Ship it"),
+    )
   })
 })

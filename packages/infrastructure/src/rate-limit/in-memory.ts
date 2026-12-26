@@ -1,10 +1,13 @@
 /**
- * Fixed-window, in-memory rate limiting for unauthenticated endpoints (invite joins). One process
- * serves the workspace, so memory is the right store.
+ * Fixed-window, in-memory rate limiting for unauthenticated endpoints (invite joins) and password
+ * confirmations. One process serves the workspace, so memory is the right store.
  */
 import { RateLimiter } from "@audit/application/shared/rate-limiter"
 import { RateLimited } from "@audit/domain/errors"
 import { Effect, Layer } from "effect"
+
+const refused = (resetAt: number, now: number) =>
+  Effect.fail(new RateLimited({ retryAfterSeconds: Math.ceil((resetAt - now) / 1000) }))
 
 export const rateLimiterLayer = (limits: Record<string, { max: number; windowMs: number }>) =>
   Layer.sync(RateLimiter, () => {
@@ -26,9 +29,17 @@ export const rateLimiterLayer = (limits: Record<string, { max: number; windowMs:
           }
           current.count++
           if (current.count <= limit.max) return Effect.void
-          return Effect.fail(
-            new RateLimited({ retryAfterSeconds: Math.ceil((current.resetAt - now) / 1000) }),
-          )
+          return refused(current.resetAt, now)
+        }),
+      peek: (bucket, key) =>
+        Effect.suspend(() => {
+          const limit = limits[bucket]
+          const current = windows.get(`${bucket}:${key}`)
+          const now = Date.now()
+          if (limit === undefined || current === undefined || current.resetAt <= now) {
+            return Effect.void
+          }
+          return current.count < limit.max ? Effect.void : refused(current.resetAt, now)
         }),
     })
   })

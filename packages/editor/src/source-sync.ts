@@ -11,14 +11,16 @@
 import { ChangeSet, type ChangeSpec, Text } from "@codemirror/state"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type * as Y from "yjs"
-import { FIELD, ydocToJson } from "./ydoc.ts"
+import { onWordBoundaries, type TextEdit } from "./text-diff.ts"
+import { FIELD } from "./ydoc.ts"
 import {
   applyBlockOps,
   assignBlockIds,
   diffBlocks,
+  docSource,
   fromSource,
-  RemoteEdits,
   toSource,
+  RemoteEdits,
   ydocNode,
 } from "./source.ts"
 
@@ -40,12 +42,11 @@ const middleChange = (a: string, b: string, at: number) => {
 /**
  * Changes turning `a` into `b`, as non-overlapping `{ from, to, insert }` in `a`'s positions: a
  * line diff of the part between the common prefix and suffix, each changed run of lines narrowed
- * to the characters that differ. Small, so mapping them over someone's edits keeps those edits.
+ * to the characters that differ, then put on word boundaries (`onWordBoundaries`). Small and
+ * where the edit was made, so mapping them over someone's edits keeps those edits whole: a
+ * deletion placed across the point where the person typed would move their text into a word.
  */
-export const textChanges = (
-  a: string,
-  b: string,
-): Array<{ readonly from: number; readonly to: number; readonly insert: string }> => {
+export const textChanges = (a: string, b: string): TextEdit[] => {
   if (a === b) return []
   let start = 0
   const max = Math.min(a.length, b.length)
@@ -109,7 +110,10 @@ export const textChanges = (
     }
   }
   closeRun()
-  return changes.filter((change) => change.from !== change.to || change.insert !== "")
+  return onWordBoundaries(
+    a,
+    changes.filter((change) => change.from !== change.to || change.insert !== ""),
+  )
 }
 
 const changeSet = (from: string, to: string): ChangeSet =>
@@ -210,7 +214,7 @@ export class SourceSync {
     this.#now = options.now ?? Date.now
     this.#onState = options.onState ?? (() => {})
     this.#remote = new RemoteEdits(this.#fragment, this.#now)
-    this.#base = toSource(ydocToJson(this.#ydoc))
+    this.#base = docSource(this.#ydoc)
     this.#pending = ChangeSet.empty(this.#base.length)
     this.#fragment.observeDeep(this.#observe)
     this.#beforeFirstWrite = options.beforeFirstWrite
@@ -403,7 +407,7 @@ export class SourceSync {
    * edits; the document's changes since `base` are mapped over them and applied to the view.
    */
   #rebase(base: string, pending: ChangeSet) {
-    const next = toSource(ydocToJson(this.#ydoc))
+    const next = docSource(this.#ydoc)
     const theirs = changeSet(base, next)
     if (!theirs.empty) this.#view.applyRemote(theirs.map(pending))
     this.#pending = pending.map(theirs, true)

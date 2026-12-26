@@ -85,6 +85,26 @@ export const defaultRecurrence = (startDate: string): RecurrenceState => ({
   custom: "",
 })
 
+/**
+ * The repeat rule after the start date moved from `previous` to `next`: weekdays and the end date
+ * that still hold the defaults of the old start follow the new one, so a weekly series starts on
+ * the event's own day. Days or an end date the person picked stay as they are.
+ */
+export const retargetRecurrence = (
+  recurrence: RecurrenceState,
+  previous: string,
+  next: string,
+): RecurrenceState => {
+  if (previous === next || previous === "" || next === "") return recurrence
+  const untouchedDays =
+    recurrence.weekdays.length === 1 && recurrence.weekdays[0] === weekdayOf(previous)
+  return {
+    ...recurrence,
+    weekdays: untouchedDays ? [weekdayOf(next)] : recurrence.weekdays,
+    until: recurrence.until === previous ? next : recurrence.until,
+  }
+}
+
 const FREQ_BY_RRULE: Readonly<Record<string, RecurrenceFreq>> = {
   DAILY: "daily",
   WEEKLY: "weekly",

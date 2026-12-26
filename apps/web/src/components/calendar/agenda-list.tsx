@@ -99,12 +99,17 @@ export function AgendaList({
           <ul className="divide-y divide-hairline border-b border-hairline">
             {items.map((entry) => {
               const target = handlers.targetFor(entry)
+              const from = timeFormat.format(entry.start)
+              const to = timeFormat.format(entry.end)
               const time =
                 entry.kind === "task"
                   ? t`Due`
-                  : entry.spansDays
+                  : entry.allDay
                     ? t`All day`
-                    : timeFormat.formatRange(entry.start, entry.end)
+                    : entry.spansDays
+                      ? // The days show in the list; a date-and-time range would not fit.
+                        t`${from} – ${to}`
+                      : timeFormat.formatRange(entry.start, entry.end)
               const row = (
                 <button
                   type="button"

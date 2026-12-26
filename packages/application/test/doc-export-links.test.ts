@@ -46,7 +46,7 @@ beforeAll(async () => {
 afterAll(() => database.drop())
 
 describe("portable export of links", () => {
-  test("writes the current doc titles and heading texts; hidden targets keep the stored text", async () => {
+  test("writes the current doc titles and heading texts; hidden targets read as restricted", async () => {
     const roadmap = await newDoc("Roadmap")
     await save(roadmap, [heading("goals1", "Goals")])
     const secret = await newDoc("Board pack")
@@ -93,12 +93,16 @@ describe("portable export of links", () => {
     const portable = await exportAs(member, notes, "portable")
     expect(portable).toContain("[[Roadmap 2027#Objectives]]")
     expect(portable).toContain("[[#Introduction]]")
-    expect(portable).toContain("[[Board pack]]")
-    expect(portable).not.toContain("layoffs")
+    // The hidden doc reads as its chip does, under its old title too.
+    expect(portable).toContain("[[Restricted item]]")
+    expect(portable).not.toContain("Board pack")
 
     // The owner sees the hidden doc, so its export names it as it is now.
     expect(await exportAs(owner, notes, "portable")).toContain("[[Board pack: layoffs]]")
-    // Lossless keeps the stored text, which a re-import reads back.
-    expect(await exportAs(member, notes, "lossless")).toContain("[[Roadmap#goals1]]")
+    // Lossless keeps the stored text, which a re-import reads back, but never a hidden title.
+    const lossless = await exportAs(member, notes, "lossless")
+    expect(lossless).toContain("[[Roadmap#goals1]]")
+    expect(lossless).toContain(`[[Restricted item]]<!--audit:doc:${secret}-->`)
+    expect(lossless).not.toContain("Board pack")
   })
 })

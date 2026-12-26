@@ -351,6 +351,13 @@ export interface ChatReadsShape {
     userId: UserId,
   ) => Effect.Effect<{ readonly lastReadId: MessageId | null } | undefined>
   readonly listFollowedThreads: (userId: UserId) => Effect.Effect<ReadonlyArray<FollowedThread>>
+  /**
+   * Live replies by others after the viewer's read point, summed over the threads they follow, per
+   * channel of the threads' roots. One query.
+   */
+  readonly countUnreadRepliesByChannel: (
+    viewerId: UserId,
+  ) => Effect.Effect<ReadonlyArray<{ readonly channelId: ChannelId; readonly unread: number }>>
   /** Live replies by others after `lastReadId` (all when `null`). */
   readonly countUnreadReplies: (
     rootId: MessageId,

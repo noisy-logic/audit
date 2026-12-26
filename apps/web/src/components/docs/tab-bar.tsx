@@ -76,11 +76,21 @@ export const TabBar = ({
 }: TabBarProps) => {
   const { t } = useLingui()
   const listRef = useRef<HTMLUListElement>(null)
+  // The open tab stays in view: when it changes, once its doc has loaded (it is a link then), and
+  // when the bar narrows (the panels beside it settle after a reload).
+  const activeLoaded = docs.some((doc) => doc.id === activeId)
   useEffect(() => {
-    listRef.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [activeId])
+    const list = listRef.current
+    if (!activeLoaded || list === null) return
+    const reveal = () =>
+      list
+        .querySelector('[aria-current="page"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [activeId, activeLoaded])
   return (
     <div
       data-tab-bar=""
@@ -141,11 +151,11 @@ export const TabBar = ({
             return (
               <li
                 key={tab.id}
-                className={`group relative flex h-8 w-44 max-w-56 min-w-24 shrink items-center rounded-t-md ${
+                className={`group relative flex h-8 shrink items-center rounded-t-md ${isPinned ? "w-auto max-w-40 min-w-24" : "w-44 max-w-56 min-w-32"} ${
                   active
                     ? "bg-surface text-fg-strong shadow-[0_-1px_0_var(--hairline),1px_0_0_var(--hairline),-1px_0_0_var(--hairline)]"
                     : "text-fg-muted hover:bg-tint/60 hover:text-fg"
-                } ${isPinned ? "w-auto min-w-0 max-w-40" : ""}`}
+                }`}
               >
                 {node === undefined ? (
                   link
@@ -175,7 +185,7 @@ export const TabBar = ({
                     type="button"
                     aria-label={t`Unpin ${title}`}
                     onClick={() => onTogglePin(tab.id)}
-                    className="me-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11"
+                    className="me-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11"
                   >
                     <Pin aria-hidden="true" className="size-3" />
                   </button>
@@ -184,7 +194,7 @@ export const TabBar = ({
                     type="button"
                     aria-label={t`Close ${title}`}
                     onClick={() => onClose(tab.id)}
-                    className={`me-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11 pointer-coarse:opacity-100 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
+                    className={`me-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:size-11 pointer-coarse:opacity-100 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
                   >
                     <X aria-hidden="true" className="size-3.5" />
                   </button>

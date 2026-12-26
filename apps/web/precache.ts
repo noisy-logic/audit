@@ -71,3 +71,45 @@ export const lazyLibraryFiles = (bundle: Readonly<Record<string, BuiltFile>>): S
   }
   return lazy
 }
+
+/** A chunk this large that not every screen needs is cached when its page first opens. */
+export const HEAVY_CHUNK_BYTES = 100 * 1024
+
+/** The parts of an output chunk `heavyPageFiles` needs. */
+export interface SizedChunk extends BuiltChunk {
+  readonly code: string
+}
+
+/**
+ * Large chunks only some pages load (the editor engine, the source editor, the graph): left to the
+ * worker's runtime cache, so a first visit does not download them all after the page. What every
+ * screen loads (the entry and the `app`, `public` and `kit` groups, see `chunks.ts`) and their
+ * imports stay precached, however large.
+ */
+export const heavyPageFiles = (
+  bundle: Readonly<Record<string, BuiltFile>>,
+  maxBytes = HEAVY_CHUNK_BYTES,
+): Set<string> => {
+  const chunks = Object.values(bundle).filter((file): file is SizedChunk => file.type === "chunk")
+  const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
+  const core = new Set<string>()
+  const visit = (name: string) => {
+    if (core.has(name)) return
+    core.add(name)
+    for (const next of byName.get(name)?.imports ?? []) visit(next)
+  }
+  for (const chunk of chunks) {
+    if (chunk.isEntry || /^assets\/(?:app|public|kit)-/.test(chunk.fileName)) visit(chunk.fileName)
+  }
+  return new Set(
+    chunks
+      .filter(
+        (chunk) =>
+          !core.has(chunk.fileName) &&
+          // Catalogs: the worker keeps the reader's own (`src/lib/precache-entries.ts`).
+          !chunk.fileName.startsWith("assets/locale-") &&
+          chunk.code.length > maxBytes,
+      )
+      .map((chunk) => chunk.fileName),
+  )
+}

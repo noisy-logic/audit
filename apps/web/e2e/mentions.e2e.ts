@@ -88,3 +88,51 @@ test("a doc mention in a task description is a chip that opens the doc", async (
 
   await expect(page).toHaveURL(new RegExp(`${docPath}$`))
 })
+
+test("a task or channel renamed while a note is open updates its links without a reload", async ({
+  page,
+}) => {
+  const key = randomProjectKey()
+  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Live links project"),
+  })
+  const [board] = await api<ReadonlyArray<Board>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  if (board === undefined) throw new Error("project has no board")
+  const task = await api<CreatedTask>(page.request, "POST", `/api/boards/${board.id}/tasks`, {
+    title: unique("Task before"),
+  })
+  const room = unique("room before").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel & { readonly version: number }>(
+    page.request,
+    "POST",
+    "/api/chat/channels",
+    { name: room, kind: "public" },
+  )
+  const note = await api<CreatedDoc>(page.request, "POST", "/api/docs/import", {
+    parentId: project.id,
+    title: unique("Live links note"),
+    markdown: `See [[${task.key}]] in [[~${room}]].\n`,
+  })
+  await page.goto(`/p/${key}/docs/${note.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor.locator("[data-link-chip]", { hasText: task.title })).toBeVisible()
+  await expect(editor.locator("[data-link-chip]", { hasText: room })).toBeVisible()
+
+  const taskAfter = unique("Task after")
+  const roomAfter = unique("room after").toLowerCase().replaceAll(" ", "-")
+  await api(page.request, "PATCH", `/api/tasks/${task.id}`, {
+    title: taskAfter,
+    version: task.version,
+  })
+  await api(page.request, "PATCH", `/api/chat/channels/${channel.id}`, {
+    name: roomAfter,
+    version: channel.version,
+  })
+  await expect(editor.locator("[data-link-chip]", { hasText: taskAfter })).toBeVisible()
+  await expect(editor.locator("[data-link-chip]", { hasText: roomAfter })).toBeVisible()
+})

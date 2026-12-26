@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { memo, useEffect, useRef } from "react"
-import { useVirtualizer } from "@tanstack/react-virtual"
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core"
 import { ChevronsLeftRight, ChevronsRightLeft } from "lucide-react"
@@ -10,7 +10,8 @@ import type { BoardView, TaskCard as TaskCardModel } from "@audit/domain/tasks/s
 import { Button } from "@audit/ui/button.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { columnDropId } from "./board-model.ts"
-import { SortableTaskCard, type CardHandlers } from "./task-card.tsx"
+import type { NewTaskInput } from "./board-mutations.ts"
+import { focusCardTitle, SortableTaskCard, type CardHandlers } from "./task-card.tsx"
 
 type BoardColumnModel = BoardView["columns"][number]
 
@@ -32,10 +33,12 @@ export interface BoardColumnProps extends CardHandlers {
   readonly collapsed: boolean
   /** The card that has focus or was last stepped to; a long column scrolls it into view. */
   readonly focusedId: string | null
+  /** The card that holds the board's one tab stop. */
+  readonly tabbableId: string | null
   readonly onCollapsedChange: (columnId: string, collapsed: boolean) => void
   readonly onFocus: (taskId: string) => void
   /** Omitted for people who cannot create tasks. */
-  readonly onQuickAdd: ((columnId: string, title: string) => void) | undefined
+  readonly onQuickAdd: ((task: NewTaskInput) => void) | undefined
   readonly loadingMore: boolean
   readonly onLoadMore: (columnId: string) => void
 }
@@ -55,6 +58,7 @@ export const BoardColumn = memo(function BoardColumn({
   reduced,
   collapsed,
   focusedId,
+  tabbableId,
   onCollapsedChange,
   onFocus,
   onQuickAdd,
@@ -82,11 +86,39 @@ export const BoardColumn = memo(function BoardColumn({
     estimateSize: () => CARD_ESTIMATE,
     overscan: 6,
     getItemKey: (index) => laneIds[index] ?? index,
+    // The board's one tab stop stays rendered when it is scrolled out of view, so Tab still
+    // reaches the cards.
+    rangeExtractor: (range) => {
+      const shown = defaultRangeExtractor(range)
+      const stop = tabbableId === null ? -1 : laneIds.indexOf(tabbableId)
+      if (stop < 0 || shown.includes(stop)) return shown
+      return [...shown, stop].sort((a, b) => a - b)
+    },
   })
-  const focusedIndex = focusedId === null ? -1 : laneIds.indexOf(focusedId)
+  // Scrolls when focus moves to another card of this column (a keyboard step, or a card moved in),
+  // never because cards above the focused one came or went: that would yank the reader's scroll.
+  const shownFocus = useRef<string | null>(null)
   useEffect(() => {
-    if (virtual && focusedIndex >= 0) virtualizer.scrollToIndex(focusedIndex, { align: "auto" })
-  }, [virtual, focusedIndex, virtualizer])
+    if (focusedId === shownFocus.current) return
+    const index = focusedId === null ? -1 : laneIds.indexOf(focusedId)
+    if (focusedId !== null && index < 0) return
+    shownFocus.current = focusedId
+    if (virtual && index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
+  }, [virtual, focusedId, laneIds, virtualizer])
+
+  // Collapse and Expand are different buttons in the two layouts; the one drawn after a toggle
+  // takes focus, so it is not lost with the button that was pressed.
+  const toggleRef = useRef<HTMLButtonElement | null>(null)
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    toggleRef.current?.focus()
+  }, [collapsed])
+  const setCollapsed = (next: boolean) => {
+    refocus.current = toggleRef.current === document.activeElement
+    onCollapsedChange(column.id, next)
+  }
 
   const renderCard = (id: string | undefined) => {
     const card = id === undefined ? undefined : tasksById.get(id)
@@ -101,6 +133,7 @@ export const BoardColumn = memo(function BoardColumn({
         members={members}
         selected={selected.has(card.id)}
         selecting={selected.size > 0}
+        tabbable={card.id === tabbableId}
         reduced={reduced}
         onFocus={onFocus}
         onToggle={onToggle}
@@ -124,11 +157,12 @@ export const BoardColumn = memo(function BoardColumn({
         className={`flex w-11 shrink-0 flex-col items-center gap-2 rounded-lg border border-hairline bg-recessed py-2 ${isOver ? "ring-2 ring-focus" : ""}`}
       >
         <Button
+          ref={toggleRef}
           variant="ghost"
           size="icon-sm"
           aria-label={t`Expand ${column.name}`}
           aria-expanded={false}
-          onClick={() => onCollapsedChange(column.id, false)}
+          onClick={() => setCollapsed(false)}
         >
           <ChevronsLeftRight aria-hidden="true" />
         </Button>
@@ -148,7 +182,7 @@ export const BoardColumn = memo(function BoardColumn({
   return (
     <section
       aria-label={column.name}
-      className="flex min-h-0 w-[17.5rem] shrink-0 flex-col rounded-lg border border-hairline bg-recessed"
+      className="flex min-h-0 min-w-[17.5rem] flex-[0_1_17.5rem] md:min-w-60 flex-col rounded-lg border border-hairline bg-recessed"
     >
       <header className="flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5">
         <h2 className="min-w-0 truncate text-sm font-semibold text-fg-strong">{column.name}</h2>
@@ -162,12 +196,13 @@ export const BoardColumn = memo(function BoardColumn({
           <span className="truncate text-xs font-medium text-danger">{t`Over WIP limit`}</span>
         ) : null}
         <Button
+          ref={toggleRef}
           variant="ghost"
           size="icon-sm"
           className="ms-auto text-fg-muted"
           aria-label={t`Collapse ${column.name}`}
           aria-expanded={true}
-          onClick={() => onCollapsedChange(column.id, true)}
+          onClick={() => setCollapsed(true)}
         >
           <ChevronsRightLeft aria-hidden="true" />
         </Button>
@@ -231,9 +266,12 @@ function QuickAdd({
   onAdd,
 }: {
   readonly column: BoardColumnModel
-  readonly onAdd: (columnId: string, title: string) => void
+  readonly onAdd: (task: NewTaskInput) => void
 }) {
   const { t } = useLingui()
+  // Escape gives focus back to where it came from (the card `c` was pressed on), else the
+  // column's last card.
+  const cameFrom = useRef<HTMLElement | null>(null)
   return (
     <form
       className="shrink-0 p-1.5"
@@ -243,7 +281,7 @@ function QuickAdd({
         const field = form.elements.namedItem("title")
         const title = field instanceof HTMLInputElement ? field.value.trim() : ""
         if (title.length === 0) return
-        onAdd(column.id, title)
+        onAdd({ title, columnId: column.id })
         form.reset()
       }}
     >
@@ -255,8 +293,17 @@ function QuickAdd({
         aria-label={t`Add a task to ${column.name}`}
         autoComplete="off"
         className="h-(--control-md) w-full rounded-md border border-transparent bg-transparent px-2 text-base text-fg placeholder:text-fg-muted hover:bg-surface/60 focus:border-control focus:bg-surface focus-visible:outline-2 focus-visible:outline-focus max-md:min-h-11"
+        onFocus={(event) => {
+          cameFrom.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null
+        }}
         onKeyDown={(event) => {
-          if (event.key === "Escape") event.currentTarget.blur()
+          if (event.key !== "Escape") return
+          event.currentTarget.value = ""
+          const back = cameFrom.current
+          const last = column.tasks.at(-1)
+          if (back?.isConnected === true) back.focus()
+          else if (last !== undefined) focusCardTitle(last.id)
+          else event.currentTarget.blur()
         }}
       />
     </form>

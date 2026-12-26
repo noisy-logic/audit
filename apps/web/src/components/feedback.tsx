@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { useId, type FormEvent, type ReactNode } from "react"
-import { CircleAlert, Lock, RotateCw, type LucideIcon } from "lucide-react"
+import { CircleAlert, CloudOff, Lock, RotateCw, type LucideIcon } from "lucide-react"
 import {
   Empty,
   EmptyContent,
@@ -11,24 +11,31 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@audit/ui/empty.tsx"
+import { useOnline } from "../lib/connection.ts"
 import { errorKind } from "../lib/errors.ts"
 
 export interface ErrorMessageProps {
   readonly error: unknown
   /**
-   * Shows a "Try again" button that calls this, and turns a permission error into a "no access"
-   * panel without the button (trying again cannot help). Without it, the message is one line of
-   * red text, as before.
+   * For a region that failed to load: shows the error card with a "Try again" button that calls
+   * this, or a "no access" card without it when the person lacks permission (trying again cannot
+   * help). Without it, the message is one line of red text, for a failed save or action under its
+   * form.
    */
   readonly onRetry?: () => void
+  /**
+   * `default` for a page or a main column; `sm` for narrow columns and panels (file tree, tag
+   * list, channel list): a compact card with the same text and button.
+   */
+  readonly size?: "default" | "sm"
 }
 
 /**
- * Maps a failed API or auth call to a translated, user-facing message. With `onRetry` it becomes a
- * panel for a region that failed to load: the message, and either a retry button or, when the
- * person lacks permission, a "no access" explanation.
+ * Maps a failed API or auth call to a translated, user-facing message. With `onRetry` it becomes
+ * the app's one load-error card: the message and a retry button, or, when the person lacks
+ * permission, a "no access" explanation.
  */
-export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
+export function ErrorMessage({ error, onRetry, size = "default" }: ErrorMessageProps) {
   const { t } = useLingui()
   const kind = errorKind(error)
   const message = (() => {
@@ -47,6 +54,8 @@ export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
         return t`Too many attempts. Wait a moment and try again.`
       case "network":
         return t`Cannot reach the server. Check your connection.`
+      case "server":
+        return t`The server ran into a problem. Try again in a moment.`
       case "unknown":
         return t`Something went wrong. Try again.`
     }
@@ -60,16 +69,43 @@ export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
   }
   const forbidden = kind === "forbidden"
   const Icon = forbidden ? Lock : CircleAlert
+  const title = forbidden ? t`No access` : t`This did not load`
+  const description = forbidden
+    ? t`Ask a workspace owner or admin if you need to see this.`
+    : message
+  if (size === "sm") {
+    return (
+      <div
+        role="alert"
+        className="m-2 flex flex-col items-start gap-2 rounded-lg border border-hairline bg-surface p-3 text-sm"
+      >
+        <div className="flex min-w-0 gap-2">
+          <Icon
+            aria-hidden="true"
+            className={`mt-px size-4 shrink-0 ${forbidden ? "text-fg-muted" : "text-danger"}`}
+          />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-medium text-fg-strong">{title}</p>
+            <p className="text-fg-muted">{description}</p>
+          </div>
+        </div>
+        {!forbidden && (
+          <Button variant="outline" size="sm" className="ms-6" onClick={onRetry}>
+            <RotateCw aria-hidden="true" />
+            {t`Try again`}
+          </Button>
+        )}
+      </div>
+    )
+  }
   return (
     <Empty role="alert" className="border border-solid border-hairline bg-surface">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Icon aria-hidden="true" className={forbidden ? undefined : "text-danger"} />
         </EmptyMedia>
-        <EmptyTitle>{forbidden ? t`No access` : t`This did not load`}</EmptyTitle>
-        <EmptyDescription>
-          {forbidden ? t`Ask a workspace owner or admin if you need to see this.` : message}
-        </EmptyDescription>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
       {!forbidden && (
         <EmptyContent>
@@ -134,17 +170,20 @@ export function PageHeader({
 
 export interface PageBodyProps {
   /**
-   * `list` (default): up to 1400 px, for lists, tables and dashboards. `form`: up to 800 px, for
-   * settings and forms. `fill`: the whole content area as a flex column, for boards, docs, chat
-   * and calendars; add `min-h-0` when the page scrolls inside itself instead of in `main`.
+   * `list` (default): up to 1400 px, for lists, tables and dashboards. `settings`: up to 1000 px,
+   * for every settings page — admin console, project settings and personal settings — so they
+   * share one column. `form`: up to 800 px, for a single form. `fill`: the whole content area as a
+   * flex column, for boards, docs, chat and calendars; add `min-h-0` when the page scrolls inside
+   * itself instead of in `main`.
    */
-  readonly width?: "list" | "form" | "fill"
+  readonly width?: "list" | "settings" | "form" | "fill"
   readonly className?: string
   readonly children: ReactNode
 }
 
 const PAGE_WIDTH: Record<NonNullable<PageBodyProps["width"]>, string> = {
   list: "max-w-[1400px]",
+  settings: "max-w-[1000px]",
   form: "max-w-[800px]",
   fill: "flex flex-1 flex-col",
 }
@@ -168,6 +207,8 @@ export interface SettingsCardProps {
   readonly onSubmit?: (event: FormEvent<HTMLFormElement>) => void
   /** Marks a card of irreversible actions with a danger outline. */
   readonly tone?: "default" | "danger"
+  /** Puts the content under the title at every width, for tables and results that need the room. */
+  readonly stacked?: boolean
   readonly className?: string
 }
 
@@ -184,12 +225,15 @@ export function SettingsCard({
   footerNote,
   onSubmit,
   tone = "default",
+  stacked = false,
   className,
 }: SettingsCardProps) {
   const titleId = useId()
   const body = (
     <>
-      <div className="grid gap-4 p-4 md:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
+      <div
+        className={`grid gap-4 p-4 md:p-6 ${stacked ? "" : "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8"}`}
+      >
         <div className="min-w-0 space-y-1">
           <h2 id={titleId} className="text-lg font-semibold text-fg-strong">
             {title}
@@ -222,17 +266,41 @@ export function SettingsCard({
 
 export function LoadingRows({ rows = 3 }: { readonly rows?: number }) {
   return (
-    <div className="space-y-3" aria-busy="true">
-      {Array.from({ length: rows }, (_, index) => (
-        <Skeleton key={index} className="h-10 w-full" />
-      ))}
-    </div>
+    <Pending>
+      <div className="space-y-3" aria-busy="true">
+        {Array.from({ length: rows }, (_, index) => (
+          <Skeleton key={index} className="h-10 w-full" />
+        ))}
+      </div>
+    </Pending>
   )
 }
 
 /**
- * Shared empty state. `default` is a page or section block with icon, title, optional description
- * and primary action. `sm` is a compact inline hint for panels: a muted one-liner with an icon.
+ * A page part still loading: its skeleton (`children`) while the server can be reached; offline,
+ * nothing more will arrive until the connection is back, so it says that instead.
+ */
+export function Pending({ children }: { readonly children: ReactNode }) {
+  const { t } = useLingui()
+  const online = useOnline()
+  if (online) return children
+  return (
+    <EmptyState
+      icon={CloudOff}
+      title={t`You are offline`}
+      description={t`This page loads once the connection is back.`}
+    />
+  )
+}
+
+/**
+ * The app's one empty state, in the kit's three sizes:
+ * - `sm`: a muted one-line hint with an icon, for panels and narrow columns (an action, if any,
+ *   follows on the next line);
+ * - `default`: a dashed block with icon tile, title, description and action, for a
+ *   section, table or list inside a page;
+ * - `lg`: the same without the frame and with more room, when it is the whole page (404, a
+ *   workspace with nothing in it yet).
  */
 export function EmptyState({
   icon: Icon,
@@ -245,18 +313,25 @@ export function EmptyState({
   readonly title: string
   readonly description?: string
   readonly action?: ReactNode
-  readonly size?: "default" | "sm"
+  readonly size?: "sm" | "default" | "lg"
 }) {
   if (size === "sm") {
-    return (
+    const hint = (
       <p className="flex items-center gap-2 py-2 text-sm text-fg-muted">
         {Icon !== undefined && <Icon aria-hidden="true" className="size-4 shrink-0" />}
         <span>{title}</span>
       </p>
     )
+    if (action === undefined) return hint
+    return (
+      <div className="pb-2">
+        {hint}
+        {action}
+      </div>
+    )
   }
   return (
-    <Empty className="border">
+    <Empty size={size} className={size === "default" ? "border" : undefined}>
       <EmptyHeader>
         {Icon !== undefined && (
           <EmptyMedia variant="icon">

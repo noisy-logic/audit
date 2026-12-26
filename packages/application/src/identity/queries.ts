@@ -46,7 +46,13 @@ export const setupStatus = Effect.gen(function* () {
   const reads = yield* IdentityReads
   const mailer = yield* Mailer
   const row = yield* reads.findWorkspace()
-  return { needsSetup: row === undefined, emailEnabled: mailer.enabled }
+  return {
+    needsSetup: row === undefined,
+    emailEnabled: mailer.enabled,
+    signupOpen: row?.signupPolicy.mode === "domains" && row.signupPolicy.domains.length > 0,
+    workspaceName: row?.name ?? null,
+    accentColor: row?.settings.accentColor ?? null,
+  }
 })
 
 export const getWorkspace = Effect.gen(function* () {

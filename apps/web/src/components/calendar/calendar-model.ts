@@ -1,7 +1,7 @@
 import { Temporal } from "temporal-polyfill"
 import type { EventOccurrence } from "@audit/domain/calendar/schema"
 import type { CalendarItem as DueItem } from "@audit/domain/tasks/schema"
-import { addDays, allDayDate, fromWall, occurrenceKey } from "../../lib/calendar.ts"
+import { addDays, allDayDate, allDayInstant, fromWall, occurrenceKey } from "../../lib/calendar.ts"
 import type { CalendarView } from "./calendar-search.ts"
 
 export const MINUTES_PER_DAY = 24 * 60
@@ -95,9 +95,12 @@ export const eventEntry = (
   }
 }
 
-/** A task due date as a one-day entry on the day it is due. */
-export const taskEntry = (item: DueItem, timeZone: string, projectKey: string): CalendarEntry => {
-  const date = zoned(item.dueAt, timeZone).toPlainDate().toString()
+/**
+ * A task due date as a one-day entry on the day it is due. Due dates are days, stored as UTC
+ * midnight (like all-day events), so the day is the same in every time zone, as the task shows it.
+ */
+export const taskEntry = (item: DueItem, projectKey: string): CalendarEntry => {
+  const date = allDayDate(item.dueAt)
   return {
     id: `task:${item.id}`,
     kind: "task",
@@ -165,6 +168,22 @@ export const fetchRange = (
   from: (fromWall(first, "00:00", timeZone) ?? new Date()).toISOString(),
   to: (fromWall(addDays(first, count), "00:00", timeZone) ?? new Date()).toISOString(),
 })
+
+/**
+ * The due instants of the days `[first, first + count)`, for the tasks query: due dates are stored
+ * as UTC midnight, so the reader's time zone must not move the window off their days.
+ */
+export const dueRange = (
+  first: string,
+  count: number,
+): { readonly from: string; readonly to: string } => ({
+  from: allDayInstant(first).toISOString(),
+  to: allDayInstant(addDays(first, count)).toISOString(),
+})
+
+/** The due date of a task entry moved by whole days, stored as UTC midnight of the new day. */
+export const shiftedDue = (entry: CalendarEntry, days: number): Date =>
+  allDayInstant(addDays(entry.startDate, days))
 
 /** Whether an entry touches a local day. */
 export const onDay = (entry: CalendarEntry, date: string) =>
@@ -290,4 +309,24 @@ export const instantAt = (date: string, minute: number, timeZone: string): Date 
   const within = minute >= MINUTES_PER_DAY ? 0 : minute
   const time = `${String(Math.floor(within / 60)).padStart(2, "0")}:${String(within % 60).padStart(2, "0")}`
   return fromWall(day, time, timeZone)
+}
+
+/** Minutes a new event's start rounds up to. */
+const NEW_EVENT_STEP = 30
+
+/**
+ * Where a new event starts: on the day in view, at the next half hour when that day is today,
+ * else at 9:00, in `timezone`.
+ */
+export const newEventStart = (day: string, now: number, timezone: string): Date => {
+  const zoned = Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(timezone)
+  const start =
+    zoned.toPlainDate().toString() === day
+      ? zoned.round({
+          smallestUnit: "minute",
+          roundingIncrement: NEW_EVENT_STEP,
+          roundingMode: "ceil",
+        })
+      : Temporal.PlainDate.from(day).toZonedDateTime({ timeZone: timezone, plainTime: "09:00" })
+  return new Date(start.epochMilliseconds)
 }

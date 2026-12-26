@@ -123,9 +123,14 @@ describe("folding", () => {
     const button = view.getByRole("button", { name: "Fold Risks" })
     expect(risks.contains(button)).toBe(false)
     expect(button.nextElementSibling).toBe(risks)
-    // A real button in the tab order, its state announced.
-    expect(button.tabIndex).toBe(0)
+    // A real button, its state announced. Editing, Tab stays with the text (the keys fold);
+    // reading, Tab reaches it.
+    expect(button.tabIndex).toBe(-1)
     expect(button.getAttribute("aria-expanded")).toBe("true")
+    editor.setEditable(false)
+    expect(view.getByRole("button", { name: "Fold Risks" }).tabIndex).toBe(0)
+    editor.setEditable(true)
+    expect(view.getByRole("button", { name: "Fold Risks" }).tabIndex).toBe(-1)
     // Inside a folded section, a heading's toggle goes with it.
     toggle(editor, "Plan")
     expect(view.queryByRole("button", { name: "Fold Risks" })).toBeNull()

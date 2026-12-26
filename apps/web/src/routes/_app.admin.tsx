@@ -5,7 +5,7 @@ import { PageBody } from "../components/feedback.tsx"
 
 /**
  * Owners and admins only; everyone else is sent to the home page. The sidebar's admin view lists
- * the pages; each is a list-width column.
+ * the pages; each uses the settings column shared with project and personal settings.
  */
 export const Route = createFileRoute("/_app/admin")({
   beforeLoad: ({ context }) => {
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_app/admin")({
 
 function AdminLayout() {
   return (
-    <PageBody width="list">
+    <PageBody width="settings">
       <Outlet />
     </PageBody>
   )

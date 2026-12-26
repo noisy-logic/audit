@@ -1,0 +1,554 @@
+/**
+ * The component lifecycle, owner only (`components.manage`):
+ *
+ * - install: check the package (manifest, engine range, id clash), store it, migrate its schema,
+ *   enable it and activate it. A package whose id is installed at a lower version updates it.
+ * - update: deactivate the old version, migrate, store and activate the new one. A failed migration
+ *   rolls back and the old version runs again; a new version that fails to start after its
+ *   migrations ran is left disabled with the error, since the old code may not fit the new schema.
+ * - enable (migrate, enable, activate), disable, uninstall (code goes, data stays) and purge
+ *   (schema and secrets go, confirmed by typing the id).
+ *
+ * Installing, updating and enabling need the owner's password (or a two-factor code) again. Each
+ * step is its own command with its own audit entry, since migrations and activation happen
+ * outside the database transaction. A lifecycle change on one instance takes effect on the others
+ * at their next start.
+ */
+import { CurrentActor } from "@audit/domain/actor"
+import type { ComponentId } from "@audit/domain/components/manifest"
+import type {
+  ComponentSource,
+  EnabledComponent,
+  InstalledComponent,
+  ReauthProof,
+} from "@audit/domain/components/schema"
+import { compareVersions, parseVersion } from "@audit/domain/components/semver"
+import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
+import type { UserId } from "@audit/domain/ids"
+import { Effect, Schema, Semaphore } from "effect"
+import { Authz } from "../authz.ts"
+import * as Command from "../command.ts"
+import { currentUser } from "../current-user.ts"
+import { Reauthentication } from "../identity/ports.ts"
+import { AppConfig } from "../shared/config.ts"
+import { RateLimiter } from "../shared/rate-limiter.ts"
+import { emit, record } from "../trail.ts"
+import { inspectPackage, type InspectedPackage } from "./package.ts"
+import {
+  ComponentBundles,
+  ComponentRuntime,
+  ComponentSchemas,
+  ComponentStore,
+  type StoredComponent,
+} from "./ports.ts"
+
+const requireManage = Effect.gen(function* () {
+  const authz = yield* Authz
+  yield* authz.requireCapability("components.manage")
+})
+
+/** One lifecycle change at a time on this instance. */
+const lifecycle = Semaphore.makeUnsafe(1)
+
+/**
+ * Runs a lifecycle change holding the lifecycle lock. Waiting for the lock can be interrupted (a
+ * client going away); once held, the change runs to the end, so a disconnect never leaves a
+ * component half-enabled, an update with migrations but its old code, or a purge unrecorded.
+ */
+const exclusively = <A, E, R>(change: Effect.Effect<A, E, R>) =>
+  lifecycle.withPermit(Effect.uninterruptible(change))
+
+/** Refused confirmations allowed per person; past them, no credential is even checked. */
+const REAUTH_BUCKET = "reauth"
+
+const requireLoading = Effect.gen(function* () {
+  const config = yield* AppConfig
+  if (!config.components) {
+    return yield* new ValidationError({
+      message: "Components are turned off on this server (COMPONENTS=false)",
+      field: "component",
+    })
+  }
+})
+
+const refused = (message: string) => new Forbidden({ action: "components.manage", message })
+
+/** An audit entry for a refused confirmation, as failed sign-ins have. */
+const recordRefusal = (reason: string) =>
+  Command.make("component.confirmation_failed", {
+    input: Schema.Struct({}),
+    output: Schema.Void,
+    idempotent: false,
+    authorize: () => Effect.void,
+    run: () => record({ action: "component.confirmation_failed", details: { reason } }),
+  }).execute({})
+
+/** Checks the proof itself; `null` when it is accepted, else why not. */
+const checkProof = (userId: UserId, proof: ReauthProof) =>
+  Effect.gen(function* () {
+    const reauth = yield* Reauthentication
+    // A code stands in for the password only where there is no password: with one, it would
+    // trade the password for a six-digit search.
+    if (yield* reauth.hasPassword(userId)) {
+      if (proof.password === undefined || proof.password.length === 0) return "missing" as const
+      const outcome = yield* reauth.password(userId, proof.password)
+      return outcome === "ok" ? null : "The password is not correct"
+    }
+    if (proof.totpCode === undefined) {
+      return "This account has no password; confirm with a code from your authenticator app instead"
+    }
+    const outcome = yield* reauth.totp(userId, proof.totpCode)
+    if (outcome === "ok") return null
+    return outcome === "wrong"
+      ? "The two-factor code is not correct"
+      : "This account has neither a password nor an authenticator app to confirm with; set a password first"
+  })
+
+/**
+ * The owner proves it is them again: their password, or for an account without one, a current
+ * code from their authenticator app. Passkeys cannot be checked here without a browser ceremony.
+ * Runs inside the lifecycle lock, so parallel attempts are counted one after the other: once 10
+ * were refused within 15 minutes, the next is refused without checking anything. Each refusal is
+ * recorded in the audit trail.
+ */
+const confirmOwner = (proof: ReauthProof) =>
+  Effect.gen(function* () {
+    const userId = yield* currentUser("components.manage")
+    const limiter = yield* RateLimiter
+    yield* limiter.peek(REAUTH_BUCKET, userId)
+    const problem = yield* checkProof(userId, proof)
+    if (problem === null) return
+    if (problem === "missing") {
+      return yield* new ValidationError({
+        message: "Enter your password to confirm",
+        field: "password",
+      })
+    }
+    yield* limiter.check(REAUTH_BUCKET, userId).pipe(Effect.ignore)
+    yield* recordRefusal(problem)
+    return yield* refused(problem)
+  })
+
+/**
+ * One lifecycle step as its own command: authorized, recorded as `action` with the component id,
+ * and announced to clients once it commits.
+ */
+const step = <E = never, R = never>(
+  action: string,
+  componentId: ComponentId,
+  details: Record<string, unknown>,
+  run: Effect.Effect<void, E, R> = Effect.void as Effect.Effect<void, E, R>,
+) =>
+  Command.make(action, {
+    input: Schema.Struct({}),
+    output: Schema.Void,
+    idempotent: false,
+    authorize: () => requireManage,
+    run: () =>
+      Effect.gen(function* () {
+        yield* run
+        yield* record({ action, details: { componentId, ...details } })
+        yield* emit({
+          _tag: "ComponentsChanged",
+          componentId,
+          entityId: null,
+          projectId: null,
+          actorId: null,
+          version: null,
+        })
+      }),
+  }).execute({})
+
+const failed = (message: string) => new ValidationError({ message, field: "component" })
+
+/** Marks a component that could not start, keeping it wanted running (it is retried at start). */
+const markFailed = (id: ComponentId, status: "failed" | "disabled", message: string) =>
+  step(
+    "component.failed",
+    id,
+    { status, error: message },
+    Effect.flatMap(ComponentStore, (store) => store.setStatus(id, status, message)),
+  )
+
+/** Activates a stored component; on failure records it and leaves it `onFailure`. */
+const activateOrMark = (row: StoredComponent, onFailure: "failed" | "disabled", prefix = "") =>
+  Effect.flatMap(ComponentRuntime, (runtime) => runtime.activate(row)).pipe(
+    Effect.catchTag("ComponentActivationFailed", (error) =>
+      markFailed(row.id, onFailure, `${prefix}${error.message}`).pipe(
+        Effect.andThen(Effect.fail(failed(`${prefix}${error.message}`))),
+      ),
+    ),
+  )
+
+const migrate = (id: ComponentId, inspected: InspectedPackage) =>
+  Effect.gen(function* () {
+    const schemas = yield* ComponentSchemas
+    const ran = yield* schemas.migrate(id, inspected.migrations)
+    if (ran.length > 0)
+      yield* step("component.migrated", id, { version: inspected.manifest.version, ran })
+  })
+
+const asRow = (stored: StoredComponent | undefined, id: ComponentId) =>
+  stored === undefined
+    ? Effect.fail(new NotFound({ entity: "component", id }))
+    : Effect.succeed(stored)
+
+/** The stored component, which must still be installed. */
+const installed = (id: ComponentId) =>
+  Effect.gen(function* () {
+    const store = yield* ComponentStore
+    const row = yield* asRow(yield* store.find(id), id)
+    if (row.status === "uninstalled") return yield* new NotFound({ entity: "component", id })
+    return row
+  })
+
+const appVersion = Effect.map(ComponentRuntime, (runtime) => runtime.version)
+
+const toInstalled = (row: StoredComponent, active: ReadonlySet<string>): InstalledComponent => ({
+  id: row.id,
+  name: row.name,
+  version: row.version,
+  description: row.manifest.description,
+  author: row.manifest.author ?? null,
+  homepage: row.manifest.homepage ?? null,
+  permissions: row.manifest.permissions,
+  status: row.status,
+  lastError: row.lastError,
+  source: row.source,
+  active: active.has(row.id),
+  installedAt: row.installedAt,
+  updatedAt: row.updatedAt,
+})
+
+const describe = (id: ComponentId) =>
+  Effect.gen(function* () {
+    const store = yield* ComponentStore
+    const runtime = yield* ComponentRuntime
+    const row = yield* asRow(yield* store.find(id), id)
+    const active = new Set((yield* runtime.active()).map((component) => component.id))
+    return toInstalled(row, active)
+  })
+
+/** Installs or updates from a package the owner chose; the password check comes first. */
+const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    yield* requireLoading
+    yield* confirmOwner(proof)
+    const inspected = yield* inspectPackage(zip, yield* appVersion)
+    const { manifest } = inspected
+    const id = manifest.id
+    const store = yield* ComponentStore
+    const runtime = yield* ComponentRuntime
+    const actor = yield* CurrentActor
+    const installedBy = actor._tag === "user" ? actor.userId : null
+    const row = { manifest, bytes: inspected.bytes, sha256: inspected.sha256, source, installedBy }
+    const existing = yield* store.find(id)
+    const order =
+      existing === undefined
+        ? 1
+        : compareVersions(parseVersion(manifest.version)!, parseVersion(existing.version)!)
+    // Its kept data was migrated for the version that wrote it: older code may not fit it.
+    if (existing?.status === "uninstalled" && order < 0) {
+      return yield* failed(
+        `${manifest.name} ${existing.version} left its data behind; going back to ${manifest.version} needs a purge of that data first`,
+      )
+    }
+
+    if (existing === undefined || existing.status === "uninstalled") {
+      yield* step(
+        "component.installed",
+        id,
+        { version: manifest.version, source, sha256: inspected.sha256 },
+        store.savePackage(row, "disabled"),
+      )
+      yield* migrate(id, inspected).pipe(
+        Effect.catchTag("ComponentMigrationFailed", (error) =>
+          markFailed(id, "disabled", `Its migrations failed: ${error.message}`).pipe(
+            Effect.andThen(Effect.fail(failed(`Its migrations failed: ${error.message}`))),
+          ),
+        ),
+      )
+      yield* step(
+        "component.enabled",
+        id,
+        { version: manifest.version },
+        store.setStatus(id, "enabled", null),
+      )
+      yield* activateOrMark(yield* installed(id), "failed")
+      yield* step("component.activated", id, { version: manifest.version })
+      return yield* describe(id)
+    }
+
+    if (order === 0) {
+      return yield* new Conflict({
+        message: `${manifest.name} ${manifest.version} is already installed`,
+      })
+    }
+    if (order < 0) {
+      return yield* failed(
+        `${manifest.name} ${existing.version} is installed; going back to ${manifest.version} is not supported`,
+      )
+    }
+
+    // An update: the old version stops while the new one's migrations run.
+    const wasRunning = (yield* runtime.active()).some((component) => component.id === id)
+    yield* runtime.deactivate(id)
+    const migration = yield* Effect.result(
+      Effect.flatMap(ComponentSchemas, (schemas) => schemas.migrate(id, inspected.migrations)),
+    )
+    if (migration._tag === "Failure") {
+      const message = `Update to ${manifest.version} failed in its migrations, nothing changed: ${migration.failure.message}`
+      yield* step("component.update_failed", id, {
+        from: existing.version,
+        to: manifest.version,
+        error: message,
+      })
+      if (wasRunning) yield* activateOrMark(existing, "failed").pipe(Effect.ignore)
+      return yield* failed(message)
+    }
+    const ran = migration.success
+    if (ran.length > 0) yield* step("component.migrated", id, { version: manifest.version, ran })
+    yield* step(
+      "component.updated",
+      id,
+      { from: existing.version, to: manifest.version, source, sha256: inspected.sha256 },
+      store.savePackage(row, "enabled"),
+    )
+    yield* activateOrMark(
+      yield* installed(id),
+      // The old code may not fit the migrated schema, so neither version runs.
+      ran.length > 0 ? "disabled" : "failed",
+      `Version ${manifest.version} failed to start${ran.length > 0 ? " after its migrations ran" : ""}: `,
+    )
+    yield* step("component.activated", id, { version: manifest.version })
+    return yield* describe(id)
+  }).pipe(exclusively)
+
+/** Installs (or updates to) a package from the bundled components folder. */
+export const installBundled = (file: string, proof: ReauthProof) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    const bundles = yield* ComponentBundles
+    const zip = yield* bundles.open(file)
+    if (zip === undefined) return yield* new NotFound({ entity: "bundled component", id: file })
+    return yield* installPackage(zip, "bundled", proof)
+  })
+
+/** Installs (or updates to) an uploaded package; refused unless the server allows uploads. */
+export const installUpload = (zip: Blob, proof: ReauthProof) =>
+  Effect.gen(function* () {
+    yield* requireUploads
+    return yield* installPackage(zip, "upload", proof)
+  })
+
+/** Checked before an upload's body is read. */
+export const requireUploads = Effect.gen(function* () {
+  yield* requireManage
+  const config = yield* AppConfig
+  if (!config.componentUploads) {
+    return yield* new Forbidden({
+      action: "components.manage",
+      message:
+        "Uploading components is turned off on this server; set COMPONENT_UPLOADS=true to allow it, or install a bundled component",
+    })
+  }
+})
+
+export const enableComponent = (id: ComponentId, proof: ReauthProof) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    yield* requireLoading
+    yield* confirmOwner(proof)
+    const store = yield* ComponentStore
+    const row = yield* installed(id)
+    const bytes = yield* store.readPackage(id)
+    if (bytes === undefined) return yield* new NotFound({ entity: "component", id })
+    // Migrations a failed install never finished run now; finished ones are skipped.
+    const inspected = yield* inspectPackage(new Blob([bytes]), yield* appVersion)
+    yield* migrate(id, inspected).pipe(
+      Effect.catchTag("ComponentMigrationFailed", (error) =>
+        markFailed(id, "disabled", `Its migrations failed: ${error.message}`).pipe(
+          Effect.andThen(Effect.fail(failed(`Its migrations failed: ${error.message}`))),
+        ),
+      ),
+    )
+    yield* step(
+      "component.enabled",
+      id,
+      { version: row.version },
+      store.setStatus(id, "enabled", null),
+    )
+    yield* activateOrMark(row, "failed")
+    yield* step("component.activated", id, { version: row.version })
+    return yield* describe(id)
+  }).pipe(exclusively)
+
+export const disableComponent = (id: ComponentId) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    const store = yield* ComponentStore
+    const runtime = yield* ComponentRuntime
+    const row = yield* installed(id)
+    yield* runtime.deactivate(id)
+    yield* runtime.retire(id, { dropJobs: false })
+    yield* step(
+      "component.disabled",
+      id,
+      { version: row.version },
+      store.setStatus(id, "disabled", null),
+    )
+    return yield* describe(id)
+  }).pipe(exclusively)
+
+export const uninstallComponent = (id: ComponentId) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    const store = yield* ComponentStore
+    const runtime = yield* ComponentRuntime
+    const row = yield* installed(id)
+    yield* runtime.deactivate(id)
+    yield* runtime.retire(id, { dropJobs: true })
+    yield* step("component.uninstalled", id, { version: row.version }, store.uninstall(id))
+    return yield* describe(id)
+  }).pipe(exclusively)
+
+/** Drops an uninstalled component's schema and secrets; the owner types its id to confirm. */
+export const purgeComponent = (id: ComponentId, confirm: string) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    const store = yield* ComponentStore
+    const schemas = yield* ComponentSchemas
+    const row = yield* asRow(yield* store.find(id), id)
+    if (confirm !== id) {
+      return yield* new ValidationError({
+        message: `Type the component's id (${id}) to confirm`,
+        field: "confirm",
+      })
+    }
+    if (row.status !== "uninstalled") {
+      return yield* new ValidationError({
+        message: "Uninstall the component before purging its data",
+        field: "component",
+      })
+    }
+    // The purge runs on the owner login; the entry is written once it is done.
+    yield* schemas.purge(id)
+    yield* step("component.purged", id, { version: row.version })
+  }).pipe(exclusively)
+
+/** Installed and bundled components, for the owner. */
+export const listComponents = Effect.gen(function* () {
+  yield* requireManage
+  const store = yield* ComponentStore
+  const runtime = yield* ComponentRuntime
+  const bundles = yield* ComponentBundles
+  const config = yield* AppConfig
+  const active = new Set((yield* runtime.active()).map((component) => component.id))
+  const rows = yield* store.list()
+  const version = runtime.version
+  const available = yield* Effect.forEach(yield* bundles.list(), (file) =>
+    Effect.gen(function* () {
+      const zip = yield* bundles.open(file)
+      const inspected =
+        zip === undefined
+          ? yield* Effect.fail(new ValidationError({ message: "The file is gone" }))
+          : yield* inspectPackage(zip, version)
+      const manifest = inspected.manifest
+      return {
+        file,
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        description: manifest.description,
+        permissions: manifest.permissions,
+        problem: null,
+      }
+    }).pipe(
+      Effect.catchTag("ValidationError", (error) =>
+        Effect.succeed({
+          file,
+          id: null,
+          name: null,
+          version: null,
+          description: null,
+          permissions: [],
+          problem: error.message,
+        }),
+      ),
+    ),
+  )
+  return {
+    installed: rows.map((row) => toInstalled(row, active)),
+    available,
+    uploads: config.componentUploads,
+    safeMode: !config.components,
+  }
+})
+
+/** The components running here, as the web client loads them: any signed-in member. */
+export const enabledComponents = Effect.gen(function* () {
+  yield* currentUser("components.read")
+  const runtime = yield* ComponentRuntime
+  return (yield* runtime.active()).map(({ id, version, manifest, sha256 }): EnabledComponent => ({
+    id,
+    version,
+    name: manifest.name,
+    contributes: manifest.contributes ?? {},
+    permissionsPolicy: manifest.permissionsPolicy ?? [],
+    web: manifest.web === undefined ? null : `/components/${id}/${sha256}/${manifest.web}`,
+    style: manifest.style === undefined ? null : `/components/${id}/${sha256}/${manifest.style}`,
+  }))
+})
+
+/** Search results from every running component, for the signed-in person. */
+export const searchComponents = (text: string) =>
+  Effect.gen(function* () {
+    const userId = yield* currentUser("search")
+    const runtime = yield* ComponentRuntime
+    if (text.trim().length === 0) return []
+    return yield* runtime.search({ userId, text: text.trim(), limit: 10 })
+  })
+
+/**
+ * Starts the enabled components (and retries failed ones) when the server starts, as the system.
+ * One that fails is marked failed with its error; the others and the server go on.
+ */
+export const startComponents = Effect.gen(function* () {
+  const config = yield* AppConfig
+  if (!config.components) {
+    yield* Effect.logWarning("Components are turned off (COMPONENTS=false); none was loaded")
+    return
+  }
+  const store = yield* ComponentStore
+  const runtime = yield* ComponentRuntime
+  for (const listed of yield* store.list()) {
+    if (listed.status !== "enabled" && listed.status !== "failed") continue
+    // Each one under the lifecycle lock, as a change the owner makes meanwhile could race it.
+    yield* exclusively(
+      Effect.gen(function* () {
+        const row = yield* store.find(listed.id)
+        if (row === undefined || (row.status !== "enabled" && row.status !== "failed")) return
+        const started = yield* Effect.result(runtime.activate(row))
+        if (started._tag === "Success") {
+          if (row.status === "failed") {
+            yield* step(
+              "component.activated",
+              row.id,
+              { version: row.version },
+              store.setStatus(row.id, "enabled", null),
+            )
+          }
+          return
+        }
+        const message = started.failure.message
+        yield* Effect.logError(`Component ${row.id} failed to start`, message)
+        if (row.status !== "failed" || row.lastError !== message)
+          yield* markFailed(row.id, "failed", message)
+      }),
+    )
+  }
+}).pipe(
+  Effect.provideService(CurrentActor, { _tag: "system", reason: "components" }),
+  Effect.catchCause((cause) => Effect.logError("Starting components failed", cause)),
+)

@@ -6,6 +6,7 @@ import { Archive, FolderKanban, Plus, SearchX } from "lucide-react"
 import { useState } from "react"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Badge } from "@audit/ui/badge.tsx"
+import { ProjectKey } from "../components/project-key.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import {
@@ -20,7 +21,7 @@ import {
   TableRow,
 } from "@audit/ui/table.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../components/actions/entity-menu.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { FilterBar } from "../components/filter-bar.tsx"
 import { useSettingsLabels } from "../components/project-settings/options.ts"
 import { ProjectCreateDialog } from "../components/project-create-dialog.tsx"
@@ -70,15 +71,17 @@ function ProjectsPage() {
   const body = (() => {
     if (projects.isPending) {
       return (
-        <div aria-busy="true" className="divide-y divide-hairline">
-          {Array.from({ length: 5 }, (_, index) => (
-            <div key={index} className="flex items-center gap-3 px-3 py-3">
-              <Skeleton className="h-5 w-12" />
-              <Skeleton className="h-4 flex-1" />
-              <Skeleton className="h-4 w-20 max-sm:hidden" />
-            </div>
-          ))}
-        </div>
+        <Pending>
+          <div aria-busy="true" className="divide-y divide-hairline">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="flex items-center gap-3 px-3 py-3">
+                <Skeleton className="h-5 w-12" />
+                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="h-4 w-20 max-sm:hidden" />
+              </div>
+            ))}
+          </div>
+        </Pending>
       )
     }
     if (projects.isError) {
@@ -230,13 +233,11 @@ function ProjectRow({ project }: { readonly project: ProjectSummary }) {
       <TableRow>
         <TableCell className="whitespace-normal">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono">
-              {project.key}
-            </Badge>
+            <ProjectKey value={project.key} />
             <Link
               to="/p/$key/board"
               params={{ key: project.key }}
-              className="min-w-0 rounded-sm font-medium text-fg-strong outline-none hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+              className="min-w-0 rounded-sm font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {project.metadataOnly ? t`Restricted project` : project.name}
             </Link>

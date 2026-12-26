@@ -26,7 +26,8 @@ export interface OpenNotification {
 export interface NewNotification {
   readonly userId: UserId
   readonly kind: NotificationKind
-  readonly entityId: EntityId
+  /** `null` only for `component` notifications. */
+  readonly entityId: EntityId | null
   readonly actorId: UserId | null
   readonly payload: Record<string, unknown>
   readonly groupKey: string
@@ -36,7 +37,7 @@ export interface NotificationRecord {
   readonly id: NotificationId
   readonly userId: UserId
   readonly kind: NotificationKind
-  readonly entityId: EntityId
+  readonly entityId: EntityId | null
   readonly actorId: UserId | null
   readonly payload: Record<string, unknown>
   readonly archivedAt: Date | null
@@ -104,7 +105,9 @@ export interface NotificationStoreShape {
   /** The person's unread, unarchived notifications. */
   readonly listUnread: (
     userId: UserId,
-  ) => Effect.Effect<ReadonlyArray<{ readonly id: NotificationId; readonly entityId: EntityId }>>
+  ) => Effect.Effect<
+    ReadonlyArray<{ readonly id: NotificationId; readonly entityId: EntityId | null }>
+  >
   /** Project of an entity, or `null` when it has none or does not exist. */
   readonly findEntityProject: (entityId: EntityId) => Effect.Effect<ProjectId | null>
   /** Adds a watcher. Idempotent. */
@@ -159,6 +162,8 @@ export interface NotificationReadsShape {
     viewer: UserId,
     archived: boolean,
   ) => Effect.Effect<ReadonlyArray<Notification>>
+  /** How many of the notifications `listNotifications` lists for the open inbox are unread. */
+  readonly countUnreadNotifications: (viewer: UserId) => Effect.Effect<number>
   readonly listPrefs: (userId: UserId) => Effect.Effect<ReadonlyArray<NotificationPref>>
   readonly findQuietHours: (userId: UserId) => Effect.Effect<QuietHours | undefined>
   readonly hasPushSubscription: (userId: UserId) => Effect.Effect<boolean>

@@ -1,0 +1,6 @@
+/* Mail's own styles beyond its x: utility classes. */
+
+/* Message rows keep their tabular dates aligned. */
+time {
+  font-variant-numeric: tabular-nums;
+}

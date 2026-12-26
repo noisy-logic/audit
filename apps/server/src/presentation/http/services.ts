@@ -1,3 +1,4 @@
+import type { ComponentRuntime } from "@audit/application/components/ports"
 import type { Sessions } from "@audit/application/identity/sessions"
 import type { SetupToken } from "@audit/application/identity/setup-token"
 import type { Presence } from "@audit/application/realtime/presence"
@@ -13,3 +14,4 @@ export type ServerServices =
   | SetupToken
   | Presence
   | Realtime
+  | ComponentRuntime

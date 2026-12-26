@@ -34,6 +34,7 @@ import { Route as AppAdminAccessRouteImport } from './routes/_app.admin.access'
 import { Route as AppAdminAiRouteImport } from './routes/_app.admin.ai'
 import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
 import { Route as AppAdminBrandingRouteImport } from './routes/_app.admin.branding'
+import { Route as AppAdminComponentsRouteImport } from './routes/_app.admin.components'
 import { Route as AppAdminEmailRouteImport } from './routes/_app.admin.email'
 import { Route as AppAdminInvitesRouteImport } from './routes/_app.admin.invites'
 import { Route as AppAdminMaintenanceRouteImport } from './routes/_app.admin.maintenance'
@@ -48,6 +49,7 @@ import { Route as AppDocsIndexRouteImport } from './routes/_app.docs.index'
 import { Route as AppDocsDocIdRouteImport } from './routes/_app.docs.$docId'
 import { Route as AppPKeyRouteImport } from './routes/_app.p.$key'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
 import { Route as AppSettingsAssistantRouteImport } from './routes/_app.settings.assistant'
 import { Route as AppSettingsEditorRouteImport } from './routes/_app.settings.editor'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app.settings.notifications'
@@ -59,11 +61,14 @@ import { Route as AppChatChatIndexRouteImport } from './routes/_app._chat.chat.i
 import { Route as AppChatDmUserIdRouteImport } from './routes/_app._chat.dm.$userId'
 import { Route as AppAdminChannelsChannelIdRouteImport } from './routes/_app.admin.channels.$channelId'
 import { Route as AppAdminDocsDocIdRouteImport } from './routes/_app.admin.docs.$docId'
+import { Route as AppAdminXComponentIdRouteImport } from './routes/_app.admin.x.$componentId'
 import { Route as AppPKeyBoardRouteImport } from './routes/_app.p.$key.board'
 import { Route as AppPKeyCalendarRouteImport } from './routes/_app.p.$key.calendar'
 import { Route as AppPKeyGraphRouteImport } from './routes/_app.p.$key.graph'
 import { Route as AppPKeyListRouteImport } from './routes/_app.p.$key.list'
 import { Route as AppPKeySettingsRouteImport } from './routes/_app.p.$key.settings'
+import { Route as AppSettingsXComponentIdRouteImport } from './routes/_app.settings.x.$componentId'
+import { Route as AppXComponentIdSplatRouteImport } from './routes/_app.x.$componentId.$'
 import { Route as AppPKeyDocsIndexRouteImport } from './routes/_app.p.$key.docs.index'
 import { Route as AppPKeyDocsDocIdRouteImport } from './routes/_app.p.$key.docs.$docId'
 import { Route as AppPKeyTNumberRouteImport } from './routes/_app.p.$key.t.$number'
@@ -192,6 +197,11 @@ const AppAdminBrandingRoute = AppAdminBrandingRouteImport.update({
   path: '/branding',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminComponentsRoute = AppAdminComponentsRouteImport.update({
+  id: '/components',
+  path: '/components',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminEmailRoute = AppAdminEmailRouteImport.update({
   id: '/email',
   path: '/email',
@@ -262,6 +272,11 @@ const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   path: '/projects/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsAssistantRoute = AppSettingsAssistantRouteImport.update({
   id: '/assistant',
   path: '/assistant',
@@ -319,6 +334,11 @@ const AppAdminDocsDocIdRoute = AppAdminDocsDocIdRouteImport.update({
   path: '/docs/$docId',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminXComponentIdRoute = AppAdminXComponentIdRouteImport.update({
+  id: '/x/$componentId',
+  path: '/x/$componentId',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppPKeyBoardRoute = AppPKeyBoardRouteImport.update({
   id: '/board',
   path: '/board',
@@ -343,6 +363,16 @@ const AppPKeySettingsRoute = AppPKeySettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppPKeyRoute,
+} as any)
+const AppSettingsXComponentIdRoute = AppSettingsXComponentIdRouteImport.update({
+  id: '/x/$componentId',
+  path: '/x/$componentId',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppXComponentIdSplatRoute = AppXComponentIdSplatRouteImport.update({
+  id: '/x/$componentId/$',
+  path: '/x/$componentId/$',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppPKeyDocsIndexRoute = AppPKeyDocsIndexRouteImport.update({
   id: '/docs/',
@@ -389,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/components': typeof AppAdminComponentsRoute
   '/admin/email': typeof AppAdminEmailRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/maintenance': typeof AppAdminMaintenanceRoute
@@ -410,15 +441,19 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AppAdminIndexRoute
   '/docs/': typeof AppDocsIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
   '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/dm/$userId': typeof AppChatDmUserIdRoute
   '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
   '/admin/docs/$docId': typeof AppAdminDocsDocIdRoute
+  '/admin/x/$componentId': typeof AppAdminXComponentIdRoute
   '/p/$key/board': typeof AppPKeyBoardRoute
   '/p/$key/calendar': typeof AppPKeyCalendarRoute
   '/p/$key/graph': typeof AppPKeyGraphRoute
   '/p/$key/list': typeof AppPKeyListRoute
   '/p/$key/settings': typeof AppPKeySettingsRoute
+  '/settings/x/$componentId': typeof AppSettingsXComponentIdRoute
+  '/x/$componentId/$': typeof AppXComponentIdSplatRoute
   '/chat/': typeof AppChatChatIndexRoute
   '/p/$key/docs/$docId': typeof AppPKeyDocsDocIdRoute
   '/p/$key/t/$number': typeof AppPKeyTNumberRoute
@@ -438,7 +473,6 @@ export interface FileRoutesByTo {
   '/inbox': typeof AppInboxRoute
   '/my-tasks': typeof AppMyTasksRoute
   '/search': typeof AppSearchRoute
-  '/settings': typeof AppSettingsRouteWithChildren
   '/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
   '/saved': typeof AppChatSavedRoute
@@ -447,6 +481,7 @@ export interface FileRoutesByTo {
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/components': typeof AppAdminComponentsRoute
   '/admin/email': typeof AppAdminEmailRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/maintenance': typeof AppAdminMaintenanceRoute
@@ -468,15 +503,19 @@ export interface FileRoutesByTo {
   '/admin': typeof AppAdminIndexRoute
   '/docs': typeof AppDocsIndexRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
   '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/dm/$userId': typeof AppChatDmUserIdRoute
   '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
   '/admin/docs/$docId': typeof AppAdminDocsDocIdRoute
+  '/admin/x/$componentId': typeof AppAdminXComponentIdRoute
   '/p/$key/board': typeof AppPKeyBoardRoute
   '/p/$key/calendar': typeof AppPKeyCalendarRoute
   '/p/$key/graph': typeof AppPKeyGraphRoute
   '/p/$key/list': typeof AppPKeyListRoute
   '/p/$key/settings': typeof AppPKeySettingsRoute
+  '/settings/x/$componentId': typeof AppSettingsXComponentIdRoute
+  '/x/$componentId/$': typeof AppXComponentIdSplatRoute
   '/chat': typeof AppChatChatIndexRoute
   '/p/$key/docs/$docId': typeof AppPKeyDocsDocIdRoute
   '/p/$key/t/$number': typeof AppPKeyTNumberRoute
@@ -509,6 +548,7 @@ export interface FileRoutesById {
   '/_app/admin/ai': typeof AppAdminAiRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/branding': typeof AppAdminBrandingRoute
+  '/_app/admin/components': typeof AppAdminComponentsRoute
   '/_app/admin/email': typeof AppAdminEmailRoute
   '/_app/admin/invites': typeof AppAdminInvitesRoute
   '/_app/admin/maintenance': typeof AppAdminMaintenanceRoute
@@ -530,15 +570,19 @@ export interface FileRoutesById {
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/docs/': typeof AppDocsIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/_chat/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/_app/_chat/dm/$userId': typeof AppChatDmUserIdRoute
   '/_app/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
   '/_app/admin/docs/$docId': typeof AppAdminDocsDocIdRoute
+  '/_app/admin/x/$componentId': typeof AppAdminXComponentIdRoute
   '/_app/p/$key/board': typeof AppPKeyBoardRoute
   '/_app/p/$key/calendar': typeof AppPKeyCalendarRoute
   '/_app/p/$key/graph': typeof AppPKeyGraphRoute
   '/_app/p/$key/list': typeof AppPKeyListRoute
   '/_app/p/$key/settings': typeof AppPKeySettingsRoute
+  '/_app/settings/x/$componentId': typeof AppSettingsXComponentIdRoute
+  '/_app/x/$componentId/$': typeof AppXComponentIdSplatRoute
   '/_app/_chat/chat/': typeof AppChatChatIndexRoute
   '/_app/p/$key/docs/$docId': typeof AppPKeyDocsDocIdRoute
   '/_app/p/$key/t/$number': typeof AppPKeyTNumberRoute
@@ -570,6 +614,7 @@ export interface FileRouteTypes {
     | '/admin/ai'
     | '/admin/audit'
     | '/admin/branding'
+    | '/admin/components'
     | '/admin/email'
     | '/admin/invites'
     | '/admin/maintenance'
@@ -591,15 +636,19 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/docs/'
     | '/projects/'
+    | '/settings/'
     | '/c/$channelId'
     | '/dm/$userId'
     | '/admin/channels/$channelId'
     | '/admin/docs/$docId'
+    | '/admin/x/$componentId'
     | '/p/$key/board'
     | '/p/$key/calendar'
     | '/p/$key/graph'
     | '/p/$key/list'
     | '/p/$key/settings'
+    | '/settings/x/$componentId'
+    | '/x/$componentId/$'
     | '/chat/'
     | '/p/$key/docs/$docId'
     | '/p/$key/t/$number'
@@ -619,7 +668,6 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/my-tasks'
     | '/search'
-    | '/settings'
     | '/tags'
     | '/join/$token'
     | '/saved'
@@ -628,6 +676,7 @@ export interface FileRouteTypes {
     | '/admin/ai'
     | '/admin/audit'
     | '/admin/branding'
+    | '/admin/components'
     | '/admin/email'
     | '/admin/invites'
     | '/admin/maintenance'
@@ -649,15 +698,19 @@ export interface FileRouteTypes {
     | '/admin'
     | '/docs'
     | '/projects'
+    | '/settings'
     | '/c/$channelId'
     | '/dm/$userId'
     | '/admin/channels/$channelId'
     | '/admin/docs/$docId'
+    | '/admin/x/$componentId'
     | '/p/$key/board'
     | '/p/$key/calendar'
     | '/p/$key/graph'
     | '/p/$key/list'
     | '/p/$key/settings'
+    | '/settings/x/$componentId'
+    | '/x/$componentId/$'
     | '/chat'
     | '/p/$key/docs/$docId'
     | '/p/$key/t/$number'
@@ -689,6 +742,7 @@ export interface FileRouteTypes {
     | '/_app/admin/ai'
     | '/_app/admin/audit'
     | '/_app/admin/branding'
+    | '/_app/admin/components'
     | '/_app/admin/email'
     | '/_app/admin/invites'
     | '/_app/admin/maintenance'
@@ -710,15 +764,19 @@ export interface FileRouteTypes {
     | '/_app/admin/'
     | '/_app/docs/'
     | '/_app/projects/'
+    | '/_app/settings/'
     | '/_app/_chat/c/$channelId'
     | '/_app/_chat/dm/$userId'
     | '/_app/admin/channels/$channelId'
     | '/_app/admin/docs/$docId'
+    | '/_app/admin/x/$componentId'
     | '/_app/p/$key/board'
     | '/_app/p/$key/calendar'
     | '/_app/p/$key/graph'
     | '/_app/p/$key/list'
     | '/_app/p/$key/settings'
+    | '/_app/settings/x/$componentId'
+    | '/_app/x/$componentId/$'
     | '/_app/_chat/chat/'
     | '/_app/p/$key/docs/$docId'
     | '/_app/p/$key/t/$number'
@@ -913,6 +971,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminBrandingRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/components': {
+      id: '/_app/admin/components'
+      path: '/components'
+      fullPath: '/admin/components'
+      preLoaderRoute: typeof AppAdminComponentsRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/email': {
       id: '/_app/admin/email'
       path: '/email'
@@ -1011,6 +1076,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/assistant': {
       id: '/_app/settings/assistant'
       path: '/assistant'
@@ -1088,6 +1160,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminDocsDocIdRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/x/$componentId': {
+      id: '/_app/admin/x/$componentId'
+      path: '/x/$componentId'
+      fullPath: '/admin/x/$componentId'
+      preLoaderRoute: typeof AppAdminXComponentIdRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/p/$key/board': {
       id: '/_app/p/$key/board'
       path: '/board'
@@ -1122,6 +1201,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/p/$key/settings'
       preLoaderRoute: typeof AppPKeySettingsRouteImport
       parentRoute: typeof AppPKeyRoute
+    }
+    '/_app/settings/x/$componentId': {
+      id: '/_app/settings/x/$componentId'
+      path: '/x/$componentId'
+      fullPath: '/settings/x/$componentId'
+      preLoaderRoute: typeof AppSettingsXComponentIdRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/x/$componentId/$': {
+      id: '/_app/x/$componentId/$'
+      path: '/x/$componentId/$'
+      fullPath: '/x/$componentId/$'
+      preLoaderRoute: typeof AppXComponentIdSplatRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/p/$key/docs/': {
       id: '/_app/p/$key/docs/'
@@ -1189,6 +1282,7 @@ interface AppAdminRouteChildren {
   AppAdminAiRoute: typeof AppAdminAiRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminBrandingRoute: typeof AppAdminBrandingRoute
+  AppAdminComponentsRoute: typeof AppAdminComponentsRoute
   AppAdminEmailRoute: typeof AppAdminEmailRoute
   AppAdminInvitesRoute: typeof AppAdminInvitesRoute
   AppAdminMaintenanceRoute: typeof AppAdminMaintenanceRoute
@@ -1202,6 +1296,7 @@ interface AppAdminRouteChildren {
   AppAdminIndexRoute: typeof AppAdminIndexRoute
   AppAdminChannelsChannelIdRoute: typeof AppAdminChannelsChannelIdRoute
   AppAdminDocsDocIdRoute: typeof AppAdminDocsDocIdRoute
+  AppAdminXComponentIdRoute: typeof AppAdminXComponentIdRoute
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
@@ -1209,6 +1304,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAiRoute: AppAdminAiRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminBrandingRoute: AppAdminBrandingRoute,
+  AppAdminComponentsRoute: AppAdminComponentsRoute,
   AppAdminEmailRoute: AppAdminEmailRoute,
   AppAdminInvitesRoute: AppAdminInvitesRoute,
   AppAdminMaintenanceRoute: AppAdminMaintenanceRoute,
@@ -1222,6 +1318,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminIndexRoute: AppAdminIndexRoute,
   AppAdminChannelsChannelIdRoute: AppAdminChannelsChannelIdRoute,
   AppAdminDocsDocIdRoute: AppAdminDocsDocIdRoute,
+  AppAdminXComponentIdRoute: AppAdminXComponentIdRoute,
 }
 
 const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
@@ -1235,6 +1332,8 @@ interface AppSettingsRouteChildren {
   AppSettingsPrivacyRoute: typeof AppSettingsPrivacyRoute
   AppSettingsProfileRoute: typeof AppSettingsProfileRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppSettingsXComponentIdRoute: typeof AppSettingsXComponentIdRoute
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
@@ -1244,6 +1343,8 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsPrivacyRoute: AppSettingsPrivacyRoute,
   AppSettingsProfileRoute: AppSettingsProfileRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppSettingsXComponentIdRoute: AppSettingsXComponentIdRoute,
 }
 
 const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
@@ -1291,6 +1392,7 @@ interface AppRouteChildren {
   AppPKeyRoute: typeof AppPKeyRouteWithChildren
   AppDocsIndexRoute: typeof AppDocsIndexRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppXComponentIdSplatRoute: typeof AppXComponentIdSplatRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1309,6 +1411,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPKeyRoute: AppPKeyRouteWithChildren,
   AppDocsIndexRoute: AppDocsIndexRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppXComponentIdSplatRoute: AppXComponentIdSplatRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

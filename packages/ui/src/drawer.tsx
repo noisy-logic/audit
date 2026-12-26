@@ -2,6 +2,7 @@ import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { cn } from "cn"
 import type * as React from "react"
 import { backdropClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 /**
  * A bottom sheet that can be swiped down to close. Import it only where it is used: its gesture
@@ -17,7 +18,7 @@ export function DrawerContent({
   ...props
 }: Omit<DrawerPrimitive.Popup.Props, "className"> & { readonly className?: string }) {
   return (
-    <DrawerPrimitive.Portal>
+    <DrawerPrimitive.Portal {...usePortalAttributes()}>
       <DrawerPrimitive.Backdrop
         className={cn(backdropClass, "opacity-[calc(1-var(--drawer-swipe-progress,0))]")}
       />

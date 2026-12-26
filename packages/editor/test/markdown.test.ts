@@ -170,6 +170,106 @@ describe("tables", () => {
   })
 })
 
+/** A cell whose paragraph has an id, as every cell made in the editor does. */
+const idCell = (type: string, value: string, id: string, attrs: Record<string, unknown> = {}) => ({
+  type,
+  attrs: { colspan: 1, rowspan: 1, colwidth: null, align: null, ...attrs },
+  content: [withId(para(text(value)), id)],
+})
+const row = (...content: JsonNode[]): JsonNode => ({ type: "tableRow", content })
+const table = (...content: JsonNode[]): JsonNode => ({
+  type: "table",
+  attrs: { id: "t1" },
+  content,
+})
+/** Each cell as its paragraph's id (`-` for none) and text. */
+const cellTexts = (node: JsonNode) =>
+  node.content!.map((r) =>
+    r.content!.map(
+      (c) => `${c.content![0]!.attrs?.id ?? "-"}:${c.content![0]!.content?.[0]?.text}`,
+    ),
+  )
+
+describe("tables: an edited preview wins over the JSON before it", () => {
+  const stored = table(
+    row(
+      idCell("tableHeader", "a", "h1", { colwidth: [150] }),
+      idCell("tableHeader", "b", "h2", { align: "right" }),
+    ),
+    row(idCell("tableHeader", "1", "c1"), idCell("tableCell", "2", "c2", { align: "center" })),
+    row(idCell("tableHeader", "3", "c3"), idCell("tableCell", "4", "c4")),
+  )
+  /** The lossless Markdown of `stored`, with `edit` applied to its visible table. */
+  const edited = (edit: (preview: string) => string) => {
+    const markdown = jsonToMarkdown(doc(stored), { mode: "lossless" })
+    const [comment, ...rest] = markdown.split("\n")
+    const result = blocks([comment, edit(rest.join("\n"))].join("\n"))[0]!
+    return sanitizeRichDoc(doc(result), "doc").content![0]!
+  }
+
+  test("an unchanged preview gives the JSON exactly", () => {
+    expect(edited((preview) => preview)).toEqual(sanitizeRichDoc(doc(stored), "doc").content![0]!)
+  })
+
+  test("an edited cell takes the text and keeps its id, type, width and alignment; the rest stays", () => {
+    const result = edited((preview) => preview.replace("| 2 |", "| 29 |").replace("| a |", "| A |"))
+    expect(cellTexts(result)).toEqual([
+      ["h1:A", "h2:b"],
+      ["c1:1", "c2:29"],
+      ["c3:3", "c4:4"],
+    ])
+    expect(result.attrs?.id).toBe("t1")
+    expect(result.content![0]!.content![0]!.attrs).toMatchObject({ colwidth: [150] })
+    expect(result.content![1]!.content![0]!.type).toBe("tableHeader")
+    expect(result.content![1]!.content![1]!.attrs).toMatchObject({ align: "center" })
+  })
+
+  test("a new alignment for a column applies to the whole column", () => {
+    const result = edited((preview) => preview.replace("| --- | ---: |", "| :---: | ---: |"))
+    expect(result.content!.map((r) => r.content![0]!.attrs?.align)).toEqual([
+      "center",
+      "center",
+      "center",
+    ])
+    expect(result.content!.map((r) => r.content![1]!.attrs?.align)).toEqual([
+      "right",
+      "center",
+      null,
+    ])
+    expect(cellTexts(result)[2]).toEqual(["c3:3", "c4:4"])
+  })
+
+  test("rows added, moved in between and removed: the rows left alone keep their ids", () => {
+    const result = edited((preview) =>
+      preview.replace("| 1 | 2 |\n", "| new | row |\n| 1 | 2 |\n").replace("| 3 | 4 |", ""),
+    )
+    expect(cellTexts(result)).toEqual([
+      ["h1:a", "h2:b"],
+      ["-:new", "-:row"],
+      ["c1:1", "c2:2"],
+    ])
+  })
+
+  test("a new column or merged cells: the text wins whole, with the table's id", () => {
+    const wider = edited((preview) =>
+      preview
+        .replace("| a | b |", "| a | b | c |")
+        .replace("| --- | ---: |", "| --- | ---: | --- |"),
+    )
+    expect(cellTexts(wider)[0]).toEqual(["-:a", "-:b", "-:c"])
+    expect(wider.attrs?.id).toBe("t1")
+
+    const merged = table(row({ ...idCell("tableCell", "wide", "w1"), attrs: { colspan: 2 } }))
+    const markdown = jsonToMarkdown(doc(merged), { mode: "lossless" }).replace(
+      "| wide |",
+      "| wider |",
+    )
+    const result = blocks(markdown)[0]!
+    expect(result.attrs?.id).toBe("t1")
+    expect(result.content![0]!.content![0]!.content![0]!.content).toEqual([text("wider")])
+  })
+})
+
 describe("code blocks", () => {
   test("fences carry the language and outgrow backticks inside", () => {
     const json = doc({

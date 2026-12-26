@@ -98,6 +98,15 @@ The type is kept as written, lowercased. Obsidian's types are `note`, `abstract`
 `fail`, `missing`, `error`, `cite`) look like their type, and unknown types look like `note`. The
 title is plain text, and an empty title means the default one.
 
+### Tables
+
+In lossless mode a table GFM cannot express (merged cells, widths, several paragraphs in a cell, no
+header row, ids on its cells) is written as `<!--audit:table:{…}-->` followed by the GFM table. When
+the GFM table no longer reads as the comment's table (someone edited it), the GFM table wins. With
+the same columns and no merged cells, rows left alone keep everything the comment holds, and an
+edited cell keeps its type, width, alignment and paragraph id; a column whose alignment changed
+takes the new one. Otherwise only the table's id is kept.
+
 ## Escaping
 
 Export escapes a character with a backslash wherever it would otherwise become syntax, and import

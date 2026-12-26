@@ -8,6 +8,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Lock,
   Pencil,
   SlidersHorizontal,
   X,
@@ -31,15 +32,16 @@ import { clockVars } from "@audit/editor/template-vars"
 import { projectsQuery, sessionQuery } from "../../lib/queries.ts"
 import { useRecordRecent } from "../../lib/search.ts"
 import { modKey } from "../../lib/platform.ts"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { errorKind } from "../../lib/errors.ts"
 import { EntityActionsButton } from "../actions/entity-menu.tsx"
 import { useAiPageContext } from "../ai/ai-store.ts"
 import type { AnchorRange } from "./comments-anchor.ts"
 import { DocEditor } from "./collab-editor.tsx"
 import { DocAiMenu } from "./doc-ai-menu.tsx"
-import { useCopyText } from "../actions/shared.ts"
-import { toMarkdown } from "../editor/markdown-clipboard.ts"
+import { useCopyMarkdown } from "../editor/restricted-clipboard.ts"
 import { FindBar } from "../editor/find-bar.tsx"
+import { focusEditor, focusEnd } from "../editor/focus-editor.ts"
 import { MobileToolbar } from "../editor/mobile-toolbar.tsx"
 import { editorSurface, type TextSurface } from "./text-surface.ts"
 import { clearTabSources, openTab, setTabView, useDocTabs, viewOf } from "./doc-tabs.ts"
@@ -49,7 +51,8 @@ import { DailyNotePanel } from "./daily-note.tsx"
 import { TypedProperties } from "./typed-properties.tsx"
 import { commentsQuery, docQuery, invalidateDoc } from "./queries.ts"
 import { usePaneCommands, type PaneCommand } from "./pane-commands.ts"
-import type { Collaborator, SyncState } from "./status-bar.tsx"
+import type { Collaborator } from "./status-bar.tsx"
+import type { SyncState } from "./sync-state.ts"
 
 /** Stable caret colour per user, so co-editors can tell each other apart. */
 const PALETTE = ["#2563eb", "#db2777", "#16a34a", "#ea580c", "#7c3aed", "#0891b2"]
@@ -90,6 +93,7 @@ export interface DocEditorPaneProps {
   readonly projectId: ProjectId | null
   readonly projectKey: string | null
   readonly template?: string | undefined
+  readonly onTemplateDone?: (() => void) | undefined
   /** The main pane reports its comment selections to the workspace and offers focus mode. */
   readonly primary: boolean
   readonly onEditor?: ((editor: Editor | null) => void) | undefined
@@ -120,11 +124,25 @@ export interface DocEditorPaneProps {
 
 /** One note: its view header, inline title, properties and editor. Used by every tab group. */
 export const DocEditorPane = (props: DocEditorPaneProps) => {
+  const { t } = useLingui()
   const detail = useQuery(docQuery(props.docId))
   const session = useQuery(sessionQuery)
   useRecordRecent(props.docId)
   if (detail.isPending || session.isPending) return <LoadingRows />
-  if (detail.isError) return <ErrorMessage error={detail.error} />
+  if (detail.isError) {
+    const kind = errorKind(detail.error)
+    if (kind !== "notFound" && kind !== "forbidden") return <ErrorMessage error={detail.error} />
+    // Hidden and deleted read the same, so the notice tells nothing about a doc kept from them.
+    return (
+      <div className="m-auto w-full max-w-md p-4">
+        <EmptyState
+          icon={Lock}
+          title={t`You can’t open this document`}
+          description={t`It may be private, or it no longer exists.`}
+        />
+      </div>
+    )
+  }
   if (session.isError) return <ErrorMessage error={session.error} />
   if (session.data === null) return <LoadingRows />
   return (
@@ -193,6 +211,7 @@ const DocPaneBody = ({
   projectId,
   projectKey,
   template,
+  onTemplateDone,
   primary,
   onEditor,
   onSelectionComment,
@@ -245,8 +264,9 @@ const DocPaneBody = ({
   const hasProperties = Object.keys(doc.properties).length > 0
   const editorRef = useRef<Editor | null>(null)
   const sourceRef = useRef<TextSurface | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLTextAreaElement>(null)
-  const copy = useCopyText()
+  const copyMarkdown = useCopyMarkdown()
   useAiPageContext(docId)
   const anchors = anchorsOf(comments.data ?? [])
   const tabs = useDocTabs()
@@ -264,27 +284,74 @@ const DocPaneBody = ({
     if (!titleEditing) setTitle(doc.title)
   }
 
+  // The title being sent, so Enter then the blur that follows send it once; and the newest version
+  // a rename returned, as the doc query may not have refetched before the next rename.
+  const sentTitle = useRef<string | null>(null)
+  const renamedVersion = useRef(0)
+
+  // Enter in the title before the note could take a caret: it goes to the note's start once it can,
+  // unless focus moved somewhere else meanwhile.
+  const caretToStart = useRef(false)
+  useEffect(() => {
+    if (editor === null) return
+    const settle = () => {
+      if (!caretToStart.current || !editor.isEditable) return
+      caretToStart.current = false
+      const focused = document.activeElement
+      if (focused === document.body || focused === editor.view.dom) {
+        editor.view.focus()
+        editor.commands.focus("start")
+      }
+    }
+    settle()
+    editor.on("update", settle)
+    return () => {
+      editor.off("update", settle)
+    }
+  }, [editor])
+
   // The workspace switch (or the person's opt-in) went off: every source tab returns to live preview.
   useEffect(() => {
     if (!me.sourceMode) clearTabSources()
   }, [me.sourceMode])
 
   const rename = useMutation({
+    // One rename at a time, each with the version the previous one left.
+    scope: { id: `doc-title:${docId}` },
     mutationFn: (next: string) =>
       callApi((api) =>
-        api.docs.rename({ params: { docId }, payload: { title: next, version: doc.version } }),
+        api.docs.rename({
+          params: { docId },
+          payload: {
+            title: next,
+            version: Math.max(
+              queryClient.getQueryData(docQuery(docId).queryKey)?.version ?? doc.version,
+              renamedVersion.current,
+            ),
+          },
+        }),
       ),
-    onSuccess: () => {
+    onSuccess: (renamed) => {
+      renamedVersion.current = Math.max(renamedVersion.current, renamed.version)
+      if (sentTitle.current === renamed.title) sentTitle.current = null
       setError(null)
       void invalidateDoc(queryClient, docId)
     },
-    onError: setError,
+    onError: (failed) => {
+      sentTitle.current = null
+      setError(failed)
+    },
   })
 
   const commitTitle = () => {
     const next = title.replaceAll("\n", " ").trim()
-    if (next === "" || next === doc.title) setTitle(doc.title)
-    else rename.mutate(next)
+    if (next === "" || (next === doc.title && sentTitle.current === null)) {
+      setTitle(doc.title)
+      return
+    }
+    if (next === (sentTitle.current ?? doc.title)) return
+    sentTitle.current = next
+    rename.mutate(next)
   }
 
   /** The editor showing the doc, for Copy as Markdown and the AI actions. */
@@ -304,16 +371,33 @@ const DocPaneBody = ({
   const onCommand = useCallback(
     (command: PaneCommand) => {
       if (command === "title") {
-        titleRef.current?.focus()
-        titleRef.current?.select()
-        return
+        if (titleRef.current === null) return false
+        titleRef.current.focus()
+        titleRef.current.select()
+        return true
+      }
+      if (command === "focus") {
+        if (source) {
+          const field = [
+            ...(scrollRef.current?.querySelectorAll<HTMLElement>(
+              "textarea, [contenteditable='true']",
+            ) ?? []),
+          ].find((candidate) => candidate !== titleRef.current)
+          field?.focus()
+          return field !== undefined
+        }
+        const current = editorRef.current
+        if (current === null || current.isDestroyed) return false
+        focusEditor(current)
+        return true
       }
       setFind((previous) => ({
         replace: command === "replace" && canWrite,
         request: (previous?.request ?? 0) + 1,
       }))
+      return true
     },
-    [canWrite],
+    [canWrite, source],
   )
   usePaneCommands(docId, onCommand)
 
@@ -362,19 +446,24 @@ const DocPaneBody = ({
             </HeaderButton>
           </div>
         )}
-        <nav aria-label={t`Location`} className="min-w-0 flex-1 text-center">
-          <ol className="inline-flex max-w-full min-w-0 items-center gap-1 text-fg-muted">
-            {folders.slice(-2).map((folder) => (
-              <li key={folder.id} className="flex min-w-0 items-center gap-1 max-sm:hidden">
-                <span className="truncate">{folder.title || t`Untitled`}</span>
-                <span aria-hidden="true">/</span>
+        {/* The main note's path and title are in the page breadcrumb, its tab and its inline title. */}
+        {primary ? (
+          <div className="flex-1" />
+        ) : (
+          <nav aria-label={t`Location`} className="min-w-0 flex-1 text-center">
+            <ol className="inline-flex max-w-full min-w-0 items-center gap-1 text-fg-muted">
+              {folders.slice(-2).map((folder) => (
+                <li key={folder.id} className="flex min-w-0 items-center gap-1 max-sm:hidden">
+                  <span className="truncate">{folder.title || t`Untitled`}</span>
+                  <span aria-hidden="true">/</span>
+                </li>
+              ))}
+              <li className="truncate text-fg" aria-current="page">
+                {doc.title || t`Untitled`}
               </li>
-            ))}
-            <li className="truncate text-fg" aria-current="page">
-              {doc.title || t`Untitled`}
-            </li>
-          </ol>
-        </nav>
+            </ol>
+          </nav>
+        )}
         <div className="flex shrink-0 items-center gap-0.5">
           <DocAiMenu docId={docId} title={doc.title} canWrite={canWrite} surface={surface} />
           {canWrite && (
@@ -472,7 +561,7 @@ const DocPaneBody = ({
                 <MenuItem
                   onClick={() => {
                     const current = surface()
-                    if (current !== null) copy(toMarkdown(current.doc()), t`Copied as Markdown`)
+                    if (current !== null) void copyMarkdown(current.doc())
                   }}
                 >
                   {t`Copy as Markdown`}
@@ -539,7 +628,23 @@ const DocPaneBody = ({
         />
       )}
 
-      <div data-doc-scroll="" className="min-h-0 flex-1 overflow-y-auto">
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a pointer shortcut; Ctrl+End does the same from the keyboard. */}
+      <div
+        ref={scrollRef}
+        data-doc-scroll=""
+        className="min-h-0 flex-1 overflow-y-auto"
+        onMouseDown={(event) => {
+          // A click in the empty space below the note goes on typing at its end.
+          const current = editorRef.current
+          if (event.button !== 0 || current === null || !current.isEditable || source) return
+          const target = event.target as HTMLElement
+          if (target !== event.currentTarget && target !== event.currentTarget.firstElementChild)
+            return
+          if (event.clientY <= current.view.dom.getBoundingClientRect().bottom) return
+          event.preventDefault()
+          focusEnd(current)
+        }}
+      >
         <div className={`${measure} px-6 pt-6 pb-[40vh] max-md:px-4 max-md:pt-3`}>
           {doc.icon !== null && doc.icon !== undefined && (
             <div aria-hidden="true" className="mb-1 text-4xl">
@@ -561,7 +666,19 @@ const DocPaneBody = ({
                   // As in Obsidian: Enter or ↓ in the title goes on to the note's first line.
                   event.preventDefault()
                   commitTitle()
-                  editorRef.current?.commands.focus("start")
+                  const current = editorRef.current
+                  if (current !== null && current.isEditable) {
+                    // Tiptap moves focus on the next frame; a key typed before it (a slow device,
+                    // a fast typist) would still land in the title. Focus moves now.
+                    current.view.focus()
+                    current.commands.focus("start")
+                  } else {
+                    // Still loading: the caret goes to the start once the note can take it, and
+                    // keys typed meanwhile never land in the title.
+                    caretToStart.current = true
+                    if (current !== null) focusEditor(current)
+                    else event.currentTarget.blur()
+                  }
                 } else if (event.key === "Escape") {
                   setTitle(doc.title)
                   event.currentTarget.blur()
@@ -626,6 +743,7 @@ const DocPaneBody = ({
               foldKey={`audit.folds.${me.id}.${docId}`}
               comments={anchors}
               template={template}
+              onTemplateDone={onTemplateDone}
               templateVars={() => ({
                 ...clockVars(new Date(), me.timezone),
                 title: doc.title,

@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
 import { callApi } from "../../lib/api.ts"
 import { channelQuery, chatKeys, pinsQuery } from "../../lib/chat.ts"
 import { initials } from "../shell/path.ts"
+import { useTimeZone } from "../use-me.ts"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { channelTitle } from "./channel-title.ts"
@@ -173,10 +174,8 @@ function Members({
           const row = (
             <>
               <span className="relative shrink-0">
-                <Avatar className="size-7 rounded-md">
-                  <AvatarFallback className="bg-tint rounded-md">
-                    {initials(member.name)}
-                  </AvatarFallback>
+                <Avatar className="size-7">
+                  <AvatarFallback className="bg-tint">{initials(member.name)}</AvatarFallback>
                 </Avatar>
                 <PresenceDot
                   online={here}
@@ -210,7 +209,7 @@ function Members({
                   to="/dm/$userId"
                   params={{ userId: member.userId }}
                   aria-label={t`Message ${member.name}`}
-                  className={`${rowClass} outline-none hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
+                  className={`${rowClass} hover:bg-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
                 >
                   {row}
                 </Link>
@@ -225,6 +224,7 @@ function Members({
 
 function Pins({ channelId }: { readonly channelId: ChannelId }) {
   const { t, i18n } = useLingui()
+  const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const pins = useQuery(pinsQuery(channelId))
   const stamp = new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium", timeStyle: "short" })
@@ -272,7 +272,7 @@ function Pins({ channelId }: { readonly channelId: ChannelId }) {
               </span>
               <time
                 className="shrink-0 text-xs text-fg-muted"
-                title={formatMessageTime(message.createdAt, i18n.locale, "full")}
+                title={formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
                 dateTime={new Date(message.createdAt).toISOString()}
               >
                 {stamp.format(new Date(message.createdAt))}

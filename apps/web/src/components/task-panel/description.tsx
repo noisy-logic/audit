@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { FileText } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { RichDoc, TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { EmptyState } from "../feedback.tsx"
@@ -32,22 +32,33 @@ export function Description({ task, canEdit, disabled, onSave }: DescriptionProp
   // Bumping the epoch remounts the editor so it picks up the starting content.
   const [epoch, setEpoch] = useState(0)
   const blank = isBlank(task.description)
+  // Closing the editor removes the focused element; focus goes back to the button that opens it,
+  // once the saved description decides which button that is ("Add…" or "Edit…").
+  const opener = useRef<HTMLButtonElement>(null)
+  const refocusWhenBlank = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (editing || refocusWhenBlank.current !== blank) return
+    refocusWhenBlank.current = null
+    opener.current?.focus()
+  })
 
   const startEditing = () => {
+    refocusWhenBlank.current = null
     setDraft(task.description)
     setEpoch((value) => value + 1)
     setEditing(true)
   }
 
-  const stopEditing = () => {
+  const stopEditing = (savedBlank: boolean) => {
     setDraft(null)
     setEditing(false)
+    refocusWhenBlank.current = savedBlank
   }
 
   const save = () => {
-    if (draft === null) return stopEditing()
+    if (draft === null) return stopEditing(blank)
     onSave({ description: draft })
-    stopEditing()
+    stopEditing(isBlank(draft))
   }
 
   return (
@@ -57,13 +68,13 @@ export function Description({ task, canEdit, disabled, onSave }: DescriptionProp
           {t`Description`}
         </h2>
         {canEdit && !editing && !blank && (
-          <Button type="button" variant="outline" size="sm" onClick={startEditing}>
+          <Button ref={opener} type="button" variant="outline" size="sm" onClick={startEditing}>
             {t`Edit description`}
           </Button>
         )}
         {editing && (
           <div className="flex gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={stopEditing}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => stopEditing(blank)}>
               {t`Cancel`}
             </Button>
             <Button type="button" size="sm" disabled={disabled} onClick={save}>
@@ -79,12 +90,13 @@ export function Description({ task, canEdit, disabled, onSave }: DescriptionProp
           label={t`Description`}
           onChange={setDraft}
           tags
+          focusOnMount
         />
       ) : blank ? (
         <div className="flex flex-wrap items-center gap-3">
           <EmptyState size="sm" icon={FileText} title={t`No description yet.`} />
           {canEdit && (
-            <Button type="button" variant="outline" size="sm" onClick={startEditing}>
+            <Button ref={opener} type="button" variant="outline" size="sm" onClick={startEditing}>
               {t`Add a description…`}
             </Button>
           )}

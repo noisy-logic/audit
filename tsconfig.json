@@ -10,7 +10,22 @@
     "packages/*/src",
     "packages/*/test",
     "packages/*/*.ts",
-    "apps/server/*.ts"
+    "apps/server/*.ts",
+    "components/*/src",
+    "components/*/test"
   ],
-  "exclude": ["**/node_modules", "**/dist", "packages/ui", "apps/server/src/notify-messages.ts"]
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "packages/ui",
+    // Browser code: checked with apps/web, because React's types redefine DOM globals here.
+    "packages/component-sdk/src/web.ts",
+    // The probe fixture's web module: browser code its builder bundles against the app's modules.
+    "apps/server/test/fixtures/components/probe/src/*.tsx",
+    // Mail's pages: browser code, checked with apps/web.
+    "components/mail/src/web.tsx",
+    "components/mail/src/web",
+    "components/mail/test/web",
+    "apps/server/src/notify-messages.ts"
+  ]
 }

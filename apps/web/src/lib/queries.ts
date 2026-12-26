@@ -1,4 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
+import { Option, Schema } from "effect"
+import { Me } from "@audit/domain/identity/schema"
 import type { BoardId, ColumnId, ProjectId, TaskId, TeamId } from "@audit/domain/ids"
 import type {
   BoardView,
@@ -7,8 +9,12 @@ import type {
   TaskFilter,
 } from "@audit/domain/tasks/schema"
 import { callApi } from "./api.ts"
+import { clearPendingSignOut, endSession, pendingSignOut } from "./sign-out.ts"
+import { LAST_PERSON_KEY } from "./person-storage.ts"
 import { appendColumnPage } from "./board-view.ts"
 import { errorKind } from "./errors.ts"
+
+const decodeMe = Schema.decodeUnknownOption(Me)
 
 /**
  * Query keys. Realtime events invalidate these by prefix (see `realtime.ts`): every project-scoped
@@ -42,6 +48,7 @@ export const keys = {
   notifications: ["notifications"] as const,
   notificationList: (archived: boolean) => ["notifications", "list", archived] as const,
   notificationSettings: ["notifications", "settings"] as const,
+  notificationUnreadCount: ["notifications", "unread-count"] as const,
   adminOverview: ["admin", "overview"] as const,
   adminEmail: ["admin", "email"] as const,
   adminStorage: ["admin", "storage"] as const,
@@ -50,14 +57,58 @@ export const keys = {
   adminAccessPerson: (userId: string) => ["admin", "access", "people", userId] as const,
 }
 
-/** The signed-in user, or `null` when there is no session. Never throws on 401. */
+/** The last signed-in person seen in this browser, so a reload while offline keeps the shell. */
+const lastMe = (): Me | undefined => {
+  try {
+    const raw = localStorage.getItem(LAST_PERSON_KEY)
+    return raw === null ? undefined : Option.getOrUndefined(decodeMe(JSON.parse(raw)))
+  } catch {
+    return undefined
+  }
+}
+
+const rememberMe = (me: Me | null): void => {
+  try {
+    if (me === null) localStorage.removeItem(LAST_PERSON_KEY)
+    else localStorage.setItem(LAST_PERSON_KEY, JSON.stringify(me))
+  } catch {
+    // Without storage an offline reload goes to the sign-in page, as before.
+  }
+}
+
+/**
+ * The signed-in user, or `null` when there is no session. Never throws on 401. When the server
+ * cannot be reached, the person stays signed in as last seen (the frame says it is offline); only
+ * the server saying "not signed in" signs them out. A sign-out made while offline (`endSession`)
+ * ends the session the first time the server answers with it.
+ */
 export const sessionQuery = queryOptions({
   queryKey: keys.session,
   queryFn: () =>
-    callApi((api) => api.me.get()).catch((error: unknown) => {
-      if (errorKind(error) === "unauthorized") return null
-      throw error
-    }),
+    callApi((api) => api.me.get()).then(
+      async (me) => {
+        const leaving = pendingSignOut()
+        if (leaving === me.userId) {
+          await endSession(me.userId)
+          return null
+        }
+        // Someone else signed in since.
+        if (leaving !== null) clearPendingSignOut()
+        rememberMe(me)
+        return me
+      },
+      (error: unknown) => {
+        const kind = errorKind(error)
+        if (kind === "unauthorized") {
+          clearPendingSignOut()
+          rememberMe(null)
+          return null
+        }
+        const known = kind === "network" ? lastMe() : undefined
+        if (known !== undefined) return known
+        throw error
+      },
+    ),
   retry: false,
   staleTime: 30_000,
 })
@@ -263,6 +314,8 @@ export const taskDetailQuery = (taskId: TaskId) =>
   queryOptions({
     queryKey: keys.task(taskId),
     queryFn: () => callApi((api) => api.tasks.get({ params: { taskId } })),
+    // A refused task is not asked for again by each part of the page that reads it.
+    retryOnMount: false,
   })
 
 /** Inbox entries: unarchived by default, or the archived list. Realtime invalidates the prefix. */
@@ -274,6 +327,13 @@ export const notificationsQuery = (archived: boolean) =>
         api.notifications.list({ query: { archived: archived ? "true" : "false" } }),
       ),
   })
+
+/** The Inbox badge: a count, not the list. Realtime invalidates it with the notifications prefix. */
+export const notificationUnreadCountQuery = queryOptions({
+  queryKey: keys.notificationUnreadCount,
+  queryFn: () => callApi((api) => api.notifications.unreadCount()),
+  select: (data) => data.unread,
+})
 
 export const notificationSettingsQuery = queryOptions({
   queryKey: keys.notificationSettings,

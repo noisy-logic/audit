@@ -3,7 +3,7 @@
  * command both build it here so the two never disagree.
  */
 import type { JsonNode } from "@audit/editor/json"
-import { jsonToText } from "@audit/editor/text"
+import { jsonToSharedText } from "@audit/editor/text"
 
 const joinWords = (...parts: ReadonlyArray<string | null | undefined>) =>
   parts
@@ -12,11 +12,11 @@ const joinWords = (...parts: ReadonlyArray<string | null | undefined>) =>
 
 /** A task is found by its key (`ENG-14`) and by its description. */
 export const taskSearchText = (key: string, description: unknown) =>
-  joinWords(key, jsonToText(description as JsonNode | null))
+  joinWords(key, jsonToSharedText(description as JsonNode | null))
 
 export const projectSearchText = (key: string, name: string) => joinWords(key, name)
 
 export const eventSearchText = (description: unknown, location: string) =>
-  joinWords(jsonToText(description as JsonNode | null), location)
+  joinWords(jsonToSharedText(description as JsonNode | null), location)
 
 export const channelSearchText = (name: string, topic: string) => joinWords(name, topic)

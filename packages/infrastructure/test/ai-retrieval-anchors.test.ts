@@ -120,9 +120,10 @@ test("a doc chunk carries its heading anchor, kept current when only the heading
   const docId = doc.id as DocId
   const before = await sectionOf("Pangolin quarterly", docId)
   expect(before?.heading).toBe("Goals")
-  expect(before?.anchor).toBeNull()
+  // An import gives the heading an id at once.
+  expect(before?.anchor).toMatch(/^[a-z0-9]{6}$/)
 
-  // The heading gets an id; the chunk text, and so its hash, stays the same.
+  // The heading's id changes; the chunk text, and so its hash, stays the same.
   await save(docId, "Intro text.\n\n# Goals ^goals1\n\nPangolin quarterly target.")
   const after = await sectionOf("Pangolin quarterly", docId)
   expect(after?.text).toBe(before?.text)

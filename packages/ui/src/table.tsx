@@ -50,10 +50,15 @@ const stackedClass = [
   "max-sm:[&_[data-slot=table-actions]]:absolute max-sm:[&_[data-slot=table-actions]]:end-1.5 max-sm:[&_[data-slot=table-actions]]:top-1.5 max-sm:[&_[data-slot=table-actions]]:w-auto max-sm:[&_[data-slot=table-actions]]:bg-transparent",
 ].join(" ")
 
-/** A table in a keyboard-scrollable container (axe scrollable-region-focusable). */
+/**
+ * A table in a keyboard-scrollable container (axe scrollable-region-focusable). Name it with
+ * `aria-label` ("Members", "Audit events"): the table and its focusable scroll region both carry
+ * the name, so neither is announced as an anonymous stop.
+ */
 export function Table({
   className,
   stacked = false,
+  "aria-label": label,
   ...props
 }: React.ComponentProps<"table"> & {
   /** Rows become blocks below 640 px instead of scrolling sideways. */
@@ -63,10 +68,13 @@ export function Table({
     <div
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the scroll region must be reachable
       tabIndex={0}
+      role={label === undefined ? undefined : "region"}
+      aria-label={label}
       className="relative w-full overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-focus"
     >
       <table
         data-stacked={stacked || undefined}
+        aria-label={label}
         className={cn("w-full caption-bottom text-base", stacked && stackedClass, className)}
         {...props}
       />
@@ -106,6 +114,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
 export function TableCell({
   className,
   label,
+  showLabel = false,
   children,
   ...props
 }: React.ComponentProps<"td"> & {
@@ -114,11 +123,22 @@ export function TableCell({
    * before the cell's content; elsewhere the header row names the cell and this stays silent.
    */
   readonly label?: string
+  /**
+   * Shows `label` on screen too in a stacked table, for values that mean nothing alone (a count,
+   * a "—", a date).
+   */
+  readonly showLabel?: boolean
 }) {
   return (
     <td className={cn("px-3 py-(--row-py) align-middle whitespace-nowrap", className)} {...props}>
       {label !== undefined && (
-        <span className="hidden max-sm:in-data-stacked:inline max-sm:in-data-stacked:sr-only">
+        <span
+          className={
+            showLabel
+              ? "hidden text-fg-muted max-sm:in-data-stacked:inline"
+              : "hidden max-sm:in-data-stacked:inline max-sm:in-data-stacked:sr-only"
+          }
+        >
           {label}:{" "}
         </span>
       )}
@@ -133,7 +153,7 @@ export function TableCell({
  */
 export function TableActionsHead({ label }: { readonly label: string }) {
   return (
-    <TableHead className="sticky end-0 w-0 bg-elevated text-end">
+    <TableHead className="sticky end-0 w-0 bg-elevated text-end shadow-[inset_1px_0_0_var(--hairline)]">
       <span className="sr-only">{label}</span>
     </TableHead>
   )
@@ -143,7 +163,11 @@ export function TableActionsCell({ className, ...props }: React.ComponentProps<"
   return (
     <TableCell
       data-slot="table-actions"
-      className={cn("sticky end-0 w-0 bg-surface text-end", className)}
+      className={cn(
+        // A line at its start edge shows that columns scroll under it.
+        "sticky end-0 w-0 bg-surface text-end shadow-[inset_1px_0_0_var(--hairline)] max-sm:shadow-none",
+        className,
+      )}
       {...props}
     />
   )

@@ -20,7 +20,7 @@ import {
   UpdateChannelInput,
 } from "@audit/domain/chat/schema"
 import { Conflict, Forbidden, ValidationError } from "@audit/domain/errors"
-import { cleanRichDoc } from "../rich-text.ts"
+import { storedRichDoc } from "../rich-text.ts"
 import type {
   BoardId,
   ChannelId,
@@ -40,12 +40,12 @@ import type { UniqueViolation } from "../shared/persistence.ts"
 import { currentUser } from "../current-user.ts"
 import { checkVersion, createEntity, lockEntity, touchEntity } from "../entities.ts"
 import { assertWritable } from "../projects/read.ts"
-import { ReferenceStore, syncReferences } from "../references.ts"
+import { ReferenceStore, syncContentReferences, syncReferences } from "../references.ts"
 import { channelSearchText } from "../search/text.ts"
 import { createTask } from "../tasks/commands.ts"
 import { notify, plainText } from "../notifications/notify.ts"
 import { NotificationStore } from "../notifications/ports.ts"
-import { emit, record } from "../trail.ts"
+import { emit, nothingChanged, record } from "../trail.ts"
 import {
   channelRow,
   channelSummary,
@@ -58,6 +58,7 @@ import {
 } from "./queries.ts"
 import { ChannelStore, ChatReads, MessageStore, type ChannelRow, type MessageRow } from "./ports.ts"
 import { newId } from "../shared/ids.ts"
+import { childrenOf, isJsonNode, stringAttr, type JsonNode } from "@audit/editor/json"
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
 const MENTION_BROADCAST_MIN = 20
@@ -523,6 +524,8 @@ export const markRead = Command.make("channel.read_state", {
         return yield* invalid("That message is not in this channel", "messageId")
       }
       yield* channelStore.advanceLastRead(input.channelId, userId, input.messageId)
+      // The person's own reading position: no audit entry (`nothingChanged`).
+      yield* nothingChanged
       yield* emit({
         _tag: "ReadStateChanged",
         entityId: null,
@@ -623,9 +626,10 @@ export const openDm = Command.make("dm.open", {
 type MentionTarget = { readonly id: string; readonly type: string; readonly snippet: string }
 
 /**
- * Syncs mention references for a message and notifies the people it newly mentions: a person, the
- * members of a mentioned team, and on creation every member for `@channel`/`@here`. `notify` only
- * writes for recipients who can see the channel, so the returned set is who was actually notified.
+ * Syncs a message's mention, wikilink and embed references and notifies the people it newly
+ * mentions: a person, the members of a mentioned team, and on creation every member for
+ * `@channel`/`@here`. `notify` only writes for recipients who can see the channel, so the
+ * returned set is who was actually notified.
  */
 const syncMentions = (
   message: { id: MessageId; channelId: ChannelId; projectId: ProjectId | null },
@@ -649,13 +653,7 @@ const syncMentions = (
       }
     }
     const refs = mentions.filter((m) => !BROADCAST_TYPES.has(m.type))
-    const added = new Set(
-      (yield* syncReferences(
-        entityOf(message.id),
-        "mention",
-        refs.map((m) => ({ targetId: entityOf(m.id), snippet: m.snippet })),
-      )).map(String),
-    )
+    const added = new Set((yield* syncContentReferences(entityOf(message.id), body)).map(String))
     const targets = new Set<string>()
     for (const m of refs) {
       if (!added.has(m.id)) continue
@@ -694,6 +692,38 @@ const isMuted = (member: MemberNotify, now: Date) =>
 const wantsEveryMessage = (member: MemberNotify, now: Date) =>
   member.notifyLevel === "all" && !isMuted(member, now)
 
+/** Nodes that are content without text of their own, with the attribute that names them. */
+const NAMED_NODES: Readonly<Record<string, string>> = {
+  image: "alt",
+  fileAttachment: "name",
+}
+
+/** Content without a name everyone may see: the title of what they point at can be restricted. */
+const LINK_NODES: ReadonlySet<string> = new Set(["mention", "wikilink", "embed"])
+
+/**
+ * A message's text for search, previews and the empty check. A message of only a file or an
+ * image is named by it, one of only links has an empty text; `null` when it holds nothing at all.
+ */
+const messageText = (body: JsonNode): string | null => {
+  const text = plainText(body).trim()
+  if (text !== "") return text
+  const names: string[] = []
+  let holds = false
+  const walk = (node: JsonNode) => {
+    const named = NAMED_NODES[node.type ?? ""]
+    if (named !== undefined) {
+      holds = true
+      const name = stringAttr(node, named).trim()
+      if (name !== "") names.push(name)
+    }
+    if (LINK_NODES.has(node.type ?? "")) holds = true
+    for (const child of childrenOf(node)) walk(child)
+  }
+  if (isJsonNode(body)) walk(body)
+  return holds ? names.join(" ") : null
+}
+
 /**
  * A thread follower gets every reply unless they silenced the channel (`none`) or muted it. A
  * follower who is not a channel member (the channel was left) keeps following the thread.
@@ -710,9 +740,9 @@ const postMessageRun = (input: Schema.Schema.Type<typeof PostMessageInput>, chan
     const channel = yield* channelRow(channelId)
     yield* requireWritable(channel)
     yield* ensureMember(channel, userId)
-    const body = yield* cleanRichDoc(input.body, "body", "message")
-    const bodyText = plainText(body).trim()
-    if (bodyText === "") return yield* invalid("Message is empty", "body")
+    const body = yield* storedRichDoc(input.body, "body", "message")
+    const bodyText = messageText(body)
+    if (bodyText === null) return yield* invalid("Message is empty", "body")
     let root: MessageRow | null = null
     if (input.threadRootId) {
       const candidate = yield* visibleMessageRow(input.threadRootId)
@@ -843,9 +873,10 @@ export const editMessage = Command.make("message.edit", {
       yield* requireWritable(channel)
       const lock = yield* lockEntity(entityOf(input.messageId), "message")
       yield* checkVersion(lock, input.version, { message: input.messageId })
-      const body = yield* cleanRichDoc(input.body, "body", "message")
-      const bodyText = plainText(body).trim()
-      if (bodyText === "") return yield* invalid("Message is empty", "body")
+      const previous = yield* messageStore.findMessageContent(input.messageId)
+      const body = yield* storedRichDoc(input.body, "body", "message", previous?.body)
+      const bodyText = messageText(body)
+      if (bodyText === null) return yield* invalid("Message is empty", "body")
       yield* messageStore.updateMessageBody(input.messageId, body, bodyText, new Date())
       yield* syncMentions(
         {
@@ -911,7 +942,7 @@ export const deleteMessage = Command.make("message.delete", {
       yield* messageStore.deleteReactions(input.messageId)
       yield* messageStore.deletePins(input.messageId)
       yield* messageStore.deleteSaves(input.messageId)
-      yield* syncReferences(entityOf(input.messageId), "mention", [])
+      yield* syncContentReferences(entityOf(input.messageId), null)
       // The deleted text must not stay searchable or quoted in notifications.
       const version = yield* touchEntity(entityOf(input.messageId), { searchText: "" })
       yield* notificationStore.clearPreviews([entityOf(input.messageId)])
@@ -1217,6 +1248,8 @@ export const threadMarkRead = Command.make("thread.read", {
         return yield* invalid("That message is not in this thread", "messageId")
       }
       yield* messageStore.advanceThreadRead(rootId, userId, input.messageId)
+      // The person's own reading position: no audit entry (`nothingChanged`).
+      yield* nothingChanged
       yield* threadEvent(root.channelId as ChannelId, userId, "read")
       return yield* threadView(rootId, {}, userId)
     }),

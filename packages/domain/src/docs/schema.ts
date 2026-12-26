@@ -186,6 +186,16 @@ export const MoveDocInput = Schema.Struct({
 })
 export type MoveDocInput = typeof MoveDocInput.Type
 
+/** Several docs placed under one parent, in this order, after `afterId` (omitted: last). */
+export const MoveDocsInput = Schema.Struct({
+  docs: Schema.Array(
+    Schema.Struct({ docId: DocId, version: Schema.optionalKey(Schema.Int) }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+  parentId: EntityId,
+  afterId: Schema.optionalKey(Schema.NullOr(DocId)),
+})
+export type MoveDocsInput = typeof MoveDocsInput.Type
+
 export const DeleteDocInput = Schema.Struct({ version: Schema.optionalKey(Schema.Int) })
 export type DeleteDocInput = typeof DeleteDocInput.Type
 
@@ -435,12 +445,27 @@ export type ResolveEntitiesInput = typeof ResolveEntitiesInput.Type
 export const Backlink = Schema.Struct({
   sourceId: EntityId,
   sourceType: Schema.String,
+  /**
+   * The source's title; for a message `#channel · author` (the author alone in a direct message),
+   * for a comment the title of the task or doc it is on.
+   */
   sourceTitle: Schema.String,
   /** Every way the source references the target (mention, wikilink, embed, …), each once. */
   kinds: Schema.Array(ReferenceKind),
   /** The text around the source's most recent reference. */
   snippet: Schema.String,
   updatedAt: Schema.Date,
+  /** Where the source opens: the project of a doc or task, or of the task or doc a comment is on. */
+  projectKey: Schema.optionalKey(Schema.String),
+  /** A task's number, or the number of the task a comment is on. */
+  number: Schema.optionalKey(Schema.Int),
+  /** A message's channel. */
+  channelId: Schema.optionalKey(EntityId),
+  /** Who wrote a message or a comment. */
+  authorName: Schema.optionalKey(Schema.String),
+  /** The task or doc a comment is on. */
+  parentId: Schema.optionalKey(EntityId),
+  parentType: Schema.optionalKey(Schema.String),
 })
 export type Backlink = typeof Backlink.Type
 

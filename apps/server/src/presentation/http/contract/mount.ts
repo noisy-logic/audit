@@ -58,6 +58,7 @@ export const mountApi = <R>(
                 sessionHeaders(c.req.raw.headers, c.var.clientIp),
               )
             : undefined
+          if (actor !== undefined) c.set("signedIn", true)
           const request = yield* decode(c)
           // Writes may carry an Idempotency-Key; the first command the handler runs claims it.
           const key = row.method === "GET" ? undefined : c.req.header(IDEMPOTENCY_KEY_HEADER)

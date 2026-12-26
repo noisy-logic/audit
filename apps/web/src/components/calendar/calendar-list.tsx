@@ -4,6 +4,8 @@ import type { CalendarSummary } from "@audit/domain/calendar/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Input } from "@audit/ui/input.tsx"
+import { Skeleton } from "@audit/ui/skeleton.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { Plus } from "lucide-react"
 import { toast } from "sonner"
 import { useQuery } from "@tanstack/react-query"
@@ -13,9 +15,14 @@ import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.t
 import type { EntityTarget } from "../actions/types.ts"
 import { ErrorMessage } from "../feedback.tsx"
 
-/** Calendar sidebar: visibility, colour, per-calendar actions and the task overlay toggle. */
+/**
+ * Calendar sidebar: visibility, colour, per-calendar actions and the task overlay toggle. While the
+ * calendars load (`pending`), only placeholder rows show: the controls under the list come with
+ * it, so they never move down when the rows arrive.
+ */
 export function CalendarList({
   calendars,
+  pending,
   hidden,
   showTasks,
   onVisibleChange,
@@ -25,6 +32,7 @@ export function CalendarList({
   onImport,
 }: {
   readonly calendars: ReadonlyArray<CalendarSummary>
+  readonly pending: boolean
   readonly hidden: ReadonlySet<string>
   readonly showTasks: boolean
   readonly onVisibleChange: (calendarId: string, visible: boolean) => void
@@ -35,43 +43,65 @@ export function CalendarList({
 }) {
   const { t } = useLingui()
   return (
-    <section aria-labelledby="calendar-list-title" className="grid gap-4 content-start">
+    // One shrinkable column: nothing inside may push the list wider than its sidebar.
+    <section
+      aria-labelledby="calendar-list-title"
+      className="grid grid-cols-[minmax(0,1fr)] content-start gap-4"
+    >
       <div className="flex items-center justify-between gap-2">
-        <h2 id="calendar-list-title" className="text-sm font-semibold">
+        <h2 id="calendar-list-title" className="min-w-0 truncate text-sm font-semibold">
           <Trans>Calendars</Trans>
         </h2>
-        <Button size="sm" variant="ghost" onClick={onNew}>
-          <Plus aria-hidden="true" />
-          <Trans>New calendar</Trans>
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button size="icon-sm" variant="ghost" aria-label={t`New calendar`} onClick={onNew} />
+            }
+          >
+            <Plus aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>{t`New calendar`}</TooltipContent>
+        </Tooltip>
       </div>
 
-      <ul className="grid gap-0.5">
-        {calendars.map((calendar) => (
-          <CalendarRow
-            key={calendar.id}
-            calendar={calendar}
-            visible={!hidden.has(calendar.id)}
-            onVisibleChange={onVisibleChange}
-            onEdit={onEdit}
-            onImport={onImport}
-            label={t`Show ${calendar.name}`}
-          />
-        ))}
-      </ul>
+      {pending ? (
+        <ul aria-busy="true" className="grid gap-0.5">
+          {Array.from({ length: 3 }, (_, index) => (
+            <li key={index} className="flex h-8 items-center gap-2 px-1">
+              <Skeleton className="size-4" />
+              <Skeleton className="h-4 flex-1" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+            {calendars.map((calendar) => (
+              <CalendarRow
+                key={calendar.id}
+                calendar={calendar}
+                visible={!hidden.has(calendar.id)}
+                onVisibleChange={onVisibleChange}
+                onEdit={onEdit}
+                onImport={onImport}
+              />
+            ))}
+          </ul>
 
-      <label htmlFor="calendar-show-tasks" className="flex items-center gap-2 text-sm">
-        <Checkbox
-          id="calendar-show-tasks"
-          checked={showTasks}
-          onCheckedChange={(checked) => onShowTasksChange(checked === true)}
-        />
-        <span>
-          <Trans>Show task due dates</Trans>
-        </span>
-      </label>
+          <label htmlFor="calendar-show-tasks" className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id="calendar-show-tasks"
+              checked={showTasks}
+              onCheckedChange={(checked) => onShowTasksChange(checked === true)}
+            />
+            <span>
+              <Trans>Show task due dates</Trans>
+            </span>
+          </label>
 
-      <IcsFeedPanel />
+          <IcsFeedPanel />
+        </>
+      )}
     </section>
   )
 }
@@ -79,14 +109,12 @@ export function CalendarList({
 function CalendarRow({
   calendar,
   visible,
-  label,
   onVisibleChange,
   onEdit,
   onImport,
 }: {
   readonly calendar: CalendarSummary
   readonly visible: boolean
-  readonly label: string
   readonly onVisibleChange: (calendarId: string, visible: boolean) => void
   readonly onEdit: (calendar: CalendarSummary) => void
   readonly onImport: (calendar: CalendarSummary) => void
@@ -98,6 +126,8 @@ function CalendarRow({
     calendar.projectId === null
       ? undefined
       : projects.data?.find((project) => project.id === calendar.projectId)?.key
+  // Project calendars often share a name: the key tells their controls apart.
+  const subject = projectKey === undefined ? calendar.name : t`${calendar.name} (${projectKey})`
 
   const target: EntityTarget = {
     kind: "calendar",
@@ -106,17 +136,18 @@ function CalendarRow({
     onImport: () => onImport(calendar),
   }
   return (
-    <li className="grid gap-1">
+    // Each row stays inside the list, so the key and the menu never slide past its edge.
+    <li className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
       <EntityContextMenu target={target}>
-        <div className="flex min-h-8 items-center gap-2.5 max-md:min-h-11">
+        <div className="flex min-h-8 min-w-0 items-center gap-2.5 max-md:min-h-11">
           <Checkbox
-            aria-label={label}
+            aria-label={t`Show ${subject}`}
             checked={visible}
             onCheckedChange={(checked) => onVisibleChange(calendar.id, checked === true)}
           />
           <input
             type="color"
-            aria-label={t`Colour of ${calendar.name}`}
+            aria-label={t`Colour of ${subject}`}
             className="size-5 shrink-0 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 max-md:size-7 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
             value={calendar.color}
             onChange={(event) => mutations.recolour(calendar, event.currentTarget.value)}
@@ -125,7 +156,7 @@ function CalendarRow({
           {projectKey !== undefined && (
             <span className="shrink-0 font-mono text-xs text-fg-muted">{projectKey}</span>
           )}
-          <EntityActionsButton target={target} label={t`Actions for ${calendar.name}`} />
+          <EntityActionsButton target={target} label={t`Actions for ${subject}`} />
         </div>
       </EntityContextMenu>
       {mutations.error !== null && <ErrorMessage error={mutations.error} />}
@@ -168,7 +199,7 @@ function IcsFeedPanel() {
           </Button>
         </div>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           variant="outline"

@@ -4,10 +4,14 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     "./*": "./src/*.ts",
     "./*.tsx": "./src/*.tsx",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./theme.css": "./src/theme.css"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",

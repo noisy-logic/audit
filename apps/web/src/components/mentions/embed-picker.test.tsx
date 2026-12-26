@@ -91,8 +91,9 @@ const nodesOf = (json: JSONContent, type: string) => {
   return found
 }
 
-const menus = () => document.querySelectorAll('ul[aria-label="Link"]')
-const rows = () => [...(menus()[0]?.querySelectorAll("button") ?? [])].map((b) => b.textContent)
+const menus = () => document.querySelectorAll('[role=listbox][aria-label="Link"]')
+const rows = () =>
+  [...(menus()[0]?.querySelectorAll("[role=option]") ?? [])].map((b) => b.textContent)
 
 beforeEach(serve)
 afterEach(cleanup)

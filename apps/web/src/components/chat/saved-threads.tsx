@@ -3,7 +3,7 @@ import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { ArrowLeft, Bookmark, MessageSquare } from "lucide-react"
+import { Bookmark, MessageSquare } from "lucide-react"
 import type { Message, ThreadSummary } from "@audit/domain/chat/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
@@ -12,13 +12,17 @@ import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.t
 import { channelsQuery, savedQuery, threadsQuery } from "../../lib/chat.ts"
 import { messageHref } from "../../lib/entity-links.ts"
 import { initials } from "../shell/path.ts"
+import { useTimeZone } from "../use-me.ts"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { channelTitle } from "./channel-title.ts"
 import { formatMessageTime } from "./format-time.ts"
 import { useWideScreen } from "./use-wide-screen.ts"
 
-/** A Chat page that is not a conversation: 48 px header (Back on phones) and a scrolling list. */
+/**
+ * A Chat page that is not a conversation: 48 px header and a scrolling list. On phones the app's
+ * header already shows Back to Chat and the page's name, so the heading is for screen readers only.
+ */
 function ChatPage({
   title,
   description,
@@ -28,28 +32,26 @@ function ChatPage({
   readonly description: string
   readonly children: ReactNode
 }) {
-  const { t } = useLingui()
   const wide = useWideScreen()
   return (
     <section aria-labelledby="chat-page-title" className="flex min-h-0 flex-1 flex-col bg-surface">
-      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-hairline ps-2 pe-2 md:ps-4">
-        {wide ? null : (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t`Back to chat`}
-            render={<Link to="/chat" />}
+      {wide ? (
+        <header className="flex h-12 shrink-0 items-center gap-1 border-b border-hairline ps-4 pe-2">
+          <h1
+            id="chat-page-title"
+            className="truncate px-1.5 text-base font-semibold text-fg-strong"
           >
-            <ArrowLeft className="rtl:-scale-x-100" aria-hidden />
-          </Button>
-        )}
-        <h1 id="chat-page-title" className="truncate px-1.5 text-base font-semibold text-fg-strong">
+            {title}
+          </h1>
+          <p className="hidden min-w-0 flex-1 truncate border-s border-hairline ps-3 text-sm text-fg-muted lg:block">
+            {description}
+          </p>
+        </header>
+      ) : (
+        <h1 id="chat-page-title" className="sr-only">
           {title}
         </h1>
-        <p className="hidden min-w-0 flex-1 truncate border-s border-hairline ps-3 text-sm text-fg-muted lg:block">
-          {description}
-        </p>
-      </header>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl p-3 md:p-6">{children}</div>
       </div>
@@ -76,6 +78,7 @@ function ListSkeleton() {
 /** Threads you follow, with unread reply counts. */
 export function ThreadsView() {
   const { t, i18n } = useLingui()
+  const timeZone = useTimeZone()
   const threads = useQuery(threadsQuery)
   return (
     <ChatPage title={t`Threads`} description={t`Threads you follow, newest reply first.`}>
@@ -99,46 +102,62 @@ export function ThreadsView() {
         <ul className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline">
           {threads.data.map((thread: ThreadSummary) => (
             <li key={thread.root.id}>
-              <Link
-                to={messageHref(thread.root.channelId, thread.root.id)}
-                className="flex gap-3 p-3 outline-none hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+              {/* The root message's menu: Save, Copy text, Copy link and, for your own, Edit. */}
+              <EntityContextMenu
+                target={{
+                  kind: "message",
+                  message: thread.root,
+                  channelId: thread.root.channelId,
+                  canPin: false,
+                }}
               >
-                <Avatar className="size-8 rounded-md">
-                  <AvatarFallback className="bg-tint rounded-md">
-                    {initials(thread.root.author.name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-2 text-xs text-fg-muted">
-                    <span className="min-w-0 truncate">
-                      <span className="font-medium text-fg">{thread.root.author.name}</span>
-                      {" · "}#{thread.channelName}
-                    </span>
-                    {thread.unreadReplies > 0 ? (
-                      <span className="ms-auto shrink-0 rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-fg">
-                        <span aria-hidden>{thread.unreadReplies}</span>
-                        <span className="sr-only">
-                          {plural(thread.unreadReplies, {
-                            one: "# unread reply",
-                            other: "# unread replies",
-                          })}
-                        </span>
+                <Link
+                  to={messageHref(thread.root.channelId, thread.root.id)}
+                  className="flex gap-3 p-3 hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                >
+                  <Avatar className="size-8">
+                    <AvatarFallback className="bg-tint">
+                      {initials(thread.root.author.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs text-fg-muted">
+                      <span className="min-w-0 truncate">
+                        <span className="font-medium text-fg">{thread.root.author.name}</span>
+                        {" · "}#{thread.channelName}
                       </span>
-                    ) : null}
-                  </div>
-                  <p className="line-clamp-2 text-base text-fg">{thread.root.bodyText}</p>
-                  <p className="flex items-center gap-1.5 text-xs text-fg-muted">
-                    <MessageSquare className="size-3" aria-hidden />
-                    {plural(thread.root.replyCount, { one: "# reply", other: "# replies" })}
-                    {thread.lastReplyAt === null ? null : (
-                      <time dateTime={new Date(thread.lastReplyAt).toISOString()}>
-                        {" · "}
-                        {t`Last reply ${formatMessageTime(thread.lastReplyAt, i18n.locale, "short")}`}
-                      </time>
+                      {thread.unreadReplies > 0 ? (
+                        <span className="ms-auto shrink-0 rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-fg">
+                          <span aria-hidden>{thread.unreadReplies}</span>
+                          <span className="sr-only">
+                            {plural(thread.unreadReplies, {
+                              one: "# unread reply",
+                              other: "# unread replies",
+                            })}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
+                    {thread.root.deletedAt === null ? (
+                      <p className="line-clamp-2 text-base text-fg">{thread.root.bodyText}</p>
+                    ) : (
+                      <p className="text-sm text-fg-muted italic">
+                        <Trans>This message was deleted.</Trans>
+                      </p>
                     )}
-                  </p>
-                </div>
-              </Link>
+                    <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+                      <MessageSquare className="size-3" aria-hidden />
+                      {plural(thread.root.replyCount, { one: "# reply", other: "# replies" })}
+                      {thread.lastReplyAt === null ? null : (
+                        <time dateTime={new Date(thread.lastReplyAt).toISOString()}>
+                          {" · "}
+                          {t`Last reply ${formatMessageTime(thread.lastReplyAt, i18n.locale, "short", timeZone)}`}
+                        </time>
+                      )}
+                    </p>
+                  </div>
+                </Link>
+              </EntityContextMenu>
             </li>
           ))}
         </ul>
@@ -150,6 +169,7 @@ export function ThreadsView() {
 /** Messages saved by you, newest first. */
 export function SavedView() {
   const { t, i18n } = useLingui()
+  const timeZone = useTimeZone()
   const saved = useQuery(savedQuery)
   const channels = useQuery(channelsQuery)
   const titles = new Map(
@@ -186,8 +206,8 @@ export function SavedView() {
               <li key={message.id}>
                 <EntityContextMenu target={target}>
                   <article aria-label={t`Message`} className="flex gap-3 p-3">
-                    <Avatar className="size-8 rounded-md">
-                      <AvatarFallback className="bg-tint rounded-md">
+                    <Avatar className="size-8">
+                      <AvatarFallback className="bg-tint">
                         {initials(message.author.name)}
                       </AvatarFallback>
                     </Avatar>
@@ -199,9 +219,14 @@ export function SavedView() {
                         <time
                           className="shrink-0 text-xs text-fg-muted"
                           dateTime={new Date(message.createdAt).toISOString()}
-                          title={formatMessageTime(message.createdAt, i18n.locale, "full")}
+                          title={formatMessageTime(
+                            message.createdAt,
+                            i18n.locale,
+                            "full",
+                            timeZone,
+                          )}
                         >
-                          {formatMessageTime(message.createdAt, i18n.locale, "full")}
+                          {formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
                         </time>
                       </div>
                       <div className="text-base text-fg">

@@ -38,7 +38,7 @@ import { Effect, Schema, type Types } from "effect"
 import { type TaskPatch, TaskReads, TaskStore } from "./ports.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
-import { boundAnchor, cleanRichDoc } from "../rich-text.ts"
+import { boundAnchor, storedRichDoc } from "../rich-text.ts"
 import { currentUser } from "../current-user.ts"
 import { boardRow } from "../projects/board-read.ts"
 import { assertWritable } from "../projects/read.ts"
@@ -51,7 +51,7 @@ import {
   softDeleteTree,
   touchEntity,
 } from "../entities.ts"
-import { syncReferences } from "../references.ts"
+import { maskRichFields, syncContentReferences } from "../references.ts"
 import { taskSearchText } from "../search/text.ts"
 import { record, emit, diff } from "../trail.ts"
 import { Jobs } from "../shared/jobs.ts"
@@ -401,7 +401,7 @@ const softDeleteTask = (taskId: TaskId, actor: UserId) =>
   })
 
 /**
- * Makes `sourceId`'s `mention` references match the mentions in `body` (people, teams, tasks,
+ * Makes `sourceId`'s mention, wikilink and embed references match `body` (people, teams, tasks,
  * docs, messages, events, projects, each with its surrounding text) and notifies newly mentioned
  * people, who must be able to see the task.
  */
@@ -415,11 +415,7 @@ const syncMentions = (
   Effect.gen(function* () {
     const state = yield* loadTaskState(taskId)
     const mentions = extractMentions(body)
-    const added = yield* syncReferences(
-      sourceId,
-      "mention",
-      mentions.map((m) => ({ targetId: m.id as EntityId, snippet: m.snippet })),
-    )
+    const added = yield* syncContentReferences(sourceId, body)
     const people = new Set(mentions.filter((m) => m.type === "user").map((m) => m.id))
     for (const targetId of added) {
       if (targetId === actor || !people.has(targetId)) continue
@@ -440,7 +436,7 @@ const loadComment = (commentId: CommentId) =>
     const store = yield* TaskStore
     const comment = yield* store.findComment(commentId)
     if (!comment) return yield* new NotFound({ entity: "comment", id: commentId })
-    return comment
+    return (yield* maskRichFields([comment], ["body", "anchor"]))[0]!
   })
 
 /** Author and target task of a live comment. */
@@ -498,7 +494,7 @@ export const createTask = Command.make("task.create", {
 
       const position = yield* placeInColumn(columnId as ColumnId, undefined, null)
       const description = input.description
-        ? yield* cleanRichDoc(input.description, "description", "doc")
+        ? yield* storedRichDoc(input.description, "description", "doc")
         : input.description
       const key = `${project?.key ?? ""}-${number}`
       const id = (yield* createEntity({
@@ -594,7 +590,12 @@ export const updateTask = Command.make("task.update", {
         yield* requireReparent(state, input.parentId)
       }
       const cleaned = input.description
-        ? yield* cleanRichDoc(input.description, "description", "doc")
+        ? yield* storedRichDoc(
+            input.description,
+            "description",
+            "doc",
+            yield* (yield* TaskReads).findDescription(input.taskId),
+          )
         : input.description
       // The description's `#tags` and the tag field are one set; removing a tag in the field
       // turns its `#tag` in the description into text.
@@ -990,7 +991,7 @@ export const createComment = Command.make("comment.create", {
         const onTask = yield* store.commentOnTask(input.parentCommentId, input.taskId)
         if (!onTask) return yield* invalid("Parent comment must be on this task", "parentCommentId")
       }
-      const body = yield* cleanRichDoc(input.body, "body", "message")
+      const body = yield* storedRichDoc(input.body, "body", "message")
       const id = (yield* createEntity({
         type: "comment",
         title: "",
@@ -1013,7 +1014,7 @@ export const createComment = Command.make("comment.create", {
         projectId: state.projectId,
         actorId: userId,
         kind: "comment_added",
-        payload: { taskKey: state.key, title: state.title },
+        payload: { taskKey: state.key, title: state.title, commentId: id },
         groupKey: `comment:${input.taskId}`,
       })
       yield* syncMentions(id, input.taskId, body, userId, { commentId: id })
@@ -1063,7 +1064,14 @@ export const updateComment = Command.make("comment.update", {
       yield* checkVersion(lock, input.version, { comment: input.commentId })
       yield* assertWritable(state.projectId)
       const body =
-        input.body === undefined ? undefined : yield* cleanRichDoc(input.body, "body", "message")
+        input.body === undefined
+          ? undefined
+          : yield* storedRichDoc(
+              input.body,
+              "body",
+              "message",
+              (yield* store.findComment(input.commentId))?.body,
+            )
       if (body !== undefined) {
         yield* store.updateComment(input.commentId, {
           body,

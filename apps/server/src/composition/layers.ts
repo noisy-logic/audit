@@ -19,11 +19,14 @@ import { webPushTransport } from "@audit/infrastructure/push/web-push"
 import { disabledMailer } from "@audit/infrastructure/mail/disabled"
 import { smtpMailer } from "@audit/infrastructure/mail/smtp"
 import { mediaProcessorLayer } from "@audit/infrastructure/media"
-import { vaultArchiveLayer } from "@audit/infrastructure/zip"
+import { zipArchiveLayer } from "@audit/infrastructure/zip"
 import { pgBossLayer } from "@audit/infrastructure/jobs"
 import { Layer, Option, Redacted } from "effect"
 import { jobDefinitions } from "@audit/application/jobs"
 import { observabilityLayer } from "@audit/infrastructure/observability"
+import { reauthenticationLayer } from "@audit/infrastructure/auth/reauthentication"
+import { componentBundlesLayer } from "@audit/infrastructure/components/bundles"
+import { componentSchemasLayer } from "@audit/infrastructure/components/schemas"
 
 /** Web push always has keys (env or generated per workspace); email stays off until SMTP is set. */
 const notificationTransports = (config: AppConfigShape) =>
@@ -48,10 +51,13 @@ export const makeInfrastructureLayer = (config: AppConfigShape) => {
     inProcessEventBusLayer,
     blobStoreLayer,
     mediaProcessorLayer,
-    vaultArchiveLayer,
+    zipArchiveLayer,
     hibpPasswordBreaches,
     argon2PasswordHasher,
     authCipherLayer,
+    reauthenticationLayer.pipe(Layer.provide(authCipherLayer)),
+    componentSchemasLayer,
+    componentBundlesLayer,
     outboundHttp,
     liveAiModels.pipe(Layer.provide(outboundHttp)),
     aiProviderGatewayLayer.pipe(Layer.provide(outboundHttp)),

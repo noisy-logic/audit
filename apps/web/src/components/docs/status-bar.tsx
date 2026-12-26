@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { useLingui } from "@lingui/react/macro"
+import { plural } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/react-query"
 import {
   BookOpen,
   Cloud,
   CloudOff,
+  CloudUpload,
   FileCode,
   Link2,
   Pencil,
@@ -23,11 +25,10 @@ import {
 } from "@audit/ui/menu.tsx"
 import { backlinksQuery } from "./queries.ts"
 import { docStats, type TextStats } from "./doc-stats.ts"
+import type { SyncState } from "./sync-state.ts"
+import { otherUnsyncedTitles, subscribeUnsynced, unsyncedSnapshot } from "./unsynced-docs.ts"
 
 export type DocView = "read" | "edit" | "source"
-
-/** The connection to the shared document: loading, live, offline, or refusing this person's edits. */
-export type SyncState = "connecting" | "synced" | "offline" | "unsaved"
 
 export interface Collaborator {
   readonly name: string
@@ -101,6 +102,13 @@ export const StatusBar = ({
     enabled: docId !== null,
   })
   const stats = useStats(editor)
+  // Docs left with edits this tab still holds: they sync on their own once the connection is back.
+  useSyncExternalStore(subscribeUnsynced, unsyncedSnapshot)
+  const otherTitles = otherUnsyncedTitles(docId)
+  const othersLabel = plural(otherTitles.length, {
+    one: "# other doc waiting to sync",
+    other: "# other docs waiting to sync",
+  })
   const linkCount = backlinks.data?.reduce((sum, group) => sum + group.items.length, 0) ?? 0
   const number = (value: number) => new Intl.NumberFormat(i18n.locale).format(value)
   const viewLabel: Record<DocView, string> = {
@@ -111,8 +119,9 @@ export const StatusBar = ({
   const ViewIcon = view === "read" ? BookOpen : view === "source" ? FileCode : Pencil
   const syncLabel: Record<SyncState, string> = {
     connecting: t`Connecting…`,
+    saving: t`Saving…`,
     synced: t`All changes saved`,
-    offline: t`Offline: changes are kept until the connection is back`,
+    offline: t`Offline: your edits are kept in this tab and sync when you reconnect`,
     unsaved: t`Your latest changes were not saved`,
   }
   const SyncIcon =
@@ -122,7 +131,9 @@ export const StatusBar = ({
         ? CloudOff
         : sync === "unsaved"
           ? TriangleAlert
-          : RefreshCw
+          : sync === "saving"
+            ? CloudUpload
+            : RefreshCw
   const item =
     "inline-flex h-6 items-center gap-1 rounded px-1.5 text-fg-muted hover:bg-tint hover:text-fg focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none max-md:h-11"
 
@@ -195,10 +206,30 @@ export const StatusBar = ({
       <span className="px-1.5 text-fg-muted max-sm:hidden">
         {stats.characters === 1 ? t`1 character` : t`${number(stats.characters)} characters`}
       </span>
-      <output className="inline-flex h-6 items-center px-1.5 text-fg-muted" title={syncLabel[sync]}>
+      <output
+        className="inline-flex h-6 items-center gap-1 px-1.5 text-fg-muted"
+        title={syncLabel[sync]}
+      >
         <SyncIcon aria-hidden="true" className="size-3.5" />
-        <span className="sr-only">{syncLabel[sync]}</span>
+        {sync === "offline" ? (
+          <>
+            <span aria-hidden="true">{t`Offline`}</span>
+            <span className="sr-only">{syncLabel[sync]}</span>
+          </>
+        ) : (
+          <span className="sr-only">{syncLabel[sync]}</span>
+        )}
       </output>
+      {otherTitles.length > 0 && (
+        <span
+          className="inline-flex h-6 items-center gap-1 px-1.5 text-fg-muted"
+          title={`${othersLabel}: ${otherTitles.join(", ")}`}
+        >
+          <CloudOff aria-hidden="true" className="size-3.5" />
+          {othersLabel}
+          <span className="sr-only">: {otherTitles.join(", ")}</span>
+        </span>
+      )}
     </section>
   )
 }

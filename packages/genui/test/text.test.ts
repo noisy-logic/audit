@@ -2,12 +2,20 @@ import { describe, expect, test } from "bun:test"
 import { COMPONENT_NAMES } from "../src/library.ts"
 import { MAX_PROGRAM_CHARS, MAX_TEXT_CHARS } from "../src/limits.ts"
 import { inspectProgram } from "../src/program.ts"
+import { hasGeneratedBlocks } from "../src/segments.ts"
 import { replaceStringLiterals, stringLiterals } from "../src/strings.ts"
 import { programToMarkdown, textVersion } from "../src/text.ts"
 
 const TASK_ID = "0193b0d8-1111-7000-8000-000000000001"
 
 const text = (...lines: ReadonlyArray<string>) => programToMarkdown(lines.join("\n"))
+
+/** An answer holding `program` as its block. */
+const answer = (program: string) => `Intro\n\n\`\`\`openui-lang\n${program}\n\`\`\``
+
+/** A program whose one string holds `program` as a block of its own. */
+const nested = (program: string) =>
+  `root = Stack([Text(${JSON.stringify(`\`\`\`openui-lang\n${program}\n\`\`\``)})])`
 
 describe("the text version of each component", () => {
   test("Text, Heading and List keep their Markdown, links and citations included", () => {
@@ -267,5 +275,27 @@ describe("hostile programs", () => {
       'root = Stack([Text("see [[Plan]]<!--audit:doc:42--> \\"now\\""), Reference("doc", "id", "Plan")])',
     )
     expect(inspectProgram(rewritten)).toEqual([])
+  })
+
+  test("single-quoted literals are read and rewritten as the lexer reads them", () => {
+    const program = `root = Stack([Text('it\\'s [[Plan]] "now"'), Text("a 'b' c")])`
+    expect(stringLiterals(program)).toEqual([`it's [[Plan]] "now"`, "a 'b' c"])
+    const rewritten = replaceStringLiterals(program, (value) =>
+      value.includes("[[") ? value.replace("[[Plan]]", "[[Plan]]<!--audit:doc:42-->") : undefined,
+    )
+    expect(rewritten).toBe(
+      `root = Stack([Text("it's [[Plan]]<!--audit:doc:42--> \\"now\\""), Text("a 'b' c")])`,
+    )
+    expect(programToMarkdown(rewritten)).toBe(`it's [[Plan]]<!--audit:doc:42--> "now"\n\na 'b' c`)
+  })
+
+  test("a block inside a program's string does not survive the text version", () => {
+    const inner = 'root = Stack([Text("inner")])'
+    expect(textVersion(answer(nested(inner)))).toBe("Intro\n\ninner")
+    // However deep the nesting goes, no block is left.
+    let program = inner
+    for (let level = 0; level < 20; level++) program = nested(program)
+    const plain = textVersion(answer(program))
+    expect(hasGeneratedBlocks(plain)).toBe(false)
   })
 })

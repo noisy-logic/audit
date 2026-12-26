@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { cleanupOrphanedFiles } from "@audit/application/files/cleanup"
 import { purgeFile, uploadFile } from "@audit/application/files/commands"
 import { openFile } from "@audit/application/files/queries"
-import { createProject, deleteProject, restoreProject } from "@audit/application/projects/commands"
+import {
+  createProject,
+  deleteProject,
+  grantProjectAccess,
+  restoreProject,
+} from "@audit/application/projects/commands"
+import * as chat from "@audit/application/chat/commands"
 import { softDeleteEntity } from "@audit/application/entities"
 import { system } from "@audit/testkit/fixtures"
 import type { EntityId, ProjectId } from "@audit/domain/ids"
@@ -92,6 +98,74 @@ describe("file upload", () => {
       }),
     )
     expect(failureTag(exit)).not.toBe("success")
+  })
+})
+
+describe("attaching files to a message", () => {
+  const attach = (by: Person, parentId: string) =>
+    exitAs(
+      database,
+      by.actor,
+    )(
+      uploadFile.execute({
+        parentId: parentId as EntityId,
+        name: "notes.pdf",
+        content: new Blob([PDF_BYTES]),
+      }),
+    )
+
+  test("a plain member attaches in a public channel and in a direct message", async () => {
+    const member = await addPerson(database, owner, "Ana Member", "member")
+    const channel = await runAs(
+      database,
+      owner.actor,
+    )(chat.createChannel.execute({ name: "files-public", kind: "public" }))
+    await runAs(
+      database,
+      owner.actor,
+    )(chat.addMembers.execute({ channelId: channel.id, userIds: [member.userId] }))
+    expect(failureTag(await attach(member, channel.id))).toBe("success")
+
+    const dm = await runAs(database, member.actor)(chat.openDm.execute({ userIds: [owner.userId] }))
+    expect(failureTag(await attach(member, dm.id))).toBe("success")
+  })
+
+  test("a guest in a channel attaches; one outside it does not", async () => {
+    const inside = await addPerson(database, owner, "Gia Guest", "guest")
+    const outside = await addPerson(database, owner, "Oto Guest", "guest")
+    const channel = await runAs(
+      database,
+      owner.actor,
+    )(chat.createChannel.execute({ name: "files-guests", kind: "public" }))
+    await runAs(
+      database,
+      owner.actor,
+    )(chat.addMembers.execute({ channelId: channel.id, userIds: [inside.userId] }))
+    expect(failureTag(await attach(inside, channel.id))).toBe("success")
+    expect(failureTag(await attach(outside, channel.id))).not.toBe("success")
+  })
+
+  test("a viewer of a project's channel may read it but not attach", async () => {
+    const viewer = await addPerson(database, owner, "Vic Viewer", "member")
+    const project = await runAs(
+      database,
+      owner.actor,
+    )(createProject.execute({ key: "FILESV", name: "Files viewers", visibility: "restricted" }))
+    await runAs(
+      database,
+      owner.actor,
+    )(
+      grantProjectAccess.execute({
+        projectId: project.id,
+        principalType: "user",
+        principalId: viewer.userId,
+        role: "viewer",
+      }),
+    )
+    const rows = await database.superuser`select id from channels where project_id = ${project.id}`
+    const channelId = rows[0]?.id as string
+    expect(failureTag(await attach(viewer, channelId))).toBe("Forbidden")
+    expect(failureTag(await attach(owner, channelId))).toBe("success")
   })
 })
 

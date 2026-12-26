@@ -246,22 +246,31 @@ describe("slash command menu", () => {
 describe("SlashMenu", () => {
   const rect = new DOMRect(10, 10, 0, 16)
 
-  test("lists the commands with the highlighted one marked, and runs a clicked one", async () => {
+  test("lists the commands as options, the editor naming the highlighted one, and runs a clicked one", async () => {
     const { items } = docItems()
     const chosen: Array<string> = []
+    // The editor that opened the menu keeps focus while it shows.
+    const owner = document.createElement("div")
+    owner.contentEditable = "true"
+    document.body.append(owner)
+    owner.focus()
     await renderWithProviders(
       <SlashMenu
         state={{ items, index: 3, loading: false, rect, select: (item) => chosen.push(item.key) }}
       />,
     )
     const menu = within(document.body)
-    const buttons = menu.getAllByRole("button")
-    expect(buttons.map((button) => button.textContent)).toEqual(items.map((item) => item.title))
-    expect(menu.getByRole("button", { name: "Bulleted list" }).getAttribute("aria-current")).toBe(
-      "true",
-    )
-    act(() => void fireEvent.mouseDown(menu.getByRole("button", { name: "Quote" })))
+    const list = menu.getByRole("listbox", { name: "Insert block" })
+    const options = within(list).getAllByRole("option")
+    expect(options.map((option) => option.textContent)).toEqual(items.map((item) => item.title))
+    const highlighted = menu.getByRole("option", { name: "Bulleted list" })
+    expect(highlighted.getAttribute("aria-selected")).toBe("true")
+    expect(owner.getAttribute("aria-controls")).toBe(list.id)
+    expect(owner.getAttribute("aria-expanded")).toBe("true")
+    expect(owner.getAttribute("aria-activedescendant")).toBe(highlighted.id)
+    act(() => void fireEvent.mouseDown(menu.getByRole("option", { name: "Quote" })))
     expect(chosen).toEqual(["quote"])
+    owner.remove()
   })
 
   test("keeps the highlighted command scrolled into view", async () => {

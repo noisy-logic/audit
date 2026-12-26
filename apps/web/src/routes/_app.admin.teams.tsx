@@ -162,7 +162,7 @@ function TeamsPage() {
                   </Button>
                 </div>
               ) : (
-                <Table stacked>
+                <Table stacked aria-label={t`Teams`}>
                   <TableHeader>
                     <TableRow>
                       <TableHead>
@@ -201,6 +201,7 @@ function TeamsPage() {
                           </TableCell>
                           <TableCell
                             label={t`Members`}
+                            showLabel
                             className="text-end tabular-nums max-sm:text-start"
                           >
                             {team.memberCount}

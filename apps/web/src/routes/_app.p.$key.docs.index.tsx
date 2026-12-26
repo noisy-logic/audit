@@ -1,3 +1,4 @@
+import { t as tMacro } from "@lingui/core/macro"
 import { createFileRoute } from "@tanstack/react-router"
 import type { DocId } from "@audit/domain/ids"
 import { WithProject } from "../components/list/with-project.tsx"
@@ -6,7 +7,7 @@ import { docSearch } from "../components/docs/doc-search.ts"
 
 export const Route = createFileRoute("/_app/p/$key/docs/")({
   validateSearch: docSearch,
-  staticData: { fullBleed: true },
+  staticData: { fullBleed: true, crumb: () => ({ label: tMacro`Docs` }) },
   component: ProjectDocsIndex,
 })
 

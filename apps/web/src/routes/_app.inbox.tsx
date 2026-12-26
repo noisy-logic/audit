@@ -2,15 +2,27 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useMemo } from "react"
-import { AtSign, CheckCheck, Inbox, Settings, UserPlus, Archive, MailOpen } from "lucide-react"
+import {
+  AtSign,
+  CheckCheck,
+  Ellipsis,
+  Inbox,
+  Settings,
+  UserPlus,
+  Archive,
+  MailOpen,
+} from "lucide-react"
 import { t as tMacro } from "@lingui/core/macro"
 import { Button } from "@audit/ui/button.tsx"
+import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuTrigger } from "@audit/ui/menu.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { Tabs, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
+import { useWideScreen } from "../components/chat/use-wide-screen.ts"
+import { useScrollFade } from "../components/use-scroll-fade.ts"
 import { useInboxActions } from "../components/inbox/actions.ts"
 import { InboxList } from "../components/inbox/inbox-list.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { isInboxView, type InboxView } from "../components/inbox/inbox-views.ts"
 import { inView } from "../lib/inbox.ts"
 import { notificationsQuery } from "../lib/queries.ts"
@@ -37,6 +49,10 @@ function InboxPage() {
   const archive = useQuery({ ...notificationsQuery(true), enabled: archived })
   const current = archived ? archive : inbox
   const actions = useInboxActions()
+  // Phones put the page's actions at the end of the tab row, in a menu, so they do not take a
+  // row of their own under the description.
+  const wide = useWideScreen()
+  const [fadeRef, fadeClass] = useScrollFade()
 
   const visible = useMemo(
     () => (current.data ?? []).filter((item) => inView(item, view)),
@@ -62,55 +78,94 @@ function InboxPage() {
         title={t`Inbox`}
         description={t`Mentions, assignments, due dates, and replies that concern you.`}
         actions={
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t`Notification settings`}
-              render={<Link to="/settings/notifications" />}
-            >
-              <Settings aria-hidden="true" />
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => void actions.readAll()}
-              disabled={unread === 0 || actions.pending}
-            >
-              <CheckCheck aria-hidden="true" />
-              <Trans>Mark all read</Trans>
-            </Button>
-          </>
+          wide ? (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t`Notification settings`}
+                render={<Link to="/settings/notifications" />}
+              >
+                <Settings aria-hidden="true" />
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => void actions.readAll()}
+                disabled={unread === 0 || actions.pending}
+              >
+                <CheckCheck aria-hidden="true" />
+                <Trans>Mark all read</Trans>
+              </Button>
+            </>
+          ) : undefined
         }
         tabs={
-          <Tabs
-            value={view}
-            onValueChange={(value) => {
-              if (!isInboxView(value)) return
-              void navigate({ search: value === "all" ? {} : { view: value }, replace: true })
-            }}
-          >
-            <TabsList
-              aria-label={t`Show`}
-              className="max-w-full overflow-x-auto border-b-0 [scrollbar-width:none]"
+          <div className="flex items-center gap-1">
+            <Tabs
+              className="min-w-0 flex-1"
+              value={view}
+              onValueChange={(value) => {
+                if (!isInboxView(value)) return
+                void navigate({ search: value === "all" ? {} : { view: value }, replace: true })
+              }}
             >
-              {tabs.map((tab) => (
-                <TabsTrigger key={tab.id} value={tab.id} className="max-md:min-h-11">
-                  {tab.label}
-                  {tab.count !== undefined && tab.count > 0 && (
-                    <span className="rounded-full bg-recessed px-1.5 text-xs font-medium text-fg-muted tabular-nums">
-                      {tab.count}
-                    </span>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+              <TabsList
+                ref={fadeRef}
+                aria-label={t`Show`}
+                className={`max-w-full overflow-x-auto border-b-0 [scrollbar-width:none] ${fadeClass}`}
+              >
+                {tabs.map((tab) => (
+                  <TabsTrigger key={tab.id} value={tab.id} className="max-md:min-h-11">
+                    {tab.label}
+                    {tab.count !== undefined && tab.count > 0 && (
+                      <span className="rounded-full bg-recessed px-1.5 text-xs font-medium text-fg-muted tabular-nums">
+                        {tab.count}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            {!wide && (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 max-md:size-11"
+                      aria-label={t`Inbox actions`}
+                    />
+                  }
+                >
+                  <Ellipsis aria-hidden="true" />
+                </MenuTrigger>
+                <MenuContent align="end">
+                  <MenuItem
+                    disabled={unread === 0 || actions.pending}
+                    onClick={() => void actions.readAll()}
+                  >
+                    <CheckCheck aria-hidden="true" />
+                    <Trans>Mark all read</Trans>
+                  </MenuItem>
+                  <MenuLinkItem render={<Link to="/settings/notifications" />}>
+                    <Settings aria-hidden="true" />
+                    <Trans>Notification settings</Trans>
+                  </MenuLinkItem>
+                </MenuContent>
+              </Menu>
+            )}
+          </div>
         }
       />
       {current.isError && (
         <ErrorMessage error={current.error} onRetry={() => void current.refetch()} />
       )}
-      {current.isPending && !current.isError && <InboxSkeleton />}
+      {current.isPending && !current.isError && (
+        <Pending>
+          <InboxSkeleton />
+        </Pending>
+      )}
       {current.isSuccess && visible.length === 0 && <InboxEmpty view={view} />}
       {current.isSuccess && visible.length > 0 && (
         <InboxList notifications={visible} archived={archived} timezone={me.timezone} />

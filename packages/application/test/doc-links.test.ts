@@ -133,10 +133,11 @@ describe("doc links and anchors", () => {
       {
         anchor_id: "p1",
         kind: "block",
-        text: "See Roadmap and Roadmap and Not yet written",
+        // Anchors are listed to every reader of the doc: only titles all of them may see.
+        text: "See and and Not yet written",
         position: 1,
       },
-      { anchor_id: "e1", kind: "block", text: "Roadmap", position: 2 },
+      { anchor_id: "e1", kind: "block", text: "", position: 2 },
     ])
 
     // The target lists the source once, with both kinds, though it links three times.
@@ -263,6 +264,31 @@ describe("doc links and anchors", () => {
     expect(await referencesFrom(mine)).toEqual([
       { kind: "wikilink", target_id: null, target_anchor: null, target_title: "Guess" },
     ])
+  })
+
+  test("a save resolves only the unresolved links it adds, never one another person left", async () => {
+    // Mia writes [[Budget]] while no Budget doc exists; the owner then makes a restricted one.
+    const notes = await newDoc(member, "Mia's notes")
+    const left = wikilink({ targetId: null, title: "Budget" })
+    await save(member, notes, [paragraph(text("see "), left)])
+    const budget = await newDoc(owner, "Budget")
+    await runAs(
+      database,
+      owner.actor,
+    )(setDocRestricted.execute({ docId: budget, restricted: true }))
+
+    // The owner edits Mia's note: her link stays hers, unresolved; the one the owner adds resolves.
+    await save(owner, notes, [
+      paragraph(text("see "), left),
+      paragraph(text("and "), wikilink({ targetId: null, title: "Budget" })),
+    ])
+    expect((await storedLinks(notes)).map((node) => node["targetId"])).toEqual([null, budget])
+    // A later save by Mia changes neither.
+    await save(member, notes, [
+      paragraph(text("see "), left),
+      paragraph(text("and "), wikilink({ targetId: budget, title: "Budget" })),
+    ])
+    expect((await storedLinks(notes)).map((node) => node["targetId"])).toEqual([null, budget])
   })
 
   test("import resolves links by title, nearest doc first, and heading text to the heading's id", async () => {

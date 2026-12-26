@@ -3,6 +3,10 @@
 Docs are collaborative documents. Several people can edit at once; changes sync live over the
 collaboration connection at `/collab`.
 
+Without a connection you can keep editing an open document. The edits are kept in the browser tab
+only, never written to the device, and sync when the connection is back. Until then the browser asks
+before the tab closes or reloads, and signing out asks before discarding them.
+
 ## Roles
 
 | Role      | Can                                    |
@@ -125,12 +129,18 @@ you are in, `[[@` people and `[[~` channels. `|` sets the text the link shows: `
 Links show the target's current title (and `Title › Heading` for a heading), so renaming a
 document or a heading never breaks them. Hovering a document link previews the linked section.
 A target you cannot open shows **Restricted item**. Clicking a link opens the document at the
-heading or block; a link within the same document scrolls to it.
+heading or block; a link within the same document scrolls to it. A link to a private document
+still carries the title it was given in the document's shared editing state, which everyone who
+can open the document it is in receives (source mode shows it, and copying from source mode copies
+it), so don't link a private document from a wider-shared one when its title itself is
+confidential.
 
 A link to a document that does not exist yet (`[[Not yet written]]`) is dimmed. In a document you
 can edit, click it and choose **Create “Not yet written”**: audit links an existing document with
 that title or alias if you can see one (nearest folder first), otherwise creates it next to the
-current document, and then resolves every such link in the documents you can edit.
+current document, and then resolves every such link in the documents you can edit. Otherwise a
+link typed or pasted unresolved is resolved by title when you save it, among the documents you can
+see; one somebody else left unresolved stays as they wrote it when you edit their document.
 
 **Aliases**, set in the properties panel (comma-separated, up to 20), are other names a document
 answers to: `[[Alias]]` finds it in the `[[` menu, the quick switcher and on import, and the link

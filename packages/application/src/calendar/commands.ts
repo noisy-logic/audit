@@ -4,6 +4,7 @@
  * (`recurrenceParentId` + `originalStart`) and excluded starts (`exdates`). Attendees and
  * reminders belong to the series.
  */
+import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import {
   type CalendarId,
@@ -20,7 +21,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
-import { cleanRichDoc } from "../rich-text.ts"
+import { storedRichDoc } from "../rich-text.ts"
 import { currentUser } from "../current-user.ts"
 import {
   checkVersion,
@@ -32,7 +33,7 @@ import {
 } from "../entities.ts"
 import { notify } from "../notifications/notify.ts"
 import { diff, emit, record } from "../trail.ts"
-import { ReferenceStore, syncReferences } from "../references.ts"
+import { ReferenceStore, syncContentReferences, syncReferences } from "../references.ts"
 import { eventSearchText } from "../search/text.ts"
 import {
   isBoundedRule,
@@ -199,7 +200,11 @@ const replaceAttendees = (seriesId: EventId, attendees: ReadonlyArray<S.Attendee
     )
   })
 
-/** Inserts an event row (series, single event or override) and its entity. */
+/**
+ * Inserts an event row (series, single event or override) and its entity. `description` is as
+ * stored (`storedRichDoc`): an override copies its series' stored text, so running the write rule
+ * again would mask the links its editor cannot see for everyone.
+ */
 const insertEvent = (input: {
   id: EventId
   calendarId: CalendarId
@@ -215,20 +220,19 @@ const insertEvent = (input: {
   exdates?: ReadonlyArray<Date>
   recurrenceParentId?: EventId
   originalStart?: Date
+  /** Who the event belongs to, when that is not the person acting. */
+  createdBy?: UserId | null
 }) =>
   Effect.gen(function* () {
     const store = yield* CalendarStore
-    const description =
-      input.description === null || input.description === undefined
-        ? input.description
-        : yield* cleanRichDoc(input.description, "description", "doc")
     yield* createEntity({
       id: input.id,
       type: "event",
       title: input.title,
-      searchText: eventSearchText(description, input.location),
+      searchText: eventSearchText(input.description, input.location),
       parentId: input.calendarId,
       projectId: input.projectId,
+      ...(input.createdBy === undefined ? {} : { createdBy: input.createdBy }),
     })
     yield* store.insertEvent({
       id: input.id,
@@ -242,18 +246,21 @@ const insertEvent = (input: {
       recurrenceParentId: input.recurrenceParentId ?? null,
       originalStart: input.originalStart ?? null,
       location: input.location,
-      description,
+      description: input.description,
     })
+    yield* syncContentReferences(input.id, input.description ?? null)
   })
 
 /**
- * Touches an event entity after its row changed. Its search text follows the stored description
- * and location, so the row is read back here rather than trusting each caller's patch.
+ * Touches an event entity after its row changed. Its search text and its description's mention,
+ * wikilink and embed references follow the stored description and location, so the row is read
+ * back here rather than trusting each caller's patch.
  */
 const touchEvent = (id: EventId, changes: EntityChanges = {}) =>
   Effect.gen(function* () {
     const store = yield* CalendarStore
     const row = yield* store.findEventText(id)
+    yield* syncContentReferences(id, row?.description ?? null)
     return yield* touchEntity(id, {
       ...changes,
       searchText: eventSearchText(row?.description, row?.location ?? ""),
@@ -490,7 +497,10 @@ export const createEvent = Command.make("event.create", {
         timezone: event.timezone,
         rrule: event.rrule,
         location: event.location,
-        description: event.description,
+        description:
+          event.description === null || event.description === undefined
+            ? event.description
+            : yield* storedRichDoc(event.description, "description", "doc"),
       })
       yield* replaceAttendees(id, attendees)
       yield* store.replaceReminders(id, reminders)
@@ -709,6 +719,8 @@ const updateFollowing = (
       location: patch.location ?? series.location,
       description: patch.description !== undefined ? patch.description : series.description,
       exdates: series.exdates.filter((d) => d.getTime() >= occurrence.getTime()),
+      // Still the same person's series: whoever changes it does not come to own it (and to delete it).
+      createdBy: yield* store.findCreator(series.id),
     })
     const attendees = patch.attendees ?? (yield* store.listAttendees(series.id))
     yield* replaceAttendees(id, attendees)
@@ -805,7 +817,14 @@ export const updateEvent = Command.make("event.update", {
         ...rawPatch,
         ...(rawPatch.description === null || rawPatch.description === undefined
           ? {}
-          : { description: yield* cleanRichDoc(rawPatch.description, "description", "doc") }),
+          : {
+              description: yield* storedRichDoc(
+                rawPatch.description,
+                "description",
+                "doc",
+                (yield* loadEventRow(rawId as EventId)).description,
+              ),
+            }),
         ...(rawPatch.attendees === undefined
           ? {}
           : { attendees: distinctAttendees(rawPatch.attendees) }),
@@ -979,10 +998,27 @@ export const unlinkEvent = Command.make("event.unlink", {
     }),
 })
 
+/**
+ * The creator may delete their own event as an editor (`event.delete_own`); others need manager. An
+ * occurrence belongs to whoever created its series, not to whoever last changed that occurrence.
+ */
+const requireEventDelete = (eventId: EventId) =>
+  Effect.gen(function* () {
+    const store = yield* CalendarStore
+    const authz = yield* Authz
+    const userId = actorUserId(yield* CurrentActor)
+    const row = yield* store.findLiveEvent(eventId)
+    if (userId !== null && row !== undefined) {
+      const createdBy = yield* store.findCreator(row.recurrenceParentId ?? row.id)
+      if (createdBy === userId && (yield* authz.can("event.delete_own", eventId))) return
+    }
+    yield* authz.requireOn("event.delete", eventId)
+  })
+
 export const deleteEvent = Command.make("event.delete", {
   input: Schema.Struct({ eventId: Schema.String, patch: S.DeleteEventInput }),
   output: Schema.Void,
-  authorize: (input) => requireOn("event.delete", input.eventId as EntityId),
+  authorize: (input) => requireEventDelete(input.eventId as EventId),
   run: ({ eventId: rawId, patch }) =>
     Effect.gen(function* () {
       const store = yield* CalendarStore

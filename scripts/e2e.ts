@@ -7,9 +7,10 @@
  * source tree, so CI can run the suite against the image it is about to publish.
  */
 import { SQL } from "bun"
-import { mkdtemp } from "node:fs/promises"
+import { chmod, cp, mkdtemp, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { buildComponent } from "../packages/component-sdk/src/build.ts"
 import { startMailCapture, type MailCapture } from "./e2e-mail.ts"
 
 const root = join(import.meta.dir, "..")
@@ -31,6 +32,91 @@ const mailDatabaseName = `${databaseName}_mail`
 const mailOwnerEmail = "owner@e2e.test"
 
 const log = (message: string) => console.log(`[e2e] ${message}`)
+
+/**
+ * The bundled components the server offers: the probe test component, and one that fails when it
+ * starts, for the components spec.
+ */
+const buildComponents = async (): Promise<string> => {
+  const out = await mkdtemp(join(tmpdir(), "audit-e2e-components-"))
+  await buildComponent({ dir: join(serverDir, "test/fixtures/components/probe"), outDir: out })
+  const broken = await mkdtemp(join(tmpdir(), "audit-e2e-broken-"))
+  await Bun.write(
+    join(broken, "audit-component.json"),
+    JSON.stringify({
+      manifestVersion: 1,
+      id: "broken",
+      name: "Broken",
+      version: "1.0.0",
+      description: "Fails when it starts, for the end-to-end tests.",
+      engines: { audit: ">=2.0.0" },
+      server: "server.js",
+      permissions: [],
+    }),
+  )
+  await Bun.write(
+    join(broken, "src/server.ts"),
+    `export default { activate: async () => { throw new Error("broken on purpose") } }\n`,
+  )
+  await buildComponent({ dir: broken, outDir: out })
+  await buildMail(out)
+  // The image runs as its own user, and `mkdtemp` folders are closed to others.
+  await chmod(out, 0o755)
+  return out
+}
+
+/** Where the mail spec's IMAP and SMTP servers write their ports once they listen. */
+const mailPortsDir = await mkdtemp(join(tmpdir(), "audit-e2e-mail-ports-"))
+await chmod(mailPortsDir, 0o755)
+const mailPortsFile = join(mailPortsDir, "ports.json")
+
+/**
+ * Mail, for the mail spec. Its server talks to the spec's IMAP and SMTP servers on loopback, which
+ * the host refuses by design, so this build (and only this one) has the seam of
+ * `components/mail/test/server.test.ts`: an entry passing `createMailServer` a fixed DNS table
+ * under the same public-address rule, a `dial` to the loopback ports the spec writes to
+ * `mailPortsFile`, and the test certificate. The package's own entry passes none of them.
+ */
+const buildMail = async (out: string) => {
+  const mail = join(root, "components/mail")
+  const dir = await mkdtemp(join(tmpdir(), "audit-e2e-mail-"))
+  await cp(join(mail, "audit-component.json"), join(dir, "audit-component.json"))
+  await cp(join(mail, "migrations"), join(dir, "migrations"), { recursive: true })
+  await cp(join(mail, "src/web"), join(dir, "src/web"), { recursive: true })
+  await cp(join(mail, "src/web.tsx"), join(dir, "src/web.tsx"))
+  await cp(join(mail, "src/style.css"), join(dir, "src/style.css"))
+  // The copied web sources resolve their packages from the component's own folder.
+  await symlink(join(mail, "node_modules"), join(dir, "node_modules"))
+  const cert = await Bun.file(join(mail, "test/fixtures/cert.pem")).text()
+  await Bun.write(
+    join(dir, "src/server.ts"),
+    `import { readFileSync } from "node:fs"
+import { createMailServer } from ${JSON.stringify(join(mail, "src/mail.ts"))}
+import { isPublicAddress } from ${JSON.stringify(join(root, "packages/infrastructure/src/address.ts"))}
+const MAIL_ADDRESS = "203.0.113.10"
+const dns = { "imap.mail.test": [MAIL_ADDRESS], "smtp.mail.test": [MAIL_ADDRESS] }
+export default createMailServer({
+  ca: [${JSON.stringify(cert)}],
+  timings: { undoMs: 3000, idleDebounceMs: 50 },
+  net: {
+    resolvePublic: async (name) => {
+      const addresses = dns[name.toLowerCase()]
+      if (addresses === undefined) throw Object.assign(new Error(name + " does not resolve"), { code: "unresolved" })
+      if (!addresses.every(isPublicAddress)) throw Object.assign(new Error(name + " is private"), { code: "not_public" })
+      return addresses
+    },
+  },
+  dial: (address, port) => {
+    const ports = JSON.parse(readFileSync(${JSON.stringify(mailPortsFile)}, "utf8"))
+    return address === MAIL_ADDRESS && ports[port] !== undefined
+      ? { host: "127.0.0.1", port: ports[port] }
+      : { host: address, port }
+  },
+})
+`,
+  )
+  await buildComponent({ dir, outDir: out })
+}
 
 const runToEnd = async (cmd: string[], cwd: string, env?: Record<string, string>) => {
   const proc = Bun.spawn(cmd, {
@@ -117,6 +203,10 @@ const spawnAudit = (
           "--network",
           "host",
           ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]),
+          // The test components and the mail spec's ports, at the paths they have here.
+          ...[env.COMPONENTS_DIR, mailPortsDir].flatMap((path) =>
+            path === undefined ? [] : ["-v", `${path}:${path}:ro`],
+          ),
           image,
           ...args,
         ],
@@ -134,6 +224,14 @@ try {
     log("building web app")
     const buildCode = await runToEnd(["bun", "run", "build:web"], root)
     if (buildCode !== 0) throw new Error(`build:web failed with code ${buildCode}`)
+  } else {
+    // The specs install test packages instead, so check that the image ships the real ones.
+    const shipped = await new Response(
+      Bun.spawn(["docker", "run", "--rm", "--entrypoint", "ls", image, "/app/components"], {
+        stdout: "pipe",
+      }).stdout,
+    ).text()
+    if (!/^mail-.*\.zip$/m.test(shipped)) throw new Error(`the image ships no Mail: ${shipped}`)
   }
 
   log(`creating database ${databaseName}`)
@@ -144,6 +242,7 @@ try {
   const logDir = await mkdtemp(join(tmpdir(), "audit-e2e-"))
   serverLog = join(logDir, "server.log")
   const serverEnv: Record<string, string> = {
+    COMPONENTS_DIR: await buildComponents(),
     AUDIT_URL: url,
     PORT: String(port),
     DATABASE_URL: databaseUrl(databaseName),
@@ -219,6 +318,7 @@ try {
     {
       E2E_BASE_URL: url,
       E2E_SETUP_TOKEN: setupToken,
+      E2E_MAIL_PORTS_FILE: mailPortsFile,
       ...mailEnv,
     },
   )

@@ -4,12 +4,13 @@
  * by the database on the limited hit set only; the HTML escaping happens here, so the client only
  * ever receives `<mark>` as markup.
  */
-import { actorUserId, CurrentActor } from "@audit/domain/actor"
+import { type Actor, actorUserId, CurrentActor } from "@audit/domain/actor"
 import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
 import type { DocSwitchHit, DocSwitchQuery } from "@audit/domain/docs/schema"
 import type { QuickQuery, SearchHit, SearchQuery, SearchResults } from "@audit/domain/search/schema"
 import { parseTagQuery } from "@audit/domain/tags/schema"
 import { Effect } from "effect"
+import { Authz } from "../authz.ts"
 import { rrf } from "../ai/chunk.ts"
 import { semanticEntityIds } from "../ai/retrieval.ts"
 import {
@@ -17,7 +18,9 @@ import {
   type SearchHitRow,
   type SearchKeyset,
   type SearchMatch,
+  DERIVED_UPGRADE,
   SearchReads,
+  SearchStore,
   type SearchWindowRow,
   SNIPPET_MARK_END,
   SNIPPET_MARK_START,
@@ -40,15 +43,45 @@ const highlight = (snippet: string) =>
     .replaceAll(SNIPPET_MARK_START, "<mark>")
     .replaceAll(SNIPPET_MARK_END, "</mark>")
 
-const toHit = (row: SearchHitRow): SearchHit => ({
-  entityId: row.id as EntityId,
-  type: row.type,
-  title: row.title,
-  snippet: highlight(row.snippet ?? ""),
-  url: row.url,
-  projectId: row.projectId as ProjectId | null,
-  updatedAt: new Date(row.updatedAt),
-})
+/** Where a person's own hit opens: their profile, not a conversation with nobody else. */
+const OWN_PROFILE_URL = "/settings/profile"
+
+/**
+ * The hits `actor` can open, in order, as sent to the client. A workspace team opens on the admin
+ * console and a project's team in the project settings, which only its managers see, so each is
+ * left out for everyone else; mentions of a team (`@team`) are not search results.
+ */
+const openableHits = (actor: Actor, rows: ReadonlyArray<SearchHitRow>) =>
+  Effect.gen(function* () {
+    const authz = yield* Authz
+    const self = actorUserId(actor)
+    const admin = actor._tag === "system" || actor.role === "owner" || actor.role === "admin"
+    const manages = new Map<string, boolean>()
+    const hits: SearchHit[] = []
+    for (const row of rows) {
+      if (row.type === "team") {
+        if (row.projectId === null && !admin) continue
+        if (row.projectId !== null) {
+          let can = manages.get(row.projectId)
+          if (can === undefined) {
+            can = yield* authz.can("project.settings", row.projectId as EntityId)
+            manages.set(row.projectId, can)
+          }
+          if (!can) continue
+        }
+      }
+      hits.push({
+        entityId: row.id as EntityId,
+        type: row.type,
+        title: row.title,
+        snippet: highlight(row.snippet ?? ""),
+        url: row.type === "user" && row.id === self ? OWN_PROFILE_URL : row.url,
+        projectId: row.projectId as ProjectId | null,
+        updatedAt: new Date(row.updatedAt),
+      })
+    }
+    return hits
+  })
 
 interface CursorState {
   readonly mode: "fts" | "trgm" | "fused"
@@ -154,15 +187,24 @@ export const search = (query: SearchQuery) =>
 
     const need = limit + 1
 
-    /** Hits for `ids`, in the order given; ids that no longer resolve are dropped. */
+    /**
+     * Hits for `ids`, in the order given; ids that no longer resolve are dropped. Until the
+     * upgrade rebuild has run (`DERIVED_UPGRADE`), old rows may quote hidden titles: no snippets.
+     */
     const hydrate = (ids: ReadonlyArray<string>) =>
       Effect.gen(function* () {
+        if (ids.length === 0) return []
         const rows = yield* reads.listHits(ids, q)
+        const rebuilt = yield* (yield* SearchStore).hasDerivedUpgrade(DERIVED_UPGRADE)
         const byId = new Map(rows.map((row) => [row.id, row]))
-        return ids.flatMap((id) => {
-          const hit = byId.get(id)
-          return hit === undefined ? [] : [toHit(hit)]
-        })
+        return yield* openableHits(
+          actor,
+          ids.flatMap((id) => {
+            const hit = byId.get(id)
+            if (hit === undefined) return []
+            return [rebuilt ? hit : { ...hit, snippet: null }]
+          }),
+        )
       })
 
     let semanticIds: ReadonlyArray<string> = []
@@ -230,7 +272,7 @@ export const quick = (query: QuickQuery) =>
     if (q === "") {
       if (userId === null) return [] as ReadonlyArray<SearchHit>
       const rows = yield* reads.listRecentHits(actor, userId, RECENT_LIMIT)
-      return rows.map(toHit)
+      return yield* openableHits(actor, rows)
     }
 
     const keyRows = yield* reads.listTaskKeyHits(actor, q, QUICK_LIMIT)
@@ -238,10 +280,10 @@ export const quick = (query: QuickQuery) =>
 
     const seen = new Set<string>()
     const hits: SearchHit[] = []
-    for (const row of [...keyRows, ...titleRows]) {
-      if (seen.has(row.id) || hits.length >= QUICK_LIMIT) continue
-      seen.add(row.id)
-      hits.push(toHit(row))
+    for (const hit of yield* openableHits(actor, [...keyRows, ...titleRows])) {
+      if (seen.has(hit.entityId) || hits.length >= QUICK_LIMIT) continue
+      seen.add(hit.entityId)
+      hits.push(hit)
     }
     return hits
   }).pipe(Effect.withSpan("search.quick"))

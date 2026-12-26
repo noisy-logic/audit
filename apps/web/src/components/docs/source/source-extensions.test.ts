@@ -35,6 +35,17 @@ describe("keepIdsAttached", () => {
     expect(typeAt(link, link.length, ".")).toBe(`See [[Plan]]<!--audit:doc:${DOC_ID}--> now. ^p1`)
     expect(typeAt(link, link.length, "\n")).toBe(`${link}\n`)
   })
+
+  test("a paragraph's own id stays at the end of its text, so it keeps its id", () => {
+    const item = "- one<!--audit:^q1--> ^l1"
+    const expected = "- one more<!--audit:^q1--> ^l1"
+    // At the end of the line, and just before the hidden id (the cursor can be on either side).
+    expect(typeAt(item, item.length, " more")).toBe(expected)
+    expect(typeAt(item, item.indexOf("<!--"), " more")).toBe(expected)
+    expect(typeAt(item, item.indexOf(" ^l1"), " more")).toBe(expected)
+    const paragraph = fromSource(expected).child(0).child(0).child(0)
+    expect(paragraph.attrs.id).toBe("q1")
+  })
 })
 
 const HERE = "0b2e9a4c-1d3f-4a5b-8c6d-7e8f9a0b1c2d"

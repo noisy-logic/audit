@@ -3,6 +3,7 @@ import { cn } from "cn"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import type * as React from "react"
 import { itemClass, popupClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 /**
  * A menu of actions opened by a button. Arrow keys move, typing jumps to an item, Enter or Space
@@ -27,7 +28,7 @@ export function MenuContent({
   Pick<MenuPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset"> &
   ClassName) {
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal {...usePortalAttributes()}>
       <MenuPrimitive.Positioner
         className="z-50 outline-none"
         side={side}
@@ -36,6 +37,7 @@ export function MenuContent({
         alignOffset={alignOffset}
       >
         <MenuPrimitive.Popup
+          data-slot="menu-popup"
           className={cn(
             popupClass,
             "max-h-(--available-height) min-w-44 overflow-y-auto p-1",

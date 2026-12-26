@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Schema } from "effect"
 import { useState, type ReactNode } from "react"
-import { Eye, Image, Link2, Paperclip } from "lucide-react"
+import { Eye, Image, Link2, Lock, Paperclip, SearchX } from "lucide-react"
 import { EntityId, type ProjectId, type TaskId } from "@audit/domain/ids"
 import type { TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
 import { roleAtLeast } from "@audit/domain/roles"
@@ -13,7 +13,8 @@ import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { callApi } from "../../lib/api.ts"
-import { EmptyState, ErrorMessage } from "../feedback.tsx"
+import { errorKind } from "../../lib/errors.ts"
+import { EmptyState, ErrorMessage, Pending } from "../feedback.tsx"
 import { useAiPageContext } from "../ai/ai-store.ts"
 import { useRealtimeScopes, usePresence } from "../../lib/realtime.ts"
 import { sessionQuery, taskDetailQuery } from "../../lib/queries.ts"
@@ -49,6 +50,8 @@ interface TaskPanelProps {
   readonly variant?: TaskPanelVariant
   /** Header actions of the surrounding sheet, e.g. "Open as page" and close. */
   readonly toolbar?: ReactNode
+  /** A comment to scroll to, highlight and focus (`?comment=` from the inbox or a link). */
+  readonly commentId?: string | undefined
 }
 
 export function TaskPanel({
@@ -58,6 +61,7 @@ export function TaskPanel({
   columns,
   variant = "page",
   toolbar,
+  commentId,
 }: TaskPanelProps) {
   const task = useQuery({
     ...taskDetailQuery(taskId),
@@ -68,7 +72,7 @@ export function TaskPanel({
   useAiPageContext(taskId)
 
   if (task.isError) {
-    return <ErrorMessage error={task.error} onRetry={() => void task.refetch()} />
+    return <TaskLoadError error={task.error} onRetry={() => void task.refetch()} />
   }
   if (task.data === undefined) return <TaskSkeleton variant={variant} />
   return (
@@ -78,25 +82,66 @@ export function TaskPanel({
       columns={columns}
       variant={variant}
       toolbar={toolbar}
+      commentId={commentId}
     />
   )
+}
+
+/**
+ * A task that did not load. A missing or forbidden task says so at once, with `action` (e.g. back
+ * to the board); trying again cannot help there. Any other failure is the load-error card.
+ */
+export function TaskLoadError({
+  error,
+  onRetry,
+  action,
+}: {
+  readonly error: unknown
+  readonly onRetry: () => void
+  readonly action?: ReactNode
+}) {
+  const { t } = useLingui()
+  const kind = errorKind(error)
+  if (kind === "notFound") {
+    return (
+      <EmptyState
+        icon={SearchX}
+        title={t`Task not found.`}
+        description={t`It may have been deleted, or you may not have access to it.`}
+        action={action}
+      />
+    )
+  }
+  if (kind === "forbidden") {
+    return (
+      <EmptyState
+        icon={Lock}
+        title={t`You do not have access to this task.`}
+        description={t`Ask a project manager if you need to see it.`}
+        action={action}
+      />
+    )
+  }
+  return <ErrorMessage error={error} onRetry={onRetry} />
 }
 
 /** The task's shape while it loads: header, title, description and the properties column. */
 export function TaskSkeleton({ variant = "page" }: { readonly variant?: TaskPanelVariant }) {
   return (
-    <div aria-busy="true" className="space-y-6">
-      <Skeleton className="h-4 w-24" />
-      <Skeleton className="h-8 w-3/4" />
-      <div className={variant === "page" ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
-        <div className="space-y-3">
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-          <Skeleton className="h-4 w-2/3" />
+    <Pending>
+      <div aria-busy="true" className="space-y-6">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-3/4" />
+        <div className={variant === "page" ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}>
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+          {variant === "page" && <Skeleton className="h-64 w-full max-lg:hidden" />}
         </div>
-        {variant === "page" && <Skeleton className="h-64 w-full max-lg:hidden" />}
       </div>
-    </div>
+    </Pending>
   )
 }
 
@@ -131,12 +176,14 @@ function TaskView({
   columns,
   variant,
   toolbar,
+  commentId,
 }: {
   readonly projectId: ProjectId
   readonly task: TaskDetail
   readonly columns: ReadonlyArray<MoveColumn> | undefined
   readonly variant: TaskPanelVariant
   readonly toolbar: ReactNode
+  readonly commentId: string | undefined
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
@@ -269,7 +316,7 @@ function TaskView({
             <References task={task} />
           </Section>
           <Section id={`backlinks-${task.id}`} title={t`Linked from`}>
-            <BacklinksPanel entityId={task.id as EntityId} projectKey={task.projectKey} />
+            <BacklinksPanel entityId={task.id as EntityId} />
           </Section>
           <Section id={`files-${task.id}`} title={t`Files`}>
             <Files task={task} />
@@ -279,6 +326,7 @@ function TaskView({
               task={task}
               currentUserId={me.data?.userId ?? null}
               canComment={canComment}
+              focusCommentId={commentId}
             />
           </Section>
           <Section id={`activity-${task.id}`} title={t`Activity`}>

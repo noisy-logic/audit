@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -14,7 +22,6 @@ import { Textarea } from "@audit/ui/textarea.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { callApi } from "../../lib/api.ts"
 import {
-  aiConversationQuery,
   aiConversationsQuery,
   aiKeys,
   aiStatusQuery,
@@ -22,7 +29,7 @@ import {
   type AiChatStream,
 } from "../../lib/ai.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { LiveTurnView, MessageView, type LiveTurn } from "./assistant-parts.tsx"
+import type { LiveTurn } from "./assistant-parts.tsx"
 import {
   consumePrompt,
   setAssistantOpen,
@@ -142,34 +149,8 @@ export function AssistantDock() {
   )
 }
 
-function ConversationMessages({
-  conversationId,
-  live,
-  generative,
-}: {
-  readonly conversationId: AiConversationId
-  readonly live: LiveTurn | null
-  readonly generative: boolean
-}) {
-  const detail = useQuery(aiConversationQuery(conversationId))
-  if (detail.isPending) return <LoadingRows />
-  if (detail.isError) return <ErrorMessage error={detail.error} />
-  const persisted = new Set(
-    detail.data.messages.flatMap((message) =>
-      message.parts.flatMap((part) => (part._tag === "proposal" ? [part.proposalId] : [])),
-    ),
-  )
-  return (
-    <div className="space-y-5">
-      {detail.data.messages.map((message) => (
-        <MessageView key={message.id} message={message} generative={generative} />
-      ))}
-      {live === null ? null : (
-        <LiveTurnView live={live} persisted={persisted} generative={generative} />
-      )}
-    </div>
-  )
-}
+// Answers render rich text: its editor engine loads with the first conversation shown.
+const ConversationMessages = lazy(() => import("./conversation-messages.tsx"))
 
 /** Why the assistant cannot answer right now, or null when it can. */
 const useNotice = (status: AiStatus | undefined): string | null => {
@@ -212,14 +193,25 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
   const [actionError, setActionError] = useState<unknown>(null)
   const [announcement, setAnnouncement] = useState("")
   const stream = useRef<AiChatStream | null>(null)
+  // Whether a turn is being sent, streams or settles: read by handlers that may run right after
+  // `stopTurn`, before `live` re-renders as null. `turnCount` numbers turns, so one that settles
+  // after a newer one started leaves it alone.
+  const busy = useRef(false)
+  const turnCount = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
 
-  // The docked panel takes focus when it opens, so typing goes straight to the composer.
+  // The docked panel takes focus when it opens, so typing goes straight to the composer; with AI
+  // unavailable there is no composer, and its heading takes focus, so Escape still closes it.
   useEffect(() => {
-    if (docked) composer.current?.focus()
+    if (docked) (composer.current ?? heading.current)?.focus()
   }, [docked])
   const notice = useNotice(status.data)
+  // A notice arriving after the panel opened removes the composer that had focus.
+  useEffect(() => {
+    if (notice !== null && document.activeElement === document.body) heading.current?.focus()
+  }, [notice])
   const generative = status.data?.generativeUi ?? false
 
   // Closing the panel unmounts this body, which interrupts any turn still streaming.
@@ -256,6 +248,7 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
   const stopTurn = () => {
     const running = stream.current
     stream.current = null
+    busy.current = false
     running?.stop()
     setLive(null)
     if (selected !== null) {
@@ -270,13 +263,20 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
     setSelected(conversationId)
   }
 
-  const settleTurn = async (conversationId: AiConversationId, failed: boolean) => {
-    if (failed) setTurnError(t`The assistant stopped before it finished.`)
+  const settleTurn = async (
+    conversationId: AiConversationId,
+    failed: boolean,
+    settling: number,
+  ) => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: aiKeys.conversation(conversationId) }),
       queryClient.invalidateQueries({ queryKey: aiKeys.conversations }),
       queryClient.invalidateQueries({ queryKey: aiKeys.status }),
     ])
+    // A newer turn started meanwhile and is live now.
+    if (turnCount.current !== settling) return
+    if (failed) setTurnError(t`The assistant stopped before it finished.`)
+    busy.current = false
     setLive(null)
     setAnnouncement(failed ? t`The assistant stopped.` : t`The assistant replied.`)
   }
@@ -334,15 +334,15 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
     }
   }
 
-  const startTurn = (conversationId: AiConversationId, text: string) => {
+  const startTurn = (conversationId: AiConversationId, text: string, started: number) => {
     setLive({ userText: text, text: "", tools: [], proposals: [] })
     stream.current = streamAiChat(
       { conversationId, text },
       {
         onMessage: applyMessage,
         onEnd: (failed) => {
-          stream.current = null
-          void settleTurn(conversationId, failed)
+          if (turnCount.current === started) stream.current = null
+          void settleTurn(conversationId, failed, started)
         },
       },
     )
@@ -350,7 +350,9 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
 
   /** Sends `text` in `conversationId`, or in a new conversation when it is null. */
   const sendText = async (text: string, conversationId: AiConversationId | null) => {
-    if (text === "" || live !== null || notice !== null) return false
+    if (text === "" || busy.current || notice !== null) return false
+    busy.current = true
+    const started = ++turnCount.current
     setTurnError(null)
     setActionError(null)
     try {
@@ -368,9 +370,10 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
         setSelected(created.id)
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversations })
       }
-      startTurn(target, text)
+      startTurn(target, text, started)
       return true
     } catch (error) {
+      busy.current = false
       setActionError(error)
       return false
     }
@@ -419,11 +422,11 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
       <Header docked={docked}>
         <Sparkles aria-hidden="true" className="size-4 text-fg-muted" />
         {docked ? (
-          <h2 className="text-base font-semibold">
+          <h2 ref={heading} tabIndex={-1} className="text-base font-semibold">
             <Trans>Assistant</Trans>
           </h2>
         ) : (
-          <SheetTitle className="text-base">
+          <SheetTitle ref={heading} tabIndex={-1} className="text-base">
             <Trans>Assistant</Trans>
           </SheetTitle>
         )}
@@ -511,7 +514,7 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
           <ErrorMessage error={status.error} />
         </div>
       ) : null}
-      {notice === null ? null : (
+      {notice === null || selected === null ? null : (
         <output className="block border-b border-hairline bg-recessed px-4 py-2 text-sm">
           {notice}
         </output>
@@ -525,7 +528,20 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       >
         {status.isPending ? <LoadingRows /> : null}
-        {selected === null && live === null && !status.isPending ? (
+        {selected === null && live === null && notice !== null ? (
+          <Empty className="h-full">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Sparkles aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>
+                <Trans>The assistant is unavailable</Trans>
+              </EmptyTitle>
+              <EmptyDescription>{notice}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : null}
+        {selected === null && live === null && notice === null && !status.isPending ? (
           <Empty className="h-full">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -544,7 +560,9 @@ function AssistantBody({ docked }: { readonly docked: boolean }) {
           </Empty>
         ) : null}
         {selected === null ? null : (
-          <ConversationMessages conversationId={selected} live={live} generative={generative} />
+          <Suspense fallback={<LoadingRows />}>
+            <ConversationMessages conversationId={selected} live={live} generative={generative} />
+          </Suspense>
         )}
         {turnError === null ? null : (
           <p role="alert" className="mt-3 text-sm text-danger">

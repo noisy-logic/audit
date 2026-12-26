@@ -1,0 +1,156 @@
+/**
+ * A component that uses every host API, for the component host tests. Each route returns what
+ * the host gave it, so the tests can check the host through the real server. Its SDK import is
+ * type-only, so copies built outside the repository need no dependencies.
+ */
+import type { ComponentServer } from "@audit/component-sdk/server"
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+
+const server: ComponentServer = {
+  activate: async (host) => {
+    host.http.route("GET", "/notes", async () =>
+      json(await host.db.query("select id, body from notes order by id")),
+    )
+    host.http.route("POST", "/notes", async ({ request, user }) => {
+      const { text } = (await request.json()) as { text: string }
+      const [row] = await host.db.query<{ id: number }>(
+        "insert into notes (body, author) values ($1, $2) returning id",
+        [text, user.id],
+      )
+      await host.trail.record({ action: "note.created", userId: user.id, details: { id: row!.id } })
+      return json(row, 201)
+    })
+    host.http.route("POST", "/notes/rollback", async ({ user }) => {
+      try {
+        await host.db.transaction(async (tx) => {
+          await tx.query("insert into notes (body, author) values ($1, $2)", [
+            "rolled back",
+            user.id,
+          ])
+          throw new Error("undo")
+        })
+      } catch (error) {
+        return json({ error: (error as Error).message })
+      }
+      return json({ error: null })
+    })
+    host.http.route("GET", "/search-path", async () =>
+      json(
+        await host.db.query("select current_setting('search_path') as path, current_user as role"),
+      ),
+    )
+    host.http.route("GET", "/me", async ({ user }) => json(user))
+    host.http.route("GET", "/users/:id", async ({ params }) =>
+      json(await host.users.get(params.id!)),
+    )
+    host.http.route("GET", "/users-search", async ({ query }) => {
+      try {
+        return json(
+          await host.users.search(
+            query.get("viewer") ?? "",
+            query.get("q") ?? "",
+            Number(query.get("limit") ?? "10"),
+          ),
+        )
+      } catch (error) {
+        return json({ error: (error as Error).message })
+      }
+    })
+    host.http.route("GET", "/can/:entityId", async ({ params, user }) =>
+      json({ can: await host.users.can(user.id, "entity.read", params.entityId!) }),
+    )
+    host.http.route("PUT", "/secrets/:name", async ({ params, request }) => {
+      await host.secrets.set(params.name!, await request.text())
+      return new Response(null, { status: 204 })
+    })
+    host.http.route("GET", "/secrets/:name", async ({ params }) =>
+      json({ value: await host.secrets.get(params.name!) }),
+    )
+    host.http.route("DELETE", "/secrets/:name", async ({ params }) => {
+      await host.secrets.delete(params.name!)
+      return new Response(null, { status: 204 })
+    })
+    host.http.route("POST", "/jobs", async ({ request }) => {
+      await host.jobs.enqueue("record", await request.json())
+      return new Response(null, { status: 202 })
+    })
+    host.http.route("POST", "/notify", async ({ user }) => {
+      await host.notifications.send({
+        userId: user.id,
+        title: "Probe says hello",
+        body: "A note arrived",
+        path: "/notes/1",
+        groupKey: "hello",
+      })
+      return new Response(null, { status: 204 })
+    })
+    host.http.route("POST", "/realtime/:userId", async ({ params }) => {
+      await host.realtime.publish(params.userId!, "notes", { count: 1 })
+      return new Response(null, { status: 204 })
+    })
+    host.http.route("GET", "/resolve/:host", async ({ params }) => {
+      try {
+        return json({ addresses: await host.net.resolvePublic(params.host!) })
+      } catch (error) {
+        return json({ error: (error as Error).message }, 400)
+      }
+    })
+    host.http.route("GET", "/info", async () =>
+      json({ id: host.id, version: host.version, url: host.url }),
+    )
+    host.http.route("GET", "/throw", async () => {
+      throw new Error("the handler exploded")
+    })
+    host.http.route("GET", "/slow", async () => {
+      await Bun.sleep(60_000)
+      return json({})
+    })
+    host.http.hook("POST", "/incoming", async ({ request }) => {
+      const expected = await host.secrets.get("hook-token")
+      if (expected === null || request.headers.get("x-probe-token") !== expected) {
+        return new Response(null, { status: 401 })
+      }
+      const { text } = (await request.json()) as { text: string }
+      await host.db.query("insert into job_runs (text) values ($1)", [`hook:${text}`])
+      return new Response(null, { status: 204 })
+    })
+
+    host.jobs.handle("record", async (data) => {
+      const { text } = data as { text: string }
+      await host.db.query("insert into job_runs (text) values ($1)", [text])
+    })
+    host.jobs.handle("tick", async () => {})
+    await host.jobs.schedule("tick", "0 3 * * *", { from: "cron" })
+
+    host.events.on("ProfileUpdated", async (event) => {
+      await host.db.query("insert into seen_events (type, entity_id) values ($1, $2)", [
+        event.type,
+        event.entityId,
+      ])
+    })
+
+    host.search.provide(async ({ text, limit }) => {
+      if (text === "slow") await Bun.sleep(60_000)
+      const rows = await host.db.query<{ id: number; body: string; created_at: Date }>(
+        "select id, body, created_at from notes where body ilike $1 order by id limit $2",
+        [`%${text}%`, limit],
+      )
+      return rows.map((row) => ({
+        id: String(row.id),
+        title: row.body,
+        snippet: row.body,
+        path: `/notes/${row.id}`,
+        updatedAt: new Date(row.created_at),
+      }))
+    })
+
+    host.log.info("probe activated", { version: host.version })
+    return async () => {
+      host.log.info("probe stopped")
+    }
+  },
+}
+
+export default server

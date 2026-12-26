@@ -1,14 +1,33 @@
+import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
 import { ReindexResult, ReindexStatus } from "@audit/domain/search/schema"
-import { Effect, Schema } from "effect"
+import { isJsonNode } from "@audit/editor/json"
+import { jsonToSharedText } from "@audit/editor/text"
+import { EMPTY_DOC } from "@audit/editor/ydoc"
+import { Cause, Data, Effect, Exit, Schema } from "effect"
+import { AiIndexStore } from "../ai/ports.ts"
+import { embeddingSyncJob, writeChunks } from "../ai/sync.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
+import { syncDocLinks, syncDocReferences } from "../docs/links.ts"
+import { syncContentReferences } from "../references.ts"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Transactions } from "../shared/transactions.ts"
-import { record } from "../trail.ts"
-import { INDEX_SOURCE_KINDS, type IndexSource, SearchReads, SearchStore } from "./ports.ts"
+import { CommandScope, record } from "../trail.ts"
+import {
+  DERIVED_UPGRADE,
+  INDEX_SOURCE_KINDS,
+  type IndexSource,
+  SearchReads,
+  SearchStore,
+} from "./ports.ts"
 import { channelSearchText, eventSearchText, projectSearchText, taskSearchText } from "./text.ts"
 
-const Reindexed = Schema.Struct({ updated: Schema.Number })
+const Reindexed = Schema.Struct({ updated: Schema.Number, failed: Schema.Number })
+
+/** Rows the rebuild could not derive for a reason a later try may not have (`Cause.hasDies`). */
+export class ReindexIncomplete extends Data.TaggedError("ReindexIncomplete")<{
+  readonly failed: number
+}> {}
 
 /** Entities rewritten per transaction; each batch holds its row locks only until it commits. */
 export const REINDEX_BATCH_SIZE = 500
@@ -32,9 +51,95 @@ const searchText = (source: IndexSource): string => {
     case "comment":
       return source.bodyText
     case "doc":
-      return source.contentText
+      return jsonToSharedText(isJsonNode(source.content) ? source.content : null)
   }
 }
+
+/** Kinds whose own content becomes assistant chunks (a comment is chunked inside its task). */
+const CHUNKED: Readonly<Record<IndexSource["kind"], boolean>> = {
+  doc: true,
+  task: true,
+  event: true,
+  message: true,
+  comment: false,
+  project: false,
+  channel: false,
+}
+
+/**
+ * Everything an entity's text yields, rebuilt from the text itself: its search text; a doc's plain
+ * text, anchors, tags (live docs only) and references; the mention, wikilink and embed references
+ * of a message, comment, task or event; and the assistant chunks of a doc, task, event or thread
+ * (removed once it is deleted), with a vector sync queued for the chunks that changed. Chunks are
+ * written only where some exist unless `index` (a restored entity is indexed like a changed one).
+ * Rebuilds what older versions derived differently (titles in snippets and chunks, chat links not
+ * recorded).
+ */
+export const rederiveSource = (source: IndexSource, index = false) =>
+  Effect.gen(function* () {
+    const store = yield* SearchStore
+    const id = source.id as EntityId
+    const text = searchText(source)
+    yield* store.updateSearchText(source.id, text)
+    switch (source.kind) {
+      case "doc": {
+        const json = isJsonNode(source.content) ? source.content : EMPTY_DOC
+        yield* store.updateDocText(source.id, text)
+        yield* (source.deleted ? syncDocReferences : syncDocLinks)(source.id as DocId, json)
+        break
+      }
+      case "message":
+      case "comment":
+        yield* syncContentReferences(id, source.body)
+        break
+      case "task":
+      case "event":
+        yield* syncContentReferences(id, source.description)
+        break
+    }
+    if (!CHUNKED[source.kind]) return
+    if (!index && !(yield* (yield* AiIndexStore).hasChunks(source.id))) return
+    if ((yield* writeChunks(source.id)).length === 0) return
+    yield* (yield* Jobs).enqueue(
+      embeddingSyncJob,
+      { entityId: source.id },
+      { singletonKey: `embed:${source.id}` },
+    )
+  })
+
+/** `rederiveSource` for each source in one transaction, outside any command. */
+const rederiveAll = (sources: ReadonlyArray<IndexSource>) =>
+  Effect.gen(function* () {
+    const transactions = yield* Transactions
+    yield* transactions.withTransaction(
+      Effect.forEach(sources, (source) => rederiveSource(source), { discard: true }).pipe(
+        Effect.provideService(
+          CommandScope,
+          CommandScope.of({ name: "search.reindex", events: [], trailEntries: 0 }),
+        ),
+      ),
+    )
+  })
+
+/** Every entity `projectId` holds, derived again: a restored project comes back up to date. */
+export const rederiveProject = (projectId: ProjectId) =>
+  Effect.gen(function* () {
+    const store = yield* SearchStore
+    for (const kind of INDEX_SOURCE_KINDS) {
+      let afterId: string | null = null
+      while (true) {
+        const sources: ReadonlyArray<IndexSource> = yield* store.listIndexSources(
+          kind,
+          afterId,
+          REINDEX_BATCH_SIZE,
+          projectId,
+        )
+        for (const source of sources) yield* rederiveSource(source, true)
+        if (sources.length < REINDEX_BATCH_SIZE) break
+        afterId = sources.at(-1)!.id
+      }
+    }
+  })
 
 /** Records a finished reindex; its own short transaction, after every batch committed. */
 const recordReindex = Command.make("search.reindex", {
@@ -43,46 +148,94 @@ const recordReindex = Command.make("search.reindex", {
   authorize: () => requireSettings,
   run: (input) =>
     Effect.gen(function* () {
-      yield* record({ action: "search.reindexed", details: { updated: input.updated } })
+      yield* record({
+        action: "search.reindexed",
+        details: { updated: input.updated, failed: input.failed },
+      })
       return input
     }),
 })
 
 /**
- * Recomputes `entities.search_text` for every indexed entity from its source table, `batchSize`
- * entities per transaction in id order. Writing the column fires the search trigger, so the
- * tsvector also follows the current text-search config.
+ * Recomputes every indexed entity, deleted ones included (`rederiveSource`), `batchSize` entities
+ * per transaction in id order. Writing the column fires the search trigger, so the tsvector also
+ * follows the current text-search config. Backlink panels are not told: nothing they show changes
+ * meaning.
+ *
+ * One bad row does not stop the rest: a batch that fails is run again a row per transaction, and
+ * each row that still fails is logged and left as it was. The rebuild is recorded as done
+ * (`DERIVED_UPGRADE`) unless a later try could still help: a row failed unexpectedly (a defect,
+ * such as a lost connection) and this is not the job's last try (`lastTry`), in which case it
+ * fails with `ReindexIncomplete` and the queue runs it again. A row refused by the domain (bad
+ * stored data) fails the same way every time, so it never holds the rebuild back.
  */
-export const reindexSearchInBatches = (batchSize: number) =>
+export const reindexSearchInBatches = (
+  batchSize: number,
+  { lastTry = true }: { readonly lastTry?: boolean } = {},
+) =>
   Effect.gen(function* () {
     yield* requireSettings
     const store = yield* SearchStore
-    const transactions = yield* Transactions
     let updated = 0
+    let failed = 0
+    let retryable = 0
     for (const kind of INDEX_SOURCE_KINDS) {
       let afterId: string | null = null
       while (true) {
-        const batch: ReadonlyArray<IndexSource> = yield* transactions.withTransaction(
-          Effect.gen(function* () {
-            const sources = yield* store.listIndexSources(kind, afterId, batchSize)
-            for (const source of sources) {
-              yield* store.updateSearchText(source.id, searchText(source))
-            }
-            return sources
-          }),
+        const sources: ReadonlyArray<IndexSource> = yield* store.listIndexSources(
+          kind,
+          afterId,
+          batchSize,
         )
-        updated += batch.length
-        if (batch.length < batchSize) break
-        afterId = batch.at(-1)!.id
+        const batch = yield* Effect.exit(rederiveAll(sources))
+        if (Exit.isSuccess(batch)) updated += sources.length
+        else {
+          if (Cause.hasInterruptsOnly(batch.cause)) return yield* Effect.failCause(batch.cause)
+          for (const source of sources) {
+            const one = yield* Effect.exit(rederiveAll([source]))
+            if (Exit.isSuccess(one)) {
+              updated += 1
+              continue
+            }
+            if (Cause.hasInterruptsOnly(one.cause)) return yield* Effect.failCause(one.cause)
+            failed += 1
+            if (Cause.hasDies(one.cause)) retryable += 1
+            yield* Effect.logWarning("search reindex left a row as it was", one.cause).pipe(
+              Effect.annotateLogs({ kind, entityId: source.id }),
+            )
+          }
+        }
+        if (sources.length < batchSize) break
+        afterId = sources.at(-1)!.id
       }
     }
-    return yield* recordReindex.execute({ updated })
+    if (retryable > 0 && !lastTry) return yield* new ReindexIncomplete({ failed: retryable })
+    yield* store.markDerivedUpgrade(DERIVED_UPGRADE)
+    return yield* recordReindex.execute({ updated, failed })
   })
 
 export const reindexSearch = reindexSearchInBatches(REINDEX_BATCH_SIZE)
 
-/** The reindex runs in the background; the request command only queues it. */
-export const reindexJob = defineJob("search.reindex", Schema.Struct({}))
+/**
+ * The reindex runs in the background; the request command only queues it. Tries spaced out, so
+ * a row that failed for a passing reason (`ReindexIncomplete`) gets another chance.
+ */
+export const reindexJob = defineJob("search.reindex", Schema.Struct({}), {
+  retryLimit: 3,
+  retryDelaySeconds: 60,
+  retryDelayMaxSeconds: 900,
+})
+
+/**
+ * Queues one reindex when the current version's rebuild (`DERIVED_UPGRADE`) has not run: the
+ * server calls it at start, so an upgrade rebuilds the data older versions derived.
+ */
+export const queueDerivedUpgrade = Effect.gen(function* () {
+  const store = yield* SearchStore
+  if (yield* store.hasDerivedUpgrade(DERIVED_UPGRADE)) return
+  const jobs = yield* Jobs
+  yield* jobs.enqueue(reindexJob, {}, { singletonKey: "search.reindex" })
+})
 
 /** Queues one reindex; a second request while one is waiting is absorbed by the singleton key. */
 export const requestReindex = Command.make("search.reindex.request", {

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { MessageSquare } from "lucide-react"
 import type { UserId } from "@audit/domain/ids"
 import type { Comment, RichDoc, TaskDetail } from "@audit/domain/tasks/schema"
@@ -13,20 +13,57 @@ import { EmptyState, ErrorMessage } from "../feedback.tsx"
 import { RichEditor } from "./rich-editor.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { invalidateTask } from "./queries.ts"
+import { formatDateTime } from "../../lib/format.ts"
+import { useTimeZone } from "../use-me.ts"
 import { emptyDoc, richText } from "./rich-text.ts"
 
 interface CommentsSectionProps {
   readonly task: TaskDetail
   readonly currentUserId: UserId | null
   readonly canComment: boolean
+  /** A comment to scroll to, highlight and focus once it is on the page. */
+  readonly focusCommentId?: string | undefined
 }
 
-export function CommentsSection({ task, currentUserId, canComment }: CommentsSectionProps) {
+/** The DOM id of a comment, for `?comment=` links. */
+const commentDomId = (commentId: string) => `comment-${commentId}`
+
+/**
+ * Brings `commentId` into view and focus once it is rendered: the comments arrive with the task,
+ * and a comment posted a moment ago may only be in a later refetch, so it tries again whenever
+ * the comments change. Each comment is brought into view once, so later refetches leave the
+ * reader where they are.
+ */
+const useFocusComment = (commentId: string | undefined, comments: ReadonlyArray<Comment>) => {
+  const done = useRef<string | null>(null)
+  useEffect(() => {
+    if (commentId === undefined || done.current === commentId) return
+    if (!comments.some((comment) => comment.id === commentId)) return
+    // After the frame, so a sheet that opens with the task has placed its own initial focus.
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(commentDomId(commentId))
+      if (element === null) return
+      done.current = commentId
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      element.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
+      element.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [commentId, comments])
+}
+
+export function CommentsSection({
+  task,
+  currentUserId,
+  canComment,
+  focusCommentId,
+}: CommentsSectionProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const members = useQuery(membersQuery)
   const [draft, setDraft] = useState<RichDoc>(emptyDoc)
   const [composerKey, setComposerKey] = useState(0)
+  useFocusComment(focusCommentId, task.comments)
 
   const create = useMutation({
     mutationFn: (body: RichDoc) =>
@@ -62,6 +99,7 @@ export function CommentsSection({ task, currentUserId, canComment }: CommentsSec
             currentUserId={currentUserId}
             canComment={canComment}
             canManage={canManage}
+            highlightId={focusCommentId}
           />
         ))}
       </ul>
@@ -97,6 +135,7 @@ function CommentThread({
   currentUserId,
   canComment,
   canManage,
+  highlightId,
 }: {
   readonly task: TaskDetail
   readonly comment: Comment
@@ -105,6 +144,7 @@ function CommentThread({
   readonly currentUserId: UserId | null
   readonly canComment: boolean
   readonly canManage: boolean
+  readonly highlightId: string | undefined
 }) {
   return (
     <li className="space-y-3">
@@ -115,6 +155,7 @@ function CommentThread({
         currentUserId={currentUserId}
         canComment={canComment}
         canManage={canManage}
+        highlighted={comment.id === highlightId}
       />
       {replies.length > 0 && (
         <ul className="ms-6 space-y-3 border-s border-hairline ps-4">
@@ -127,6 +168,7 @@ function CommentThread({
                 currentUserId={currentUserId}
                 canComment={canComment}
                 canManage={canManage}
+                highlighted={reply.id === highlightId}
               />
             </li>
           ))}
@@ -143,6 +185,7 @@ function CommentItem({
   currentUserId,
   canComment,
   canManage,
+  highlighted,
 }: {
   readonly task: TaskDetail
   readonly comment: Comment
@@ -150,8 +193,11 @@ function CommentItem({
   readonly currentUserId: UserId | null
   readonly canComment: boolean
   readonly canManage: boolean
+  /** The comment a link points at: tinted so the eye finds it. */
+  readonly highlighted: boolean
 }) {
   const { t } = useLingui()
+  const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<RichDoc | null>(null)
   const [replying, setReplying] = useState<RichDoc | null>(null)
@@ -211,11 +257,17 @@ function CommentItem({
   const busy = reply.isPending || edit.isPending || resolve.isPending || remove.isPending
 
   return (
-    <article aria-label={t`Comment by ${authorName(comment.authorId)}`} className="space-y-2">
+    <article
+      id={commentDomId(comment.id)}
+      tabIndex={-1}
+      data-highlighted={highlighted ? "" : undefined}
+      aria-label={t`Comment by ${authorName(comment.authorId)}`}
+      className="scroll-mt-4 space-y-2 rounded-lg data-highlighted:-m-2 data-highlighted:bg-accent/8 data-highlighted:p-2 data-highlighted:ring-1 data-highlighted:ring-accent/40"
+    >
       <header className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{authorName(comment.authorId)}</span>
         <time className="text-fg-muted" dateTime={comment.createdAt.toISOString()}>
-          {comment.createdAt.toLocaleString()}
+          {formatDateTime(comment.createdAt, timeZone)}
         </time>
         {comment.editedAt !== null && <span className="text-fg-muted">{t`(edited)`}</span>}
         {isResolved && <Badge variant="secondary">{t`Resolved`}</Badge>}

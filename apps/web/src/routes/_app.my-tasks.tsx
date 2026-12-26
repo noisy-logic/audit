@@ -9,11 +9,16 @@ import type { ListTasksQuery, TaskCard, TaskGroup } from "@audit/domain/tasks/sc
 import { Button } from "@audit/ui/button.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { ChoiceMenu, CLEARED_FILTERS, TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { useTaskText } from "../components/list/task-labels.ts"
-import { parseTaskSearch, withTaskSearch } from "../components/list/task-search.ts"
+import {
+  matchesTaskQuery,
+  parseTaskSearch,
+  withTaskSearch,
+} from "../components/list/task-search.ts"
 import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
+import { useAnnounceResults } from "../components/list/announce-results.ts"
 import { membersQuery, myTasksQuery, projectsQuery } from "../lib/queries.ts"
 
 const GROUPS = ["project", "status", "priority", "none"] as const
@@ -37,41 +42,6 @@ export const Route = createFileRoute("/_app/my-tasks")({
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 } as const
 const CATEGORY_RANK = { in_progress: 0, todo: 1, backlog: 2, done: 3, canceled: 4 } as const
 
-/** Start of a `YYYY-MM-DD` day in local time, as the date filters mean it. */
-const dayStart = (day: string) => {
-  const [year = 0, month = 1, date = 1] = day.split("-").map(Number)
-  return new Date(year, month - 1, date).getTime()
-}
-
-/**
- * The list's filters, applied here: the endpoint returns every open task of the caller at once,
- * so filtering in the browser shows the same tasks the server would.
- */
-function matches(task: TaskCard, query: ListTasksQuery): boolean {
-  const text = query.text?.toLowerCase()
-  if (
-    text !== undefined &&
-    !task.title.toLowerCase().includes(text) &&
-    !task.key.toLowerCase().includes(text)
-  ) {
-    return false
-  }
-  if (query.priority !== undefined && task.priority !== query.priority) return false
-  if (query.category !== undefined && task.columnCategory !== query.category) return false
-  const tag = query.tag
-  if (tag !== undefined && !task.tags.some((path) => path === tag || path.startsWith(`${tag}/`))) {
-    return false
-  }
-  const due = task.dueAt?.getTime()
-  if (query.dueAfter !== undefined && (due === undefined || due < dayStart(query.dueAfter))) {
-    return false
-  }
-  if (query.dueBefore !== undefined && (due === undefined || due >= dayStart(query.dueBefore))) {
-    return false
-  }
-  return true
-}
-
 function MyTasksPage() {
   const { t } = useLingui()
   const search = Route.useSearch()
@@ -84,7 +54,7 @@ function MyTasksPage() {
   const group: Grouping = search.group ?? "project"
 
   const visible = useMemo(
-    () => (mine.data ?? []).filter((task) => matches(task, search)),
+    () => (mine.data ?? []).filter((task) => matchesTaskQuery(task, search)),
     [mine.data, search],
   )
   const groups = useMemo((): TaskGroup[] => {
@@ -118,6 +88,7 @@ function MyTasksPage() {
     () => new Map((members.data ?? []).map((member) => [member.userId, member] as const)),
     [members.data],
   )
+  useAnnounceResults(JSON.stringify(search), mine.isSuccess ? visible.length : undefined)
   const visibleSelected = visible
     .filter((task) => selected.has(task.id))
     .map((task) => task.id as TaskId)
@@ -136,7 +107,12 @@ function MyTasksPage() {
     })
 
   const body = (() => {
-    if (mine.isPending) return <TaskTableSkeleton />
+    if (mine.isPending)
+      return (
+        <Pending>
+          <TaskTableSkeleton />
+        </Pending>
+      )
     if (mine.isError) {
       return (
         <div className="p-4">

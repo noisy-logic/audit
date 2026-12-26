@@ -17,6 +17,7 @@ import {
 import {
   channels,
   comments,
+  derivedUpgrades,
   docs,
   entities,
   events,
@@ -58,16 +59,28 @@ const toHitRow = (row: HitRow): SearchHitRow => ({
 })
 
 /** Escapes LIKE wildcards so the user's text matches literally. */
-const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
+export const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
 
-/** Navigation target per entity type; the join aliases come from `hitJoins`. */
+/**
+ * Navigation target per entity type, the paths the web's entity links use; the join aliases come
+ * from `hitJoins`. An event opens its details on its day (UTC, as `EntityRef.startsAt`), a person
+ * the conversation with them, a team its page (the project settings for a project's own team), a
+ * board its project's board, a calendar the calendar page showing it (its project's for a project
+ * calendar), and a file its preview (`/files/<id>`, served outside the app).
+ */
 const hitUrl = sql`(case m.type
   when 'task' then '/p/' || p.key || '/t/' || t.number
   when 'doc' then case when p.key is null then '/docs/' || m.id else '/p/' || p.key || '/docs/' || m.id end
   when 'project' then '/p/' || own.key
   when 'channel' then '/c/' || m.id
   when 'message' then '/c/' || ms.channel_id
-  when 'event' then '/calendar'
+  when 'event' then '/calendar?event=' || m.id
+    || coalesce('&date=' || to_char(ev.starts_at at time zone 'UTC', 'YYYY-MM-DD'), '')
+  when 'user' then '/dm/' || m.id
+  when 'team' then case when p.key is null then '/admin/teams?team=' || m.id else '/p/' || p.key || '/settings' end
+  when 'file' then '/files/' || m.id
+  when 'board' then '/p/' || p.key || '/board'
+  when 'calendar' then case when p.key is null then '/calendar' else '/p/' || p.key || '/calendar' end
   else '/'
 end)`
 
@@ -76,7 +89,8 @@ const hitJoins = sql`
   left join tasks t on t.id = m.id
   left join projects p on p.id = m.project_id
   left join projects own on own.id = m.id
-  left join messages ms on ms.id = m.id`
+  left join messages ms on ms.id = m.id
+  left join events ev on ev.id = m.id`
 
 /** Hit columns; `snippet` is raw (unescaped) text. */
 const hitColumns = (snippet: SQL) =>
@@ -183,8 +197,14 @@ export const SearchStoreLive = Layer.effect(
             set: { viewedAt: sql`now()` },
           })
           .pipe(Effect.asVoid, Effect.orDie),
-      listIndexSources: (kind, afterId, limit) => {
-        const after = (id: PgColumn) => (afterId === null ? undefined : gt(id, afterId))
+      listIndexSources: (kind, afterId, limit, projectId) => {
+        const after = (id: PgColumn) =>
+          and(
+            afterId === null ? undefined : gt(id, afterId),
+            projectId === undefined
+              ? undefined
+              : sql`${id} in (select id from ${entities} where ${entities.projectId} = ${projectId})`,
+          )
         const page = (): Effect.Effect<ReadonlyArray<IndexSource>, unknown> => {
           switch (kind) {
             case "task":
@@ -231,7 +251,11 @@ export const SearchStoreLive = Layer.effect(
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "message":
               return db
-                .select({ id: messages.id, bodyText: messages.bodyText })
+                .select({
+                  id: messages.id,
+                  bodyText: messages.bodyText,
+                  body: sql<unknown>`case when ${messages.deletedAt} is null then ${messages.body} end`,
+                })
                 .from(messages)
                 .where(after(messages.id))
                 .orderBy(asc(messages.id))
@@ -239,7 +263,7 @@ export const SearchStoreLive = Layer.effect(
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "comment":
               return db
-                .select({ id: comments.id, bodyText: comments.bodyText })
+                .select({ id: comments.id, bodyText: comments.bodyText, body: comments.body })
                 .from(comments)
                 .where(after(comments.id))
                 .orderBy(asc(comments.id))
@@ -247,7 +271,11 @@ export const SearchStoreLive = Layer.effect(
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "doc":
               return db
-                .select({ id: docs.id, contentText: docs.contentText })
+                .select({
+                  id: docs.id,
+                  content: docs.content,
+                  deleted: sql<boolean>`exists (select 1 from ${entities} where ${entities.id} = ${docs.id} and ${entities.deletedAt} is not null)`,
+                })
                 .from(docs)
                 .where(after(docs.id))
                 .orderBy(asc(docs.id))
@@ -262,6 +290,27 @@ export const SearchStoreLive = Layer.effect(
           .update(entities)
           .set({ searchText })
           .where(eq(entities.id, entityId))
+          .pipe(Effect.asVoid, Effect.orDie),
+      updateDocText: (docId, contentText) =>
+        db
+          .update(docs)
+          .set({ contentText })
+          .where(eq(docs.id, docId))
+          .pipe(Effect.asVoid, Effect.orDie),
+      hasDerivedUpgrade: (name) =>
+        db
+          .select({ name: derivedUpgrades.name })
+          .from(derivedUpgrades)
+          .where(eq(derivedUpgrades.name, name))
+          .pipe(
+            Effect.map((rows) => rows.length > 0),
+            Effect.orDie,
+          ),
+      markDerivedUpgrade: (name) =>
+        db
+          .insert(derivedUpgrades)
+          .values({ name })
+          .onConflictDoNothing()
           .pipe(Effect.asVoid, Effect.orDie),
     })
   }),

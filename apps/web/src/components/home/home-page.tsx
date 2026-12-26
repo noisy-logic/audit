@@ -34,15 +34,17 @@ import {
   MenuGroup,
   MenuLabel,
   MenuLinkItem,
+  MenuSeparator,
   MenuTrigger,
 } from "@audit/ui/menu.tsx"
 import { Progress } from "@audit/ui/progress.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { useHitTitle } from "../chat/hit-title.ts"
+import { useWideScreen } from "../chat/use-wide-screen.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
 import { spaceTreeQuery } from "../docs/queries.ts"
-import { ErrorMessage, PageBody, PageHeader } from "../feedback.tsx"
+import { ErrorMessage, PageBody, PageHeader, Pending } from "../feedback.tsx"
 import { useInboxActions } from "../inbox/actions.ts"
 import { NotificationSentence, useNotificationParts } from "../inbox/notification-text.tsx"
 import { EntityTypeIcon, useEntityTypeLabel } from "../search/entity-type.tsx"
@@ -90,6 +92,11 @@ interface SectionSpec {
  * Home: what needs attention today first (tasks due, today's events, unread notifications), then
  * what was recent or comes next. Sections with nothing to show take one line under the cards, so
  * no empty box stands beside a full one. Owners and admins of a new workspace also get first steps.
+ *
+ * Below the header, the page shows a placeholder until every section and the first steps have
+ * answered, then all of it at once: each answer changes the shape of what follows it (a card
+ * becomes a line, a grid loses a column, first steps appear above), so showing them one by one
+ * moved the rest of the page several times on every load.
  */
 export function HomePage({ me }: { readonly me: Me }) {
   const { t, i18n } = useLingui()
@@ -115,6 +122,10 @@ export function HomePage({ me }: { readonly me: Me }) {
   const titleOf = useHitTitle()
   const space = useQuery(spaceTreeQuery)
   const projects = useQuery(projectsQuery)
+  const admin = isWorkspaceAdmin(me.role)
+  const members = useQuery({ ...membersQuery, enabled: admin })
+  // Any doc the person can see, in the workspace space or a project.
+  const anyDoc = useQuery({ ...searchResultsQuery({ types: "doc", limit: 1 }), enabled: admin })
 
   const partsOf = useNotificationParts()
   const typeLabel = useEntityTypeLabel()
@@ -135,8 +146,8 @@ export function HomePage({ me }: { readonly me: Me }) {
         }),
     [mine.data],
   )
-  const dueNow = open.filter((task) => task.dueAt !== null && day(task.dueAt) <= today)
-  const later = open.filter((task) => task.dueAt === null || day(task.dueAt) > today)
+  const dueNow = open.filter((task) => task.dueAt !== null && allDayDate(task.dueAt) <= today)
+  const later = open.filter((task) => task.dueAt === null || allDayDate(task.dueAt) > today)
 
   const sortedEvents = useMemo(
     () => (events.data ?? []).toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
@@ -174,7 +185,7 @@ export function HomePage({ me }: { readonly me: Me }) {
 
   const dueLabel = (task: TaskCard): ReactNode => {
     if (task.dueAt === null) return <span>{t`No due date`}</span>
-    const offset = daysFromToday(day(task.dueAt))
+    const offset = daysFromToday(allDayDate(task.dueAt))
     const text = relativeDays.format(offset, "day")
     return <span className={offset < 0 ? "font-medium text-danger" : undefined}>{text}</span>
   }
@@ -215,7 +226,13 @@ export function HomePage({ me }: { readonly me: Me }) {
         }
         title={event.title}
         muted={ended}
-        meta={event.location === "" ? undefined : event.location}
+        meta={
+          ended
+            ? [t`Ended`, event.location].filter((part) => part !== "").join(" · ")
+            : event.location === ""
+              ? undefined
+              : event.location
+        }
         trailing={<span className="tabular-nums">{eventTime(event, withDay)}</span>}
       />
     )
@@ -359,6 +376,10 @@ export function HomePage({ me }: { readonly me: Me }) {
     now,
   )
 
+  const settled =
+    [...todaySections, ...laterSections].every((section) => !section.query.isPending) &&
+    (!admin || [projects, members, anyDoc].every((query) => !query.isPending))
+
   return (
     <PageBody>
       <PageHeader
@@ -366,12 +387,54 @@ export function HomePage({ me }: { readonly me: Me }) {
         description={`${longDate} · ${me.workspace.name}`}
         actions={<QuickActions projects={projects.data ?? []} />}
       />
-      <div className="space-y-8">
-        {isWorkspaceAdmin(me.role) && <FirstSteps me={me} />}
-        <SectionGroup title={t`Today`} sections={todaySections} columns={3} />
-        <SectionGroup title={t`Recent and coming up`} sections={laterSections} columns={2} />
-      </div>
+      {settled ? (
+        <div className="space-y-8">
+          {admin &&
+            projects.data !== undefined &&
+            members.data !== undefined &&
+            anyDoc.data !== undefined && (
+              <FirstSteps
+                me={me}
+                hasProject={projects.data.length > 0}
+                hasTeam={members.data.length > 1}
+                hasDoc={anyDoc.data.hits.length > 0}
+              />
+            )}
+          <SectionGroup title={t`Today`} sections={todaySections} columns={3} />
+          <SectionGroup title={t`Recent and coming up`} sections={laterSections} columns={2} />
+        </div>
+      ) : (
+        <HomeSkeleton />
+      )}
     </PageBody>
+  )
+}
+
+/** Home while its sections load: blocks only, no titles, so nothing in it reads as content. */
+function HomeSkeleton() {
+  return (
+    <Pending>
+      <div aria-busy="true" className="@container space-y-8">
+        {[3, 2].map((cards) => (
+          <div
+            key={cards}
+            className={`grid gap-4 ${cards === 3 ? "@2xl:grid-cols-2 @4xl:grid-cols-3" : "@2xl:grid-cols-2"}`}
+          >
+            {Array.from({ length: cards }, (_, card) => (
+              <div
+                key={card}
+                className="space-y-3 rounded-lg bg-surface p-4 shadow-xs ring-1 ring-line"
+              >
+                <Skeleton className="h-4 w-1/2" />
+                {Array.from({ length: 3 }, (_, row) => (
+                  <Skeleton key={row} className="h-4" />
+                ))}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Pending>
   )
 }
 
@@ -386,7 +449,10 @@ function AtSignOrDot({ kind }: { readonly kind: string }) {
   )
 }
 
-/** New task (in a project), doc or event. */
+/**
+ * New task (in a project), doc or event. Phones get one "New" menu holding all three, so the
+ * actions take one short row instead of wrapping onto two.
+ */
 function QuickActions({
   projects,
 }: {
@@ -397,6 +463,52 @@ function QuickActions({
   }>
 }) {
   const { t } = useLingui()
+  const wide = useWideScreen()
+  const taskItems =
+    projects.length === 0 ? (
+      <MenuLinkItem render={<Link to="/projects" search={{ new: "1" }} />}>
+        <FolderKanban aria-hidden="true" />
+        {t`Create a project first`}
+      </MenuLinkItem>
+    ) : (
+      <MenuGroup>
+        <MenuLabel>{wide ? t`In project` : t`New task in project`}</MenuLabel>
+        {projects.map((project) => (
+          <MenuLinkItem
+            key={project.id}
+            render={
+              <Link to="/p/$key/board" params={{ key: project.key }} search={{ new: "task" }} />
+            }
+          >
+            <span className="font-mono text-xs text-fg-muted">{project.key}</span>
+            <span className="min-w-0 truncate">{project.name}</span>
+          </MenuLinkItem>
+        ))}
+      </MenuGroup>
+    )
+  if (!wide) {
+    return (
+      <Menu>
+        <MenuTrigger render={<Button />}>
+          <Plus aria-hidden="true" />
+          <Trans>New</Trans>
+          <ChevronDown aria-hidden="true" />
+        </MenuTrigger>
+        <MenuContent align="end" className="max-h-80 min-w-56 overflow-y-auto">
+          <MenuLinkItem render={<Link to="/docs" search={{ new: "1" }} />}>
+            <FilePlus aria-hidden="true" />
+            <Trans>New doc</Trans>
+          </MenuLinkItem>
+          <MenuLinkItem render={<Link to="/calendar" search={{ new: "1" }} />}>
+            <CalendarPlus aria-hidden="true" />
+            <Trans>New event</Trans>
+          </MenuLinkItem>
+          <MenuSeparator />
+          {taskItems}
+        </MenuContent>
+      </Menu>
+    )
+  }
   return (
     <>
       <Menu>
@@ -406,31 +518,7 @@ function QuickActions({
           <ChevronDown aria-hidden="true" />
         </MenuTrigger>
         <MenuContent align="end" className="max-h-80 min-w-56 overflow-y-auto">
-          {projects.length === 0 ? (
-            <MenuLinkItem render={<Link to="/projects" search={{ new: "1" }} />}>
-              <FolderKanban aria-hidden="true" />
-              {t`Create a project first`}
-            </MenuLinkItem>
-          ) : (
-            <MenuGroup>
-              <MenuLabel>{t`In project`}</MenuLabel>
-              {projects.map((project) => (
-                <MenuLinkItem
-                  key={project.id}
-                  render={
-                    <Link
-                      to="/p/$key/board"
-                      params={{ key: project.key }}
-                      search={{ new: "task" }}
-                    />
-                  }
-                >
-                  <span className="font-mono text-xs text-fg-muted">{project.key}</span>
-                  <span className="min-w-0 truncate">{project.name}</span>
-                </MenuLinkItem>
-              ))}
-            </MenuGroup>
-          )}
+          {taskItems}
         </MenuContent>
       </Menu>
       <Button variant="outline" render={<Link to="/docs" search={{ new: "1" }} />}>
@@ -445,10 +533,7 @@ function QuickActions({
   )
 }
 
-/**
- * Cards for the sections that have rows, side by side, and one line each for those that do not.
- * While loading, every section shows a card of placeholder rows.
- */
+/** Cards for the sections that have rows (or an error), side by side; one line each for the rest. */
 function SectionGroup({
   title,
   sections,
@@ -458,14 +543,18 @@ function SectionGroup({
   readonly sections: ReadonlyArray<SectionSpec>
   readonly columns: 2 | 3
 }) {
-  const full = sections.filter(
-    (section) => section.query.isPending || section.query.isError || section.rows.length > 0,
-  )
-  const empty = sections.filter((section) => !full.includes(section))
+  const full = sections.filter((section) => section.query.isError || section.rows.length > 0)
+  const empty = sections.filter((section) => !section.query.isError && section.rows.length === 0)
   const grid =
-    columns === 3 && full.length >= 3 ? "lg:grid-cols-3" : full.length >= 2 ? "lg:grid-cols-2" : ""
+    columns === 3 && full.length >= 3
+      ? "@2xl:grid-cols-2 @4xl:grid-cols-3"
+      : full.length >= 2
+        ? "@2xl:grid-cols-2"
+        : ""
   return (
-    <section aria-label={title} className="space-y-3">
+    // Columns follow the room the section has, not the window: with the assistant docked beside
+    // it, three cards in 720 px would cut their titles.
+    <section aria-label={title} className="@container space-y-3">
       <h2 className="text-base font-semibold text-fg-strong">{title}</h2>
       {full.length > 0 && (
         <div className={`grid items-start gap-4 ${grid}`}>
@@ -513,28 +602,13 @@ function SectionHeader({ section }: { readonly section: SectionSpec }) {
 function SectionCard({ section }: { readonly section: SectionSpec }) {
   const { query } = section
   return (
-    <div
-      className="min-w-0 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-line"
-      aria-busy={query.isPending ? "true" : undefined}
-    >
+    <div className="min-w-0 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-line">
       <SectionHeader section={section} />
-      {query.isPending && (
-        <ul aria-hidden="true">
-          {Array.from({ length: 3 }, (_, index) => (
-            <li key={index} className="flex min-h-10 items-center gap-3 px-4 py-2">
-              <Skeleton className="size-4" />
-              <Skeleton className="h-4 flex-1" />
-              <Skeleton className="h-3 w-12" />
-            </li>
-          ))}
-        </ul>
-      )}
-      {query.isError && (
+      {query.isError ? (
         <div className="p-3">
           <ErrorMessage error={query.error} onRetry={() => void query.refetch()} />
         </div>
-      )}
-      {!query.isPending && !query.isError && (
+      ) : (
         <ul className="divide-y divide-hairline py-0.5">{section.rows}</ul>
       )}
     </div>
@@ -589,11 +663,13 @@ function Row({
         <Link
           {...linkTo(to)}
           onClick={onOpen}
-          className={`flex min-h-10 items-center gap-3 px-4 py-2 outline-none hover:bg-tint/60 focus-visible:bg-tint/60 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset max-md:min-h-11 ${muted ? "opacity-60" : ""}`}
+          className="flex min-h-10 items-center gap-3 px-4 py-2 outline-none hover:bg-tint/60 focus-visible:bg-tint/60 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset max-md:min-h-11"
         >
           {leading}
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 text-base text-fg">{title}</span>
+            <span className={`line-clamp-2 text-base ${muted ? "text-fg-muted" : "text-fg"}`}>
+              {title}
+            </span>
             {meta !== undefined && (
               <span className="block truncate text-xs text-fg-muted">{meta}</span>
             )}
@@ -611,21 +687,20 @@ function Row({
  * First steps for the owners and admins of a new workspace: each step links to where it is done
  * and ticks itself once it is. Hidden once every step is done, or when dismissed.
  */
-function FirstSteps({ me }: { readonly me: Me }) {
+function FirstSteps({
+  me,
+  hasProject,
+  hasTeam,
+  hasDoc,
+}: {
+  readonly me: Me
+  readonly hasProject: boolean
+  readonly hasTeam: boolean
+  readonly hasDoc: boolean
+}) {
   const { t } = useLingui()
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(SETUP_KEY) === "dismissed")
-  const projects = useQuery(projectsQuery)
-  const members = useQuery(membersQuery)
-  // Any doc the person can see, in the workspace space or a project.
-  const docs = useQuery(searchResultsQuery({ types: "doc", limit: 1 }))
-  if (
-    dismissed ||
-    projects.data === undefined ||
-    members.data === undefined ||
-    docs.data === undefined
-  ) {
-    return null
-  }
+  if (dismissed) return null
   const steps: ReadonlyArray<{
     readonly id: string
     readonly icon: LucideIcon
@@ -642,7 +717,7 @@ function FirstSteps({ me }: { readonly me: Me }) {
       description: t`Projects hold a board, a list, docs and a calendar for one piece of work.`,
       to: "/projects?new=1",
       action: t`New project`,
-      done: projects.data.length > 0,
+      done: hasProject,
     },
     {
       id: "invite",
@@ -651,7 +726,7 @@ function FirstSteps({ me }: { readonly me: Me }) {
       description: t`Send invite links so people can join ${me.workspace.name}.`,
       to: "/admin/invites",
       action: t`Invite people`,
-      done: members.data.length > 1,
+      done: hasTeam,
     },
     {
       id: "doc",
@@ -660,7 +735,7 @@ function FirstSteps({ me }: { readonly me: Me }) {
       description: t`Notes, specs and handbooks live in docs, linked to tasks and chats.`,
       to: "/docs?new=1",
       action: t`New doc`,
-      done: docs.data.hits.length > 0,
+      done: hasDoc,
     },
     {
       id: "brand",

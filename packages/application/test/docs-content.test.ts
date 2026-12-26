@@ -255,9 +255,9 @@ describe("doc content", () => {
     )
     const byOwner = await runAs(database, owner.actor)(exportDoc(docId, "md"))
     expect(byOwner.body).toBe("[[Roadmap#Goals]] [[Secret reorg]]\n")
-    // The member cannot see the restricted doc: its stored title stays, nothing new is revealed.
+    // The member cannot see the restricted doc: it reads as its chip does, not even its old title.
     const byMember = await runAs(database, member.actor)(exportDoc(docId, "md"))
-    expect(byMember.body).toBe("[[Roadmap#Goals]] [[Stale title]]\n")
+    expect(byMember.body).toBe("[[Roadmap#Goals]] [[Restricted item]]\n")
   })
 
   test("lossless export round-trips ids that portable export leaves out", async () => {

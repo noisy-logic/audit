@@ -225,3 +225,49 @@ describe("overlays inside a dialog", () => {
     expect(page().getByRole("dialog").textContent).toContain("archived")
   })
 })
+
+describe("PortalScope", () => {
+  test("puts its attributes on the portal of dialogs and menus opened below it", async () => {
+    const { PortalScope } = await import("../src/portal-scope.tsx")
+    const user = userEvent.setup()
+    render(
+      <PortalScope attributes={{ "data-audit-component": "probe" }}>
+        <Dialog>
+          <DialogTrigger render={<Button />}>Open dialog</DialogTrigger>
+          <DialogContent>
+            <DialogTitle>Scoped</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <Menu>
+          <MenuTrigger render={<Button />}>Open menu</MenuTrigger>
+          <MenuContent>
+            <MenuItem>Scoped item</MenuItem>
+          </MenuContent>
+        </Menu>
+      </PortalScope>,
+    )
+    await user.click(page().getByRole("button", { name: "Open dialog" }))
+    const dialog = await page().findByRole("dialog", { name: "Scoped" })
+    expect(dialog.closest('[data-audit-component="probe"]')).not.toBeNull()
+    await user.keyboard("{Escape}")
+    await gone("dialog")
+    await user.click(page().getByRole("button", { name: "Open menu" }))
+    const item = await page().findByRole("menuitem", { name: "Scoped item" })
+    expect(item.closest('[data-audit-component="probe"]')).not.toBeNull()
+  })
+
+  test("leaves popups outside a scope unmarked", async () => {
+    const user = userEvent.setup()
+    render(
+      <Dialog>
+        <DialogTrigger render={<Button />}>Plain</DialogTrigger>
+        <DialogContent>
+          <DialogTitle>Unscoped</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    )
+    await user.click(page().getByRole("button", { name: "Plain" }))
+    const dialog = await page().findByRole("dialog", { name: "Unscoped" })
+    expect(dialog.closest("[data-audit-component]")).toBeNull()
+  })
+})

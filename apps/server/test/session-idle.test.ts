@@ -73,3 +73,23 @@ describe("session idle timeout", () => {
     expect(row.fresh).toBe(true)
   })
 })
+
+describe("last seen", () => {
+  test("admins see when a member last used the app, kept after they sign out", async () => {
+    const cookie = await signIn()
+    await lastUsed("2 hours")
+    expect((await fetch(`${origin}/api/me`, { headers: { cookie, origin } })).status).toBe(200)
+    await db.superuser`delete from session where user_id = ${owner.userId}`
+    const fresh = await signIn()
+    await db.superuser`update session set updated_at = now() - interval '20 hours' where user_id = ${owner.userId}`
+    const response = await fetch(`${origin}/api/members`, { headers: { cookie: fresh, origin } })
+    expect(response.status).toBe(200)
+    const members = (await response.json()) as ReadonlyArray<{
+      userId: string
+      lastSeenAt: string | null
+    }>
+    const seen = members.find((member) => member.userId === owner.userId)?.lastSeenAt
+    expect(seen).not.toBeNull()
+    expect(Date.now() - Date.parse(seen ?? "")).toBeLessThan(60_000)
+  })
+})

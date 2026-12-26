@@ -35,6 +35,8 @@ export const LOCALE_STORAGE_KEY = "audit.locale"
 
 /** Remembers the locale the app applied, for the next first paint. */
 export const rememberLocale = (locale: Locale): void => {
+  // The service worker keeps this language's catalog for offline use.
+  navigator.serviceWorker?.controller?.postMessage({ type: "audit:locale", locale })
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale)
   } catch {

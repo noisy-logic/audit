@@ -10,7 +10,7 @@ import { uploadFile } from "@audit/application/files/commands"
 import { createProject } from "@audit/application/projects/commands"
 import { exportVault, prepareVaultExport, vaultZip } from "@audit/application/vault/export"
 import { getVaultImport, runVaultImport, startVaultImport } from "@audit/application/vault/import"
-import { VaultArchive } from "@audit/application/vault/ports"
+import { ZipArchive } from "@audit/application/shared/zip"
 import type { MarkdownMode } from "@audit/domain/docs/schema"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { VaultImport, VaultImportFailure } from "@audit/domain/docs/vault"
@@ -56,7 +56,7 @@ const concat = (chunks: ReadonlyArray<Uint8Array>) => {
 const zipOf = (files: Readonly<Record<string, string | Uint8Array>>) =>
   database.runtime.runPromise(
     Effect.gen(function* () {
-      const archive = yield* VaultArchive
+      const archive = yield* ZipArchive
       const chunks = yield* Stream.runCollect(
         archive.write(
           Stream.fromIterable(
@@ -76,7 +76,7 @@ const zipOf = (files: Readonly<Record<string, string | Uint8Array>>) =>
 const unzip = (bytes: Uint8Array) =>
   database.runtime.runPromise(
     Effect.gen(function* () {
-      const archive = yield* VaultArchive
+      const archive = yield* ZipArchive
       const blob = new Blob([bytes])
       const out: Record<string, Uint8Array> = {}
       for (const entry of yield* archive.list(blob, { maxEntries: 100_000 })) {

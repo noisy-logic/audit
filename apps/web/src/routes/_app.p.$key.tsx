@@ -1,19 +1,26 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { t as tMacro } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router"
+import { createFileRoute, Link, Outlet, redirect, useMatchRoute } from "@tanstack/react-router"
 import type { ProjectId } from "@audit/domain/ids"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { FolderX } from "lucide-react"
 import { EntityActionsButton } from "../components/actions/entity-menu.tsx"
-import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { ProjectKey } from "../components/project-key.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
+import { canonicalProjectHref } from "../lib/project-path.ts"
 import { projectQuery, projectsQuery } from "../lib/queries.ts"
 import { useRealtimeScopes } from "../lib/realtime.ts"
 import { useRecordRecent } from "../lib/search.ts"
 
 export const Route = createFileRoute("/_app/p/$key")({
+  // `/p/eng/t/1` and the bare `/p/ENG` lead to the canonical address, so links typed by hand work.
+  beforeLoad: ({ location }) => {
+    const href = canonicalProjectHref(location.href)
+    if (href !== null) throw redirect({ href, replace: true })
+  },
   staticData: {
     crumb: ({ params, projects }) => {
       const key = params["key"] ?? ""
@@ -43,11 +50,13 @@ function ProjectLayout() {
   // Opening a project lists it under the sidebar's Recents.
   useRecordRecent(summary?.id)
   const matchRoute = useMatchRoute()
-  // Docs and graph use the whole content area (`fullBleed`) and a task page leads with the task:
-  // no project header around them. Each resolves the project itself.
+  // Docs and graph use the whole content area (`fullBleed`), a task page leads with the task and
+  // settings use the settings column with its own header: no project header around them. Each
+  // resolves the project itself.
   const bare =
     matchRoute({ to: "/p/$key/docs", params: { key }, fuzzy: true }) !== false ||
     matchRoute({ to: "/p/$key/graph", params: { key } }) !== false ||
+    matchRoute({ to: "/p/$key/settings", params: { key } }) !== false ||
     matchRoute({ to: "/p/$key/t/$number", fuzzy: true }) !== false
 
   if (bare) return <Outlet />
@@ -63,10 +72,12 @@ function ProjectLayout() {
 /** The header's size while the project loads, so the page below does not jump. */
 function ProjectSkeleton() {
   return (
-    <div aria-busy="true" className="mb-6 space-y-2 border-b border-hairline pb-4">
-      <Skeleton className="h-8 w-64 max-w-full" />
-      <Skeleton className="h-5 w-32" />
-    </div>
+    <Pending>
+      <div aria-busy="true" className="mb-6 space-y-2 border-b border-hairline pb-4">
+        <Skeleton className="h-8 w-64 max-w-full" />
+        <Skeleton className="h-5 w-32" />
+      </div>
+    </Pending>
   )
 }
 
@@ -105,9 +116,7 @@ function ProjectHeader({ projectId }: { readonly projectId: ProjectId }) {
         title={project.name}
         badges={
           <>
-            <Badge variant="outline" className="font-mono">
-              {project.key}
-            </Badge>
+            <ProjectKey value={project.key} />
             {project.status === "archived" && (
               <Badge variant="secondary">
                 <Trans>Archived</Trans>

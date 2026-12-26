@@ -29,6 +29,7 @@ import {
   ImportMarkdownInput,
   MarkdownMode,
   MoveDocInput,
+  MoveDocsInput,
   RenameDocInput,
   ReadEmbedsInput,
   ResolveDocLinkInput,
@@ -119,6 +120,13 @@ export const DocsApi = HttpApiGroup.make("docs")
       ...docParams,
       payload: MoveDocInput,
       success: DocNode,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("moveMany", "/api/docs/bulk/move", {
+      payload: MoveDocsInput,
+      success: Schema.Array(DocNode),
       error: CommandErrors,
     }),
   )

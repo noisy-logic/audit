@@ -118,6 +118,11 @@ export const AiIndexStoreLive = Layer.effect(
             sql`alter table embeddings alter column vector type halfvec(${sql.raw(String(dimensions))})`,
           )
           .pipe(Effect.asVoid, Effect.orDie),
+      hasChunks: (entityId) =>
+        db.execute(sql`select 1 from embeddings where entity_id = ${entityId} limit 1`).pipe(
+          Effect.map((result) => result.rows.length > 0),
+          Effect.orDie,
+        ),
       deleteChunksFrom: (entityId, fromChunk) =>
         db
           .execute(

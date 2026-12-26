@@ -10,7 +10,6 @@ import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import {
   DOC_TITLE_MAX_LENGTH,
   type DocProperties,
-  type DocAnchor,
   type ImportIssue,
 } from "@audit/domain/docs/schema"
 import {
@@ -26,13 +25,12 @@ import { ValidationError } from "@audit/domain/errors"
 import { NotFound } from "@audit/domain/errors"
 import { DocId, EntityId, type FileId } from "@audit/domain/ids"
 import { initialKeys } from "@audit/domain/ordering"
-import { newBlockId } from "@audit/editor/extensions"
 import { type FrontMatterValue, parseFrontMatter } from "@audit/editor/frontmatter"
 import { childrenOf, type JsonNode, stringAttr } from "@audit/editor/json"
-import { extractLinks, mapLinks } from "@audit/editor/links"
+import { extractLinks, mapLinks, withBlockIds } from "@audit/editor/links"
 import { markdownToJson } from "@audit/editor/markdown"
 import { RICH_DOC_LIMITS } from "@audit/editor/sanitize"
-import { jsonToText } from "@audit/editor/text"
+import { jsonToSharedText, jsonToText } from "@audit/editor/text"
 import { EMPTY_DOC, jsonToState } from "@audit/editor/ydoc"
 import { Cause, Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
@@ -42,13 +40,12 @@ import { scopeUnder } from "../docs/commands.ts"
 import { visiblePropertyLink } from "../docs/content.ts"
 import { AUDIT_ID_KEY, AUDIT_TITLE_KEY, importFrontMatter } from "../docs/front-matter.ts"
 import {
-  closestTitled,
-  headingAnchor,
+  resolveLinksIn,
   resolveSameNoteLinks,
   syncDocLinks,
   vetLinkTargets,
 } from "../docs/links.ts"
-import { DocsReads, DocsStore, type DocRow } from "../docs/ports.ts"
+import { DocsStore } from "../docs/ports.ts"
 import { positionAmong } from "../docs/read.ts"
 import { createEntity } from "../entities.ts"
 import { deleteBlobs, FileContent, reserveStorage } from "../files/commands.ts"
@@ -63,12 +60,8 @@ import { defineJob, Jobs } from "../shared/jobs.ts"
 import { emit, record } from "../trail.ts"
 import { baseName, folderOf } from "./paths.ts"
 import { planVault } from "./plan.ts"
-import {
-  type VaultArchiveError,
-  VaultArchive,
-  VaultImportStore,
-  type VaultImportRow,
-} from "./ports.ts"
+import { VaultImportStore, type VaultImportRow } from "./ports.ts"
+import { ZipArchive, type ZipArchiveError } from "../shared/zip.ts"
 import {
   headingKey,
   resolveInVault,
@@ -199,7 +192,7 @@ export const startVaultImport = Command.make("vault.import.start", {
     }),
 })
 
-const archiveFailure = (error: VaultArchiveError): VaultImportFailed =>
+const archiveFailure = (error: ZipArchiveError): VaultImportFailed =>
   failed(
     error.reason === "too_many_entries"
       ? "too_many_entries"
@@ -207,33 +200,6 @@ const archiveFailure = (error: VaultArchiveError): VaultImportFailed =>
         ? "too_large"
         : "not_a_zip",
   )
-
-/** Gives every heading without an id a fresh one, so `[[Note#Heading]]` can point at it. */
-const withHeadingIds = (json: JsonNode): JsonNode => {
-  const taken = new Set<string>()
-  const collect = (node: JsonNode): void => {
-    const id = node.attrs?.id
-    if (typeof id === "string") taken.add(id)
-    for (const child of childrenOf(node)) collect(child)
-  }
-  collect(json)
-  const fresh = () => {
-    let id = newBlockId()
-    while (taken.has(id)) id = newBlockId()
-    taken.add(id)
-    return id
-  }
-  const map = (node: JsonNode): JsonNode => {
-    if (node.type === "heading" && typeof node.attrs?.id !== "string") {
-      return { ...node, attrs: { ...node.attrs, id: fresh() } }
-    }
-    const children = childrenOf(node)
-    if (children.length === 0) return node
-    const mapped = children.map(map)
-    return mapped.every((child, at) => child === children[at]) ? node : { ...node, content: mapped }
-  }
-  return map(json)
-}
 
 /** Heading ids by heading text, and every block id, of a note. */
 const anchorsOf = (json: JsonNode) => {
@@ -306,10 +272,8 @@ const readVault = (importId: VaultImportId) =>
   Effect.gen(function* () {
     const store = yield* VaultImportStore
     const blobs = yield* BlobStore
-    const archive = yield* VaultArchive
+    const archive = yield* ZipArchive
     const media = yield* MediaProcessor
-    const reads = yield* DocsReads
-    const actor = yield* CurrentActor
     const row = yield* ownImport(importId)
     const progress = (patch: Parameters<typeof store.update>[1]) => store.update(importId, patch)
     yield* progress({ status: "running", phase: "reading", done: 0, total: 0 })
@@ -359,7 +323,7 @@ const readVault = (importId: VaultImportId) =>
       let json: JsonNode = EMPTY_DOC
       if (text.length > RICH_DOC_LIMITS.doc.chars) {
         issues.push({ code: "note_too_large", path: file.path, subject: file.path })
-      } else json = withHeadingIds(markdownToJson(text))
+      } else json = withBlockIds(markdownToJson(text))
       const oldId = data[AUDIT_ID_KEY]
       notes.push({
         path: file.path,
@@ -410,7 +374,6 @@ const readVault = (importId: VaultImportId) =>
         targetId: row.parentId,
         projectId: scope.projectId,
         issues,
-        lookup: (titles) => reads.listVisibleDocsTitled(actor, titles),
       })
     }).pipe(
       Effect.onError(() =>
@@ -427,7 +390,6 @@ interface VaultTarget {
   readonly targetId: EntityId
   readonly projectId: string | null
   readonly issues: ImportIssue[]
-  readonly lookup: (titles: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DocRow>>
 }
 
 /**
@@ -443,7 +405,6 @@ const resolveVault = (
   target: VaultTarget,
 ) =>
   Effect.gen(function* () {
-    const reads = yield* DocsReads
     const references = yield* ReferenceStore
     const actor = yield* CurrentActor
     const index = new VaultIndex(notes, attachments)
@@ -497,39 +458,23 @@ const resolveVault = (
       return { ...note, json, outside: outsideTitles }
     })
 
-    // Then against the docs the importer can see, for titles nothing in the vault answers to.
-    const titles = [
-      ...new Set(inVault.flatMap((note) => [...note.outside].map((t) => t.toLowerCase()))),
-    ]
-    const candidates = titles.length === 0 ? [] : yield* target.lookup(titles)
-    const anchors = new Map<string, ReadonlyArray<DocAnchor>>()
+    // Then against what the importer can see: docs for titles nothing in the vault answers to, and
+    // the tasks, people, channels and events a portable export names (`resolveLinksIn`).
+    const resolvedOutside = yield* resolveLinksIn(
+      notes.map((note, at) => ({
+        json: inVault[at]!.json,
+        placement: placementOf(note),
+        titles: inVault[at]!.outside,
+      })),
+    )
     const outside: JsonNode[] = []
     for (const [at, note] of notes.entries()) {
-      const placement = placementOf(note)
-      const want = inVault[at]!.outside
-      const chosen = new Map<string, DocRow>()
-      for (const title of want) {
-        const doc = closestTitled(candidates, title, placement)
-        if (doc === undefined) continue
-        chosen.set(title, doc)
-        if (!anchors.has(doc.id)) anchors.set(doc.id, yield* reads.listAnchors(doc.id))
+      const result = resolvedOutside[at]!
+      for (const subject of result.ambiguous) {
+        issues.push({ code: "ambiguous_link", path: note.path, subject })
       }
-      outside.push(
-        chosen.size === 0
-          ? inVault[at]!.json
-          : mapLinks(inVault[at]!.json, (link) => {
-              if (link.targetType !== "doc" || link.targetId !== null) return link
-              const doc = chosen.get(link.title)
-              if (doc === undefined) return link
-              resolvedLinks += 1
-              return {
-                ...link,
-                targetId: doc.id,
-                title: doc.title,
-                anchor: headingAnchor(link.anchor, anchors.get(doc.id) ?? []),
-              }
-            }),
-      )
+      resolvedLinks += result.resolved
+      outside.push(result.json)
     }
 
     // What is left unresolved, and the stored form of each note.
@@ -675,7 +620,7 @@ const writeVault = (importId: VaultImportId, vault: PreparedVault) =>
     const scope = yield* scopeUnder(row.parentId)
     yield* reserveStorage(vault.attachments.reduce((sum, file) => sum + file.size, 0))
     const rootPosition = yield* positionAmong(row.parentId, undefined)
-    const texts = new Map(vault.docs.map((doc) => [doc.id, jsonToText(doc.json)]))
+    const texts = new Map(vault.docs.map((doc) => [doc.id, jsonToSharedText(doc.json)]))
     for (const doc of vault.docs) {
       yield* createEntity({
         id: doc.id,

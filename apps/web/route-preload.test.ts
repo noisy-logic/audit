@@ -1,0 +1,79 @@
+import { describe, expect, test } from "bun:test"
+import { preload, preloadTable, routeSegments, type PreloadTable } from "./route-preload.ts"
+
+const chunk = (
+  fileName: string,
+  moduleIds: string[],
+  imports: string[] = [],
+  options: { isEntry?: boolean; facadeModuleId?: string } = {},
+) => ({
+  type: "chunk" as const,
+  fileName,
+  moduleIds,
+  imports,
+  isEntry: options.isEntry ?? false,
+  facadeModuleId: options.facadeModuleId ?? moduleIds[0] ?? null,
+})
+const split = (route: string) => `/repo/apps/web/src/routes/${route}.tsx?tsr-split=component`
+
+const bundle = Object.fromEntries(
+  [
+    chunk("assets/index.js", ["/repo/apps/web/index.html"], ["assets/runtime.js"], {
+      isEntry: true,
+    }),
+    chunk("assets/runtime.js", ["\0runtime"]),
+    chunk(
+      "assets/app.js",
+      [split("_app"), "/repo/apps/web/src/components/app-shell.tsx"],
+      ["assets/index.js", "assets/kit.js"],
+    ),
+    chunk("assets/kit.js", ["/repo/packages/ui/src/menu.tsx"], ["assets/index.js"]),
+    chunk("assets/home.js", [split("_app.index")], ["assets/app.js"]),
+    chunk("assets/board.js", [split("_app.p.$key.board")], ["assets/kit.js", "assets/dnd.js"]),
+    chunk("assets/dnd.js", ["/repo/node_modules/dnd/index.js"]),
+    chunk("assets/project.js", [split("_app.p.$key")], ["assets/app.js"]),
+    chunk("assets/component.js", [split("_app.x.$componentId.$")], ["assets/app.js"]),
+    chunk("assets/fallback.js", [split("_app.$")], ["assets/app.js"]),
+    chunk("assets/login.js", [split("login")], ["assets/index.js"]),
+    chunk("assets/locale-es.js", ["/repo/packages/i18n/src/locales/es/messages.ts"]),
+    { type: "asset", fileName: "assets/index.css" },
+  ].map((file) => [file.fileName, file]),
+)
+
+const files = (table: PreloadTable, pathname: string, locale = "en") => {
+  const added: string[] = []
+  preload(table, pathname, locale, (file) => added.push(file))
+  return added.toSorted()
+}
+
+describe("route preloading", () => {
+  const table = preloadTable(bundle)
+
+  test("segments drop layouts and index routes", () => {
+    expect(routeSegments("_app._chat.c.$channelId")).toEqual(["c", "$channelId"])
+    expect(routeSegments("_app.p.$key.docs.index")).toEqual(["p", "$key", "docs"])
+  })
+
+  test("a page gets its files and its layouts', never what the entry loads", () => {
+    expect(files(table, "/p/ENG/board")).toEqual([
+      "/assets/app.js",
+      "/assets/board.js",
+      "/assets/dnd.js",
+      "/assets/kit.js",
+      "/assets/project.js",
+    ])
+    expect(files(table, "/")).toEqual(["/assets/app.js", "/assets/home.js", "/assets/kit.js"])
+    expect(files(table, "/login")).toEqual(["/assets/login.js"])
+  })
+
+  test("fixed segments beat parameters, and a catch-all comes last", () => {
+    expect(files(table, "/x/mail/inbox/1")).toContain("/assets/component.js")
+    expect(files(table, "/x/mail/inbox/1")).not.toContain("/assets/fallback.js")
+    expect(files(table, "/nowhere/at/all")).toContain("/assets/fallback.js")
+    expect(files(table, "/p/ENG")).toContain("/assets/project.js")
+  })
+
+  test("the reader's catalog comes with it", () => {
+    expect(files(table, "/login", "es")).toEqual(["/assets/locale-es.js", "/assets/login.js"])
+  })
+})

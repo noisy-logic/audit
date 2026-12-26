@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -14,13 +14,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@audit/ui/dialog.tsx"
+import { FileButton } from "@audit/ui/file-button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
+import { Radio, RadioGroup } from "@audit/ui/radio-group.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { SquarePen } from "lucide-react"
 import { callApi } from "../../lib/api.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { ImportIssueList } from "./import-issues.tsx"
+import { requestPaneCommand } from "./pane-commands.ts"
 
 interface NewDocDialogProps {
   readonly parentId: EntityId
@@ -57,14 +60,19 @@ export const NewDocDialog = ({ parentId, hrefFor, requestId }: NewDocDialogProps
     "project-brief": t`Project brief`,
   }
 
+  // Set once a doc is made: the dialog then leaves focus to the new doc, not to its trigger.
+  const created = useRef(false)
   const finish = async (docId: DocId, search: string | undefined) => {
     await queryClient.invalidateQueries({ queryKey: ["docs"] })
+    created.current = true
     setOpen(false)
     setImported(null)
     const href = search
       ? `${hrefFor(docId)}?template=${encodeURIComponent(search)}`
       : hrefFor(docId)
     await navigate({ href })
+    // As from the tree: the new note takes focus, so typed letters land in it, not in shortcuts.
+    requestPaneCommand(docId, "focus")
   }
 
   const create = useMutation({
@@ -105,6 +113,7 @@ export const NewDocDialog = ({ parentId, hrefFor, requestId }: NewDocDialogProps
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (next) created.current = false
         setOpen(next)
         if (!next) setImported(null)
       }}
@@ -129,7 +138,7 @@ export const NewDocDialog = ({ parentId, hrefFor, requestId }: NewDocDialogProps
         </TooltipTrigger>
         <TooltipContent>{t`New document`}</TooltipContent>
       </Tooltip>
-      <DialogContent>
+      <DialogContent finalFocus={() => !created.current}>
         <DialogHeader>
           <DialogTitle>
             <Trans>New document</Trans>
@@ -171,45 +180,39 @@ export const NewDocDialog = ({ parentId, hrefFor, requestId }: NewDocDialogProps
                   onChange={(event) => setTitle(event.target.value)}
                 />
               </div>
-              <fieldset className="space-y-2">
-                <legend className="mb-2 text-sm font-medium">
+              <div className="space-y-2">
+                <span id="new-doc-template" className="block text-sm font-medium">
                   <Trans>Template</Trans>
-                </legend>
-                {["blank", ...TEMPLATES.map((item) => item.id)].map((id) => (
-                  <label key={id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      name="doc-template"
-                      value={id}
-                      checked={template === id}
-                      onChange={() => setTemplate(id)}
-                    />
-                    {id === "blank" ? t`Blank` : templateLabels[id]}
-                  </label>
-                ))}
-              </fieldset>
+                </span>
+                <RadioGroup
+                  aria-labelledby="new-doc-template"
+                  value={template}
+                  onValueChange={setTemplate}
+                >
+                  {["blank", ...TEMPLATES.map((item) => item.id)].map((id) => (
+                    <Radio key={id} value={id}>
+                      {id === "blank" ? t`Blank` : templateLabels[id]}
+                    </Radio>
+                  ))}
+                </RadioGroup>
+              </div>
               <div className="flex justify-end">
                 <Button type="submit" disabled={create.isPending}>
                   <Trans>Create</Trans>
                 </Button>
               </div>
             </form>
-            <div className="space-y-2 border-t pt-4">
-              <Label htmlFor="import-markdown">
-                <Trans>Import Markdown file</Trans>
-              </Label>
-              <input
-                id="import-markdown"
-                type="file"
+            <div className="border-t pt-4">
+              <FileButton
+                inputId="import-markdown"
                 accept=".md,.markdown,text/markdown"
-                className="block text-sm"
                 disabled={importMarkdown.isPending}
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
+                onFiles={([file]) => {
                   if (file !== undefined) importMarkdown.mutate(file)
-                  event.target.value = ""
                 }}
-              />
+              >
+                <Trans>Import Markdown file…</Trans>
+              </FileButton>
             </div>
           </>
         )}

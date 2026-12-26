@@ -3,6 +3,7 @@ import { cn } from "cn"
 import * as React from "react"
 import { CloseButton } from "./dialog.tsx"
 import { backdropClass } from "./popup.ts"
+import { usePortalAttributes } from "./portal-scope.tsx"
 
 /** A dialog docked to an edge of the screen. */
 export const Sheet = SheetPrimitive.Root
@@ -29,7 +30,7 @@ export function SheetContent({
   readonly showCloseButton?: boolean
 }) {
   return (
-    <SheetPrimitive.Portal>
+    <SheetPrimitive.Portal {...usePortalAttributes()}>
       <SheetPrimitive.Backdrop className={backdropClass} />
       <SheetPrimitive.Popup
         data-side={side}

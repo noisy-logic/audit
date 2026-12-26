@@ -13,10 +13,10 @@ const notice = async (role: "manager" | "editor" | "commenter" | "viewer", canEd
     .textContent
 
 describe("the read-only notice says why", () => {
-  test("an editor in reading mode is told how to edit, not to ask an editor", async () => {
-    expect(await notice("editor", true)).toBe("Reading mode. Choose Edit to change this document.")
+  test("a writer in reading mode gets no notice: the status bar says Read", async () => {
+    expect(await notice("editor", true)).toBe("")
     cleanup()
-    expect(await notice("manager", true)).toBe("Reading mode. Choose Edit to change this document.")
+    expect(await notice("manager", true)).toBe("")
   })
 
   test("commenters and viewers keep their own messages", async () => {

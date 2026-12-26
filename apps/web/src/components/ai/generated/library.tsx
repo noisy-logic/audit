@@ -506,7 +506,7 @@ function TabsView({ props, renderNode }: ComponentRenderProps<Props>) {
 function SectionView({ props, renderNode }: ComponentRenderProps<Props>) {
   return (
     <Collapsible defaultOpen={props["open"] === true} className="rounded-lg border border-hairline">
-      <CollapsibleTrigger className="group/section flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-3 py-(--row-py) text-start text-sm font-medium outline-none hover:bg-tint focus-visible:outline-2 focus-visible:outline-focus">
+      <CollapsibleTrigger className="group/section flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-3 py-(--row-py) text-start text-sm font-medium hover:bg-tint focus-visible:outline-2 focus-visible:outline-focus">
         <ChevronRight
           aria-hidden="true"
           className="size-4 shrink-0 text-fg-muted transition-transform group-data-panel-open/section:rotate-90 motion-reduce:transition-none"

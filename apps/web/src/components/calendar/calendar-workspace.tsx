@@ -20,7 +20,7 @@ import { Temporal } from "temporal-polyfill"
 import type { ProjectId, TaskId } from "@audit/domain/ids"
 import type { CalendarSummary, EventOccurrence, EventScope } from "@audit/domain/calendar/schema"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { Button } from "@audit/ui/button.tsx"
 import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { Select } from "@audit/ui/select.tsx"
@@ -42,18 +42,22 @@ import {
 } from "../../lib/queries.ts"
 import { taskHref } from "../../lib/entity-links.ts"
 import { useOpenDailyNote } from "../docs/daily-note.tsx"
-import { EmptyState, ErrorMessage } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, Pending } from "../feedback.tsx"
 import { filterOf, parseTaskSearch } from "../list/task-search.ts"
 import { isShortcutBlocked } from "../shortcuts-keys.ts"
+import { useMediaQuery } from "../chat/use-wide-screen.ts"
 import type { EntityTarget } from "../actions/types.ts"
 import { AgendaList } from "./agenda-list.tsx"
 import { CalendarDialog, ImportDialog, type CalendarDialogTarget } from "./calendar-dialogs.tsx"
 import { CalendarList } from "./calendar-list.tsx"
 import {
   daysFrom,
+  dueRange,
   eventEntry,
   fetchRange,
   instantAt,
+  newEventStart,
+  shiftedDue,
   stepAnchor,
   taskEntry,
   viewDays,
@@ -119,6 +123,7 @@ export function CalendarWorkspace({
   location,
   onLocationChange,
   onEventParamDone,
+  onNewRequestDone,
 }: {
   readonly scope: CalendarScope
   readonly timezone: string
@@ -131,6 +136,8 @@ export function CalendarWorkspace({
   readonly location: CalendarLocation
   readonly onLocationChange: (next: CalendarLocation) => void
   readonly onEventParamDone?: (() => void) | undefined
+  /** `?new=` opened the dialog: the address drops it, so a reload does not open it again. */
+  readonly onNewRequestDone?: (() => void) | undefined
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -138,17 +145,38 @@ export function CalendarWorkspace({
   const prefs = useCalendarPrefs()
   const mobile = useIsMobile()
   const [fallbackView] = useState(defaultView)
-  const view = location.view ?? fallbackView
+  // Under 480 px (a phone, or a page zoomed to 400 %) a month's days are too narrow to read, so it
+  // shows as the agenda unless the person picks Month here.
+  const narrow = useMediaQuery("(max-width: 479px)")
+  const [choseMonth, setChoseMonth] = useState(false)
+  const asked = location.view ?? fallbackView
+  const view: CalendarView = asked === "month" && narrow && !choseMonth ? "agenda" : asked
   const now = useNow()
   const today = localDate(new Date(now), timezone)
   const anchor = location.date ?? today
   const { first, count } = viewDays(view, anchor)
   const days = useMemo(() => daysFrom(first, count), [first, count])
   const range = useMemo(() => fetchRange(first, count, timezone), [first, count, timezone])
+  const dueWindow = useMemo(() => dueRange(first, count), [first, count])
 
-  const [createTarget, setCreateTarget] = useState<EventDialogTarget | null>(() =>
-    newRequest === undefined ? null : { kind: "create", start: new Date(), allDay: false },
-  )
+  // `?new=` opens the dialog, on arrival or later (the palette, while the calendar is open); the
+  // address then drops it.
+  const [createTarget, setCreateTarget] = useState<EventDialogTarget | null>(null)
+  const [seenNewRequest, setSeenNewRequest] = useState<string | undefined>(undefined)
+  if (newRequest !== seenNewRequest) {
+    setSeenNewRequest(newRequest)
+    if (newRequest !== undefined && createTarget === null) {
+      setCreateTarget({
+        kind: "create",
+        start: newEventStart(anchor, now, timezone),
+        allDay: false,
+      })
+    }
+  }
+  const newRequestDone = useEffectEvent(() => onNewRequestDone?.())
+  useEffect(() => {
+    if (newRequest !== undefined) newRequestDone()
+  }, [newRequest])
   const [editing, setEditing] = useState<EventOccurrence | null>(null)
   const [detailKey, setDetailKey] = useState<string | null>(null)
   // The deep-linked event the user closed; kept until the `event` param is cleared from the URL.
@@ -211,7 +239,7 @@ export function CalendarWorkspace({
   const taskQuery = filterOf(filter ?? parseTaskSearch({}))
   const dueQueries = useQueries({
     queries: projects.map((project) => ({
-      ...calendarQuery(project.id, { ...taskQuery, from: range.from, to: range.to }),
+      ...calendarQuery(project.id, { ...taskQuery, from: dueWindow.from, to: dueWindow.to }),
       enabled: prefs.showTasks,
       placeholderData: keepPreviousData,
     })),
@@ -271,11 +299,7 @@ export function CalendarWorkspace({
         for (const item of dueQueries[index]?.data ?? []) {
           const moved = pending.get(`task:${item.id}`)
           list.push(
-            taskEntry(
-              moved === undefined ? item : { ...item, dueAt: moved.startsAt },
-              timezone,
-              project.key,
-            ),
+            taskEntry(moved === undefined ? item : { ...item, dueAt: moved.startsAt }, project.key),
           )
         }
       })
@@ -402,6 +426,11 @@ export function CalendarWorkspace({
       if (startsAt !== undefined && endsAt !== undefined) propose({ entry, startsAt, endsAt })
     },
     onShift: (entry, shift) => {
+      if (entry.kind === "task") {
+        const due = shiftedDue(entry, shift)
+        propose({ entry, startsAt: due, endsAt: due })
+        return
+      }
       const move = (instant: Date) =>
         entry.allDay
           ? new Date(instant.getTime() + shift * 86_400_000)
@@ -418,8 +447,17 @@ export function CalendarWorkspace({
   }
 
   const go = (next: CalendarLocation) => onLocationChange({ ...location, ...next })
+  const pickView = (next: CalendarView) => {
+    if (next === "month") setChoseMonth(true)
+    onLocationChange({ ...location, view: next })
+  }
   const newEvent = canCreate
-    ? () => setCreateTarget({ kind: "create", start: new Date(), allDay: false })
+    ? () =>
+        setCreateTarget({
+          kind: "create",
+          start: newEventStart(anchor, Date.now(), timezone),
+          allDay: false,
+        })
     : undefined
 
   const dailyNote = useOpenDailyNote()
@@ -436,7 +474,7 @@ export function CalendarWorkspace({
         a: "agenda",
       }
       const picked = views[event.key]
-      if (picked !== undefined) onLocationChange({ ...location, view: picked })
+      if (picked !== undefined) pickView(picked)
       else if (event.key === "t") onLocationChange({ ...location, date: undefined })
       else if (event.key === "n")
         onLocationChange({ ...location, date: stepAnchor(view, anchor, 1) })
@@ -461,9 +499,14 @@ export function CalendarWorkspace({
           timeZone: "UTC",
         }).format(at(anchor))
       case "day":
-        return new Intl.DateTimeFormat(i18n.locale, { dateStyle: "full", timeZone: "UTC" }).format(
-          at(anchor),
-        )
+        // "Thu, Dec 24, 2026": the full weekday and month do not fit beside the toolbar.
+        return new Intl.DateTimeFormat(i18n.locale, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(at(anchor))
       case "week":
       case "agenda":
         return new Intl.DateTimeFormat(i18n.locale, {
@@ -485,6 +528,7 @@ export function CalendarWorkspace({
   const list = (
     <CalendarList
       calendars={calendars}
+      pending={calendarsResult.isPending}
       hidden={prefs.hidden}
       showTasks={prefs.showTasks}
       onVisibleChange={prefs.setCalendarVisible}
@@ -501,7 +545,12 @@ export function CalendarWorkspace({
     />
   )
 
-  const loading = calendarsResult.isPending || (events.isPending && !events.isError)
+  // Task due dates take a row at the top of the week and day grids: the board waits for them too,
+  // or that row grows and pushes the hours down as each project answers.
+  const loading =
+    calendarsResult.isPending ||
+    (events.isPending && !events.isError) ||
+    (prefs.showTasks && (projectsResult.isPending || dueQueries.some((query) => query.isPending)))
 
   return (
     <div className="flex min-h-[32rem] min-w-0 flex-1 gap-4">
@@ -509,7 +558,9 @@ export function CalendarWorkspace({
         <aside
           id="calendar-list"
           aria-label={t`Calendars`}
-          className="hidden w-60 shrink-0 overflow-y-auto md:block"
+          // Room at both edges for focus rings, and a fixed gutter so a scrollbar never covers the
+          // row menus.
+          className="hidden w-60 shrink-0 overflow-x-hidden overflow-y-auto ps-0.5 pe-1 [scrollbar-gutter:stable] md:block"
         >
           {list}
         </aside>
@@ -573,13 +624,15 @@ export function CalendarWorkspace({
             </Button>
           </div>
           {title !== undefined && <h1 className="sr-only">{title}</h1>}
+          {/* Never cut: the title wraps onto two lines before the toolbar does; with less room than
+              that the view and New event wrap to a second row. */}
           <h2
             aria-live="polite"
-            className="order-first w-full truncate px-1 text-base font-semibold text-fg-strong md:order-none md:w-auto md:min-w-0 md:flex-1 md:px-0 md:text-lg"
+            className="order-first w-full px-1 text-base font-semibold text-balance text-fg-strong md:order-none md:w-auto md:min-w-40 md:grow md:basis-40 md:px-0 md:text-lg"
           >
             {rangeTitle}
           </h2>
-          <div className="flex items-center gap-2 max-md:w-full">
+          <div className="flex items-center gap-2 max-md:w-full md:ms-auto">
             {scope.kind === "all" && (
               <Tooltip>
                 <TooltipTrigger
@@ -604,7 +657,7 @@ export function CalendarWorkspace({
                 value={view}
                 className="min-w-0 flex-1"
                 onValueChange={(value) => {
-                  if (isCalendarView(value)) go({ view: value })
+                  if (isCalendarView(value)) pickView(value)
                 }}
                 options={(["agenda", "day", "week", "month"] as const).map((value) => ({
                   value,
@@ -616,7 +669,7 @@ export function CalendarWorkspace({
                 aria-label={t`View`}
                 value={view}
                 onValueChange={(value) => {
-                  if (isCalendarView(value)) go({ view: value })
+                  if (isCalendarView(value)) pickView(value)
                 }}
               >
                 {(["month", "week", "day", "agenda"] as const).map((value) => (
@@ -782,20 +835,22 @@ export function CalendarWorkspace({
 /** The board's shape while calendars and events load: a toolbar-less grid of hours. */
 function BoardSkeleton() {
   return (
-    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-px p-3">
-      <div className="grid grid-cols-7 gap-2 pb-3">
-        {Array.from({ length: 7 }, (_, index) => (
-          <Skeleton key={index} className="h-8" />
-        ))}
+    <Pending>
+      <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-px p-3">
+        <div className="grid grid-cols-7 gap-2 pb-3">
+          {Array.from({ length: 7 }, (_, index) => (
+            <Skeleton key={index} className="h-8" />
+          ))}
+        </div>
+        <div className="grid flex-1 grid-cols-7 gap-2">
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="space-y-2">
+              <Skeleton className="h-16" style={{ marginTop: `${(index % 3) * 2 + 1}rem` }} />
+              <Skeleton className="h-10" />
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="grid flex-1 grid-cols-7 gap-2">
-        {Array.from({ length: 7 }, (_, index) => (
-          <div key={index} className="space-y-2">
-            <Skeleton className="h-16" style={{ marginTop: `${(index % 3) * 2 + 1}rem` }} />
-            <Skeleton className="h-10" />
-          </div>
-        ))}
-      </div>
-    </div>
+    </Pending>
   )
 }

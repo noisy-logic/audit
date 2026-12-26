@@ -3,7 +3,7 @@ import type * as React from "react"
 
 /** Classes shared by text fields (input, textarea, select trigger). */
 export const fieldClass =
-  "w-full min-w-0 rounded-lg border border-control bg-surface px-2.5 text-base text-fg outline-none placeholder:text-fg-muted focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger"
+  "w-full min-w-0 rounded-lg border border-control bg-surface px-2.5 text-base text-fg placeholder:text-fg-muted focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger"
 
 export function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (

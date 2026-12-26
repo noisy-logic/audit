@@ -223,3 +223,39 @@ test("sign-up by email: mailed invite joins the workspace; a newer request repla
     await visitor.close()
   }
 })
+
+test("signed out, the pages carry the workspace's name and accent, and say what is off up front", async ({
+  browser,
+}) => {
+  const visitor = await browser.newContext({
+    baseURL: BASE_URL,
+    storageState: { cookies: [], origins: [] },
+  })
+  try {
+    const guest = await visitor.newPage()
+    await guest.goto("/login")
+    await expect(guest.getByText("E2E Workspace", { exact: true })).toBeVisible()
+    // The workspace's accent (#4f46e5), not the stock one.
+    await expect
+      .poll(() =>
+        guest.evaluate(() =>
+          document.documentElement.style.getPropertyValue("--workspace-accent").trim(),
+        ),
+      )
+      .not.toBe("")
+
+    // Sign-up is closed by default: no form to fill in first.
+    await guest.goto("/signup")
+    await expect(guest.getByRole("heading", { name: "Sign-up is closed" })).toBeVisible()
+    await expect(guest.getByLabel("Email", { exact: true })).toHaveCount(0)
+
+    // The default e2e server sends no email: no promise of a reset link.
+    await guest.goto("/forgot-password")
+    await expect(
+      guest.getByRole("heading", { name: "Password reset by email is off" }),
+    ).toBeVisible()
+    await expect(guest.getByLabel("Email", { exact: true })).toHaveCount(0)
+  } finally {
+    await visitor.close()
+  }
+})

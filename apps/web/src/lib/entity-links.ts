@@ -1,4 +1,4 @@
-import type { EntityRef } from "@audit/domain/docs/schema"
+import type { Backlink, EntityRef } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
 
 /** Route for a task; `number` is the task number within its project. */
@@ -72,4 +72,43 @@ export const linkTo = (
 ): { readonly to: string; readonly search: Record<string, string> } => {
   const url = new URL(href, "http://app.invalid")
   return { to: url.pathname, search: Object.fromEntries(url.searchParams) }
+}
+
+/**
+ * Where a backlink's source opens: a doc, a task, an event, a message in its thread, and a comment
+ * on the task or doc it is on (`?comment=` names it, for the page to scroll to). `undefined` for a
+ * source without a page.
+ */
+export const backlinkHref = (item: Backlink): string | undefined => {
+  switch (item.sourceType) {
+    case "doc":
+      return docHref(item.sourceId, item.projectKey ?? null)
+    case "task":
+      return item.projectKey !== undefined && item.number !== undefined
+        ? taskHref(item.projectKey, item.number)
+        : undefined
+    case "message":
+      return item.channelId !== undefined ? messageHref(item.channelId, item.sourceId) : undefined
+    case "event":
+      return `/calendar?event=${item.sourceId}`
+    case "comment": {
+      const comment = `comment=${item.sourceId}`
+      if (item.parentType === "task" && item.projectKey !== undefined && item.number !== undefined)
+        return `${taskHref(item.projectKey, item.number)}?${comment}`
+      if (item.parentType === "doc" && item.parentId !== undefined)
+        return `${docHref(item.parentId, item.projectKey ?? null)}?${comment}`
+      return undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Opens an app href: stored files (`/files/<id>`, a search hit's preview) are served by the server
+ * outside the app's routes, so they open in a new tab; everything else goes through `push`.
+ */
+export const openHref = (href: string, push: (href: string) => void): void => {
+  if (href.startsWith("/files/")) window.open(href, "_blank", "noopener")
+  else push(href)
 }

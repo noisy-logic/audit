@@ -1,8 +1,9 @@
 /**
  * Re-encrypts every value sealed under the previous AUDIT_SECRET_KEY with the current one: AI
  * provider keys (purpose `ai-key`), the trail HMAC key, the workspace VAPID private key (purpose
- * `vapid`) and Better Auth's TOTP secrets and backup codes. One command, so one transaction:
- * either every sealed value moves to the new key or none does.
+ * `vapid`), component secrets (purpose `component:<id>`) and Better Auth's TOTP secrets and
+ * backup codes. One command, so one transaction: either every sealed value moves to the new key or
+ * none does.
  */
 import { ValidationError } from "@audit/domain/errors"
 import { CurrentActor } from "@audit/domain/actor"
@@ -13,6 +14,8 @@ import { record } from "../trail.ts"
 import { TRAIL_KEY_PURPOSE } from "../trail.ts"
 import { AuthCipher, type AuthCipherShape } from "../identity/ports.ts"
 import { AdminReads, AdminStore } from "./ports.ts"
+import { componentSecretPurpose } from "../components/host.ts"
+import { ComponentStore } from "../components/ports.ts"
 
 const AI_KEY_PURPOSE = "ai-key"
 const VAPID_PURPOSE = "vapid"
@@ -69,6 +72,7 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
       aiKeys: Schema.Number,
       vapid: Schema.Boolean,
       twoFactor: Schema.Number,
+      componentSecrets: Schema.Number,
     }),
     authorize: () => requireSystem,
     run: () =>
@@ -125,6 +129,19 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
           vapid = true
         }
 
+        const components = yield* ComponentStore
+        const componentSecrets = yield* components.lockSecrets()
+        for (const secret of componentSecrets) {
+          const sealed = yield* reseal(
+            old,
+            current,
+            componentSecretPurpose(secret.componentId),
+            secret.sealed,
+            `secret ${secret.name} of component ${secret.componentId}`,
+          )
+          yield* components.saveSecret(secret.componentId, secret.name, sealed)
+        }
+
         // Better Auth encrypts TOTP secrets and backup codes under the server secret too; left
         // behind, every 2FA user would be locked out after the rotation.
         const authOld = authCurrent.withKey(previous)
@@ -135,10 +152,13 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
           yield* store.updateTwoFactorSecrets(enrolled.id, { secret, backupCodes })
         }
 
-        yield* record({
-          action: "secret.rotated",
-          details: { aiKeys: keys.length, vapid, twoFactor: twoFactors.length },
-        })
-        return { aiKeys: keys.length, vapid, twoFactor: twoFactors.length }
+        const counts = {
+          aiKeys: keys.length,
+          vapid,
+          twoFactor: twoFactors.length,
+          componentSecrets: componentSecrets.length,
+        }
+        yield* record({ action: "secret.rotated", details: counts })
+        return counts
       }),
   })

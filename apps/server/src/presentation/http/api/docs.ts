@@ -2,7 +2,7 @@
 import * as docCommands from "@audit/application/docs/commands"
 import * as docComments from "@audit/application/docs/comments"
 import * as docDaily from "@audit/application/docs/daily"
-import { resolveDocLink } from "@audit/application/docs/link-resolve"
+import { resolveDocLink, resolveLinksToImported } from "@audit/application/docs/link-resolve"
 import * as docQueries from "@audit/application/docs/queries"
 import { getVaultImport } from "@audit/application/vault/import"
 import { Effect } from "effect"
@@ -14,13 +14,18 @@ export const docsHandlers: GroupHandlers<"docs", ServerServices> = {
   spaceTree: () => docQueries.spaceTree(),
   get: ({ params }) => docQueries.getDoc(params.docId),
   create: ({ payload }) => docCommands.createDoc.execute(payload),
-  import: ({ payload }) => docCommands.importDoc.execute(payload),
+  // A doc imported after links to it were written answers them, as one created from a link does.
+  import: ({ payload }) =>
+    docCommands.importDoc
+      .execute(payload)
+      .pipe(Effect.tap((doc) => resolveLinksToImported(doc.id))),
   vaultImport: ({ params }) => getVaultImport(params.importId),
   rename: ({ params, payload }) =>
     docCommands.renameDoc.execute({ docId: params.docId, ...payload }),
   setIcon: ({ params, payload }) =>
     docCommands.setDocIcon.execute({ docId: params.docId, ...payload }),
   move: ({ params, payload }) => docCommands.moveDoc.execute({ docId: params.docId, ...payload }),
+  moveMany: ({ payload }) => docCommands.moveDocs.execute(payload),
   delete: ({ params, payload }) =>
     docCommands.deleteDoc.execute({ docId: params.docId, ...payload }),
   setRestricted: ({ params, payload }) =>

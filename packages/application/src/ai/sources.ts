@@ -3,7 +3,7 @@
  * writes. Replies are never indexed on their own: their thread root carries them.
  */
 import { childrenOf, isJsonNode, stringAttr } from "@audit/editor/json"
-import { jsonToText } from "@audit/editor/text"
+import { jsonToSharedText } from "@audit/editor/text"
 import { Effect } from "effect"
 import {
   type Chunk,
@@ -24,7 +24,7 @@ const docSections = (root: unknown): ReadonlyArray<Section> => {
     { heading: "", anchor: null, body: [] },
   ]
   for (const node of childrenOf(root)) {
-    const text = jsonToText(node)
+    const text = jsonToSharedText(node)
     if (node.type === "heading") {
       const id = stringAttr(node, "id")
       sections.push({ heading: text, anchor: id === "" ? null : id, body: [] })
@@ -34,7 +34,7 @@ const docSections = (root: unknown): ReadonlyArray<Section> => {
 }
 
 /** Rich text stored as JSON to plain text; anything that is not a node reads as empty. */
-const richText = (value: unknown): string => (isJsonNode(value) ? jsonToText(value) : "")
+const richText = (value: unknown): string => (isJsonNode(value) ? jsonToSharedText(value) : "")
 
 export interface LoadedChunks {
   readonly type: string

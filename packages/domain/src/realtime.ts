@@ -34,7 +34,11 @@ export const SubscribeInput = Schema.Struct({
 
 export type SubscribeInput = typeof SubscribeInput.Type
 
-export const Hello = Schema.TaggedStruct("Hello", { connectionId: Schema.String })
+/**
+ * Sent once the subscription is live and any replay is done: `seq` is the last sequence it covers,
+ * so the next connection can resume from it even when no event arrived.
+ */
+export const Hello = Schema.TaggedStruct("Hello", { connectionId: Schema.String, seq: Schema.Int })
 export type Hello = typeof Hello.Type
 
 // --- Presence --------------------------------------------------------------

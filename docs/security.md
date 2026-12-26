@@ -137,6 +137,41 @@ reverse proxy already sets the header, or when another host under the same domai
 reachable over plain HTTP (`includeSubDomains` makes browsers refuse HTTP on every subdomain for a
 year after a visit).
 
+## Components
+
+Components extend the workspace and run **inside the server with its full rights**: an installed
+component can read and change every table, read the server's secrets and environment, and contact
+any host. There is no sandbox; the permissions a manifest lists are not enforced. See
+[0004](./decisions/0004-components.md). Around that trust decision:
+
+- Only the workspace owner (`components.manage`) installs, updates, enables, disables, uninstalls
+  and purges components, and confirms installing, updating and enabling with their password again
+  (an authenticator code only for an account without a password). Confirmations are checked one
+  at a time; after 10 refusals within 15 minutes no credential is checked at all, and each refusal
+  is recorded as `component.confirmation_failed`.
+- A component's request bodies are capped (10 MiB for its routes unless a route asks for more, up
+  to 100 MiB; 1 MiB for hooks), and its database statements and transactions time out, so a
+  member or a stranger cannot make it buffer without bound or hold the app's connections.
+- Uploading packages is off unless `COMPONENT_UPLOADS=true`. A package is refused when it is over
+  25 MB packed or 100 MB unpacked, holds an absolute path, a `..` segment, a symbolic link or an
+  encrypted entry, or carries a manifest the server does not accept. The stored package's SHA-256
+  is checked again before it is unpacked.
+- Each component's tables live in its own schema; the app login gets data rights on it through
+  grants, and migrations run as the owner login. Its search path is set per transaction, so it
+  never stays on a connection the app reuses.
+- Component secrets are sealed under `AUDIT_SECRET_KEY` with a key per component, and
+  `audit rotate-secret` re-seals them.
+- `/api/components/<id>/…` needs a session and passes the origin check like every API route.
+  `/hooks/<id>/…` needs neither, and is the only route exempt from the origin check: the
+  component must verify the caller.
+- A component's web bundle and stylesheet are served from the app's origin to signed-in members
+  only, with `nosniff`, at a versioned URL. Enabled components may add `https:`/`wss:` origins
+  without a wildcard for every host to `connect-src`, `img-src`, `media-src` and `frame-src`, and
+  allow `camera`, `microphone` or `display-capture` for the app's own pages. `script-src` never
+  changes.
+- Every lifecycle step is recorded in the audit trail, and entries a component writes are named
+  `component.<id>.<action>`.
+
 ## Rich text and exports
 
 - Every rich-text write (documents, task and event descriptions, chat, comments) is sanitised on
@@ -145,6 +180,24 @@ year after a visit).
   Documents allow 1 MiB and 20,000 nodes; messages and comments allow 256,000 characters and
   5,000 nodes.
 - A comment anchor is limited to 4,096 characters.
+- Titles of linked or mentioned items follow the reader's access, as chips do. Search text,
+  snippets, backlink snippets, heading lists and AI retrieval are written once for every reader,
+  so they keep only the names of people and teams and, in a backlink snippet, the target's own
+  title. Rich text the server returns (descriptions, comments, messages, previews, embeds) and
+  every export show links and mentions of items the reader cannot see without a title (exports
+  write "Restricted item"). A writer never supplies such a title: an edit keeps the title and alias
+  only of links the previous version of the same text had, and any other link to an item the writer
+  cannot see (a guessed id) is stored as "Restricted item". Copies the server makes (a thread
+  turned into a document, a version restore, a message turned into a task) are written that way
+  for the person acting. Limit: a
+  document open in the editor receives its shared editing state as stored, so the titles its
+  links were written with reach every reader of that document. Masking them per reader would
+  change the stored document format.
+- After an upgrade the server rebuilds search text, references and assistant chunks once in the
+  background, documents in the trash included; until that finishes, search shows results without
+  snippets. A row that cannot be rebuilt is logged and left as it was while the rest goes on; the
+  rebuild runs again later when the failure may pass (a database error) and retries remain.
+  Restoring a deleted project derives its documents, tasks, messages and events again.
 - The workspace export is `POST /api/admin/export`. A GET request is refused, so a cross-site link
   cannot start an export with the admin's cookies.
 

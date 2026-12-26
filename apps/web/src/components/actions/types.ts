@@ -130,4 +130,11 @@ export type EntityTarget =
       readonly ref: EntityRef
       /** Fallback link for refs that carry no route data, e.g. search hits (`url`). */
       readonly href?: string | undefined
+      /** The link exactly as shown, e.g. a wikilink to a heading; wins over the ref's own route. */
+      readonly linkHref?: string | undefined
+    }
+  | {
+      /** A page that is no entity, e.g. a tag: Open and Copy link. */
+      readonly kind: "link"
+      readonly href: string
     }

@@ -1,0 +1,108 @@
+/**
+ * Each component's own Postgres schema, managed through the owner login (DATABASE_MIGRATOR_URL):
+ * its migrations, the app role's grants on it, and dropping it on purge. Component migrations are
+ * plain SQL files with several statements, which need the simple query protocol, so this adapter
+ * uses Bun's client rather than the app's pool.
+ */
+import { ComponentMigrationFailed, ComponentSchemas } from "@audit/application/components/ports"
+import { AppConfig } from "@audit/application/shared/config"
+import { componentSchemaName } from "@audit/domain/components/manifest"
+import { SQL } from "bun"
+import { Effect, Layer, Redacted } from "effect"
+import { APP_ROLE } from "../database.ts"
+
+const lockKey = (id: string) => `audit:component:${id}`
+
+/**
+ * Bounds for the owner's transaction: a table lock it waits for (another session holding the
+ * component's tables) fails it after 10 seconds, and a migration may run 10 minutes. Without
+ * them a blocked change would hold the lifecycle lock for good.
+ */
+const BOUNDS = "set local lock_timeout = '10s'; set local statement_timeout = '10min'"
+
+/** What the app role may do in a component's schema: use its data, never change its shape. */
+const grants = (schema: string) => [
+  `grant usage on schema "${schema}" to ${APP_ROLE}`,
+  `grant select, insert, update, delete on all tables in schema "${schema}" to ${APP_ROLE}`,
+  `grant usage, select, update on all sequences in schema "${schema}" to ${APP_ROLE}`,
+  `grant execute on all functions in schema "${schema}" to ${APP_ROLE}`,
+  `alter default privileges in schema "${schema}" grant select, insert, update, delete on tables to ${APP_ROLE}`,
+  `alter default privileges in schema "${schema}" grant usage, select, update on sequences to ${APP_ROLE}`,
+  `alter default privileges in schema "${schema}" grant execute on functions to ${APP_ROLE}`,
+]
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+export const componentSchemasLayer = Layer.effect(
+  ComponentSchemas,
+  Effect.gen(function* () {
+    const config = yield* AppConfig
+    /** A short-lived owner connection per change: these are rare, and the app's pool stays as is. */
+    const asOwner = async <A>(work: (db: SQL) => Promise<A>): Promise<A> => {
+      const db = new SQL(Redacted.value(config.databaseMigratorUrl), { max: 1 })
+      try {
+        return await work(db)
+      } finally {
+        await db.close()
+      }
+    }
+
+    return ComponentSchemas.of({
+      migrate: (id, files) => {
+        const schema = componentSchemaName(id)
+        return Effect.tryPromise({
+          try: () =>
+            asOwner((db) =>
+              db.begin(async (tx) => {
+                await tx.unsafe(BOUNDS)
+                await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
+                await tx.unsafe(`create schema if not exists "${schema}"`)
+                const applied = new Map(
+                  (
+                    await tx<{ name: string; hash: string }[]>`
+                      select name, hash from public.component_migrations where component_id = ${id}`
+                  ).map((row) => [row.name, row.hash]),
+                )
+                const ran: Array<string> = []
+                for (const file of files) {
+                  const hash = applied.get(file.name)
+                  if (hash === file.hash) continue
+                  if (hash !== undefined) {
+                    throw new Error(
+                      `${file.name} changed since it ran; add a new migration instead`,
+                    )
+                  }
+                  await tx.unsafe(`set local search_path = "${schema}", public`)
+                  try {
+                    await tx.unsafe(file.sql)
+                  } catch (error) {
+                    throw new Error(`${file.name}: ${message(error)}`, { cause: error })
+                  }
+                  await tx`
+                    insert into public.component_migrations (component_id, name, hash)
+                    values (${id}, ${file.name}, ${file.hash})`
+                  ran.push(file.name)
+                }
+                await tx.unsafe(`set local search_path = public`)
+                for (const statement of grants(schema)) await tx.unsafe(statement)
+                return ran
+              }),
+            ),
+          catch: (error) => new ComponentMigrationFailed({ message: message(error) }),
+        })
+      },
+      purge: (id) =>
+        Effect.promise(() =>
+          asOwner((db) =>
+            db.begin(async (tx) => {
+              await tx.unsafe(BOUNDS)
+              await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
+              await tx.unsafe(`drop schema if exists "${componentSchemaName(id)}" cascade`)
+              // Its migrations and secrets go with the row.
+              await tx`delete from public.components where id = ${id}`
+            }),
+          ),
+        ),
+    })
+  }),
+)

@@ -44,6 +44,26 @@ export class PasswordHasher extends Context.Service<PasswordHasher, PasswordHash
   "@audit/application/PasswordHasher",
 ) {}
 
+/**
+ * `ok`: the proof is right. `wrong`: it is not. `unavailable`: the account has no such factor (no
+ * password, or no two-factor enrolment), so it cannot prove itself that way.
+ */
+export type ReauthOutcome = "ok" | "wrong" | "unavailable"
+
+export interface ReauthenticationShape {
+  /** Checks a password against the account's own credential. */
+  readonly password: (userId: UserId, password: string) => Effect.Effect<ReauthOutcome>
+  /** Whether the account has a password at all. */
+  readonly hasPassword: (userId: UserId) => Effect.Effect<boolean>
+  /** Checks a current code from the account's enrolled authenticator app. */
+  readonly totp: (userId: UserId, code: string) => Effect.Effect<ReauthOutcome>
+}
+
+/** Asks someone already signed in to prove it is them again, before a dangerous change. */
+export class Reauthentication extends Context.Service<Reauthentication, ReauthenticationShape>()(
+  "@audit/application/Reauthentication",
+) {}
+
 export interface AuthCipherShape {
   /**
    * Encrypts the way the authentication provider stores its own secrets at rest (TOTP secrets and
@@ -195,6 +215,15 @@ export interface MemberRecord {
   readonly joinedAt: Date
 }
 
+export interface MemberMatch {
+  readonly userId: UserId
+  readonly email: string
+  readonly displayName: string
+  readonly role: WorkspaceRole
+  /** The profile's own locale, if set. */
+  readonly locale: string | null
+}
+
 export interface SessionMember {
   readonly role: WorkspaceRole
   readonly deactivatedAt: Date | null
@@ -323,6 +352,16 @@ export interface IdentityReadsShape {
   readonly findSessionMember: (userId: UserId) => Effect.Effect<SessionMember | undefined>
   /** Ordered by display name. */
   readonly listMembers: () => Effect.Effect<ReadonlyArray<MemberRecord>>
+  /**
+   * Active members whose display name, or email where `emailsOf` allows, contains `text` (ignoring
+   * case), those starting with it first, then by display name; at most `limit`. `emailsOf` is
+   * `"all"`, or the one member whose email may be matched.
+   */
+  readonly searchMembers: (
+    text: string,
+    limit: number,
+    emailsOf: "all" | UserId,
+  ) => Effect.Effect<ReadonlyArray<MemberMatch>>
   /** Newest first. */
   readonly listInvites: () => Effect.Effect<ReadonlyArray<InviteRecord>>
   readonly findInviteByTokenHash: (tokenHash: string) => Effect.Effect<InviteRecord | undefined>

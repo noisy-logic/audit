@@ -1,6 +1,7 @@
 import { Extension, type Editor } from "@tiptap/core"
 import type { ResolvedPos } from "@tiptap/pm/model"
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state"
+import { focusEnd } from "./focus-editor.ts"
 
 /** The depth of the block a line move acts on: the list item holding the caret, else the top block. */
 const movableDepth = ($pos: ResolvedPos): number => {
@@ -106,6 +107,12 @@ export const ObsidianKeys = Extension.create({
         editor.commands.sinkListItem("listItem") || editor.commands.sinkListItem("taskItem"),
       "Mod-[": ({ editor }) =>
         editor.commands.liftListItem("listItem") || editor.commands.liftListItem("taskItem"),
+      // To the end for typing on, never onto a block the next key would replace.
+      "Mod-End": ({ editor }) => {
+        if (!editor.isEditable) return false
+        focusEnd(editor)
+        return true
+      },
     }
   },
 
@@ -135,6 +142,29 @@ export const ObsidianKeys = Extension.create({
         },
         props: {
           handleKeyDown: (view, event) => {
+            // Backspace right after an opener this plugin closed removes the closer with it, so
+            // an abandoned `[[` (or `(`) leaves no `]]` behind.
+            if (
+              event.key === "Backspace" &&
+              !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) &&
+              editor.isEditable
+            ) {
+              const { state } = view
+              const { from, empty } = state.selection
+              const $from = state.doc.resolve(from)
+              if (!empty || from - 1 < $from.start() || from + 1 > $from.end()) return false
+              const before = state.doc.textBetween(from - 1, from)
+              const after = state.doc.textBetween(from, from + 1)
+              const pending = pairKey.getState(state) ?? []
+              if (AUTO_PAIRS[before] !== after || !pending.includes(from)) return false
+              event.preventDefault()
+              view.dispatch(
+                state.tr
+                  .delete(from - 1, from + 1)
+                  .setMeta(pairKey, { remove: from } satisfies PairMeta),
+              )
+              return true
+            }
             // Ctrl/⌘+K inserts a Markdown link, as in Obsidian (the palette is Ctrl/⌘+P here).
             if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return false
             if (event.altKey || event.shiftKey || !editor.isEditable) return false

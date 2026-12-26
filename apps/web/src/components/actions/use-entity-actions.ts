@@ -28,7 +28,9 @@ export const useEntityActions = (
   const member = useMemberActions(target?.kind === "member" ? target : null)
   const notification = useNotificationActions(target?.kind === "notification" ? target : null)
   const calendar = useCalendarActions(target?.kind === "calendar" ? target : null)
-  const entityRef = useEntityRefActions(target?.kind === "entity" ? target : null)
+  const entityRef = useEntityRefActions(
+    target?.kind === "entity" || target?.kind === "link" ? target : null,
+  )
 
   if (target === null) return []
   switch (target.kind) {
@@ -51,6 +53,7 @@ export const useEntityActions = (
     case "calendar":
       return calendar
     case "entity":
+    case "link":
       return entityRef
   }
 }

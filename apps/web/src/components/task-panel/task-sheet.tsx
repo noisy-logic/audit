@@ -7,9 +7,8 @@ import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@audit/ui/sheet.tsx"
 import { boardsQuery } from "../../lib/queries.ts"
-import { ErrorMessage } from "../feedback.tsx"
 import { taskByNumberQuery } from "./queries.ts"
-import { TaskPanel, TaskSkeleton } from "./task-panel.tsx"
+import { TaskLoadError, TaskPanel, TaskSkeleton } from "./task-panel.tsx"
 
 /** The default board's columns, for the status field and "Move to". */
 export const useBoardColumns = (project: Pick<ProjectSummary, "id" | "defaultBoardId">) => {
@@ -19,16 +18,19 @@ export const useBoardColumns = (project: Pick<ProjectSummary, "id" | "defaultBoa
 
 /**
  * A task opened beside the board or list, in a sheet docked to the end edge. Its number is in the
- * URL (`?task=42`), so the panel is a deep link; "Open as page" goes to the task's own page.
+ * URL (`?task=42`, with `&comment=<id>` for a comment to bring into view), so the panel is a deep
+ * link; "Open as page" goes to the task's own page.
  */
 export function TaskSheet({
   project,
   number,
+  commentId,
   onClose,
 }: {
   readonly project: ProjectSummary
   /** The task's number, or `undefined` when no task is open. */
   readonly number: number | undefined
+  readonly commentId?: string | undefined
   readonly onClose: () => void
 }) {
   const { t } = useLingui()
@@ -43,6 +45,7 @@ export function TaskSheet({
           <SheetTask
             project={project}
             number={number}
+            commentId={commentId}
             toolbar={
               <>
                 <Button
@@ -53,6 +56,7 @@ export function TaskSheet({
                     <Link
                       to="/p/$key/t/$number"
                       params={{ key: project.key, number: String(number) }}
+                      search={commentId === undefined ? {} : { comment: commentId }}
                     />
                   }
                 >
@@ -75,10 +79,12 @@ export function TaskSheet({
 function SheetTask({
   project,
   number,
+  commentId,
   toolbar,
 }: {
   readonly project: ProjectSummary
   readonly number: number
+  readonly commentId: string | undefined
   readonly toolbar: ReactNode
 }) {
   const { t } = useLingui()
@@ -90,7 +96,7 @@ function SheetTask({
       {task.isError ? (
         <div className="space-y-4">
           <div className="flex justify-end">{toolbar}</div>
-          <ErrorMessage error={task.error} onRetry={() => void task.refetch()} />
+          <TaskLoadError error={task.error} onRetry={() => void task.refetch()} />
         </div>
       ) : task.data === undefined ? (
         <TaskSkeleton variant="panel" />
@@ -103,6 +109,7 @@ function SheetTask({
           columns={columns}
           variant="panel"
           toolbar={toolbar}
+          commentId={commentId}
         />
       )}
     </>

@@ -192,8 +192,10 @@ test(
     const next = random(42)
     const markers: string[] = []
     for (let round = 0; round < 40; round++) {
-      const sourceMarker = `s${round}x`
-      const liveMarker = `l${round}x`
+      // Upper case: a generated block id (lower case, in the text as `<!--audit:^id-->`) can
+      // contain a lower-case marker, which then counts twice.
+      const sourceMarker = `S${round}X`
+      const liveMarker = `L${round}X`
       markers.push(sourceMarker, liveMarker)
       // Often the same block on both sides.
       const block = Math.floor(next() * 5)

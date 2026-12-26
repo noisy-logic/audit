@@ -3,13 +3,18 @@ import type { PresenceViewer, RealtimeMessage } from "@audit/domain/realtime"
 import { RealtimeRpcs } from "@audit/contracts/realtime"
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import type { EntityId } from "@audit/domain/ids"
+import type { EntityRef } from "@audit/domain/docs/schema"
 import type { QueryClient, QueryKey } from "@tanstack/react-query"
 import { useEffect, useSyncExternalStore } from "react"
 import { Effect, Layer, Stream } from "effect"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { Socket } from "effect/socket"
+import { checkServer, reportServerReachable } from "./connection.ts"
 import { chatKeys, messageChangeKeys } from "./chat.ts"
+import { adminComponentsKey, componentsKey } from "./extensions/enabled.ts"
+import { dispatchComponentRealtime } from "./extensions/realtime.ts"
 import { keys } from "./queries.ts"
+import { onPosition, type Position, takeOldestPosition } from "./realtime-position.ts"
 
 const MAX_BACKOFF_MS = 30_000
 const ALWAYS_SCOPES = ["workspace", "inbox"]
@@ -76,6 +81,24 @@ export const useRealtimeScopes = (scopes: ReadonlyArray<string | null>) => {
       for (const done of release) done()
     }
   }, [key])
+}
+
+/**
+ * Keeps a chip or embed card in a note current while it shows a live entity: task and channel
+ * renames and event changes and deletions reach it without a reload (doc and person changes reach
+ * the whole workspace anyway). `ref` is the resolved reference, `undefined` while it loads; a
+ * restricted or deleted one is not followed, since the server refuses a scope it cannot read.
+ */
+export const useLinkedEntityScope = (ref: EntityRef | null | undefined, inNote: boolean) => {
+  const scope =
+    !inNote || ref === null || ref === undefined || ref.restricted || ref.deleted
+      ? null
+      : ref.type === "channel"
+        ? `channel:${ref.id}`
+        : ref.type === "task" || ref.type === "event"
+          ? `entity:${ref.id}`
+          : null
+  useRealtimeScopes([scope])
 }
 
 // --- Presence ---------------------------------------------------------------
@@ -157,6 +180,15 @@ let live: LiveHandle | null = null
 
 // --- Cache updates ----------------------------------------------------------
 
+/**
+ * What shows an entity inside notes: its link and mention chips (title, deleted) and its embed card.
+ * Their clients subscribe to `entity:<id>` (`channel:<id>`) while a note shows them.
+ */
+const linkedEntityKeys = (id: string): ReadonlyArray<QueryKey> => [
+  ["entity-refs", id],
+  ["doc", id, "embed"],
+]
+
 /** Query keys made stale by a domain event; prefixes cover every related query. */
 export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> => {
   switch (event._tag) {
@@ -188,7 +220,17 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
         ...(event.kind === "label_changed" ? [["labels"]] : []),
       ]
     case "TaskChanged":
-      return [["tasks"], ["calendar"], ["mine"], ["task", event.entityId]]
+      return [
+        ["tasks"],
+        ["calendar"],
+        ["mine"],
+        ["task", event.entityId],
+        // The project's open task count changes when a task is added, removed, opened or closed.
+        ...(event.kind === "updated" || event.projectId === null
+          ? []
+          : [keys.project(event.projectId)]),
+        ...(event.entityId === null ? [] : linkedEntityKeys(event.entityId)),
+      ]
     case "CommentChanged":
       return [["task", event.taskId]]
     case "NotificationChanged":
@@ -208,15 +250,21 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
         chatKeys.browse,
         chatKeys.channel(event.channelId),
         ["chat", "admin"],
+        ...linkedEntityKeys(event.channelId),
       ]
     case "MessageChanged":
       return messageChangeKeys(event.channelId)
     case "ReadStateChanged":
       return [chatKeys.channels, chatKeys.threads, ["chat", "thread"]]
     case "EventChanged":
-      return [["calendar-events"]]
+      return [["calendar-events"], ...linkedEntityKeys(event.eventId)]
     case "CalendarChanged":
       return [["calendars"], ["calendar-events"]]
+    case "ComponentsChanged":
+      return [componentsKey, adminComponentsKey]
+    // Handed to the component's own web code (`useHost().onRealtime`); no app query depends on it.
+    case "ComponentRealtime":
+      return []
   }
 }
 
@@ -238,6 +286,11 @@ export const patchBoardView = (view: BoardView, event: TaskChangedEvent): BoardV
   const source = view.columns.find((column) => column.tasks.some((task) => task.id === taskId))
   const card = source?.tasks.find((task) => task.id === taskId)
   if (source === undefined || card === undefined) return undefined
+  // A replayed event the view already reflects, or one older than it: nothing to apply. Replays
+  // can deliver an event twice (see `resumeFrom`), so the patch must not apply it again.
+  if (event.version !== undefined && event.version !== null && card.version >= event.version) {
+    return event.kind === "moved" ? view : undefined
+  }
 
   if (event.kind === "deleted") {
     return {
@@ -305,6 +358,10 @@ export const applyMessage = (queryClient: QueryClient, message: RealtimeMessage)
     return
   }
   const event = message.event
+  if (event._tag === "ComponentRealtime") {
+    dispatchComponentRealtime(event)
+    return
+  }
   if (event._tag === "TaskChanged") {
     applyTaskEvent(queryClient, event)
     return
@@ -358,9 +415,33 @@ const invalidateLiveKeys = (queryClient: QueryClient) => {
 
 // --- Connection loop --------------------------------------------------------
 
-interface Resume {
-  connectionId: string
-  lastSeq: number
+export interface Resume {
+  readonly connectionId: string
+  readonly lastSeq: number
+}
+
+/**
+ * Where a connection about to open resumes: from the previous connection's last sequence, moved
+ * back to the oldest API response not covered yet. That response's data reflects the events up to
+ * its sequence, so replaying from there misses nothing, even for scopes the previous connection
+ * did not have. Events can then arrive twice; invalidations are harmless twice and the board patch
+ * checks versions. Without either there is nothing to resume from: the live queries refetch. A
+ * position from another server start makes the server answer `Resync`, which refetches everything,
+ * as does a gap longer than its replay buffer.
+ *
+ * When the previous connection and the response come from different server starts (a restart),
+ * nothing can be resumed: the events between the old socket dropping and the response were never
+ * replayed by anyone, and the new start cannot replay what the old one sent. The live queries
+ * refetch.
+ */
+export const resumeFrom = (
+  previous: Resume | undefined,
+  oldest: Position | undefined,
+): Resume | undefined => {
+  if (oldest === undefined) return previous
+  if (previous === undefined) return { connectionId: oldest.connectionId, lastSeq: oldest.seq }
+  if (previous.connectionId !== oldest.connectionId) return undefined
+  return { connectionId: previous.connectionId, lastSeq: Math.min(previous.lastSeq, oldest.seq) }
 }
 
 /**
@@ -368,11 +449,12 @@ interface Resume {
  * to reconnect.
  */
 const connectOnce = (
+  protocol: typeof ProtocolLive,
   queryClient: QueryClient,
   scopes: ReadonlyArray<string>,
   presence: ReadonlyArray<string>,
   resume: Resume | undefined,
-  onConnected: (connectionId: string) => void,
+  onConnected: (connectionId: string, seq: number) => void,
   onSeq: (seq: number) => void,
 ) =>
   Effect.gen(function* () {
@@ -402,8 +484,8 @@ const connectOnce = (
       Stream.runForEach((message) =>
         Effect.sync(() => {
           if (message._tag === "Hello") {
-            onConnected(message.connectionId)
-            // A resumed connection replays what it missed, or the server sends a `Resync`.
+            onConnected(message.connectionId, message.seq)
+            // A resumed connection has replayed what it missed, or the server sent a `Resync`.
             if (resume === undefined) invalidateLiveKeys(queryClient)
           }
           if (message._tag === "Event") onSeq(message.seq)
@@ -423,19 +505,26 @@ const connectOnce = (
         }),
       ),
     )
-  }).pipe(Effect.scoped, Effect.provide(ProtocolLive))
+  }).pipe(Effect.scoped, Effect.provide(protocol))
 
 /**
  * Keeps the realtime connection open while the app is mounted. Reconnects with capped exponential
  * backoff after failures, resumes from the last sequence, and restarts immediately when the scope
- * set changes. Returns a stop function.
+ * set changes. Returns a stop function. `protocol` is the socket the connections use.
  */
-export const startRealtime = (queryClient: QueryClient): (() => void) => {
+export const startRealtime = (
+  queryClient: QueryClient,
+  protocol: typeof ProtocolLive = ProtocolLive,
+): (() => void) => {
   const controller = new AbortController()
   let resume: Resume | undefined
   let connectionId: string | undefined
   let restart: AbortController | undefined
   let restartRequested = false
+  // A server restart was seen (`resumeFrom`): every attempt resumes from nothing until one got its
+  // `Hello`, which refetches the live queries. A response arriving after an attempt that ended
+  // early would otherwise give the next one a position to resume from and skip the resync.
+  let mustResync = false
 
   const requestRestart = () => {
     restartRequested = true
@@ -443,6 +532,19 @@ export const startRealtime = (queryClient: QueryClient): (() => void) => {
   }
   const unsubscribeScopes = subscriptions.onChange(requestRestart)
   const unsubscribePresence = presenceScopes.onChange(requestRestart)
+  // The sequence the open connection covers from. A response read before it (sent before the
+  // socket opened, answered after) may lack events in between: reconnect from it.
+  let covered: Resume | undefined
+  const unsubscribePositions = onPosition((position) => {
+    if (
+      covered !== undefined &&
+      position.connectionId === covered.connectionId &&
+      position.seq < covered.lastSeq
+    ) {
+      covered = undefined
+      requestRestart()
+    }
+  })
 
   const sleep = (ms: number) => {
     const { promise, resolve } = Promise.withResolvers<void>()
@@ -460,16 +562,26 @@ export const startRealtime = (queryClient: QueryClient): (() => void) => {
       restart = new AbortController()
       restartRequested = false
       const scopes = [...ALWAYS_SCOPES, ...subscriptions.list()]
+      const next = resumeFrom(resume, takeOldestPosition())
+      if (next === undefined && resume !== undefined) mustResync = true
+      resume = mustResync ? undefined : next
+      covered = resume
       try {
         await Effect.runPromise(
           connectOnce(
+            protocol,
             queryClient,
             scopes,
             presenceScopes.list(),
             resume,
-            (id) => {
+            (id, seq) => {
               connectionId = id
               attempt = 0
+              mustResync = false
+              reportServerReachable(true)
+              // Covered up to `seq` now, even if no event arrives before the next restart.
+              resume = { connectionId: id, lastSeq: seq }
+              covered = resume
             },
             (seq) => {
               if (connectionId !== undefined) resume = { connectionId, lastSeq: seq }
@@ -482,6 +594,7 @@ export const startRealtime = (queryClient: QueryClient): (() => void) => {
       }
       if (controller.signal.aborted) break
       if (restartRequested) continue
+      void checkServer()
       attempt += 1
       await sleep(Math.min(MAX_BACKOFF_MS, 1000 * 2 ** Math.min(attempt, 5)))
     }
@@ -493,5 +606,6 @@ export const startRealtime = (queryClient: QueryClient): (() => void) => {
     restart?.abort()
     unsubscribeScopes()
     unsubscribePresence()
+    unsubscribePositions()
   }
 }

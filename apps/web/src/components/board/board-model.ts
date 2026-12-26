@@ -135,3 +135,71 @@ const decodeQuery = Schema.decodeUnknownOption(ListTasksQuery)
 /** Search params for the board route: invalid input resets to no filters. */
 export const validateBoardSearch = (search: Record<string, unknown>): ListTasksQuery =>
   Option.getOrElse(decodeQuery(search), (): ListTasksQuery => ({}))
+
+/**
+ * Which droppables a keyboard step may land on. Left and Right go to another column: the card's
+ * own column is left out, as its drop zone starts left of its cards and would swallow the first
+ * step back. Up and Down stay among the cards of the card's column.
+ */
+export const keyboardTarget = (lanes: Lanes, activeId: string, horizontal: boolean) => {
+  const column = locate(lanes, activeId)
+  return (id: string | number): boolean => {
+    if (String(id) === activeId) return true
+    const target = isColumnDrop(id) ? columnFromDrop(id) : locate(lanes, String(id))
+    return horizontal ? target !== column : target === column && !isColumnDrop(id)
+  }
+}
+
+/**
+ * The card a navigation key moves focus to from `taskId`: Up and Down within its column, Home
+ * and End to the column's ends, Left and Right to the nearest column with cards (skipping
+ * `hidden` ones, collapsed), at the same place or that column's last card. `undefined` when
+ * there is nowhere to go.
+ */
+export const cardStep = (
+  lanes: Lanes,
+  hidden: ReadonlySet<string>,
+  taskId: string,
+  key: string,
+): string | undefined => {
+  const columns = Object.keys(lanes).filter((id) => !hidden.has(id))
+  const column = locate(lanes, taskId)
+  if (column === undefined) return undefined
+  const list = lanes[column] ?? []
+  const index = list.indexOf(taskId)
+  switch (key) {
+    case "ArrowDown":
+      return list[index + 1]
+    case "ArrowUp":
+      return list[index - 1]
+    case "Home":
+      return list[0]
+    case "End":
+      return list.at(-1)
+    case "ArrowLeft":
+    case "ArrowRight": {
+      const delta = key === "ArrowRight" ? 1 : -1
+      for (let at = columns.indexOf(column) + delta; at >= 0 && at < columns.length; at += delta) {
+        const cards = lanes[columns[at]!] ?? []
+        if (cards.length > 0) return cards[Math.min(index, cards.length - 1)]
+      }
+      return undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Where a dragged card would land, for the announcement of each keyboard step: its column, and
+ * its place there counting from 1 (the card it is over, or its own place over the column).
+ */
+export const dropPosition = (lanes: Lanes, activeId: string, overId: string | null) => {
+  const column = locate(lanes, activeId)
+  const list = column === undefined ? [] : (lanes[column] ?? [])
+  const index =
+    overId !== null && overId !== activeId && list.includes(overId)
+      ? list.indexOf(overId)
+      : list.indexOf(activeId)
+  return { column, position: index + 1, total: list.length }
+}

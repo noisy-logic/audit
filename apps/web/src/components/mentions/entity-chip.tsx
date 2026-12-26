@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { useContext } from "react"
 import {
   Calendar,
   CircleCheck,
@@ -18,6 +19,8 @@ import { PreviewCard, PreviewCardContent, PreviewCardTrigger } from "@audit/ui/p
 import { entityRefQuery } from "../docs/queries.ts"
 import { entityHref } from "../../lib/entity-links.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
+import { useLinkedEntityScope } from "../../lib/realtime.ts"
+import { WikilinkScopeContext } from "./wikilink-scope.ts"
 
 interface EntityChipProps {
   readonly id: EntityId
@@ -46,6 +49,7 @@ export const ICON_BY_TYPE: Readonly<Record<string, LucideIcon>> = {
 export function EntityChip({ id, type, label }: EntityChipProps) {
   const { t } = useLingui()
   const ref = useQuery(entityRefQuery(id))
+  useLinkedEntityScope(ref.data, useContext(WikilinkScopeContext).docId !== null)
 
   if (ref.isPending) return <span className="text-fg-muted">@{label}</span>
   if (ref.data === null || ref.data === undefined) {

@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
-import { BASE_URL, OWNER_STATE, api, chooseView, unique } from "./helpers.ts"
+import { BASE_URL, OWNER_STATE, api, chooseView, anotherMember, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -120,6 +120,94 @@ test("edits that cannot be saved yet are kept across leaving source mode and sav
     await expect(page.locator(".ProseMirror").first()).toContainText("Not lost")
     await expect(page.getByText(/source-mode changes are (not|still not) saved/)).toHaveCount(0)
   } finally {
+    await setWorkspaceSourceMode(page.request, false)
+  }
+})
+
+test("a table in source mode: edits around it leave it alone, edits to its Markdown land, with someone else editing", async ({
+  page,
+  browser,
+}) => {
+  await setWorkspaceSourceMode(page.request, true)
+  const member = await anotherMember(page, browser)
+  try {
+    await api(page.request, "PATCH", "/api/me/editor", { sourceMode: true, vimKeys: false })
+    // Cells with ids, as the editor makes them: written as the table's JSON before the GFM table.
+    const cell = (type: string, text: string, id: string) => ({
+      type,
+      content: [{ type: "paragraph", attrs: { id }, content: [{ type: "text", text }] }],
+    })
+    const table = {
+      type: "table",
+      attrs: { id: "t1" },
+      content: [
+        {
+          type: "tableRow",
+          content: [cell("tableHeader", "a", "h1"), cell("tableHeader", "b", "h2")],
+        },
+        { type: "tableRow", content: [cell("tableCell", "1", "c1"), cell("tableCell", "2", "c2")] },
+      ],
+    }
+    const doc = await api<CreatedDoc>(page.request, "POST", "/api/docs/import", {
+      parentId: SPACE_ID,
+      title: unique("Source table"),
+      markdown: [
+        "Intro line. ^p1",
+        "",
+        `<!--audit:table:${JSON.stringify(table)}-->`,
+        "| a | b |",
+        "| --- | --- |",
+        "| 1 | 2 |",
+        "",
+        "^t1",
+        "",
+        "After table. ^p2",
+        "",
+      ].join("\n"),
+    })
+    const exported = async () => (await page.request.get(`/api/docs/${doc.id}/export/md`)).text()
+    const tableText = "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n"
+    // Before anything is typed: the export to compare against.
+    await expect.poll(exported).toBe(`Intro line.\n\n${tableText}After table.\n`)
+
+    await member.page.goto(`/docs/${doc.id}`)
+    const theirs = member.page.locator(".ProseMirror").first()
+    await expect(theirs).toContainText("After table.")
+    await page.goto(`/docs/${doc.id}`)
+    await expect(page.locator(".ProseMirror").first()).toContainText("Intro line.")
+    await chooseView(page, "Source")
+    const source = page.getByTestId("source-editor").locator(".cm-content")
+    await expect(source).toContainText("| 1 | 2 |")
+
+    // Saved several times over: the table stays as it was.
+    await source.click()
+    let typed = ""
+    for (const letter of ["X", "Y", "Z"]) {
+      await page.keyboard.press("ControlOrMeta+Home")
+      await page.keyboard.type(letter)
+      typed = `${letter}${typed}`
+      await expect
+        .poll(exported, { timeout: 30_000 })
+        .toBe(`${typed}Intro line.\n\n${tableText}After table.\n`)
+    }
+
+    // The other person types below the table while a cell is edited in the Markdown.
+    await theirs.getByText("After table.").click()
+    await member.page.keyboard.press("End")
+    await member.page.keyboard.type(" Theirs.")
+    await source.getByText("| 1 | 2 |").click()
+    await page.keyboard.press("End")
+    await page.keyboard.press("ArrowLeft")
+    await page.keyboard.press("ArrowLeft")
+    await page.keyboard.type("9")
+    await expect
+      .poll(exported, { timeout: 30_000 })
+      .toBe(`ZYXIntro line.\n\n| a | b |\n| --- | --- |\n| 1 | 29 |\n\nAfter table. Theirs.\n`)
+    await expect(theirs.locator("table tr")).toHaveCount(2)
+    await expect(theirs.locator("table")).toContainText("29")
+    await expect(source).toContainText("After table. Theirs.")
+  } finally {
+    await member.context.close()
     await setWorkspaceSourceMode(page.request, false)
   }
 })

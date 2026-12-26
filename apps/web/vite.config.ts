@@ -5,20 +5,23 @@ import react from "@vitejs/plugin-react"
 import { fileURLToPath, URL } from "node:url"
 import { defineConfig, type Plugin, type ProxyOptions } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
-import { lazyLibraryFiles, type BuiltFile } from "./precache.ts"
+import { CHUNK_GROUPS, groupChunkModules, lucideIcons, splitRouteImports } from "./chunks.ts"
+import { heavyPageFiles, lazyLibraryFiles, type BuiltFile } from "./precache.ts"
+import { routePreload } from "./route-preload.ts"
 
 const API_ORIGIN = "http://localhost:3000"
 const linguiConfigPath = fileURLToPath(
   new URL("../../packages/i18n/lingui.config.ts", import.meta.url),
 )
 
-/** Files of on-demand libraries (KaTeX, Mermaid, DOMPurify…), found once the bundle is written. */
+/** Files left out of the precache: on-demand libraries (KaTeX, Mermaid, DOMPurify…) and heavy pages. */
 let lazyFiles = new Set<string>()
 const findLazyFiles: Plugin = {
   name: "audit:lazy-library-files",
   apply: "build",
   generateBundle(_options, bundle) {
-    lazyFiles = lazyLibraryFiles(bundle as unknown as Record<string, BuiltFile>)
+    const files = bundle as unknown as Record<string, BuiltFile>
+    lazyFiles = new Set([...lazyLibraryFiles(files), ...heavyPageFiles(files)])
   },
 }
 
@@ -34,6 +37,8 @@ const proxy = {
     changeOrigin: false,
     configure: (p) => p.on("proxyReq", (req) => req.setHeader("origin", API_ORIGIN)),
   },
+  // Installed components' web modules and stylesheets.
+  "/components": { target: API_ORIGIN, changeOrigin: false },
   "/ical": {
     target: API_ORIGIN,
     changeOrigin: false,
@@ -60,6 +65,10 @@ export default defineConfig({
     tailwindcss(),
     ...lingui({ macroTransform: true, configPath: linguiConfigPath }),
     findLazyFiles,
+    groupChunkModules,
+    lucideIcons(),
+    splitRouteImports,
+    routePreload(),
     VitePWA({
       strategies: "injectManifest",
       srcDir: "src",
@@ -99,6 +108,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        codeSplitting: { groups: CHUNK_GROUPS },
         // Catalogs keep their locale in the name: `check:bundle` budgets them on their own.
         chunkFileNames: ({ facadeModuleId }) => {
           const locale = facadeModuleId?.match(/\/locales\/([^/]+)\/messages\.ts$/)?.[1]

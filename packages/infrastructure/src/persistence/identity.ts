@@ -5,6 +5,7 @@ import {
   IdentityReads,
   IdentityStore,
   type InviteRecord,
+  type MemberMatch,
   type MemberRecord,
   type WorkspaceRecord,
 } from "@audit/application/identity/ports"
@@ -28,11 +29,12 @@ import {
 } from "@audit/db/schema"
 import type { FileId, InviteId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
 import type { SignupPolicy, Team, TeamMember } from "@audit/domain/identity/schema"
-import { and, asc, count, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { SESSION_EXPIRES_IN_SECONDS } from "../auth/better-auth.ts"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
 import { visibilityCondition } from "./authz.ts"
+import { likeEscape } from "./search.ts"
 import { uniqueViolation } from "./errors.ts"
 import { mergedSettings, publicSettings } from "./workspace-settings.ts"
 
@@ -209,15 +211,24 @@ export const IdentityStoreLive = Layer.effect(
         db.delete(session).where(eq(session.userId, userId)).pipe(Effect.asVoid, Effect.orDie),
       deleteSession: (sessionId) =>
         db.delete(session).where(eq(session.id, sessionId)).pipe(Effect.asVoid, Effect.orDie),
+      // Also the person's "Last seen": written with the session, so at most once an interval.
       touchSession: (sessionId) =>
-        db
-          .update(session)
-          .set({
-            updatedAt: sql`now()`,
-            expiresAt: sql`now() + make_interval(secs => ${SESSION_EXPIRES_IN_SECONDS})`,
-          })
-          .where(eq(session.id, sessionId))
-          .pipe(Effect.asVoid, Effect.orDie),
+        Effect.gen(function* () {
+          const touched = yield* db
+            .update(session)
+            .set({
+              updatedAt: sql`now()`,
+              expiresAt: sql`now() + make_interval(secs => ${SESSION_EXPIRES_IN_SECONDS})`,
+            })
+            .where(eq(session.id, sessionId))
+            .returning({ userId: session.userId })
+          const userId = touched[0]?.userId
+          if (userId === undefined) return
+          yield* db
+            .update(userProfiles)
+            .set({ lastSeenAt: sql`now()` })
+            .where(eq(userProfiles.userId, userId))
+        }).pipe(Effect.orDie),
       deleteTwoFactor: (userId) =>
         Effect.gen(function* () {
           yield* db.delete(twoFactor).where(eq(twoFactor.userId, userId))
@@ -523,7 +534,12 @@ export const IdentityReadsLive = Layer.effect(
             twoFactorEnabled: user.twoFactorEnabled,
             displayName: userProfiles.displayName,
             title: userProfiles.title,
-            lastSeenAt: userProfiles.lastSeenAt,
+            // The last recorded use of any of their sessions (a sign-in counts), or of one since
+            // signed out.
+            lastSeenAt:
+              sql<Date | null>`greatest(${userProfiles.lastSeenAt}, (select max(${session.updatedAt}) from ${session} where ${session.userId} = ${user.id}))`.mapWith(
+                userProfiles.lastSeenAt,
+              ),
             deactivatedAt: userProfiles.deactivatedAt,
             role: workspaceMembers.role,
             joinedAt: workspaceMembers.joinedAt,
@@ -538,6 +554,43 @@ export const IdentityReadsLive = Layer.effect(
             ),
             Effect.orDie,
           ),
+      searchMembers: (text, limit, emailsOf) => {
+        const escaped = likeEscape(text)
+        const contains = `%${escaped}%`
+        const prefix = `${escaped}%`
+        const emailMatches = (pattern: string) =>
+          emailsOf === "all"
+            ? ilike(user.email, pattern)
+            : and(eq(user.id, emailsOf), ilike(user.email, pattern))
+        return db
+          .select({
+            userId: user.id,
+            email: user.email,
+            displayName: userProfiles.displayName,
+            role: workspaceMembers.role,
+            locale: userProfiles.locale,
+          })
+          .from(workspaceMembers)
+          .innerJoin(user, eq(user.id, workspaceMembers.userId))
+          .innerJoin(userProfiles, eq(userProfiles.userId, workspaceMembers.userId))
+          .where(
+            and(
+              isNull(userProfiles.deactivatedAt),
+              or(ilike(userProfiles.displayName, contains), emailMatches(contains)),
+            ),
+          )
+          .orderBy(
+            sql`(${or(ilike(userProfiles.displayName, prefix), emailMatches(prefix))}) desc`,
+            asc(userProfiles.displayName),
+          )
+          .limit(limit)
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row): MemberMatch => ({ ...row, userId: row.userId as UserId })),
+            ),
+            Effect.orDie,
+          )
+      },
       listInvites: () =>
         db
           .select()

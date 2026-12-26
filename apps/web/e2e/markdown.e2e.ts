@@ -105,15 +105,25 @@ test("Markdown typed in a task description renders after saving", async ({ page 
   const boardPath = `/p/${project.key}/board`
   await page.goto(`/p/${project.key}/t/${taskNumber(task.key)}`)
 
-  await page.getByRole("button", { name: "Add a description…" }).click()
+  // Opening the editor puts the caret in it; Cancel gives focus back to the button.
+  const add = page.getByRole("button", { name: "Add a description…" })
+  await add.click()
   const editor = page.getByRole("textbox", { name: "Description" })
-  await editor.click()
+  await expect(editor).toBeFocused()
+  await page
+    .getByRole("region", { name: "Description", exact: true })
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click()
+  await expect(add).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(editor).toBeFocused()
   await typeMarkdown(page, LINES(boardPath))
   await expectRendered(editor, boardPath)
   await page.getByRole("button", { name: "Save description" }).click()
 
   // The saved description is rendered read-only by the shared renderer.
   await expect(editor).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Edit description" })).toBeFocused()
   const rendered = page.locator(".rich-text", { has: page.locator("h2") }).first()
   const link = await expectRendered(rendered, boardPath)
   await link.click()

@@ -2,10 +2,11 @@
  * Wikilinks, embeds and anchors in a stored document: what `references` and `doc_anchors` are
  * derived from, and the rewrites that resolve or unresolve link targets.
  */
-import { BLOCK_ID_TYPES } from "./extensions.ts"
+import { BLOCK_ID_TYPES, newBlockId } from "./extensions.ts"
+import { RICH_DOC_LIMITS } from "./sanitize.ts"
 import { type JsonNode, childrenOf, isJsonNode, stringAttr } from "./json.ts"
 import { SNIPPET_MAX } from "./mentions.ts"
-import { jsonToText } from "./text.ts"
+import { isPublicRef, jsonToSharedText, type TextRef } from "./text.ts"
 
 /** The node types that link to another entity by id (or, unresolved, by title). */
 export const LINK_NODE_TYPES = ["wikilink", "embed"] as const
@@ -24,7 +25,10 @@ export interface LinkTarget {
 /** A link in a document, with the text of the block it sits in. */
 export interface DocLink extends LinkTarget {
   readonly kind: LinkNodeType
-  /** The text of the block the link sits in, at most `SNIPPET_MAX` characters. */
+  /**
+   * The text of the block the link sits in, at most `SNIPPET_MAX` characters, with only the titles
+   * every reader may see and the link's own (`jsonToSharedText`).
+   */
   readonly snippet: string
 }
 
@@ -44,7 +48,8 @@ export const linkTargetOf = (node: JsonNode): LinkTarget => ({
   title: stringAttr(node, "title"),
 })
 
-const snippetOf = (block: JsonNode): string => jsonToText(block).slice(0, SNIPPET_MAX)
+const snippetOf = (block: JsonNode, own?: string): string =>
+  jsonToSharedText(block, own).slice(0, SNIPPET_MAX)
 
 /**
  * Every distinct wikilink and embed in a document, in document order. A link is identified by its
@@ -63,7 +68,7 @@ export const extractLinks = (json: unknown): DocLink[] => {
         found.set(key, {
           kind: node.type,
           ...target,
-          snippet: snippetOf(node.type === "embed" ? node : block),
+          snippet: snippetOf(node.type === "embed" ? node : block, target.targetId ?? undefined),
         })
       }
       return
@@ -84,7 +89,10 @@ export interface DocAnchor {
   /** The block's `id`. */
   readonly anchorId: string
   readonly kind: AnchorKind
-  /** The heading text, or the first `SNIPPET_MAX` characters of the block. */
+  /**
+   * The heading text, or the first `SNIPPET_MAX` characters of the block, with only the titles
+   * every reader may see (`jsonToSharedText`): anchors are listed to every reader of the doc.
+   */
   readonly text: string
   /** Order in the document, from 0. */
   readonly position: number
@@ -92,9 +100,17 @@ export interface DocAnchor {
 
 const ID_TYPES = new Set<string>(BLOCK_ID_TYPES)
 
-/** A block's text for anchor lists; embeds and display math show their title and TeX. */
+/**
+ * A block's text for anchor lists; display math shows its TeX, and an embed its title when every
+ * reader may see it (unresolved, or a public target).
+ */
 const blockText = (node: JsonNode): string => {
-  if (node.type === "embed") return stringAttr(node, "title").slice(0, SNIPPET_MAX)
+  if (node.type === "embed") {
+    const target = linkTargetOf(node)
+    const shown =
+      target.targetId === null || isPublicRef({ id: target.targetId, type: target.targetType })
+    return shown ? target.title.slice(0, SNIPPET_MAX) : ""
+  }
   if (node.type === "mathBlock") return stringAttr(node, "latex").slice(0, SNIPPET_MAX)
   return snippetOf(node)
 }
@@ -125,7 +141,7 @@ export const extractAnchors = (json: unknown): DocAnchor[] => {
       found.set(id, {
         anchorId: id,
         kind: heading ? "heading" : "block",
-        text: heading ? jsonToText(node) : blockText(node),
+        text: heading ? jsonToSharedText(node) : blockText(node),
         position: found.size,
       })
     }
@@ -165,4 +181,150 @@ export const mapLinks = (
       : { ...node, content: mapped }
   }
   return map(json)
+}
+
+/** The node types whose shown text names another entity: mentions, wikilinks and embeds. */
+const isRefType = (type: string | undefined) => type === "mention" || isLinkType(type)
+
+/** The entity a mention or a resolved wikilink or embed names; `null` for unresolved links. */
+const refOf = (node: JsonNode): TextRef | null => {
+  if (node.type === "mention") {
+    return { id: stringAttr(node, "id"), type: stringAttr(node, "type", "user") }
+  }
+  const target = linkTargetOf(node)
+  return target.targetId === null ? null : { id: target.targetId, type: target.targetType }
+}
+
+/**
+ * The ids of the entities the document's mentions, wikilinks and embeds name whose titles some
+ * reader may not be allowed to see (every target but `isPublicRef` ones), each once.
+ */
+export const privateRefIds = (json: unknown): string[] => {
+  const found = new Set<string>()
+  // Deeper documents are refused when cleaned; untrusted input stops here.
+  const walk = (node: JsonNode, depth: number): void => {
+    if (depth > RICH_DOC_LIMITS.depth) return
+    if (isRefType(node.type)) {
+      const ref = refOf(node)
+      if (ref !== null && ref.id.length > 0 && !isPublicRef(ref)) found.add(ref.id)
+      return
+    }
+    for (const child of childrenOf(node)) walk(child, depth + 1)
+  }
+  if (isJsonNode(json)) walk(json, 1)
+  return [...found]
+}
+
+/** The text a mention (`label`) or a wikilink or embed (`title` and `alias`) shows. */
+export interface RefLabel {
+  readonly label: string
+  readonly alias: string | null
+}
+
+const labelOf = (node: JsonNode): RefLabel =>
+  node.type === "mention"
+    ? { label: stringAttr(node, "label"), alias: null }
+    : { label: stringAttr(node, "title"), alias: nullableString(node, "alias") }
+
+/**
+ * The shown text of every mention, wikilink and embed naming an entity, by target id, in document
+ * order.
+ */
+export const refLabels = (json: JsonNode): ReadonlyMap<string, ReadonlyArray<RefLabel>> => {
+  const found = new Map<string, RefLabel[]>()
+  const walk = (node: JsonNode, depth: number): void => {
+    if (depth > RICH_DOC_LIMITS.depth) return
+    if (isRefType(node.type)) {
+      const ref = refOf(node)
+      if (ref !== null) found.set(ref.id, [...(found.get(ref.id) ?? []), labelOf(node)])
+      return
+    }
+    for (const child of childrenOf(node)) walk(child, depth + 1)
+  }
+  walk(json, 1)
+  return found
+}
+
+/**
+ * The document with the shown text of each mention, wikilink and embed whose target `change`
+ * answers for replaced by that answer (a mention takes only the label). `occurrence` counts the
+ * nodes naming that target before this one, in document order. Returns the same object when
+ * nothing changed.
+ */
+export const relabelRefs = (
+  json: JsonNode,
+  change: (ref: TextRef, occurrence: number) => RefLabel | undefined,
+): JsonNode => {
+  const seen = new Map<string, number>()
+  const map = (node: JsonNode, depth: number): JsonNode => {
+    if (depth > RICH_DOC_LIMITS.depth) return node
+    if (isRefType(node.type)) {
+      const ref = refOf(node)
+      if (ref === null) return node
+      const occurrence = seen.get(ref.id) ?? 0
+      seen.set(ref.id, occurrence + 1)
+      const next = change(ref, occurrence)
+      if (next === undefined) return node
+      const { label, alias } = next
+      if (node.type === "mention") {
+        return node.attrs?.label === label ? node : { ...node, attrs: { ...node.attrs, label } }
+      }
+      return node.attrs?.title === label && (node.attrs?.alias ?? null) === alias
+        ? node
+        : { ...node, attrs: { ...node.attrs, title: label, alias } }
+    }
+    const children = childrenOf(node)
+    if (children.length === 0) return node
+    const mapped = children.map((child) => map(child, depth + 1))
+    return mapped.every((child, index) => child === children[index])
+      ? node
+      : { ...node, content: mapped }
+  }
+  return map(json, 1)
+}
+
+/**
+ * The document with a fresh id on every block of `types` that has none (every block the editor
+ * gives an id to, by default; empty paragraphs are no link target), so its headings and blocks are
+ * link targets at once; ids already held are kept and never repeated. For content stored without
+ * passing through the editor.
+ */
+export const withBlockIds = (
+  json: JsonNode,
+  types: ReadonlyArray<string> = BLOCK_ID_TYPES,
+): JsonNode => {
+  const wanted = new Set(types)
+  const taken = new Set<string>()
+  const collect = (node: JsonNode): void => {
+    const id = node.attrs?.id
+    if (typeof id === "string" && id.length > 0) taken.add(id)
+    for (const child of childrenOf(node)) collect(child)
+  }
+  collect(json)
+  const map = (node: JsonNode): JsonNode => {
+    const children = childrenOf(node)
+    const mapped = children.map(map)
+    const same = mapped.every((child, at) => child === children[at])
+    const id = node.attrs?.id
+    const empty = node.type === "paragraph" && children.length === 0
+    if (wanted.has(node.type ?? "") && !empty && (typeof id !== "string" || id.length === 0)) {
+      let fresh = newBlockId()
+      while (taken.has(fresh)) fresh = newBlockId()
+      taken.add(fresh)
+      return {
+        ...node,
+        attrs: { ...node.attrs, id: fresh },
+        ...(same ? {} : { content: mapped }),
+      }
+    }
+    return same ? node : { ...node, content: mapped }
+  }
+  return map(json)
+}
+
+/** Whether any block of the document carries an id (as a lossless export's blocks do). */
+export const hasBlockIds = (json: JsonNode): boolean => {
+  const id = json.attrs?.id
+  if (ID_TYPES.has(json.type ?? "") && typeof id === "string" && id.length > 0) return true
+  return childrenOf(json).some(hasBlockIds)
 }

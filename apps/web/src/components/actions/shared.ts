@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
+import { openHref } from "../../lib/entity-links.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { toast } from "sonner"
 
@@ -52,9 +53,7 @@ export const absoluteHref = (href: string) => new URL(href, window.location.orig
 /** Client-side navigation to an app href. */
 export const useGo = () => {
   const router = useRouter()
-  return (href: string) => {
-    void router.navigate({ href })
-  }
+  return (href: string) => openHref(href, (to) => void router.navigate({ href: to }))
 }
 
 /** Task number from a human key such as `OPS-42`. */

@@ -8,6 +8,7 @@ import type { DocChanged } from "@audit/domain/events"
 import {
   DOC_TITLE_MAX_LENGTH,
   type ExportFormat,
+  type ImportIssue,
   type ImportMarkdownInput,
   type MarkdownMode,
 } from "@audit/domain/docs/schema"
@@ -16,9 +17,9 @@ import { NotFound, ValidationError } from "@audit/domain/errors"
 import { parseFrontMatter, writeFrontMatter } from "@audit/editor/frontmatter"
 import { jsonToHtml } from "@audit/editor/html"
 import { isJsonNode, type JsonNode } from "@audit/editor/json"
-import { extractLinks } from "@audit/editor/links"
+import { extractLinks, hasBlockIds, withBlockIds } from "@audit/editor/links"
 import { jsonToMarkdown, type LinkTarget } from "@audit/editor/markdown"
-import { jsonToText } from "@audit/editor/text"
+import { jsonToSharedText, jsonToText } from "@audit/editor/text"
 import { EMPTY_DOC, jsonToState, readState, replaceContent } from "@audit/editor/ydoc"
 import { createHash } from "node:crypto"
 import { Effect, Schema } from "effect"
@@ -27,10 +28,10 @@ import { cleanRichDoc, droppedContent } from "../rich-text.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { createEntity, touchEntity } from "../entities.ts"
-import { resolveEntities } from "../references.ts"
+import { HIDDEN_TITLE, maskRichText, resolveEntities, restoreHiddenTitles } from "../references.ts"
 import {
   type Placement,
-  resolveLinkTitles,
+  resolveLinks,
   resolveSameNoteLinks,
   syncDocLinks,
   vetLinkTargets,
@@ -40,7 +41,7 @@ import { exportFrontMatter, importFrontMatter } from "./front-matter.ts"
 import { emit, record } from "../trail.ts"
 import { assertWritable } from "../projects/read.ts"
 import { loadDoc, positionAmong } from "./read.ts"
-import { DocsReads, DocsStore } from "./ports.ts"
+import { type DocRow, DocsReads, DocsStore } from "./ports.ts"
 import { snapshotDoc } from "./versions.ts"
 
 export interface ExportedDoc {
@@ -95,13 +96,25 @@ const readClientState = (state: Uint8Array) =>
   })
 
 /**
- * Content as stored: sanitized, with every target id the actor may not see treated as missing and
- * same-note links (`[[#Heading]]`, from pasted or AI-written Markdown) pointing at the doc itself.
+ * Content as stored: sanitized, with every target id the actor may not see treated as missing,
+ * unresolved links added since `previous` (typed by hand in source mode, pasted) resolved as an
+ * import resolves them (`resolveLinks`), and same-note links (`[[#Heading]]`, from pasted or
+ * AI-written Markdown) pointing at the doc itself. An unresolved link `previous` already had stays
+ * as its writer left it: resolving it for whoever saves next could point someone else's words at
+ * a doc only the saver may read.
  */
-const storedContent = (docId: DocId, raw: unknown) =>
+const storedContent = (doc: DocRow, raw: unknown, previous: unknown) =>
   Effect.gen(function* () {
+    const docId = doc.id as DocId
     const cleaned = yield* cleanRichDoc(raw, "content", "doc")
-    return { cleaned, json: resolveSameNoteLinks(docId, yield* vetLinkTargets(docId, cleaned)) }
+    const vetted = yield* vetLinkTargets(docId, cleaned)
+    const placement = { parentId: doc.parentId, projectId: doc.projectId }
+    const { json } = yield* resolveLinks(
+      vetted,
+      placement,
+      isJsonNode(previous) ? previous : undefined,
+    )
+    return { cleaned, json: resolveSameNoteLinks(docId, json) }
   })
 
 /**
@@ -126,12 +139,13 @@ export const saveDocContent = Command.make("doc.content.save", {
       const store = yield* DocsStore
       const doc = yield* loadDoc(docId)
       if (doc.projectId !== null) yield* assertWritable(doc.projectId)
-      const { cleaned, json } = yield* storedContent(docId, raw)
+      const stored = yield* (yield* DocsReads).findDocContent(docId)
+      const { cleaned, json } = yield* storedContent(doc, raw, stored?.content)
       // Dropped content (an external image, an unsafe link, a link to an id the editor may not
       // see) must not survive in the stored state; the "repaired" event then pushes the clean
       // state into live sessions.
       const repaired = droppedContent(raw, cleaned) || json !== cleaned
-      const text = jsonToText(json)
+      const text = jsonToSharedText(json)
       const now = new Date()
       yield* store.updateDoc(docId, {
         ydoc: repaired ? replaceContent(input.ydocState, json) : input.ydocState,
@@ -185,7 +199,10 @@ export const restoreVersion = (versionId: DocVersionId, restoredBy: UserId) =>
  * Yjs history (`replaceContent`), snapshots the result, records the trail entry, and emits one
  * `restored` DocChanged so live sessions take the new content. Keeping the history means a client
  * that reconnects with an older copy merges the replacement rather than duplicating its text.
- * Version restore and approved AI edits all write through here.
+ * Version restore and approved AI edits all write through here. The content is written for the
+ * actor (`restoreHiddenTitles` against the current content): a link to a target hidden from them
+ * keeps the title and alias the doc holds now, and one the doc no longer has (an old version's)
+ * comes back without them.
  */
 export const replaceDocState = (
   docId: DocId,
@@ -201,9 +218,15 @@ export const replaceDocState = (
     const store = yield* DocsStore
     const reads = yield* DocsReads
     const doc = yield* loadDoc(docId)
-    const json = isJsonNode(content) ? (yield* storedContent(docId, content)).json : EMPTY_DOC
-    const text = jsonToText(json)
     const current = yield* reads.findDocState(docId)
+    const json = isJsonNode(content)
+      ? (yield* storedContent(
+          doc,
+          yield* restoreHiddenTitles(content, current.content, { storedTitles: true }),
+          current.content,
+        )).json
+      : EMPTY_DOC
+    const text = jsonToSharedText(json)
     yield* store.updateDoc(docId, {
       ydoc: replaceContent(current.ydoc, json),
       content: json as Record<string, unknown>,
@@ -242,8 +265,8 @@ const slugOf = (title: string) => {
 
 /**
  * Portable export's link text: the current title (a task's key) and heading text of each target
- * the exporter can see. A target they cannot see, or a deleted one, keeps the title stored in the
- * doc, which its readers already have, so nothing new is revealed.
+ * the exporter can see. A deleted target they could see keeps the title stored in the doc; one
+ * they cannot see was masked before (`maskRichText`), so it shows `HIDDEN_TITLE`.
  */
 export const liveLinkText = (json: JsonNode) =>
   Effect.gen(function* () {
@@ -283,7 +306,8 @@ export const liveLinkText = (json: JsonNode) =>
 
 /**
  * Renders the doc as Markdown (`portable` by default, or `lossless` with every id) or HTML.
- * Portable links show their targets' current titles where the exporter may see them. Markdown writes
+ * Portable links show their targets' current titles where the exporter may see them. Links and
+ * mentions of targets hidden from the exporter show `HIDDEN_TITLE` in every format. Markdown writes
  * the doc's aliases, `tags` property and other typed properties as front matter, as Obsidian reads
  * them (`exportFrontMatter`).
  */
@@ -292,7 +316,10 @@ export const exportDoc = (docId: DocId, format: ExportFormat, mode: MarkdownMode
     const reads = yield* DocsReads
     const row = yield* reads.findDocContent(docId)
     if (row === undefined) return yield* new NotFound({ entity: "doc", id: docId })
-    const json: JsonNode = isJsonNode(row.content) ? row.content : EMPTY_DOC
+    const json: JsonNode = yield* maskRichText(
+      isJsonNode(row.content) ? row.content : EMPTY_DOC,
+      HIDDEN_TITLE,
+    )
     const slug = slugOf(row.title)
     if (format === "md") {
       const live = mode === "portable" ? yield* liveLinkText(json) : {}
@@ -358,11 +385,13 @@ export const visiblePropertyLink =
 /**
  * Creates a doc under `parentId` from Markdown already parsed into `json` (`markdownDoc`, before
  * the transaction), owned by its importer like a created doc. Target ids carried by the Markdown
- * are kept only when the importer may see them; unresolved doc links resolve by title among the
- * docs the importer may see, and same-note links (`[[#Heading]]`) to the new doc. Front matter
- * becomes the doc's aliases and typed properties (`importFrontMatter`; `tags` the `tags`
- * property, so the doc carries them besides its body's `#tags`). Returns the new doc id and what
- * the front matter could not carry over.
+ * are kept only when the importer may see them; unresolved links resolve among what the importer
+ * may see (`resolveLinks`: docs, tasks, people, channels, events), and same-note links
+ * (`[[#Heading]]`) to the new doc. Every block gets an id, so its headings and blocks are link
+ * targets. Front matter becomes the doc's aliases and typed properties (`importFrontMatter`;
+ * `tags` the `tags` property, so the doc carries them besides its body's `#tags`). Returns the new
+ * doc id and what could not be carried over: front matter, and links left unresolved (ambiguous
+ * ones as such).
  */
 export const importMarkdown = (input: ImportMarkdownInput, parsed: JsonNode, createdBy: UserId) =>
   Effect.gen(function* () {
@@ -370,13 +399,17 @@ export const importMarkdown = (input: ImportMarkdownInput, parsed: JsonNode, cre
     const title = input.title ?? headingTitle(parsed)
     const placement = yield* placementUnder(input.parentId as EntityId)
     const near = { parentId: input.parentId as EntityId, projectId: placement.projectId }
-    const json = yield* resolveLinkTitles(yield* vetLinkTargets(null, parsed), near)
+    // A plain Markdown file gets an id on every block; one carrying ids (a lossless export) gets
+    // them on its headings only, so it imports back exactly as exported.
+    const ids = hasBlockIds(parsed) ? withBlockIds(parsed, ["heading"]) : withBlockIds(parsed)
+    const resolved = yield* resolveLinks(yield* vetLinkTargets(null, ids), near)
+    const json = resolved.json
     const front = yield* importFrontMatter(parseFrontMatter(input.markdown).data, {
       title,
       path: "",
       resolveLink: visiblePropertyLink(near),
     })
-    const text = jsonToText(json)
+    const text = jsonToSharedText(json)
     const id = yield* createEntity<DocId>({
       type: "doc",
       title,
@@ -401,5 +434,13 @@ export const importMarkdown = (input: ImportMarkdownInput, parsed: JsonNode, cre
       aliases: [...front.aliases],
     })
     yield* syncDocLinks(id, stored)
-    return { id, issues: front.issues }
+    const ambiguous = new Set(resolved.ambiguous)
+    const unresolved = extractLinks(stored).flatMap((link): ImportIssue[] => {
+      if (link.targetId !== null || link.title.length === 0) return []
+      const subject = link.anchor === null ? link.title : `${link.title}#${link.anchor}`
+      return [
+        { code: ambiguous.has(subject) ? "ambiguous_link" : "unresolved_link", path: "", subject },
+      ]
+    })
+    return { id, issues: [...front.issues, ...unresolved] }
   })

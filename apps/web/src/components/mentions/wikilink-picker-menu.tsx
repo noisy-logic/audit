@@ -16,6 +16,7 @@ import {
   type WikilinkItem,
 } from "./mention-picker.ts"
 import { usePopupPlacement } from "./popup-position.ts"
+import { useSuggestionListbox } from "./suggestion-listbox.ts"
 import { parseWikilinkQuery } from "./wikilink-query.ts"
 
 /** What a row links to: an entity type, or a heading or block of a doc. */
@@ -297,6 +298,10 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
   const { t } = useLingui()
   const { trigger, rows, active, loading, select } = picker
   const { ref, placement } = usePopupPlacement(trigger?.rect ?? null, rows.length)
+  const { listId, optionId } = useSuggestionListbox(
+    trigger !== null,
+    rows.length === 0 ? null : active,
+  )
 
   if (trigger === null) return null
 
@@ -321,7 +326,13 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
           : { top: placement.top, left: placement.left, maxHeight: placement.maxHeight }
       }
     >
-      <ul aria-label={t`Link`} className="min-h-0 max-h-64 flex-1 overflow-y-auto p-1">
+      <div
+        id={listId}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- focus stays in the editor, which a <select> cannot allow
+        role="listbox"
+        aria-label={t`Link`}
+        className="min-h-0 max-h-64 flex-1 overflow-y-auto p-1"
+      >
         {rows.map((row, position) => {
           const key =
             row.kind === "target"
@@ -329,32 +340,36 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
               : "create"
           const current = position === active
           return (
-            <li key={key}>
-              <button
-                type="button"
-                aria-current={current}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-focus ${current ? "bg-tint" : ""}`}
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  select(row)
-                }}
-              >
-                {row.kind === "target" ? (
-                  <>
-                    <span className="truncate">{row.label}</span>
-                    <span className="shrink-0 text-xs text-fg-muted">{typeLabel[row.type]}</span>
-                  </>
-                ) : (
-                  <span className="truncate">{t`Create doc “${row.title}”`}</span>
-                )}
-              </button>
-            </li>
+            <div
+              key={key}
+              id={optionId(position)}
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- focus stays in the editor, which a <select> cannot allow
+              role="option"
+              tabIndex={-1}
+              aria-selected={current}
+              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start max-md:min-h-11 ${current ? "bg-tint" : ""}`}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                select(row)
+              }}
+            >
+              {row.kind === "target" ? (
+                <>
+                  <span className="truncate">{row.label}</span>
+                  <span className="shrink-0 text-xs text-fg-muted">{typeLabel[row.type]}</span>
+                </>
+              ) : (
+                <span className="truncate">{t`Create doc “${row.title}”`}</span>
+              )}
+            </div>
           )
         })}
-        {rows.length === 0 ? (
-          <li className="px-2 py-1 text-fg-muted">{loading ? t`Searching…` : t`No matches`}</li>
-        ) : null}
-      </ul>
+      </div>
+      {rows.length === 0 ? (
+        <output className="px-3 pb-2 text-fg-muted">
+          {loading ? t`Searching…` : t`No matches`}
+        </output>
+      ) : null}
     </div>
   )
 }

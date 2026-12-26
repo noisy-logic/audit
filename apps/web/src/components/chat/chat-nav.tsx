@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -25,7 +25,7 @@ import { Input } from "@audit/ui/input.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
-import { channelsQuery, threadsQuery } from "../../lib/chat.ts"
+import { channelsQuery, unreadThreadRepliesQuery } from "../../lib/chat.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
 import { initials } from "../shell/path.ts"
 import { ErrorMessage } from "../feedback.tsx"
@@ -36,7 +36,7 @@ import { PresenceDot, useOnline } from "./chat-presence.tsx"
 import { useHasDraft } from "./drafts.ts"
 
 const rowClass =
-  "group/row flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-base text-fg-muted outline-none hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:h-11"
+  "group/row flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-base text-fg-muted hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:h-11"
 const activeRowClass = "bg-tint text-fg-strong"
 
 /** Subscribes to every channel's realtime scope and sums the unread counts. */
@@ -148,10 +148,17 @@ function Section({
   readonly children: ReactNode
 }) {
   const [open, setOpen] = useState(() => !readClosedSections().includes(id))
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   return (
     <Collapsible
       open={open}
       onOpenChange={(next) => {
+        // Folding removes the rows; focus on one of them (a click that does not focus the
+        // button, as in Safari, or a shortcut) would fall to the page, so it moves to the toggle.
+        if (!next && panelRef.current?.contains(document.activeElement) === true) {
+          triggerRef.current?.focus()
+        }
         setOpen(next)
         const closed = readClosedSections().filter((other) => other !== id)
         try {
@@ -163,7 +170,10 @@ function Section({
       render={<section aria-label={title} />}
     >
       <div className="flex items-center gap-1 pe-1">
-        <CollapsibleTrigger className="group/section flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11">
+        <CollapsibleTrigger
+          ref={triggerRef}
+          className="group/section flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11"
+        >
           <ChevronRight
             className="size-3.5 shrink-0 motion-safe:transition-transform group-data-panel-open/section:rotate-90"
             aria-hidden
@@ -172,7 +182,7 @@ function Section({
         </CollapsibleTrigger>
         {actions}
       </div>
-      <CollapsibleContent>{children}</CollapsibleContent>
+      <CollapsibleContent ref={panelRef}>{children}</CollapsibleContent>
     </Collapsible>
   )
 }
@@ -231,7 +241,7 @@ interface ChatNavProps {
 export function ChatNav({ meId, standalone = false, closeGutter = false }: ChatNavProps) {
   const { t } = useLingui()
   const channels = useQuery(channelsQuery)
-  const threads = useQuery(threadsQuery)
+  const unreadThreads = useQuery(unreadThreadRepliesQuery).data ?? 0
   const [filter, setFilter] = useState("")
   const [creating, setCreating] = useState(false)
   const [browsing, setBrowsing] = useState(false)
@@ -243,7 +253,6 @@ export function ChatNav({ meId, standalone = false, closeGutter = false }: ChatN
   const rooms = visible.filter(isRoom)
   const direct = visible.filter((channel) => !isRoom(channel))
   const filtering = filter.trim() !== ""
-  const unreadThreads = (threads.data ?? []).reduce((sum, thread) => sum + thread.unreadReplies, 0)
 
   return (
     <nav aria-label={t`Chat`} className="flex h-full min-h-0 flex-1 flex-col">
@@ -325,12 +334,7 @@ export function ChatNav({ meId, standalone = false, closeGutter = false }: ChatN
 
         {channels.isPending ? <SkeletonRows /> : null}
         {channels.isError ? (
-          <div className="space-y-2 px-2 py-3">
-            <ErrorMessage error={channels.error} />
-            <Button variant="outline" size="sm" onClick={() => void channels.refetch()}>
-              <Trans>Try again</Trans>
-            </Button>
-          </div>
+          <ErrorMessage error={channels.error} size="sm" onRetry={() => void channels.refetch()} />
         ) : null}
 
         {channels.isSuccess && filtering && visible.length === 0 ? (

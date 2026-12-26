@@ -4,10 +4,22 @@
  */
 type Values = ReadonlyArray<unknown>
 
-export const t = (strings: TemplateStringsArray, ...values: Values): string =>
-  strings.reduce((text, part, index) => text + part + String(values[index] ?? ""), "")
+/** Tagged template, or a descriptor (`t({ message, context })`) whose message is the source text. */
+export const t = (
+  strings: TemplateStringsArray | { readonly message: string },
+  ...values: Values
+): string =>
+  "message" in strings
+    ? strings.message
+    : strings.reduce((text, part, index) => text + part + String(values[index] ?? ""), "")
 
 export const useLingui = () => ({ t, i18n: { locale: "en" } })
+
+/** `plural` from `@lingui/core/macro`: the English form, with `#` as the number. */
+export const plural = (
+  value: number,
+  forms: { readonly one: string; readonly other: string },
+): string => (value === 1 ? forms.one : forms.other).replaceAll("#", String(value))
 
 export const Trans = ({ children }: { readonly children?: unknown }) => children
 

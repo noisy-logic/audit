@@ -1,5 +1,6 @@
 import { useLingui, Trans } from "@lingui/react/macro"
 import { Link, useRouterState } from "@tanstack/react-router"
+import { useState } from "react"
 import type { Me } from "@audit/domain/identity/schema"
 import { isWorkspaceAdmin } from "@audit/domain/roles"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
@@ -41,7 +42,9 @@ import {
   UserPlus,
 } from "lucide-react"
 import { LOCALE_NAMES, LOCALES, useChangeLocale } from "../../lib/locale.ts"
+import { unsentWorkOf, type UnsentWork } from "../../lib/person-storage.ts"
 import { modKey } from "../../lib/platform.ts"
+import { ConfirmDialog } from "../actions/confirm-dialog.tsx"
 import { openCommandPalette } from "../palette/palette-store.ts"
 import { openShortcutsHelp } from "../shortcuts-store.ts"
 import {
@@ -52,7 +55,8 @@ import {
   useNavigationEntries,
 } from "./navigation.tsx"
 import { initials } from "./path.ts"
-import { useSignOut } from "./shell-hooks.ts"
+import { signOut } from "./shell-hooks.ts"
+import { unsyncedDocCount } from "../docs/unsynced-docs.ts"
 import { SidebarViews } from "./sidebar-views.tsx"
 
 /** Workspace name; its menu holds invites, the admin console, workspace settings and shortcuts. */
@@ -129,91 +133,123 @@ function QuickSearch() {
 
 /** Signed-in person: profile, settings, theme, density, language and sign-out. */
 function AccountMenu({ me }: { readonly me: Me }) {
+  const { t } = useLingui()
   const { theme, setTheme, density, setDensity } = useTheme()
   const changeLocale = useChangeLocale(me)
-  const signOut = useSignOut()
+  // Unsent drafts and unsaved edits live only in this browser and go with sign-out: ask first.
+  const [unsent, setUnsent] = useState<UnsentWork | null>(null)
+  const [leaving, setLeaving] = useState(false)
+  const leave = () => {
+    setLeaving(true)
+    signOut(me.userId).catch(() => setLeaving(false))
+  }
+  const requestSignOut = () => {
+    const stored = unsentWorkOf(me.userId)
+    const work = { ...stored, docs: stored.docs + unsyncedDocCount() }
+    if (work.drafts + work.docs > 0) setUnsent(work)
+    else leave()
+  }
 
   return (
-    <Menu>
-      <MenuTrigger
-        render={<SidebarMenuButton tooltip={me.displayName} className="h-11 max-md:h-12" />}
-      >
-        <Avatar className="size-7 shrink-0" aria-hidden="true">
-          <AvatarFallback>{initials(me.displayName)}</AvatarFallback>
-        </Avatar>
-        <SidebarMenuLabel className="grid leading-tight">
-          <span className="truncate font-medium">{me.displayName}</span>
-          <span className="truncate text-xs text-fg-muted">{me.email}</span>
-        </SidebarMenuLabel>
-        <ChevronsUpDown
-          aria-hidden="true"
-          className="ms-auto text-fg-muted group-data-collapsed/sidebar:hidden"
-        />
-      </MenuTrigger>
-      <MenuContent align="start" side="top" className="w-64">
-        <MenuLinkItem render={<Link to="/settings/profile" />}>
-          <User aria-hidden="true" />
-          <Trans>Profile</Trans>
-        </MenuLinkItem>
-        <MenuLinkItem render={<Link to="/settings/notifications" />}>
-          <Settings aria-hidden="true" />
-          <Trans>Settings</Trans>
-        </MenuLinkItem>
-        <MenuSeparator />
-        <MenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as ThemeMode)}>
-          <MenuLabel>
-            <Trans>Theme</Trans>
-          </MenuLabel>
-          <MenuRadioItem value="light">
-            <Trans>Light</Trans>
-          </MenuRadioItem>
-          <MenuRadioItem value="dark">
-            <Trans>Dark</Trans>
-          </MenuRadioItem>
-          <MenuRadioItem value="system">
-            <Trans>System</Trans>
-          </MenuRadioItem>
-        </MenuRadioGroup>
-        <MenuSeparator />
-        <MenuRadioGroup value={density} onValueChange={(value) => setDensity(value as Density)}>
-          <MenuLabel>
-            <Trans>Density</Trans>
-          </MenuLabel>
-          <MenuRadioItem value="comfortable">
-            <Trans>Comfortable</Trans>
-          </MenuRadioItem>
-          <MenuRadioItem value="compact">
-            <Trans>Compact</Trans>
-          </MenuRadioItem>
-        </MenuRadioGroup>
-        <MenuSeparator />
-        <MenuSub>
-          <MenuSubTrigger>
-            <Trans>Language</Trans>
-          </MenuSubTrigger>
-          <MenuSubContent>
-            <MenuRadioGroup
-              value={me.locale ?? ""}
-              onValueChange={(value) => {
-                const locale = LOCALES.find((candidate) => candidate === value)
-                if (locale !== undefined) changeLocale.mutate(locale)
-              }}
-            >
-              {LOCALES.map((locale) => (
-                <MenuRadioItem key={locale} value={locale}>
-                  {LOCALE_NAMES[locale]}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuSubContent>
-        </MenuSub>
-        <MenuSeparator />
-        <MenuItem onClick={() => void signOut()}>
-          <LogOut aria-hidden="true" />
-          <Trans>Sign out</Trans>
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+    <>
+      <Menu>
+        <MenuTrigger
+          render={<SidebarMenuButton tooltip={me.displayName} className="h-11 max-md:h-12" />}
+        >
+          <Avatar className="size-7 shrink-0" aria-hidden="true">
+            <AvatarFallback>{initials(me.displayName)}</AvatarFallback>
+          </Avatar>
+          <SidebarMenuLabel className="grid leading-tight">
+            <span className="truncate font-medium">{me.displayName}</span>
+            <span className="truncate text-xs text-fg-muted">{me.email}</span>
+          </SidebarMenuLabel>
+          <ChevronsUpDown
+            aria-hidden="true"
+            className="ms-auto text-fg-muted group-data-collapsed/sidebar:hidden"
+          />
+        </MenuTrigger>
+        <MenuContent align="start" side="top" className="w-64">
+          <MenuLinkItem render={<Link to="/settings/profile" />}>
+            <User aria-hidden="true" />
+            <Trans>Profile</Trans>
+          </MenuLinkItem>
+          <MenuLinkItem render={<Link to="/settings/notifications" />}>
+            <Settings aria-hidden="true" />
+            <Trans>Settings</Trans>
+          </MenuLinkItem>
+          <MenuSeparator />
+          <MenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as ThemeMode)}>
+            <MenuLabel>
+              <Trans>Theme</Trans>
+            </MenuLabel>
+            <MenuRadioItem value="light">
+              <Trans>Light</Trans>
+            </MenuRadioItem>
+            <MenuRadioItem value="dark">
+              <Trans>Dark</Trans>
+            </MenuRadioItem>
+            <MenuRadioItem value="system">
+              <Trans>System</Trans>
+            </MenuRadioItem>
+          </MenuRadioGroup>
+          <MenuSeparator />
+          <MenuRadioGroup value={density} onValueChange={(value) => setDensity(value as Density)}>
+            <MenuLabel>
+              <Trans>Density</Trans>
+            </MenuLabel>
+            <MenuRadioItem value="comfortable">
+              <Trans>Comfortable</Trans>
+            </MenuRadioItem>
+            <MenuRadioItem value="compact">
+              <Trans>Compact</Trans>
+            </MenuRadioItem>
+          </MenuRadioGroup>
+          <MenuSeparator />
+          <MenuSub>
+            <MenuSubTrigger>
+              <Trans>Language</Trans>
+            </MenuSubTrigger>
+            <MenuSubContent>
+              <MenuRadioGroup
+                value={me.locale ?? ""}
+                onValueChange={(value) => {
+                  const locale = LOCALES.find((candidate) => candidate === value)
+                  if (locale !== undefined) changeLocale.mutate(locale)
+                }}
+              >
+                {LOCALES.map((locale) => (
+                  <MenuRadioItem key={locale} value={locale}>
+                    {LOCALE_NAMES[locale]}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSeparator />
+          <MenuItem onClick={requestSignOut}>
+            <LogOut aria-hidden="true" />
+            <Trans>Sign out</Trans>
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      <ConfirmDialog
+        open={unsent !== null}
+        title={t`Sign out and discard unsent work?`}
+        description={
+          unsent !== null && unsent.drafts > 0 && unsent.docs > 0
+            ? t`You have unsent chat messages and unsaved document edits. They are kept only in this browser and are deleted when you sign out.`
+            : unsent !== null && unsent.docs > 0
+              ? t`You have unsaved document edits. They are kept only in this browser and are deleted when you sign out.`
+              : t`You have unsent chat messages. They are kept only in this browser and are deleted when you sign out.`
+        }
+        confirmLabel={t`Sign out and discard`}
+        pending={leaving}
+        onOpenChange={(open) => {
+          if (!open) setUnsent(null)
+        }}
+        onConfirm={leave}
+      />
+    </>
   )
 }
 
@@ -277,8 +313,9 @@ export function SidebarBody({ me }: { readonly me: Me }) {
  * 57 px rail with `Ctrl/⌘ \`. Below 768 px the phone drawer shows the same body.
  */
 export function AppSidebar({ me }: { readonly me: Me }) {
+  const { t } = useLingui()
   return (
-    <Sidebar>
+    <Sidebar aria-label={t`Sidebar`}>
       <SidebarBody me={me} />
       <SidebarResizeHandle />
     </Sidebar>

@@ -4,19 +4,25 @@ import { entityHref } from "../../lib/entity-links.ts"
 import type { ActionGroup, EntityTarget } from "./types.ts"
 import { absoluteHref, useCopyText, useGo } from "./shared.ts"
 
-type EntityRefTarget = Extract<EntityTarget, { kind: "entity" }>
+type LinkTarget = Extract<EntityTarget, { kind: "entity" } | { kind: "link" }>
 
-/** Actions for a mention or wikilink chip, derived from its resolved reference. */
-export const useEntityRefActions = (target: EntityRefTarget | null): ReadonlyArray<ActionGroup> => {
+/**
+ * Actions for a mention or wikilink chip, derived from its resolved reference, or for a plain
+ * link to a page (a tag): Open and Copy link, and Copy key for a task.
+ */
+export const useEntityRefActions = (target: LinkTarget | null): ReadonlyArray<ActionGroup> => {
   const { t } = useLingui()
   const go = useGo()
   const copy = useCopyText()
   if (target === null) return []
   const href =
-    entityHref(target.ref) ??
-    (target.ref.restricted || target.ref.deleted ? undefined : target.href)
+    target.kind === "link"
+      ? target.href
+      : (target.linkHref ??
+        entityHref(target.ref) ??
+        (target.ref.restricted || target.ref.deleted ? undefined : target.href))
   if (href === undefined) return []
-  const key = target.ref.key
+  const key = target.kind === "entity" ? target.ref.key : undefined
 
   return [
     [{ id: "open", label: t`Open`, icon: ExternalLink, run: () => go(href) }],

@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { CircleCheck, FileText, Hash } from "lucide-react"
 import { useMemo, useState } from "react"
+import type { EntityRef } from "@audit/domain/docs/schema"
 import type { TagCount, TaggedItem } from "@audit/domain/tags/schema"
 import { Input } from "@audit/ui/input.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { docHref, taskHref } from "../../lib/entity-links.ts"
+import { entityHref } from "../../lib/entity-links.ts"
 import { tagItemsQuery, tagTreeQuery } from "./queries.ts"
+import { EntityContextMenu } from "../actions/entity-menu.tsx"
 
 export interface TagTreeNode {
   readonly path: string
@@ -64,7 +66,9 @@ export function TagTree({ selected }: { readonly selected: string | undefined })
   )
 
   if (tree.isPending) return <LoadingRows />
-  if (tree.isError) return <ErrorMessage error={tree.error} />
+  if (tree.isError) {
+    return <ErrorMessage error={tree.error} onRetry={() => void tree.refetch()} size="sm" />
+  }
   if (tree.data.length === 0) {
     return <EmptyState size="sm" icon={Hash} title={t`No tags yet. Type #tag in a doc or task.`} />
   }
@@ -94,24 +98,28 @@ function TagList({
     <ul className="space-y-0.5 ps-3 first:ps-0">
       {nodes.map((node) => (
         <li key={node.path}>
-          <Link
-            to="/tags"
-            search={{ tag: node.path }}
-            aria-current={node.path === selected ? "page" : undefined}
-            className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-sm hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none ${node.path === selected ? "bg-tint font-medium" : ""}`}
+          <EntityContextMenu
+            target={{ kind: "link", href: `/tags?tag=${encodeURIComponent(node.path)}` }}
           >
-            <span className="truncate">#{node.name}</span>
-            <span className="flex shrink-0 gap-2 text-xs text-fg-muted">
-              <span aria-label={t`${node.docs} docs`}>
-                <FileText aria-hidden className="me-0.5 inline size-3" />
-                {node.docs}
+            <Link
+              to="/tags"
+              search={{ tag: node.path }}
+              aria-current={node.path === selected ? "page" : undefined}
+              className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-sm hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none ${node.path === selected ? "bg-tint font-medium" : ""}`}
+            >
+              <span className="truncate">#{node.name}</span>
+              <span className="flex shrink-0 gap-2 text-sm text-fg-muted">
+                <span aria-label={t`${node.docs} docs`}>
+                  <FileText aria-hidden className="me-0.5 inline size-3.5" />
+                  {node.docs}
+                </span>
+                <span aria-label={t`${node.tasks} tasks`}>
+                  <CircleCheck aria-hidden className="me-0.5 inline size-3.5" />
+                  {node.tasks}
+                </span>
               </span>
-              <span aria-label={t`${node.tasks} tasks`}>
-                <CircleCheck aria-hidden className="me-0.5 inline size-3" />
-                {node.tasks}
-              </span>
-            </span>
-          </Link>
+            </Link>
+          </EntityContextMenu>
           {node.children.length > 0 && <TagList nodes={node.children} selected={selected} />}
         </li>
       ))}
@@ -119,19 +127,28 @@ function TagList({
   )
 }
 
-const itemHref = (item: TaggedItem) =>
-  item.type === "doc"
-    ? docHref(item.id, item.projectKey)
-    : item.projectKey !== null && item.number !== null
-      ? taskHref(item.projectKey, item.number)
-      : undefined
+/** A tagged doc or task as the reference its row menu (Open, Copy link, Copy key) acts on. */
+const itemRef = (item: TaggedItem): EntityRef => ({
+  id: item.id,
+  type: item.type,
+  title: item.title,
+  ...(item.projectKey === null ? {} : { projectKey: item.projectKey }),
+  ...(item.number === null ? {} : { number: item.number }),
+  ...(item.projectKey !== null && item.number !== null
+    ? { key: `${item.projectKey}-${item.number}` }
+    : {}),
+  restricted: false,
+  deleted: false,
+})
 
 /** Every doc and task the reader can see carrying `path` or a tag nested under it. */
 export function TagItems({ path }: { readonly path: string }) {
   const { t } = useLingui()
   const items = useQuery(tagItemsQuery(path))
   if (items.isPending) return <LoadingRows />
-  if (items.isError) return <ErrorMessage error={items.error} />
+  if (items.isError) {
+    return <ErrorMessage error={items.error} onRetry={() => void items.refetch()} size="sm" />
+  }
   if (items.data.length === 0) {
     return <EmptyState size="sm" icon={Hash} title={t`Nothing you can see carries #${path}.`} />
   }
@@ -157,37 +174,37 @@ export function TagItems({ path }: { readonly path: string }) {
             <h2 id={`tag-items-${group.id}`} className="text-sm font-semibold">
               {group.label} <span className="text-fg-muted">{group.items.length}</span>
             </h2>
-            <ul className="divide-y rounded-md border">
+            <ul className="divide-y rounded-md border bg-surface">
               {group.items.map((item) => {
-                const href = itemHref(item)
-                const key =
-                  item.type === "task" && item.projectKey !== null && item.number !== null
-                    ? `${item.projectKey}-${item.number}`
-                    : null
+                const ref = itemRef(item)
+                const href = entityHref(ref)
+                const key = ref.key ?? null
                 return (
-                  <li key={item.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                    <group.icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
-                    {key !== null && (
-                      <span className="shrink-0 font-mono text-xs text-fg-muted">{key}</span>
-                    )}
-                    {href === undefined ? (
-                      <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                    ) : (
-                      <Link
-                        to={href}
-                        className="min-w-0 flex-1 truncate font-medium hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
-                      >
-                        {item.title}
-                      </Link>
-                    )}
-                    <span className="flex shrink-0 flex-wrap gap-1">
-                      {item.tags.map((tag) => (
-                        <span key={tag} className="text-xs text-fg-muted">
-                          #{tag}
-                        </span>
-                      ))}
-                    </span>
-                  </li>
+                  <EntityContextMenu key={item.id} target={{ kind: "entity", ref }}>
+                    <li className="flex items-center gap-3 px-3 py-2 text-sm">
+                      <group.icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
+                      {key !== null && (
+                        <span className="shrink-0 font-mono text-xs text-fg-muted">{key}</span>
+                      )}
+                      {href === undefined ? (
+                        <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                      ) : (
+                        <Link
+                          to={href}
+                          className="min-w-0 flex-1 truncate font-medium hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+                        >
+                          {item.title}
+                        </Link>
+                      )}
+                      <span className="flex shrink-0 flex-wrap gap-1">
+                        {item.tags.map((tag) => (
+                          <span key={tag} className="text-xs text-fg-muted">
+                            #{tag}
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  </EntityContextMenu>
                 )
               })}
             </ul>

@@ -1,15 +1,17 @@
 import { useLingui, Trans } from "@lingui/react/macro"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { KeyRound } from "lucide-react"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
-import { formValue, TextField } from "../components/form.tsx"
+import { formValue, TextField, useFormCheck } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
-import { keys, sessionQuery, setupStatusQuery } from "../lib/queries.ts"
+import { clearPendingSignOut, pendingSignOut } from "../lib/sign-out.ts"
+import { subscribeOnline } from "../lib/connection.ts"
+import { sessionQuery, setupStatusQuery } from "../lib/queries.ts"
 
 export const Route = createFileRoute("/login")({
   beforeLoad: async ({ context }) => {
@@ -29,9 +31,29 @@ function LoginPage() {
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const setup = useQuery(setupStatusQuery)
+  const fields = useFormCheck()
+  // Signed out while offline: this browser kept nothing of theirs, the server's session still runs.
+  const [leaving, setLeaving] = useState(() => pendingSignOut() !== null)
+  useEffect(() => {
+    if (!leaving) return
+    // Asking for the session ends it as soon as the server answers (`sessionQuery`).
+    const retry = () => {
+      void queryClient
+        .fetchQuery({ ...sessionQuery, staleTime: 0 })
+        .catch(() => null)
+        .then(() => setLeaving(pendingSignOut() !== null))
+    }
+    return subscribeOnline(retry)
+  }, [leaving, queryClient])
+  // A refused sign-in shows under the last field, where the field's own error would be.
+  const codeError = failed ?? fields.errorFor("code")
+  const passwordError = failed ?? fields.errorFor("password")
 
+  // Whatever is cached belongs to the session before this one, possibly another person's.
   const finish = async () => {
-    queryClient.removeQueries({ queryKey: keys.session })
+    // Signing in again replaces a session that ended only on this browser.
+    clearPendingSignOut()
+    queryClient.removeQueries()
     await navigate({ to: "/" })
   }
 
@@ -68,6 +90,7 @@ function LoginPage() {
   const onCredentials = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
+    if (!fields.check(form)) return
     const nextEmail = formValue(form, "email")
     const nextPassword = formValue(form, "password")
     setPending(true)
@@ -92,6 +115,7 @@ function LoginPage() {
 
   const onTotp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!fields.check(event.currentTarget)) return
     const code = formValue(event.currentTarget, "code")
     if (await run(() => authClient.twoFactor.verifyTotp({ code }))) await finish()
   }
@@ -136,7 +160,7 @@ function LoginPage() {
           </button>
         }
       >
-        <form className="space-y-4" onSubmit={(event) => void onTotp(event)}>
+        <form className="space-y-4" noValidate onSubmit={(event) => void onTotp(event)}>
           <div className="space-y-2">
             <Label htmlFor="code">
               <Trans>Code</Trans>
@@ -151,13 +175,14 @@ function LoginPage() {
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- the only field of this step, reached by submitting the previous one
               autoFocus
               required
-              aria-invalid={failed !== null || undefined}
-              aria-describedby={failed === null ? undefined : "code-error"}
+              aria-invalid={codeError !== undefined || undefined}
+              aria-describedby={codeError === undefined ? undefined : "code-error"}
               className="font-mono tracking-widest"
+              onChange={() => fields.clear("code")}
             />
-            {failed !== null && (
+            {codeError !== undefined && (
               <p id="code-error" role="alert" className="text-sm text-danger">
-                {failed}
+                {codeError}
               </p>
             )}
           </div>
@@ -182,7 +207,15 @@ function LoginPage() {
         </span>
       }
     >
-      <form className="space-y-4" onSubmit={(event) => void onCredentials(event)}>
+      {leaving && (
+        <output className="mb-4 block rounded-md bg-recessed p-2 text-sm">
+          <Trans>
+            You signed out while offline. Nothing of yours is kept in this browser, and your session
+            ends as soon as the server can be reached.
+          </Trans>
+        </output>
+      )}
+      <form className="space-y-4" noValidate onSubmit={(event) => void onCredentials(event)}>
         <TextField
           name="email"
           type="email"
@@ -191,7 +224,9 @@ function LoginPage() {
           autoCapitalize="off"
           spellCheck={false}
           required
-          aria-invalid={failed !== null || undefined}
+          error={fields.errorFor("email")}
+          aria-invalid={failed !== null || fields.errorFor("email") !== undefined || undefined}
+          onChange={() => fields.clear("email")}
         />
         <div className="space-y-2">
           <Label htmlFor="password">
@@ -203,12 +238,13 @@ function LoginPage() {
             type="password"
             autoComplete="current-password"
             required
-            aria-invalid={failed !== null || undefined}
-            aria-describedby={failed === null ? undefined : "signin-error"}
+            aria-invalid={passwordError !== undefined || undefined}
+            aria-describedby={passwordError === undefined ? undefined : "signin-error"}
+            onChange={() => fields.clear("password")}
           />
-          {failed !== null && (
+          {passwordError !== undefined && (
             <p id="signin-error" role="alert" className="text-sm text-danger">
-              {failed}
+              {passwordError}
             </p>
           )}
         </div>

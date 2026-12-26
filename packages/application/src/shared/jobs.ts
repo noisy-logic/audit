@@ -4,15 +4,25 @@
  */
 import { Context, type Effect, type Schema } from "effect"
 
+/** How a failed job is retried; the queue default (2 tries at once) otherwise. */
+export interface RetryPolicy {
+  readonly retryLimit: number
+  readonly retryDelaySeconds: number
+  /** Doubles the delay after each try, up to this many seconds. */
+  readonly retryDelayMaxSeconds: number
+}
+
 export interface JobDefinition<Name extends string = string, S extends Schema.Top = Schema.Top> {
   readonly name: Name
   readonly schema: S
+  readonly retry?: RetryPolicy
 }
 
 export const defineJob = <const Name extends string, S extends Schema.Top>(
   name: Name,
   schema: S,
-): JobDefinition<Name, S> => ({ name, schema })
+  retry?: RetryPolicy,
+): JobDefinition<Name, S> => (retry === undefined ? { name, schema } : { name, schema, retry })
 
 export type JobData<J extends JobDefinition> = J["schema"]["Type"]
 
@@ -22,6 +32,28 @@ export interface EnqueueOptions {
   readonly singletonKey?: string
   /** Debounce: at most one job per key within this many seconds. */
   readonly singletonSeconds?: number
+  /** Jobs of one group can be capped together by a worker's `perGroup`. */
+  readonly group?: string
+  /** A UUID for the job; enqueuing again under an id already taken does nothing. */
+  readonly id?: string
+}
+
+/** The job a worker is handling. */
+export interface JobRun {
+  /** Stays the same across its retries. */
+  readonly id: string
+  readonly singletonKey: string | undefined
+  /** No retry follows if this try fails. */
+  readonly lastTry: boolean
+}
+
+export interface WorkOptions {
+  readonly batchSize?: number
+  readonly pollingIntervalSeconds?: number
+  /** Jobs handled at once on this instance; 1 by default. */
+  readonly concurrency?: number
+  /** Jobs of one `group` handled at once on this instance. */
+  readonly perGroup?: number
 }
 
 export interface JobsShape {
@@ -34,14 +66,23 @@ export interface JobsShape {
   /** Starts a worker; failures are logged and retried. */
   readonly work: <J extends JobDefinition, R>(
     job: J,
-    handler: (data: JobData<J>) => Effect.Effect<void, unknown, R>,
-    options?: { readonly batchSize?: number; readonly pollingIntervalSeconds?: number },
+    handler: (data: JobData<J>, run: JobRun) => Effect.Effect<void, unknown, R>,
+    options?: WorkOptions,
   ) => Effect.Effect<void, never, R>
+  /**
+   * Enqueues `job` on a cron schedule (UTC). A job has one schedule per `key` (none: the default
+   * one); scheduling again under a key replaces it.
+   */
   readonly schedule: <J extends JobDefinition>(
     job: J,
     cron: string,
     data: JobData<J>,
+    options?: { readonly key?: string; readonly group?: string },
   ) => Effect.Effect<void>
+  /** Removes the schedule of `job` under `key`. */
+  readonly unschedule: (job: JobDefinition, key: string) => Effect.Effect<void>
+  /** The keys `job` has schedules under. */
+  readonly scheduleKeys: (job: JobDefinition) => Effect.Effect<ReadonlyArray<string>>
 }
 
 export class Jobs extends Context.Service<Jobs, JobsShape>()("@audit/application/Jobs") {}

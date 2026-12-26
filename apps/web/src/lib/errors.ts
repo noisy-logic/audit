@@ -6,13 +6,24 @@ export type ErrorKind =
   | "conflict"
   | "validation"
   | "rateLimited"
+  /** The request never got an answer: offline, DNS, connection refused. */
   | "network"
+  /** The server answered, but with a failure the client cannot read (HTTP 5xx, bad body). */
+  | "server"
   | "unknown"
 
 const tagOf = (error: unknown): string | undefined =>
   typeof error === "object" && error !== null && "_tag" in error && typeof error._tag === "string"
     ? error._tag
     : undefined
+
+/** The `HttpClientError` reason tag, on the error itself or inside an `ApiError` detail. */
+const transportReason = (error: unknown): string | undefined => {
+  if (typeof error !== "object" || error === null) return undefined
+  const inner = "reason" in error ? error : "detail" in error ? error.detail : undefined
+  if (typeof inner !== "object" || inner === null || !("reason" in inner)) return undefined
+  return tagOf(inner.reason)
+}
 
 export const errorKind = (error: unknown): ErrorKind => {
   switch (tagOf(error)) {
@@ -30,8 +41,15 @@ export const errorKind = (error: unknown): ErrorKind => {
       return "rateLimited"
     case undefined:
       return "unknown"
-    default:
-      return tagOf(error)?.startsWith("HttpClient") ? "network" : "unknown"
+    default: {
+      if (tagOf(error)?.startsWith("HttpClient") !== true) return "unknown"
+      const reason = transportReason(error)
+      // Without a readable reason, being offline is the one cause the browser can confirm.
+      if (reason === undefined) {
+        return typeof navigator !== "undefined" && !navigator.onLine ? "network" : "server"
+      }
+      return reason === "TransportError" ? "network" : "server"
+    }
   }
 }
 

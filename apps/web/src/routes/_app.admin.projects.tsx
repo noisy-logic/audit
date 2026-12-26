@@ -20,6 +20,7 @@ import {
 import { Archive, FolderKanban, Globe, Lock, Trash2 } from "lucide-react"
 import { EntityActionsButton, EntityContextMenu } from "../components/actions/entity-menu.tsx"
 import { EmptyState, ErrorMessage, PageHeader } from "../components/feedback.tsx"
+import { ProjectKey } from "../components/project-key.tsx"
 import { FilterBar, FilterOptions } from "../components/filter-bar.tsx"
 import {
   applySearchPatch,
@@ -168,7 +169,7 @@ function AdminProjectsPage() {
               />
             </div>
           ) : (
-            <Table stacked>
+            <Table stacked aria-label={t`Projects`}>
               <TableHeader>
                 <TableRow>
                   <TableHead>
@@ -220,9 +221,7 @@ function ProjectRow({
       <TableRow className={project.status === "active" ? undefined : "text-fg-muted"}>
         <TableCell label={t`Project`} className="max-w-96">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded bg-recessed px-1.5 font-mono text-xs text-fg">
-              {project.key}
-            </span>
+            <ProjectKey value={project.key} />
             {openable ? (
               <Link
                 to="/p/$key/board"

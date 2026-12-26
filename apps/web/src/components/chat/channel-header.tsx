@@ -74,7 +74,7 @@ function MessageSearch() {
         </TooltipTrigger>
         <TooltipContent>{t`Search messages`}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent align="end" className="w-80" aria-label={t`Search messages`}>
         <form
           className="space-y-2"
           onSubmit={(event) => {
@@ -156,7 +156,7 @@ export function ChannelHeader({
               type="button"
               onClick={() => onOpenPane("about")}
               aria-describedby={`${titleId}-hint`}
-              className="flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-base font-semibold text-fg-strong outline-none hover:bg-tint focus-visible:outline-2 focus-visible:outline-focus max-md:h-11"
+              className="flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-base font-semibold text-fg-strong hover:bg-tint focus-visible:outline-2 focus-visible:outline-focus max-md:h-11"
             >
               {channel.kind === "public" ? (
                 <Hash className="size-4 shrink-0 text-fg-muted" aria-hidden />

@@ -39,7 +39,7 @@ export function TabsTrigger({
   return (
     <TabsPrimitive.Tab
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-1.5 text-base font-medium whitespace-nowrap text-fg-muted outline-none select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus data-active:text-fg data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "inline-flex cursor-pointer items-center justify-center gap-1.5 text-base font-medium whitespace-nowrap text-fg-muted select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus data-active:text-fg data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=underline]/tabs-list:-mb-px group-data-[variant=underline]/tabs-list:h-(--control-md) group-data-[variant=underline]/tabs-list:border-b-2 group-data-[variant=underline]/tabs-list:border-transparent group-data-[variant=underline]/tabs-list:data-active:border-fg",
         "group-data-[variant=segmented]/tabs-list:h-[calc(var(--control-md)-6px)] group-data-[variant=segmented]/tabs-list:rounded-md group-data-[variant=segmented]/tabs-list:px-2 group-data-[variant=segmented]/tabs-list:data-active:bg-surface group-data-[variant=segmented]/tabs-list:data-active:shadow-xs group-data-[variant=segmented]/tabs-list:data-active:ring-1 group-data-[variant=segmented]/tabs-list:data-active:ring-line",
         className,
@@ -53,5 +53,13 @@ export function TabsContent({
   className,
   ...props
 }: Omit<TabsPrimitive.Panel.Props, "className"> & { readonly className?: string }) {
-  return <TabsPrimitive.Panel className={cn("min-w-0 flex-1 outline-none", className)} {...props} />
+  return (
+    <TabsPrimitive.Panel
+      className={cn(
+        "min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        className,
+      )}
+      {...props}
+    />
+  )
 }

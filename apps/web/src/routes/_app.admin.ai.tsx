@@ -16,7 +16,7 @@ import type {
 } from "@audit/domain/ai/schema"
 import type { AiProviderId } from "@audit/domain/ids"
 import type { WorkspaceRole } from "@audit/domain/roles"
-import { Badge } from "@audit/ui/badge.tsx"
+import { StatusBadge } from "../components/settings/parts.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@audit/ui/empty.tsx"
@@ -151,10 +151,14 @@ function AiAdminPage() {
         description={t`Turn AI on for the workspace, choose the providers it uses and watch token use.`}
       />
       {(settings.isPending || providers.isPending) && <LoadingRows />}
-      {settings.isError && <ErrorMessage error={settings.error} />}
-      {providers.isError && <ErrorMessage error={providers.error} />}
+      {settings.isError && (
+        <ErrorMessage error={settings.error} onRetry={() => void settings.refetch()} />
+      )}
+      {providers.isError && (
+        <ErrorMessage error={providers.error} onRetry={() => void providers.refetch()} />
+      )}
       {settings.data !== undefined && providers.data !== undefined && (
-        <div className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           <SettingsForm settings={settings.data} providers={providers.data} />
           <ProvidersCard providers={providers.data} />
           <ProviderCreateCard />
@@ -576,17 +580,17 @@ function ProvidersCard({ providers }: { readonly providers: readonly AiProvider[
                       )}
                     </TableCell>
                     <TableCell className="text-sm">
-                      <Badge
-                        variant={
+                      <StatusBadge
+                        tone={
                           provider.status === "ok"
-                            ? "secondary"
+                            ? "success"
                             : provider.status === "failed"
-                              ? "destructive"
-                              : "outline"
+                              ? "danger"
+                              : "neutral"
                         }
                       >
                         {labels.status[provider.status]}
-                      </Badge>
+                      </StatusBadge>
                       {provider.lastTestedAt !== null && (
                         <span className="block text-xs text-fg-muted">
                           {new Intl.DateTimeFormat(i18n.locale, {

@@ -227,6 +227,12 @@ describe("textChanges", () => {
 const strip = (value: unknown): unknown =>
   JSON.parse(JSON.stringify(value), (key, v: unknown) => (key === "id" ? undefined : v))
 
+/** A table cell as an import stores it: without the default attributes, its paragraph with an id. */
+const cellOf = (type: string, value: string, id: string) => ({
+  type,
+  content: [{ type: "paragraph", attrs: { id }, content: [{ type: "text", text: value }] }],
+})
+
 /** A plain-text view with a cursor, standing in for CodeMirror. */
 const fakeView = (sync: () => SourceSync) => {
   let doc = Text.empty
@@ -358,6 +364,59 @@ describe("SourceSync", () => {
     )
     // Nothing to write after that: the text and the doc agree.
     expect(sync.flush()).toBe("unchanged")
+    sync.destroy()
+  })
+
+  test("a table whose cells have ids: edits elsewhere leave it alone; edits to its text land", () => {
+    const ours = jsonToYdoc({
+      type: "doc",
+      content: [
+        { type: "paragraph", attrs: { id: "p1" }, content: [{ type: "text", text: "Intro" }] },
+        {
+          type: "table",
+          attrs: { id: "t1" },
+          content: [
+            {
+              type: "tableRow",
+              content: [cellOf("tableHeader", "a", "h1"), cellOf("tableHeader", "b", "h2")],
+            },
+            {
+              type: "tableRow",
+              content: [cellOf("tableCell", "1", "c1"), cellOf("tableCell", "2", "c2")],
+            },
+          ],
+        },
+      ],
+    })
+    const theirs = new Y.Doc()
+    Y.applyUpdate(theirs, Y.encodeStateAsUpdate(ours))
+    ours.on("update", (update: Uint8Array, origin: unknown) => {
+      if (origin !== "remote") Y.applyUpdate(theirs, update, "remote")
+    })
+    theirs.on("update", (update: Uint8Array, origin: unknown) => {
+      if (origin !== "remote") Y.applyUpdate(ours, update, "remote")
+    })
+    const table = () => toSource(ydocToJson(ours)).split("\n").slice(3, 7).join("\n")
+    let sync: SourceSync | null = null
+    const view = fakeView(() => sync as SourceSync)
+    sync = new SourceSync({ ydoc: ours, view: view.view, debounceMs: 1e9 })
+    view.start(sync.text)
+    const before = toSource(ydocToJson(ours))
+    for (const letter of ["X", "Y", "Z"]) {
+      view.type(0, letter)
+      expect(sync.flush(true)).toBe("applied")
+    }
+    expect(toSource(ydocToJson(ours))).toBe(`ZYX${before}`)
+    // The visible pipe text is edited while someone else edits another cell.
+    view.type(view.text().indexOf("| 1 | 2 |") + 7, "9")
+    const header = (theirs.getXmlFragment(FIELD).get(1) as Y.XmlElement).get(0) as Y.XmlElement
+    const cell = (header.get(0) as Y.XmlElement).get(0) as Y.XmlElement
+    ;(cell.get(0) as Y.XmlText).insert(1, "!")
+    expect(sync.flush(true)).toBe("applied")
+    expect(table()).toBe("| a! | b |\n| --- | --- |\n| 1 | 29 |\n")
+    const ids = Array.from(JSON.stringify(ydocToJson(ours)).matchAll(/"id":"(\w+)"/g), (m) => m[1])
+    expect(ids).toEqual(["p1", "t1", "h1", "h2", "c1", "c2"])
+    expect(ydocToJson(theirs)).toEqual(ydocToJson(ours))
     sync.destroy()
   })
 })

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import type { CalendarId } from "@audit/domain/ids"
 import type {
@@ -22,11 +22,15 @@ import {
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
+import { TimeField } from "@audit/ui/time-field.tsx"
+import { Temporal } from "temporal-polyfill"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
 import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
+import { announce } from "../../lib/announce.ts"
 import { callApi } from "../../lib/api.ts"
 import {
   addDays,
@@ -36,6 +40,7 @@ import {
   defaultRecurrence,
   fromWall,
   parseRecurrence,
+  retargetRecurrence,
   timeZoneOptions,
   toWall,
   type RecurrenceState,
@@ -43,9 +48,10 @@ import {
 import { membersQuery, teamsQuery } from "../../lib/queries.ts"
 import { EntityActionsButton } from "../actions/entity-menu.tsx"
 import { ErrorMessage } from "../feedback.tsx"
-import { fieldWidth } from "../form.tsx"
+import { fieldWidth, FormFieldError, useFormCheck } from "../form.tsx"
 import { useEventMutations } from "../actions/event-actions.ts"
 import { RichEditor } from "../task-panel/rich-editor.tsx"
+import { AttendeePicker, type AttendeeOption } from "./attendee-picker.tsx"
 import { ConfirmDialog, ScopeDialog } from "./confirm-dialogs.tsx"
 import { RecurrenceFields } from "./recurrence-fields.tsx"
 import { LinkedItems } from "./linked-items.tsx"
@@ -85,6 +91,27 @@ type SaveFields = Omit<EventInput, "calendarId">
 
 const attendeeKey = (principalType: string, principalId: string) =>
   `${principalType}:${principalId}`
+
+/**
+ * The form with its start moved: the end moves by as much, so the event keeps its length, as in
+ * other calendars. Values that do not parse (a field being cleared) leave the end alone.
+ */
+const moveStart = (form: EventFormState, startDate: string, startTime: string): EventFormState => {
+  try {
+    const from = Temporal.PlainDateTime.from(`${form.startDate}T${form.startTime}`)
+    const to = Temporal.PlainDateTime.from(`${form.endDate}T${form.endTime}`)
+    const end = Temporal.PlainDateTime.from(`${startDate}T${startTime}`).add(from.until(to))
+    return {
+      ...form,
+      startDate,
+      startTime,
+      endDate: end.toPlainDate().toString(),
+      endTime: end.toPlainTime().toString({ smallestUnit: "minute" }),
+    }
+  } catch {
+    return { ...form, startDate, startTime }
+  }
+}
 
 const parseAttendeeKey = (key: string): AttendeeInput => {
   const separator = key.indexOf(":")
@@ -165,7 +192,11 @@ export function EventDialog({
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        // However it opens (button, palette, `?new=1`, a drag on the grid), typing goes to Title.
+        initialFocus={() => document.getElementById("event-title") ?? true}
+      >
         {target !== null && defaultCalendarId !== null && (
           <EventForm
             target={target}
@@ -200,7 +231,14 @@ function EventForm({
   const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const [form, setForm] = useState(() => initialState(target, viewerTimezone, defaultCalendarId))
-  const [problem, setProblem] = useState<string | null>(null)
+  // The date pickers mark today in the reader's time zone, not the browser's or UTC.
+  const [today] = useState(() => toWall(new Date(), viewerTimezone).date)
+  const check = useFormCheck()
+  // The form can mount after the dialog opened (its calendars still loading, as from `?new=1`),
+  // past the dialog's own first focus: Title takes it then.
+  useEffect(() => {
+    document.getElementById("event-title")?.focus()
+  }, [])
   const [scopeAction, setScopeAction] = useState<"edit" | "delete" | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   useRecordRecent(target?.kind === "edit" ? target.occurrence.eventId : null)
@@ -216,32 +254,34 @@ function EventForm({
     await queryClient.invalidateQueries({ queryKey: ["calendars"] })
   }
 
-  /** Builds the save fields, or sets `problem` and returns `null`. */
+  /** Builds the save fields, or shows what is wrong under its field and returns `null`. */
   const fieldsFromForm = (): SaveFields | null => {
-    const fail = (message: string) => {
-      setProblem(message)
+    const fail = (id: string, message: string) => {
+      check.fail(id, message)
       return null
     }
-    if (form.title.trim() === "") return fail(t`Enter a title.`)
+    if (form.title.trim() === "") return fail("event-title", t`Enter a title.`)
     const { startDate, endDate } = form
     let startsAt: Date | undefined
     let endsAt: Date | undefined
     if (form.allDay) {
-      if (endDate < startDate) return fail(t`The end date cannot be before the start date.`)
+      if (endDate < startDate) {
+        return fail("event-end-date", t`The end date cannot be before the start date.`)
+      }
       startsAt = allDayInstant(startDate)
       endsAt = allDayInstant(addDays(endDate, 1))
     } else {
       startsAt = fromWall(startDate, form.startTime, form.timezone)
       endsAt = fromWall(endDate, form.endTime, form.timezone)
       if (startsAt === undefined || endsAt === undefined) {
-        return fail(t`Enter a valid start and end.`)
+        return fail("event-start-date", t`Enter a valid start and end.`)
       }
       if (endsAt.getTime() < startsAt.getTime()) {
-        return fail(t`The end cannot be before the start.`)
+        return fail("event-end-date", t`The end cannot be before the start.`)
       }
     }
     if (form.recurrence.end === "until" && form.recurrence.until < startDate) {
-      return fail(t`The repeat end date is before the start.`)
+      return fail("event-repeat-until", t`The repeat end date is before the start.`)
     }
     return {
       title: form.title.trim(),
@@ -298,6 +338,7 @@ function EventForm({
     },
     onSuccess: async () => {
       await refresh()
+      announce(occurrence === null ? t`Event created` : t`Event saved`)
       onDone()
     },
   })
@@ -328,7 +369,7 @@ function EventForm({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setProblem(null)
+    if (!check.check(event.currentTarget)) return
     const fields = fieldsFromForm()
     if (fields === null) return
     if (recurring) {
@@ -341,11 +382,40 @@ function EventForm({
 
   const [pendingFields, setPendingFields] = useState<SaveFields | null>(null)
 
-  const toggleAttendee = (key: string, checked: boolean) =>
+  const attendeeOptions = useMemo<ReadonlyArray<AttendeeOption>>(
+    () => [
+      ...(members.data ?? [])
+        .filter((member) => member.deactivatedAt === null)
+        .map((member) => ({
+          key: attendeeKey("user", member.userId),
+          label: member.displayName,
+          detail: member.email,
+          team: false,
+        })),
+      ...(teams.data ?? []).map((team) => ({
+        key: attendeeKey("team", team.id),
+        label: team.name,
+        detail: t`Team`,
+        team: true,
+      })),
+    ],
+    [members.data, teams.data, t],
+  )
+  // Chips for people invited before they left the workspace.
+  const formerName = (key: string) =>
+    members.data?.find((member) => attendeeKey("user", member.userId) === key)?.displayName ??
+    t`Former member`
+
+  // The last start date entered: the repeat defaults follow it when it changes.
+  const lastStart = useRef(form.startDate)
+  const changeStart = (startDate: string) => {
+    const previous = lastStart.current
+    if (startDate !== "") lastStart.current = startDate
     setForm((prev) => ({
-      ...prev,
-      attendees: checked ? [...prev.attendees, key] : prev.attendees.filter((item) => item !== key),
+      ...moveStart(prev, startDate, prev.startTime),
+      recurrence: retargetRecurrence(prev.recurrence, previous, startDate),
     }))
+  }
 
   const toggleReminder = (minutes: number, checked: boolean) =>
     setForm((prev) => ({
@@ -402,7 +472,7 @@ function EventForm({
         </div>
       </DialogHeader>
 
-      <form id="event-form" className="grid gap-4" onSubmit={onSubmit}>
+      <form id="event-form" className="grid gap-4" noValidate onSubmit={onSubmit}>
         <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="event-title">
@@ -413,11 +483,18 @@ function EventForm({
               required
               maxLength={300}
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.currentTarget.value })}
+              {...check.invalid("event-title")}
+              onChange={(e) => {
+                check.clear("event-title")
+                setForm({ ...form, title: e.currentTarget.value })
+              }}
             />
+            <FormFieldError id="event-title" error={check.errorFor("event-title")} />
           </div>
 
-          <div className="space-y-2">
+          {/* A gap, not space-y: the select's hidden input comes last and would leave a margin
+              under the select, and All day centres on the select's row. */}
+          <div className="flex flex-col gap-2">
             <Label htmlFor="event-calendar">
               <span>{t`Calendar`}</span>
             </Label>
@@ -430,7 +507,7 @@ function EventForm({
             />
           </div>
 
-          <div className="flex items-center gap-2 self-end">
+          <div className="flex items-center gap-2 self-end sm:h-(--control-md)">
             <Switch
               id="event-allday"
               checked={form.allDay}
@@ -446,25 +523,29 @@ function EventForm({
               <span>{t`Starts`}</span>
             </Label>
             <div className="flex min-w-0 flex-wrap gap-2">
-              <Input
+              <DateField
                 id="event-start-date"
-                type="date"
+                today={today}
                 className="min-w-0 flex-1"
-                required
                 value={form.startDate}
-                onChange={(e) => setForm({ ...form, startDate: e.currentTarget.value })}
+                {...check.invalid("event-start-date")}
+                onValueChange={(value) => {
+                  check.clear("event-start-date")
+                  changeStart(value)
+                }}
               />
               {!form.allDay && (
-                <Input
+                <TimeField
                   aria-label={t`Start time`}
-                  type="time"
                   className="min-w-0 flex-1"
-                  required
                   value={form.startTime}
-                  onChange={(e) => setForm({ ...form, startTime: e.currentTarget.value })}
+                  onValueChange={(value) =>
+                    setForm((prev) => moveStart(prev, prev.startDate, value))
+                  }
                 />
               )}
             </div>
+            <FormFieldError id="event-start-date" error={check.errorFor("event-start-date")} />
           </div>
 
           <div className="space-y-2">
@@ -472,25 +553,30 @@ function EventForm({
               <span>{t`Ends`}</span>
             </Label>
             <div className="flex min-w-0 flex-wrap gap-2">
-              <Input
+              <DateField
                 id="event-end-date"
-                type="date"
+                today={today}
                 className="min-w-0 flex-1"
-                required
                 value={form.endDate}
-                onChange={(e) => setForm({ ...form, endDate: e.currentTarget.value })}
+                {...check.invalid("event-end-date")}
+                onValueChange={(value) => {
+                  check.clear("event-end-date")
+                  setForm({ ...form, endDate: value })
+                }}
               />
               {!form.allDay && (
-                <Input
+                <TimeField
                   aria-label={t`End time`}
-                  type="time"
                   className="min-w-0 flex-1"
-                  required
                   value={form.endTime}
-                  onChange={(e) => setForm({ ...form, endTime: e.currentTarget.value })}
+                  onValueChange={(value) => {
+                    check.clear("event-end-date")
+                    setForm({ ...form, endTime: value })
+                  }}
                 />
               )}
             </div>
+            <FormFieldError id="event-end-date" error={check.errorFor("event-end-date")} />
           </div>
 
           <div className="space-y-2 sm:col-span-2">
@@ -512,6 +598,8 @@ function EventForm({
           value={form.recurrence}
           locale={i18n.locale}
           onChange={(recurrence) => setForm({ ...form, recurrence })}
+          today={today}
+          check={check}
         />
 
         <div className="space-y-2">
@@ -537,42 +625,30 @@ function EventForm({
           />
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">
-            <Trans>Attendees</Trans>
-          </legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(members.data ?? [])
-              .filter((member) => member.deactivatedAt === null)
-              .map((member) => {
-                const key = attendeeKey("user", member.userId)
-                return (
-                  <label key={key} className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={form.attendees.includes(key)}
-                      onCheckedChange={(checked) => toggleAttendee(key, checked === true)}
-                    />
-                    <span>{member.displayName}</span>
-                    {responseLabel(key) !== undefined && (
-                      <span className="ml-auto text-xs text-fg-muted">{responseLabel(key)}</span>
-                    )}
-                  </label>
-                )
-              })}
-            {(teams.data ?? []).map((team) => {
-              const key = attendeeKey("team", team.id)
-              return (
-                <label key={key} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={form.attendees.includes(key)}
-                    onCheckedChange={(checked) => toggleAttendee(key, checked === true)}
-                  />
-                  <span>{t`Team: ${team.name}`}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
+        <div className="space-y-2">
+          <Label htmlFor="event-attendees">
+            <span>{t`Attendees`}</span>
+          </Label>
+          {members.isError || teams.isError ? (
+            <ErrorMessage
+              error={members.error ?? teams.error}
+              size="sm"
+              onRetry={() => {
+                void members.refetch()
+                void teams.refetch()
+              }}
+            />
+          ) : (
+            <AttendeePicker
+              id="event-attendees"
+              options={attendeeOptions}
+              value={form.attendees}
+              labelOf={formerName}
+              responseOf={responseLabel}
+              onChange={(attendees) => setForm((prev) => ({ ...prev, attendees }))}
+            />
+          )}
+        </div>
 
         {mine !== undefined && (
           <div className="space-y-2">
@@ -613,11 +689,6 @@ function EventForm({
           </div>
         </fieldset>
 
-        {problem !== null && (
-          <p role="alert" className="text-sm text-danger">
-            {problem}
-          </p>
-        )}
         {mutationError !== null && <ErrorMessage error={mutationError} />}
       </form>
 
@@ -629,7 +700,7 @@ function EventForm({
         </p>
       )}
 
-      <DialogFooter className="flex-wrap sm:justify-between">
+      <DialogFooter className="sticky bottom-0 z-10 flex-wrap sm:justify-between">
         <div>
           {occurrence !== null && (
             <Button

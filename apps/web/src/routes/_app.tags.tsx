@@ -28,7 +28,11 @@ function TagsPage() {
     <PageBody width="list">
       <PageHeader
         title={tag === undefined ? t`Tags` : `#${tag}`}
-        description={t`Tags shared by docs and tasks, with how many of each carry them.`}
+        description={
+          tag === undefined
+            ? t`Tags shared by docs and tasks, with how many of each carry them.`
+            : t`Docs and tasks tagged #${tag} or a tag nested under it.`
+        }
         actions={
           tag === undefined ? undefined : (
             <Button

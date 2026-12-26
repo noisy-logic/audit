@@ -32,11 +32,14 @@ import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
+import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { chatExtensions, CHAT_INPUT_RULES } from "../docs/editor-extensions.ts"
 import { SlashCommand, type SlashItem, type SlashState } from "../docs/slash.ts"
 import { SlashMenu } from "../docs/slash-menu.tsx"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
+import { useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
+import { AttachmentCaret } from "./attachment-caret.ts"
 import { emptyDoc } from "../task-panel/rich-text.ts"
 import { callApi } from "../../lib/api.ts"
 import { uploadFile } from "../../lib/upload.ts"
@@ -44,6 +47,7 @@ import { ErrorMessage } from "../feedback.tsx"
 import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-menu.tsx"
 import { MentionShortcuts } from "../mentions/mention-shortcuts.ts"
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
+import { draftPrefix } from "../../lib/person-storage.ts"
 import { readDraft, writeDraft } from "./drafts.ts"
 
 const TYPING_REFRESH_MS = 2000
@@ -212,8 +216,7 @@ function FormattingBar({ editor }: { readonly editor: Editor }) {
   })
   const chain = () => editor.chain().focus()
   return (
-    <div
-      role="toolbar"
+    <Toolbar
       aria-label={t`Formatting`}
       className="flex flex-wrap items-center gap-0.5 border-b border-hairline px-1.5 py-1"
     >
@@ -271,7 +274,7 @@ function FormattingBar({ editor }: { readonly editor: Editor }) {
         pressed={active.codeBlock}
         onClick={() => chain().toggleCodeBlock().run()}
       />
-    </div>
+    </Toolbar>
   )
 }
 
@@ -312,7 +315,7 @@ function LinkButton({ editor, active }: { readonly editor: Editor; readonly acti
       >
         <Link2 aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="start" side="top">
+      <PopoverContent align="start" side="top" aria-label={t`Link`}>
         <form
           className="space-y-2"
           onSubmit={(event) => {
@@ -379,6 +382,10 @@ interface ComposerProps {
   readonly draftKey?: string
   /** Where "Create doc" in the `[[` menu puts a new doc: the channel's project, else the space. */
   readonly docParentId?: EntityId | null
+  /** Takes focus when it mounts, with the caret at the end (editing a message). */
+  readonly focusOnMount?: boolean
+  /** Set to attach files to this message while it is mounted (files dropped on the chat pane). */
+  readonly attachFilesRef?: { current: ((files: ReadonlyArray<File>) => void) | null }
 }
 
 /**
@@ -397,6 +404,8 @@ export function Composer({
   initial,
   draftKey,
   docParentId = null,
+  focusOnMount = false,
+  attachFilesRef,
 }: ComposerProps) {
   const { t } = useLingui()
   const hintId = useId()
@@ -420,6 +429,7 @@ export function Composer({
     },
   })
   const links = useLinkNavigation()
+  const restrictedClipboard = useRestrictedClipboard()
   const startDoc = initial ?? (draftKey === undefined ? undefined : readDraft(draftKey)) ?? emptyDoc
   const [empty, setEmpty] = useState(() => isBlankDoc(startDoc))
   const typingAt = useRef(0)
@@ -427,6 +437,9 @@ export function Composer({
   const submitRef = useRef<() => void>(() => undefined)
   const attachRef = useRef<(files: ReadonlyArray<File>) => void>(() => undefined)
   const draftTimer = useRef(0)
+  // The draft waiting for its timer, and whose it is: closing the composer (Escape from a thread)
+  // stores it at once rather than dropping it, unless someone else has signed in meanwhile.
+  const pendingDraft = useRef<{ doc: RichDoc; person: string } | null>(null)
   useEffect(() => {
     pickerOpen.current = picker.trigger !== null || wikilink.trigger !== null || slash !== null
   })
@@ -434,24 +447,28 @@ export function Composer({
   const saveDraft = (doc: RichDoc) => {
     if (draftKey === undefined) return
     window.clearTimeout(draftTimer.current)
-    draftTimer.current = window.setTimeout(
-      () => writeDraft(draftKey, isBlankDoc(doc) ? null : doc),
-      DRAFT_SAVE_MS,
-    )
+    pendingDraft.current = { doc, person: draftPrefix() }
+    draftTimer.current = window.setTimeout(() => {
+      pendingDraft.current = null
+      writeDraft(draftKey, isBlankDoc(doc) ? null : doc)
+    }, DRAFT_SAVE_MS)
   }
 
   const editor = useEditor({
     extensions: [
       ...chatExtensions,
+      restrictedClipboard,
       picker.extension,
       wikilink.extension,
       SlashCommand.configure({ onState: setSlash }),
       MentionShortcuts,
       links,
       ChatNewline,
+      AttachmentCaret,
     ],
     enableInputRules: CHAT_INPUT_RULES,
     content: startDoc as JSONContent,
+    autofocus: focusOnMount ? "end" : false,
     immediatelyRender: false,
     editorProps: {
       attributes: {
@@ -511,7 +528,15 @@ export function Composer({
     },
   })
 
-  useEffect(() => () => window.clearTimeout(draftTimer.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(draftTimer.current)
+      const pending = pendingDraft.current
+      if (draftKey === undefined || pending === null || pending.person !== draftPrefix()) return
+      writeDraft(draftKey, isBlankDoc(pending.doc) ? null : pending.doc)
+    },
+    [draftKey],
+  )
 
   // Rebuilt after each render so the titles follow the active language.
   useEffect(() => {
@@ -531,6 +556,7 @@ export function Composer({
       await onSubmit(doc)
       editor.commands.clearContent(true)
       window.clearTimeout(draftTimer.current)
+      pendingDraft.current = null
       if (draftKey !== undefined) writeDraft(draftKey, null)
       typingAt.current = 0
       onTyping?.(false)
@@ -554,7 +580,13 @@ export function Composer({
         const node = ref.mime.startsWith("image/")
           ? { type: "image", attrs: { src: `/files/${ref.id}`, alt: ref.name } }
           : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } }
-        editor.chain().focus().insertContent(node).insertContent(" ").run()
+        // Both are blocks: inserted alone they stay selected, and the next insert (a space, the
+        // next file, typed text) would replace them. An empty paragraph after takes the caret.
+        editor
+          .chain()
+          .focus()
+          .insertContentAt(editor.state.selection.to, [node, { type: "paragraph" }])
+          .run()
       } catch (caught) {
         setError(caught)
       } finally {
@@ -565,6 +597,13 @@ export function Composer({
   useEffect(() => {
     attachRef.current = (files) => void attach(files)
   })
+  useEffect(() => {
+    if (attachFilesRef === undefined) return
+    attachFilesRef.current = (files) => attachRef.current(files)
+    return () => {
+      attachFilesRef.current = null
+    }
+  }, [attachFilesRef])
 
   const toggleFormatting = () => {
     const next = !formatting
@@ -581,7 +620,19 @@ export function Composer({
       <MentionPickerMenu picker={picker} />
       <WikilinkPickerMenu picker={wikilink} />
       {slash === null ? null : <SlashMenu state={slash} />}
-      <div className="rounded-lg border border-control bg-surface focus-within:border-focus focus-within:outline-1 focus-within:outline-focus">
+      {/* Files dropped on the toolbar or the border land in the message too, never in the tab. */}
+      <div
+        className="rounded-lg border border-control bg-surface focus-within:border-focus focus-within:outline-1 focus-within:outline-focus"
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault()
+        }}
+        onDrop={(event) => {
+          // A drop on the text itself was taken by the editor already.
+          if (event.defaultPrevented || event.dataTransfer.files.length === 0) return
+          event.preventDefault()
+          void attach([...event.dataTransfer.files])
+        }}
+      >
         {formatting && editor !== null ? <FormattingBar editor={editor} /> : null}
         <div className="relative">
           <EditorContent editor={editor} />

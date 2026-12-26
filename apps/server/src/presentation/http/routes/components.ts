@@ -1,0 +1,160 @@
+/**
+ * Component routes, plain HTTP because their requests and responses belong to the component:
+ *
+ *   /api/components/<id>/…          the component's routes, for signed-in members
+ *   /hooks/<id>/…                   its hooks: no session and no origin check (it verifies callers)
+ *   GET /components/<id>/<sha256>/<file> its web bundle and stylesheet, for signed-in members
+ *   POST /api/admin/components/upload  an uploaded package (multipart `file`, `password`, `totpCode`)
+ */
+import * as components from "@audit/application/components/commands"
+import { COMPONENT_MAX_PACKED_BYTES } from "@audit/domain/components/schema"
+import { CurrentActor } from "@audit/domain/actor"
+import { Forbidden } from "@audit/domain/errors"
+import { Effect, type ManagedRuntime } from "effect"
+import type { Context, Hono } from "hono"
+import { MULTIPART_OVERHEAD_BYTES } from "../body.ts"
+import type { AppEnv } from "../env.ts"
+import {
+  acceptedEncodings,
+  appendVary,
+  compress,
+  type Encoding,
+  isCompressibleType,
+  MIN_COMPRESSED_BYTES,
+} from "../middleware/compression.ts"
+import type { ServerServices } from "../services.ts"
+import { json, route, stageForm, stagedFile } from "./files.ts"
+
+export interface ComponentAsset {
+  readonly body: Blob
+  readonly contentType: string
+}
+
+/** What the HTTP app needs of the running components. */
+export interface ComponentHttp {
+  /** `undefined` when the component is not running or has no such route. */
+  readonly route: (
+    id: string,
+    path: string,
+    request: Request,
+    userId: string,
+  ) => Promise<Response | undefined>
+  readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
+  /** By the package's hash, which the URL carries. */
+  readonly asset: (id: string, sha256: string, file: string) => ComponentAsset | undefined
+  /** CSP sources and Permissions-Policy features the running components add. */
+  readonly headers: () => {
+    readonly csp: Readonly<Record<string, ReadonlyArray<string>>>
+    readonly permissionsPolicy: ReadonlyArray<string>
+  }
+}
+
+const notFound = () => new Response(null, { status: 404 })
+
+/**
+ * Encoded component files by URL and encoding, compressed on first request and kept: the URL names
+ * the package's hash, so the content never changes. Packages are few; a full table is dropped
+ * whole rather than tracked per entry.
+ */
+const encodedAssets = new Map<string, Promise<Uint8Array>>()
+const ENCODED_ASSETS_MAX = 256
+
+const encodedAsset = (key: string, body: Blob, encoding: Encoding): Promise<Uint8Array> => {
+  const cached = encodedAssets.get(key)
+  if (cached !== undefined) return cached
+  if (encodedAssets.size >= ENCODED_ASSETS_MAX) encodedAssets.clear()
+  const encoded = body.bytes().then((bytes) => compress(bytes, encoding, "thorough"))
+  // A failed read is not kept: the next request tries again.
+  encoded.catch(() => encodedAssets.delete(key))
+  encodedAssets.set(key, encoded)
+  return encoded
+}
+
+const componentAsset = async (c: Context<AppEnv>, http: ComponentHttp): Promise<Response> => {
+  const id = c.req.param("id") ?? ""
+  const sha256 = c.req.param("sha256") ?? ""
+  const file = c.req.param("file") ?? ""
+  const asset = http.asset(id, sha256, file)
+  if (asset === undefined) return notFound()
+  const headers = new Headers({
+    "content-type": asset.contentType,
+    "x-content-type-options": "nosniff",
+    // The URL names the package's hash: its content never changes.
+    "cache-control": "private, max-age=31536000, immutable",
+  })
+  if (!isCompressibleType(asset.contentType) || asset.body.size < MIN_COMPRESSED_BYTES) {
+    return new Response(asset.body, { headers })
+  }
+  appendVary(headers, "Accept-Encoding")
+  const [encoding] = acceptedEncodings(c.req.header("accept-encoding"))
+  // A range is served from the plain file, which Bun slices.
+  if (encoding === undefined || c.req.header("range") !== undefined) {
+    return new Response(asset.body, { headers })
+  }
+  const encoded = await encodedAsset(`${id}/${sha256}/${file}:${encoding}`, asset.body, encoding)
+  headers.set("content-encoding", encoding)
+  return new Response(encoded, { headers })
+}
+
+/** The path below `<prefix>/<id>`, `/` at least. */
+const restOf = (c: Context<AppEnv>, prefix: string, id: string) =>
+  c.req.path.slice(`${prefix}/${id}`.length) || "/"
+
+const upload = (c: Context<AppEnv>) =>
+  Effect.gen(function* () {
+    // Before the body is read: only the owner, and only where uploads are on.
+    yield* components.requireUploads
+    const form = yield* stageForm(
+      c,
+      COMPONENT_MAX_PACKED_BYTES + MULTIPART_OVERHEAD_BYTES,
+      "The package is larger than 25 MB",
+    )
+    const file = yield* stagedFile(form)
+    const password = form.fields.get("password")
+    const totpCode = form.fields.get("totpCode")
+    const installed = yield* components.installUpload(file.content, {
+      ...(password === undefined ? {} : { password }),
+      ...(totpCode === undefined || !/^\d{6}$/.test(totpCode) ? {} : { totpCode }),
+    })
+    return json(installed, 200)
+  }).pipe(Effect.scoped)
+
+export const componentRoutes = (
+  app: Hono<AppEnv>,
+  runtime: ManagedRuntime.ManagedRuntime<ServerServices, unknown>,
+  http: ComponentHttp,
+): void => {
+  app.post("/api/admin/components/upload", (c) =>
+    route(runtime, c, "http POST /api/admin/components/upload", upload(c)),
+  )
+  app.all("/api/components/:id/*", (c) =>
+    route(
+      runtime,
+      c,
+      "http /api/components/:id/*",
+      Effect.gen(function* () {
+        const actor = yield* CurrentActor
+        if (actor._tag !== "user") {
+          return yield* new Forbidden({ action: "components.use", message: "Only people" })
+        }
+        const id = c.req.param("id")
+        const response = yield* Effect.promise(() =>
+          http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId),
+        )
+        return response ?? notFound()
+      }),
+    ),
+  )
+  app.all("/hooks/:id/*", async (c) => {
+    const id = c.req.param("id")
+    return (await http.hook(id, restOf(c, "/hooks", id), c.req.raw)) ?? notFound()
+  })
+  app.get("/components/:id/:sha256/:file{.+}", (c) =>
+    route(
+      runtime,
+      c,
+      "http GET /components/:id/:sha256/:file",
+      Effect.promise(() => componentAsset(c, http)),
+    ),
+  )
+}

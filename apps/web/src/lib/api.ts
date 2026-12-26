@@ -2,6 +2,9 @@ import { AuditApi } from "@audit/contracts/api"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
+import { reportServerReachable } from "./connection.ts"
+import { errorKind } from "./errors.ts"
+import { notePosition } from "./realtime-position.ts"
 
 /** Client for the `/api` HTTP surface, typed from the shared `AuditApi` definition. */
 const makeClient = () => HttpApiClient.make(AuditApi, { baseUrl: window.location.origin })
@@ -14,7 +17,12 @@ export type ApiClient = Effect.Success<ReturnType<typeof makeClient>>
  * `fetch`, whichever code touched Effect's client first (in tests: other packages' suites).
  */
 // The cast only drops Bun's `fetch.preconnect`, which the type carries and Effect never calls.
-const currentFetch = ((input, init) => globalThis.fetch(input, init)) as typeof globalThis.fetch
+// Each response's realtime position is noted for the realtime connection (`realtime-position.ts`).
+const currentFetch = ((input, init) =>
+  globalThis.fetch(input, init).then((response) => {
+    notePosition(response.headers.get("x-realtime-position"))
+    return response
+  })) as typeof globalThis.fetch
 
 const fetchLayer = FetchHttpClient.layer.pipe(
   Layer.provide(Layer.succeed(FetchHttpClient.Fetch, currentFetch)),
@@ -42,7 +50,11 @@ const tagOf = (error: unknown): string =>
  * Runs one API call and resolves with its value. Typed errors reject with `ApiError`, keeping
  * their `_tag` so callers (TanStack Query, forms) can branch on them.
  */
-export const callApi = <A>(call: (client: ApiClient) => Effect.Effect<A, unknown>): Promise<A> =>
+export const callApi = <A>(
+  call: (client: ApiClient) => Effect.Effect<A, unknown>,
+  /** Aborts the request (a query's signal: a newer search replaces it). */
+  signal?: AbortSignal,
+): Promise<A> =>
   Effect.runPromise(
     makeClient().pipe(
       Effect.flatMap(call),
@@ -53,7 +65,14 @@ export const callApi = <A>(call: (client: ApiClient) => Effect.Effect<A, unknown
         onFailure: (error) => ({ ok: false as const, error }),
       }),
     ),
+    signal === undefined ? undefined : { signal },
   ).then((result) => {
-    if (result.ok) return result.value
-    throw new ApiError(tagOf(result.error), result.error)
+    if (result.ok) {
+      reportServerReachable(true)
+      return result.value
+    }
+    const error = new ApiError(tagOf(result.error), result.error)
+    // Any answer, even an error status, means the server is there.
+    reportServerReachable(errorKind(error) !== "network")
+    throw error
   })

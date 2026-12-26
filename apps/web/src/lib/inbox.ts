@@ -2,6 +2,7 @@ import type { Notification } from "@audit/domain/notifications/schema"
 import { i18n } from "../i18n.ts"
 import { localDate } from "./calendar.ts"
 import { docHref, messageHref, taskHref } from "./entity-links.ts"
+import { componentHref } from "./extensions/text.ts"
 import type { InboxView } from "../components/inbox/inbox-views.ts"
 
 const text = (payload: Record<string, unknown>, key: string): string | null => {
@@ -23,18 +24,37 @@ const EVENT_KINDS: Readonly<Record<string, true>> = {
 }
 
 /**
- * Where opening a notification goes: the exact message (as its thread), the task, the doc, the
- * event on the calendar or the person who joined. `null` when the kind has no page to open.
+ * Where opening a notification goes: the exact message (as its thread), the task (at the comment
+ * it is about, if any), the doc, the event on the calendar, the person who joined or a
+ * component's page. `null` when the kind has no page to open.
  */
 export const inboxHref = (notification: Notification): string | null => {
   const { payload, kind, entityId } = notification
+  // Only component notifications name no entity.
+  if (kind === "component" || entityId === null) {
+    const componentId = text(payload, "componentId")
+    const path = text(payload, "path")
+    if (componentId === null || path === null || !path.startsWith("/") || path.startsWith("//"))
+      return null
+    return componentHref(componentId, path)
+  }
   const taskKey = text(payload, "taskKey")
   if (taskKey !== null) {
     const path = taskPath(taskKey)
-    if (path !== null) return path
+    const commentId = text(payload, "commentId")
+    if (path !== null) {
+      return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
+    }
   }
-  const docId = text(payload, "docId")
-  if (docId !== null) return docHref(docId, null)
+  const commentId = text(payload, "commentId")
+  // A doc comment mention is on the doc; older ones carried only the comment.
+  const docId =
+    text(payload, "docId") ?? (kind === "mention" && commentId !== null ? entityId : null)
+  if (docId !== null) {
+    // The doc page takes the comment from `?comment=` and moves to the project's address.
+    const path = docHref(docId, null)
+    return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
+  }
   const channelId = text(payload, "channelId")
   if (channelId !== null) {
     const rootId = text(payload, "rootId")
@@ -59,6 +79,8 @@ export const inboxHref = (notification: Notification): string | null => {
 export const snippetOf = (notification: Notification): string =>
   text(notification.payload, "preview") ??
   text(notification.payload, "snippet") ??
+  // A component's notification carries its own body.
+  text(notification.payload, "body") ??
   text(notification.payload, "summary") ??
   ""
 
@@ -93,7 +115,7 @@ export const inView = (notification: Notification, view: InboxView): boolean => 
   }
 }
 
-/** Notifications for one item (entity), newest first. */
+/** Notifications for one item (entity, or a component's group key), newest first. */
 export interface InboxGroup {
   readonly key: string
   readonly items: ReadonlyArray<Notification>
@@ -101,12 +123,16 @@ export interface InboxGroup {
   readonly unread: number
 }
 
-/** Groups already-sorted notifications (newest first) by the item they point at. */
+/**
+ * Groups already-sorted notifications (newest first) by the item they point at. A component
+ * notification names no entity: it groups by its group key, so folded ones stay together.
+ */
 export const groupByItem = (notifications: ReadonlyArray<Notification>): InboxGroup[] => {
   const byItem = new Map<string, Notification[]>()
   for (const notification of notifications) {
-    const bucket = byItem.get(notification.entityId)
-    if (bucket === undefined) byItem.set(notification.entityId, [notification])
+    const key = notification.entityId ?? notification.groupKey
+    const bucket = byItem.get(key)
+    if (bucket === undefined) byItem.set(key, [notification])
     else bucket.push(notification)
   }
   return [...byItem].flatMap(([key, items]) => {

@@ -1,4 +1,10 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test"
+import {
+  expect,
+  type APIRequestContext,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test"
 
 /** Base URL of the running server (set by `bun run e2e`). */
 export const BASE_URL = process.env.E2E_BASE_URL ?? ""
@@ -80,4 +86,63 @@ export const chooseView = async (page: Page, view: "Read" | "Edit" | "Source") =
     .getByRole("button", { name: /^View: / })
     .click()
   await page.getByRole("menuitemradio", { name: view, exact: true }).click()
+}
+
+interface Account {
+  readonly email: string
+  readonly name: string
+}
+
+const MEMBER_PASSWORD = "a member password 123"
+
+const memberContext = (browser: Browser) =>
+  browser.newContext({
+    baseURL: BASE_URL,
+    storageState: { cookies: [], origins: [] },
+    permissions: ["clipboard-read", "clipboard-write"],
+  })
+
+/** Signs in through the API, not the form, so the form keeps its rate limit for its own tests. */
+const signInMember = async (context: BrowserContext, { email, name }: Account) => {
+  const signedIn = await context.request.post("/api/auth/sign-in/email", {
+    data: { email, password: MEMBER_PASSWORD },
+    headers: { origin: BASE_URL },
+  })
+  if (!signedIn.ok()) throw new Error(`sign-in failed: ${signedIn.status()}`)
+  const page = await context.newPage()
+  return { context, page, name }
+}
+
+const join = async (owner: Page, context: BrowserContext, label: string): Promise<Account> => {
+  const email = `${unique(label.toLowerCase()).replaceAll(" ", ".")}@e2e.test`
+  const name = unique(label)
+  const invite = await api<{ url: string }>(owner.request, "POST", "/api/invites", {
+    email,
+    role: "member",
+  })
+  const token = new URL(invite.url).pathname.split("/").at(-1) ?? ""
+  const joined = await context.request.post("/api/join", {
+    data: { token, name, password: MEMBER_PASSWORD },
+    headers: { origin: BASE_URL },
+  })
+  if (!joined.ok()) throw new Error(`join failed: ${joined.status()}`)
+  return { email, name }
+}
+
+/** A new workspace member, signed in, in a browser context of their own. */
+export const newMember = async (owner: Page, browser: Browser, label = "Member") => {
+  const context = await memberContext(browser)
+  return signInMember(context, await join(owner, context, label))
+}
+
+let someone: Account | undefined
+
+/**
+ * A member for tests that need another person and not a new one: the same account every time, as
+ * the server allows only 20 joins in ten minutes.
+ */
+export const anotherMember = async (owner: Page, browser: Browser) => {
+  const context = await memberContext(browser)
+  someone ??= await join(owner, context, "Someone")
+  return signInMember(context, someone)
 }

@@ -12,6 +12,7 @@ import { WikilinkChip } from "../mentions/wikilink-chip.tsx"
 import { FileAttachmentCard, TaskEmbedCard } from "../docs/nodes.tsx"
 import { MathTex } from "../blocks/math.tsx"
 import { MermaidDiagram } from "../blocks/mermaid.tsx"
+import { ComponentDocBlock, parseBlockLanguage } from "../extensions/doc-block.tsx"
 import { TagChip } from "../tags/tag-chip.tsx"
 import { EmbedBlock } from "../docs/embed.tsx"
 
@@ -132,6 +133,9 @@ const renderNodes = (nodes: ReadonlyArray<JsonNode>, context: Context, key: stri
 const renderChildren = (node: JsonNode, context: Context, key: string): ReactNode[] =>
   renderNodes(childrenOf(node), context, key)
 
+/** Read-only component blocks never change their source. */
+const ignoreChange = () => undefined
+
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const
 
 /** Optional string attributes rendered as `data-*`, as the editor's `renderHTML` does. */
@@ -199,6 +203,18 @@ function renderNode(node: JsonNode, context: Context, key: string): ReactNode {
         .join("")
       if (language === "mermaid" && context.variant === "doc" && code.trim() !== "") {
         return <MermaidDiagram key={key} source={code} />
+      }
+      if (context.variant === "doc" && parseBlockLanguage(language) !== null) {
+        return (
+          <ComponentDocBlock
+            key={key}
+            portalKey={key}
+            language={language}
+            source={code}
+            editable={false}
+            onChange={ignoreChange}
+          />
+        )
       }
       return (
         <pre key={key}>

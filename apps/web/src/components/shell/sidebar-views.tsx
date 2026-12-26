@@ -50,6 +50,7 @@ import {
   type NavView,
   projectKeyFromPath,
   sidebarViewFor,
+  useLiveBadge,
   useNavigationEntries,
   VIEW_GROUPS,
 } from "./navigation.tsx"
@@ -81,7 +82,7 @@ function NavItem({
   entry,
   pathname,
   projectKey,
-  badge,
+  badge: fixedBadge,
 }: {
   readonly entry: NavEntry
   readonly pathname: string
@@ -89,6 +90,12 @@ function NavItem({
   readonly badge?: BadgeValue | undefined
 }) {
   const label = entry.label()
+  const live = useLiveBadge(entry.liveBadge)
+  const badge =
+    fixedBadge ??
+    (entry.liveBadge === undefined
+      ? undefined
+      : { count: live, label: entry.liveBadge.label(live) })
   const count = badge?.count ?? 0
   return (
     <SidebarMenuItem>
@@ -178,12 +185,12 @@ function BackItem() {
   )
 }
 
-/** The small key tile that stands for a project. */
+/** The icon-sized form of `ProjectKey`: the key tile that stands for a project in menus and the rail. */
 export function ProjectKeyTile({ projectKey }: { readonly projectKey: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-5 shrink-0 items-center justify-center rounded bg-recessed font-mono text-[10px] font-semibold text-fg ring-1 ring-line"
+      className="flex size-5 shrink-0 items-center justify-center rounded-md border border-line font-mono text-[10px] font-medium text-fg-muted"
     >
       {projectKey.slice(0, 3)}
     </span>
@@ -218,7 +225,7 @@ function RecentsGroup({ pathname }: { readonly pathname: string }) {
       onOpenChange={setRecentsOpen}
       className="px-2 py-1.5 group-data-collapsed/sidebar:hidden"
     >
-      <CollapsibleTrigger className="group/recents flex h-7 w-full items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11">
+      <CollapsibleTrigger className="group/recents flex h-7 w-full items-center gap-1 rounded-md px-2 text-start text-xs font-medium text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:h-11">
         <span className="flex-1">
           <Trans>Recents</Trans>
         </span>
@@ -235,14 +242,22 @@ function RecentsGroup({ pathname }: { readonly pathname: string }) {
             const to = hit.type === "project" ? `${hit.url}/board` : hit.url
             return (
               <SidebarMenuItem key={hit.entityId}>
-                <SidebarMenuButton
-                  render={<Link to={to} />}
-                  data-nav-key={`recent:${hit.entityId}`}
-                  isActive={pathname === to}
+                <EntityContextMenu
+                  target={{
+                    kind: "entity",
+                    ref: { id: hit.entityId, restricted: false, deleted: false },
+                    href: to,
+                  }}
                 >
-                  <Icon aria-hidden="true" className="text-fg-muted" />
-                  <SidebarMenuLabel title={titleOf(hit)}>{titleOf(hit)}</SidebarMenuLabel>
-                </SidebarMenuButton>
+                  <SidebarMenuButton
+                    render={<Link to={to} />}
+                    data-nav-key={`recent:${hit.entityId}`}
+                    isActive={pathname === to}
+                  >
+                    <Icon aria-hidden="true" className="text-fg-muted" />
+                    <SidebarMenuLabel title={titleOf(hit)}>{titleOf(hit)}</SidebarMenuLabel>
+                  </SidebarMenuButton>
+                </EntityContextMenu>
               </SidebarMenuItem>
             )
           })}
@@ -284,7 +299,7 @@ function ProjectRow({
           aria-label={pinned ? t`Unpin ${name}` : t`Pin ${name}`}
           title={pinned ? t`Unpin` : t`Pin to sidebar`}
           onClick={() => setProjectPinned(project.id, !pinned)}
-          className={`flex size-6 items-center justify-center rounded-md text-fg-muted outline-none hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:size-11 [&_svg]:size-3.5 ${pinned ? "" : "opacity-0 group-hover/menu-item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"}`}
+          className={`flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-tint hover:text-fg focus-visible:outline-2 focus-visible:outline-focus max-md:size-11 [&_svg]:size-3.5 ${pinned ? "" : "opacity-0 group-hover/menu-item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"}`}
         >
           {pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
         </button>

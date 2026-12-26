@@ -1,28 +1,40 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Key } from "react"
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type Key,
+} from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useVirtualizer } from "@tanstack/react-virtual"
+import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { Link, useNavigate, useParams } from "@tanstack/react-router"
 import { Archive, ArrowDown, Compass, Hash, Lock, MessagesSquare } from "lucide-react"
 import type { Message } from "@audit/domain/chat/schema"
-import type { ChannelId } from "@audit/domain/ids"
+import type { ChannelId, MessageId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Spinner } from "@audit/ui/spinner.tsx"
+import { announce } from "../../lib/announce.ts"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { channelQuery, chatKeys, messageChangeKeys, messagesQuery } from "../../lib/chat.ts"
 import { sendTyping, usePresence, useRealtimeScopes } from "../../lib/realtime.ts"
 import { useRecordRecent } from "../../lib/search.ts"
 import { useAiPageContext } from "../ai/ai-store.ts"
-import { EmptyState, ErrorMessage } from "../feedback.tsx"
+import { EmptyState, ErrorMessage, Pending } from "../feedback.tsx"
 import { ChannelAiMenu, ChannelAiReply, useChannelAi } from "./channel-ai-menu.tsx"
 import type { DetailsTab } from "./chat-model.ts"
 import { ChannelHeader } from "./channel-header.tsx"
 import { channelTitle } from "./channel-title.ts"
 import { Composer } from "./composer.tsx"
+import { FileDropTarget, useFileDrop } from "./file-drop.tsx"
 import { ChannelSettingsDialog, MessageToTaskDialog } from "./dialogs.tsx"
 import { MessageItem } from "./message-item.tsx"
 import { typingLabel } from "./typing.ts"
@@ -40,13 +52,49 @@ const paragraphDoc = (text: string): RichDoc => ({
 
 /** Within this distance of the end the timeline counts as "at the latest message". */
 const BOTTOM_SLACK = 80
+/** Within this distance of the top, the next older page loads. */
+const TOP_SLACK = 400
 
+/** A row's virtualizer key: a message's id, or a name starting with ":" for the other rows. */
+const rowKey = (row: Row): string => {
+  if (row.kind === "message") return row.message.id
+  if (row.kind === "day") return `:day-${row.day}`
+  return `:${row.kind}`
+}
+
+/**
+ * The row the reader is on: the first message row that starts at or below `top`, else the one
+ * `top` cuts. Day and unread dividers are skipped, because a page of older messages from the same
+ * day moves the day's divider to the top of that page, so a divider at the top stays at the top
+ * while everything shifts. A message cut by the top edge can change height when a page lands (it
+ * joins the group of the page's last message), so the first whole one is preferred. Read from the
+ * virtualizer's own keys, so it matches the layout it has, even mid-commit.
+ */
+const firstMessageAt = (virtualizer: Virtualizer<HTMLDivElement, Element>, top: number) => {
+  // Looking the offset up rebuilds `measurementsCache` from the sizes measured since the render.
+  const start = virtualizer.getVirtualItemForOffset(top)?.index ?? 0
+  const measurements = virtualizer.measurementsCache
+  let cut: (typeof measurements)[number] | undefined
+  for (let index = start; index < measurements.length; index++) {
+    const item = measurements[index]
+    if (item === undefined || String(item.key).startsWith(":") || item.end <= top) continue
+    if (item.start >= top) return item
+    cut ??= item
+  }
+  return cut
+}
+
+/**
+ * Heights of rows not measured yet, as one-line rows measure when drawn. An estimate far off (it
+ * was 28 px for a compact message that measures 46) moves every row below an older page as the
+ * page is measured, and each move is a scroll correction.
+ */
 const estimateRow = (row: Row | undefined): number => {
-  if (row === undefined) return 64
+  if (row === undefined) return 51
   if (row.kind === "intro") return 120
-  if (row.kind === "day") return 40
-  if (row.kind === "divider") return 28
-  return row.compact ? 28 : 64
+  if (row.kind === "day") return 46
+  if (row.kind === "divider") return 24
+  return row.compact ? 46 : 51
 }
 
 /** The skeleton of a timeline while the first page loads, shaped like messages. */
@@ -69,17 +117,19 @@ function TimelineSkeleton() {
 /** While the header loads: the same frame as a loaded conversation, so nothing shifts. */
 function ConversationSkeleton() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-surface" aria-busy="true">
-      <div className="flex h-12 shrink-0 items-center border-b border-hairline px-4">
-        <Skeleton className="h-4 w-40" />
+    <Pending>
+      <div className="flex min-h-0 flex-1 flex-col bg-surface" aria-busy="true">
+        <div className="flex h-12 shrink-0 items-center border-b border-hairline px-4">
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <div className="min-h-0 flex-1">
+          <TimelineSkeleton />
+        </div>
+        <div className="shrink-0 px-3 pt-5 pb-3 md:px-4">
+          <Skeleton className="h-[86px] w-full rounded-lg" />
+        </div>
       </div>
-      <div className="min-h-0 flex-1">
-        <TimelineSkeleton />
-      </div>
-      <div className="shrink-0 px-3 pt-5 pb-3 md:px-4">
-        <Skeleton className="h-[86px] w-full rounded-lg" />
-      </div>
-    </div>
+    </Pending>
   )
 }
 
@@ -110,7 +160,6 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   const [draft, setDraft] = useState<{ key: number; body: RichDoc } | null>(null)
   const [showJump, setShowJump] = useState(false)
   const [unseen, setUnseen] = useState(0)
-  const [announcement, setAnnouncement] = useState("")
   useAiPageContext(channelId)
   const ai = useChannelAi(channelId, (text) =>
     setDraft((previous) => ({ key: (previous?.key ?? 0) + 1, body: paragraphDoc(text) })),
@@ -127,10 +176,11 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   }, [channel, channelId])
 
   const allMessages = useMemo(
-    () => (messages.data?.pages ?? []).flatMap((page) => page.messages),
+    // Newest page first, each page oldest message first.
+    () => (messages.data?.pages ?? []).toReversed().flatMap((page) => page.messages),
     [messages.data],
   )
-  const atStart = messages.isSuccess && !messages.hasPreviousPage
+  const atStart = messages.isSuccess && !messages.hasNextPage
   const todayLabel = t`Today`
   const yesterdayLabel = t`Yesterday`
   const locale = i18n.locale
@@ -139,31 +189,32 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
       buildRows(
         allMessages,
         anchor?.channelId === channelId ? anchor.lastRead : null,
+        meId,
         { today: todayLabel, yesterday: yesterdayLabel, locale },
         atStart,
       ),
-    [allMessages, anchor, channelId, todayLabel, yesterdayLabel, locale, atStart],
+    [allMessages, anchor, channelId, meId, todayLabel, yesterdayLabel, locale, atStart],
   )
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
   const lastSent = useRef<string | null>(null)
   const initialScrolled = useRef(false)
-  // The row at the top of the viewport while an older page loads, and its distance from the top.
-  // Once the page is in, it is held for a moment while the new rows above are measured.
-  const prependAnchor = useRef<{ key: Key; offset: number; settleUntil: number | null } | null>(
-    null,
-  )
+  // From the moment an older page is asked for: the message row the reader is on and its distance
+  // from the top of the viewport. Put back there once the page has `landed`, then held there while
+  // the rows around it are measured, until the reader scrolls.
+  const readingAnchor = useRef<{ key: Key; offset: number; landed: boolean } | null>(null)
+  const [, redraw] = useReducer((count: number) => count + 1, 0)
   const seenNewest = useRef<string | null>(null)
 
   useEffect(() => {
     initialScrolled.current = false
+    readingAnchor.current = null
     lastSent.current = null
     atBottom.current = true
     seenNewest.current = null
     setShowJump(false)
     setUnseen(0)
-    setAnnouncement("")
   }, [channelId])
 
   const stickToBottom = () => {
@@ -179,28 +230,32 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
     overscan: 8,
     getItemKey: (index) => {
       const row = rows[index]
-      if (row === undefined) return index
-      if (row.kind === "message") return row.message.id
-      if (row.kind === "day") return `day-${row.day}`
-      return row.kind
+      return row === undefined ? `:${index}` : rowKey(row)
     },
-    // Rows grow after they render (images load, previews resolve): hold the row a prepended
-    // page anchored, or stay on the latest message when that is where the reader is. Rows above
-    // the viewport are otherwise compensated by the library.
-    onChange: (instance) => {
-      const pending = prependAnchor.current
-      const el = scrollRef.current
-      if (pending !== null && pending.settleUntil !== null && el !== null) {
-        if (performance.now() < pending.settleUntil) {
-          const item = instance.measurementsCache.find((entry) => entry.key === pending.key)
-          if (item !== undefined) el.scrollTop = item.start - pending.offset
-          return
-        }
-        prependAnchor.current = null
-      }
-      stickToBottom()
-    },
+    // Rows grow after they render (images load, previews resolve, a message opens for editing):
+    // stay on the latest message when that is where the reader is.
+    onChange: stickToBottom,
   })
+
+  // Rows measured or resized above the reader's message row (the held one, else `firstMessageAt`)
+  // move the scroll position by the same amount, so that row stays still: a page of older messages
+  // measuring in, images loading, an edit above. The library's default leaves out rows that span
+  // the top edge and any row while scrolling up, which made the view jump during a fast scroll up.
+  useLayoutEffect(() => {
+    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
+      const held = readingAnchor.current
+      if (held !== null) {
+        // The virtualizer's own keys, so the index matches its layout even mid-commit.
+        const { count, getItemKey } = instance.options
+        for (let index = 0; index < count; index++) {
+          if (getItemKey(index) === held.key) return item.index < index
+        }
+      }
+      const top = instance.scrollOffset ?? 0
+      const reading = firstMessageAt(instance, top)
+      return reading === undefined ? item.start < top : item.index < reading.index
+    }
+  }, [virtualizer])
 
   // Initial position: the divider if there is unread history, otherwise the newest message.
   useLayoutEffect(() => {
@@ -222,16 +277,27 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
     const el = scrollRef.current
     // Wait for the initial position (it needs the read anchor) before following anything.
     if (el === null || !initialScrolled.current) return
-    const pending = prependAnchor.current
-    if (pending !== null) {
-      // Put the same row back at the same place, whatever was measured or added above it.
-      const item = virtualizer.measurementsCache.find((entry) => entry.key === pending.key)
-      if (item !== undefined) el.scrollTop = item.start - pending.offset
-      if (!messages.isFetchingPreviousPage) pending.settleUntil = performance.now() + 500
+    const anchor = readingAnchor.current
+    if (anchor !== null && !anchor.landed) {
+      if (messages.isFetchingNextPage) return
+      anchor.landed = true
+      // Put the same row back at the same place, whatever was added above it. The new rows drawn
+      // at the old position were measured since the render: `getTotalSize` rebuilds the layout
+      // from those sizes (`measurementsCache` alone is rebuilt lazily). The virtualizer learns
+      // the position now, not at the next scroll event, so the rows it measures before then are
+      // compensated from here instead of from the old position.
+      virtualizer.getTotalSize()
+      const item = virtualizer.measurementsCache.find((entry) => entry.key === anchor.key)
+      if (item === undefined) return
+      el.scrollTop = item.start - anchor.offset
+      virtualizer.scrollOffset = el.scrollTop
+      // The rows drawn are those of the old position; an update from a layout effect renders
+      // before the paint, so the first frame shows the rows around the held one, not a gap.
+      redraw()
     } else if (atBottom.current) {
       el.scrollTop = el.scrollHeight
     }
-  }, [rows, virtualizer, messages.isFetchingPreviousPage])
+  }, [rows, virtualizer, messages.isFetchingNextPage])
 
   // The composer growing, the AI reply opening or the phone keyboard shrink the timeline: keep
   // the last message in view when it was in view.
@@ -244,16 +310,21 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   }, [])
 
   // New messages from others: counted on the jump button while reading history, and announced
-  // to screen readers in one polite summary per batch (never the whole list again).
+  // through the shell's live region in one polite summary per batch (never the whole list again).
+  // Thread replies are said by the open thread, not here.
+  // An empty channel counts as seen up to "", so its very first message is said too.
   useEffect(() => {
-    const newest = allMessages[allMessages.length - 1]
-    if (newest === undefined) return
+    if (!messages.isSuccess) return
+    const newest = allMessages.at(-1)?.id ?? ""
     const previous = seenNewest.current
-    seenNewest.current = newest.id
-    if (previous === null || newest.id <= previous) return
+    seenNewest.current = newest
+    if (previous === null || newest <= previous) return
     const fresh = allMessages.filter(
       (message) =>
-        message.id > previous && message.author.id !== meId && message.deletedAt === null,
+        message.id > previous &&
+        message.author.id !== meId &&
+        message.deletedAt === null &&
+        message.threadRootId === null,
     )
     const [first] = fresh
     if (first === undefined) return
@@ -261,14 +332,14 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
     const names = [...new Set(fresh.map((message) => message.author.name))]
     const excerpt =
       first.bodyText.length > 140 ? `${first.bodyText.slice(0, 140)}…` : first.bodyText
-    setAnnouncement(
+    announce(
       fresh.length === 1
         ? t`${first.author.name}: ${excerpt}`
         : names.length <= 3
           ? t`${fresh.length} new messages from ${names.join(", ")}`
           : t`${fresh.length} new messages`,
     )
-  }, [allMessages, meId, t])
+  }, [allMessages, messages.isSuccess, meId, t])
 
   const markRead = () => {
     const el = scrollRef.current
@@ -300,12 +371,42 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   })
 
   const captureAnchor = (el: HTMLElement) => {
-    const item = virtualizer.getVirtualItems().find((entry) => entry.end > el.scrollTop)
-    prependAnchor.current =
+    const item = firstMessageAt(virtualizer, el.scrollTop)
+    readingAnchor.current =
       item === undefined
         ? null
-        : { key: item.key, offset: item.start - el.scrollTop, settleUntil: null }
+        : { key: item.key, offset: item.start - el.scrollTop, landed: false }
   }
+
+  /** Lets go of a landed page's row once a scroll moved it: that one is the reader's own. */
+  const releaseAnchor = (el: HTMLElement) => {
+    const held = readingAnchor.current
+    if (held === null || !held.landed) return
+    // A correction (ours, or the virtualizer's for a row measured above) leaves the row in place.
+    virtualizer.getTotalSize()
+    const item = virtualizer.measurementsCache.find((entry) => entry.key === held.key)
+    if (item === undefined || Math.abs(item.start - el.scrollTop - held.offset) > 1) {
+      readingAnchor.current = null
+    }
+  }
+
+  /** Loads the next older page when the top is in reach; the reader's row is held meanwhile. */
+  const loadOlderNearTop = (el: HTMLElement) => {
+    if (el.scrollTop >= TOP_SLACK || !messages.hasNextPage) return
+    captureAnchor(el)
+    // A call while a page is on its way joins it instead of starting over.
+    void messages.fetchNextPage({ cancelRefetch: false })
+  }
+
+  // A page that lands with the top still in reach (a fast scroll up, Home, or a page shorter than
+  // the viewport) asks for the next one: the view stays still, so no scroll event would.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el === null || !initialScrolled.current || messages.isFetchingNextPage) return
+    loadOlderNearTop(el)
+    // Runs when a page is in (`rows`); `loadOlderNearTop` reads the query's current state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, messages.hasNextPage, messages.isFetchingNextPage])
 
   const onScroll = () => {
     const el = scrollRef.current
@@ -315,18 +416,23 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
     setShowJump(!bottom)
     if (bottom) setUnseen(0)
     markRead()
-    if (messages.isFetchingPreviousPage) captureAnchor(el)
-    // A scroll after the page settled is the reader's own: stop holding the row.
-    else if (
-      prependAnchor.current?.settleUntil != null &&
-      performance.now() > prependAnchor.current.settleUntil
-    )
-      prependAnchor.current = null
-    else if (el.scrollTop < 400 && messages.hasPreviousPage) {
+    // While a page loads, follow the reader: the row to hold is the one they are on when it lands.
+    if (messages.isFetchingNextPage) {
       captureAnchor(el)
-      void messages.fetchPreviousPage()
+      return
     }
+    releaseAnchor(el)
+    loadOlderNearTop(el)
   }
+
+  const openThread = useCallback(
+    (messageId: MessageId) =>
+      void navigate({
+        to: "/c/$channelId/t/$threadId",
+        params: { channelId, threadId: messageId },
+      }),
+    [navigate, channelId],
+  )
 
   const jumpToLatest = () => {
     atBottom.current = true
@@ -342,16 +448,25 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
 
   const join = useMutation({
     mutationFn: () => callApi((api) => api.chat.joinChannel({ params: { channelId } })),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      const joined = header.data?.channel
+      if (joined !== undefined) announce(t`You joined ${channelTitle(joined)}`)
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: chatKeys.channels }),
         queryClient.invalidateQueries({ queryKey: chatKeys.browse }),
         queryClient.invalidateQueries({ queryKey: chatKeys.channel(channelId) }),
-      ]),
+      ])
+    },
     onError: (caught) => setError(caught),
   })
 
   const typing = viewers.filter((viewer) => viewer.typing && viewer.userId !== meId)
+  const attachFiles = useRef<((files: ReadonlyArray<File>) => void) | null>(null)
+  const { over: dropping, dropProps } = useFileDrop(
+    header.data?.channel.isMember === true && header.data.channel.archivedAt === null
+      ? (files) => attachFiles.current?.(files)
+      : null,
+  )
 
   if (header.isPending) return <ConversationSkeleton />
   if (header.isError) {
@@ -424,7 +539,12 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
   )
 
   return (
-    <section aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col bg-surface">
+    <section
+      aria-labelledby={titleId}
+      className="relative flex min-h-0 flex-1 flex-col bg-surface"
+      {...dropProps}
+    >
+      {dropping ? <FileDropTarget /> : null}
       <ChannelHeader
         data={data}
         titleId={titleId}
@@ -434,14 +554,26 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
       />
 
       <div className="relative min-h-0 flex-1">
+        {/* A focusable scroll region: it takes the scrolling keys, Home among them (below). */}
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <section
           ref={scrollRef}
           onScroll={onScroll}
+          onKeyDown={(event) => {
+            // Home is the top of what is loaded. The browser's own Home targets the top of the
+            // rows as estimated, and rows measured on the way (each correction holding the row
+            // read) stop it short of the top. The virtualizer's command re-aims at the first row
+            // as rows are measured. Inside a row (a message being edited) Home moves the caret.
+            if (event.key !== "Home" || event.target !== event.currentTarget) return
+            if (event.altKey || event.shiftKey) return
+            event.preventDefault()
+            virtualizer.scrollToIndex(0, { align: "start" })
+          }}
           // Focusable so the timeline scrolls from the keyboard (Page Up/Down, arrows).
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           aria-label={t`Messages in ${title}`}
-          className="h-full overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+          className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         >
           {messages.isPending ? <TimelineSkeleton /> : null}
           {messages.isError ? (
@@ -486,13 +618,8 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
                       meId={meId}
                       canPin
                       threadActive={row.message.id === activeThreadId}
-                      onOpenThread={(messageId) =>
-                        void navigate({
-                          to: "/c/$channelId/t/$threadId",
-                          params: { channelId, threadId: messageId },
-                        })
-                      }
-                      onCreateTask={(message) => setTaskFrom(message)}
+                      onOpenThread={openThread}
+                      onCreateTask={setTaskFrom}
                     />
                   )}
                 </div>
@@ -501,7 +628,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
           </div>
           <div className="h-3" />
         </section>
-        {messages.isFetchingPreviousPage ? (
+        {messages.isFetchingNextPage ? (
           <p className="pointer-events-none absolute top-2 start-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-fg-muted shadow-sm rtl:translate-x-1/2">
             <Spinner className="size-3" />
             <Trans>Loading older messages…</Trans>
@@ -522,10 +649,6 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
         ) : null}
       </div>
 
-      <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {announcement}
-      </p>
-
       <ChannelAiReply ai={ai} />
 
       <div className="shrink-0 px-3 pb-3 md:px-4">
@@ -544,6 +667,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
             initial={draft?.body}
             draftKey={`channel:${channelId}`}
             docParentId={data.channel.projectId}
+            attachFilesRef={attachFiles}
             placeholder={t`Message ${title}`}
             submitLabel={t`Send`}
             onTyping={(typingNow) => sendTyping(scope, typingNow)}

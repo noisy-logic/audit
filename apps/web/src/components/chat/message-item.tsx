@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type PointerEvent } from "react"
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -9,12 +9,14 @@ import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
+import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
 import { callApi } from "../../lib/api.ts"
 import { messageChangeKeys } from "../../lib/chat.ts"
 import { initials } from "../shell/path.ts"
+import { useTimeZone } from "../use-me.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { Composer } from "./composer.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
@@ -45,27 +47,27 @@ function Gutter({
   message,
   compact,
   locale,
+  timeZone,
 }: {
   readonly message: Message
   readonly compact: boolean
   readonly locale: string
+  readonly timeZone: string | undefined
 }) {
   if (compact) {
     return (
       <time
         className="block pt-0.5 text-end text-[11px] leading-5 text-fg-muted opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100"
         dateTime={new Date(message.createdAt).toISOString()}
-        title={formatMessageTime(message.createdAt, locale, "full")}
+        title={formatMessageTime(message.createdAt, locale, "full", timeZone)}
       >
-        {formatMessageTime(message.createdAt, locale, "short")}
+        {formatMessageTime(message.createdAt, locale, "short", timeZone)}
       </time>
     )
   }
   return (
-    <Avatar className="mt-0.5 size-8 rounded-md">
-      <AvatarFallback className="bg-tint rounded-md">
-        {initials(message.author.name)}
-      </AvatarFallback>
+    <Avatar className="mt-0.5 size-8">
+      <AvatarFallback className="bg-tint">{initials(message.author.name)}</AvatarFallback>
     </Avatar>
   )
 }
@@ -86,8 +88,12 @@ interface MessageItemProps {
  * One chat message: avatar and name (unless it continues a group), body, reactions, the thread's
  * reply summary, and an action row that floats in on hover, focus or tap. The same actions are
  * on right-click (or long-press) and in the "…" menu. Own messages can be edited and deleted.
+ *
+ * Memoized: a list renders a row again only when its message (kept by the query client's
+ * structural sharing while unchanged) or one of its other props changes, so callers pass stable
+ * callbacks.
  */
-export function MessageItem({
+export const MessageItem = memo(function MessageItem({
   message,
   channelId,
   meId,
@@ -98,8 +104,21 @@ export function MessageItem({
   onCreateTask,
 }: MessageItemProps) {
   const { t, i18n } = useLingui()
+  const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
+  // Leaving the editor puts focus back on the message's More actions, where editing started.
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const returnFocus = useRef(false)
+  const stopEditing = () => {
+    returnFocus.current = true
+    setEditing(false)
+  }
+  useEffect(() => {
+    if (editing || !returnFocus.current) return
+    returnFocus.current = false
+    toolbarRef.current?.querySelector<HTMLElement>("button:last-of-type")?.focus()
+  }, [editing])
   const [picking, setPicking] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const isTouched = useSyncExternalStore(
@@ -141,7 +160,7 @@ export function MessageItem({
       <button
         type="button"
         onClick={() => onOpenThread(message.id)}
-        className="group/replies relative mt-1 -ms-1 flex h-7 max-w-full items-center gap-2 rounded-md px-1 text-sm outline-none hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2 after:inset-x-0 md:after:hidden"
+        className="group/replies relative mt-1 -ms-1 flex h-7 max-w-full items-center gap-2 rounded-md px-1 text-sm hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2 after:inset-x-0 md:after:hidden"
       >
         <MessageSquare className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
         <span className="font-medium text-link group-hover/replies:underline">
@@ -149,7 +168,7 @@ export function MessageItem({
         </span>
         {message.lastReplyAt === null ? null : (
           <span className="truncate text-xs text-fg-muted">
-            {t`Last reply ${formatMessageTime(message.lastReplyAt, i18n.locale, "short")}`}
+            {t`Last reply ${formatMessageTime(message.lastReplyAt, i18n.locale, "short", timeZone)}`}
           </span>
         )}
       </button>
@@ -188,14 +207,14 @@ export function MessageItem({
   const rowVisible = isTouched || picking
   const article = (
     <article
-      aria-label={t`Message`}
+      aria-label={t`${message.author.name}, ${formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}`}
       onPointerUp={onPointerUp}
       className={`group/message relative flex gap-3 px-4 ${compact ? "py-0.5" : "pt-2 pb-0.5"} ${
         threadActive ? "bg-tint" : message.pinned ? "bg-warning/5" : "hover:bg-elevated"
       } ${rowVisible ? "bg-elevated" : ""} focus-within:bg-elevated`}
     >
       <div className="w-8 shrink-0">
-        <Gutter message={message} compact={compact} locale={i18n.locale} />
+        <Gutter message={message} compact={compact} locale={i18n.locale} timeZone={timeZone} />
       </div>
       <div className="min-w-0 flex-1">
         {message.pinned || message.saved ? (
@@ -222,9 +241,9 @@ export function MessageItem({
             <time
               className="shrink-0 text-xs text-fg-muted"
               dateTime={new Date(message.createdAt).toISOString()}
-              title={formatMessageTime(message.createdAt, i18n.locale, "full")}
+              title={formatMessageTime(message.createdAt, i18n.locale, "full", timeZone)}
             >
-              {formatMessageTime(message.createdAt, i18n.locale, "short")}
+              {formatMessageTime(message.createdAt, i18n.locale, "short", timeZone)}
             </time>
           </header>
         )}
@@ -237,7 +256,8 @@ export function MessageItem({
               submitLabel={t`Save`}
               submitIcon={Check}
               initial={message.body as RichDoc}
-              onCancel={() => setEditing(false)}
+              focusOnMount
+              onCancel={stopEditing}
               onSubmit={async (body) => {
                 await callApi((api) =>
                   api.chat.editMessage({
@@ -245,7 +265,7 @@ export function MessageItem({
                     payload: { body, version: message.version },
                   }),
                 )
-                setEditing(false)
+                stopEditing()
                 await invalidate()
               }}
             />
@@ -275,7 +295,7 @@ export function MessageItem({
                 }
                 disabled={run.isPending}
                 onClick={() => react(reaction.emoji)}
-                className={`relative flex h-6 items-center gap-1 rounded-full border px-2 text-xs outline-none focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2.5 after:inset-x-0 md:after:hidden ${
+                className={`relative flex h-6 items-center gap-1 rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-focus after:absolute after:-inset-y-2.5 after:inset-x-0 md:after:hidden ${
                   reaction.mine
                     ? "border-accent/50 bg-accent/10 font-medium text-fg-strong"
                     : "border-line bg-surface text-fg hover:bg-tint"
@@ -293,8 +313,8 @@ export function MessageItem({
       </div>
 
       {editing ? null : (
-        <div
-          role="toolbar"
+        <Toolbar
+          ref={toolbarRef}
           aria-label={t`Message actions`}
           className={`absolute -top-3 end-4 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5 shadow-sm group-hover/message:opacity-100 group-focus-within/message:opacity-100 ${
             rowVisible ? "opacity-100" : "opacity-0"
@@ -333,7 +353,7 @@ export function MessageItem({
               </TooltipTrigger>
               <TooltipContent>{t`Add reaction`}</TooltipContent>
             </Tooltip>
-            <PopoverContent align="end" className="w-auto p-1">
+            <PopoverContent align="end" className="w-auto p-1" aria-label={t`Add reaction`}>
               <div className="flex gap-0.5">
                 {REACTION_EMOJIS.map((emoji) => (
                   <Button
@@ -374,10 +394,10 @@ export function MessageItem({
             </Tooltip>
           )}
           <EntityActionsButton target={actionTarget} label={t`More actions`} size="icon-sm" />
-        </div>
+        </Toolbar>
       )}
     </article>
   )
   if (editing) return article
   return <EntityContextMenu target={actionTarget}>{article}</EntityContextMenu>
-}
+})

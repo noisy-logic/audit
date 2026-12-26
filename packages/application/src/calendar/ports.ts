@@ -112,6 +112,8 @@ export interface AccessGrant {
 export interface CalendarStoreShape {
   /** The live event row `id`, or `undefined` when it or its entity is gone. */
   readonly findLiveEvent: (id: EventId) => Effect.Effect<EventRow | undefined>
+  /** Who created entity `id`, or `null` when it is unknown or gone. */
+  readonly findCreator: (id: EventId) => Effect.Effect<UserId | null>
   /** Live overrides of a series, optionally only those whose original start is at or after `from`. */
   readonly listLiveOverrides: (
     seriesId: EventId,

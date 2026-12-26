@@ -165,15 +165,15 @@ describe("file tree selection", () => {
       />,
       { route: `/docs/${id(1)}` },
     )
-    fireEvent.click(view.getByRole("button", { name: "Beta" }), { altKey: true })
+    fireEvent.click(view.getByRole("link", { name: "Beta" }), { altKey: true })
     let bar = view.getByRole("toolbar", { name: "Selected documents" })
     expect(bar.textContent).toContain("1 selected")
-    fireEvent.click(view.getByRole("button", { name: "Delta" }), { shiftKey: true })
+    fireEvent.click(view.getByRole("link", { name: "Delta" }), { shiftKey: true })
     bar = view.getByRole("toolbar", { name: "Selected documents" })
     expect(bar.textContent).toContain("3 selected")
     expect(
       view.getAllByRole("treeitem").filter((row) => row.getAttribute("aria-selected") === "true"),
-    ).toHaveLength(4)
+    ).toHaveLength(3)
     expect(within(bar).getByRole("button", { name: "Move…" })).toBeDefined()
     expect(within(bar).getByRole("button", { name: "Delete…" })).toBeDefined()
     fireEvent.click(within(bar).getByRole("button", { name: "Bookmark" }))

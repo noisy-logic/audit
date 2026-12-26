@@ -7,12 +7,14 @@ import { AtSign, CalendarRange, FolderKanban, Search, SearchX, User } from "luci
 import type { ProjectId, UserId } from "@audit/domain/ids"
 import type { SearchHit, SearchQuery } from "@audit/domain/search/schema"
 import { Button } from "@audit/ui/button.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { EntityContextMenu } from "../components/actions/entity-menu.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { ComponentSearchResults } from "../components/extensions/search-results.tsx"
 import { FilterBar, FilterOptions } from "../components/filter-bar.tsx"
 import { EntityTypeIcon, useEntityTypeLabel } from "../components/search/entity-type.tsx"
 import { linkTo } from "../lib/entity-links.ts"
@@ -344,6 +346,7 @@ function SearchPage() {
               )}
             </TableCard>
           )}
+          <ComponentSearchResults query={params.q} />
         </section>
       </div>
     </PageBody>
@@ -442,22 +445,23 @@ function DateRangeEditor({
   readonly onApply: (from: string | undefined, to: string | undefined) => void
 }) {
   const { t } = useLingui()
+  const [start, setStart] = useState(from ?? "")
+  const [end, setEnd] = useState(to ?? "")
   return (
     <form
       className="grid gap-3 p-3"
       onSubmit={(event) => {
         event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        onApply(text(data.get("from")), text(data.get("to")))
+        onApply(text(start), text(end))
       }}
     >
       <div className="grid gap-1">
         <Label htmlFor="search-from">{t`From`}</Label>
-        <Input id="search-from" name="from" type="date" defaultValue={from ?? ""} />
+        <DateField id="search-from" clearable value={start} max={end} onValueChange={setStart} />
       </div>
       <div className="grid gap-1">
         <Label htmlFor="search-to">{t`To`}</Label>
-        <Input id="search-to" name="to" type="date" defaultValue={to ?? ""} />
+        <DateField id="search-to" clearable value={end} min={start} onValueChange={setEnd} />
       </div>
       <Button type="submit" size="sm">
         {t`Apply`}
@@ -465,6 +469,9 @@ function DateRangeEditor({
     </form>
   )
 }
+
+const HIT_LINK =
+  "block truncate text-base font-medium text-fg-strong outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-2 focus-visible:after:ring-focus focus-visible:after:ring-inset"
 
 function ResultRow({
   hit,
@@ -496,12 +503,16 @@ function ResultRow({
           <EntityTypeIcon type={hit.type} />
         </span>
         <div className="min-w-0 flex-1 space-y-1">
-          <Link
-            {...linkTo(hit.url)}
-            className="block truncate text-base font-medium text-fg-strong outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-2 focus-visible:after:ring-focus focus-visible:after:ring-inset"
-          >
-            {hit.title}
-          </Link>
+          {hit.url.startsWith("/files/") ? (
+            // A file's preview is served outside the app's routes.
+            <a href={hit.url} target="_blank" rel="noopener" className={HIT_LINK}>
+              {hit.title}
+            </a>
+          ) : (
+            <Link {...linkTo(hit.url)} className={HIT_LINK}>
+              {hit.title}
+            </Link>
+          )}
           {hit.snippet !== "" && (
             <p className="line-clamp-2 text-sm text-fg-muted">
               {snippetParts(hit.snippet).map((part, index) =>
@@ -518,16 +529,23 @@ function ResultRow({
               )}
             </p>
           )}
+          {/* Each separator travels with the part after it, so a wrapped line never ends on "·". */}
           <p className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
             <span>{typeLabel}</span>
             {project !== undefined && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{project}</span>
-              </>
+              <span>
+                <span aria-hidden="true" className="me-2">
+                  ·
+                </span>
+                {project}
+              </span>
             )}
-            <span aria-hidden="true">·</span>
-            <span>{date}</span>
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="me-2">
+                ·
+              </span>
+              {date}
+            </span>
           </p>
         </div>
       </li>

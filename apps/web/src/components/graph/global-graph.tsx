@@ -10,6 +10,7 @@ import type { DocId, ProjectId } from "@audit/domain/ids"
 import { Settings2 } from "lucide-react"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
@@ -44,7 +45,10 @@ export function GlobalGraph({
 }) {
   const { t } = useLingui()
   const [tagDraft, setTagDraft] = useState(search.tag ?? "")
-  const [settingsOpen, setSettingsOpen] = useState(true)
+  // Open on wide screens, as Obsidian's; on a phone the panel would cover the graph.
+  const [settingsOpen, setSettingsOpen] = useState(
+    () => window.matchMedia("(min-width: 768px)").matches,
+  )
   const docs = useQuery(docTreeQuery(projectId))
   const graph = useQuery(
     graphQuery({
@@ -122,20 +126,22 @@ export function GlobalGraph({
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
           <Label htmlFor="graph-from">{t`Updated from`}</Label>
-          <Input
+          <DateField
             id="graph-from"
-            type="date"
+            clearable
+            max={search.to ?? ""}
             value={search.from ?? ""}
-            onChange={(event) => onSearchChange({ from: day(event.target.value) })}
+            onValueChange={(value) => onSearchChange({ from: day(value) })}
           />
         </div>
         <div className="space-y-1">
           <Label htmlFor="graph-to">{t`Updated to`}</Label>
-          <Input
+          <DateField
             id="graph-to"
-            type="date"
+            clearable
+            min={search.from ?? ""}
             value={search.to ?? ""}
-            onChange={(event) => onSearchChange({ to: day(event.target.value) })}
+            onValueChange={(value) => onSearchChange({ to: day(value) })}
           />
         </div>
       </div>

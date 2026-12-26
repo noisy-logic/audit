@@ -3,7 +3,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Option, Schema } from "effect"
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useState, type FormEvent } from "react"
 import { EntityId, UserId } from "@audit/domain/ids"
 import type { AccessGrant, PersonGrant } from "@audit/domain/admin/schema"
 import { Badge } from "@audit/ui/badge.tsx"
@@ -21,7 +21,13 @@ import {
   TableRow,
 } from "@audit/ui/table.tsx"
 import { KeyRound, Lock, Search, UserRound } from "lucide-react"
-import { EmptyState, ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
+import {
+  EmptyState,
+  ErrorMessage,
+  LoadingRows,
+  PageHeader,
+  SettingsCard,
+} from "../components/feedback.tsx"
 import { fieldWidth } from "../components/form.tsx"
 import { EntityChip } from "../components/mentions/entity-chip.tsx"
 import { applySearchPatch, TableSkeleton, type SearchPatch } from "../components/settings/parts.tsx"
@@ -57,7 +63,7 @@ function AccessPage() {
         title={t`Access review`}
         description={t`See who can reach an item, and what a person can reach. Read only.`}
       />
-      <div className="space-y-10">
+      <div className="space-y-6">
         <ItemAccess
           entityId={Option.getOrUndefined(decodeEntityId(search.item))}
           raw={search.item}
@@ -89,30 +95,6 @@ function useNames(): Names {
     team: (id: string | null): string =>
       teams.data?.find((team) => team.id === id)?.name ?? id ?? t`Unknown`,
   }
-}
-
-function Section({
-  id,
-  title,
-  description,
-  children,
-}: {
-  readonly id: string
-  readonly title: string
-  readonly description: string
-  readonly children: ReactNode
-}) {
-  return (
-    <section aria-labelledby={id} className="space-y-4">
-      <div className="space-y-1">
-        <h2 id={id} className="text-lg font-semibold text-fg-strong">
-          {title}
-        </h2>
-        <p className="text-fg-muted">{description}</p>
-      </div>
-      {children}
-    </section>
-  )
 }
 
 function ItemAccess({
@@ -151,8 +133,8 @@ function ItemAccess({
   }
 
   return (
-    <Section
-      id="item-access"
+    <SettingsCard
+      stacked
       title={t`Item access`}
       description={t`Enter an item ID to see its direct grants and effective access.`}
     >
@@ -212,7 +194,7 @@ function ItemAccess({
                 <Trans>No grants on this item or its containers.</Trans>
               </p>
             ) : (
-              <Table stacked>
+              <Table stacked aria-label={t`Grants`}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>
@@ -250,7 +232,7 @@ function ItemAccess({
                 <Trans>No active member can reach this item.</Trans>
               </p>
             ) : (
-              <Table stacked>
+              <Table stacked aria-label={t`Effective access`}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>
@@ -276,7 +258,7 @@ function ItemAccess({
           </TableCard>
         </div>
       )}
-    </Section>
+    </SettingsCard>
   )
 }
 
@@ -308,8 +290,8 @@ function PersonAccess({
   )
 
   return (
-    <Section
-      id="person-access"
+    <SettingsCard
+      stacked
       title={t`Person access`}
       description={t`Choose a person to see every container they can reach and why.`}
     >
@@ -390,7 +372,7 @@ function PersonAccess({
               {grants.length === 0 ? (
                 <p className="p-4 text-fg-muted">{t`No containers match.`}</p>
               ) : (
-                <Table stacked>
+                <Table stacked aria-label={t`Containers this person can reach`}>
                   <TableHeader>
                     <TableRow>
                       <TableHead>
@@ -430,7 +412,7 @@ function PersonAccess({
           )}
         </div>
       )}
-    </Section>
+    </SettingsCard>
   )
 }
 

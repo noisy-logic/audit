@@ -175,7 +175,9 @@ test.describe("translations", () => {
         await page.goto("/")
         await expect(page.getByRole("link", { name: "Início", exact: true }).first()).toBeVisible()
         await page.goto("/docs")
-        await expect(page.getByRole("link", { name: "Docs", exact: true }).first()).toBeVisible()
+        await expect(
+          page.getByRole("link", { name: "Documentos", exact: true }).first(),
+        ).toBeVisible()
       } finally {
         await desktop.close()
       }

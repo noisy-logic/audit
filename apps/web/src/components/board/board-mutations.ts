@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { BoardId, ColumnId, LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { BoardView, ListTasksQuery, Priority, TaskCard } from "@audit/domain/tasks/schema"
+import { announce } from "../../lib/announce.ts"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { appendColumnPage } from "../../lib/board-view.ts"
@@ -164,14 +165,22 @@ export const useBulkAction = (boardId: BoardId | null) => {
   })
 }
 
+/** A task to create from the board: one object, so the title and column can never trade places. */
+export interface NewTaskInput {
+  readonly title: string
+  readonly columnId: ColumnId
+}
+
 export const useCreateTask = (boardId: BoardId) => {
   const { t } = useLingui()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ title, columnId }: { readonly title: string; readonly columnId: ColumnId }) =>
+    mutationFn: ({ title, columnId }: NewTaskInput) =>
       callApi((api) => api.tasks.create({ params: { boardId }, payload: { title, columnId } })),
-    onSuccess: async () => {
+    onSuccess: async (task) => {
+      // Quick add keeps focus in its field: the new card appearing elsewhere needs saying.
+      announce(t`Added ${task.key}: ${task.title}`)
       await queryClient.invalidateQueries({ queryKey: viewsKey(boardId) })
     },
     onError: () => {

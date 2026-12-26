@@ -175,8 +175,8 @@ test("a heading of a doc made from a template is offered as a link target", asyn
   await editor.click()
   await page.keyboard.type(`[[${fromTemplate.title}#Agen`)
   await page
-    .getByRole("list", { name: "Link", exact: true })
-    .getByRole("button", { name: /Agenda/ })
+    .getByRole("listbox", { name: "Link", exact: true })
+    .getByRole("option", { name: /Agenda/ })
     .first()
     .click()
   await expect(editor.locator("a[data-link-chip]").first()).toHaveText(

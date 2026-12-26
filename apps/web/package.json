@@ -6,11 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "bunx --bun vite",
-    "build": "bunx --bun vite build",
+    "build": "bunx --bun vite build && bun compress.ts",
     "preview": "bunx --bun vite preview",
     "e2e": "bunx --bun playwright test"
   },
   "dependencies": {
+    "@audit/component-sdk": "workspace:*",
     "@audit/contracts": "workspace:*",
     "@audit/domain": "workspace:*",
     "@audit/editor": "workspace:*",

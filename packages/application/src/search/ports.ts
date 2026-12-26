@@ -39,9 +39,26 @@ export type IndexSource =
       readonly description: unknown
       readonly location: string
     }
-  | { readonly kind: "message"; readonly id: string; readonly bodyText: string }
-  | { readonly kind: "comment"; readonly id: string; readonly bodyText: string }
-  | { readonly kind: "doc"; readonly id: string; readonly contentText: string }
+  | {
+      readonly kind: "message"
+      readonly id: string
+      readonly bodyText: string
+      /** Null once the message is deleted. */
+      readonly body: unknown
+    }
+  | {
+      readonly kind: "comment"
+      readonly id: string
+      readonly bodyText: string
+      readonly body: unknown
+    }
+  | {
+      readonly kind: "doc"
+      readonly id: string
+      readonly content: unknown
+      /** In the trash: its tags wait for a restore, which derives the doc again. */
+      readonly deleted: boolean
+    }
 
 export interface SearchStoreShape {
   /** `entityId` when it exists, is not deleted and `viewer` can see it. */
@@ -51,15 +68,34 @@ export interface SearchStoreShape {
   ) => Effect.Effect<EntityId | undefined>
   /** Marks `entityId` as opened now by `userId`. */
   readonly upsertRecentItem: (userId: UserId, entityId: EntityId) => Effect.Effect<void>
-  /** Up to `limit` entities of `kind` whose id sorts after `afterId` (all when null), in id order. */
+  /**
+   * Up to `limit` entities of `kind` whose id sorts after `afterId` (all when null), in id order,
+   * deleted ones included; only those of `projectId` when given.
+   */
   readonly listIndexSources: (
     kind: IndexSourceKind,
     afterId: string | null,
     limit: number,
+    projectId?: ProjectId,
   ) => Effect.Effect<ReadonlyArray<IndexSource>>
   /** Writes `entities.search_text`; the search trigger recomputes the tsvector. */
   readonly updateSearchText: (entityId: string, searchText: string) => Effect.Effect<void>
+  /** Writes a doc's stored plain text (`docs.content_text`). */
+  readonly updateDocText: (docId: string, contentText: string) => Effect.Effect<void>
+  /** Whether the derived-data rebuild `name` has run (`derived_upgrades`). */
+  readonly hasDerivedUpgrade: (name: string) => Effect.Effect<boolean>
+  /** Records that the derived-data rebuild `name` has run. */
+  readonly markDerivedUpgrade: (name: string) => Effect.Effect<void>
 }
+
+/**
+ * The rebuild the current version needs once: shared search text, snippets and assistant chunks
+ * (no titles a reader may not see) and the references of chat, comment and event rich text. A
+ * finished reindex records it; the server queues a reindex at start while it is missing
+ * (`queueDerivedUpgrade`), and search shows no snippets until then, as rows older versions wrote
+ * may quote hidden titles.
+ */
+export const DERIVED_UPGRADE = "references-shared-text-2"
 
 export class SearchStore extends Context.Service<SearchStore, SearchStoreShape>()(
   "@audit/application/SearchStore",

@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react"
 import type { RichDoc } from "@audit/domain/tasks/schema"
+import { draftPrefix, onPersonChange } from "../../lib/person-storage.ts"
 
 /**
  * Unsent composer text, kept per channel (`channel:<id>`) and per thread (`thread:<rootId>`) in
- * this browser only. A draft survives switching channels and reloading; sending clears it.
+ * this browser only, under the signed-in person (see `person-storage.ts`). A draft survives
+ * switching channels and reloading; sending clears it, and so does signing out.
  */
-const PREFIX = "audit.chatDraft:"
-
 const listeners = new Set<() => void>()
 let version = 0
 
@@ -15,9 +15,12 @@ const emit = () => {
   for (const listener of listeners) listener()
 }
 
+// Another person's drafts: every channel's marker may change.
+onPersonChange(emit)
+
 export const readDraft = (key: string): RichDoc | undefined => {
   try {
-    const raw = localStorage.getItem(PREFIX + key)
+    const raw = localStorage.getItem(draftPrefix() + key)
     return raw === null ? undefined : (JSON.parse(raw) as RichDoc)
   } catch {
     return undefined
@@ -27,12 +30,12 @@ export const readDraft = (key: string): RichDoc | undefined => {
 /** Stores `doc` under `key`; `null` (or a blank doc, decided by the caller) removes it. */
 export const writeDraft = (key: string, doc: RichDoc | null): void => {
   try {
-    const had = localStorage.getItem(PREFIX + key) !== null
+    const had = localStorage.getItem(draftPrefix() + key) !== null
     if (doc === null) {
       if (!had) return
-      localStorage.removeItem(PREFIX + key)
+      localStorage.removeItem(draftPrefix() + key)
     } else {
-      localStorage.setItem(PREFIX + key, JSON.stringify(doc))
+      localStorage.setItem(draftPrefix() + key, JSON.stringify(doc))
       if (had) return
     }
     // Only a draft appearing or disappearing changes what the channel list shows.
@@ -44,7 +47,7 @@ export const writeDraft = (key: string, doc: RichDoc | null): void => {
 
 const hasDraft = (key: string): boolean => {
   try {
-    return localStorage.getItem(PREFIX + key) !== null
+    return localStorage.getItem(draftPrefix() + key) !== null
   } catch {
     return false
   }

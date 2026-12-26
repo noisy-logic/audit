@@ -70,9 +70,9 @@ const press = (editor: Editor, key: string) =>
  * The picker's row buttons. A plain selector: role queries over a rendered editor are slow enough
  * in happy-dom to starve `waitFor`.
  */
-const rowButtons = () => [...(menu()?.querySelectorAll("button") ?? [])]
+const rowButtons = () => [...(menu()?.querySelectorAll("[role=option]") ?? [])]
 
-const menu = () => document.querySelector<HTMLElement>('ul[aria-label="Mention"]')
+const menu = () => document.querySelector<HTMLElement>('[role=listbox][aria-label^="Mention"]')
 
 const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
 
@@ -99,7 +99,7 @@ const paragraphOf = (editor: Editor) => {
 }
 
 const current = () =>
-  rowButtons().find((button) => button.getAttribute("aria-current") === "true")?.textContent
+  rowButtons().find((button) => button.getAttribute("aria-selected") === "true")?.textContent
 
 const mentionsOf = (json: JSONContent) => {
   const found: Array<JSONContent["attrs"]> = []
@@ -188,7 +188,9 @@ describe("@ mention picker", () => {
   test("a query nothing matches says so", async () => {
     const editor = await renderRichEditor()
     type(editor, "@Zed")
-    await waitFor(() => expect(menu()?.textContent).toBe("No matches"))
+    await waitFor(() =>
+      expect(menu()?.parentElement?.querySelector("output")?.textContent).toBe("No matches"),
+    )
     press(editor, "Enter")
     expect(mentionsOf(editor.getJSON())).toEqual([])
   })

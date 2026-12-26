@@ -13,6 +13,7 @@ import {
   ImportedDoc,
   ImportMarkdownInput,
   MoveDocInput,
+  MoveDocsInput,
   RenameDocInput,
   SetDocIconInput,
   SetDocRestrictedInput,
@@ -37,7 +38,7 @@ import { checkVersion, createEntity, lockEntity, softDeleteTree, touchEntity } f
 import type { EntityChanges } from "../entities.ts"
 import { resolveGrantee, resolvePrincipal } from "../projects/commands.ts"
 import { assertWritable } from "../projects/read.ts"
-import { diff, emit, record } from "../trail.ts"
+import { diff, emit, nothingChanged, record } from "../trail.ts"
 import { contentFingerprint, importMarkdown, replaceDocState, restoreVersion } from "./content.ts"
 import { markdownDoc } from "../rich-text.ts"
 import { loadDoc, positionAmong, toNode } from "./read.ts"
@@ -294,6 +295,8 @@ export const moveDoc = Command.make("doc.move", {
     Effect.gen(function* () {
       const store = yield* DocsStore
       const userId = yield* currentUser("doc.move")
+      // The target list's lock comes before the doc's row lock, as in every placement.
+      yield* store.lockChildren([input.parentId])
       const lock = yield* lockEntity(input.docId, "doc")
       yield* checkVersion(lock, input.version, { doc: input.docId })
       const before = yield* loadDoc(input.docId)
@@ -338,6 +341,42 @@ export const moveDoc = Command.make("doc.move", {
     }),
 })
 
+/**
+ * Moves several docs under one parent, in the given order after `afterId`, as one change: either
+ * every doc moves or none does. Each move is a `doc.move` with its own checks, trail row and event.
+ */
+export const moveDocs = Command.make("doc.move_many", {
+  input: MoveDocsInput,
+  output: Schema.Array(DocNode),
+  authorize: () => Effect.void,
+  run: (input) =>
+    Effect.gen(function* () {
+      const store = yield* DocsStore
+      yield* store.lockChildren([input.parentId])
+      // Every row before the first move, in id order: two bulk moves of the same docs in
+      // different orders then wait for each other instead of deadlocking.
+      for (const docId of input.docs.map((doc) => doc.docId).toSorted()) {
+        yield* lockEntity(docId, "doc")
+      }
+      const moved: Array<DocNode> = []
+      let afterId = input.afterId
+      for (const doc of input.docs) {
+        moved.push(
+          yield* moveDoc.execute({
+            docId: doc.docId,
+            parentId: input.parentId,
+            ...(afterId === undefined ? {} : { afterId }),
+            ...(doc.version === undefined ? {} : { version: doc.version }),
+          }),
+        )
+        afterId = doc.docId
+      }
+      // Each move above recorded its own `doc.move` row; this command writes nothing else.
+      yield* nothingChanged
+      return moved
+    }),
+})
+
 export const deleteDoc = Command.make("doc.delete", {
   input: Schema.Struct({ docId: DocId, ...DeleteDocInput.fields }),
   output: Schema.Void,
@@ -345,6 +384,10 @@ export const deleteDoc = Command.make("doc.delete", {
   run: (input) =>
     Effect.gen(function* () {
       const userId = yield* currentUser("doc.delete")
+      // Subpages the actor cannot see move up to the doc's parent: its list is locked before the
+      // doc's row, as in every placement.
+      const placed = yield* (yield* DocsReads).findDoc(input.docId)
+      if (placed !== undefined) yield* (yield* DocsStore).lockChildren([placed.parentId])
       const lock = yield* lockEntity(input.docId, "doc")
       yield* checkVersion(lock, input.version, { doc: input.docId })
       const doc = yield* loadDoc(input.docId)

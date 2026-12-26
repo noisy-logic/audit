@@ -210,6 +210,12 @@ export interface DocsStoreShape {
   readonly updateComment: (commentId: CommentId, patch: DocCommentPatch) => Effect.Effect<void>
   readonly setProjectDailyNotes: (projectId: ProjectId, enabled: boolean) => Effect.Effect<void>
   readonly deleteAnchors: (docId: DocId, anchorIds: ReadonlyArray<string>) => Effect.Effect<void>
+  /**
+   * Holds the sibling lists under `parentIds` until the transaction ends, so placements in one list
+   * run one at a time and never pick the same position. Must run inside a transaction, before the
+   * entity rows it changes are locked; a doc is placed under a parent only while holding its lock.
+   */
+  readonly lockChildren: (parentIds: ReadonlyArray<EntityId>) => Effect.Effect<void>
   /** Inserts the anchors, or updates the kind, text and position of those the doc already has. */
   readonly upsertAnchors: (docId: DocId, anchors: ReadonlyArray<DocAnchor>) => Effect.Effect<void>
 }

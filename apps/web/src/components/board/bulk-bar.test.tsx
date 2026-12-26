@@ -1,15 +1,50 @@
 import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react"
+import { useState } from "react"
 import { apiRequests, serveApi } from "../../../test/api.ts"
 import { boardId, boardView, taskId } from "../../../test/board-fixtures.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 import { UntilGone, dropRow, seedRow } from "../../../test/until-gone.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { BulkBar } = await import("./bulk-bar.tsx")
+const { useAnnouncement } = await import("../../lib/announce.ts")
+
+/** What the shell's live region would say now. */
+const Spoken = () => <output data-testid="spoken">{useAnnouncement().text}</output>
 
 beforeEach(() => serveApi(() => undefined))
 afterEach(cleanup)
+
+describe("selection", () => {
+  test("each change of the selection is announced", async () => {
+    const Harness = () => {
+      const [ids, setIds] = useState(["a"])
+      return (
+        <>
+          <Spoken />
+          <button type="button" onClick={() => setIds(["a", "b"])}>
+            Select another
+          </button>
+          <BulkBar
+            boardId={boardId}
+            taskIds={ids.map(taskId)}
+            columns={boardView().columns}
+            labels={[]}
+            members={[]}
+            onDone={() => {}}
+          />
+        </>
+      )
+    }
+    await renderWithProviders(<Harness />)
+    const page = within(document.body)
+    const spoken = page.getByTestId("spoken")
+    await waitFor(() => expect(spoken.textContent).toBe("1 selected"))
+    fireEvent.click(page.getByRole("button", { name: "Select another" }))
+    await waitFor(() => expect(spoken.textContent).toBe("2 selected"))
+  })
+})
 
 describe("bulk delete", () => {
   test("clears the selection even when the bar unmounts before the delete answers", async () => {

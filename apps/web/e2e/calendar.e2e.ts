@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { api, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
@@ -189,4 +189,192 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
   await page.goto(`/calendar?event=${event.eventId}`)
   // The link opens the event in its details sheet.
   await expect(page.getByRole("dialog").getByRole("heading", { name: linkedTitle })).toBeVisible()
+})
+
+/** Holds a finger on an element long enough to open its context menu, then lifts it. */
+const longPress = async (page: Page, target: Locator) => {
+  await target.scrollIntoViewIfNeeded()
+  const box = await target.boundingBox()
+  if (box === null) throw new Error("nothing to press")
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  // A raw touch skips the checks of `tap`: a closing dialog's backdrop may still cover the target.
+  await expect
+    .poll(() =>
+      target.evaluate(
+        (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+        point,
+      ),
+    )
+    .toBe(true)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
+  await expect(page.getByRole("menu")).toBeVisible()
+  // Longer than a second: lifting the finger used to click the backdrop and close the menu.
+  await page.waitForTimeout(700)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await cdp.detach()
+}
+
+test.describe("the event menu acts on the event, not the grid behind it", () => {
+  test.use({ hasTouch: true })
+
+  for (const view of ["month", "week", "day"] as const) {
+    test(`Copy link and Open in ${view} view, by mouse and by touch`, async ({ page }) => {
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+      // A project brings a calendar.
+      await api(page.request, "POST", "/api/projects", {
+        key: randomProjectKey(),
+        name: unique("Event menu"),
+      })
+      const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
+        page.request,
+        "GET",
+        "/api/calendars",
+      )
+      const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
+      const calendar = calendars[0]
+      if (calendar === undefined) throw new Error("no calendar for the owner")
+      // A day with nothing else on it: a full one hides events behind "+2 more".
+      const date = new Date(Date.now() + (400 + Math.floor(Math.random() * 3000)) * 86_400_000)
+        .toISOString()
+        .slice(0, 10)
+      const title = unique(`Menu ${view}`)
+      const event = await api<{ readonly eventId: string }>(
+        page.request,
+        "POST",
+        `/api/calendars/${calendar.id}/events`,
+        {
+          calendarId: calendar.id,
+          title,
+          startsAt: `${date}T12:00:00.000Z`,
+          endsAt: `${date}T13:00:00.000Z`,
+          allDay: false,
+          timezone: "UTC",
+          rrule: null,
+          location: "",
+          description: null,
+          attendees: [],
+          reminders: [],
+        },
+      )
+
+      await page.goto(`/calendar?view=${view}&date=${date}`)
+      const chip = page
+        .locator("[data-calendar-board]")
+        .getByRole("button", { name: new RegExp(`^${title}, `) })
+      const newEvent = page.getByRole("heading", { name: "New event", exact: true })
+      const details = page.getByRole("dialog").getByRole("heading", { name: title })
+      const copied = () => page.evaluate(() => navigator.clipboard.readText())
+
+      // Mouse: a click on a menu item used to reach the grid and open New event.
+      await chip.click({ button: "right" })
+      await page.getByRole("menuitem", { name: "Copy link", exact: true }).click()
+      await expect.poll(copied).toContain(`/calendar?event=${event.eventId}`)
+      await chip.click({ button: "right" })
+      await page.getByRole("menuitem", { name: "Open", exact: true }).click()
+      await expect(details).toBeVisible()
+      await expect(newEvent).toHaveCount(0)
+      await page.keyboard.press("Escape")
+      await expect(details).toHaveCount(0)
+
+      // Touch: a long press opens the menu (and nothing else); taps run its items.
+      await page.evaluate(() => navigator.clipboard.writeText(""))
+      await longPress(page, chip)
+      const copyItem = page.getByRole("menuitem", { name: "Copy link", exact: true })
+      await expect(copyItem).toBeVisible()
+      await expect(details).toHaveCount(0)
+      await copyItem.tap()
+      await expect.poll(copied).toContain(`/calendar?event=${event.eventId}`)
+      await expect(newEvent).toHaveCount(0)
+      await longPress(page, chip)
+      await page.getByRole("menuitem", { name: "Open", exact: true }).tap()
+      await expect(details).toBeVisible()
+      await expect(newEvent).toHaveCount(0)
+    })
+  }
+})
+
+test("a new event from ?new=1 starts in Title; the attendee list keeps the active option in view", async ({
+  page,
+}) => {
+  // A project brings a calendar to add the event to.
+  await api(page.request, "POST", "/api/projects", {
+    key: randomProjectKey(),
+    name: unique("New event"),
+  })
+  const stamp = Date.now().toString(36)
+  for (let n = 0; n < 12; n++) {
+    await api(page.request, "POST", "/api/teams", {
+      name: `Pick ${stamp} ${String(n).padStart(2, "0")}`,
+      slug: `pick-${stamp}-${n}`,
+    })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/calendar?new=1")
+  const dialog = page.getByRole("dialog")
+  const title = dialog.getByRole("textbox", { name: "Title", exact: true })
+  await expect(title).toBeFocused()
+  // The address forgets the request, so a reload does not open a second dialog.
+  await expect(page).not.toHaveURL(/new=/)
+  // Save and Cancel stay in view however long the form is.
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeInViewport({
+    ratio: 1,
+  })
+
+  // The time list opens with the start time at its top; typing shows the first match at the top.
+  const start = dialog.getByRole("combobox", { name: "Start time", exact: true })
+  // Not the default, the next half hour: late in the evening the list ends before it is at the top.
+  await start.fill("9:00 AM")
+  await start.press("Tab")
+  const startValue = await start.inputValue()
+  await start.click()
+  const times = dialog.getByRole("listbox", { name: "Start time", exact: true })
+  const topOption = async () =>
+    times.evaluate((list) => {
+      const top = list.getBoundingClientRect().top
+      return [...list.querySelectorAll("[role='option']")].find(
+        (option) => option.getBoundingClientRect().bottom > top + 2,
+      )?.textContent
+    })
+  expect(await topOption()).toBe(startValue)
+  await start.fill("1")
+  await expect(times.getByRole("option").first()).toHaveText(/^1/)
+  expect(await topOption()).toBe(await times.getByRole("option").first().textContent())
+  // A time that is not one is refused out loud, and the field keeps its time.
+  await start.fill("99:99")
+  await start.press("Tab")
+  await expect(page.getByText(`“99:99” is not a time; it stays ${startValue}.`)).toBeVisible()
+  await expect(start).toHaveValue(startValue)
+  await title.focus()
+
+  // Our own check, not the browser's: the error sits under Title, which takes focus.
+  await dialog.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(dialog.getByText("Fill in “Title”.")).toBeVisible()
+  await expect(title).toBeFocused()
+  await expect(title).toHaveAttribute("aria-invalid", "true")
+
+  const attendees = dialog.getByRole("combobox", { name: "Attendees" })
+  await attendees.fill(`Pick ${stamp}`)
+  for (let n = 0; n < 9; n++) await attendees.press("ArrowDown")
+  const activeId = await attendees.getAttribute("aria-activedescendant")
+  expect(activeId).not.toBeNull()
+  const active = page.locator(`[id="${activeId}"]`)
+  await expect(active).toHaveText(new RegExp(`Pick ${stamp} 09`))
+  await expect(active).toBeInViewport({ ratio: 1 })
+})
+
+test("the agenda's toolbar fits on one row at 1440 px, with the calendar list open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/calendar?view=agenda&date=2026-12-24")
+  const today = page.getByRole("button", { name: "Today", exact: true })
+  const create = page.getByRole("button", { name: "New event", exact: true })
+  await expect(create).toBeVisible()
+  if ((await page.getByRole("button", { name: "Show calendars" }).count()) > 0) {
+    await page.getByRole("button", { name: "Show calendars" }).click()
+  }
+  await expect(page.getByRole("button", { name: "Hide calendars" })).toBeVisible()
+  const top = async (button: typeof today) => (await button.boundingBox())?.y ?? -1
+  expect(Math.abs((await top(today)) - (await top(create)))).toBeLessThan(4)
 })

@@ -1,0 +1,24 @@
+import { describe, expect, test } from "bun:test"
+import { bumpsOf, nextVersion, refusals } from "./check-engines.ts"
+
+describe("the version the pending changesets lead to", () => {
+  test("is the largest bump of any @audit package, all moving together", () => {
+    const bumps = [
+      ...bumpsOf('---\n"@audit/server": minor\n---\n\nAdds a thing.'),
+      ...bumpsOf("---\n'@audit/ui': major\n\"@audit/web\": patch\n---\n\nBreaks a thing."),
+      ...bumpsOf("No front matter."),
+    ]
+    expect(bumps).toEqual(["minor", "major", "patch"])
+    expect(nextVersion("2.1.0", bumps)).toBe("3.0.0")
+    expect(nextVersion("2.1.3", ["patch", "minor"])).toBe("2.2.0")
+    expect(nextVersion("2.1.3", [])).toBe("2.1.3")
+  })
+
+  test("a bundled component that refuses it fails the check, naming its range", () => {
+    expect(refusals("3.0.0", [{ id: "mail", range: ">=2.1.0 <3" }])).toEqual([
+      'mail: engines.audit ">=2.1.0 <3" refuses audit 3.0.0',
+    ])
+    expect(refusals("3.0.0", [{ id: "mail", range: ">=2.1.0 <4" }])).toEqual([])
+    expect(refusals("2.2.0", [{ id: "odd", range: "not a range" }])).toHaveLength(1)
+  })
+})

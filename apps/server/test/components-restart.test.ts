@@ -1,0 +1,131 @@
+/**
+ * A component outlives the process and its disk: after a restart with an empty DATA_DIR (a new
+ * container) it is unpacked again from the package stored in Postgres, checked against its hash,
+ * and runs. With `COMPONENTS=false` nothing loads, and the owner's list still works.
+ */
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
+import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
+import { mkdir, readdir, rm } from "node:fs/promises"
+import { join, relative } from "node:path"
+import { type RunningServer, startServer } from "../src/main.ts"
+import { buildProbe, client, freePort, signIn } from "./component-helpers.ts"
+
+let db: TestDatabase
+let running: RunningServer | undefined
+let email: string
+
+const start = async (components = true) => {
+  const port = freePort()
+  const origin = `http://localhost:${port}`
+  running = await startServer(
+    { ...db.config, port, url: new URL(origin), components },
+    { gracefulStopMs: 500 },
+  )
+  await running.componentsStarted
+  return { origin, api: client(origin), cookie: await signIn(origin, email) }
+}
+
+const stop = async () => {
+  await running?.stop()
+  running = undefined
+}
+
+beforeAll(async () => {
+  db = await makeTestDatabase()
+  await mkdir(db.config.componentsDir, { recursive: true })
+  await buildProbe(db.config.componentsDir)
+  email = (await setupWorkspace(db)).email
+}, 60_000)
+
+afterAll(async () => {
+  await stop()
+  await db?.drop()
+})
+
+test("an installed component runs again after a restart with an empty data folder", async () => {
+  const first = await start()
+  const installed = await first.api.post("/api/admin/components/install", first.cookie, {
+    file: "probe-1.0.0.zip",
+    password: PASSWORD,
+  })
+  expect(installed.status).toBe(200)
+  await first.api.post("/api/components/probe/notes", first.cookie, { text: "kept in postgres" })
+  await stop()
+
+  const cache = join(db.config.dataDir, "components")
+  expect((await readdir(cache)).length).toBe(1)
+  await rm(db.config.dataDir, { recursive: true, force: true })
+  // A folder no enabled component uses, such as an older version's: removed at start.
+  await mkdir(join(cache, "0000-stale"), { recursive: true })
+
+  const second = await start()
+  const notes = await second.api.get("/api/components/probe/notes", second.cookie)
+  expect(notes.status).toBe(200)
+  expect(await notes.json()).toEqual([{ id: 1, body: "kept in postgres" }])
+  const kept = await readdir(cache)
+  expect(kept).toHaveLength(1)
+  expect(kept[0]).toMatch(/^[0-9a-f]{64}$/)
+  expect((await second.api.get(`/components/probe/${kept[0]}/web.js`, second.cookie)).status).toBe(
+    200,
+  )
+  await stop()
+}, 60_000)
+
+test("files changed in the cache are replaced from the stored package at the next start", async () => {
+  const cache = join(db.config.dataDir, "components")
+  const first = await start()
+  const [sha] = await readdir(cache)
+  const original = await (
+    await first.api.get(`/components/probe/${sha}/web.js`, first.cookie)
+  ).text()
+  await stop()
+  await Bun.write(join(cache, sha!, "web.js"), "tampered")
+  await Bun.write(join(cache, sha!, "server.js"), "throw new Error('tampered')")
+
+  const second = await start()
+  expect(
+    await (await second.api.get(`/components/probe/${sha}/web.js`, second.cookie)).text(),
+  ).toBe(original)
+  expect((await second.api.get("/api/components/probe/notes", second.cookie)).status).toBe(200)
+  await stop()
+}, 60_000)
+
+test("safe mode loads nothing, and the list still works", async () => {
+  const safe = await start(false)
+  expect((await safe.api.get("/api/components/probe/notes", safe.cookie)).status).toBe(404)
+  expect(await (await safe.api.get("/api/components", safe.cookie)).json()).toEqual([])
+  const list = (await (await safe.api.get("/api/admin/components", safe.cookie)).json()) as {
+    safeMode: boolean
+    installed: ReadonlyArray<{ id: string; status: string; active: boolean }>
+  }
+  expect(list.safeMode).toBe(true)
+  expect(list.installed).toEqual([
+    expect.objectContaining({ id: "probe", status: "enabled", active: false }),
+  ])
+  const enable = await safe.api.post("/api/admin/components/probe/enable", safe.cookie, {
+    password: PASSWORD,
+  })
+  expect(enable.status).toBe(422)
+  expect(((await enable.json()) as { message: string }).message).toContain("COMPONENTS=false")
+  await stop()
+}, 60_000)
+
+test("a relative DATA_DIR (the default is ./data) unpacks and runs components too", async () => {
+  const port = freePort()
+  const origin = `http://localhost:${port}`
+  running = await startServer(
+    {
+      ...db.config,
+      dataDir: relative(process.cwd(), db.config.dataDir),
+      port,
+      url: new URL(origin),
+    },
+    { gracefulStopMs: 500 },
+  )
+  await running.componentsStarted
+  const cookie = await signIn(origin, email)
+  const notes = await client(origin).get("/api/components/probe/notes", cookie)
+  expect(notes.status).toBe(200)
+  await stop()
+}, 60_000)

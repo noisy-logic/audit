@@ -82,3 +82,22 @@ test("+ opens a new tab that creates a note; a tab splits down from its menu", a
   await page.keyboard.press("Enter")
   await expect(tabs(page).getByRole("link", { name: "Fresh note" })).toBeVisible()
 })
+
+test("with many tabs open, each keeps a readable part of its title and the row scrolls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const docs: CreatedDoc[] = []
+  for (let n = 0; n < 12; n++) docs.push(await importDoc(page, unique(`Crowded tab ${n}`), "Text."))
+  for (const doc of docs) {
+    await page.goto(`/docs/${doc.id}`)
+    await expect(tabs(page).getByRole("link", { name: doc.title })).toBeVisible()
+  }
+  const widths = await tabs(page)
+    .getByRole("link")
+    .evaluateAll((links) => links.map((link) => link.querySelector("span")?.clientWidth ?? 0))
+  expect(widths.length).toBeGreaterThanOrEqual(12)
+  for (const width of widths) expect(width).toBeGreaterThanOrEqual(56)
+  // The open one is scrolled into view.
+  await expect(tabs(page).getByRole("link", { name: docs.at(-1)?.title ?? "" })).toBeInViewport()
+})

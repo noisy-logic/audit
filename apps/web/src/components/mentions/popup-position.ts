@@ -43,11 +43,19 @@ export const usePopupPlacement = (anchor: DOMRect | null, rowCount: number) => {
       setPlacement(null)
       return
     }
+    // Measure the popup at its full height: held to the last placement's limit (a first render
+    // with no rows yet), it would keep fitting under the caret and never flip above it.
+    element.style.maxHeight = ""
     const next = placePopup(
       anchor,
       { width: element.offsetWidth, height: element.offsetHeight },
-      { width: window.innerWidth, height: window.innerHeight },
+      // The visual viewport leaves out an on-screen keyboard.
+      {
+        width: window.innerWidth,
+        height: Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity),
+      },
     )
+    element.style.maxHeight = `${next.maxHeight}px`
     setPlacement((prev) =>
       prev !== null &&
       prev.top === next.top &&

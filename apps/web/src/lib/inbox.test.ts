@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { EntityId, NotificationId } from "@audit/domain/ids"
 import type { Notification } from "@audit/domain/notifications/schema"
-import { groupByDay, groupByItem, inboxHref, inView } from "./inbox.ts"
+import { groupByDay, groupByItem, inboxHref, inView, subjectOf } from "./inbox.ts"
 
 const note = (fields: Partial<Notification>): Notification => ({
   id: "n1" as NotificationId,
@@ -19,6 +19,16 @@ const note = (fields: Partial<Notification>): Notification => ({
 describe("inboxHref", () => {
   test.each<[string, Partial<Notification>, string | null]>([
     ["task mention", { payload: { taskKey: "OPS-42" } }, "/p/OPS/t/42"],
+    [
+      "comment mention opens the comment",
+      { payload: { taskKey: "OPS-42", commentId: "c9" } },
+      "/p/OPS/t/42?comment=c9",
+    ],
+    [
+      "new comment opens the comment",
+      { kind: "comment_added", payload: { taskKey: "OPS-42", commentId: "c9" } },
+      "/p/OPS/t/42?comment=c9",
+    ],
     ["chat mention opens the message", { payload: { channelId: "c1" } }, "/c/c1/t/m1"],
     [
       "thread reply opens the thread",
@@ -32,6 +42,19 @@ describe("inboxHref", () => {
     ],
     ["doc review", { kind: "doc_review_due", payload: { docId: "doc1" } }, "/docs/doc1"],
     [
+      "doc comment mention opens the comment",
+      {
+        entityId: "doc1" as EntityId,
+        payload: { docId: "doc1", title: "Quarterly plan", commentId: "c9" },
+      },
+      "/docs/doc1?comment=c9",
+    ],
+    [
+      "an older doc comment mention, without the doc in its payload, still opens the comment",
+      { entityId: "doc1" as EntityId, payload: { commentId: "c9" } },
+      "/docs/doc1?comment=c9",
+    ],
+    [
       "reminder opens the event on its day",
       {
         kind: "event_reminder",
@@ -44,6 +67,16 @@ describe("inboxHref", () => {
     ["AI proposal has no page", { kind: "ai_proposal" }, null],
   ])("%s", (_name, fields, expected) => {
     expect(inboxHref(note(fields))).toBe(expected)
+  })
+})
+
+describe("subjectOf", () => {
+  test("a doc comment mention reads as its doc", () => {
+    const notification = note({
+      entityId: "doc1" as EntityId,
+      payload: { docId: "doc1", title: "Quarterly plan", commentId: "c9" },
+    })
+    expect(subjectOf(notification)).toBe("Quarterly plan")
   })
 })
 

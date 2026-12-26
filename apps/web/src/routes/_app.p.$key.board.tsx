@@ -8,7 +8,7 @@ import { roleAtLeast } from "@audit/domain/roles"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
-import type { BoardId, ColumnId, TaskId } from "@audit/domain/ids"
+import type { BoardId, TaskId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type {
   BoardView as BoardViewModel,
@@ -18,7 +18,6 @@ import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { BoardView } from "../components/board/board-view.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
 import {
-  cardDomId,
   lanesOf,
   taskNumber,
   validateBoardSearch,
@@ -32,31 +31,42 @@ import {
 import { useBoardShortcuts, useReducedMotion } from "../components/board/hooks.ts"
 import { SavedFilters } from "../components/board/saved-filters.tsx"
 import { NewTaskDialog } from "../components/board/new-task-dialog.tsx"
+import { focusCardTitle } from "../components/board/task-card.tsx"
 import { TaskQuickEdit, type QuickEditMode } from "../components/board/task-quick-edit.tsx"
-import { TaskSheet } from "../components/task-panel/task-sheet.tsx"
-import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
+import { LazyTaskSheet } from "../components/task-panel/lazy-task-sheet.tsx"
+import { EmptyState, ErrorMessage, Pending } from "../components/feedback.tsx"
 import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { initials } from "../components/shell/path.ts"
 import {
   countActiveFilters,
   withTaskSearch,
+  parseCommentId,
   parseOpenTask,
 } from "../components/list/task-search.ts"
 import { useMe } from "../components/use-me.ts"
+import { useAnnounceResults } from "../components/list/announce-results.ts"
 import { boardViewQuery, labelsQuery, membersQuery, projectsQuery } from "../lib/queries.ts"
 import { usePresence, useRealtimeScopes } from "../lib/realtime.ts"
 import { TriageButton, TriageResultPanel, useTriage } from "../components/board/board-ai-menu.tsx"
 import { useAiPageContext } from "../components/ai/ai-store.ts"
 
 /**
- * Filters, `new=task` (a one-shot request to open the new-task entry) and `task`, the number of
- * the task open in the side panel.
+ * Filters, `new=task` (a one-shot request to open the new-task entry), `task`, the number of
+ * the task open in the side panel, and `comment`, a comment of it to bring into view.
  */
-type BoardRouteSearch = ListTasksQuery & { readonly new?: "task"; readonly task?: number }
+type BoardRouteSearch = ListTasksQuery & {
+  readonly new?: "task"
+  readonly task?: number
+  readonly comment?: string
+}
 
 /** The filters alone: no new-task request and no open task. */
-const filtersOf = ({ new: _request, task: _task, ...rest }: BoardRouteSearch): ListTasksQuery =>
-  rest
+const filtersOf = ({
+  new: _request,
+  task: _task,
+  comment: _comment,
+  ...rest
+}: BoardRouteSearch): ListTasksQuery => rest
 
 /** Drops the one-shot `new` request so a refresh does not reopen the entry. */
 const withoutNewRequest = ({ new: _request, ...rest }: BoardRouteSearch): BoardRouteSearch => rest
@@ -65,10 +75,12 @@ export const Route = createFileRoute("/_app/p/$key/board")({
   staticData: { crumb: () => ({ label: tMacro`Board` }) },
   validateSearch: (search: Record<string, unknown>): BoardRouteSearch => {
     const task = parseOpenTask(search["task"])
+    const comment = parseCommentId(search["comment"])
     return {
       ...validateBoardSearch(search),
       ...(search["new"] === "task" ? { new: "task" as const } : {}),
       ...(task === undefined ? {} : { task }),
+      ...(task === undefined || comment === undefined ? {} : { comment }),
     }
   },
   component: BoardPage,
@@ -149,6 +161,10 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
   const viewers = usePresence(scope).filter((viewer) => viewer.userId !== me.userId)
 
   const view = useQuery(boardViewQuery(boardId, query))
+  useAnnounceResults(
+    JSON.stringify(query),
+    view.data?.columns.reduce((sum, column) => sum + column.taskCount, 0),
+  )
   const labels = useQuery(labelsQuery(project.id))
   const members = useQuery(membersQuery)
 
@@ -190,7 +206,12 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
 
   const openTask = useCallback(
     (card: TaskCardModel) =>
-      void navigate({ search: (prev) => ({ ...prev, task: Number(taskNumber(card.key)) }) }),
+      void navigate({
+        search: ({ comment: _comment, ...prev }) => ({
+          ...prev,
+          task: Number(taskNumber(card.key)),
+        }),
+      }),
     [navigate],
   )
 
@@ -200,10 +221,6 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
     [setSelected],
   )
   const onMove = useCallback((request: MoveRequest) => moveTask(request), [moveTask])
-  const onQuickAdd = useCallback(
-    (columnId: string, title: string) => createTask({ title, columnId: columnId as ColumnId }),
-    [createTask],
-  )
   const onLoadMore = useCallback(
     (columnId: string) => {
       const column = queryClient
@@ -218,14 +235,6 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
     const board = view.data
     const focused = (): TaskCardModel | undefined =>
       board?.columns.flatMap((column) => column.tasks).find((task) => task.id === focusedId)
-    // A long column renders the card only once it has scrolled it into view.
-    const focusTask = (id: string, attempt = 0) => {
-      const title = document
-        .getElementById(cardDomId(id))
-        ?.querySelector<HTMLElement>("[data-card-title]")
-      if (title) title.focus()
-      else if (attempt < 10) requestAnimationFrame(() => focusTask(id, attempt + 1))
-    }
     const order = board === undefined ? [] : Object.values(lanesOf(board)).flat()
     const step = (delta: number) => {
       if (order.length === 0) return
@@ -233,7 +242,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
       const next = order[(index + delta + order.length) % order.length]
       if (next !== undefined) {
         setFocusedId(next)
-        focusTask(next)
+        focusCardTitle(next)
       }
     }
     const withCard = (mode: QuickEditMode) => () => {
@@ -361,7 +370,7 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
         onOpen={openTask}
         onFocus={setFocusedId}
         onMove={onMove}
-        onQuickAdd={onQuickAdd}
+        onQuickAdd={createTask}
         onLoadMore={onLoadMore}
         loadingColumnId={loadMore.isPending ? (loadMore.variables?.columnId ?? null) : null}
       />
@@ -383,12 +392,15 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
         onOpenChange={(open) => {
           if (!open) void navigate({ search: withoutNewRequest, replace: true })
         }}
-        onCreate={onQuickAdd}
+        onCreate={createTask}
       />
-      <TaskSheet
+      <LazyTaskSheet
         project={project}
         number={search.task}
-        onClose={() => void navigate({ search: ({ task: _task, ...rest }) => rest })}
+        commentId={search.comment}
+        onClose={() =>
+          void navigate({ search: ({ task: _task, comment: _comment, ...rest }) => rest })
+        }
       />
     </div>
   )
@@ -396,18 +408,20 @@ function BoardScreen({ project, boardId }: BoardScreenProps) {
 
 function BoardSkeletonColumns() {
   return (
-    <div aria-busy="true" className="flex min-h-0 flex-1 gap-2 overflow-hidden">
-      {[5, 3, 4, 2].map((cards, column) => (
-        <div
-          key={column}
-          className="flex w-[17.5rem] shrink-0 flex-col gap-1.5 rounded-lg border border-hairline bg-recessed p-1.5"
-        >
-          <Skeleton className="m-1.5 h-4 w-24" />
-          {Array.from({ length: cards }, (_, card) => (
-            <Skeleton key={card} className="h-20 w-full rounded-lg" />
-          ))}
-        </div>
-      ))}
-    </div>
+    <Pending>
+      <div aria-busy="true" className="flex min-h-0 flex-1 gap-2 overflow-hidden">
+        {[5, 3, 4, 2].map((cards, column) => (
+          <div
+            key={column}
+            className="flex min-w-[17.5rem] flex-[0_1_17.5rem] md:min-w-60 flex-col gap-1.5 rounded-lg border border-hairline bg-recessed p-1.5"
+          >
+            <Skeleton className="m-1.5 h-4 w-24" />
+            {Array.from({ length: cards }, (_, card) => (
+              <Skeleton key={card} className="h-20 w-full rounded-lg" />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Pending>
   )
 }

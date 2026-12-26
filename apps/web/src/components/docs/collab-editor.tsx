@@ -7,13 +7,12 @@ import {
   useState,
   type ChangeEvent,
 } from "react"
-import { HocuspocusProvider } from "@hocuspocus/provider"
+import type { HocuspocusProvider } from "@hocuspocus/provider"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import * as Y from "yjs"
 import type { Editor, JSONContent, Range } from "@tiptap/core"
-import { CHANGES_NOT_SAVED } from "@audit/contracts/collab"
 import type { DocId, EntityId, TaskId } from "@audit/domain/ids"
 import type { ResourceRole } from "@audit/domain/roles"
 import { Button } from "@audit/ui/button.tsx"
@@ -43,25 +42,22 @@ import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
 import { TagInput } from "../tags/tag-input.ts"
 import { TagPickerMenu, useTagPicker } from "../tags/tag-picker.tsx"
-import { WikilinkScopeContext } from "../mentions/wikilink-chip.tsx"
+import { WikilinkScopeContext } from "../mentions/wikilink-scope.ts"
 import { EmbedPicker } from "../mentions/embed-picker.ts"
 import { EmbedScope } from "./embed.tsx"
 import { WikilinkInput } from "../mentions/wikilink-query.ts"
 import { anchorsQuery, docQuery, entityRefQuery } from "./queries.ts"
+import { insertBlock } from "../editor/insert-block.ts"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
 import { LivePreview } from "../editor/live-preview.ts"
-import { selectionDoc, toMarkdown } from "../editor/markdown-clipboard.ts"
-import { useCopyText } from "../actions/shared.ts"
+import { selectionDoc } from "../editor/markdown-clipboard.ts"
+import { useCopyMarkdown, useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { Folding } from "../blocks/folding.ts"
-import type { SyncState } from "./status-bar.tsx"
+import { syncState, type SyncState } from "./sync-state.ts"
+import { closeLiveDoc, openLiveDoc, setLiveDocTitle, type LiveDoc } from "./live-docs.ts"
+import { useOnline } from "../../lib/connection.ts"
 import { ObsidianKeys } from "../editor/obsidian-keys.ts"
 import { FindReplace } from "../editor/find-replace.ts"
-
-/** Hocuspocus endpoint on the page's own origin; the session cookie authenticates it. */
-const collabUrl = () => {
-  const scheme = window.location.protocol === "https:" ? "wss" : "ws"
-  return `${scheme}://${window.location.host}/collab`
-}
 
 export interface CollabUser {
   readonly name: string
@@ -71,39 +67,18 @@ export interface CollabUser {
 /** Viewers and commenters only ever see the document; the server enforces this too. */
 const canWrite = (role: ResourceRole) => role === "manager" || role === "editor"
 
-interface Live {
-  readonly ydoc: Y.Doc
-  readonly provider: HocuspocusProvider
-}
-
-/** Opens the Hocuspocus connection for one doc; cleaned up on unmount or doc change. */
-const useLiveDoc = (
-  docId: DocId,
-  user: CollabUser,
-  onFailed: () => void,
-  onUnsaved: () => void,
-): Live | null => {
-  const [live, setLive] = useState<Live | null>(null)
+/**
+ * Takes the live copy of one doc while the editor shows it (`live-docs.ts`): one this tab kept
+ * with waiting edits, or a new connection. Leaving keeps it while edits wait for the server.
+ */
+const useLiveDoc = (docId: DocId, onFailed: () => void, onUnsaved: () => void): LiveDoc | null => {
+  const [live, setLive] = useState<LiveDoc | null>(null)
   useEffect(() => {
-    const ydoc = new Y.Doc()
-    const provider = new HocuspocusProvider({
-      url: collabUrl(),
-      name: `doc:${docId}`,
-      document: ydoc,
-      onAuthenticationFailed: onFailed,
-    })
-    provider.on("close", ({ event }: { event: CloseEvent }) => {
-      if (event.code !== CHANGES_NOT_SAVED) return
-      // The server refused this user's edits, so reconnecting would only replay them.
-      onUnsaved()
-      provider.disconnect()
-    })
-    setLive({ ydoc, provider })
-    return () => {
-      provider.destroy()
-      ydoc.destroy()
-    }
-    // user is stable for the component's lifetime; onFailed is a callback from the parent.
+    const handlers = { onFailed, onUnsaved }
+    const doc = openLiveDoc(docId, handlers)
+    setLive(doc)
+    return () => closeLiveDoc(doc, handlers)
+    // The callbacks only set this editor's state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId])
   return live
@@ -121,6 +96,8 @@ interface DocEditorProps {
     quote: string,
   ) => void
   readonly template?: string | undefined
+  /** Called once the template was applied or found not to apply (the doc has content). */
+  readonly onTemplateDone?: (() => void) | undefined
   /** Values for the template's variables (`{{date}}`, `{{title}}`…), read when it is applied. */
   readonly templateVars?: (() => TemplateVars) | undefined
   /** Lets the surrounding page act on the live editor (AI insert, selection reads). */
@@ -155,35 +132,43 @@ export const DocEditor = (props: DocEditorProps) => {
   const [unsaved, setUnsaved] = useState(false)
   const live = useLiveDoc(
     props.docId,
-    props.user,
     () => setFailed(true),
     () => setUnsaved(true),
   )
   const report = useEffectEvent((state: SyncState) => props.onSync?.(state))
+  const online = useOnline()
+  const title = useQuery(docQuery(props.docId)).data?.title
+  useEffect(() => {
+    if (live !== null && title !== undefined) setLiveDocTitle(live.docId, title)
+  }, [live, title])
   useEffect(() => {
     if (live === null) return
     const { provider } = live
+    let disconnected = false
     const update = () => {
-      if (unsaved) report("unsaved")
-      else if (provider.isSynced) report("synced")
-      else report(navigator.onLine ? "connecting" : "offline")
+      report(
+        syncState({
+          unsaved,
+          online: online && !disconnected,
+          synced: provider.isSynced,
+          pending: provider.hasUnsyncedChanges,
+        }),
+      )
     }
     const onStatus = ({ status }: { status: string }) => {
-      if (status === "disconnected" && !unsaved) report("offline")
-      else update()
+      disconnected = status === "disconnected"
+      update()
     }
     update()
     provider.on("status", onStatus)
     provider.on("synced", update)
-    window.addEventListener("online", update)
-    window.addEventListener("offline", update)
+    provider.on("unsyncedChanges", update)
     return () => {
       provider.off("status", onStatus)
       provider.off("synced", update)
-      window.removeEventListener("online", update)
-      window.removeEventListener("offline", update)
+      provider.off("unsyncedChanges", update)
     }
-  }, [live, unsaved])
+  }, [live, unsaved, online])
   if (failed)
     return (
       <p role="alert" className="text-danger text-sm">
@@ -220,8 +205,7 @@ export const DocEditor = (props: DocEditorProps) => {
 }
 
 /**
- * Why the document is read-only: the reader chose reading mode (and can switch back), can only
- * comment, or can only read.
+ * Why the document is read-only for someone who cannot edit it: they can only comment, or only read.
  */
 export const ReadOnlyNotice = ({
   role,
@@ -229,23 +213,24 @@ export const ReadOnlyNotice = ({
 }: {
   readonly role: ResourceRole
   readonly canEdit: boolean
-}) => (
-  <output className="bg-recessed mb-3 block rounded-md p-2 text-sm">
-    {canEdit ? (
-      <Trans>Reading mode. Choose Edit to change this document.</Trans>
-    ) : role === "commenter" ? (
-      <Trans>You can comment on this document but not edit it.</Trans>
-    ) : (
-      <Trans>You can read this document. Ask an editor to change it.</Trans>
-    )}
-  </output>
-)
+}) =>
+  // A writer in reading mode needs no notice: the status bar says Read, as in Obsidian.
+  canEdit ? null : (
+    <output className="bg-recessed mb-3 block rounded-md p-2 text-sm">
+      {role === "commenter" ? (
+        <Trans>You can comment on this document but not edit it.</Trans>
+      ) : (
+        <Trans>You can read this document. Ask an editor to change it.</Trans>
+      )}
+    </output>
+  )
 
 const LiveEditor = (
   props: DocEditorProps & { readonly ydoc: Y.Doc; readonly provider: HocuspocusProvider },
 ) => {
   const { t } = useLingui()
-  const [scope, setScope] = useState<"read-write" | "readonly" | undefined>(undefined)
+  // A doc kept from an earlier visit already passed its handshake.
+  const [scope, setScope] = useState(props.provider.authorizedScope)
   const [slash, setSlash] = useState<SlashState | null>(null)
   const [taskDialog, setTaskDialog] = useState<{ range: Range } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -269,17 +254,13 @@ const LiveEditor = (
   const insertFile = async (editor: Editor, range: Range, file: File, accept: "image" | "file") => {
     try {
       const ref = await uploadFile(file, docId)
-      const chain = editor.chain().focus().deleteRange(range)
-      if (accept === "image" || ref.mime.startsWith("image/")) {
-        chain.setImage({ src: ref.url, alt: ref.name }).run()
-      } else {
-        chain
-          .insertContent({
-            type: "fileAttachment",
-            attrs: { fileId: ref.id, name: ref.name, size: ref.size },
-          })
-          .run()
-      }
+      insertBlock(
+        editor,
+        range,
+        accept === "image" || ref.mime.startsWith("image/")
+          ? { type: "image", attrs: { src: ref.url, alt: ref.name } }
+          : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } },
+      )
       setError(null)
     } catch {
       setError(t`The file could not be uploaded.`)
@@ -311,11 +292,13 @@ const LiveEditor = (
   })
   const links = useLinkNavigation()
   const queryClient = useQueryClient()
-  const copy = useCopyText()
+  const copyMarkdown = useCopyMarkdown()
+  const restrictedClipboard = useRestrictedClipboard()
   const editor = useEditor(
     {
       extensions: [
         ...collabExtensions(ydoc, provider, user),
+        restrictedClipboard,
         picker.extension,
         wikilink.extension,
         tags.extension,
@@ -452,16 +435,20 @@ const LiveEditor = (
   const appliedTemplate = useRef(false)
   // Read when the template is applied, so the variables carry the values of that moment.
   const readTemplateVars = useEffectEvent(() => props.templateVars?.() ?? {})
+  const templateDone = useEffectEvent(() => props.onTemplateDone?.())
   useEffect(() => {
     if (editor === null || props.template === undefined || !writable) return
     const seed = () => {
-      if (appliedTemplate.current || !editor.isEmpty) return
-      const found = findTemplate(props.template ?? "")
-      if (found === undefined) return
+      if (appliedTemplate.current) return
       appliedTemplate.current = true
-      editor.commands.setContent(
-        applyTemplateVars(found.content, readTemplateVars()) as JSONContent,
-      )
+      const found = editor.isEmpty ? findTemplate(props.template ?? "") : undefined
+      if (found !== undefined)
+        editor.commands.setContent(
+          applyTemplateVars(found.content, readTemplateVars()) as JSONContent,
+        )
+      // Once applied (or not needed) the hint leaves the address, so a reload or a shared link
+      // never offers it again.
+      templateDone()
     }
     if (provider.isSynced) seed()
     provider.on("synced", seed)
@@ -543,8 +530,7 @@ const LiveEditor = (
             size="sm"
             variant="outline"
             onClick={() => {
-              if (editor !== null)
-                copy(toMarkdown(selectionDoc(editor.state)), t`Copied as Markdown`)
+              if (editor !== null) void copyMarkdown(selectionDoc(editor.state))
             }}
           >
             <Trans>Copy as Markdown</Trans>
@@ -559,12 +545,7 @@ const LiveEditor = (
           const pending = taskDialog
           setTaskDialog(null)
           if (pending === null || editor === null) return
-          editor
-            .chain()
-            .focus()
-            .deleteRange(pending.range)
-            .insertContent({ type: "taskEmbed", attrs: { taskId } })
-            .run()
+          insertBlock(editor, pending.range, { type: "taskEmbed", attrs: { taskId } })
         }}
       />
     </div>

@@ -6,11 +6,21 @@ import type * as React from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog.tsx"
 import { rowClass } from "./popup.ts"
 
-/** A filterable list of actions (cmdk) in our styles. */
-export function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
+/**
+ * A filterable list of actions (cmdk) in our styles. `label` names its input: cmdk points the
+ * input's `aria-labelledby` at this label, which wins over an `aria-label` on `CommandInput`, so
+ * without it the field has no name.
+ */
+export function Command({
+  className,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive> & { readonly label: string }) {
   return (
     <CommandPrimitive
-      className={cn("flex size-full flex-col overflow-hidden bg-surface text-fg", className)}
+      className={cn(
+        "flex size-full min-h-0 flex-col overflow-hidden bg-surface text-fg",
+        className,
+      )}
       {...props}
     />
   )
@@ -34,7 +44,8 @@ export function CommandDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="top-[15vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl"
+        // Capped so it ends above the viewport bottom at any zoom; the list scrolls inside.
+        className="top-[15vh] my-0 flex max-h-[calc(100dvh-15vh-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         {description !== undefined && (
@@ -72,7 +83,10 @@ export function CommandList({
   return (
     <CommandPrimitive.List
       label={t`Suggestions`}
-      className={cn("max-h-80 scroll-py-1 overflow-x-hidden overflow-y-auto p-1", className)}
+      className={cn(
+        "max-h-80 min-h-0 scroll-py-1 overflow-x-hidden overflow-y-auto p-1",
+        className,
+      )}
       {...props}
     />
   )

@@ -64,7 +64,8 @@ test("the quick switcher opens docs by title and heading, and creates missing on
   await expect(page).not.toHaveURL(/heading=/)
 
   // A query that matches nothing offers to create the doc.
-  const missing = `Fresh ${randomWord()}`
+  // Two random words: a common one is close to docs that other specs leave behind.
+  const missing = `${randomWord()} ${randomWord()}`
   await page.keyboard.press("ControlOrMeta+o")
   await input.fill(missing)
   const create = page.getByRole("option", { name: `Create doc “${missing}”` })
