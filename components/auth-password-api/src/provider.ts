@@ -1,16 +1,25 @@
 /**
  * A company's own mail and password service as the sign-in provider, over a small JSON contract
- * (the admin guide has it in full, with an example service):
+ * (the admin guide has it in full; `example/service.ts` implements it):
  *
- * - `POST /check` `{ email, password }`: `ok` with a stable `id` (never the address), a
- *   `second_step` with a `challenge`, `invalid`, `ended` or `locked`;
+ * - `POST /check` `{ email, password, id? }`: `ok` with a stable `id` (never the address), a
+ *   `second_step` with a `challenge`, `invalid`, `ended` or `locked`. With `id` (when someone
+ *   confirms it is them) the password must be that person's, whatever their address is now;
  * - `POST /second-step` `{ challenge, method, code }`: the same answers (optional);
  * - `POST /session` `{ id, session }`: `active` or `ended` (optional), asked in the background;
  * - `POST /sign-out` `{ id, session }` (optional).
  *
- * Every request is signed with the shared secret (`Audit-Signature`, HMAC-SHA256 over the time,
- * the path and the body), so only this server may ask. Field names can be mapped for a service
- * that already exists; answers by HTTP status alone are understood too.
+ * Both directions are signed with the shared secret, so only this server may ask and only the
+ * service may answer yes:
+ * - a request carries `Audit-Timestamp`, `Audit-Request-Id` and `Audit-Signature: v1=<hex>`,
+ *   HMAC-SHA256 of `<timestamp>\n<request id>\n<path>\n<body>`; the service refuses one more
+ *   than 5 minutes off or with a request id it has seen, with `401 {"error":"signature"}`;
+ * - a 200 answer carries `Audit-Signature: v1=<hex>`, HMAC-SHA256 of `<request id>\n<body>`.
+ *   Refusals (401, 403, 423, 429) may come by status alone.
+ *
+ * Field names can be mapped for a service that already exists. Anything else the service does
+ * (no answer, a slow or broken one, a status outside the contract) is "unavailable": sign-in
+ * answers 503 and nobody is signed out for it.
  */
 import type { LocalizedText } from "@audit/component-sdk/manifest"
 import type {
@@ -22,7 +31,7 @@ import type {
   AuthStep,
   ComponentAuth,
 } from "@audit/component-sdk/server"
-import { createHmac, randomBytes } from "node:crypto"
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 
 const t = (en: string, es: string, pt: string): LocalizedText => ({ en, es, "pt-BR": pt })
 
@@ -64,9 +73,30 @@ interface SessionRef {
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
-/** `Audit-Signature` for a request: HMAC-SHA256 of `<timestamp>\n<path>\n<body>`. */
-export const signature = (secret: string, timestamp: string, path: string, body: string) =>
-  `v1=${createHmac("sha256", secret).update(`${timestamp}\n${path}\n${body}`).digest("hex")}`
+/** The contract's paths, appended to the service's address. */
+export type ContractPath = "/check" | "/second-step" | "/session" | "/sign-out"
+
+const hmac = (secret: string, signed: string) =>
+  `v1=${createHmac("sha256", secret).update(signed).digest("hex")}`
+
+/** `Audit-Signature` of a request: HMAC-SHA256 of `<timestamp>\n<request id>\n<path>\n<body>`. */
+export const requestSignature = (
+  secret: string,
+  timestamp: string,
+  requestId: string,
+  path: ContractPath,
+  body: string,
+) => hmac(secret, `${timestamp}\n${requestId}\n${path}\n${body}`)
+
+/** `Audit-Signature` of a 200 answer: HMAC-SHA256 of `<request id>\n<body>`. */
+export const answerSignature = (secret: string, requestId: string, body: string) =>
+  hmac(secret, `${requestId}\n${body}`)
+
+const sameText = (a: string, b: string) => {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
 
 export const readConfig = (
   settings: AuthSettings,
@@ -134,6 +164,19 @@ const at = (body: unknown, path: string): unknown => {
   return value
 }
 
+/** Sets a value at a dotted path of a request body, making the objects on the way. */
+const put = (body: Record<string, unknown>, path: string, value: unknown) => {
+  const keys = path.split(".")
+  const last = keys.pop() ?? path
+  let target = body
+  for (const key of keys) {
+    const next = target[key]
+    target[key] = typeof next === "object" && next !== null ? next : {}
+    target = target[key] as Record<string, unknown>
+  }
+  target[last] = value
+}
+
 const parse = (response: AuthFetchResponse): unknown => {
   try {
     return JSON.parse(response.body)
@@ -142,106 +185,135 @@ const parse = (response: AuthFetchResponse): unknown => {
   }
 }
 
+/** A request this provider made and the answer to it. */
+interface Answer {
+  readonly response: AuthFetchResponse
+  /** Whether the answer carries the service's signature for this request. */
+  readonly signed: boolean
+}
+
+/** The request body with the service's field names. */
+const named = (config: Config, values: Partial<Record<FieldName, unknown>>) => {
+  const body: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(values)) {
+    put(body, config.fields[name as FieldName], value)
+  }
+  return body
+}
+
+/** A 200 answer's body, which only the service can have signed; anything else throws. */
+const signedBody = ({ response, signed }: Answer) => {
+  if (response.status !== 200) throw new Error(`The service answered ${response.status}`)
+  if (!signed) {
+    throw new Error("The answer is not signed with the shared secret: is it the service?")
+  }
+  return parse(response)
+}
+
+/** An answer to `/check` or `/second-step` as a step. */
+const stepOf = (config: Config, answer: Answer, secondStepDone: boolean): AuthStep => {
+  const { response } = answer
+  const body = parse(response)
+  const field = (name: FieldName) => at(body, config.fields[name])
+  const retryAfter = () => {
+    const seconds = Number(field("retryAfter") ?? response.headers.get("retry-after"))
+    return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60
+  }
+  if (response.status === 401 && at(body, "error") === "signature") {
+    throw new Error("The service refused the signature: check the shared secret and the clocks")
+  }
+  if (response.status === 423 || response.status === 429) {
+    return { kind: "limited", retryAfterSeconds: retryAfter() }
+  }
+  if (response.status === 401 || response.status === 403) return { kind: "invalid" }
+  signedBody(answer)
+  const id = field("id")
+  const status =
+    text(field("status")) || (typeof id === "string" || typeof id === "number" ? "ok" : "")
+  switch (status) {
+    case "invalid":
+    case "ended":
+      return { kind: "invalid" }
+    case "locked":
+      return { kind: "limited", retryAfterSeconds: retryAfter() }
+    case "second_step": {
+      const challenge = field("challenge")
+      if (!config.secondStep || typeof challenge !== "string" || challenge === "") {
+        throw new Error("The service asked for a second step this app is not set up for")
+      }
+      const offered = field("methods")
+      const methods =
+        Array.isArray(offered) && offered.includes("backup_code")
+          ? (["totp", "backup_code"] as const)
+          : (["totp"] as const)
+      return { kind: "second_factor", methods, state: challenge }
+    }
+    case "ok": {
+      if ((typeof id !== "string" && typeof id !== "number") || String(id) === "") {
+        throw new Error(`The answer has no ${config.fields.id}`)
+      }
+      const email = field("email")
+      const name = field("name")
+      const session = field("session")
+      const identity: AuthIdentity = {
+        issuer: config.baseUrl,
+        subject: String(id),
+        email: typeof email === "string" ? email : null,
+        emailVerified: field("emailVerified") === true,
+        name: typeof name === "string" && name !== "" ? name : null,
+        mfaAt: secondStepDone || field("mfa") === true ? new Date() : null,
+        sessionRef: JSON.stringify({
+          baseUrl: config.baseUrl,
+          id: String(id),
+          session: typeof session === "string" ? session : null,
+        } satisfies SessionRef),
+      }
+      return { kind: "proven", identity }
+    }
+    default:
+      throw new Error(`The answer's ${config.fields.status} is not one of the contract's`)
+  }
+}
+
+const settingField = (
+  name: string,
+  kind: "text" | "url" | "boolean" | "secret" | "list",
+  label: LocalizedText,
+  help: LocalizedText,
+  required = false,
+) => ({ name, kind, label, help, required })
+
 export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
-  /** A signed request to the service; its answer, or a throw for the server log. */
-  const call = async (config: Pick<Config, "baseUrl" | "secret">, path: string, body: object) => {
-    const url = new URL(`${config.baseUrl}${path}`)
+  /**
+   * A signed request to the service and its answer; a throw (for the server log) when it could not
+   * be had. `signWith` replaces the secret, for the connection test's wrongly signed request.
+   */
+  const call = async (
+    config: Pick<Config, "baseUrl" | "secret">,
+    path: ContractPath,
+    body: object,
+    signWith = config.secret,
+  ): Promise<Answer> => {
     const json = JSON.stringify(body)
     const timestamp = String(Math.floor(Date.now() / 1000))
-    return auth.fetch(url.toString(), {
+    const requestId = randomBytes(16).toString("hex")
+    const response = await auth.fetch(`${config.baseUrl}${path}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         accept: "application/json",
         "audit-timestamp": timestamp,
-        "audit-signature": signature(config.secret, timestamp, url.pathname, json),
-        "audit-request-id": randomBytes(16).toString("hex"),
+        "audit-request-id": requestId,
+        "audit-signature": requestSignature(signWith, timestamp, requestId, path, json),
       },
       body: json,
     })
-  }
-
-  /** The request body with the service's field names. */
-  const named = (config: Config, values: Partial<Record<FieldName, unknown>>) =>
-    Object.fromEntries(
-      Object.entries(values).map(([name, value]) => [config.fields[name as FieldName], value]),
-    )
-
-  /** An answer to `/check` or `/second-step` as a step. */
-  const stepOf = (
-    config: Config,
-    response: AuthFetchResponse,
-    secondStepDone: boolean,
-  ): AuthStep => {
-    const body = parse(response)
-    const field = (name: FieldName) => at(body, config.fields[name])
-    const retryAfter = () => {
-      const seconds = Number(field("retryAfter") ?? response.headers.get("retry-after"))
-      return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60
-    }
-    if (response.status === 401 && at(body, "error") === "signature") {
-      throw new Error("The service refused the signature: check the shared secret and the clocks")
-    }
-    if (response.status === 423 || response.status === 429) {
-      return { kind: "limited", retryAfterSeconds: retryAfter() }
-    }
-    if (response.status === 401 || response.status === 403) return { kind: "invalid" }
-    if (response.status !== 200) throw new Error(`The service answered ${response.status}`)
-    const id = field("id")
-    const status =
-      text(field("status")) || (typeof id === "string" || typeof id === "number" ? "ok" : "")
-    switch (status) {
-      case "invalid":
-      case "ended":
-        return { kind: "invalid" }
-      case "locked":
-        return { kind: "limited", retryAfterSeconds: retryAfter() }
-      case "second_step": {
-        const challenge = field("challenge")
-        if (!config.secondStep || typeof challenge !== "string" || challenge === "") {
-          throw new Error("The service asked for a second step this app is not set up for")
-        }
-        const offered = field("methods")
-        const methods =
-          Array.isArray(offered) && offered.includes("backup_code")
-            ? (["totp", "backup_code"] as const)
-            : (["totp"] as const)
-        return { kind: "second_factor", methods, state: challenge }
-      }
-      case "ok": {
-        if ((typeof id !== "string" && typeof id !== "number") || String(id) === "") {
-          throw new Error(`The answer has no ${config.fields.id}`)
-        }
-        const email = field("email")
-        const name = field("name")
-        const session = field("session")
-        const identity: AuthIdentity = {
-          issuer: config.baseUrl,
-          subject: String(id),
-          email: typeof email === "string" ? email : null,
-          emailVerified: field("emailVerified") === true,
-          name: typeof name === "string" && name !== "" ? name : null,
-          mfaAt: secondStepDone || field("mfa") === true ? new Date() : null,
-          sessionRef: JSON.stringify({
-            baseUrl: config.baseUrl,
-            id: String(id),
-            session: typeof session === "string" ? session : null,
-          } satisfies SessionRef),
-        }
-        return { kind: "proven", identity }
-      }
-      default:
-        throw new Error(`The answer's ${config.fields.status} is not one of the contract's`)
+    const signedAs = response.headers.get("audit-signature") ?? ""
+    return {
+      response,
+      signed: sameText(signedAs, answerSignature(config.secret, requestId, response.body)),
     }
   }
-
-  const field = (
-    name: string,
-    kind: "text" | "url" | "boolean" | "secret" | "list",
-    label: LocalizedText,
-    help: LocalizedText,
-    required = false,
-  ) => ({ name, kind, label, help, required })
 
   const reach = t("The service answers", "El servicio responde", "O serviço responde")
 
@@ -292,7 +364,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       "O serviço de senhas da sua empresa",
     ),
     fields: [
-      field(
+      settingField(
         "baseUrl",
         "url",
         t("Address of the service", "Dirección del servicio", "Endereço do serviço"),
@@ -303,7 +375,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
         ),
         true,
       ),
-      field(
+      settingField(
         "secret",
         "secret",
         t("Shared secret", "Secreto compartido", "Segredo compartilhado"),
@@ -314,7 +386,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
         ),
         true,
       ),
-      field(
+      settingField(
         "secondStep",
         "boolean",
         t("Second step", "Segundo paso", "Segunda etapa"),
@@ -324,7 +396,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
           "Ative se o serviço pode responder second_step e tem /second-step.",
         ),
       ),
-      field(
+      settingField(
         "sessionCheck",
         "boolean",
         t("Session check", "Comprobación de sesión", "Verificação de sessão"),
@@ -334,7 +406,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
           "Ative se o serviço tem /session: a cada 5 minutos este app pergunta se a pessoa continua ativa, então uma conta encerrada sai nesse tempo. Desativado: as sessões duram até terminarem aqui.",
         ),
       ),
-      field(
+      settingField(
         "signOut",
         "boolean",
         t("Sign-out there", "Cerrar sesión allí", "Sair lá também"),
@@ -344,7 +416,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
           "Ative se o serviço tem /sign-out, avisado sempre que uma sessão termina aqui.",
         ),
       ),
-      field(
+      settingField(
         "resetUrl",
         "url",
         t(
@@ -358,7 +430,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
           'Para onde "Esqueci a senha" leva: a sua própria página.',
         ),
       ),
-      field(
+      settingField(
         "fields",
         "list",
         t("Field names", "Nombres de campos", "Nomes de campos"),
@@ -426,12 +498,13 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
     reauthenticate: async (person, proof, settings) => {
       if (proof.password === undefined) return "needs_password"
       const config = configOf(settings)
-      const response = await call(
+      // With the id, so someone whose address changed there still confirms with their password.
+      const answer = await call(
         config,
         "/check",
-        named(config, { email: person.email, password: proof.password }),
+        named(config, { email: person.email, password: proof.password, id: person.subject }),
       )
-      const step = stepOf(config, response, false)
+      const step = stepOf(config, answer, false)
       // A second step means the password was right, which is what this confirms.
       if (step.kind === "second_factor") return "ok"
       if (step.kind !== "proven") return "wrong"
@@ -454,14 +527,13 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       const ref = JSON.parse(sessionRef) as SessionRef
       // A session of another configuration is not this one's to vouch for.
       if (ref.baseUrl !== config.baseUrl) return "revoked"
-      const response = await call(
+      const answer = await call(
         config,
         "/session",
         named(config, { id: ref.id, session: ref.session }),
       )
-      if (response.status === 404 || response.status === 410) return "revoked"
-      if (response.status !== 200) throw new Error(`The service answered ${response.status}`)
-      return text(at(parse(response), config.fields.status)) === "active" ? "valid" : "revoked"
+      if (answer.response.status === 404 || answer.response.status === 410) return "revoked"
+      return text(at(signedBody(answer), config.fields.status)) === "active" ? "valid" : "revoked"
     },
 
     endSession: async (sessionRef, settings) => {
@@ -475,23 +547,21 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
 
     checkConnection: async (settings) => {
       const config = configOf(settings)
-      const checks: Array<AuthCheck> = []
       const check = `${config.baseUrl}/check`
-      let probe: AuthFetchResponse
+      const probeBody = () =>
+        named(config, {
+          email: "connection-test@audit.invalid",
+          password: randomBytes(16).toString("hex"),
+        })
+      let probe: Answer
       try {
-        probe = await call(
-          config,
-          "/check",
-          named(config, {
-            email: "connection-test@audit.invalid",
-            password: randomBytes(16).toString("hex"),
-          }),
-        )
+        probe = await call(config, "/check", probeBody())
       } catch (error) {
         return [failed(check, error)]
       }
-      const body = parse(probe)
-      if (probe.status === 401 && at(body, "error") === "signature") {
+      const refusedSignature = (answer: Answer) =>
+        answer.response.status === 401 && at(parse(answer.response), "error") === "signature"
+      if (refusedSignature(probe)) {
         return [
           {
             name: reach,
@@ -504,7 +574,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
           },
         ]
       }
-      if (probe.status === 404) {
+      if (probe.response.status === 404) {
         return [
           {
             name: reach,
@@ -521,19 +591,20 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       try {
         refused = stepOf(config, probe, false).kind === "invalid"
       } catch (error) {
+        const reason = error instanceof Error ? error.message : ""
         return [
           {
             name: reach,
             ok: false,
             message: t(
-              `${check} answered ${probe.status}, not in the contract: ${error instanceof Error ? error.message : ""}`,
-              `${check} respondió ${probe.status}, fuera del contrato: ${error instanceof Error ? error.message : ""}`,
-              `${check} respondeu ${probe.status}, fora do contrato: ${error instanceof Error ? error.message : ""}`,
+              `${check} answered ${probe.response.status}, not as the contract says: ${reason}`,
+              `${check} respondió ${probe.response.status}, no como dice el contrato: ${reason}`,
+              `${check} respondeu ${probe.response.status}, não como diz o contrato: ${reason}`,
             ),
           },
         ]
       }
-      checks.push(
+      const checks: Array<AuthCheck> = [
         refused
           ? {
               name: reach,
@@ -553,21 +624,55 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
                 `${check} não recusou um endereço e senha inventados.`,
               ),
             },
+      ]
+
+      // A service that answers whoever asks would let anyone who reaches it check passwords.
+      const verifies = t(
+        "The service checks signatures",
+        "El servicio comprueba las firmas",
+        "O serviço verifica as assinaturas",
       )
+      const forged = await call(config, "/check", probeBody(), randomBytes(32).toString("hex"))
+        .then(refusedSignature)
+        .catch(() => false)
+      checks.push({
+        name: verifies,
+        ok: forged,
+        message: forged
+          ? t(
+              "A request signed with another secret is refused.",
+              "Una petición firmada con otro secreto se rechaza.",
+              "Um pedido assinado com outro segredo é recusado.",
+            )
+          : t(
+              'A request signed with another secret was not refused with 401 {"error":"signature"}: the service must check Audit-Signature.',
+              'Una petición firmada con otro secreto no se rechazó con 401 {"error":"signature"}: el servicio debe comprobar Audit-Signature.',
+              'Um pedido assinado com outro segredo não foi recusado com 401 {"error":"signature"}: o serviço deve verificar Audit-Signature.',
+            ),
+      })
+
       if (config.sessionCheck) {
         const name = t(
           "Sessions can be checked",
           "Las sesiones se pueden comprobar",
           "As sessões podem ser verificadas",
         )
-        const asked = await call(
-          config,
-          "/session",
-          named(config, { id: "connection-test", session: null }),
-        )
-        const status = asked.status === 200 ? text(at(parse(asked), config.fields.status)) : ""
+        let status: string
+        try {
+          const asked = await call(
+            config,
+            "/session",
+            named(config, { id: "connection-test", session: null }),
+          )
+          status =
+            asked.response.status === 404 || asked.response.status === 410
+              ? "ended"
+              : text(at(signedBody(asked), config.fields.status))
+        } catch (error) {
+          status = error instanceof Error ? error.message : "no answer"
+        }
         checks.push(
-          asked.status === 404 || asked.status === 410 || status === "ended"
+          status === "ended"
             ? {
                 name,
                 ok: true,
@@ -581,9 +686,9 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
                 name,
                 ok: false,
                 message: t(
-                  `/session answered ${asked.status} ${status}: it should say ended for someone it does not know.`,
-                  `/session respondió ${asked.status} ${status}: debería decir ended para alguien que no conoce.`,
-                  `/session respondeu ${asked.status} ${status}: deveria dizer ended para alguém que não conhece.`,
+                  `/session should say ended for someone it does not know, not: ${status}`,
+                  `/session debería decir ended para alguien que no conoce, no: ${status}`,
+                  `/session deveria dizer ended para alguém que não conhece, não: ${status}`,
                 ),
               },
         )
