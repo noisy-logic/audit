@@ -210,6 +210,19 @@ const signedBody = ({ response, signed }: Answer) => {
   return parse(response)
 }
 
+/**
+ * The person an answer's `id` names, as text; null without one. A number past 2^53 would be read
+ * rounded, the same as its neighbours, so it is refused: such ids must come as text.
+ */
+const subjectOf = (config: Config, id: unknown) => {
+  if (typeof id === "string") return id === "" ? null : id
+  if (typeof id !== "number") return null
+  if (!Number.isSafeInteger(id)) {
+    throw new Error(`The answer's ${config.fields.id} is a number too large to keep exactly`)
+  }
+  return String(id)
+}
+
 /** An answer to `/check` or `/second-step` as a step. */
 const stepOf = (config: Config, answer: Answer, secondStepDone: boolean): AuthStep => {
   const { response } = answer
@@ -254,22 +267,21 @@ const stepOf = (config: Config, answer: Answer, secondStepDone: boolean): AuthSt
       return { kind: "second_factor", methods, state: challenge }
     }
     case "ok": {
-      if ((typeof id !== "string" && typeof id !== "number") || String(id) === "") {
-        throw new Error(`The answer has no ${config.fields.id}`)
-      }
+      const subject = subjectOf(config, id)
+      if (subject === null) throw new Error(`The answer has no ${config.fields.id}`)
       const email = field("email")
       const name = field("name")
       const session = field("session")
       const identity: AuthIdentity = {
         issuer: config.baseUrl,
-        subject: String(id),
+        subject,
         email: typeof email === "string" ? email : null,
         emailVerified: field("emailVerified") === true,
         name: typeof name === "string" && name !== "" ? name : null,
         mfaAt: secondStepDone || field("mfa") === true ? new Date() : null,
         sessionRef: JSON.stringify({
           baseUrl: config.baseUrl,
-          id: String(id),
+          id: subject,
           session: typeof session === "string" ? session : null,
         } satisfies SessionRef),
       }
@@ -512,10 +524,8 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       const step = stepOf(config, answer, false)
       // A second step means the password was right; it confirms only the person it names.
       if (step.kind === "second_factor") {
-        const id = at(parse(answer.response), config.fields.id)
-        return (typeof id === "string" || typeof id === "number") && String(id) === person.subject
-          ? "ok"
-          : "wrong"
+        const subject = subjectOf(config, at(parse(answer.response), config.fields.id))
+        return subject === person.subject ? "ok" : "wrong"
       }
       if (step.kind !== "proven") return "wrong"
       if (step.identity.sessionRef !== null) {

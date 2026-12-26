@@ -306,6 +306,20 @@ describe("the example service", () => {
     }
   })
 
+  test("a numeric id too large to keep exactly signs nobody in", async () => {
+    const memberId = theirPerson(member).id
+    // 2^53 + 1: JSON.parse reads it as 2^53, which a neighbouring id would be too.
+    rewrite = (answer) => answer.replace(`"id":"${memberId}"`, '"id":9007199254740993')
+    try {
+      expect((await new Browser(origin).signIn(member.email, THEIRS)).status).toBe(503)
+      expect(
+        await db.superuser`select subject from identity_links where provider = 'auth-password-api' and subject like '9007%'`,
+      ).toEqual([])
+    } finally {
+      rewrite = null
+    }
+  })
+
   test("sessions are checked there; signing out here ends the one there", async () => {
     const browser = new Browser(origin)
     expect((await browser.signIn(member.email, THEIRS)).status).toBe(200)

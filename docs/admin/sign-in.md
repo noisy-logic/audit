@@ -136,7 +136,9 @@ for wrong credentials, `423` or `429` (with `Retry-After`) for a locked account.
 | `/sign-out` (optional)    | `{ id, session }`             | Anything; told when a session here ends                                                                                                                                |
 
 - `id` is your **stable id** for the person: it never changes and is never reused. Never the
-  address: someone whose address changes stays the same person here.
+  address: someone whose address changes stays the same person here. Send it as text; a number
+  is taken only up to 2^53 (9007199254740991), and a larger one is refused, since two such ids
+  would read as the same person. Your test sign-in during the switch shows it.
 - With `id` in `/check`, someone is confirming it is them: check that person's password, whatever
   their address is now. A `second_step` answer names the person whose password it was in `id`;
   it confirms nobody else.
