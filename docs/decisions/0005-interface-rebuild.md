@@ -1,0 +1,57 @@
+# 0005 — The interface is rebuilt with SolidJS
+
+Status: accepted · 2026-12-26
+
+## Context
+
+The web interface was a React app (`apps/web`, the kit in `packages/ui`) with its features
+hard-coded into it. The app is becoming a small core plus components, each able to bring its own
+screens, auth providers and settings, and its interface is moving to SolidJS 1.9 with a component
+kit modelled on a dashboard layout. Porting React screens one by one would have kept two
+interfaces, two kits and two component runtimes alive for the whole move.
+
+## Decision
+
+**The React interface is deleted before the SolidJS one is built.** What survives:
+
+- `packages/web-core`: the browser logic every interface shares, without any framework: the API
+  client, realtime, collaboration and unsynced edits, drafts, queries and cache updates, search,
+  shortcuts, formatting, the editor extensions, entity actions as data, picker sessions, the graph
+  canvas and the service worker helpers.
+- `apps/web`: `index.html`, the public assets, the service worker and the Vite and PWA
+  configuration, where the SolidJS app is built. Until its shell arrives the build is one plain page
+  that says the interface is being rebuilt and that the API works.
+- Mail's browser logic, as plain modules in `components/mail/src/web`; Mail ships its server half
+  only.
+- `@audit/component-sdk` keeps its server half and the manifest. The web half (what a component's
+  bundle may render, and the modules it shares with the app) returns with the SolidJS kit.
+
+Between this change and the SolidJS shell there is no interface to sign in to: the server and API
+tests carry the proof.
+
+### End-to-end specs
+
+The Playwright specs stay as the contract for the new screens, written against roles, names and
+labels rather than the old markup. `apps/web/e2e/pending.ts` lists each spec whose screen does not
+exist yet; Playwright skips them and a test fails when a listed spec is missing. A change that
+brings a screen takes its specs off the list; the list is empty once the last screen is in.
+
+### Translations kept for the rebuild
+
+Every Spanish and Brazilian Portuguese string of the old interface stays in the catalogs, so the new
+screens need no new translations where they say the same thing. `lingui extract` never drops a
+message whose source is gone: it keeps it, with its translations, as an obsolete entry (`#~`) of
+each `.po` file, and when a source uses the same message again, `bun run i18n:extract` brings it
+back with the translations it had. Compiled catalogs ship the obsolete entries too, so they stay
+inside their size budget only while the old strings are reused.
+
+The rule: **never run `lingui extract --clean`** (and add no script that does) until the last
+SolidJS screen is in. The change that empties `apps/web/e2e/pending.ts` runs `lingui extract
+--clean` once, which drops the strings no screen took back.
+
+## Consequences
+
+- A workspace upgraded to this version has no web interface until the SolidJS shell lands in a
+  later release; integrations and scripts use the API as before.
+- Old screens can still be read in the history, in any commit before this change (`v2.1.0`, say).
+- `bun run test:web-coverage` measures `packages/web-core/src`, the logic the new interface reuses.

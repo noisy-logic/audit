@@ -15,6 +15,9 @@ live co-edited docs and calendars in one workspace, where every item can link to
 Version 2.0. What changed in each release, with upgrade notes, is in
 [`apps/server/CHANGELOG.md`](apps/server/CHANGELOG.md).
 
+The web interface is being rebuilt with SolidJS ([0005](docs/decisions/0005-interface-rebuild.md)):
+until it lands, the server shows a page saying so in the browser, and the API works as before.
+
 ## Features
 
 - **Projects and boards**: kanban and list views, subtasks, relations, labels, filters, saved views

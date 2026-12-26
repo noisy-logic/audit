@@ -10,7 +10,7 @@ care as the server's (see [0004](../decisions/0004-components.md)).
 components/hello/
   audit-component.json   the manifest, as shipped
   src/server.ts          server module (optional)
-  src/web.tsx            web module (optional), React with the app's kit
+  src/web.ts             web module (optional), plain browser code for now
   src/style.css          stylesheet (optional)
   migrations/*.sql       migrations of its own schema (optional)
 ```
@@ -184,142 +184,31 @@ of the transaction, `CREATE INDEX CONCURRENTLY` cannot be used.
 
 ## The web module
 
-`src/web.tsx` default-exports `defineWeb({ … })` from `@audit/component-sdk/web`. The app loads it
-the first time one of the component's pages, settings panels, slash commands or doc blocks is shown,
-or, for a component with navigation, once the page is idle (to read its badge). Navigation comes
-from the manifest, so it shows before any of the component's code runs.
+The app's interface is being rebuilt with SolidJS (see
+[0005](../decisions/0005-interface-rebuild.md)), and until its component kit arrives there is no
+web contract: the app loads no component code, so navigation, pages, settings panels, slash
+commands, doc blocks and badges from a manifest show nowhere. A component's routes, jobs, search
+results and notifications work as before, and Mail ships its server half only.
 
-A complete example, with the manifest's `"web": "web.js"`, `"style": "style.css"` and these
-contributions:
-
-```json
-"contributes": {
-  "navigation": [{ "page": "/", "label": "Hello", "icon": "hand" }],
-  "pages": [
-    { "path": "/", "title": "Hello" },
-    { "path": "/greeting/:id", "title": { "en": "Greeting", "pt-BR": "Saudação" }, "layout": "full" }
-  ],
-  "settings": ["user"],
-  "slashCommands": [{ "id": "wave", "title": "Wave", "keywords": ["hello"] }],
-  "docBlocks": [{ "type": "wave", "title": "Wave" }]
-}
-```
-
-````tsx
-import {
-  defineWeb,
-  PageHeader,
-  SettingsCard,
-  useHost,
-  type ComponentDocBlockProps,
-  type ComponentPageProps,
-} from "@audit/component-sdk/web"
-import { Button } from "@audit/ui/button.tsx"
-import { useQuery } from "@tanstack/react-query"
-import { lazy } from "react"
-
-function Home() {
-  const host = useHost()
-  const greetings = useQuery({
-    queryKey: ["hello", "greetings"],
-    queryFn: async () => (await host.fetch("/greetings")).json() as Promise<{ text: string }[]>,
-  })
-  return (
-    <>
-      <PageHeader
-        title="Hello"
-        actions={<Button onClick={() => host.toast.success("Hi!")}>Say hi</Button>}
-      />
-      <ul className="x:flex x:flex-col x:gap-2 x:text-fg-muted">
-        {greetings.data?.map((greeting) => (
-          <li key={greeting.text}>{greeting.text}</li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-function Wave({ source, editable, onChange }: ComponentDocBlockProps) {
-  return (
-    <button
-      className="x:rounded-md x:border x:px-2"
-      disabled={!editable}
-      onClick={() => onChange(`${source.trim()} 👋\n`)}
-    >
-      {source}
-    </button>
-  )
-}
-
-export default defineWeb({
-  pages: {
-    "/": Home,
-    // Loaded only when opened: the builder puts it in a chunk beside web.js.
-    "/greeting/:id": lazy(() => import("./greeting.tsx")),
-  },
-  settings: {
-    user: () => <SettingsCard title="Greetings">{/* fields */}</SettingsCard>,
-  },
-  slashCommands: { wave: async () => "```hello.wave\nhello\n```\n" },
-  docBlocks: { wave: Wave },
-  badge: {
-    topic: "greetings",
-    count: async (host) => ((await (await host.fetch("/greetings")).json()) as unknown[]).length,
-  },
-})
-````
-
-### Places
-
-| Contribution    | Where it shows                                                                                                                                                                                                                                                        |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pages`         | `/x/<id><path>`, with `params` (`:name` segments) and `search` (the query). The manifest title names the page in the breadcrumb and the tab. `layout: "page"` (default) gives the padded column of the app's pages; `"full"` the whole content area.                  |
-| `navigation`    | The sidebar's Components group (also the phone drawer) and the command palette, with `badge.count(host)` beside it, read on load and whenever the server publishes `badge.topic`.                                                                                     |
-| `settings`      | `user`: under Settings, for the person reading it. `workspace`: in the admin console, for admins; check permissions in your routes, the host does not.                                                                                                                |
-| `slashCommands` | The doc editor's `/` menu, after the app's own. The command resolves to Markdown inserted at the cursor, or `null`.                                                                                                                                                   |
-| `docBlocks`     | A fenced code block whose language is `<id>.<type>`. The stored Markdown is always the fence: while the component is missing, turned off, loading or broken the block shows its source. `onChange` replaces the fence's text; keep edits local and call it on commit. |
-| `search`        | The search page and the palette list what `host.search.provide` returns, under `contributes.search.title`; a hit's `path` opens the component's page.                                                                                                                 |
-| notifications   | `host.notifications.send({ path })` opens `/x/<id><path>` from the inbox and from push notifications.                                                                                                                                                                 |
-
-`useHost()` gives the component's host: `locale` and `timezone` of the reader, `user`, `fetch(path)`
-(its own routes), `apiUrl` and `href` for links, `navigate(path)` (its own pages), `toast` and
-`onRealtime(topic, handler)` for `host.realtime.publish` on the server. `PageHeader`,
-`SettingsCard`, `EmptyState` and `LoadingRows` are the app's own page parts.
-
-### Shared modules
-
-A bundle must not contain its own React: the builder replaces `react`, `react/jsx-runtime`,
-`react-dom`, `@tanstack/react-query` (the app's query client is shared) and the UI kit modules
-(`@audit/ui/button.tsx`, `dialog.tsx`, `menu.tsx`, … see `SHARED_MODULES` in
-`packages/component-sdk/src/shared.ts`) with the app's copies. A bundle asks only for the exports it
-uses; one that needs a module or export this version of audit lacks fails to load with a message
-naming it, shown where the component would be. Other app modules (`react-dom/client`, kit modules
-not in the list) are refused at build time. Everything else, such as icons, is bundled.
+The builder still packages a web module: `src/web.ts` is bundled for the browser into
+`manifest.web`, with its imports, and parts it loads with `import()` go in chunks beside it. The
+server serves those files to signed-in people from `/components/<id>/<package sha256>/…`, so an
+update is never read from a stale cache.
 
 ### Styles
 
-Everything a component renders sits inside `[data-audit-component="<id>"]`, and so do the dialogs,
-menus and tooltips of the kit it opens. Its own classes carry the `x:` prefix: `x:flex`,
-`x:md:p-4`, `x:bg-surface`, `x:text-fg-muted`. The builder runs Tailwind over `src/` with the
-kit's tokens and appends `src/style.css`, then scopes all of it to that element, in a cascade layer
-after the app's own: a component's styles never reach the app, and the app's unprefixed classes and
-the kit's components keep their look inside it. `@keyframes` and `@font-face` stay global: prefix
-their names with the component's id.
-
-### Failures
-
-Each place a component renders has its own error boundary: a module that does not load within 15
-seconds, or a page that throws, shows "<name> could not load" with the message and a retry, and the
-rest of the app (its navigation, other components, the doc around a block) keeps working. A
-component turned off while someone has its page open says so there. Web files are served from
-`/components/<id>/<package sha256>/…`, so an update is never read from a stale cache.
+`src/style.css` and the component's own Tailwind classes, which carry the `x:` prefix
+(`x:flex`, `x:md:p-4`), are built into `manifest.style`, scoped to
+`[data-audit-component="<id>"]` in a cascade layer after the app's own, so a component's styles
+never reach the app. `@keyframes` and `@font-face` stay global: prefix their names with the
+component's id.
 
 ## Testing
 
-`apps/server/test/fixtures/components/probe` is a component that uses every host API and every
-place in the app; `apps/server/test/components.test.ts` drives its server side through the real
-server, and `apps/web/e2e/components.e2e.ts` installs it through the admin page and uses each
-place. It is a working example.
+`apps/server/test/fixtures/components/probe` is a component that uses every host API;
+`apps/server/test/components.test.ts` drives it through the real server. It is a working example.
+`apps/web/e2e/components.e2e.ts` installs it through the admin page and uses each place in the app;
+it waits for the new interface (`apps/web/e2e/pending.ts`).
 
 `bun run check:engines` fails when a component in `components/` would refuse the version the
 pending changesets lead to; CI runs it.
