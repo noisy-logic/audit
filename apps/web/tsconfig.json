@@ -11,6 +11,7 @@
   },
   "include": [
     "src",
+    "test",
     "vite.config.ts",
     "compress.ts",
     "compress.test.ts",

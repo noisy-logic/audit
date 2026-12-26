@@ -16,10 +16,12 @@
  * Control: `POST /fake` `{ down?, redirectError? }`; `GET /fake/authorize?url=&email=` answers the
  * app callback the fake's sign-in page would send the browser to; `POST /password` `{ mode }`
  * ("normal" | "down"); `POST /oidc/sign-in` `{ email }` (who is signed in at the issuer);
- * `POST /better/session` `{ email }` answers their session cookie for that person; `GET
+ * `POST /better/session` `{ email }` answers their session cookie for that person; `POST
+ * /fake/server-code` `{ email }` a code as `audit auth reauth-code` prints it; `GET
  * /totp?secret=` the current code of an authenticator app.
  */
 // By path: the web app does not depend on these packages, only this helper of its spec does.
+import { issueServerCode } from "../../../../packages/application/src/auth/reauth.ts"
 import { buildComponent } from "../../../../packages/component-sdk/src/build.ts"
 import {
   Browser,
@@ -34,7 +36,9 @@ import {
   addPerson,
   PASSWORD,
   type Person,
+  runAs,
   setupWorkspace,
+  system,
 } from "../../../../packages/testkit/src/fixtures.ts"
 import { randomBytes } from "node:crypto"
 import { writeFileSync } from "node:fs"
@@ -282,6 +286,8 @@ await activate(
   { _tag: "Credentials", email: betterSet.owner.email, password: THEIRS },
   () => betterSet.browser.proof("auth.settings", { password: PASSWORD }),
 )
+// Turned on once the owner's test sign-in is done: confirming it is them then needs the code.
+const betterOwnerTotp = await their.enableTotp(betterSet.owner.email, THEIRS)
 
 // --- Control ---------------------------------------------------------------------------------------
 
@@ -328,6 +334,14 @@ const control = Bun.serve({
         if (cookie === undefined) return new Response("no session", { status: 500 })
         return Response.json({ value: cookie.slice(cookie.indexOf("=") + 1) })
       }
+      case "POST /fake/server-code": {
+        const person = [fakeSet.owner, fakeSet.member, fakeSet.twoStep].find(
+          (candidate) => candidate.email === body.email,
+        )
+        if (person === undefined) return new Response("nobody", { status: 404 })
+        const issued = await runAs(fakeDb, system)(issueServerCode(person.userId))
+        return Response.json({ code: issued.code })
+      }
       case "GET /totp":
         return Response.json({
           code: totpAt(
@@ -348,7 +362,12 @@ writeFileSync(
     control: `http://127.0.0.1:${control.port}`,
     password: THEIRS,
     totpSecret: TOTP_SECRET,
-    fake: { origin: fakeOrigin, recovery: recoveryOrigin, people: people(fakeSet), totp: "246810" },
+    fake: {
+      origin: fakeOrigin,
+      recovery: recoveryOrigin,
+      people: people(fakeSet),
+      totp: "246810",
+    },
     passwordService: { origin: passwordOrigin, people: people(passwordSet) },
     oidc: { origin: oidcOrigin, issuer: issuer.issuer, people: people(oidcSet) },
     better: {
@@ -356,6 +375,7 @@ writeFileSync(
       their: their.url,
       people: people(betterSet),
       totpSecret: betterTotp,
+      ownerTotpSecret: betterOwnerTotp,
     },
   }),
 )
