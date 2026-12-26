@@ -4,9 +4,15 @@
  */
 import type { Actor } from "@audit/domain/actor"
 import { Unauthorized } from "@audit/domain/errors"
-import { defaultWorkspaceSettings, type WorkspaceSettings } from "@audit/domain/identity/schema"
+import {
+  defaultWorkspaceSettings,
+  policyRequiresTwoFactor,
+  type WorkspaceSettings,
+} from "@audit/domain/identity/schema"
 import type { UserId } from "@audit/domain/ids"
+import { isPrivileged } from "@audit/domain/permissions"
 import { Context, Effect, Layer } from "effect"
+import { Authz } from "../authz.ts"
 import { AuthSessionLookup, IdentityReads, IdentityStore } from "./ports.ts"
 
 export interface ResolvedSession {
@@ -40,6 +46,7 @@ export const sessionsLayer = Layer.effect(
     const reads = yield* IdentityReads
     const store = yield* IdentityStore
     const auth = yield* AuthSessionLookup
+    const authz = yield* Authz
 
     const member = reads.findSessionMember
 
@@ -70,9 +77,13 @@ export const sessionsLayer = Layer.effect(
           return yield* unauthorized("The session expired after inactivity")
         }
         if (refresh && idleMs > TOUCH_INTERVAL_MS) yield* store.touchSession(found.sessionId)
-        const needsTwoFactor =
-          policy.twoFactorPolicy === "everyone" ||
-          (policy.twoFactorPolicy === "admins" && (row.role === "owner" || row.role === "admin"))
+        // Rights resolve only under the "admins" policy (cached for the request, so later checks
+        // reuse them): a role may give a member an admin capability.
+        const rights = policy.twoFactorPolicy === "admins" ? yield* authz.rights(userId) : null
+        const needsTwoFactor = policyRequiresTwoFactor(
+          policy.twoFactorPolicy,
+          rights !== null && isPrivileged(rights),
+        )
         return {
           actor: { _tag: "user", userId, role: row.role },
           twoFactorRequired: needsTwoFactor && row.twoFactorEnabled !== true,

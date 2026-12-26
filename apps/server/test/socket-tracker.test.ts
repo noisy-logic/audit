@@ -122,6 +122,28 @@ describe("socket tracker", () => {
     expect(other.closes).toEqual([])
   })
 
+  test("a role change closes the sockets of the people it names and no others", async () => {
+    const tracker = await startTracker()
+    const named = fakeSocket(USER_A, async () => true)
+    const alsoNamed = fakeSocket(USER_B, async () => true)
+    const other = fakeSocket(USER_C, async () => true)
+    for (const { socket } of [named, alsoNamed, other]) tracker.track(socket)
+
+    await publish({
+      _tag: "RolesChanged",
+      userIds: [USER_A, USER_B],
+      entityId: null,
+      projectId: null,
+      actorId: null,
+      version: null,
+    })
+    await eventually(() => named.closes.length > 0 && alsoNamed.closes.length > 0)
+
+    expect(named.closes).toEqual([{ code: CLOSE_ACCESS_CHANGED, reason: "access changed" }])
+    expect(alsoNamed.closes).toHaveLength(1)
+    expect(other.closes).toEqual([])
+  })
+
   test("an access event re-checks every socket and closes only the disallowed ones", async () => {
     const tracker = await startTracker()
     const allowed = fakeSocket(USER_A, async () => true)

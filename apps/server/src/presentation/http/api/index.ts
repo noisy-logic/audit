@@ -24,6 +24,7 @@ import { searchHandlers } from "./search.ts"
 import { tagsHandlers } from "./tags.ts"
 import { graphHandlers } from "./graph.ts"
 import { componentsAdminHandlers, componentsHandlers } from "./components.ts"
+import { rolesHandlers } from "./roles.ts"
 import type { ApiHandlers } from "../contract/handlers.ts"
 import type { ServerServices } from "../services.ts"
 
@@ -35,6 +36,7 @@ export const apiHandlers: ApiHandlers<ServerServices> = {
   members: membersHandlers,
   invites: invitesHandlers,
   teams: teamsHandlers,
+  roles: rolesHandlers,
   trail: trailHandlers,
   calendar: calendarHandlers,
   projects: projectsHandlers,

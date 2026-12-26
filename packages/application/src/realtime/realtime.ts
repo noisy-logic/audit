@@ -42,6 +42,7 @@ const workspaceEvents: Partial<Record<DomainEvent["_tag"], true>> = {
   DocChanged: true,
   InvitesChanged: true,
   TeamsChanged: true,
+  RolesChanged: true,
   WorkspaceUpdated: true,
   ProfileUpdated: true,
   TagsChanged: true,

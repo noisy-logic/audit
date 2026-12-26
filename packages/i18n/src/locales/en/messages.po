@@ -1137,6 +1137,11 @@ msgstr "Adds a Markdown tab to every doc."
 msgid "Adds the events from an .ics file to {0}."
 msgstr "Adds the events from an .ics file to {0}."
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.admin.name"
+msgstr "Admin"
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/shell/navigation.tsx
@@ -1996,6 +2001,11 @@ msgstr "Chain intact ({0} checked)"
 msgid "Change assignees"
 msgstr "Change assignees"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.manage.description"
+msgstr "Change members' roles, deactivate them, sign them out and reset their password or second factor."
+
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 msgid "Change or clear the filters to see more tasks."
@@ -2017,6 +2027,16 @@ msgstr "Change sort order"
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Change the password you sign in with. You need the current one."
 msgstr "Change the password you sign in with. You need the current one."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.settings.description"
+msgstr "Change the workspace's name, look, sign-up, security and retention settings."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.access.override.description"
+msgstr "Change who may see a project or item without holding a role on it."
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "changed"
@@ -2531,6 +2551,11 @@ msgstr "Component"
 msgid "Components"
 msgstr "Components"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.ai.configure.title"
+msgstr "Configure AI"
+
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Configured"
 msgstr "Configured"
@@ -2794,6 +2819,11 @@ msgstr "Create account"
 msgid "Create account and join"
 msgstr "Create account and join"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.teams.manage.description"
+msgstr "Create and rename teams and change any team's members."
+
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
 msgid "Create board"
 msgstr "Create board"
@@ -2807,6 +2837,11 @@ msgstr "Create calendar"
 #: ../../apps/web/src/routes/_app._chat.chat.index.tsx
 msgid "Create channel"
 msgstr "Create channel"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.roles.manage.description"
+msgstr "Create custom roles and give roles to people and teams."
 
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 msgid "Create doc"
@@ -2852,6 +2887,16 @@ msgstr "Create password reset link"
 #: ../../apps/web/src/components/project-create-dialog.tsx
 msgid "Create project"
 msgstr "Create project"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.projects.create.title"
+msgstr "Create projects"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.channels.create_public.title"
+msgstr "Create public channels"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
@@ -3088,6 +3133,11 @@ msgstr "Delete event"
 msgid "Delete member"
 msgstr "Delete member"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.delete.title"
+msgstr "Delete members"
+
 #: ../../apps/web/src/components/project-settings/lifecycle-section.tsx
 msgid "Delete project"
 msgstr "Delete project"
@@ -3108,6 +3158,16 @@ msgstr "Delete selected tasks?"
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 msgid "Delete the doc or the selection, after asking"
 msgstr "Delete the doc or the selection, after asking"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.delete.title"
+msgstr "Delete the workspace"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.delete.description"
+msgstr "Delete the workspace and everything in it."
 
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 msgid "Delete this and following"
@@ -4336,6 +4396,11 @@ msgstr "Group message: only the people in it can see it."
 msgid "Groups of members used for access and notifications."
 msgstr "Groups of members used for access and notifications."
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.guest.name"
+msgstr "Guest"
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -4343,6 +4408,11 @@ msgstr "Groups of members used for access and notifications."
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 msgid "Guest"
 msgstr "Guest"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.transfer.description"
+msgstr "Hand the workspace to another member."
 
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
@@ -4394,6 +4464,11 @@ msgstr "Hide keyboard"
 #: ../../apps/web/src/components/list/task-labels.ts
 msgid "High"
 msgstr "High"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.owner.description"
+msgstr "Holds every permission, including those only the owner holds."
 
 #: ../../apps/web/src/components/shell/navigation.tsx
 msgid "Home"
@@ -4647,6 +4722,11 @@ msgstr "Install {name} {0}"
 msgid "Install one of the packages below."
 msgstr "Install one of the packages below."
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.components.manage.description"
+msgstr "Install, update, enable and remove components, which run with the server's rights."
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Installed"
 msgstr "Installed"
@@ -4678,6 +4758,16 @@ msgstr "Invite filters"
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 msgid "Invite link"
 msgstr "Invite link"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.create.description"
+msgstr "Invite members and guests, when the workspace lets members invite."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.create.title"
+msgstr "Invite people"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
@@ -5322,9 +5412,34 @@ msgstr "Make member"
 msgid "Manage access"
 msgstr "Manage access"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.components.manage.title"
+msgstr "Manage components"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.manage.title"
+msgstr "Manage invites"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.manage.title"
+msgstr "Manage members"
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Manage members"
 msgstr "Manage members"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.roles.manage.title"
+msgstr "Manage roles"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.teams.manage.title"
+msgstr "Manage teams"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 msgid "Manage who belongs to this team."
@@ -5415,6 +5530,11 @@ msgstr "Meeting notes"
 #: ../../apps/web/src/components/calendar/meeting-prep.tsx
 msgid "Meeting prep"
 msgstr "Meeting prep"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.member.name"
+msgstr "Member"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
@@ -6910,6 +7030,11 @@ msgstr "Open private channel"
 #~ msgid "Open profile"
 #~ msgstr "Open profile"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.private.read.description"
+msgstr "Open restricted docs and channels for review; every read is recorded."
+
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Open security"
 msgstr "Open security"
@@ -7062,10 +7187,20 @@ msgstr "Over WIP limit"
 msgid "Overdue"
 msgstr "Overdue"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.access.override.title"
+msgstr "Override access"
+
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "Overview"
 msgstr "Overview"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.owner.name"
+msgstr "Owner"
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #: ../../apps/web/src/components/docs/properties-panel.tsx
@@ -7632,6 +7767,16 @@ msgstr "Read"
 msgid "read or unread"
 msgstr "read or unread"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.private.read.title"
+msgstr "Read private content"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.trail.read.title"
+msgstr "Read the audit log"
+
 #: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
 msgid "Read-only"
 msgstr "Read-only"
@@ -7809,6 +7954,11 @@ msgstr "Remove {key}"
 #: ../../apps/web/src/components/calendar/attendee-picker.tsx
 msgid "Remove {name}"
 msgstr "Remove {name}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.delete.description"
+msgstr "Remove a member for good and anonymise them."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
@@ -8214,6 +8364,11 @@ msgstr "Runbook"
 msgid "Running"
 msgstr "Running"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.admin.description"
+msgstr "Runs the workspace: members, teams, settings and roles."
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 msgid "Safe mode: no component is running"
 msgstr "Safe mode: no component is running"
@@ -8464,6 +8619,16 @@ msgstr "Security and compliance"
 #~ msgid "Security settings saved"
 #~ msgstr "Security settings saved"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.manage.description"
+msgstr "See and revoke every invite, and invite into teams and projects."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.trail.read.description"
+msgstr "See the workspace's audit log and check its integrity."
+
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 msgid "See who"
 msgstr "See who"
@@ -8471,6 +8636,11 @@ msgstr "See who"
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "See who can reach an item, and what a person can reach. Read only."
 msgstr "See who can reach an item, and what a person can reach. Read only."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.guest.description"
+msgstr "Sees only what is shared with them; never holds workspace-wide roles."
 
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 msgid "select"
@@ -8624,6 +8794,11 @@ msgstr "Set both a start and an end time, or clear both."
 #: ../../apps/web/src/components/home/home-page.tsx
 msgid "Set the workspace name, logo and accent colour."
 msgstr "Set the workspace name, logo and accent colour."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.ai.configure.description"
+msgstr "Set up AI providers, models and who may use the assistant."
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Set up two-factor"
@@ -8962,6 +9137,11 @@ msgstr "Split right"
 msgid "Start"
 msgstr "Start"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.channels.create_public.description"
+msgstr "Start channels every member can find and join."
+
 #: ../../apps/web/src/components/chat/dialogs.tsx
 msgid "Start conversation"
 msgstr "Start conversation"
@@ -8974,6 +9154,11 @@ msgstr "Start date"
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 msgid "Start from a blank page or a template, or import a Markdown file."
 msgstr "Start from a blank page or a template, or import a Markdown file."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.projects.create.description"
+msgstr "Start new projects."
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "Start time"
@@ -10024,6 +10209,11 @@ msgstr "Topic"
 msgid "Transfer"
 msgstr "Transfer"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.transfer.title"
+msgstr "Transfer ownership"
+
 #: ../../apps/web/src/components/actions/member-actions.ts
 msgid "Transfer ownership"
 msgstr "Transfer ownership"
@@ -10709,6 +10899,11 @@ msgstr "Without it, invite and reset links are copied and sent by hand, and emai
 msgid "word other"
 msgstr "word other"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.member.description"
+msgstr "Works in the workspace: creates projects and channels and invites people."
+
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
@@ -10756,6 +10951,11 @@ msgstr "Workspace role"
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Workspace role:"
 msgstr "Workspace role:"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.settings.title"
+msgstr "Workspace settings"
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx

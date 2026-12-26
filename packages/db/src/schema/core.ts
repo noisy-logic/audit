@@ -11,6 +11,7 @@ import {
   primaryKey,
   smallint,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
@@ -343,6 +344,117 @@ export const containerAccess = pgTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.containerId] }),
     index("container_access_container_idx").on(t.containerId),
+  ],
+)
+
+type LocalizedText = { readonly en: string } & Readonly<Record<string, string>>
+
+/**
+ * The permission registry: core's workspace capabilities (seeded by the migration from the domain's
+ * table, `component_id` null) and each component's `<component>:<name>`, written when it registers
+ * them and deleted on purge. A component permission is inert while its component is installed but
+ * not enabled. Core's titles come from the message catalogs; a component's are stored.
+ */
+export const permissions = pgTable(
+  "permissions",
+  {
+    id: text("id").primaryKey(),
+    componentId: text("component_id"),
+    scope: text("scope").notNull().$type<"workspace" | "project">(),
+    /** Whether a custom or component role may hold it. */
+    grantable: boolean("grantable").notNull(),
+    /** The built-in roles holding it without any assignment; always includes the owner. */
+    defaultRoles: text("default_roles").$type<(typeof workspaceRoles)[number]>().array().notNull(),
+    title: jsonb("title").$type<LocalizedText>(),
+    description: jsonb("description").$type<LocalizedText>(),
+  },
+  (t) => [
+    check("permissions_scope_check", inList(t.scope, ["workspace", "project"])),
+    check(
+      "permissions_owner_check",
+      sql`'owner' = any(${t.defaultRoles}) and ${t.defaultRoles} <@ array['owner', 'admin', 'member', 'guest']`,
+    ),
+    check(
+      "permissions_component_check",
+      sql`(${t.componentId} is null) = (strpos(${t.id}, ':') = 0)
+        and (${t.componentId} is null or ${t.id} like ${t.componentId} || ':%')
+        and (${t.componentId} is null) = (${t.title} is null)`,
+    ),
+    index("permissions_component_idx").on(t.componentId),
+  ],
+)
+
+/**
+ * Roles other than the built-in ones (the workspace roles, which are not stored): a component's
+ * (`<component>:<name>`, holding only its own permissions, deleted on purge) and custom ones
+ * (UUID ids). `pending_permissions` holds a component update that would widen an assigned role
+ * until the owner confirms it.
+ */
+export const roles = pgTable(
+  "roles",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull().$type<"component" | "custom">(),
+    componentId: text("component_id"),
+    name: jsonb("name").notNull().$type<LocalizedText>(),
+    description: jsonb("description").notNull().$type<LocalizedText>(),
+    pendingPermissions: text("pending_permissions").array(),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("roles_kind_check", inList(t.kind, ["component", "custom"])),
+    check(
+      "roles_component_check",
+      sql`(${t.kind} = 'component') = (${t.componentId} is not null)
+        and (${t.componentId} is null or ${t.id} like ${t.componentId} || ':%')`,
+    ),
+    uniqueIndex("roles_custom_name_uq")
+      .on(sql`lower(${t.name} ->> 'en')`)
+      .where(sql`${t.kind} = 'custom'`),
+  ],
+)
+
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    roleId: text("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    permission: text("permission")
+      .notNull()
+      .references(() => permissions.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roleId, t.permission] }),
+    index("role_permissions_permission_idx").on(t.permission),
+  ],
+)
+
+/** A role given to one person or one team, workspace-wide or on one project. */
+export const roleAssignments = pgTable(
+  "role_assignments",
+  {
+    id: id(),
+    roleId: text("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    assignedBy: uuid("assigned_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("role_assignments_principal_check", sql`num_nonnulls(${t.userId}, ${t.teamId}) = 1`),
+    unique("role_assignments_uq").on(t.roleId, t.userId, t.teamId, t.projectId).nullsNotDistinct(),
+    index("role_assignments_user_idx")
+      .on(t.userId)
+      .where(sql`${t.userId} is not null`),
+    index("role_assignments_team_idx")
+      .on(t.teamId)
+      .where(sql`${t.teamId} is not null`),
   ],
 )
 

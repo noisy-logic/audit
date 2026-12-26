@@ -328,7 +328,7 @@ export interface IdentityStoreShape {
   readonly renameTeamEntity: (teamId: TeamId, name: string) => Effect.Effect<void>
   readonly teamExists: (teamId: TeamId) => Effect.Effect<boolean>
   readonly findTeamRole: (teamId: TeamId, userId: UserId) => Effect.Effect<TeamRole | undefined>
-  /** Whether any access entry names the team as its principal. */
+  /** Whether any access entry or role assignment names the team as its principal. */
   readonly teamHoldsGrants: (teamId: TeamId) => Effect.Effect<boolean>
   readonly upsertTeamMember: (member: {
     readonly teamId: TeamId

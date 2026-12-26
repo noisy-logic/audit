@@ -2,14 +2,14 @@
  * Closes realtime sockets whose session or document access no longer holds.
  *
  * Sockets authenticate once at upgrade. Changes after that (deactivation, role or 2FA changes,
- * project archive, team or channel membership changes, revoked sessions) must not leave the socket
- * open. Membership changes close the affected user's sockets. Other access changes re-check the
+ * project archive, team or channel membership changes, role changes, revoked sessions) must not leave the socket
+ * open. Membership and role changes close the affected users' sockets. Other access changes re-check the
  * sockets whose `recheckOn` says the change can affect them. A periodic sweep re-checks every socket
  * and covers session revocation, which emits no domain event. Clients reconnect and re-authorise.
  */
 import { EventBus } from "@audit/application/shared/event-bus"
 import { isAccessChange } from "@audit/application/realtime/access-changes"
-import { type DomainEvent, MembersChanged } from "@audit/domain/events"
+import { type DomainEvent, MembersChanged, RolesChanged } from "@audit/domain/events"
 import type { UserId } from "@audit/domain/ids"
 import { Effect, Fiber, type ManagedRuntime, Schema, Stream } from "effect"
 import type { CollabServices } from "../collab/collab.ts"
@@ -106,6 +106,8 @@ export const createSocketTracker = (
         Stream.runForEach((event) =>
           Effect.promise(async () => {
             if (Schema.is(MembersChanged)(event)) closeUser(event.userId)
+            else if (Schema.is(RolesChanged)(event))
+              for (const userId of event.userIds) closeUser(userId)
             else if (isAccessChange(event)) await recheck((socket) => socket.recheckOn(event))
           }),
         ),

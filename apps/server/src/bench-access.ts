@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * `bun run bench:access`: times the effective-access queries every list, search and check builds
- * on (`visibleTo`, `rolesOnEntities`, the container rebuild) against the configured database and
+ * on (`visibleTo`, `rolesOnEntities`, the container rebuild, the per-request workspace rights) against the configured database and
  * prints p50/p95 per query. Run `audit seed --demo` first. It writes nothing: the rebuild runs in
  * a transaction that is rolled back.
  */
@@ -14,6 +14,7 @@ import {
   rolesOnEntities,
   visibleTo,
 } from "@audit/infrastructure/persistence/access"
+import { grantsOf } from "@audit/infrastructure/persistence/authz"
 import { makeRandom } from "@audit/application/dev/seed-demo"
 import { sql } from "drizzle-orm"
 import { Data, Effect, Layer, ManagedRuntime } from "effect"
@@ -87,6 +88,7 @@ const program = Effect.gen(function* () {
         ),
       )
       add(`role on one (${who})`, yield* timed(db.execute(roleOnEntity(person.id, rnd.pick(ids)))))
+      add(`workspace rights (${who})`, yield* timed(db.execute(grantsOf(person.id))))
     }
     add(
       "roles all × 20 ids",

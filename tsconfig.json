@@ -26,6 +26,7 @@
     "components/mail/src/web.tsx",
     "components/mail/src/web",
     "components/mail/test/web",
-    "apps/server/src/notify-messages.ts"
+    "apps/server/src/notify-messages.ts",
+    "apps/server/src/permission-messages.ts"
   ]
 }

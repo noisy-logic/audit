@@ -7,6 +7,7 @@ import {
   requestIdempotencyKey,
   RequestMeta,
 } from "@audit/application/request"
+import { makeRightsCache, RightsCache } from "@audit/application/authz"
 import { AuditApi } from "@audit/contracts/api"
 import { IDEMPOTENCY_KEY_HEADER, IDEMPOTENCY_KEY_PATTERN } from "@audit/contracts/idempotency"
 import { CurrentActor } from "@audit/domain/actor"
@@ -79,6 +80,9 @@ export const mountApi = <R>(
           Effect.catch((error) =>
             error instanceof RequestRejected ? Effect.succeed(error.response) : encodeError(error),
           ),
+          // One rights resolution per request, shared by the session check and every permission
+          // check. Long-lived RPC streams get none: they recheck after access changes.
+          Effect.provideServiceEffect(RightsCache, Effect.sync(makeRightsCache)),
         ),
       ),
     )

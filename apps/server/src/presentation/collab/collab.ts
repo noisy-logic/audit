@@ -186,10 +186,14 @@ const replaceFragment = (live: Y.Doc, restored: Uint8Array) => {
 
 /**
  * The access changes that can change a collab socket's session or doc grants: board and channel
- * changes never touch docs.
+ * changes never touch docs, and role changes only workspace rights (the tracker closes the
+ * sockets of the people they name).
  */
 const docAccessChange = (event: DomainEvent): boolean =>
-  isAccessChange(event) && event._tag !== "BoardChanged" && event._tag !== "ChannelChanged"
+  isAccessChange(event) &&
+  event._tag !== "BoardChanged" &&
+  event._tag !== "ChannelChanged" &&
+  event._tag !== "RolesChanged"
 
 export const createCollab = (options: CollabOptions): Collab => {
   const { runtime, tracker } = options
