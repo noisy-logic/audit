@@ -68,6 +68,7 @@ import { parseRange, parseVersion, satisfies } from "@audit/domain/components/se
 import { ValidationError } from "@audit/domain/errors"
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId, UserId } from "@audit/domain/ids"
+import type { EntityType } from "@audit/domain/entity"
 import { Cause, Context, Effect, Exit, Layer, Semaphore, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
@@ -254,6 +255,13 @@ export interface ComponentRuntimeOptions {
   readonly worker?: boolean
   /** How durable events are leased, retried and looked for; tests shorten it. */
   readonly delivery?: Partial<typeof defaultDeliveryPolicy>
+}
+
+/** A date a component gave, or `null` when it gave none or not a date. */
+const validDate = (value: Date | string | undefined): Date | null => {
+  if (value === undefined) return null
+  const date = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
 }
 
 /** A localized manifest text as the registries store it: always an object with `en`. */
@@ -687,7 +695,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                         projectKey: null,
                         number: null,
                         channelId: null,
-                        startsAt: null,
+                        startsAt: validDate(route.startsAt),
                       })),
                   (error: unknown) => {
                     // A call that was already under way when it stopped is not its fault.
@@ -711,6 +719,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                               id: item.id as EntityId,
                               title: String(item.title),
                               text: String(item.text),
+                              content: item.content ?? null,
                             })),
                         (error: unknown) => {
                           if (!entry.closed) {
@@ -721,6 +730,31 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                       ),
                     ),
                 }),
+            ...(impl.named === undefined
+              ? {}
+              : {
+                  // A lookup that fails or is slow names nothing: the link stays unresolved.
+                  named: (_type: EntityType, names: ReadonlyArray<string>) =>
+                    Effect.promise(() =>
+                      withTimeout(() => impl.named!(names), limits.resolveMs, `${type} names`).then(
+                        (items) =>
+                          items.map((item) => ({
+                            id: String(item.id) as EntityId,
+                            name: String(item.name),
+                            title: String(item.title),
+                          })),
+                        (error: unknown) => {
+                          if (!entry.closed) {
+                            log(entry.id, "warn", `Item names for ${type} failed`, messageOf(error))
+                          }
+                          return []
+                        },
+                      ),
+                    ),
+                }),
+            ...(impl.namedByTitle === true && impl.named !== undefined
+              ? { namedByTitle: [type as EntityType] }
+              : {}),
           }
           entry.removers.push(await runEffect(resolvers.register(resolver)))
         }

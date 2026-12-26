@@ -162,6 +162,12 @@ export interface ComponentContributions {
   readonly aliases?: ReadonlyArray<{ readonly path: string }>
   /** Its tables holding a person's data, by the column naming them (deletion and export). */
   readonly personalData?: ReadonlyArray<{ readonly table: string; readonly column: string }>
+  /** Columns naming another of its items besides the parent: purged together by retention. */
+  readonly itemLinks?: ReadonlyArray<{
+    readonly table: string
+    readonly parent: string
+    readonly child: string
+  }>
 }
 
 /** Additions to the Content-Security-Policy while the component is enabled. */

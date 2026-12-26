@@ -59,6 +59,7 @@
     "events": { "emit": ["booked"] },
     "jobs": [{ "name": "nightly", "schedule": "0 2 * * *" }],
     "personalData": [{ "table": "bookings", "column": "booked_by" }],
+    "itemLinks": [{ "table": "bookings", "parent": "series_id", "child": "item_id" }],
     "links": [{ "id": "room", "title": "Room", "patterns": ["https://rooms.example/r/:id"] }],
     "settings": {
       "workspace": [

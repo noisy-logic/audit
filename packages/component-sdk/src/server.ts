@@ -601,20 +601,44 @@ export interface ItemTypeImpl {
    * Where each item opens and what it is called, for links, search, notifications and backlinks.
    * Called with ids whose readers were already checked; an id left out has no page.
    */
-  readonly routes: (
-    ids: ReadonlyArray<string>,
-  ) => Promise<
-    ReadonlyArray<{ readonly id: string; readonly href: string | null; readonly title?: string }>
+  readonly routes: (ids: ReadonlyArray<string>) => Promise<
+    ReadonlyArray<{
+      readonly id: string
+      readonly href: string | null
+      readonly title?: string
+      /** When a dated item takes place (an event's start): links to it show its day. */
+      readonly startsAt?: Date | string
+    }>
   >
   /**
    * Title and plain text search indexes for each item. Never put a title of something the item's
    * readers may not see in its text.
    */
-  readonly index?: (
-    ids: ReadonlyArray<string>,
-  ) => Promise<
-    ReadonlyArray<{ readonly id: string; readonly title: string; readonly text: string }>
+  readonly index?: (ids: ReadonlyArray<string>) => Promise<
+    ReadonlyArray<{
+      readonly id: string
+      readonly title: string
+      readonly text: string
+      /**
+       * Its rich text, in the editor's JSON (as `docBlocks` and the web editor give it): its
+       * mentions, links and wikilinks become the item's references, so backlinks show it and
+       * links to outside things are tracked. Indexed when its text is.
+       */
+      readonly content?: unknown
+    }>
   >
+  /**
+   * The live items whose name is one of `names` (lowercase), whoever may see them: what a written
+   * `[[Name]]` may point at. Core keeps those its reader may see; two that answer equally leave
+   * the link unresolved.
+   */
+  readonly named?: (
+    names: ReadonlyArray<string>,
+  ) => Promise<
+    ReadonlyArray<{ readonly id: string; readonly name: string; readonly title: string }>
+  >
+  /** A plain `[[Title]]` that no doc answers may name one of these (through `named`). */
+  readonly namedByTitle?: boolean
 }
 
 /** An item as a person may see it. */

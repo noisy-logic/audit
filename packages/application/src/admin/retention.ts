@@ -19,6 +19,8 @@ import { defineJob } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
 import { Contributions } from "../contributions.ts"
+import { ComponentStore } from "../components/ports.ts"
+import { componentSchemaName } from "@audit/domain/components/manifest"
 import { record } from "../trail.ts"
 import { AdminReads, AdminStore } from "./ports.ts"
 
@@ -65,6 +67,23 @@ export const purgeTrail = Command.make("trail.retention", {
 
 export const trailRetentionJob = defineJob("trail.retention", Schema.Struct({}))
 
+/**
+ * The links that hold trees together besides core's: the running features', and those every
+ * component with data declares (its schema stays until it is purged, running or not).
+ */
+const itemLinks = Effect.gen(function* () {
+  const components = yield* (yield* ComponentStore).list()
+  return [
+    ...(yield* Contributions).all("itemLinks"),
+    ...components.flatMap((component) =>
+      (component.manifest.contributes?.itemLinks ?? []).map((link) => ({
+        ...link,
+        table: `${componentSchemaName(component.id)}.${link.table}`,
+      })),
+    ),
+  ]
+})
+
 const deleteBlob = (key: string) =>
   Effect.gen(function* () {
     const blobs = yield* BlobStore
@@ -97,7 +116,7 @@ export const purgeSoftDeletedRows = Command.make("softdelete.retention", {
       const settings = yield* loadSettings
       const cutoff = new Date(Date.now() - (settings.softDeleteRetentionDays ?? 30) * DAY_MS)
 
-      const rows = yield* store.purgeSoftDeleted(cutoff, (yield* Contributions).all("itemLinks"))
+      const rows = yield* store.purgeSoftDeleted(cutoff, yield* itemLinks)
 
       const byType: Record<string, number> = {}
       const blobKeys: Array<string> = []

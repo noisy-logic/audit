@@ -92,6 +92,54 @@ host.items.define("room", {
 Its items are rows of core's items: grants, links, backlinks, search, the trail and deletion work
 for them as for tasks and docs.
 
+A resolver may say more:
+
+- A route's `startsAt` (a date) makes links to a dated item, such as an event, show its day.
+- `index` may give `content`, the item's rich text in the editor's JSON: its mentions, links and
+  wikilinks become the item's references, so the things it names show it among their backlinks.
+- `named(names)` answers which live items a written `[[Name]]` names (`names` in lowercase),
+  whoever may see them; core keeps what the reader may see, and two equal answers leave the link
+  unresolved. With `namedByTitle: true`, a plain `[[Title]]` that no doc answers may name one of
+  them, as `[[Weekly sync]]` names an event series.
+- `contributes.itemLinks` declares columns that tie its items together besides their parent (an
+  edited occurrence and its series): retention purges them together.
+
+Grants on an item of a container type (`container: true`) flow down to the items under it, as on
+a board: `host.items.grant(as, roomId, { userId }, "viewer")` lets that person read the room's
+bookings too.
+
+Its own lists filter by what a person may read in SQL, and page by key:
+
+```ts
+const page = await host.db.query(
+  `select item_id, title from bookings
+   where ${host.items.readableSql(userId, "item_id")} and item_id > $1
+   order by item_id limit $2`,
+  [after, limit],
+)
+```
+
+One change across core and its own tables goes in `host.transaction`: creating an item, its
+grants, its history and its own rows commit together or not at all.
+
+```ts
+await host.transaction(async (tx) => {
+  const id = await tx.items.create(person, { type: "booking", title, parentId: roomId })
+  await tx.query("insert into bookings (item_id, room_id, note) values ($1, $2, $3)", [
+    id,
+    roomId,
+    note,
+  ])
+  await tx.items.grant(person, id, { userId: guest }, "viewer")
+  await tx.items.record(person, id, "booking.created")
+  await tx.items.reindex([id])
+})
+```
+
+What a new project gets (a calendar of its own, say) is made on a durable `ProjectChanged`
+(`data.kind` is `created`): it reaches the component once per project, also for the projects
+that existed before it was installed, so the handler must be idempotent.
+
 - `host.items.create(as, { type, title, parentId, restricted? })` returns the new id.
 - `host.items.update`, `remove`, `grant`, `revoke` change one; `host.items.record(as, itemId,
   action, details)` adds to its history; `host.items.reindex(ids)` asks search to read `index`

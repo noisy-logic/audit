@@ -84,26 +84,37 @@ const register = (host: ServerHost) => {
   host.items.define("booking", {
     routes: async (ids) =>
       (
-        await host.db.query<{ item_id: string; title: string }>(
-          "select item_id, title from bookings where item_id = any($1::uuid[])",
-          [ids],
-        )
-      ).map((booking) => ({
-        id: booking.item_id,
-        href: `/bookings/${booking.item_id}`,
-        title: booking.title,
-      })),
-    // Only the booking's own words: its room's title is not shown to who cannot see the room.
-    index: async (ids) =>
-      (
         await host.db.query<{ item_id: string; title: string; day: string }>(
           "select item_id, title, day::text from bookings where item_id = any($1::uuid[])",
           [ids],
         )
       ).map((booking) => ({
         id: booking.item_id,
+        href: `/bookings/${booking.item_id}`,
+        title: booking.title,
+        startsAt: `${booking.day}T00:00:00Z`,
+      })),
+    // A series by its title, as `[[Weekly sync]]` names it; its occurrences are not names.
+    named: async (names) =>
+      (
+        await host.db.query<{ item_id: string; title: string }>(
+          "select item_id, title from bookings where series_id is null and lower(title) = any($1::text[])",
+          [names],
+        )
+      ).map((booking) => ({ id: booking.item_id, name: booking.title, title: booking.title })),
+    namedByTitle: true,
+    // Only the booking's own words: its room's title is not shown to who cannot see the room.
+    index: async (ids) =>
+      (
+        await host.db.query<{ item_id: string; title: string; day: string; note: unknown }>(
+          "select item_id, title, day::text, note from bookings where item_id = any($1::uuid[])",
+          [ids],
+        )
+      ).map((booking) => ({
+        id: booking.item_id,
         title: booking.title,
         text: `${booking.title} on ${booking.day}`,
+        content: booking.note,
       })),
   })
 
@@ -205,6 +216,70 @@ const register = (host: ServerHost) => {
       }
     },
   )
+
+  /**
+   * A repeating booking and its first occurrence, in one transaction with core: both items, the
+   * series' note (rich text, whose links become references), a guest's grant and the history entry
+   * commit together. `fail` throws after all of it, to show that nothing stays.
+   */
+  host.http.route("POST", "/rooms/:id/series", async ({ params, request, user, person }) => {
+    const room = await readableRoom(user.id, params.id!)
+    if (room === undefined) return json({}, 404)
+    if (!(await host.people.holds(user.id, "book", room.project_id))) {
+      return json({ error: "Booking needs rooms:book in this project" }, 403)
+    }
+    const input = (await request.json()) as {
+      title: string
+      day: string
+      note: unknown
+      guestId: string
+      fail?: boolean
+    }
+    try {
+      const ids = await host.transaction(async (tx) => {
+        const series = await tx.items.create(person, {
+          type: "booking",
+          title: input.title,
+          parentId: room.item_id,
+          restricted: true,
+        })
+        await tx.query(
+          "insert into bookings (item_id, room_id, title, day, booked_by, note) values ($1, $2, $3, $4, $5, $6)",
+          [series, room.item_id, input.title, input.day, user.id, JSON.stringify(input.note)],
+        )
+        const occurrence = await tx.items.create(person, {
+          type: "booking",
+          title: input.title,
+          parentId: room.item_id,
+        })
+        await tx.query(
+          "insert into bookings (item_id, room_id, title, day, booked_by, series_id) values ($1, $2, $3, $4, $5, $6)",
+          [occurrence, room.item_id, input.title, input.day, user.id, series],
+        )
+        await tx.items.grant(person, series, { userId: input.guestId }, "viewer")
+        await tx.items.record(person, series, "booking.series_created", { day: input.day })
+        await tx.items.reindex([series, occurrence])
+        if (input.fail === true) throw new Error("refused after everything was written")
+        return { series, occurrence }
+      })
+      return json(ids, 201)
+    } catch (error) {
+      return refusal(error, 409)
+    }
+  })
+
+  /** The bookings the person may read, a page at a time after `after` (an id), in id order. */
+  host.http.route("GET", "/bookings", async ({ query, user }) => {
+    const limit = Math.min(Number(query.get("limit") ?? "50"), 100)
+    return json(
+      await host.db.query(
+        `select item_id as id, title from bookings
+         where ${host.items.readableSql(user.id, "item_id")} and item_id > $1
+         order by item_id limit $2`,
+        [query.get("after") ?? "00000000-0000-0000-0000-000000000000", limit],
+      ),
+    )
+  })
 
   /** Asks for the room to be booked every night for the next day, as the signed-in person. */
   host.http.route("POST", "/rooms/:id/standing", async ({ params, user, person }) => {

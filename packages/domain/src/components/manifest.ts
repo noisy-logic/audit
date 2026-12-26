@@ -352,6 +352,16 @@ export const ComponentContributions = Schema.Struct({
   personalData: Schema.optionalKey(
     Schema.Array(Schema.Struct({ table: OwnName, column: OwnName })).check(Schema.isMaxLength(30)),
   ),
+  /**
+   * Its tables' columns that name another of its items besides the item's parent (an edited
+   * occurrence's series): retention purges such items together, or keeps them all while one is
+   * live, also while it is disabled.
+   */
+  itemLinks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ table: OwnName, parent: OwnName, child: OwnName })).check(
+      Schema.isMaxLength(20),
+    ),
+  ),
 })
 export type ComponentContributions = typeof ComponentContributions.Type
 
