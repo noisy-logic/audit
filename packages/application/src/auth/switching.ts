@@ -179,12 +179,13 @@ export const saveProviderSettings = Command.make("auth.provider_settings_updated
       yield* store.saveProviderSettings(next, yield* requireOwner("auth.settings"))
       const digest = configDigest(id, configured.issuer, configured.settings)
       const state = yield* store.state()
+      // No digest in the trail: it is an unkeyed hash over the secrets too, so whoever reads the
+      // trail could test guesses of a weak one offline.
       yield* record({
         action: "auth.provider_settings_updated",
         details: {
           provider: id,
           issuer: configured.issuer,
-          digest,
           linkByEmail: next.linkByEmail,
           mfaByProvider: next.mfaByProvider,
         },
@@ -507,8 +508,8 @@ export const activateProvider = Command.make("auth.provider_switched", {
       yield* record({
         action: "auth.provider_switched",
         details: {
-          from: { provider: before.provider, issuer: before.issuer, digest: before.digest },
-          to: { provider: id, issuer: draft.issuer, digest },
+          from: { provider: before.provider, issuer: before.issuer },
+          to: { provider: id, issuer: draft.issuer },
         },
       })
       yield* emit({

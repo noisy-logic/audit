@@ -236,6 +236,13 @@ describe("a provider component", () => {
     })
     expect(switched.tested.status).toBe(200)
     expect(switched.activated.status).toBe(204)
+    // The digest covers the secret: whoever reads the trail could test guesses of it offline.
+    const entries = await db.superuser`select meta::text as text from trail_events
+      where action in ('auth.provider_settings_updated', 'auth.provider_switched')`
+    expect(entries.map((entry: { text: string }) => entry.text)).toContainEqual(
+      expect.stringContaining("gatekeeper"),
+    )
+    for (const entry of entries) expect(entry.text).not.toMatch(/[0-9a-f]{64}/)
     currentPassword = GATE_PASSWORD
     ownerBrowser = await signedIn(owner.email, GATE_PASSWORD)
     expect(await ownerBrowser.me()).toBe(200)

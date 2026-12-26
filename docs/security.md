@@ -274,6 +274,9 @@ provider's issuer or base URL) needs:
 3. a confirmed activation: one transaction sets the configuration, raises the auth epoch and ends
    every session; every instance follows at once and open sockets close.
 
+The digest is a plain SHA-256 over the settings, secrets included, so only the owner sees it; the
+audit entries of saving and switching name the provider and issuer, never the digest.
+
 Instances sharing a database tell each other when access is taken away (sessions ended, a member
 changed, roles changed) over Postgres `LISTEN`/`NOTIFY`, ids only, and close the affected live
 updates and editing connections at once. A listener that loses its connection reconnects and then
