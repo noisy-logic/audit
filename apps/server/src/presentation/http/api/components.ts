@@ -9,7 +9,7 @@ import {
   revokeAnyDelegation,
   revokeDelegation,
 } from "@audit/application/components/services"
-import * as links from "@audit/application/components/links"
+import * as links from "@audit/application/components/link-requests"
 import * as settings from "@audit/application/components/settings"
 import { externalBacklinks } from "@audit/application/references"
 import { Effect } from "effect"
@@ -65,6 +65,7 @@ export const componentSettingsHandlers: GroupHandlers<"componentSettings", Serve
 
 export const linksHandlers: GroupHandlers<"links", ServerServices> = {
   resolve: ({ payload }) => links.resolveLinks(payload.keys),
+  preview: ({ payload }) => links.previewLinks(payload.addresses),
   search: ({ query }) =>
     links.searchLinks({
       componentId: query.component,

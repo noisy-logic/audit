@@ -142,6 +142,14 @@ export interface ReferenceStoreShape {
   readonly findEntities: (
     ids: ReadonlyArray<EntityId>,
   ) => Effect.Effect<ReadonlyArray<ReferencedEntity>>
+  /**
+   * The keys among `keys` written (as `external` references) in a live source `viewer` can see:
+   * one query, the same whether a key is written nowhere or only where `viewer` cannot read.
+   */
+  readonly readableKeys: (
+    viewer: Actor,
+    keys: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<string>>
   /** Live sources `viewer` can see that reference `target`, most recently updated first. */
   readonly listBacklinkSources: (
     viewer: Actor,

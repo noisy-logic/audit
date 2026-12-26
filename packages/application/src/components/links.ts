@@ -8,15 +8,18 @@
  * A viewer gets a card only through their own visibility entry or their own provider call; calls
  * in flight are shared only by the same viewer, so two people resolving one key at once never see
  * each other's answer. A provider that fails, passes its time limit or answers nothing makes the
- * key hidden and caches nothing; an entry past its age is never served. Invalidations reach
- * every instance (`InstanceSignals`), and an answer started before one is returned but not kept.
+ * key hidden and caches nothing but a short miss; an entry past its age is never served.
+ * Invalidations reach every instance (`InstanceSignals`), and an answer started before one is
+ * returned but not kept.
+ *
+ * What a person's tab asks for spends their own budget of provider answers, per provider, so one
+ * person cannot spend a provider's allowance with the outside service for everyone.
  */
 import type { ComponentId } from "@audit/domain/components/manifest"
 import {
   externalKey,
   HIDDEN_LINK,
   isLocalLinkKey,
-  LINK_LIMITS,
   type LinkCard,
   type LinkView,
   parseExternalKey,
@@ -87,12 +90,20 @@ export interface LinkDirectoryShape {
     readonly componentId: ComponentId
     readonly linkId: string
   }>
-  /** What `userId` may know of each key. Unknown and malformed keys are hidden. */
+  /**
+   * What `userId` may know of each key. Unknown and malformed keys are hidden. With `fromTab`,
+   * keys a provider must answer spend the person's budget (`LINK_PROVIDER_BUDGET`); past it they
+   * are hidden until the window moves on.
+   */
   readonly resolve: (
     userId: UserId,
     keys: ReadonlyArray<string>,
+    options?: ResolveOptions,
   ) => Effect.Effect<ReadonlyMap<string, LinkView>>
-  /** The picker: one provider's matches for `query`, as `userId` may see them. */
+  /**
+   * The picker: one provider's matches for `query`, as `userId` may see them. Each search spends
+   * one answer of the person's budget with that provider; past it, nothing is found.
+   */
   readonly search: (
     userId: UserId,
     componentId: string,
@@ -104,12 +115,25 @@ export interface LinkDirectoryShape {
   readonly forget: (change: LinkChange) => Effect.Effect<void>
 }
 
+export interface ResolveOptions {
+  /** Asked by the person's own open tab: spends their provider budget. */
+  readonly fromTab?: boolean
+}
+
 export class LinkDirectory extends Context.Service<LinkDirectory, LinkDirectoryShape>()(
   "@audit/application/LinkDirectory",
 ) {}
 
 /** Keys per provider call; a bigger batch is split. */
 const PROVIDER_BATCH = 50
+/**
+ * Keys one person's tabs may have each provider answer per window; answers from the caches are
+ * free. A screen of cards is at most 100 keys, and a provider's own allowance with its outside
+ * service (GitHub's is 5,000 requests an hour) stays out of one person's reach.
+ */
+export const LINK_PROVIDER_BUDGET = { keys: 200, windowMs: 10 * 60_000 } as const
+/** How long a key the provider gave no lasting answer for (left out, failed, `hidden` for 0 s) stays hidden. */
+const MISS_MS = 60_000
 /** Cache sizes; past them the oldest entries go first. */
 const MAX_CONTENT = 20_000
 const MAX_VIEWERS = 5_000
@@ -142,6 +166,8 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
   const entries = new Map<string, LinkProviderEntry>()
   const content = new Map<string, Content>()
   const visibility = new Map<UserId, Map<string, Visibility>>()
+  /** Provider answers spent per person and provider in the current window. */
+  const budgets = new Map<string, { start: number; spent: number }>()
   /** Calls in flight, per viewer and key: never shared between viewers. */
   const inFlight = new Map<string, Deferred.Deferred<LinkView>>()
   /** Raised by every invalidation: an answer started before it is not cached. */
@@ -163,6 +189,31 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
     return undefined
   }
 
+  /** Takes one answer from `userId`'s budget with `provider`; false when it is spent. */
+  const spend = (userId: UserId, provider: string) => {
+    const id = `${userId}\u0000${provider}`
+    let budget = budgets.get(id)
+    if (budget === undefined || now() - budget.start >= LINK_PROVIDER_BUDGET.windowMs) {
+      budgets.delete(id)
+      budget = { start: now(), spent: 0 }
+      budgets.set(id, budget)
+      capped(budgets, MAX_VIEWERS)
+    }
+    if (budget.spent >= LINK_PROVIDER_BUDGET.keys) return false
+    budget.spent++
+    return true
+  }
+
+  const viewerEntries = (userId: UserId) => {
+    let seen = visibility.get(userId)
+    if (seen === undefined) {
+      seen = new Map()
+      visibility.set(userId, seen)
+      capped(visibility, MAX_VIEWERS)
+    }
+    return seen
+  }
+
   const cached = (userId: UserId, key: string): LinkView | undefined => {
     const known = liveContent(key)
     if (known !== undefined) {
@@ -173,15 +224,15 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
     return liveVisibility(userId, keyResource(key))?.visible === false ? HIDDEN_LINK : undefined
   }
 
-  const remember = (userId: UserId, key: string, answer: LinkAnswer) => {
+  const remember = (userId: UserId, key: string, answer: LinkAnswer | undefined) => {
+    if (answer === undefined || (answer.state === "hidden" && answer.maxAgeMs <= 0)) {
+      // No lasting answer: hidden for `MISS_MS`, so asking again and again costs one call.
+      viewerEntries(userId).set(keyResource(key), { visible: false, expiresAt: now() + MISS_MS })
+      return
+    }
     if (answer.state === "connect" || answer.maxAgeMs <= 0) return
     const expiresAt = now() + answer.maxAgeMs
-    let seen = visibility.get(userId)
-    if (seen === undefined) {
-      seen = new Map()
-      visibility.set(userId, seen)
-      capped(visibility, MAX_VIEWERS)
-    }
+    const seen = viewerEntries(userId)
     if (answer.state === "visible") {
       content.delete(key)
       content.set(key, { card: answer.card, resource: answer.resource, expiresAt })
@@ -209,7 +260,7 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
       const keep = started === generation
       for (const { key, local } of keys) {
         const answer = answers.get(local)
-        if (keep && answer !== undefined) remember(userId, key, answer)
+        if (keep) remember(userId, key, answer)
         yield* Deferred.succeed(waiting.get(key)!, viewOf(answer))
       }
     }).pipe(
@@ -286,7 +337,7 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
         componentId: entry.componentId,
         linkId: entry.linkId,
       })),
-    resolve: (userId, keys) =>
+    resolve: (userId, keys, options) =>
       Effect.gen(function* () {
         const views = new Map<string, LinkView>()
         const waiting = new Map<string, Deferred.Deferred<LinkView>>()
@@ -313,6 +364,11 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
             waiting.set(key, flying)
             continue
           }
+          if (options?.fromTab === true && !spend(userId, `${parts.componentId}:${parts.linkId}`)) {
+            // Not cached: the next screen asks again once the window has moved on.
+            views.set(key, HIDDEN_LINK)
+            continue
+          }
           const deferred = yield* Deferred.make<LinkView>()
           inFlight.set(flightKey, deferred)
           waiting.set(key, deferred)
@@ -334,7 +390,7 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
     search: (userId, componentId, linkId, query, limit) =>
       Effect.gen(function* () {
         const entry = entries.get(`${componentId}:${linkId}`)
-        if (entry?.search === undefined) return []
+        if (entry?.search === undefined || !spend(userId, `${componentId}:${linkId}`)) return []
         const found = yield* entry.search(userId, query, limit)
         return found.slice(0, limit).flatMap((item) => {
           let url: URL
@@ -472,50 +528,12 @@ export const openImageToken = (token: string) =>
     return opened._tag === "Success" ? Redacted.value(opened.value) : null
   })
 
-/** Rate limits per signed-in person: card batches and picker searches. */
+/** Rate limits per signed-in person: card batches and previews, picker searches, images. */
 export const LINK_RATE_BUCKETS = {
   "links.resolve": { max: 600, windowMs: 60_000 },
   "links.search": { max: 120, windowMs: 60_000 },
   "links.image": { max: 600, windowMs: 60_000 },
 } as const
-
-/** What the signed-in person may know of up to 100 keys, for the cards of one screen. */
-export const resolveLinks = (keys: ReadonlyArray<string>) =>
-  Effect.gen(function* () {
-    const userId = yield* currentUser("links.resolve")
-    if (keys.length > LINK_LIMITS.keysPerRequest) {
-      return yield* new ValidationError({
-        field: "keys",
-        message: `At most ${LINK_LIMITS.keysPerRequest} keys at once`,
-      })
-    }
-    yield* (yield* RateLimiter).check("links.resolve", userId)
-    const views = yield* (yield* LinkDirectory).resolve(userId, keys)
-    return Object.fromEntries(views)
-  })
-
-/** The picker: one provider's matches for the signed-in person. */
-export const searchLinks = (input: {
-  readonly componentId: string
-  readonly linkId: string
-  readonly query: string
-  readonly limit?: number
-}) =>
-  Effect.gen(function* () {
-    const userId = yield* currentUser("links.search")
-    if (input.query.length > LINK_LIMITS.queryLength) {
-      return yield* new ValidationError({ field: "query", message: "The search is too long" })
-    }
-    yield* (yield* RateLimiter).check("links.search", userId)
-    const limit = Math.min(Math.max(1, input.limit ?? 10), LINK_LIMITS.searchResults)
-    return yield* (yield* LinkDirectory).search(
-      userId,
-      input.componentId,
-      input.linkId,
-      input.query,
-      limit,
-    )
-  })
 
 /** An image a card shows, as fetched for the proxy. */
 export interface LinkImage {

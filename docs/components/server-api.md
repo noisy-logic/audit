@@ -173,7 +173,15 @@ host.links.provide("issue", {
   `subtitle`, `url`, `status` with a `tone`, `people`, `labels`, `fields`, `updatedAt`), `hidden`,
   or `connect` with a page where the person links their account. Answer `hidden` when unsure. A
   key it leaves out, an error, or passing 2 seconds makes the key hidden; the page never waits
-  longer.
+  longer. Such a key, or a `hidden` answer with `maxAgeSeconds: 0`, stays hidden for that person
+  for a minute before the provider is asked again.
+- `resolve` is asked only for keys written in something the person can read: a browser cannot
+  make it answer a key it invented, and a key written nowhere looks exactly like one written only
+  where the person cannot read. What a person is writing is previewed by its address (the host
+  finds the key as a save would), and the picker shows `search`'s own cards.
+- Each person may have each provider answer 200 keys (or picker searches) per 10 minutes; cached
+  answers are free. Past that, their new keys stay hidden until the window moves on, so one person
+  cannot spend the provider's allowance with the outside service for everyone.
 - The host keeps a card per key, and whether a person may see a `resource` per person, each for
   `maxAgeSeconds` (60 by default). Call `host.links.invalidate(id, keys)` when things change (a
   webhook), and `host.links.invalidateViewer(userId, id, keys?)` when what someone may see changes

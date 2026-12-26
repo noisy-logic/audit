@@ -18,8 +18,10 @@ import { BacklinkGroup } from "@audit/domain/docs/schema"
 import { ProjectId } from "@audit/domain/ids"
 import {
   LinkBacklinksQuery,
+  LinkPreview,
   LinkSearchQuery,
   LinkSearchResult,
+  PreviewLinksInput,
   ResolvedLinks,
   ResolveLinksInput,
 } from "@audit/domain/components/links"
@@ -146,15 +148,22 @@ export const DelegationsAdminApi = HttpApiGroup.make("delegationsAdmin")
 
 /**
  * Links to things outside Audit, for the signed-in person: what they may see of a batch of keys
- * (rate limited, at most 100 keys, each provider cut off at its time limit), the link picker, and
- * the sources naming a key that they may see. Card avatars load from `GET /api/links/image/<token>`,
- * outside this contract.
+ * written in places they can read (rate limited, at most 100 keys, each provider cut off at its
+ * time limit), cards for addresses they are writing, the link picker, and the sources naming a key
+ * that they may see. Card avatars load from `GET /api/links/image/<token>`, outside this contract.
  */
 export const LinksApi = HttpApiGroup.make("links")
   .add(
     HttpApiEndpoint.post("resolve", "/api/links/resolve", {
       payload: ResolveLinksInput,
       success: ResolvedLinks,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("preview", "/api/links/preview", {
+      payload: PreviewLinksInput,
+      success: Schema.Array(LinkPreview),
       error: CommandErrors,
     }),
   )

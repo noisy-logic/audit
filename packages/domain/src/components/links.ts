@@ -96,9 +96,14 @@ export type LinkView = typeof LinkView.Type
 
 export const HIDDEN_LINK: LinkView = { state: "hidden" }
 
-/** Per request: keys resolved at once, the picker's results and the length of its query. */
+/**
+ * Per request: keys resolved at once, addresses previewed at once, the picker's results and the
+ * length of its query.
+ */
 export const LINK_LIMITS = {
   keysPerRequest: 100,
+  addressesPerPreview: 20,
+  addressLength: 2000,
   searchResults: 20,
   queryLength: 200,
 } as const
@@ -227,6 +232,18 @@ export type ResolveLinksInput = typeof ResolveLinksInput.Type
 
 /** What the person may know of each key asked for, by key. */
 export const ResolvedLinks = Schema.Record(Schema.String, LinkView)
+
+/** Addresses the signed-in person is writing, for the composer's cards before they save. */
+export const PreviewLinksInput = Schema.Struct({
+  addresses: Schema.Array(Schema.String.check(Schema.isMaxLength(LINK_LIMITS.addressLength))).check(
+    Schema.isMaxLength(LINK_LIMITS.addressesPerPreview),
+  ),
+})
+export type PreviewLinksInput = typeof PreviewLinksInput.Type
+
+/** One previewed address that a running provider recognises: its key and what the person sees. */
+export const LinkPreview = Schema.Struct({ url: Schema.String, key: Schema.String, view: LinkView })
+export type LinkPreview = typeof LinkPreview.Type
 
 export const LinkSearchQuery = Schema.Struct({
   component: Schema.String.check(Schema.isMaxLength(40)),

@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test"
 import {
+  LINK_PROVIDER_BUDGET,
   type LinkAnswer,
   type LinkProviderEntry,
   makeLinkDirectory,
@@ -199,6 +200,67 @@ describe("link directory", () => {
     )
     await Effect.runPromise(directory.resolve(alice, [key]))
     expect(fake.calls).toHaveLength(2)
+  })
+
+  test("a person's tabs spend their own budget with a provider, not everyone's", async () => {
+    let now = 0
+    const fake = fakeProvider(() => 0)
+    const directory = makeLinkDirectory(() => now)
+    await Effect.runPromise(Effect.asVoid(directory.register(fake.entry)))
+    // Keys of a repository nobody may see are never cached as content: each one needs the
+    // provider, as invented issue numbers would.
+    fake.rights.set(alice, new Set())
+    const asked = () => fake.calls.reduce((sum, call) => sum + call.locals.length, 0)
+    for (let at = 0; at < LINK_PROVIDER_BUDGET.keys + 100; at += 100) {
+      const invented = Array.from({ length: 100 }, (_, n) => `git:issue:repo-9#${at + n}`)
+      await Effect.runPromise(directory.resolve(alice, invented, { fromTab: true }))
+    }
+    expect(asked()).toBe(LINK_PROVIDER_BUDGET.keys)
+    // Past it her keys are hidden without asking; Bob's answers are untouched.
+    const views = await Effect.runPromise(
+      directory.resolve(alice, ["git:issue:repo-1#1"], { fromTab: true }),
+    )
+    expect(views.get("git:issue:repo-1#1")).toEqual({ state: "hidden" })
+    expect(asked()).toBe(LINK_PROVIDER_BUDGET.keys)
+    const asBob = await Effect.runPromise(
+      directory.resolve(bob, ["git:issue:repo-2#7"], { fromTab: true }),
+    )
+    expect(asBob.get("git:issue:repo-2#7")?.state).toBe("visible")
+    // Core's own reads (a notification's title) spend nothing, and the window moves on.
+    fake.rights.set(alice, new Set(["repo-1"]))
+    expect(
+      (await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#1"]))).get(
+        "git:issue:repo-1#1",
+      )?.state,
+    ).toBe("visible")
+    now = LINK_PROVIDER_BUDGET.windowMs
+    expect(
+      (
+        await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#2"], { fromTab: true }))
+      ).get("git:issue:repo-1#2")?.state,
+    ).toBe("visible")
+  })
+
+  test("a key the provider gave no lasting answer for is remembered briefly", async () => {
+    let now = 0
+    const fake = fakeProvider(() => 0)
+    const directory = makeLinkDirectory(() => now)
+    await Effect.runPromise(Effect.asVoid(directory.register(fake.entry)))
+    fake.fail = true
+    const key = "git:issue:repo-1#404"
+    for (let at = 0; at < 5; at++) await Effect.runPromise(directory.resolve(alice, [key]))
+    expect(fake.calls).toHaveLength(1)
+    // An invalidation, or a minute, asks again.
+    fake.fail = false
+    await Effect.runPromise(directory.forget({ keys: [key] }))
+    expect((await Effect.runPromise(directory.resolve(alice, [key]))).get(key)?.state).toBe(
+      "visible",
+    )
+    fake.fail = true
+    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#405"]))
+    now = 60_000
+    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#405"]))
+    expect(fake.calls).toHaveLength(4)
   })
 
   test("addresses match by pattern; unknown and malformed keys are hidden", async () => {

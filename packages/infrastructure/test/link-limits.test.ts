@@ -3,12 +3,9 @@
  * so a page (or a script) cannot make the providers call outside services without end.
  */
 import { describe, expect, test } from "bun:test"
-import {
-  LinkDirectory,
-  makeLinkDirectory,
-  resolveLinks,
-  searchLinks,
-} from "@audit/application/components/links"
+import { resolveLinks, searchLinks } from "@audit/application/components/link-requests"
+import { LinkDirectory, makeLinkDirectory } from "@audit/application/components/links"
+import { ReferenceStore, type ReferenceStoreShape } from "@audit/application/references"
 import type { RateLimiter } from "@audit/application/shared/rate-limiter"
 import { CurrentActor } from "@audit/domain/actor"
 import type { UserId } from "@audit/domain/ids"
@@ -21,8 +18,8 @@ const bob = "00000000-0000-7000-8000-00000000000b" as UserId
 /** One rate limiter for all of a test's requests, as the server has. */
 const run = <A, E>(
   userId: UserId,
-  effect: Effect.Effect<A, E, LinkDirectory | CurrentActor | RateLimiter>,
-  runtime: ManagedRuntime.ManagedRuntime<LinkDirectory | RateLimiter, never>,
+  effect: Effect.Effect<A, E, LinkDirectory | CurrentActor | RateLimiter | ReferenceStore>,
+  runtime: ManagedRuntime.ManagedRuntime<LinkDirectory | RateLimiter | ReferenceStore, never>,
 ) =>
   runtime.runPromiseExit(
     effect.pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role: "member" })),
@@ -32,6 +29,10 @@ const world = () =>
   ManagedRuntime.make(
     Layer.mergeAll(
       Layer.succeed(LinkDirectory, makeLinkDirectory()),
+      // Every key counts as written where the person reads: only the limits are under test.
+      Layer.succeed(ReferenceStore, {
+        readableKeys: (_viewer, keys) => Effect.succeed(keys),
+      } as ReferenceStoreShape),
       rateLimiterLayer({
         "links.resolve": { max: 3, windowMs: 60_000 },
         "links.search": { max: 1, windowMs: 60_000 },

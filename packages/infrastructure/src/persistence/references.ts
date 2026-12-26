@@ -146,6 +146,25 @@ export const ReferenceStoreLive = Layer.effect(
             Effect.orDie,
           ),
 
+      readableKeys: (viewer, keys) =>
+        keys.length === 0
+          ? Effect.succeed([])
+          : db
+              .selectDistinct({ key: references.targetKey })
+              .from(references)
+              .innerJoin(entities, eq(entities.id, references.sourceId))
+              .where(
+                and(
+                  inArray(references.targetKey, [...keys]),
+                  isNull(entities.deletedAt),
+                  visibilityCondition(viewer, sql`${entities.id}`),
+                ),
+              )
+              .pipe(
+                Effect.map((rows) => rows.flatMap((row) => (row.key === null ? [] : [row.key]))),
+                Effect.orDie,
+              ),
+
       // A message's channel and author, a comment's task or doc: the parent of a visible source
       // is visible, as sources inherit their parent's access.
       listBacklinkSources: (viewer, target) =>

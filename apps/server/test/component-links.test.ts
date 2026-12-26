@@ -289,6 +289,12 @@ beforeAll(async () => {
     password: PASSWORD,
   })
   expect(installed.status).toBe(200)
+  // Cards are answered only for keys written where the person reads: these are, for everyone.
+  await json(
+    await api.post(`/api/chat/channels/${channelId}/messages`, ownerCookie, {
+      body: doc([url("repo-2", 5), url("repo-3", 1), url("hang", 1), url("boom", 1)].join(" and ")),
+    }),
+  )
   await sql(`
     insert into component_git.accounts values ('${owner.userId}', 'own'), ('${member.userId}', 'mia');
     insert into component_git.rights values
@@ -382,6 +388,37 @@ test("each viewer gets their own answer, also when they ask at the same time", a
   const image = own.card!.people![0]!.avatarUrl!
   expect((await api.get(image, null)).status).toBe(401)
   expect((await api.get("/api/links/image/forged.token", ownerCookie)).status).toBe(404)
+})
+
+test("a key is answered only where the person reads it written; others look the same", async () => {
+  await json(
+    await api.post(`/api/chat/channels/${privateChannelId}/messages`, ownerCookie, {
+      body: doc(`Private: ${url("repo-2", 77)}`),
+    }),
+  )
+  const before = await calls()
+  // Mia may see repo-2 on Git, but not the private channel: written only there, or nowhere, the
+  // key is hidden for her without the provider being asked.
+  const views = await resolve(memberCookie, [KEY("repo-2#77"), KEY("repo-2#78")])
+  expect(views).toEqual({
+    [KEY("repo-2#77")]: { state: "hidden" },
+    [KEY("repo-2#78")]: { state: "hidden" },
+  })
+  expect(await calls()).toBe(before)
+  expect((await resolve(ownerCookie, [KEY("repo-2#77")]))[KEY("repo-2#77")]?.state).toBe("visible")
+  // What she is writing herself is previewed by its address, under the key a save would record.
+  const previews = await json<Array<{ url: string; key: string; view: { state: string } }>>(
+    await api.post("/api/links/preview", memberCookie, {
+      addresses: [url("repo-2", 78), "https://elsewhere.example/repo-2/issues/78"],
+    }),
+  )
+  expect(previews).toEqual([
+    {
+      url: url("repo-2", 78),
+      key: KEY("repo-2#78"),
+      view: expect.objectContaining({ state: "visible" }),
+    },
+  ])
 })
 
 test("a provider that hangs or throws leaves plain links within its time limit", async () => {
