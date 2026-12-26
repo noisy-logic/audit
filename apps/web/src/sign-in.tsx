@@ -489,7 +489,8 @@ const Methods = (props: {
               }
               onClick={props.onRedirect}
             >
-              {t`Continue with ${providerName(method.label)}`}
+              {/* The provider's own words for the button ("Sign in with your organization"). */}
+              {providerName(method.label)}
             </Button>
           ) : null
         }

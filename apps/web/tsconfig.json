@@ -21,5 +21,7 @@
     "playwright.config.ts",
     "e2e",
     "../../components/mail/test/support/hoodiecrow.d.ts"
-  ]
+  ],
+  // Server code without the DOM: checked with the root tsconfig.
+  "exclude": ["e2e/support/auth-lab.ts"]
 }
