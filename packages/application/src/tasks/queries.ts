@@ -297,7 +297,9 @@ export const taskDetail = (taskId: TaskId) =>
         kind: target.kind,
         direction: target.direction,
         targetId: target.targetId,
-        ref: taskRef(other.projectSlug, other.number),
+        number: other.number,
+        projectSlug: other.projectSlug,
+        ref: other.projectSlug === null ? null : taskRef(other.projectSlug, other.number),
         title: other.title,
       })
     }

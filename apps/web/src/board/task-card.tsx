@@ -1,6 +1,7 @@
 import { shortTaskRef } from "@audit/domain/projects/refs"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import { BoardCard } from "@audit/kit/board"
+import { taskName } from "@audit/web-core/entity-links"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import Ellipsis from "lucide-solid/icons/ellipsis"
@@ -84,7 +85,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
       onContextMenu={() => props.onMenuOpen()}
     >
       <BoardCard
-        taskKey={props.task.ref}
+        taskKey={taskName(props.task)}
         title={props.task.title}
         selected={props.selected || props.open}
         priority={props.task.priority === "none" ? undefined : props.task.priority}
@@ -121,7 +122,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               data-grip=""
               data-grip-for={props.task.id}
               tabIndex={tabIndex()}
-              aria-label={t`Drag ${props.task.ref}`}
+              aria-label={t`Drag ${taskName(props.task)}`}
               aria-roledescription={t`draggable card`}
               class={cx(control, "sr-only focus-visible:not-sr-only")}
               onKeyDown={(event) => props.onGripKey(event)}
@@ -138,7 +139,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             data-control=""
             tabIndex={tabIndex()}
             aria-checked={props.selected}
-            aria-label={t`Select ${props.task.ref}`}
+            aria-label={t`Select ${taskName(props.task)}`}
             class={cx(
               "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
               props.selected ? "bg-checked ring-checked" : "bg-surface ring-control",
@@ -155,7 +156,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             type="button"
             data-control=""
             tabIndex={tabIndex()}
-            aria-label={t`Actions for ${props.task.ref}`}
+            aria-label={t`Actions for ${taskName(props.task)}`}
             aria-haspopup="menu"
             aria-expanded={props.menuOpen}
             class={control}

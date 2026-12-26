@@ -107,7 +107,7 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
     return rows.map((row): TaskCard => ({
       id: row.id,
       number: row.number,
-      ref: taskRef(row.projectSlug, row.number),
+      ref: row.projectSlug === null ? null : taskRef(row.projectSlug, row.number),
       projectId: row.projectId,
       projectSlug: row.projectSlug,
       boardId: row.boardId,

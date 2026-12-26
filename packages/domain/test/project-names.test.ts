@@ -78,6 +78,8 @@ describe("refs", () => {
     expect(itemRef("engineering", "Guides/Onboarding")).toBe("engineering/Guides/Onboarding")
     expect(displayTaskRef("engineering", 34, "engineering")).toBe("#34")
     expect(displayTaskRef("engineering", 34, "design")).toBe("engineering#34")
+    // A reader who may not see the project gets no slug: the task keeps its number only.
+    expect(displayTaskRef(null, 34, "design")).toBe("#34")
   })
 
   test("read a task in any case and with accents", () => {

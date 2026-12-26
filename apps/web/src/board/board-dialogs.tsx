@@ -7,6 +7,7 @@ import type { MenuEntry } from "@audit/kit/menu"
 import { announce } from "@audit/web-core/announce"
 import { callApi } from "@audit/web-core/api"
 import { locate } from "@audit/web-core/board/model"
+import { taskName } from "@audit/web-core/entity-links"
 import { keys } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
@@ -39,7 +40,7 @@ export interface BoardDialogs {
    * A task just added comes into view: its column scrolls to it, the board to the column. When
    * the board does not show it (filtered out, or past what is loaded), a notice offers to open it.
    */
-  readonly showAdded: (task: Pick<TaskCard, "id" | "ref" | "number" | "title">) => void
+  readonly showAdded: (task: Pick<TaskCard, "id" | "projectSlug" | "number" | "title">) => void
 }
 
 export const createBoardDialogs = (options: {
@@ -161,11 +162,11 @@ export const createBoardDialogs = (options: {
     },
   ]
 
-  const showAdded = (task: Pick<TaskCard, "id" | "ref" | "number" | "title">) => {
+  const showAdded = (task: Pick<TaskCard, "id" | "projectSlug" | "number" | "title">) => {
     const column = locate(data.lanes(), task.id)
     if (column === undefined) {
       toast({
-        title: t`Added ${task.ref}`,
+        title: t`Added ${taskName(task)}`,
         description: task.title,
         action: {
           label: t`Open`,

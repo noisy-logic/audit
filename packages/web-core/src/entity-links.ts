@@ -1,9 +1,28 @@
 import type { Backlink, EntityRef } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
+import { displayTaskRef } from "@audit/domain/projects/refs"
 
 /** Route for a task; `number` is the task number within its project. */
 export const taskHref = (projectSlug: string, number: number | string) =>
   `/p/${projectSlug}/t/${number}`
+
+/** A task the reader may read; `projectSlug` is `null` when they may not see its project. */
+interface NamedTask {
+  readonly id: string
+  readonly projectSlug: string | null
+  readonly number: number
+}
+
+/**
+ * Where a task opens: under its project, or by its id (`/t/<id>`) for a reader who may read the
+ * task but not see its project, whose name may be confidential.
+ */
+export const taskPageHref = (task: NamedTask) =>
+  task.projectSlug === null ? `/t/${task.id}` : taskHref(task.projectSlug, task.number)
+
+/** How a task is named: `engineering#34`, or `#34` when the reader may not see its project. */
+export const taskName = (task: Omit<NamedTask, "id">) =>
+  displayTaskRef(task.projectSlug, task.number)
 
 /** Route for a doc; project docs live under their project, space docs under `/docs`. */
 export const docHref = (id: string, projectSlug: string | null) =>

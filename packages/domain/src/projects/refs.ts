@@ -40,9 +40,15 @@ export const taskRef = (slug: string, number: number): string => `${slug}#${numb
 /** `#34`: a task as named inside its own project. */
 export const shortTaskRef = (number: number): string => `#${number}`
 
-/** The task's name as shown where the reader is: short inside `within`, full elsewhere. */
-export const displayTaskRef = (slug: string, number: number, within?: string | null): string =>
-  within === slug ? shortTaskRef(number) : taskRef(slug, number)
+/**
+ * The task's name as shown where the reader is: short inside `within`, full elsewhere, and short
+ * when the reader may not know its project (`slug` null).
+ */
+export const displayTaskRef = (
+  slug: string | null,
+  number: number,
+  within?: string | null,
+): string => (slug === null || within === slug ? shortTaskRef(number) : taskRef(slug, number))
 
 /** `engineering/Onboarding`, `engineering/Guides/Onboarding`. */
 export const itemRef = (slug: string, path: string): string => `${slug}/${path}`

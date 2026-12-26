@@ -4,10 +4,17 @@
  * left) gets neither, whichever way they ask: one test per way out.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { findTaskByRef, listProjectsFor } from "@audit/application/components/services"
-import { createDoc, grantDocAccess } from "@audit/application/docs/commands"
+import { Authz } from "@audit/application/authz"
+import {
+  dueTasksFor,
+  findTaskByRef,
+  getTask,
+  listProjectsFor,
+} from "@audit/application/components/services"
+import { createDoc, grantDocAccess, renameDoc } from "@audit/application/docs/commands"
 import { createDocComment } from "@audit/application/docs/comments"
 import { saveDocContent } from "@audit/application/docs/content"
+import { exportDoc, getDoc } from "@audit/application/docs/queries"
 import { readEmbeds } from "@audit/application/docs/embeds"
 import { graph } from "@audit/application/graph/queries"
 import { deliverNotification } from "@audit/application/notifications/deliver"
@@ -16,6 +23,7 @@ import { buildPersonalExport } from "@audit/application/people/export"
 import {
   createProject,
   deleteProject,
+  grantBoardAccess,
   grantProjectAccess,
   revokeProjectAccess,
   updateProject,
@@ -27,8 +35,15 @@ import * as roles from "@audit/application/roles/commands"
 import { quick, search, switchDocs } from "@audit/application/search/queries"
 import { EventBus } from "@audit/application/shared/event-bus"
 import { taggedItems } from "@audit/application/tags/tags"
-import { createTask } from "@audit/application/tasks/commands"
-import { boardPage } from "@audit/application/tasks/queries"
+import { createTask, linkTask, updateTask } from "@audit/application/tasks/commands"
+import {
+  boardCard,
+  boardPage,
+  boardView,
+  myTasks,
+  subtasksOf,
+  taskDetail,
+} from "@audit/application/tasks/queries"
 import { listTrail } from "@audit/application/trail-queries"
 import type { DomainEvent } from "@audit/domain/events"
 import type { BoardId, DocId, EntityId, ProjectId, TaskId, UserId } from "@audit/domain/ids"
@@ -62,6 +77,8 @@ let notesId: DocId
 let taskId: TaskId
 let events: Array<DomainEvent>
 let listening: Fiber.Fiber<unknown, unknown>
+/** Told of every event as it arrives. */
+let onEvent: (event: DomainEvent) => void = () => {}
 
 const text = (value: string): JsonNode => ({ type: "text", text: value })
 const paragraph = (...content: ReadonlyArray<JsonNode>): JsonNode => ({
@@ -101,7 +118,12 @@ beforeAll(async () => {
       Effect.gen(function* () {
         const stream = yield* (yield* EventBus).subscribe
         subscribed.resolve()
-        yield* Stream.runForEach(stream, (event) => Effect.sync(() => events.push(event)))
+        yield* Stream.runForEach(stream, (event) =>
+          Effect.sync(() => {
+            events.push(event)
+            onEvent(event)
+          }),
+        )
       }),
     ),
   )
@@ -289,5 +311,165 @@ describe("someone who may only know that a restricted project exists", () => {
     expect(listed.map((project) => project.id)).not.toContain(projectId)
     expect(json(listed)).not.toContain('layoffs-2028"')
     expect(await as(dora)(findTaskByRef("layoffs-2028#1"))).toBeNull()
+  })
+})
+
+/**
+ * Who may read a board, a task or a doc of a restricted project without seeing the project reads
+ * them without its name: `#2` in a "Private project", opened by id. The server decides, in
+ * `projectSlugFor`, for every answer: lists, single items and what follows a live event.
+ */
+describe("a board, a task or a doc shared alone", () => {
+  /** Viewer of the project's board, not of the project. */
+  let bea: Person
+  /** Holds a grant on the task "Payroll" alone. */
+  let tia: Person
+  let boardId: BoardId
+  /** `#2`, a subtask of "Severance" (`#1`) that relates to it. */
+  let payrollId: TaskId
+  const DUE = new Date("2027-03-01T00:00:00Z")
+
+  /**
+   * Events published from `change` on, as the realtime fan-out passes them on, once one tagged
+   * `tag` arrived (they reach the subscriber after the command returns).
+   */
+  const eventsOf = async (tag: DomainEvent["_tag"], change: () => Promise<unknown>) => {
+    const from = events.length
+    const arrived = Promise.withResolvers<void>()
+    onEvent = (event) => {
+      if (event._tag === tag) arrived.resolve()
+    }
+    await change()
+    await arrived.promise
+    onEvent = () => {}
+    return events.slice(from)
+  }
+
+  /** A card as nobody outside the project may read it: the number, no slug, no ref. */
+  const nameless = { number: 2, projectSlug: null, ref: null }
+
+  beforeAll(async () => {
+    bea = await addPerson(database, owner, "Bea", "member")
+    tia = await addPerson(database, owner, "Tia", "member")
+    boardId = (await as(owner)(defaultBoardId(projectId))) as BoardId
+    await as(owner)(
+      grantBoardAccess.execute({
+        boardId,
+        principalType: "user",
+        principalId: bea.userId,
+        role: "viewer",
+      }),
+    )
+    payrollId = (
+      await as(owner)(
+        createTask.execute({ boardId, title: "Payroll", parentId: taskId, dueAt: DUE }),
+      )
+    ).id as TaskId
+    await as(owner)(linkTask.execute({ taskId: payrollId, targetId: taskId, kind: "relates" }))
+    // No command shares a single task; the grant is what one would leave.
+    await database.superuser`
+      insert into access_entries (resource_id, principal_type, principal_id, role, granted_by)
+      values (${payrollId}, 'user', ${tia.userId}, 'viewer', ${owner.userId})`
+    await runAs(
+      database,
+      system,
+    )(Effect.flatMap(Authz, (authz) => authz.rebuild({ containerId: payrollId as EntityId })))
+    await database.superuser`
+      insert into task_assignees (task_id, user_id)
+      values (${payrollId}, ${bea.userId}), (${payrollId}, ${tia.userId})`
+  })
+
+  test("board shared alone, list: the board's cards name no project", async () => {
+    const view = await as(bea)(boardView(boardId, {}))
+    const cards = view.columns.flatMap((column) => column.tasks)
+    expect(cards.find((card) => card.id === payrollId)).toMatchObject(nameless)
+    expect(cards.find((card) => card.id === taskId)).toMatchObject({
+      number: 1,
+      projectSlug: null,
+      ref: null,
+    })
+    expect(json(view)).not.toMatch(SECRET)
+    const mine = await as(bea)(myTasks())
+    expect(mine.find((card) => card.id === payrollId)).toMatchObject(nameless)
+    expect(json(mine)).not.toMatch(SECRET)
+    expect(json(await as(bea)(subtasksOf(taskId)))).not.toMatch(SECRET)
+    const due = await as(bea)(dueTasksFor({ from: DUE, to: new Date("2027-03-02T00:00:00Z") }))
+    expect(due.find((task) => task.id === payrollId)?.ref).toBeNull()
+    const exported = await as(bea)(buildPersonalExport(bea.userId as UserId))
+    expect(json(exported)).not.toMatch(SECRET)
+  })
+
+  test("board shared alone, single item: the task, its parent and relations name no project", async () => {
+    const detail = await as(bea)(taskDetail(payrollId))
+    expect(detail).toMatchObject({ ...nameless, parentId: taskId })
+    expect(detail.relations).toEqual([
+      expect.objectContaining({ targetId: taskId, number: 1, projectSlug: null, ref: null }),
+    ])
+    expect(json(detail)).not.toMatch(SECRET)
+    expect(await as(bea)(getTask(payrollId))).toMatchObject({ number: 2, ref: null })
+    expect(await as(bea)(findTaskByRef("layoffs-2028#2"))).toBeNull()
+  })
+
+  test("board shared alone, live event: the event and the card it reloads name no project", async () => {
+    const published = await eventsOf("TaskChanged", () =>
+      as(owner)(updateTask.execute({ taskId: payrollId, title: "Payroll run" })),
+    )
+    expect(published.some((event) => event._tag === "TaskChanged")).toBe(true)
+    expect(json(published)).not.toMatch(SECRET)
+    const reloaded = await as(bea)(boardCard(boardId, payrollId, {}))
+    expect(reloaded.card).toMatchObject(nameless)
+    expect(json(reloaded)).not.toMatch(SECRET)
+  })
+
+  test("task shared alone, list: My tasks and the calendar name no project", async () => {
+    const mine = await as(tia)(myTasks())
+    expect(mine.map((card) => card.id)).toEqual([payrollId])
+    expect(mine[0]).toMatchObject(nameless)
+    expect(json(mine)).not.toMatch(SECRET)
+    const due = await as(tia)(dueTasksFor({ from: DUE, to: new Date("2027-03-02T00:00:00Z") }))
+    expect(due.map((task) => task.ref)).toEqual([null])
+    const exported = await as(tia)(buildPersonalExport(tia.userId as UserId))
+    expect(json(exported)).not.toMatch(SECRET)
+  })
+
+  test("task shared alone, single item: by id, with no parent's or relation's name", async () => {
+    const detail = await as(tia)(taskDetail(payrollId))
+    expect(detail).toMatchObject(nameless)
+    // The parent and the related task are not Tia's to read: they are left out.
+    expect(detail.relations).toEqual([])
+    expect(json(detail)).not.toMatch(SECRET)
+    expect(await as(tia)(getTask(payrollId))).toMatchObject({ number: 2, ref: null })
+    const refs = await as(tia)(resolveEntities([payrollId as EntityId]))
+    expect(json(refs)).not.toMatch(SECRET)
+  })
+
+  test("task shared alone, live event: the event and the task it reloads name no project", async () => {
+    const published = await eventsOf("TaskChanged", () =>
+      as(owner)(updateTask.execute({ taskId: payrollId, priority: "high" })),
+    )
+    expect(published.some((event) => event._tag === "TaskChanged")).toBe(true)
+    expect(json(published)).not.toMatch(SECRET)
+    expect(await as(tia)(taskDetail(payrollId))).toMatchObject({ ...nameless, priority: "high" })
+  })
+
+  test("doc shared alone, list: the doc switcher and search name no project", async () => {
+    const switched = await as(dora)(switchDocs({ q: "Brief" }))
+    expect(switched.find((hit) => hit.docId === briefId)?.projectSlug).toBeNull()
+    expect(json(switched)).not.toMatch(SECRET)
+    expect(json(await as(dora)(search({ q: "Brief" })))).not.toMatch(SECRET)
+  })
+
+  test("doc shared alone, single item: the doc and its Markdown name no project", async () => {
+    expect(json(await as(dora)(getDoc(briefId)))).not.toMatch(SECRET)
+    expect(json(await as(dora)(exportDoc(briefId, "md")))).not.toMatch(SECRET)
+  })
+
+  test("doc shared alone, live event: the event and the doc it reloads name no project", async () => {
+    const published = await eventsOf("DocChanged", () =>
+      as(owner)(renameDoc.execute({ docId: briefId, title: "Brief v2" })),
+    )
+    expect(published.some((event) => event._tag === "DocChanged")).toBe(true)
+    expect(json(published)).not.toMatch(SECRET)
+    expect(json(await as(dora)(getDoc(briefId)))).not.toMatch(SECRET)
   })
 })

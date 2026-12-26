@@ -4,7 +4,7 @@ import { Board } from "@audit/kit/board"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { cx } from "@audit/kit/recipes.ts"
 import { entityActions } from "@audit/web-core/actions/entity"
-import { taskHref } from "@audit/web-core/entity-links"
+import { taskPageHref } from "@audit/web-core/entity-links"
 import { keys, taskDetailQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
@@ -64,7 +64,7 @@ export const BoardGrid = (props: {
           navigate: (href) => {
             // Once the menu let go: while it is open it holds focus, and would take it back from
             // the panel.
-            if (href === taskHref(task.projectSlug, task.number))
+            if (href === taskPageHref(task))
               afterMenu = () => openTask(task.number)
             else void navigate({ href })
           },

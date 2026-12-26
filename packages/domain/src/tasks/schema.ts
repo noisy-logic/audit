@@ -40,10 +40,14 @@ export const TaskCard = Schema.Struct({
   id: TaskId,
   /** The task's number in its project. */
   number: Schema.Int,
-  /** Its full name, `engineering#34` (`@audit/domain/projects/refs`). */
-  ref: Schema.String,
+  /**
+   * Its full name, `engineering#34` (`@audit/domain/projects/refs`). `null`, as is `projectSlug`,
+   * for a reader who may see the task or its board but not its project: they name it `#34` in a
+   * "Private project" and open it by its id.
+   */
+  ref: Schema.NullOr(Schema.String),
   projectId: ProjectId,
-  projectSlug: ProjectSlug,
+  projectSlug: Schema.NullOr(ProjectSlug),
   boardId: BoardId,
   columnId: ColumnId,
   columnCategory: ColumnCategory,
@@ -232,8 +236,12 @@ export const Relation = Schema.Struct({
   /** `outgoing`: this task blocks/relates/duplicates the target. */
   direction: Schema.Literals(["outgoing", "incoming"]),
   targetId: EntityId,
+  /** The target's number in its project. */
+  number: Schema.Int,
+  /** The target's project; `null`, as is `ref`, when the reader may not see that project. */
+  projectSlug: Schema.NullOr(ProjectSlug),
   /** `engineering#34`. */
-  ref: Schema.String,
+  ref: Schema.NullOr(Schema.String),
   title: Schema.String,
 })
 export type Relation = typeof Relation.Type

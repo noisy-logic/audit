@@ -30,7 +30,8 @@ export interface TaskRow {
   readonly columnId: ColumnId
   readonly columnCategory: ColumnCategory
   readonly projectId: ProjectId
-  readonly projectSlug: string
+  /** `null` when the reader may not see the project (`projectSlugFor`). */
+  readonly projectSlug: string | null
   readonly number: number
   readonly title: string
   readonly priority: Priority

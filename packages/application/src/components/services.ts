@@ -122,7 +122,7 @@ const orNull = <A, E, R>(read: Effect.Effect<A, E, R>) =>
 
 const taskSummary = (card: {
   readonly id: string
-  readonly ref: string
+  readonly ref: string | null
   readonly number: number
   readonly title: string
   readonly projectId: string

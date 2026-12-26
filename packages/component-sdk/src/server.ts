@@ -1004,8 +1004,11 @@ export interface TagsService {
 
 export interface TaskSummary {
   readonly id: string
-  /** Its full name, such as `engineering#142`. */
-  readonly ref: string
+  /**
+   * Its full name, such as `engineering#142`; `null` when the person may read the task but not see
+   * its project, whose name may be confidential. Name it `#142` then.
+   */
+  readonly ref: string | null
   /** Its number in its project. */
   readonly number: number
   readonly title: string

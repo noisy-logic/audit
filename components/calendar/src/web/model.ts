@@ -1,3 +1,4 @@
+import { shortTaskRef } from "@audit/component-sdk/refs"
 import { Temporal } from "temporal-polyfill"
 import type { DueTask, EventOccurrence } from "../types.ts"
 import { addDays, allDayDate, allDayInstant, fromWall, occurrenceKey } from "./dates.ts"
@@ -103,7 +104,7 @@ export const taskEntry = (item: DueTask, projectSlug: string): CalendarEntry => 
   return {
     id: `task:${item.id}`,
     kind: "task",
-    title: `${item.ref} ${item.title}`,
+    title: `${item.ref ?? shortTaskRef(item.number)} ${item.title}`,
     color: TASK_COLOR,
     spansDays: true,
     allDay: true,

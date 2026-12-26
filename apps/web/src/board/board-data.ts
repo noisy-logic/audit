@@ -5,6 +5,7 @@ import type { TagCount } from "@audit/domain/tags/schema"
 import type { BoardView, ListTasksQuery, SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
 import { waitingDeletes, withoutTasks } from "@audit/web-core/board/delete-later"
 import { laneOf, type MoveRequest } from "@audit/web-core/board/model"
+import { taskName } from "@audit/web-core/entity-links"
 import {
   type BulkAction,
   type NewTaskInput,
@@ -175,7 +176,10 @@ export const useBoardData = (props: BoardScope): BoardData => {
   const labelNames = createMemo(
     () => new Map((labels.data ?? []).map((label) => [label.id as string, label.name])),
   )
-  const taskKey = (id: string) => tasks().get(id)?.ref ?? ""
+  const taskKey = (id: string) => {
+    const task = tasks().get(id)
+    return task === undefined ? "" : taskName(task)
+  }
 
   const move = useMutation(() => moveTaskMutation(queryClient, props.boardId))
   const moveMany = useMutation(() => moveManyMutation(queryClient, props.boardId))
