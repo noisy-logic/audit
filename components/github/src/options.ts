@@ -23,6 +23,8 @@ export interface GitHubTimings {
   readonly webhookQuietMs: number
   /** Handled deliveries are kept this long for deduplication (GitHub redelivers up to 3 days). */
   readonly deliveryKeepMs: number
+  /** A public repository's metadata is asked for again after this long, events or not. */
+  readonly publicRecheckMs: number
 }
 
 export const DEFAULT_TIMINGS: GitHubTimings = {
@@ -34,6 +36,7 @@ export const DEFAULT_TIMINGS: GitHubTimings = {
   requestMs: 10_000,
   webhookQuietMs: 24 * 60 * 60_000,
   deliveryKeepMs: 4 * 24 * 60 * 60_000,
+  publicRecheckMs: 60 * 60_000,
 }
 
 export interface GitHubOptions {

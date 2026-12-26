@@ -4,6 +4,9 @@
  * fetched with their payload and handled like webhooks. When the log cannot be read either, the
  * repositories that cards or tracking point at are polled with conditional requests, which cost
  * nothing against the limit while nothing changed. The admin sees which way is active.
+ *
+ * Whatever the way, public repositories are asked about again every so often: one made private
+ * without an event reaching us (outside every installation, or while events failed) closes then.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
 import type { App, Apps } from "./apps.ts"
@@ -11,7 +14,6 @@ import { endpoints, nextPage } from "./client.ts"
 import type { Deliveries } from "./deliveries.ts"
 import type { Events } from "./events.ts"
 import type { GitHubTimings } from "./options.ts"
-import type { Repositories, RestRepository } from "./repositories.ts"
 
 export const SYNC_JOB = "sync"
 
@@ -41,6 +43,8 @@ const RECENT_MS = 5 * 60_000
 /** GitHub keeps deliveries for redelivery this long; older ones are not asked for. */
 const LOG_DAYS_MS = 3 * 24 * 60 * 60_000
 const LOG_PAGES = 3
+/** Public repositories asked about again per run, the longest unchecked first. */
+const RECHECKS = 100
 
 export const healthOf = (row: HealthRow, timings: GitHubTimings, now: number): Health => {
   const recent = (at: Date | null, ms: number) => at !== null && at.getTime() + ms > now
@@ -85,7 +89,6 @@ export class Sync {
   constructor(
     private readonly host: ServerHost,
     private readonly apps: Apps,
-    private readonly repositories: Repositories,
     private readonly deliveries: Deliveries,
     private readonly events: Events,
     private readonly timings: GitHubTimings,
@@ -121,6 +124,7 @@ export class Sync {
       }
     }
     await this.deliveries.drain((delivery) => this.events.handle(delivery), signal)
+    await this.recheckPublic(signal)
     await this.deliveries.prune(this.timings.deliveryKeepMs)
     await this.host.db.query("delete from states where expires_at < now()")
   }
@@ -183,6 +187,39 @@ export class Sync {
     )
   }
 
+  /** Public repositories not asked about for a while, with a conditional request each. */
+  private async recheckPublic(signal: AbortSignal): Promise<void> {
+    const due = await this.host.db.query<{
+      host: string
+      id: string
+      etag: string | null
+      app: string | null
+      installation: string | null
+    }>(
+      `select r.host, r.id, r.etag, r.app, r.installation from repositories r
+       where r.private = false and r.checked_at < $1 and r.host in (select host from apps)
+       order by r.checked_at limit ${RECHECKS}`,
+      [new Date(this.now() - this.timings.publicRecheckMs)],
+    )
+    for (const row of due) {
+      if (signal.aborted) return
+      try {
+        const reader = await this.apps.readerFor(
+          row.host,
+          {
+            app: row.app,
+            installation: row.installation === null ? null : Number(row.installation),
+          },
+          signal,
+        )
+        if (reader === null) continue
+        await this.events.recheck(row.host, Number(row.id), reader.credential, row.etag, signal)
+      } catch (error) {
+        this.host.log.warn("Checking a public repository again failed", { error: String(error) })
+      }
+    }
+  }
+
   /**
    * Polls the repositories cards point at, for when neither webhooks nor the delivery log work:
    * their metadata (a rename, a change of visibility) and their issues and pull requests updated
@@ -209,27 +246,7 @@ export class Sync {
         Number(row.installation),
         signal,
       )
-      const meta = await this.apps.client.request(`${api}/repositories/${id}`, {
-        credential,
-        signal,
-        etag: row.etag,
-      })
-      if (meta.status === 200) {
-        const before = await this.repositories.byId(app.host, id)
-        const now = await this.repositories.learn(app.host, meta.body as RestRepository)
-        await this.host.db.query("update repositories set etag = $3 where host = $1 and id = $2", [
-          app.host,
-          id,
-          meta.etag,
-        ])
-        if (
-          before?.private !== now.private ||
-          before.name !== now.name ||
-          before.owner !== now.owner
-        ) {
-          await this.events.repositoryChanged(app.host, id, Number(row.installation), app.id)
-        }
-      }
+      await this.events.recheck(app.host, id, credential, row.etag, signal)
       const [state] = await this.host.db.query<{ etag: string | null; since: Date | null }>(
         "select etag, since from polls where host = $1 and repository = $2",
         [app.host, id],

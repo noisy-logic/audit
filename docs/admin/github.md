@@ -75,6 +75,13 @@ way is in use for each app, and whether it works:
 
 Audit never trusts the order or the content of an event: it only learns what to fetch again.
 
+A delivery Audit cannot handle (GitHub failing, its limit spent) is tried again half a minute later,
+then less and less often, while the deliveries behind it go on. Deliveries that can take access away
+(repository, membership and installation events) are never given up. A repository event closes the
+repository in Audit before GitHub is asked: until GitHub confirms it is still public, its cards
+show only to people whose own account reads it. Public repositories are also checked again every
+hour, so one made private without an event reaching Audit stops showing then.
+
 ## Settings
 
 | Setting                            | What it does                                                            |

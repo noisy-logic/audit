@@ -138,6 +138,14 @@ export class Repositories {
     ])
   }
 
+  /** GitHub was asked about it now; `etag` makes the next look a conditional request. */
+  async checked(host: string, id: number, etag: string | null): Promise<void> {
+    await this.host.db.query(
+      "update repositories set checked_at = now(), etag = $3 where host = $1 and id = $2",
+      [host, id, etag],
+    )
+  }
+
   /**
    * Another repository answers to this one's name: it was deleted, renamed or transferred
    * without us hearing. Its names go, and it counts as closed until GitHub answers for its id.

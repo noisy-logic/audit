@@ -4,14 +4,18 @@
  * delivery id, and by its body's hash so a captured body sent again under a new id is dropped),
  * and handled later by the `process` job, which takes one delivery at a time. The same table
  * takes deliveries read back from the app's delivery log, so a delivery that reached us both
- * ways is handled once.
+ * ways is handled once. A delivery that fails waits, with back-off, while the ones behind it go on.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
+import { changesAccess } from "./events.ts"
 
 export const PROCESS_JOB = "process"
 
-/** A handler that fails this often gives up on the delivery; the next sync reconciles. */
+/**
+ * A delivery that only refreshes cards gives up after failing this often: the cards are fetched
+ * again within a day anyway. One that can take access away never gives up.
+ */
 const MAX_ATTEMPTS = 5
 
 export const signatureMatches = (
@@ -82,6 +86,7 @@ export class Deliveries {
          where id = (
            select id from deliveries
            where processed_at is null and (claimed_at is null or claimed_at < now() - interval '5 minutes')
+             and (retry_at is null or retry_at <= now())
            order by received_at limit 1 for update skip locked)
          returning id, app, event, payload, attempts`,
       )
@@ -102,13 +107,15 @@ export class Deliveries {
           event: row.event,
           error: message,
         })
+        // Retried 30 seconds later, doubling up to half an hour; the sync job drains each minute.
         await this.host.db.query(
-          row.attempts >= MAX_ATTEMPTS
+          row.attempts >= MAX_ATTEMPTS && !changesAccess(row.event)
             ? "update deliveries set processed_at = now(), payload = null, error = $2 where id = $1"
-            : "update deliveries set claimed_at = null, error = $2 where id = $1",
+            : `update deliveries set claimed_at = null, error = $2,
+                 retry_at = now() + make_interval(secs => least(30 * power(2, attempts - 1), 1800))
+               where id = $1`,
           [row.id, message.slice(0, 500)],
         )
-        if (row.attempts < MAX_ATTEMPTS) return
       }
     }
   }

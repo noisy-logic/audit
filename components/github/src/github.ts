@@ -61,7 +61,7 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
     }
     const installations = new Installations(host, apps, repositories, policy, changedHost)
     const events = new Events(host, apps, accounts, repositories, installations, cards, visibility)
-    const sync = new Sync(host, apps, repositories, deliveries, events, timings, now)
+    const sync = new Sync(host, apps, deliveries, events, timings, now)
 
     await policy.load()
     await repositories.load()

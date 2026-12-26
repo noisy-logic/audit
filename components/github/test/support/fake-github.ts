@@ -111,6 +111,8 @@ export class FakeGitHub {
   reachable = true
   /** Whether the delivery log answers. */
   logWorks = true
+  /** Requests whose path (below the API's base) matches answer 502, as GitHub failing. */
+  failing: RegExp | null = null
   /** How webhooks reach the server: over the network unless a test host takes them. */
   send: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init)
   /** How long user tokens live, in seconds. */
@@ -417,6 +419,7 @@ export class FakeGitHub {
       if (path === "/graphql") graphql = true
       else api = true
     } else if (realHost !== "github.com") return new Response("wrong host", { status: 421 })
+    if (this.failing?.test(path) === true) return new Response("unicorn", { status: 502 })
     const credential = this.credential(auth)
     const bucket =
       credential === null

@@ -159,6 +159,8 @@ create table deliveries (
   -- Taken by a run; a run that died leaves it to be taken again after a while.
   claimed_at timestamptz,
   attempts integer not null default 0,
+  -- A failed delivery waits until then, with back-off, while the ones behind it go on.
+  retry_at timestamptz,
   processed_at timestamptz,
   error text
 );

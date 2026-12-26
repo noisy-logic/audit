@@ -7,7 +7,7 @@ import type { ServerHost } from "@audit/component-sdk/server"
 import type { Accounts } from "./accounts.ts"
 import type { Apps } from "./apps.ts"
 import type { Cards } from "./cards.ts"
-import { endpoints } from "./client.ts"
+import { type Credential, endpoints } from "./client.ts"
 import type { Delivery } from "./deliveries.ts"
 import type { Installations } from "./installations.ts"
 import type { Repositories, RestRepository } from "./repositories.ts"
@@ -17,6 +17,18 @@ export const LINK = "item"
 
 /** Events after which anyone's access to the installation's repositories may differ. */
 const ACCESS_EVENTS = new Set(["member", "membership", "organization", "team", "team_add"])
+
+/**
+ * Deliveries that can take access away: a failed one is retried until it is handled, never given
+ * up, since nothing else would close what it closes.
+ */
+export const changesAccess = (event: string): boolean =>
+  ACCESS_EVENTS.has(event) ||
+  event === "repository" ||
+  event === "public" ||
+  event === "installation" ||
+  event === "installation_repositories" ||
+  event === "github_app_authorization"
 
 /** Events about one issue or pull request, by the payload field naming it. */
 const ITEM_EVENTS = new Set([
@@ -118,24 +130,66 @@ export class Events {
     await this.host.links.invalidateViewer("*", LINK)
   }
 
-  /** A repository was renamed, transferred, made private or public, or deleted. */
+  /**
+   * A repository was renamed, transferred, made private or public, or deleted. It is closed and
+   * everyone's answers about it go before GitHub is asked: when GitHub cannot answer now, the
+   * delivery fails and is retried, and meanwhile nobody sees it through an answer from before.
+   */
   async repositoryChanged(
     host: string,
     id: number,
     installation: number,
     app: string,
   ): Promise<void> {
+    await this.close(host, id)
     const found = await this.apps.get(app)
     if (found === null) return
+    await this.recheck(host, id, await this.apps.installationCredential(found, installation), null)
+  }
+
+  /**
+   * Asks GitHub for a repository's metadata again and keeps what it says: still public, or now
+   * private, renamed or gone. Throws when GitHub cannot answer.
+   */
+  async recheck(
+    host: string,
+    id: number,
+    credential: Credential,
+    etag: string | null,
+    signal?: AbortSignal,
+  ): Promise<void> {
     const reply = await this.apps.client.request(`${endpoints(host).api}/repositories/${id}`, {
-      credential: await this.apps.installationCredential(found, installation),
+      credential,
+      etag,
+      ...(signal === undefined ? {} : { signal }),
     })
-    if (reply.status === 200) await this.repositories.learn(host, reply.body as RestRepository)
-    else
-      await this.host.db.query(
-        "update repositories set private = true where host = $1 and id = $2",
-        [host, id],
-      )
+    if (reply.status === 304) {
+      await this.repositories.checked(host, id, etag)
+      return
+    }
+    if (reply.status !== 200) {
+      if (reply.status !== 404 && reply.status !== 403)
+        throw new Error(`GitHub answered ${reply.status} for repository ${id}`)
+      // Gone, or no installation here reads it any more: it stays closed.
+      await this.close(host, id)
+      await this.repositories.checked(host, id, null)
+      return
+    }
+    const before = await this.repositories.byId(host, id)
+    const now = await this.repositories.learn(host, reply.body as RestRepository)
+    await this.repositories.checked(host, id, reply.etag)
+    if (before?.private !== now.private || before.name !== now.name || before.owner !== now.owner) {
+      await this.dropAnswers(host, id)
+    }
+  }
+
+  private async close(host: string, id: number) {
+    await this.repositories.setPrivate(host, id, true)
+    await this.dropAnswers(host, id)
+  }
+
+  /** Everyone's answers and the cards of one repository go; open tabs ask again. */
+  private async dropAnswers(host: string, id: number) {
     await this.visibility.forget({ host, repositories: [id] })
     const keys = await this.cards.markStale(host, id)
     if (keys.length > 0) {

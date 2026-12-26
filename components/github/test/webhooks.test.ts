@@ -198,6 +198,71 @@ test("a repository made private stops showing to people who are not in it", asyn
   expect(await view(address, bo)).toMatchObject({ state: "connect" })
 })
 
+test("a repository event closes the repository before GitHub is asked, and is retried until GitHub answers", async () => {
+  const bo = member("Bo")
+  host.people.add(bo)
+  const address = "https://github.com/octo/api/issues/1"
+  expect(await view(address, bo)).toMatchObject({ state: "visible" })
+  api.private = true
+  fake.failing = /^\/repositories\//
+  await fake.deliver("repository", {
+    action: "privatized",
+    installation: { id: installation },
+    repository: fake.repoPayload(api),
+  })
+  await host.runJobs()
+  expect(await view(address, bo)).toMatchObject({ state: "connect" })
+  // GitHub keeps failing: the event is never given up.
+  for (let round = 0; round < 8; round++) {
+    await host.sql.unsafe("update deliveries set retry_at = null")
+    await sync()
+  }
+  expect(
+    await host.sql.unsafe(
+      "select attempts, processed_at from deliveries where event = 'repository'",
+    ),
+  ).toEqual([{ attempts: 9, processed_at: null }])
+  // Made public again meanwhile: once GitHub answers, the repository opens again.
+  api.private = false
+  fake.failing = null
+  await host.sql.unsafe("update deliveries set retry_at = null")
+  await sync()
+  expect(await view(address, bo)).toMatchObject({ state: "visible" })
+})
+
+test("one failing delivery does not hold up the deliveries behind it", async () => {
+  const address = "https://github.com/octo/vault/issues/1"
+  expect(await view(address)).toMatchObject({ state: "visible" })
+  fake.failing = new RegExp(`^/repositories/${api.id}$`)
+  await fake.deliver("repository", {
+    action: "renamed",
+    installation: { id: installation },
+    repository: fake.repoPayload(api),
+  })
+  vault.collaborators.delete(miaGitHub.id)
+  await fake.deliver("member", {
+    action: "removed",
+    installation: { id: installation },
+    repository: fake.repoPayload(vault),
+    member: { id: miaGitHub.id, login: miaGitHub.login },
+  })
+  await host.runJobs()
+  expect(await view(address)).toEqual({ state: "hidden" })
+})
+
+test("public repositories are checked again from time to time, without any event", async () => {
+  const bo = member("Bo")
+  host.people.add(bo)
+  const address = "https://github.com/octo/api/issues/1"
+  expect(await view(address, bo)).toMatchObject({ state: "visible" })
+  api.private = true
+  await sync()
+  expect(await view(address, bo)).toMatchObject({ state: "visible" })
+  await host.sql.unsafe("update repositories set checked_at = now() - interval '2 hours'")
+  await sync()
+  expect(await view(address, bo)).toMatchObject({ state: "connect" })
+})
+
 test("a repository removed from the installation drops what anyone saw of it", async () => {
   const address = "https://github.com/octo/vault/issues/1"
   expect(await view(address)).toMatchObject({ state: "visible" })
