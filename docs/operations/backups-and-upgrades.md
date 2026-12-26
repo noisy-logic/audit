@@ -89,3 +89,16 @@ Migrations are forward-only. To roll back, restore the backup taken before the u
 fresh database with the previous version.
 
 `bun run test:upgrade` exercises an upgrade path from the previous migration set in the repository.
+
+### Several instances
+
+Stop every instance of the old version before the first instance of the new one starts, and do
+not run the two side by side. From the version with sign-in providers on, sign-in checks
+`auth_state` (the active provider and its epoch) on every request; an older instance knows
+nothing of it. Until it is stopped it keeps accepting the old built-in passwords after a provider
+switch, its sign-out and password reset do not end the new sessions, and the accounts it creates
+have no identity link. The new version cannot tell reliably whether an older one is still
+connected (both name their connections `audit`), so it cannot refuse a switch for you. Each new
+instance links, when it starts, the accounts an older instance created meanwhile (a built-in
+password and no link at all); an account someone unlinked from the built-in provider has no
+password left and is not linked again.
