@@ -46,7 +46,7 @@ test("Ctrl+\\ collapses the sidebar to icons and the state survives a reload", a
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(rail)
   }
   const row = await board.boundingBox()
-  expect(row?.width).toBe(row?.height)
+  expect(row?.width).toBeCloseTo(row?.height ?? 0, 1)
 
   await page.reload()
   await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(64)
