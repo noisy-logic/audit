@@ -413,6 +413,14 @@ describe("keys, second factors and confirming", () => {
       })
       expect(stale.location).toBe("/settings#error=refused")
       expect((await refusals("auth.reauthentication_failed")) - before).toBe(1)
+      // Nor a sign-in only seconds before the request: no tolerance.
+      issuer.misbehave({ authTimeAgo: 5 })
+      const recent = await flow(ownerBrowser, owner.email, {
+        purpose: "reauthenticate",
+        action: "auth.settings",
+        returnTo: "/settings",
+      })
+      expect(recent.location).toBe("/settings#error=refused")
     } finally {
       issuer.misbehave({})
     }

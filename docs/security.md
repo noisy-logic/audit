@@ -351,8 +351,9 @@ relayed. Each call is limited to 20 seconds; one that fails or times out is a 50
   who may sign in. Entra ID sends no `email_verified`, so its addresses never count as verified.
   A second factor is read from `amr`
   or `acr`. Confirming it is you asks with `prompt=login` and `max_age=0` and needs an `auth_time`
-  newer than the request. OpenID Connect cannot say whether a session still holds: a session made
-  through it runs until it ends here.
+  no older than the request, to the second and without the minute of clock tolerance tokens get,
+  so the issuer's clock must not lag the server's. OpenID Connect cannot say whether a session
+  still holds: a session made through it runs until it ends here.
 - A provider may name a page the browser goes to after signing out here, to end its own session
   too (OpenID Connect's end-session page): `POST /api/auth/sign-out` answers it as `location`.
 

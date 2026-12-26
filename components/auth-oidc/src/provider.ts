@@ -480,10 +480,12 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       return null
     }
     const authTime = typeof claims.auth_time === "number" ? claims.auth_time : null
+    // Confirming it is you needs a sign-in at or after the request, to the second, without the
+    // token's clock tolerance: a sign-in from before it proves nothing new. The issuer's clock
+    // must not lag this server's by more than the time the person takes there.
     if (
       input.authenticatedAfter !== null &&
-      (authTime === null ||
-        authTime + SKEW_SECONDS < Math.floor(input.authenticatedAfter.getTime() / 1000))
+      (authTime === null || authTime < Math.floor(input.authenticatedAfter.getTime() / 1000))
     ) {
       return null
     }

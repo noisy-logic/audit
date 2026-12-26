@@ -261,8 +261,10 @@ every 10 minutes, so a withdrawn key stops counting within that time, and at onc
 key is not among them or does not check out, so a rotation needs no restart, with or without key
 ids; keys that cannot be had make sign-in unavailable), the token's times, and `email_verified`.
 Confirming it is you sends people to sign in
-there again (`prompt=login`, `max_age=0`) and needs an `auth_time` newer than the request, for the
-same subject. For Google, the address also needs `hd` or Gmail, as above.
+there again (`prompt=login`, `max_age=0`) and needs an `auth_time` no older than the request, to
+the second, for the same subject. There is no clock tolerance here: keep the issuer's clock and
+this server's in sync (NTP), or a confirmation may be refused. For Google, the address also needs
+`hd` or Gmail, as above.
 
 OpenID Connect has no way to ask whether a session still holds. Someone removed at the provider
 keeps their session here until it ends (`idleDays`, `sessionDays`); deactivate them here to end it
