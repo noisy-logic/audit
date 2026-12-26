@@ -294,7 +294,9 @@ test("each person sees what they may of rooms, bookings and the report", async (
       .filter((text) => text.includes("Booked: "))
     return found.length === 2 ? found : undefined
   })
-  expect(texts.join()).toContain(`Booked: Standup on ${DAY} (2 that day)`)
+  // The count is read when the event is handled: Standup's may come before Retro was booked.
+  expect(texts.join()).toContain(`Booked: Standup on ${DAY} (`)
+  expect(texts.join()).toContain(`Booked: Retro on ${DAY} (2 that day)`)
 
   // A deactivated member reaches nothing.
   expect((await owner.api().post(`/api/members/${lee.id}/deactivate`)).ok).toBe(true)
