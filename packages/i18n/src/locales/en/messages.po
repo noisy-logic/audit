@@ -4137,8 +4137,8 @@ msgstr "Event"
 #~ msgstr "Every project you can see in this workspace."
 
 #: ../../apps/web/src/projects/projects-page.tsx
-msgid "Every project you can see, with its board of tasks."
-msgstr "Every project you can see, with its board of tasks."
+#~ msgid "Every project you can see, with its board of tasks."
+#~ msgstr "Every project you can see, with its board of tasks."
 
 #: ../../apps/web/src/projects/projects-page.tsx
 #~ msgid "Everyone"
@@ -8018,6 +8018,7 @@ msgstr "Project views"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/shell/sidebar-nav.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Projects"

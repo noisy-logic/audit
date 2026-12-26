@@ -4133,8 +4133,8 @@ msgstr "Evento"
 #~ msgstr "Todos los proyectos que puedes ver en este espacio de trabajo."
 
 #: ../../apps/web/src/projects/projects-page.tsx
-msgid "Every project you can see, with its board of tasks."
-msgstr "Todos los proyectos que puedes ver, con su tablero de tareas."
+#~ msgid "Every project you can see, with its board of tasks."
+#~ msgstr "Todos los proyectos que puedes ver, con su tablero de tareas."
 
 #: ../../apps/web/src/projects/projects-page.tsx
 #~ msgid "Everyone"
@@ -8010,6 +8010,7 @@ msgstr "Vistas del proyecto"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/shell/sidebar-nav.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Projects"
