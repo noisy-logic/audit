@@ -363,35 +363,41 @@ const endingWith = (response: Response, access: AbortController): Response => {
     return response
   }
   const reader = source.getReader()
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      access.signal.addEventListener(
-        "abort",
-        () => {
-          try {
-            controller.close()
-          } catch {
-            // Already cancelled by the reader.
-          }
-          void reader.cancel().catch(() => undefined)
-        },
-        { once: true },
-      )
-    },
-    async pull(controller) {
-      const chunk = await reader.read().catch((error: unknown) => {
+  // Reads only what the caller reads (no read-ahead), and a body that fails fails for the caller
+  // too, instead of ending as if it were complete.
+  const body = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        access.signal.addEventListener(
+          "abort",
+          () => {
+            try {
+              controller.close()
+            } catch {
+              // Already cancelled by the reader, or failed.
+            }
+            void reader.cancel().catch(() => undefined)
+          },
+          { once: true },
+        )
+      },
+      async pull(controller) {
+        const chunk = await reader.read().catch((error: unknown) => {
+          if (!access.signal.aborted) controller.error(error)
+          access.abort()
+          return undefined
+        })
+        if (chunk === undefined || access.signal.aborted) return
+        if (chunk.done) access.abort()
+        else controller.enqueue(chunk.value)
+      },
+      cancel(reason) {
         access.abort()
-        throw error
-      })
-      if (access.signal.aborted) return
-      if (chunk.done) access.abort()
-      else controller.enqueue(chunk.value)
+        return reader.cancel(reason)
+      },
     },
-    cancel(reason) {
-      access.abort()
-      return reader.cancel(reason)
-    },
-  })
+    { highWaterMark: 0 },
+  )
   return new Response(body, response)
 }
 

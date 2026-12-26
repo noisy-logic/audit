@@ -52,6 +52,12 @@ export default {
       endWhenUnreadable(query.get("ids").split(","))
       return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("go\\n")) } }))
     })
+    host.http.route("GET", "/stream-fails", async () =>
+      new Response(new ReadableStream({
+        start(c) { c.enqueue(new TextEncoder().encode("part")) },
+        pull(c) { c.error(new Error("the source broke")) },
+      })),
+    )
     host.http.route("GET", "/stream-state", async () =>
       Response.json({ aborted: streamSignal?.aborted ?? null }),
     )
@@ -181,6 +187,13 @@ test("a stream ends when the person may no longer read an item it was opened for
     reader2Cookie,
   )
   expect((await unreadable.read()).done).toBe(true)
+})
+
+test("a streamed body that fails part way fails for the client, never looks complete", async () => {
+  const read = fetch(`${origin}/api/components/handles/stream-fails`, {
+    headers: { cookie: memberCookie, origin },
+  }).then((response) => response.text())
+  await expect(read).rejects.toThrow()
 })
 
 test("a role change whose notice was lost still ends the stream", async () => {

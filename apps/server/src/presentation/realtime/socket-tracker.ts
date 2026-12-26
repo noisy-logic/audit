@@ -280,25 +280,36 @@ export const trackAccess = (
         return source === null ? response : new Response(null, response)
       }
       const reader = source.getReader()
-      const body = new ReadableStream<Uint8Array>({
-        start(stream) {
-          ends.push(() => {
-            stream.close()
-            void reader.cancel().catch(() => undefined)
-          })
+      // Reads only as the client reads, and a body that fails fails for the client too, instead
+      // of ending as if it were complete.
+      const body = new ReadableStream<Uint8Array>(
+        {
+          start(stream) {
+            ends.push(() => {
+              stream.close()
+              void reader.cancel().catch(() => undefined)
+            })
+          },
+          async pull(stream) {
+            const chunk = await reader.read().catch((error: unknown) => {
+              if (controller.signal.aborted) return undefined
+              ends.length = 0
+              stream.error(error)
+              end()
+              return undefined
+            })
+            if (chunk === undefined || controller.signal.aborted) return
+            if (chunk.done) end()
+            else stream.enqueue(chunk.value)
+          },
+          cancel(reason) {
+            ends.length = 0
+            end()
+            return reader.cancel(reason)
+          },
         },
-        async pull(stream) {
-          const chunk = await reader.read().catch(() => ({ done: true as const, value: undefined }))
-          if (controller.signal.aborted) return
-          if (chunk.done) end()
-          else stream.enqueue(chunk.value)
-        },
-        cancel(reason) {
-          ends.length = 0
-          end()
-          return reader.cancel(reason)
-        },
-      })
+        { highWaterMark: 0 },
+      )
       return new Response(body, response)
     },
   }
