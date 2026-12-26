@@ -352,22 +352,27 @@ test("a toolbar gives up its search's width before it wraps, and Filter holds st
   const end = page.getByRole("button", { name: "Save view" })
   await expect(end).toBeVisible()
   const filter = page.getByRole("button", { name: "Filter", exact: true })
-  const before = await filter.boundingBox()
+  const filterAt = await filter.boundingBox()
   await filter.click()
   await page.getByRole("menuitem", { name: "Priority" }).click()
   await page.getByRole("menuitemradio", { name: "Urgent" }).click()
   await expect(page.getByRole("menu")).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Remove Priority/ })).toBeVisible()
-  expect((await filter.boundingBox())?.x).toBe(before?.x)
+  expect((await filter.boundingBox())?.x).toBe(filterAt?.x)
 
+  // Narrower and narrower: the row may wrap only once the search is down to its 160 px. Right
+  // after a wrap the search grows into the room the moved items left, so it is read one step
+  // (8 px) before.
+  let searchWidth: number | undefined
   let wrapped = false
-  for (let width = 1440; width >= 800 && !wrapped; width -= 16) {
+  for (let width = 1440; width >= 800 && !wrapped; width -= 8) {
     await page.setViewportSize({ width, height: 900 })
     const field = await search.boundingBox()
     const last = await end.boundingBox()
     if (field === null || last === null) throw new Error("the toolbar is not laid out")
     wrapped = last.y > field.y + field.height
-    // The search is the first to give: the row wraps only once it is down to its 160 px.
-    if (wrapped) expect(field.width).toBeLessThanOrEqual(161)
+    if (!wrapped) searchWidth = field.width
   }
+  expect(wrapped).toBe(true)
+  expect(searchWidth).toBeLessThanOrEqual(170)
 })
