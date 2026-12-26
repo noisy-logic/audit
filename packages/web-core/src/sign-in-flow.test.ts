@@ -70,8 +70,19 @@ test("a session the browser held signs in only after a yes to whom it continues 
   const confirmed = flowWith({})
   await confirmed.flow.start(null, true)
   await confirmed.flow.continueAs()
-  expect(confirmed.flow.state()).toMatchObject({ _tag: "SignedIn" })
-  expect(confirmed.navigated).toEqual(["/docs"])
+  expect(confirmed.flow.state()).toMatchObject({ _tag: "SignedIn", returnTo: "/docs" })
+
+  const lapsed = flowWith({
+    continueConfirm: async () => {
+      throw new ApiError("Unauthorized", { message: "Nothing to continue with" })
+    },
+  })
+  await lapsed.flow.start(null, true)
+  await lapsed.flow.continueAs()
+  expect(lapsed.flow.state()).toMatchObject({
+    _tag: "Choose",
+    problem: { _tag: "Redirect", reason: "expired" },
+  })
 })
 
 test("a wrong password, a wrong code and a limit are told apart from the provider being down", async () => {
@@ -125,7 +136,7 @@ test("a redirect leaves; one that came back with an error says why", async () =>
   await flow.start("refused")
   expect(flow.state()).toMatchObject({ problem: { _tag: "Redirect", reason: "refused" } })
   await flow.redirect("/projects")
-  expect(flow.state()).toEqual({ _tag: "Redirecting" })
+  expect(flow.state()).toEqual({ _tag: "Redirecting", label: "audit" })
   expect(navigated).toEqual(["https://idp.example/authorize"])
 })
 

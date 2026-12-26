@@ -25,7 +25,7 @@ import {
 import { signOut } from "@audit/web-core/sign-out-flow"
 import { resolveTheme } from "@audit/web-core/theme"
 import { t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
+import { useQueries, useQuery } from "@tanstack/solid-query"
 import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
 import CircleHelp from "lucide-solid/icons/circle-question-mark"
 import FolderPlus from "lucide-solid/icons/folder-plus"
@@ -103,8 +103,23 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   })
   const allEntries = useNavigationEntries()
   /** The places this interface has a page for; components' pages come with their own. */
-  const shown = (entry: NavEntry) =>
+  const hasPage = (entry: NavEntry) =>
     entry.id.startsWith("component:") || hasScreen(router, entryPath(entry, projectKey() ?? "_"))
+  // An entry that applies only sometimes (a feature that may be off) is asked about once it has a
+  // page; until the answer comes it stays out, so nothing shows and then goes.
+  const gated = createMemo(() =>
+    allEntries().filter((entry) => entry.available !== undefined && hasPage(entry)),
+  )
+  const gates = useQueries(() => ({
+    queries: gated().map((entry) => ({
+      queryKey: entry.available?.queryKey ?? [],
+      queryFn: () => entry.available?.queryFn() ?? Promise.resolve(false),
+      staleTime: 60_000,
+    })),
+  }))
+  const shown = (entry: NavEntry) =>
+    hasPage(entry) &&
+    (entry.available === undefined || gates[gated().indexOf(entry)]?.data === true)
   const entries = createMemo(() => allEntries().filter(shown))
 
   // The sidebar slides forward into a project and back out of it.

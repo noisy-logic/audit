@@ -5,6 +5,7 @@
  * workspace's name and mark, so nothing moves from page to page or when an error shows.
  */
 import type { SecondFactorMethod, SignInMethod } from "@audit/domain/auth/schema"
+import type { LocalizedText } from "@audit/domain/components/manifest"
 import { Banner } from "@audit/kit/banner"
 import { Button, LinkButton } from "@audit/kit/button"
 import { Checkbox } from "@audit/kit/choice"
@@ -14,7 +15,9 @@ import { Spinner } from "@audit/kit/spinner"
 import { callApi } from "@audit/web-core/api"
 import { subscribeOnline } from "@audit/web-core/connection"
 import { errorKind, validationField } from "@audit/web-core/errors"
+import { localized } from "@audit/web-core/extensions/text"
 import { FIELD_LIMITS } from "@audit/web-core/forms"
+import { i18n } from "@audit/web-core/i18n"
 import { invitePreviewQuery, sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
 import {
   createSignInFlow,
@@ -29,9 +32,11 @@ import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import KeyRound from "lucide-solid/icons/key-round"
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   Match,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -100,6 +105,28 @@ const enter = (to: string) => {
 const safeRedirect = (target: string | undefined) =>
   target !== undefined && target.startsWith("/") && !target.startsWith("//") ? target : "/"
 
+/** Why a redirect came back without signing in (`/sign-in?error=…`), in the reader's words. */
+const redirectText = (reason: string, label: string): string => {
+  switch (reason) {
+    case "expired":
+    case "changed":
+    case "switched":
+      return t`The sign-in took too long, or its settings changed meanwhile. Start again.`
+    case "browser":
+    case "session":
+      return t`The sign-in was started in another browser or tab. Start again here.`
+    case "needs_admin":
+      return t`Your ${label} account is not linked to anyone in this workspace yet. Ask an administrator to add you.`
+    case "deactivated":
+    case "revoked":
+      return t`This account cannot sign in here. Ask an administrator.`
+    case "recovery":
+      return t`That recovery link has expired or was used already. Run audit auth recover on the server for a new one.`
+    default:
+      return t`${label} did not let you in. Try again, or use another account there.`
+  }
+}
+
 const problemText = (problem: SignInProblem, label: string): string => {
   switch (problem._tag) {
     case "Refused":
@@ -112,7 +139,7 @@ const problemText = (problem: SignInProblem, label: string): string => {
       })
     }
     case "Redirect":
-      return t`Signing in with ${label} did not finish. Try again.`
+      return redirectText(problem.reason, label)
     case "Network":
       return t`Cannot reach the server. Check your connection.`
   }
@@ -121,15 +148,53 @@ const problemText = (problem: SignInProblem, label: string): string => {
 const fieldLabel = (kind: "email" | "password" | "text") =>
   kind === "email" ? t`Email` : kind === "password" ? t`Password` : t`Username`
 
-export const SignInPage = (props: { redirect?: string; error?: string }) => {
+/** The provider's own name in the reader's language. */
+const providerName = (label: LocalizedText) => localized(label, i18n.locale)
+
+/**
+ * Where focus goes when the page moves to another step or an answer comes back: the step's first
+ * field marked `data-step-focus`, else its heading. The button that was pressed is gone or
+ * disabled by then, and focus must not fall back to the page.
+ */
+const focusStep = () => {
+  const main = document.getElementById("main")
+  const target =
+    main?.querySelector<HTMLElement>("[data-step-focus]") ??
+    main?.querySelector<HTMLElement>("[data-route-focus]")
+  if (target === null || target === undefined) return
+  target.focus()
+  if (target instanceof HTMLInputElement) target.select()
+}
+
+export const SignInPage = (props: { redirect?: string; error?: string; continuing?: boolean }) => {
   const queryClient = useQueryClient()
   const status = useQuery(() => setupStatusQuery)
   const [state, setState] = createSignal<SignInState>({ _tag: "Loading" })
   const flow = createSignInFlow(liveSignInDeps(), setState)
-  onMount(() => void flow.start(props.error))
+  onMount(() => void flow.start(props.error, props.continuing))
   createEffect(() => {
-    if (state()._tag === "SignedIn") enter(safeRedirect(props.redirect))
+    const current = state()
+    if (current._tag === "SignedIn") enter(safeRedirect(current.returnTo ?? props.redirect))
   })
+  /** The address typed in the first step, there again when the person comes back to it. */
+  const [email, setEmail] = createSignal("")
+
+  // A new step, or an answer to the last one (the button pressed was disabled meanwhile): focus
+  // goes to what to do next. The first load keeps the browser's own focus.
+  const step = createMemo(() => {
+    const current = state()
+    return "busy" in current ? `${current._tag}:${String(current.busy)}` : current._tag
+  })
+  createEffect(
+    on(
+      step,
+      (next, previous) => {
+        if (previous === undefined || previous === "Loading" || next.endsWith(":true")) return
+        queueMicrotask(focusStep)
+      },
+      { defer: true },
+    ),
+  )
 
   // Signed out while offline: the server's session still runs until it hears of it.
   const [leaving, setLeaving] = createSignal(pendingSignOut() !== null)
@@ -142,11 +207,6 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
     }
     onCleanup(subscribeOnline(retry))
   })
-
-  const label = () => {
-    const current = state()
-    return current._tag === "Choose" ? current.label : ""
-  }
 
   return (
     <Switch>
@@ -181,10 +241,23 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
           />
         )}
       </Match>
+      <Match when={state()._tag === "Continue" && state()}>
+        {(current) => (
+          <ContinueAs
+            state={current() as Extract<SignInState, { _tag: "Continue" }>}
+            onContinue={() => void flow.continueAs()}
+            onDecline={() => void flow.decline()}
+          />
+        )}
+      </Match>
       <Match when={true}>
         <AuthLayout
           title={t`Sign in`}
-          description={state()._tag === "Redirecting" ? t`Taking you to ${label()}…` : undefined}
+          description={
+            state()._tag === "Redirecting"
+              ? t`Taking you to ${providerName((state() as Extract<SignInState, { _tag: "Redirecting" }>).label)}…`
+              : undefined
+          }
           footer={
             <Show when={state()._tag === "Choose"}>
               <Show
@@ -221,14 +294,19 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
             {(choose) => (
               <Methods
                 methods={choose().methods}
+                label={providerName(choose().label)}
                 busy={choose().busy}
                 problem={
                   choose().problem === null
                     ? undefined
-                    : problemText(choose().problem as SignInProblem, choose().label)
+                    : problemText(choose().problem as SignInProblem, providerName(choose().label))
                 }
                 canReset={status.data?.emailEnabled === true}
-                onCredentials={(email, password) => void flow.credentials(email, password)}
+                email={email()}
+                onCredentials={(typed, password) => {
+                  setEmail(typed)
+                  void flow.credentials(typed, password)
+                }}
                 onPasskey={() => void flow.passkey()}
                 onRedirect={() => void flow.redirect(props.redirect)}
               />
@@ -240,13 +318,66 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
   )
 }
 
+/**
+ * The provider already knows this browser (their own site's session): whom it would sign in as,
+ * and nothing happens without a yes. Someone else may have left that session behind, so saying it
+ * is someone else is as plain as continuing.
+ */
+const ContinueAs = (props: {
+  state: Extract<SignInState, { _tag: "Continue" }>
+  onContinue: () => void
+  onDecline: () => void
+}) => {
+  const who = () => props.state.name ?? props.state.email ?? t`this account`
+  const label = () => providerName(props.state.label)
+  return (
+    <AuthLayout
+      title={t`Continue as ${who()}?`}
+      description={t`You are signed in to ${label()} in this browser.`}
+    >
+      <Show when={props.state.name !== null && props.state.email}>
+        {(address) => <p class="text-center text-base text-fg">{address()}</p>}
+      </Show>
+      <Show when={props.state.problem}>
+        {(problem) => (
+          <p role="alert" class="text-sm text-danger">
+            {problemText(problem(), label())}
+          </p>
+        )}
+      </Show>
+      <Button
+        variant="primary"
+        size="lg"
+        class="w-full"
+        loading={props.state.busy}
+        data-step-focus=""
+        onClick={() => props.onContinue()}
+      >
+        {t`Continue as ${who()}`}
+      </Button>
+      <Button
+        size="lg"
+        class="w-full"
+        disabled={props.state.busy}
+        onClick={() => props.onDecline()}
+      >
+        {t`Not you? Use another account`}
+      </Button>
+    </AuthLayout>
+  )
+}
+
 /** The ways to sign in the provider offers: its form first, then passkey and redirect buttons. */
 const Methods = (props: {
   methods: ReadonlyArray<SignInMethod>
+  /** The provider's name in the reader's language. */
+  label: string
   /** Whether a reset link can reach anyone: the server sends email. */
   canReset: boolean
   busy: boolean
   problem?: string
+  /** The address typed before, when the person came back from the second step. */
+  email: string
   onCredentials: (email: string, password: string) => void
   onPasskey: () => void
   onRedirect: () => void
@@ -280,6 +411,11 @@ const Methods = (props: {
                     name={field.name}
                     type={field.kind === "text" ? "text" : field.kind}
                     autocomplete={field.autocomplete}
+                    value={field.kind === "password" ? undefined : props.email}
+                    // After a refusal the password is where to start again.
+                    data-step-focus={
+                      props.problem !== undefined && field.kind === "password" ? "" : undefined
+                    }
                     required
                   />
                 </Field>
@@ -294,10 +430,26 @@ const Methods = (props: {
             <Button type="submit" variant="primary" size="lg" loading={props.busy} class="w-full">
               {t`Sign in`}
             </Button>
-            <Show when={method().passwordReset && props.canReset}>
-              <a href="/forgot-password" class={cx(link, "self-center text-sm font-normal")}>
-                {t`Forgot your password?`}
-              </a>
+            <Show
+              when={method().resetUrl}
+              fallback={
+                <Show when={method().passwordReset && props.canReset}>
+                  <a href="/forgot-password" class={cx(link, "self-center text-sm font-normal")}>
+                    {t`Forgot your password?`}
+                  </a>
+                </Show>
+              }
+            >
+              {(resetUrl) => (
+                // Passwords live at the provider: it resets them, on its own site.
+                <a
+                  href={resetUrl()}
+                  rel="noreferrer"
+                  class={cx(link, "self-center text-sm font-normal")}
+                >
+                  {t`Forgot your password? Reset it at ${props.label}`}
+                </a>
+              )}
             </Show>
           </form>
         )}
@@ -332,9 +484,12 @@ const Methods = (props: {
               variant={credentials() === undefined ? "primary" : "secondary"}
               class="w-full"
               disabled={props.busy}
+              data-step-focus={
+                credentials() === undefined && props.problem !== undefined ? "" : undefined
+              }
               onClick={props.onRedirect}
             >
-              {t`Continue with ${method.label}`}
+              {t`Continue with ${providerName(method.label)}`}
             </Button>
           ) : null
         }
@@ -385,6 +540,7 @@ const SecondStep = (props: {
             autocapitalize="off"
             spellcheck={false}
             required
+            data-step-focus=""
             class="font-mono tracking-widest"
           />
         </Field>
@@ -402,7 +558,10 @@ const SecondStep = (props: {
             <button
               type="button"
               class={cx(link, "self-center text-sm font-normal")}
-              onClick={() => setMethod(next())}
+              onClick={() => {
+                setMethod(next())
+                focusStep()
+              }}
             >
               {next() === "backup_code"
                 ? t`Use a backup code instead`

@@ -21,7 +21,6 @@ import Bell from "lucide-solid/icons/bell"
 import BellOff from "lucide-solid/icons/bell-off"
 import Bookmark from "lucide-solid/icons/bookmark"
 import BookmarkX from "lucide-solid/icons/bookmark-x"
-import CalendarCheck from "lucide-solid/icons/calendar-check"
 import Check from "lucide-solid/icons/check"
 import CircleCheck from "lucide-solid/icons/circle-check"
 import Copy from "lucide-solid/icons/copy"
@@ -66,7 +65,6 @@ const ICONS: Readonly<Record<ActionIcon, Icon>> = {
   "bell-off": BellOff,
   bookmark: Bookmark,
   "bookmark-x": BookmarkX,
-  "calendar-check": CalendarCheck,
   check: Check,
   "circle-check": CircleCheck,
   copy: Copy,
@@ -169,7 +167,7 @@ const entryOf = (action: EntityAction): MenuEntry =>
 
 /**
  * The menu entries of entity actions, groups apart. `keep` leaves out actions this interface
- * cannot follow yet (a view of a project it has no page for).
+ * cannot follow yet: one whose `href` it has no page for (`hasScreen`).
  */
 export const actionEntries = (
   groups: ReadonlyArray<ActionGroup>,

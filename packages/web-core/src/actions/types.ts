@@ -72,6 +72,8 @@ export interface EntityAction {
   /** Data this action depends on is still loading; the item shows a spinner and is disabled. */
   readonly pending?: boolean | undefined
   readonly run?: (() => void) | undefined
+  /** The app page `run` opens: an interface without that page leaves the action out. */
+  readonly href?: string | undefined
   /** Destructive actions set this; the menu runs `run` only after the confirm dialog. */
   readonly confirm?: ActionConfirm | undefined
   readonly children?: ReadonlyArray<EntityAction> | undefined

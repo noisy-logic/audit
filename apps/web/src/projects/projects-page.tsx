@@ -85,9 +85,7 @@ export const ProjectsPage = (props: {
           { me: session.data ?? undefined },
         ),
         // A project's views this interface has no page for yet stay out of the menu.
-        (action) =>
-          !["board", "list", "docs", "calendar", "settings"].includes(action.id) ||
-          hasScreen(router, `/p/${project.key}/${action.id}`),
+        (action) => action.href === undefined || hasScreen(router, action.href),
       ),
     ]
   }

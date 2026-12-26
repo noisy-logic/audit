@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro"
+import type { QueryKey } from "@tanstack/query-core"
 import { createStore, type Readable } from "./store.ts"
 
 /**
@@ -110,6 +111,17 @@ export interface NavEntry {
   readonly exact?: boolean
   /** A count an installed component keeps, shown like `badge`. */
   readonly liveBadge?: LiveBadge
+  /**
+   * Whether the destination applies right now, asked only once the interface has a page for it:
+   * a feature that is off or not set up is listed nowhere. Without it the entry always applies.
+   */
+  readonly available?: NavAvailability
+}
+
+/** A cached question whose answer says whether an entry is listed (`NavEntry.available`). */
+export interface NavAvailability {
+  readonly queryKey: QueryKey
+  readonly queryFn: () => Promise<boolean>
 }
 
 /** A count kept outside the interface, such as an installed component's unread mail. */

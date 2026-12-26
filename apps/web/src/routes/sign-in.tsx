@@ -3,15 +3,21 @@ import { createFileRoute, redirect } from "@tanstack/solid-router"
 import { strictSearch } from "../lib/search.ts"
 import { SignInPage } from "../sign-in.tsx"
 
-/** `redirect`: where to go once signed in; `error`: why a provider's redirect came back. */
+/**
+ * `redirect`: where to go once signed in; `error`: why a provider's redirect came back;
+ * `continue`: the provider's redirect found a session of its own, waiting for a yes.
+ */
 export interface SignInSearch {
   readonly redirect?: string
   readonly error?: string
+  readonly continue?: 1
 }
 
 export const validateSignInSearch = (search: Record<string, unknown>): SignInSearch => ({
   ...(typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {}),
   ...(typeof search["error"] === "string" ? { error: search["error"] } : {}),
+  // The router reads `?continue=1` as the number 1.
+  ...(search["continue"] === 1 || search["continue"] === "1" ? { continue: 1 as const } : {}),
 })
 
 export const Route = createFileRoute("/sign-in")({
@@ -26,6 +32,12 @@ export const Route = createFileRoute("/sign-in")({
   },
   component: () => {
     const search = Route.useSearch()
-    return <SignInPage redirect={search().redirect} error={search().error} />
+    return (
+      <SignInPage
+        redirect={search().redirect}
+        error={search().error}
+        continuing={search().continue === 1}
+      />
+    )
   },
 })

@@ -48,13 +48,15 @@ export type SignInState =
    */
   | {
       readonly _tag: "Continue"
+      /** The provider's name, as in `Choose`. */
+      readonly label: LocalizedText
       readonly email: string | null
       readonly name: string | null
       readonly busy: boolean
       readonly problem: SignInProblem | null
     }
   /** The browser is on its way to the provider. */
-  | { readonly _tag: "Redirecting" }
+  | { readonly _tag: "Redirecting"; readonly label: LocalizedText }
   /** The provider is not loaded or not answering: try again later. */
   | { readonly _tag: "Unavailable" }
   /** The server runs in recovery mode: only the owner's link printed on the server signs in. */
@@ -64,6 +66,8 @@ export type SignInState =
       readonly userId: string
       /** Only the person's own settings open until they add a second factor. */
       readonly twoFactorRequired: boolean
+      /** Where a confirmed "Continue as …" was headed; null: where the page was asked to go. */
+      readonly returnTo: string | null
     }
 
 export interface SignInDeps {
@@ -108,7 +112,11 @@ export interface SignInFlow {
   readonly back: () => void
 }
 
+/** "Continue as …" was confirmed after the session it offered had lapsed. */
+class ContinueExpired extends Error {}
+
 const problemOf = (error: unknown): SignInProblem | "unavailable" => {
+  if (error instanceof ContinueExpired) return { _tag: "Redirect", reason: "expired" }
   if (!(error instanceof ApiError)) return { _tag: "Network" }
   if (error._tag === "AuthUnavailable") return "unavailable"
   if (error._tag === "RateLimited") {
@@ -143,7 +151,7 @@ export const createSignInFlow = (
     }
   }
   /** Where a confirmed "Continue as …" goes once signed in. */
-  let continueTo = "/"
+  let continueTo: string | null = null
   /** Where an answer leads, and where a refusal leaves the person. */
   const settle = async (attempt: Promise<SignInResult>, from: "Choose" | "SecondStep") => {
     try {
@@ -155,6 +163,7 @@ export const createSignInFlow = (
           _tag: "SignedIn",
           userId: result.userId,
           twoFactorRequired: result.twoFactorRequired,
+          returnTo: continueTo,
         })
       }
     } catch (error) {
@@ -186,13 +195,18 @@ export const createSignInFlow = (
           continueTo = pending.returnTo
           return set({
             _tag: "Continue",
+            label: description.label,
             email: pending.email,
             name: pending.name,
             busy: false,
             problem: null,
           })
         } catch (error) {
-          const problem = problemOf(error)
+          const problem = problemOf(
+            error instanceof ApiError && error._tag === "Unauthorized"
+              ? new ContinueExpired()
+              : error,
+          )
           return problem === "unavailable" ? set({ _tag: "Unavailable" }) : choose(problem)
         }
       }
@@ -227,7 +241,7 @@ export const createSignInFlow = (
       busy()
       try {
         const started = await deps.redirectStart(returnTo)
-        set({ _tag: "Redirecting" })
+        set({ _tag: "Redirecting", label: description?.label ?? "" })
         deps.navigate(started.url)
       } catch (error) {
         const problem = problemOf(error)
@@ -236,8 +250,15 @@ export const createSignInFlow = (
     },
     continueAs: async () => {
       busy()
-      await settle(deps.continueConfirm(), "Choose")
-      if (state._tag === "SignedIn") deps.navigate(continueTo)
+      await settle(
+        deps.continueConfirm().catch((error: unknown) => {
+          // Nothing left to continue with (it lasts minutes, and settings may have changed).
+          throw error instanceof ApiError && error._tag === "Unauthorized"
+            ? new ContinueExpired()
+            : error
+        }),
+        "Choose",
+      )
     },
     decline: async () => {
       busy()

@@ -113,26 +113,22 @@ export const projectActions = (
           },
         ]
 
+  const view = (id: string, label: string): EntityAction => {
+    const page = `/p/${key}/${id}`
+    return { id, label, href: page, run: () => go(context, page) }
+  }
   const views: Array<EntityAction> = [
-    { id: "board", label: t`Board`, run: () => go(context, `/p/${key}/board`) },
-    { id: "list", label: t`List`, run: () => go(context, `/p/${key}/list`) },
-    { id: "docs", label: t`Docs`, run: () => go(context, `/p/${key}/docs`) },
+    view("board", t`Board`),
+    view("list", t`List`),
+    view("docs", t`Docs`),
   ]
-  for (const view of featureViews) {
-    const anchor = views.findIndex((other) => other.id === view.after)
-    const action = {
-      id: view.id,
-      label: view.label(),
-      run: () => go(context, `/p/${key}/${view.id}`),
-    }
-    views.splice(anchor === -1 ? views.length : anchor + 1, 0, action)
+  for (const feature of featureViews) {
+    const anchor = views.findIndex((other) => other.id === feature.after)
+    views.splice(anchor === -1 ? views.length : anchor + 1, 0, view(feature.id, feature.label()))
   }
 
   return [
-    [
-      ...views,
-      { id: "settings", label: t`Settings`, run: () => go(context, `/p/${key}/settings`) },
-    ],
+    [...views, view("settings", t`Settings`)],
     [
       {
         id: "copy-link",
