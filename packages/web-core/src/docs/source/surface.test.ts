@@ -4,7 +4,7 @@ import { EditorState } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 import { fromSource } from "@audit/editor/source"
 import { jsonToYdoc } from "@audit/editor/ydoc"
-import { toMarkdown } from "../../../../../apps/web/src/components/editor/markdown-clipboard.ts"
+import { jsonToMarkdown } from "@audit/editor/markdown"
 import { sourceSurface } from "./surface.ts"
 
 const DOC_ID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b"
@@ -28,7 +28,7 @@ describe("source mode as the header's surface", () => {
     const surface = sourceSurface(view, ydoc)
     // Unsaved: typed, not yet written to the doc.
     view.dispatch({ changes: { from: view.state.doc.length, insert: "\nMore\n" } })
-    const copied = toMarkdown(surface.doc())
+    const copied = jsonToMarkdown(surface.doc())
     expect(copied).toBe("# Plan\n\nSee [[Plan]] and **bold** text\n\nMore\n")
     expect(copied).not.toContain("audit:")
   })
@@ -37,7 +37,7 @@ describe("source mode as the header's surface", () => {
     // Longer than a stored doc may be.
     const view = open(`${"word ".repeat(250_000)}\n`)
     const surface = sourceSurface(view, jsonToYdoc(fromSource("Saved text\n").toJSON()))
-    expect(toMarkdown(surface.doc())).toBe("Saved text\n")
+    expect(jsonToMarkdown(surface.doc())).toBe("Saved text\n")
   })
 
   test("AI actions read the selection without syntax or ids, and insert into the Markdown", () => {

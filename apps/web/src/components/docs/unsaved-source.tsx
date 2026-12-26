@@ -7,19 +7,10 @@ import { useState } from "react"
 import type * as Y from "yjs"
 import type { DocId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
-import { callApi } from "@audit/web-core/api"
+import { retryUnsavedSource } from "@audit/web-core/docs/source/retry"
 import { useCopyText } from "../actions/shared.ts"
-import { setUnsavedSource, useUnsavedSource } from "./doc-tabs.ts"
-
-/** The version every source-mode session takes before its first write. */
-export const useSourceSnapshot = (docId: DocId) => {
-  const { t } = useLingui()
-  return async () => {
-    await callApi((api) =>
-      api.docs.createVersion({ params: { docId }, payload: { label: t`Before source mode` } }),
-    )
-  }
-}
+import { setUnsavedSource } from "@audit/web-core/docs/tabs"
+import { useUnsavedSource } from "./doc-tabs.ts"
 
 /** Retry, Copy the text, and Discard (asked twice, so it is never a slip). */
 export const UnsavedSourceActions = ({
@@ -70,7 +61,6 @@ export const UnsavedSourceActions = ({
  */
 export const UnsavedSourceNotice = ({ docId, ydoc }: { docId: DocId; ydoc: Y.Doc }) => {
   const draft = useUnsavedSource(docId)
-  const snapshot = useSourceSnapshot(docId)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   if (draft === null) return null
@@ -78,44 +68,9 @@ export const UnsavedSourceNotice = ({ docId, ydoc }: { docId: DocId; ydoc: Y.Doc
   const retry = async () => {
     setBusy(true)
     setFailed(false)
-    // Loaded on Retry only: the sync (y-tiptap, CodeMirror state) stays out of the docs route.
-    const [{ SourceSync }, { Text }] = await Promise.all([
-      import("@audit/editor/source-sync"),
-      import("@codemirror/state"),
-    ])
-    let text = ""
-    const sync = new SourceSync({
-      ydoc,
-      view: {
-        text: () => text,
-        applyRemote: (changes) => {
-          text = changes.apply(Text.of(text.split("\n"))).toString()
-        },
-      },
-      restore: draft,
-      beforeFirstWrite: snapshot,
-      onUnsaved: (left) => setUnsavedSource(docId, left),
-      onState: (state) => {
-        if (state === "saved") {
-          setUnsavedSource(docId, null)
-          setBusy(false)
-          sync.destroy()
-        } else if (state === "snapshot-failed" || state === "invalid") {
-          setFailed(true)
-          setBusy(false)
-          sync.destroy()
-        }
-      },
-    })
-    text = sync.text
-    if (!sync.dirty) {
-      // The doc already holds them.
-      setUnsavedSource(docId, null)
-      setBusy(false)
-      sync.destroy()
-      return
-    }
-    sync.retry()
+    const result = await retryUnsavedSource(docId, ydoc)
+    setFailed(result === "failed")
+    setBusy(false)
   }
 
   return (
