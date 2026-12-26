@@ -42,6 +42,8 @@ interface CardRow {
 
 /** Keys per GraphQL query: GitHub limits a query's cost and its nodes. */
 const BATCH = 25
+/** Moves of one issue followed from a key's address. */
+const MAX_MOVES = 5
 
 const people = (author: GqlPerson | null, assignees: ReadonlyArray<GqlPerson> = []) => [
   ...(author === null ? [] : [{ name: author.login, ...avatar(author), role: "author" }]),
@@ -203,6 +205,8 @@ export class Cards {
   async get(
     targets: ReadonlyMap<string, Target>,
     signal: AbortSignal,
+    /** Asked again after finding a move: a further move is not followed in this call. */
+    followed = false,
   ): Promise<Map<string, Content>> {
     const result = new Map<string, Content>()
     const started = new Date(this.now())
@@ -257,6 +261,7 @@ export class Cards {
             result,
             signal,
             started,
+            followed,
           )
         }
         for (const item of rest)
@@ -287,23 +292,40 @@ export class Cards {
     if (repository !== null) result.set(key, { repository, card: row.card, number: row.number })
   }
 
-  /** The repository (and number) a key's thing lives at now, following moved issues. */
+  /**
+   * The repository (and number) a key's thing lives at now, following moved issues to the end
+   * (a few moves at most); the first place then points straight at the last.
+   */
   private async locate(target: Target, signal: AbortSignal) {
-    const repository = await this.repositories.find(target.host, target.repo, signal)
-    if (repository === null) return null
+    const first = await this.repositories.find(target.host, target.repo, signal)
+    if (first === null) return null
     const ref = target.ref
-    if (ref.kind !== "issue" && ref.kind !== "pull") return { repository, number: null }
-    const [moved] = await this.host.db.query<{ to_repository: string; to_number: number }>(
-      "select to_repository, to_number from moved where host = $1 and repository = $2 and number = $3",
-      [target.host, repository.id, ref.number],
-    )
-    if (moved === undefined) return { repository, number: ref.number }
-    const now = await this.repositories.find(
-      target.host,
-      { id: Number(moved.to_repository) },
-      signal,
-    )
-    return now === null ? null : { repository: now, number: moved.to_number }
+    if (ref.kind !== "issue" && ref.kind !== "pull") return { repository: first, number: null }
+    let repository = first
+    let number = ref.number
+    let steps = 0
+    for (; steps < MAX_MOVES; steps++) {
+      const [moved] = await this.host.db.query<{ to_repository: string; to_number: number }>(
+        "select to_repository, to_number from moved where host = $1 and repository = $2 and number = $3",
+        [target.host, repository.id, number],
+      )
+      if (moved === undefined) break
+      const next = await this.repositories.find(
+        target.host,
+        { id: Number(moved.to_repository) },
+        signal,
+      )
+      if (next === null) return null
+      repository = next
+      number = moved.to_number
+    }
+    if (steps > 1) {
+      await this.host.db.query(
+        "update moved set to_repository = $4, to_number = $5 where host = $1 and repository = $2 and number = $3",
+        [target.host, first.id, ref.number, repository.id, number],
+      )
+    }
+    return { repository, number }
   }
 
   private async fetchGraph(
@@ -317,6 +339,7 @@ export class Cards {
     result: Map<string, Content>,
     signal: AbortSignal,
     started: Date,
+    followed: boolean,
   ) {
     const variables: Record<string, unknown> = {}
     const declarations: Array<string> = []
@@ -386,9 +409,11 @@ export class Cards {
       }
       const card = repo === null ? null : this.cardOf(item.target, repo, web)
       if (card === null && (item.target.ref.kind === "issue" || item.target.ref.kind === "pull")) {
-        // Maybe it moved to another repository: REST answers with a redirect to where it is.
+        // Maybe it moved to another repository: REST answers with a redirect to where it is. It is
+        // looked up there once; moved yet again meanwhile, it is left for the next look.
         if (await this.followMove(item, credential, signal)) {
-          const moved = await this.get(new Map([[item.key, item.target]]), signal)
+          if (followed) continue
+          const moved = await this.get(new Map([[item.key, item.target]]), signal, true)
           const content = moved.get(item.key)
           if (content !== undefined) result.set(item.key, content)
           continue

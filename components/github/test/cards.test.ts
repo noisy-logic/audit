@@ -355,6 +355,24 @@ test("a repository that takes over a known name never shows under the old one's 
   expect((await host.resolveLinks(bo.id, [oldKey]))[oldKey]).toEqual({ state: "hidden" })
 })
 
+test("an issue moved twice shows where it is now, without looping", async () => {
+  fake.item(api, { title: "Wanderer" })
+  const second = fake.repo("octo", "second")
+  const third = fake.repo("octo", "third")
+  const moved = fake.transfer(api, 1, second)
+  const address = "https://github.com/octo/api/issues/1"
+  expect(await view(bo, address)).toMatchObject({
+    state: "visible",
+    card: { subtitle: `octo/second #${moved.number}` },
+  })
+  const last = fake.transfer(second, moved.number, third)
+  await host.sql.unsafe("update cards set stale = true")
+  expect(await view(bo, address)).toMatchObject({
+    state: "visible",
+    card: { subtitle: `octo/third #${last.number}` },
+  })
+})
+
 test("addresses of a repository not known to be public keep its name in their key", async () => {
   expect(host.linkKey("https://github.com/octo/vault/issues/1")).toBe(
     "github:item:github.com/octo/vault/issue/1",
