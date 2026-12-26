@@ -101,6 +101,30 @@ describe("DateField and Calendar", () => {
     expect(date()).toBe("2026-04-15")
   })
 
+  test("tells the form at once when the typed text is not a date, and again once it is", async () => {
+    const validity: Array<boolean> = []
+    const { screen, user } = render(() => (
+      <DateField
+        label="Due"
+        value=""
+        onChange={() => {}}
+        onValidity={(valid) => validity.push(valid)}
+      />
+    ))
+    const input = screen.getByRole("textbox", { name: "Due" })
+    await user.click(input)
+    await user.paste("soon")
+    expect(validity).toEqual([false])
+    await user.clear(input)
+    expect(validity).toEqual([false, true])
+    await user.paste("2027-01-30")
+    expect(validity).toEqual([false, true])
+    await user.paste("x")
+    await user.tab()
+    expect(validity).toEqual([false, true, false])
+    expect(input.getAttribute("aria-invalid")).toBe("true")
+  })
+
   test("a range whose end comes first is an error on the end", () => {
     const { screen } = render(() => (
       <DateRangeField

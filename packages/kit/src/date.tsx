@@ -372,6 +372,11 @@ export type DateFieldProps = TextFieldBase & {
   /** How the date reads while the field is not being edited ("30 January"); ISO otherwise. */
   display?: (iso: string) => string
   placeholder?: string
+  /**
+   * Whether the typed text is a date (or empty), as soon as it changes: `false` the moment it is
+   * not, `true` once it is again. A form refuses to submit while it is `false`.
+   */
+  onValidity?: (valid: boolean) => void
 }
 
 /** A date typed (ISO or the locale's order) or picked from a calendar. */
@@ -382,7 +387,17 @@ export const DateField = (props: DateFieldProps) => {
   const [invalid, setInvalid] = createSignal(false)
   const [open, setOpen] = createSignal(false)
   const [editing, setEditing] = createSignal(false)
-  createEffect(() => setText(props.value))
+  let valid = true
+  const report = (next: boolean) => {
+    if (next === valid) return
+    valid = next
+    props.onValidity?.(next)
+  }
+  // A value set from outside (another person, a reset) replaces whatever was typed.
+  createEffect(() => {
+    setText(props.value)
+    report(true)
+  })
   /** Read in words while untouched, typed in any form while edited. */
   const shown = () =>
     !editing() &&
@@ -428,7 +443,11 @@ export const DateField = (props: DateFieldProps) => {
         readOnly={props.readOnly}
         invalid={error() !== undefined}
         aria-describedby={error() ? `${id}-error` : props.help ? `${id}-help` : undefined}
-        onInput={(event) => setText(event.currentTarget.value)}
+        onInput={(event) => {
+          const typed = event.currentTarget.value
+          setText(typed)
+          report(typed.trim() === "" || parseDate(typed, props.locale) !== null)
+        }}
         onFocus={() => setEditing(true)}
         onBlur={() => {
           setEditing(false)
@@ -460,6 +479,7 @@ export const DateField = (props: DateFieldProps) => {
               locale={props.locale}
               onSelect={(iso) => {
                 setInvalid(false)
+                report(true)
                 props.onChange(iso)
                 setOpen(false)
               }}
