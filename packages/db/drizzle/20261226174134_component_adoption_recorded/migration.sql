@@ -1,0 +1,1 @@
+ALTER TABLE "components" ADD COLUMN "adoption_recorded" boolean DEFAULT true NOT NULL;

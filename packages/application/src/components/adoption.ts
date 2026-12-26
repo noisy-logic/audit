@@ -6,7 +6,9 @@
  * (its `baseline`) with their real hashes, so a fresh install (which runs them) and an upgraded
  * database end in the same schema. It runs under the core migrations' lock, once per component,
  * also with `COMPONENTS=false`: the data is the component's from then on, whether or not it runs.
- * Each adoption leaves a `component.adopted` audit entry by the system.
+ * Each adoption leaves a `component.adopted` audit entry by the system. The adoption commits
+ * marked unrecorded, and the entry is written together with clearing that mark: a crash between
+ * the two leaves the entry for the next start, never loses it.
  *
  * The ids of built-in features are reserved for their bundled component. A row of someone else's
  * package with that id (one installed before the reservation) is refused loudly: it is left
@@ -16,9 +18,10 @@
 import { CurrentActor } from "@audit/domain/actor"
 import { ValidationError } from "@audit/domain/errors"
 import { Effect } from "effect"
+import { Transactions } from "../shared/transactions.ts"
 import { writeTrail } from "../trail.ts"
 import { inspectPackage } from "./package.ts"
-import { ComponentBundles, ComponentSchemas } from "./ports.ts"
+import { ComponentBundles, ComponentSchemas, ComponentStore } from "./ports.ts"
 
 export interface Adoption {
   /** The component's id, which its package's manifest must carry. */
@@ -39,6 +42,8 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
   Effect.gen(function* () {
     const bundles = yield* ComponentBundles
     const schemas = yield* ComponentSchemas
+    const store = yield* ComponentStore
+    const transactions = yield* Transactions
     const adopted: Array<string> = []
     for (const adoption of adoptions) {
       const file = yield* bundles.open(adoption.bundle)
@@ -66,18 +71,26 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
             details: { componentId: adoption.componentId, reason: outcome.reason },
           })
         }
+        continue
       }
+      // Now or at an earlier start whose entry a crash cut off.
+      yield* transactions.withTransaction(
+        Effect.gen(function* () {
+          const unrecorded = yield* store.takeUnrecordedAdoption(inspected.manifest.id)
+          if (unrecorded === undefined) return
+          yield* writeTrail({
+            action: "component.adopted",
+            details: {
+              componentId: adoption.componentId,
+              version: unrecorded.version,
+              sha256: unrecorded.sha256,
+              baseline: adoption.baseline,
+            },
+          })
+        }),
+      )
       if (outcome._tag === "Adopted") {
         adopted.push(adoption.componentId)
-        yield* writeTrail({
-          action: "component.adopted",
-          details: {
-            componentId: adoption.componentId,
-            version: inspected.manifest.version,
-            sha256: inspected.sha256,
-            baseline: adoption.baseline,
-          },
-        })
         yield* Effect.logInfo(
           `Adopted the built-in feature's data as component ${adoption.componentId}`,
         )

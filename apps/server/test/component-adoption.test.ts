@@ -9,7 +9,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { adoptBundledComponents, type Adoption } from "@audit/application/components/adoption"
 import { sha256Hex } from "@audit/application/components/package"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { ManagedRuntime } from "effect"
+import { TrailStore } from "@audit/application/trail"
+import { Effect, Exit, ManagedRuntime } from "effect"
 import { mkdir } from "node:fs/promises"
 import pkg from "../package.json" with { type: "json" }
 import { makeAdoptionLayer } from "../src/composition/layers.ts"
@@ -161,6 +162,43 @@ test("a component with nothing to take over starts disabled, and one missing its
     ).rejects.toThrow("not in the bundled components folder")
   } finally {
     await empty.drop()
+  }
+}, 120_000)
+
+test("an audit entry lost to a crash right after the adoption is written at the next start", async () => {
+  const crashed = await makeTestDatabase()
+  try {
+    await mkdir(crashed.config.componentsDir, { recursive: true })
+    const file = await buildMemo(crashed.config.componentsDir)
+    await crashed.superuser.unsafe(`create schema component_memo; ${inSchema("component_memo")}`)
+    const memoAdoption = { ...adoption, bundle: file }
+    // The process dies as it writes the entry: the adoption's own transaction has committed.
+    const runtime = ManagedRuntime.make(makeAdoptionLayer({ ...crashed.config, components: false }))
+    const exit = await runtime
+      .runPromise(
+        Effect.gen(function* () {
+          const trail = yield* TrailStore
+          const dying = TrailStore.of({ ...trail, append: () => Effect.die("crash") })
+          return yield* adoptBundledComponents([memoAdoption], pkg.version).pipe(
+            Effect.provideService(TrailStore, dying),
+            Effect.exit,
+          )
+        }),
+      )
+      .finally(() => runtime.dispose())
+    expect(Exit.isFailure(exit)).toBe(true)
+    const [row] = await crashed.superuser`
+      select adopted_at is not null as adopted from public.components where id = 'memo'`
+    expect(row).toEqual({ adopted: true })
+
+    expect(await adopt(crashed, [memoAdoption])).toEqual([])
+    expect(await adopt(crashed, [memoAdoption])).toEqual([])
+    const entries = await crashed.superuser`
+      select meta->'details'->>'componentId' as id, meta->'details'->>'version' as version
+      from trail_events where action = 'component.adopted'`
+    expect(entries).toEqual([{ id: "memo", version: "1.0.0" }])
+  } finally {
+    await crashed.drop()
   }
 }, 120_000)
 

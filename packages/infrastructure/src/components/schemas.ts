@@ -139,10 +139,11 @@ export const componentSchemasLayer = Layer.effect(
                       true
                 await tx`
                   insert into public.components
-                    (id, version, name, manifest, package, sha256, size, status, source, adopted_at)
+                    (id, version, name, manifest, package, sha256, size, status, source, adopted_at,
+                      adoption_recorded)
                   values (${id}, ${row.manifest.version}, ${row.manifest.name},
                     ${row.manifest}, ${row.bytes}, ${row.sha256}, ${row.bytes.byteLength},
-                    ${enabled ? "enabled" : "disabled"}, 'bundled', now())`
+                    ${enabled ? "enabled" : "disabled"}, 'bundled', now(), false)`
                 for (const name of adoption.baseline) {
                   const file = adoption.files.find((candidate) => candidate.name === name)
                   if (file === undefined) throw new Error(`${id} has no migration ${name}`)

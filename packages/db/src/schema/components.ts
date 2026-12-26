@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   bytea,
   check,
   index,
@@ -59,6 +60,11 @@ export const components = pgTable(
      * feature's item types and notification kinds, registered under its id, count as its own.
      */
     adoptedAt: timestamptz("adopted_at"),
+    /**
+     * False from the adoption's commit until its `component.adopted` audit entry is written, in one
+     * transaction with that entry: a crash between the two leaves it for the next start.
+     */
+    adoptionRecorded: boolean("adoption_recorded").notNull().default(true),
     updatedAt: updatedAt(),
   },
   (t) => [

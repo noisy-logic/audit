@@ -80,6 +80,13 @@ export interface ComponentStoreShape {
   ) => Effect.Effect<void>
   /** Drops the package and marks the component uninstalled; its secrets stay. */
   readonly uninstall: (id: ComponentId) => Effect.Effect<void>
+  /**
+   * Marks the adoption of `id` as recorded and answers its version and hash, when it was not yet;
+   * run it in the transaction that writes the `component.adopted` audit entry.
+   */
+  readonly takeUnrecordedAdoption: (
+    id: ComponentId,
+  ) => Effect.Effect<{ readonly version: string; readonly sha256: string } | undefined>
   readonly findSecret: (slot: SecretSlot) => Effect.Effect<Sealed | undefined>
   readonly saveSecret: (slot: SecretSlot, sealed: Sealed) => Effect.Effect<void>
   readonly deleteSecret: (slot: SecretSlot) => Effect.Effect<void>

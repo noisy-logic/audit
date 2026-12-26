@@ -57,7 +57,7 @@ const columns = {
   adoptedAt: components.adoptedAt,
 }
 
-type Row = Omit<typeof components.$inferSelect, "package">
+type Row = Omit<typeof components.$inferSelect, "package" | "adoptionRecorded">
 
 const toStored = (row: Row): StoredComponent => ({
   ...row,
@@ -128,6 +128,16 @@ export const ComponentStoreLive = Layer.effect(
           .onConflictDoUpdate({ target: components.id, set: values })
           .pipe(Effect.asVoid, Effect.orDie)
       },
+      takeUnrecordedAdoption: (id) =>
+        db
+          .update(components)
+          .set({ adoptionRecorded: true })
+          .where(and(eq(components.id, id), eq(components.adoptionRecorded, false)))
+          .returning({ version: components.version, sha256: components.sha256 })
+          .pipe(
+            Effect.map(([row]) => row),
+            Effect.orDie,
+          ),
       setStatus: (id, status, lastError) =>
         db
           .update(components)
