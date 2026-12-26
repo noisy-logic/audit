@@ -161,5 +161,7 @@ The rules above still hold; version 2 of the API changes how a component meets t
   only, after a first permission check and before the transaction, never on a replay; their
   answer may change editable fields only and is decoded and authorized again. Content hooks that
   fail are skipped; invite and sign-in hooks that fail refuse. Durable subscriptions get events
-  from job rows written in the command's own transaction: delivered at least once, with the
-  event's id, also after a crash and while the subscriber is stopped.
+  from rows of a queue per component written in the command's own transaction, handed over
+  under a lease the delivering instance renews: at least once, with the event's id, in commit
+  order per item, also after a crash (resumed once the lease runs out, about 10 s) and while the
+  subscriber is stopped. An event that fails 20 times waits for the owner to retry it.

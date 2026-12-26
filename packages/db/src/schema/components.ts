@@ -5,6 +5,7 @@
 import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
+  bigint,
   bytea,
   check,
   index,
@@ -13,6 +14,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core"
 import { user } from "./auth.ts"
@@ -115,5 +117,40 @@ export const componentDelegations = pgTable(
     index("component_delegations_user_idx").on(t.userId),
     index("component_delegations_component_idx").on(t.componentId),
     check("component_delegations_purpose_check", sql`length(${t.purpose}) between 1 and 200`),
+  ],
+)
+
+/**
+ * Durable events waiting for one subscribing component: written in the transaction of the change
+ * that made the event, deleted once the component handled it. Events about one item reach a
+ * component in `seq` order: one is not handed out while an earlier one for the same item waits.
+ * A delivery holds a lease it renews while the handler runs, so a crashed instance's delivery is
+ * taken over once its lease runs out, and a live one's never is. After its last attempt a row
+ * stays, `failed_at` set, until the owner retries it or purges the component.
+ */
+export const componentEvents = pgTable(
+  "component_events",
+  {
+    seq: bigint("seq", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    /** The same for every subscriber and every attempt. */
+    eventId: uuid("event_id").notNull(),
+    componentId: text("component_id")
+      .notNull()
+      .references(() => components.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    /** The item the event is about, which orders it; `null` for none. */
+    itemId: uuid("item_id"),
+    event: jsonb("event").notNull().$type<Record<string, unknown>>(),
+    attempts: integer("attempts").notNull().default(0),
+    nextAt: timestamptz("next_at").notNull().defaultNow(),
+    leaseToken: uuid("lease_token"),
+    leaseUntil: timestamptz("lease_until"),
+    lastError: text("last_error"),
+    failedAt: timestamptz("failed_at"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("component_events_event_component_key").on(t.eventId, t.componentId),
+    index("component_events_item_idx").on(t.componentId, t.itemId, t.seq),
   ],
 )

@@ -43,6 +43,7 @@ import { startComponents } from "@audit/application/components/commands"
 import {
   ComponentGateway,
   type ComponentLimits,
+  type ComponentRuntimeOptions,
   componentRuntimeLayer,
 } from "@audit/infrastructure/components/runtime"
 import pkg from "../package.json" with { type: "json" }
@@ -69,6 +70,8 @@ export interface ServerOptions {
   readonly gracefulStopMs?: number
   /** Time limits for calls into components; tests shorten them. */
   readonly componentLimits?: Partial<ComponentLimits>
+  /** How durable component events are leased and retried; tests shorten it. */
+  readonly componentDelivery?: ComponentRuntimeOptions["delivery"]
 }
 
 /** Staged upload files untouched this long belong to no running upload. */
@@ -76,7 +79,7 @@ const STALE_STAGING_MS = 60 * 60 * 1000
 
 export const startServer = async (
   config: AppConfigShape,
-  { gracefulStopMs = 10_000, componentLimits }: ServerOptions = {},
+  { gracefulStopMs = 10_000, componentLimits, componentDelivery }: ServerOptions = {},
 ): Promise<RunningServer> => {
   await Effect.runPromise(migrateDatabase(config.databaseMigratorUrl))
   await Effect.runPromise(
@@ -156,6 +159,7 @@ export const startServer = async (
     componentRuntimeLayer({
       version: pkg.version,
       ...(componentLimits === undefined ? {} : { limits: componentLimits }),
+      ...(componentDelivery === undefined ? {} : { delivery: componentDelivery }),
     }),
   ).pipe(Layer.provideMerge(liveDocuments), Layer.provideMerge(infrastructure))
 

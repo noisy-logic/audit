@@ -214,9 +214,10 @@ type EventData<K extends string> = K extends SubscribableEvent
 
 export interface ComponentEventOptions {
   /**
-   * Delivered through an outbox written in the same transaction as the change, then by a job: at
-   * least once, also across restarts and while the component is stopped. Without it delivery is
-   * best effort, after commit, on this instance only.
+   * Queued in the same transaction as the change and delivered at least once, with the same `id`
+   * each time, also across crashes and while the component is stopped; events about one item in
+   * the order they committed. Without it delivery is best effort, after commit, on this instance
+   * only.
    */
   readonly durable?: boolean
 }

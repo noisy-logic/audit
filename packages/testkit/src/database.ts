@@ -34,7 +34,6 @@ import { secretsLayer } from "@audit/infrastructure/crypto"
 import { APP_ROLE, databaseLayer, type Db, migrateDatabase } from "@audit/infrastructure/database"
 import { TrailStore } from "@audit/application/trail"
 import type { Jobs } from "@audit/application/shared/jobs"
-import { durableOutboxLayer } from "@audit/infrastructure/components/outbox"
 import { type RecordingJobs, recordingJobs } from "@audit/infrastructure/jobs"
 import type { SqlClient } from "effect/sql"
 import { SQL } from "bun"
@@ -281,9 +280,7 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
       Layer.provide(Layer.succeed(HttpClient.HttpClient, noOutboundHttp)),
     ),
   ).pipe(Layer.provideMerge(base))
-  const runtime = ManagedRuntime.make(
-    durableOutboxLayer.pipe(Layer.provideMerge(layer), Layer.orDie),
-  )
+  const runtime = ManagedRuntime.make(layer.pipe(Layer.orDie))
 
   const superuser = new SQL(databaseUrl)
   return {

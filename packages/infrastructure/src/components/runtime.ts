@@ -94,13 +94,32 @@ import {
   TimedOut,
   withTimeout,
 } from "./limits.ts"
-import { EVENT_JOB, eventType } from "./outbox.ts"
+import {
+  type Delivery,
+  type DeliveryPolicy,
+  deliveries,
+  eventType,
+} from "../persistence/component-events.ts"
 import { compile, limitBody, match, type Route } from "./routes.ts"
 
 export { type ComponentLimits, defaultComponentLimits } from "./limits.ts"
 
 /** Jobs handled at once on this instance across components; each component runs one at a time. */
 const JOB_CONCURRENCY = 4
+
+/**
+ * Durable deliveries: a lease of 10 s renewed every 3 s, so a crashed instance's delivery goes on
+ * elsewhere within seconds while a live one's is never taken; retries after 1 s doubling up to
+ * 10 min, 20 attempts (about two hours) before an event fails for good. Each instance also looks
+ * at every queue once a second, for events committed on other instances.
+ */
+export const defaultDeliveryPolicy: DeliveryPolicy & { readonly pollMs: number } = {
+  leaseMs: 10_000,
+  retryMs: 1_000,
+  retryMaxMs: 10 * 60_000,
+  attempts: 20,
+  pollMs: 1_000,
+}
 
 /** A job of a component that is not running waits this long before it is looked at again. */
 const PARK_MS = 60 * 60_000
@@ -227,6 +246,8 @@ export interface ComponentRuntimeOptions {
    * component queued runs there.
    */
   readonly worker?: boolean
+  /** How durable events are leased, retried and looked for; tests shorten it. */
+  readonly delivery?: Partial<typeof defaultDeliveryPolicy>
 }
 
 /** A localized manifest text as the registries store it: always an object with `en`. */
@@ -721,6 +742,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         }
         running.set(component.id, entry)
         headers = headersOf(running.values())
+        // What it missed while it was stopped, blocked or not yet installed.
+        if (options.worker !== false) drain(entry)
         return { _tag: "Running" }
       }
 
@@ -871,6 +894,98 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           actorId,
           data: data as never,
         }
+      }
+
+      const delivery = { ...defaultDeliveryPolicy, ...options.delivery }
+      const queue = deliveries(sql, delivery)
+      /** Components whose queue this instance is going through, and those asked to look again. */
+      const draining = new Set<Running>()
+      const drainAgain = new Set<Running>()
+
+      /**
+       * Hands the component its next deliverable event, under a lease renewed while its handlers
+       * run; `false` when none is due. A handler still running past its limit keeps the lease
+       * until it settles (as a job keeps its slot), so the event is never handled twice at once.
+       */
+      const deliverNext = async (entry: Running) => {
+        const token = randomUUID()
+        const claimed: Delivery | undefined = await runEffect(queue.claim(entry.id, token))
+        if (claimed === undefined) return false
+        const renewal = setInterval(() => {
+          void runEffect(queue.renew(claimed, token)).then(
+            (held) => {
+              if (!held) log(entry.id, "warn", `Lost the lease on a ${claimed.type} event`)
+            },
+            () => undefined,
+          )
+        }, delivery.leaseMs / 3)
+        try {
+          const handlers = (entry.events.get(claimed.type) ?? []).filter(
+            (handler) => handler.durable,
+          )
+          await runJob(
+            entry,
+            `${claimed.type} handler`,
+            {
+              run: async () => {
+                const event = delivered(claimed.eventId, claimed.event)
+                for (const { handler } of handlers) await handler(event)
+              },
+              ms: limits.eventMs,
+            },
+            undefined,
+          )
+          await runEffect(queue.settle(claimed, token))
+        } catch (error) {
+          if (running.get(entry.id) !== entry) {
+            // Stopped while handling it (disabled, updated): not the event's fault.
+            await runEffect(queue.release(claimed, token))
+            return false
+          }
+          const message = messageOf(error)
+          log(entry.id, "error", `Component ${claimed.type} handler failed`, message)
+          if (await runEffect(queue.fail(claimed, token, message))) {
+            const note = `A ${claimed.type} event failed ${claimed.attempts} times and waits for the owner to retry it: ${message}`
+            log(entry.id, "error", note)
+            await runEffect(store.setStatus(entry.id as ComponentId, "enabled", note)).catch(
+              () => undefined,
+            )
+          }
+        } finally {
+          clearInterval(renewal)
+        }
+        return true
+      }
+
+      /**
+       * Goes through a running component's queue until nothing is due, one event at a time, so a
+       * slow or failing component holds up only itself. Asked while it already does, it looks once
+       * more when done.
+       */
+      const drain = (entry: Running) => {
+        if (![...entry.events.values()].some((list) => list.some((handler) => handler.durable)))
+          return
+        if (draining.has(entry)) {
+          drainAgain.add(entry)
+          return
+        }
+        draining.add(entry)
+        const live = () => running.get(entry.id) === entry
+        void (async () => {
+          do {
+            drainAgain.delete(entry)
+            while (live() && (await deliverNext(entry))) {
+              // Each pass delivers or fails one event.
+            }
+          } while (live() && drainAgain.has(entry))
+        })()
+          .catch((error: unknown) =>
+            log(entry.id, "error", "Delivering durable events failed", messageOf(error)),
+          )
+          .finally(() => {
+            draining.delete(entry)
+            drainAgain.delete(entry)
+          })
       }
 
       const dispatch = async (
@@ -1090,7 +1205,11 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               const handed = delivered(randomUUID(), event)
               for (const entry of running.values()) {
                 for (const { handler, durable } of entry.events.get(type) ?? []) {
-                  if (durable) continue
+                  // Its row committed with the change: look now rather than at the next poll.
+                  if (durable) {
+                    drain(entry)
+                    continue
+                  }
                   void withTimeout(() => handler(handed), limits.eventMs, `${type} handler`).catch(
                     (error: unknown) =>
                       log(entry.id, "error", `Component ${type} handler failed`, messageOf(error)),
@@ -1128,23 +1247,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                 )
                 return
               }
-              const handler: JobHandler | undefined =
-                payload.job === EVENT_JOB
-                  ? {
-                      // A durable event: each of its durable handlers, in order, with the event's id.
-                      run: async (data) => {
-                        const { id, type, event } = data as {
-                          readonly id: string
-                          readonly type: string
-                          readonly event: DomainEvent
-                        }
-                        for (const { handler: handle, durable } of entry.events.get(type) ?? []) {
-                          if (durable) await handle(delivered(id, event))
-                        }
-                      },
-                      ms: limits.eventMs,
-                    }
-                  : entry.jobs.get(payload.job)
+              const handler = entry.jobs.get(payload.job)
               if (handler === undefined) {
                 return yield* new ComponentCodeFailed({
                   message: `${payload.component} has no handler for job ${payload.job}`,
@@ -1160,6 +1263,12 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             }),
           { concurrency: JOB_CONCURRENCY, perGroup: 1 },
         )
+
+        // Events committed on other instances, retries come due, and leases of crashed instances.
+        const poll = setInterval(() => {
+          for (const entry of running.values()) drain(entry)
+        }, delivery.pollMs)
+        yield* Effect.addFinalizer(() => Effect.sync(() => clearInterval(poll)))
       }
 
       yield* Effect.addFinalizer(() =>

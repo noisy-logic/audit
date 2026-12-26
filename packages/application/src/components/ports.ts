@@ -303,3 +303,41 @@ export interface ComponentDataShape {
 export class ComponentData extends Context.Service<ComponentData, ComponentDataShape>()(
   "@audit/application/ComponentData",
 ) {}
+
+/** A durable event a component's handler failed on at every attempt. */
+export interface FailedComponentEvent {
+  readonly eventId: string
+  readonly type: string
+  readonly itemId: string | null
+  readonly attempts: number
+  readonly error: string | null
+  readonly failedAt: Date
+  readonly createdAt: Date
+}
+
+/**
+ * The durable events waiting for each component (its queue), as the owner manages them. Writing
+ * to the queues is `DurableOutbox`, in the transaction of the change; delivering is the runtime.
+ */
+export interface ComponentEventsShape {
+  /**
+   * For a component that starts subscribing durably to `types` (installed, installed again, or
+   * updated to a version that adds the subscription): queues what it would have got for what
+   * already exists. For `ProjectChanged`, a `created` event per project not deleted, so a
+   * component can provision what it keeps per project for projects older than itself.
+   */
+  readonly catchUp: (componentId: ComponentId, types: ReadonlyArray<string>) => Effect.Effect<void>
+  /** How many events wait, and those that failed for good, oldest first. */
+  readonly backlog: (componentId: ComponentId) => Effect.Effect<{
+    readonly waiting: number
+    readonly failed: ReadonlyArray<FailedComponentEvent>
+  }>
+  /** Puts failed events (one, or all with `null`) back in the queue; how many it put back. */
+  readonly retry: (componentId: ComponentId, eventId: string | null) => Effect.Effect<number>
+  /** Empties the component's queue. */
+  readonly drop: (componentId: ComponentId) => Effect.Effect<void>
+}
+
+export class ComponentEvents extends Context.Service<ComponentEvents, ComponentEventsShape>()(
+  "@audit/application/ComponentEvents",
+) {}

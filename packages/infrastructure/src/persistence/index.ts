@@ -35,6 +35,7 @@ import { AdminStoreLive, AdminReadsLive } from "./admin.ts"
 import { SearchStoreLive, SearchReadsLive } from "./search.ts"
 import { TagStoreLive } from "./tags.ts"
 import { ComponentDataLive } from "./component-data.ts"
+import { ComponentEventsLive } from "./component-events.ts"
 import { ComponentStoreLive } from "./components.ts"
 import { ItemResolversLive, ItemTypeStoreLive } from "./items.ts"
 import { RoleStoreLive } from "./roles.ts"
@@ -83,6 +84,7 @@ export const PersistenceLive = Layer.mergeAll(
   VaultImportStoreLive,
   ComponentStoreLive,
   ComponentDataLive,
+  ComponentEventsLive,
   ItemTypeStoreLive,
   ItemResolversLive,
   RoleStoreLive,

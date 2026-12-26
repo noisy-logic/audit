@@ -50,6 +50,7 @@ import type { ZipArchive } from "./shared/zip.ts"
 import type {
   ComponentBundles,
   ComponentData,
+  ComponentEvents,
   ComponentSchemas,
   ComponentStore,
 } from "./components/ports.ts"
@@ -100,6 +101,7 @@ export type PersistencePorts =
   | VaultImportStore
   | ComponentStore
   | ComponentData
+  | ComponentEvents
   | ItemTypeStore
   | ItemResolvers
   | RoleStore
