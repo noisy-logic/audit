@@ -229,7 +229,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
       </ContextBase.Trigger>
       <ContextBase.Portal>
         <ContextBase.Content
-          ref={content}
+          ref={(element) => (content = element)}
           class={popup}
           onOpenAutoFocus={(event: Event) => {
             if (!fromKeyboard) return

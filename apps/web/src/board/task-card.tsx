@@ -58,7 +58,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
   return (
     <ContextMenu entries={props.menu()} class="block">
       <div
-        ref={item}
+        ref={(element) => (item = element)}
         class={cx("rounded-lg", props.carried && "opacity-40")}
         onPointerDown={(event) => {
           if (

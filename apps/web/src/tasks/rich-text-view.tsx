@@ -1,7 +1,7 @@
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { cx, link } from "@audit/kit/recipes.ts"
 import { linkTarget } from "@audit/web-core/links"
-import { For, Match, Switch, type JSX } from "solid-js"
+import { For, Match, Show, Switch, type JSX } from "solid-js"
 import { Dynamic } from "solid-js/web"
 
 interface Node {
@@ -49,18 +49,19 @@ const Text = (props: { node: Node }) => {
       {props.node.text}
     </span>
   )
-  const target = href()
-  return target === undefined ? (
-    styled()
-  ) : (
-    <a
-      href={target.href}
-      class={link}
-      target={target.external ? "_blank" : undefined}
-      rel={target.external ? "noreferrer noopener" : undefined}
-    >
-      {styled()}
-    </a>
+  return (
+    <Show when={href()} fallback={styled()}>
+      {(target) => (
+        <a
+          href={target().href}
+          class={link}
+          target={target().external ? "_blank" : undefined}
+          rel={target().external ? "noreferrer noopener" : undefined}
+        >
+          {styled()}
+        </a>
+      )}
+    </Show>
   )
 }
 

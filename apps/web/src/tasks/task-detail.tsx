@@ -222,7 +222,7 @@ const TitleField = (props: {
   }
   return (
     <textarea
-      ref={field}
+      ref={(element) => (field = element)}
       rows={1}
       value={draft()}
       readOnly={props.readOnly}
@@ -309,7 +309,9 @@ const TagsField = (props: {
             }}
           />
           <datalist id={listId}>
-            <For each={suggestions.data ?? []}>{(path) => <option value={path} />}</For>
+            <For each={suggestions.data ?? []}>
+              {(path) => <option value={path}>{path}</option>}
+            </For>
           </datalist>
         </Show>
         <Show when={props.readOnly && props.tags.length === 0}>

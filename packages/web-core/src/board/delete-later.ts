@@ -38,7 +38,7 @@ const flushOnLeave = () => {
   if (flushing || typeof window === "undefined") return
   flushing = true
   window.addEventListener("pagehide", () => {
-    for (const send of [...waiting]) send()
+    for (const send of waiting) send()
   })
 }
 

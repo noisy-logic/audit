@@ -9,6 +9,7 @@ import {
   createSignal,
   createUniqueId,
   For,
+  on,
   Show,
   type JSX,
 } from "solid-js"
@@ -86,10 +87,12 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   const [active, setActive] = createSignal(0)
   const [moved, setMoved] = createSignal(false)
   const [waiting, setWaiting] = createSignal(false)
-  createEffect(() => {
-    props.query
-    setMoved(false)
-  })
+  createEffect(
+    on(
+      () => props.query,
+      () => setMoved(false),
+    ),
+  )
   createEffect(() => {
     const items = flat()
     if (moved()) return

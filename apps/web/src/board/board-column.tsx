@@ -45,7 +45,6 @@ export interface ColumnViewProps {
  * add field at the bottom. While a card is carried over it, a line shows where it will land.
  */
 export const ColumnView = (props: ColumnViewProps) => {
-  const strings = useStrings()
   let scroller: HTMLDivElement | undefined
   let section: HTMLDivElement | undefined
   let quickAdd: HTMLInputElement | undefined
@@ -107,7 +106,7 @@ export const ColumnView = (props: ColumnViewProps) => {
 
   return (
     <div
-      ref={section}
+      ref={(element) => (section = element)}
       data-column-id={props.column.id}
       class={cx(
         "flex max-h-full min-h-0 shrink-0 self-stretch rounded-lg",
