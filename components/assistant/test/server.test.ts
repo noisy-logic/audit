@@ -477,8 +477,9 @@ describe("the task and doc tools, on core", () => {
     }
 
     // A block never reaches a tool's argument: the task's description gets its text version.
-    const [{ board_id: boardId }] = await server.db.superuser<Array<{ board_id: string }>>`
+    const [task] = await server.db.superuser<Array<{ board_id: string }>>`
       select board_id from tasks where id = ${ship}`
+    const boardId = task!.board_id
     const proposed = await turn(
       server.ownerCookie,
       {
