@@ -1,4 +1,5 @@
 import type { BoardView } from "@audit/domain/tasks/schema"
+import { createAttachedRef } from "@audit/kit/attached.ts"
 import { BoardColumn, DropIndicator } from "@audit/kit/board"
 import type { MenuEntry } from "@audit/kit/menu"
 import { cx, fieldInput } from "@audit/kit/recipes.ts"
@@ -46,13 +47,14 @@ export interface ColumnViewProps {
  */
 export const ColumnView = (props: ColumnViewProps) => {
   let scroller: HTMLDivElement | undefined
+  const [attachedScroller, attachScroller] = createAttachedRef<HTMLDivElement>()
   let section: HTMLDivElement | undefined
   let quickAdd: HTMLInputElement | undefined
   const virtualizer = createVirtualizer({
     get count() {
       return props.ids.length
     },
-    getScrollElement: () => scroller ?? null,
+    getScrollElement: () => attachedScroller() ?? null,
     estimateSize: () => ESTIMATE + GAP,
     getItemKey: (index) => props.ids[index] ?? index,
     overscan: 6,
@@ -121,7 +123,10 @@ export const ColumnView = (props: ColumnViewProps) => {
         onCollapsedChange={props.onCollapsedChange}
         entries={props.entries}
         class="h-full max-h-full"
-        scrollRef={(element) => (scroller = element)}
+        scrollRef={(element) => {
+          scroller = element
+          attachScroller(element)
+        }}
         // An empty column that can be written to is just its "Add a task" line; else one quiet line.
         empty={
           over() !== undefined ? (
