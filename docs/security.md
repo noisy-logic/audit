@@ -215,7 +215,9 @@ password opened that step, whatever address it comes from: the fifth wrong code 
 for every address, the same 30 seconds doubling up to 15 minutes, and a new right password does
 not reset the count; only a full sign-in does. Only someone who knows the password can get there,
 so nobody else can lock a person out. Core keeps the pending step, and the account it is for,
-sealed in its own cookie for 10 minutes, for every provider. A wrong password, an unknown address, a deactivated person and an
+sealed in its own cookie for 10 minutes, for every provider, together with the auth epoch and the
+provider's settings it began under: ending every session, a switch or a settings change ends it
+too. A wrong password, an unknown address, a deactivated person and an
 identity nobody is linked to all get the same answer. Sign-ins, failures, sign-outs, revocations,
 resets, links, recovery links and switches are recorded.
 

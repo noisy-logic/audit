@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { issueRecoveryLink } from "@audit/application/auth/account"
+import { endAllSessions } from "@audit/application/auth/switching"
 import { buildComponent } from "@audit/component-sdk/build"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import {
@@ -284,6 +285,21 @@ describe("a provider component", () => {
       select count(*)::int as n from trail_events
       where action = 'auth.sign_in_failed' and meta->'details'->>'email' = ${guessed.email}`
     expect(entries.n).toBeGreaterThanOrEqual(5)
+  })
+
+  test("a second step begun before every session ended is over with them", async () => {
+    const browser = new Browser(origin)
+    expect((await browser.signIn(member.email, GATE_PASSWORD)).body).toMatchObject({
+      _tag: "SecondFactor",
+    })
+    await runAs(db, system)(endAllSessions.execute({ reason: "test" }))
+    const late = await browser.json("POST", "/api/auth/sign-in/second-factor", {
+      method: "totp",
+      code: "424242",
+    })
+    expect(late.status).toBe(401)
+    expect(await browser.me()).toBe(401)
+    ownerBrowser = await signedIn(owner.email, GATE_PASSWORD)
   })
 
   test("signing people in, it cannot be disabled, uninstalled or purged", async () => {

@@ -254,16 +254,21 @@ const needsSecondFactor = (userId: UserId) =>
 const STEP_SECONDS = 600
 const STEP_PURPOSE = "auth-step"
 
-/** A pending second step: the provider's state and the account whose password was right. */
+/**
+ * A pending second step: the provider's state, the account whose password was right, and the
+ * epoch and settings it began under. Ending every session or changing the settings ends it too.
+ */
 interface PendingStep {
   readonly provider: string
   readonly state: string
   readonly email: string
   readonly until: number
+  readonly epoch: number
+  readonly digest: string
 }
 
 /** The second step this browser is in, from core's sealed cookie; null when none is open. */
-const pendingStep = (request: SignInRequest, provider: string) =>
+const pendingStep = (request: SignInRequest, state: AuthStateRecord) =>
   Effect.gen(function* () {
     const url = (yield* AppConfig).url
     const steps = yield* openSealedCookies<PendingStep>(
@@ -271,7 +276,15 @@ const pendingStep = (request: SignInRequest, provider: string) =>
       stepCookieName(url),
       STEP_PURPOSE,
     )
-    return steps.find((step) => step.provider === provider && step.until > Date.now()) ?? null
+    return (
+      steps.find(
+        (step) =>
+          step.provider === state.provider &&
+          step.epoch === state.epoch &&
+          step.digest === state.digest &&
+          step.until > Date.now(),
+      ) ?? null
+    )
   })
 
 /**
@@ -301,6 +314,8 @@ const completeStep = (
         state: step.state,
         email: normalizeEmail(attempt.email),
         until: Date.now() + STEP_SECONDS * 1000,
+        epoch: state.epoch,
+        digest: state.digest,
       }
       const issued: Issued<SignInResult> = {
         value: { _tag: "SecondFactor", methods: step.methods },
@@ -434,7 +449,7 @@ export const signInSecondFactor = (input: SecondFactorInput, request: SignInRequ
     yield* limiter.check(SECOND_FACTOR_BUCKET, ip)
     const { provider, state, settings } = yield* activeProvider
     if (provider.secondFactor === undefined) return yield* unsupported("a second step")
-    const pending = yield* pendingStep(request, provider.id)
+    const pending = yield* pendingStep(request, state)
     if (pending === null) {
       return yield* completeStep(provider, state, { _tag: "Invalid" }, request, null)
     }
