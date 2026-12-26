@@ -304,9 +304,41 @@ back; `host.services.optional(ref).current` is `undefined` while an optional one
 
 ## Reach other servers
 
+`host.net.fetch(url, init?)` sends a request under the address policy and needs the `network`
+permission. It goes to https addresses that are public, connected to the address it checked, so a
+second DNS answer cannot point it elsewhere. A host the operator lists in `COMPONENT_PRIVATE_HOSTS`
+(a model server on the local network) may also be private and plain http; a link-local address
+(cloud metadata) is never reached. Redirects come back as they are: follow one with another call,
+which is checked again. It rejects with `code: "refused"` (not https, credentials in the URL),
+`"not_public"` or `"unresolved"`.
+
 `host.net.resolvePublic(hostname)` resolves a name and rejects when it points at a private
-address, so a component that fetches addresses people give it does not reach the server's own
-network. Connect to the address it returns.
+address, for a component that opens connections of its own (IMAP, SMTP). Connect to the address it
+returns.
+
+## Work as an assistant
+
+An assistant reads more than any one person may, and answers each person only from what they
+may read. Each of these needs a permission in `permissions`, which the owner sees before install.
+
+- `host.items.text(itemIds)` (`content.read_all`) reads the indexed text of any items, core's
+  (docs, tasks, comments, messages), features' and other components', private, restricted and
+  deleted ones included, at most 200 per call. A thread's root comes with its replies. Nothing
+  in it is filtered: before a person sees anything drawn from it, keep only what
+  `host.items.readable(userId, itemIds)` returns for them; for its own tables,
+  `host.items.readableSql(userId, column)` does the same inside a query.
+- `ItemsIndexed` (`content.read_all`) tells it which items had their text derived again and why:
+  `changed` (an edit), `reindex` (an admin rebuilt the search index) or `restored` (back from
+  the bin). Subscribe with `durable: true` to keep an index of its own in step; one event gathers
+  the items of one change, up to 500.
+- `host.search.rank(fn)` gives core's search its own ranking (semantic, say); core fuses it with
+  the text ranking.
+- A route may stream its answer: return a `Response` whose body is a `ReadableStream`
+  (`text/event-stream` for tokens). The stream ends as soon as the person's access changes (their
+  session ends, they are deactivated, their roles change), and within a minute for any other
+  reason the session stops holding; the client asks again under its new rights.
+- `person.assistant()` (`assistant`) acts as the AI on the person's behalf: only what the AI may
+  do is allowed, and the history and audit log show the change as the AI's, for that person.
 
 ## Sign people in
 

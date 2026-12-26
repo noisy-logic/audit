@@ -77,12 +77,14 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises"
 import { isIP } from "node:net"
 import { dirname, join, resolve, sep } from "node:path"
 import {
+  isLinkLocalAddress,
   isLocalName,
   isPublicAddress,
   normalizeHost,
   type Resolve,
   resolveHost,
 } from "../address.ts"
+import { type FetchFn, pinnedFetch } from "../pinned-fetch.ts"
 import {
   buildHost,
   declaredSchedule,
@@ -143,11 +145,11 @@ const CONTENT_TYPES: Record<string, string> = {
   css: "text/css; charset=utf-8",
 }
 
-/** What `host.net.resolvePublic` rejects with; `code` says whether a retry may help. */
+/** What `host.net.resolvePublic` and `host.net.fetch` reject with; `code` says whether a retry may help. */
 class NetError extends Error {
   constructor(
     message: string,
-    readonly code: "unresolved" | "not_public",
+    readonly code: "unresolved" | "not_public" | "refused",
   ) {
     super(message)
   }
@@ -502,6 +504,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         resolvePublic,
         providerHttp,
         connections: Semaphore.makeUnsafe(limits.transactions),
+        fetch: policedFetchWith(resolveHost, config.componentPrivateHosts),
       }
 
       /** Calls a stop function, bounded and logged; it never throws. */
@@ -1710,3 +1713,40 @@ export const resolvePublicWith =
   }
 
 const resolvePublic = resolvePublicWith(resolveHost)
+
+/**
+ * `host.net.fetch`: https to public addresses, connected to the address checked so a second DNS
+ * answer cannot rebind it, and redirects handed back rather than followed (the next hop is a new
+ * call, checked again). A host the operator listed (`COMPONENT_PRIVATE_HOSTS`) may be private and
+ * plain http, as a model server on the local network rarely has TLS; a link-local address (cloud
+ * metadata) never, listed or not.
+ */
+export const policedFetchWith =
+  (lookup: Resolve, privateHosts: ReadonlyArray<string>, base: FetchFn = fetch) =>
+  async (raw: string, init?: RequestInit): Promise<Response> => {
+    if (!URL.canParse(raw)) throw new NetError(`${raw} is not a URL`, "refused")
+    const url = new URL(raw)
+    if (url.username !== "" || url.password !== "") {
+      throw new NetError("A URL must not carry credentials", "refused")
+    }
+    const host = normalizeHost(url.hostname)
+    const listed = privateHosts.includes(host)
+    if (url.protocol !== "https:" && !(listed && url.protocol === "http:")) {
+      throw new NetError(`${raw} is not https`, "refused")
+    }
+    let addresses: ReadonlyArray<string>
+    if (listed) {
+      try {
+        addresses = isIP(host) === 0 ? await lookup(host) : [host]
+      } catch (error) {
+        throw new NetError(`${host} could not be looked up: ${messageOf(error)}`, "unresolved")
+      }
+      if (addresses.length === 0) throw new NetError(`${host} does not resolve`, "unresolved")
+      if (addresses.some(isLinkLocalAddress)) {
+        throw new NetError(`${host} resolves to a link-local address`, "not_public")
+      }
+    } else {
+      addresses = await resolvePublicWith(lookup)(host)
+    }
+    return pinnedFetch(addresses[0]!, base)(url, { ...init, redirect: "manual" })
+  }

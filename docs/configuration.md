@@ -96,11 +96,12 @@ sealed with `AUDIT_SECRET_KEY`.
 
 See [Components](./admin/components.md). An installed component can do anything the server can.
 
-| Variable            | Default             | Description                                                                                                                                                                                    |
-| ------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `COMPONENTS`        | `true`              | `false` is safe mode: no component loads, and the owner can still list, disable and uninstall them.                                                                                            |
-| `COMPONENT_UPLOADS` | `false`             | `true` lets the owner upload component packages. Packages in `COMPONENTS_DIR` can always be installed.                                                                                         |
-| `COMPONENTS_DIR`    | `./components/dist` | Folder of bundled component packages (`*.zip`), where the component builder writes them in development. The container image sets `/app/components`, built from the repository's `components/`. |
+| Variable                  | Default             | Description                                                                                                                                                                                                                          |
+| ------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `COMPONENTS`              | `true`              | `false` is safe mode: no component loads, and the owner can still list, disable and uninstall them.                                                                                                                                  |
+| `COMPONENT_UPLOADS`       | `false`             | `true` lets the owner upload component packages. Packages in `COMPONENTS_DIR` can always be installed.                                                                                                                               |
+| `COMPONENTS_DIR`          | `./components/dist` | Folder of bundled component packages (`*.zip`), where the component builder writes them in development. The container image sets `/app/components`, built from the repository's `components/`.                                       |
+| `COMPONENT_PRIVATE_HOSTS` | (none)              | Comma-separated host names or addresses components may reach although they are private (`host.net.fetch`), such as a model server on the local network; plain http is then allowed for them. Link-local addresses are never reached. |
 
 Installed packages are stored in the database. Each enabled one is unpacked to
 `${DATA_DIR}/components/<sha256>` at start; that folder may be empty after a restart.

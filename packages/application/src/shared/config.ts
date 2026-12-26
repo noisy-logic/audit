@@ -55,6 +55,11 @@ export interface AppConfigShape {
   readonly componentUploads: boolean
   /** Folder of bundled component packages (`*.zip`). */
   readonly componentsDir: string
+  /**
+   * Hosts components may reach although they are private (`host.net.fetch`): names or addresses
+   * the operator listed, such as a model server on the local network.
+   */
+  readonly componentPrivateHosts: ReadonlyArray<string>
 }
 
 export class AppConfig extends Context.Service<AppConfig, AppConfigShape>()(

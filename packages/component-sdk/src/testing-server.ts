@@ -59,13 +59,20 @@ export const startTestServer = async (
   options: {
     readonly components?: ReadonlyArray<string>
     readonly limits?: Partial<ComponentLimits>
+    /** Private hosts components may reach, as `COMPONENT_PRIVATE_HOSTS` lists them. */
+    readonly privateHosts?: ReadonlyArray<string>
   } = {},
 ): Promise<TestServer> => {
   const db = await makeTestDatabase()
   await mkdir(db.config.componentsDir, { recursive: true })
   const port = freePort()
   const origin = `http://localhost:${port}`
-  const config = { ...db.config, port, url: new URL(origin) }
+  const config = {
+    ...db.config,
+    port,
+    url: new URL(origin),
+    componentPrivateHosts: options.privateHosts ?? [],
+  }
   const serverOptions = {
     gracefulStopMs: 500,
     ...(options.limits === undefined ? {} : { componentLimits: options.limits }),

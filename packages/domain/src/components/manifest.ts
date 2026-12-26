@@ -65,6 +65,10 @@ export const ComponentPermission = Schema.Literals([
   "members.read",
   "content.read",
   "content.write",
+  // Every item's text as the system, private ones included (`host.items.text`, `ItemsIndexed`).
+  "content.read_all",
+  // Edits as the assistant on a person's behalf (`person.assistant()`).
+  "assistant",
   "network",
   "secrets",
   "notifications",
@@ -542,6 +546,11 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
     if (first.length === 0 || first.startsWith(":") || RESERVED_SEGMENTS[first] === true)
       return `alias ${alias.path} must start with a fixed segment the app does not serve itself`
   }
+  if (
+    contributes.events?.subscribe?.some((event) => event.type === "ItemsIndexed") === true &&
+    !manifest.permissions.includes("content.read_all")
+  )
+    return "subscribing to ItemsIndexed needs the content.read_all permission"
   if (manifest.phase === "boot" && manifest.server === undefined)
     return "a boot component needs a server module"
   if (contributes.signIn === true && manifest.phase !== "boot")

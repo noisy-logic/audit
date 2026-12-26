@@ -112,6 +112,45 @@ export const ComponentDataLive = Layer.effect(
         rows(
           sql`delete from access_entries where resource_id = ${id}::uuid and ${principalWhere(principal)}`,
         ).pipe(Effect.asVoid),
+      itemTexts: (ids) =>
+        ids.length === 0
+          ? Effect.succeed([])
+          : rows<{
+              id: string
+              type: string
+              title: string
+              search_text: string
+              parent_id: string | null
+              project_id: string | null
+              restricted: boolean
+              deleted: boolean
+              replies: ReadonlyArray<{ id: string; text: string }>
+            }>(sql`
+              select e.id, e.type, e.title, e.search_text, e.parent_id, e.project_id, e.restricted,
+                e.deleted_at is not null as deleted,
+                coalesce((
+                  select json_agg(json_build_object('id', r.id, 'text', re.search_text) order by r.id)
+                  from messages r join entities re on re.id = r.id
+                  where r.thread_root_id = e.id and re.deleted_at is null
+                ), '[]'::json) as replies
+              from entities e where e.id = any(${sql.param([...ids])}::uuid[])`).pipe(
+              Effect.map((found) =>
+                found.map((row) => ({
+                  id: row.id as EntityId,
+                  type: row.type,
+                  title: row.title,
+                  text: row.search_text,
+                  parentId: row.parent_id as EntityId | null,
+                  projectId: row.project_id as ProjectId | null,
+                  restricted: row.restricted,
+                  deleted: row.deleted,
+                  replies: row.replies.map((reply) => ({
+                    id: reply.id as EntityId,
+                    text: reply.text,
+                  })),
+                })),
+              ),
+            ),
       readable: (userId, ids) =>
         ids.length === 0
           ? Effect.succeed([])

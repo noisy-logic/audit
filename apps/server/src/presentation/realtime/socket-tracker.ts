@@ -161,3 +161,59 @@ export const createSocketTracker = (
     },
   }
 }
+
+/**
+ * `response` with a body that ends when the person's access does: tracked like a socket, so a
+ * deactivation, a role change or an ended session closes it at once, and the sweep catches the rest.
+ * A component's streamed answer (an assistant's reply token by token) then never outlives the
+ * rights it was started under.
+ */
+export const endWithAccess = (
+  tracker: SocketTracker,
+  runtime: ManagedRuntime.ManagedRuntime<CollabServices, unknown>,
+  userId: UserId,
+  headers: Headers,
+  response: Response,
+): Response => {
+  const source = response.body
+  if (source === null) return response
+  const reader = source.getReader()
+  let untrack = () => {}
+  let ended = false
+  const end = (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    if (ended) return
+    ended = true
+    untrack()
+    controller.close()
+    void reader.cancel().catch(() => undefined)
+  }
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      untrack = tracker.track({
+        userId,
+        close: () => end(controller),
+        stillAllowed: async () => {
+          const current = await recheckSession(runtime, headers)
+          return (
+            current._tag === "Some" &&
+            current.value.actor.userId === userId &&
+            !current.value.twoFactorRequired
+          )
+        },
+        recheckOn: sessionAccessChange,
+      })
+    },
+    async pull(controller) {
+      const chunk = await reader.read().catch(() => ({ done: true as const, value: undefined }))
+      if (ended) return
+      if (chunk.done) end(controller)
+      else controller.enqueue(chunk.value)
+    },
+    cancel(reason) {
+      ended = true
+      untrack()
+      return reader.cancel(reason)
+    },
+  })
+  return new Response(body, response)
+}

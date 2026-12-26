@@ -56,6 +56,7 @@ export const SUBSCRIBABLE_EVENTS = [
   "ChannelChanged",
   "MessageChanged",
   "ComponentsChanged",
+  "ItemsIndexed",
 ] as const
 export type SubscribableEvent = (typeof SUBSCRIBABLE_EVENTS)[number]
 

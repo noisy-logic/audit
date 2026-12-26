@@ -20,7 +20,8 @@ import type { AuthCipher, PasswordHasher } from "./identity/ports.ts"
 import type { ApplicationServices } from "./services.ts"
 import type { Sealed } from "./shared/secrets.ts"
 import type { JobDefinition, JobRun } from "./shared/jobs.ts"
-import type { CommandScope } from "./trail.ts"
+import { CommandScope } from "./trail.ts"
+import { gatherIndexed } from "./search/indexed-events.ts"
 
 /**
  * What a contribution may use of core, as whoever is acting: every persistence port and the shared
@@ -231,10 +232,14 @@ export const contributedRankings = (input: {
     return rankings.flat().filter((ranking) => ranking.length > 0)
   })
 
-/** Tells every follower that `items` were indexed, in the caller's transaction. */
+/**
+ * Tells every follower that `items` were indexed, in the caller's transaction, and announces them
+ * (`ItemsIndexed`) with the caller's events once it commits.
+ */
 export const followIndexing = (items: ReadonlyArray<IndexedRef>, reason: IndexReason) =>
   Effect.gen(function* () {
     if (items.length === 0) return
+    gatherIndexed((yield* CommandScope).events, items, reason)
     for (const follower of (yield* Contributions).all("indexFollowers")) {
       yield* follower.indexed(items, reason)
     }

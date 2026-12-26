@@ -95,7 +95,8 @@ export interface Person extends Acting {
   readonly userId: string
   /**
    * The same person with the AI's identity: for edits an assistant made for them. The audit log
-   * shows them as the AI's, and only what the AI may do is allowed.
+   * shows them as the AI's, and only what the AI may do is allowed. Needs the `assistant`
+   * permission.
    */
   readonly assistant: () => Person
 }
@@ -349,10 +350,19 @@ export interface ComponentNet {
    * `code: "not_public"`. Connect to a returned address, not to the name again.
    */
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
+  /**
+   * A request to an outside server under the address policy; needs the `network` permission.
+   * https to public addresses only, connected to the address checked; a host the operator lists
+   * in `COMPONENT_PRIVATE_HOSTS` may also be private and plain http, a link-local address never.
+   * Redirects come back as they are (status 3xx, `Location`): follow one with another call, which
+   * is checked again. Rejects with a `ComponentNetError`.
+   */
+  readonly fetch: (url: string, init?: RequestInit) => Promise<Response>
 }
 
 export interface ComponentNetError extends Error {
-  readonly code: "unresolved" | "not_public"
+  /** `refused`: not https, credentials in the URL or not a URL; retrying will not help. */
+  readonly code: "unresolved" | "not_public" | "refused"
 }
 
 // --- Links to outside things -----------------------------------------------------------------
@@ -651,6 +661,21 @@ export interface ItemSummary {
   readonly projectId: string | null
 }
 
+/** An item's text as `host.items.text` reads it. */
+export interface ItemText {
+  readonly id: string
+  readonly type: string
+  readonly title: string
+  /** What search indexed: a doc's text, a task's description, a message's body, an item's `index`. */
+  readonly text: string
+  readonly parentId: string | null
+  readonly projectId: string | null
+  readonly restricted: boolean
+  readonly deleted: boolean
+  /** A thread root's live replies, oldest first; empty for anything else. */
+  readonly replies: ReadonlyArray<{ readonly id: string; readonly text: string }>
+}
+
 export interface ItemsService {
   /** The implementation of a declared item type (`contributes.itemTypes`), by its own name. */
   readonly define: (type: string, impl: ItemTypeImpl) => void
@@ -692,11 +717,21 @@ export interface ItemsService {
    * project; `null` when they may not read it or it does not exist.
    */
   readonly get: (userId: string, itemId: string) => Promise<ItemSummary | null>
-  /** Which of `itemIds` the person may read, in one query. */
+  /**
+   * Which of `itemIds` the person may read, in one query: the filter to put between what
+   * `text` read and what a person is shown.
+   */
   readonly readable: (
     userId: string,
     itemIds: ReadonlyArray<string>,
   ) => Promise<ReadonlyArray<string>>
+  /**
+   * The indexed text of any items (core's, features' and other components'), private, restricted
+   * and deleted ones included, read as the system: needs the `content.read_all` permission, which
+   * the owner sees at install. At most 200 per call. A thread's root comes with its replies.
+   * Nothing here is filtered for anyone: answer a person only about what `readable` keeps for them.
+   */
+  readonly text: (itemIds: ReadonlyArray<string>) => Promise<ReadonlyArray<ItemText>>
   /**
    * A SQL condition, true where the person may read the item whose id is in `column` (such as
    * `t.item_id`), for the component's own list queries: `where ${host.items.readableSql(...)}`.

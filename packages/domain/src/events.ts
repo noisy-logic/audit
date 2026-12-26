@@ -268,6 +268,18 @@ export const ComponentEmitted = Schema.TaggedStruct("ComponentEmitted", {
   data: Schema.Record(Schema.String, Schema.Unknown),
 })
 
+/**
+ * Items whose search text, references and other derived data were rebuilt, and why: `changed`
+ * (an edit), `reindex` (a rebuild of the index) or `restored` (back from the bin). One event
+ * gathers a transaction's items. It names no text and reaches no browser: only components
+ * holding `content.read_all` subscribe to it, to keep what they derive from item text in step.
+ */
+export const ItemsIndexed = Schema.TaggedStruct("ItemsIndexed", {
+  ...base,
+  reason: Schema.Literals(["changed", "reindex", "restored"]),
+  items: Schema.Array(Schema.Struct({ id: EntityId, type: Schema.String })),
+})
+
 /** A component was enabled, disabled, updated or removed: clients reload the enabled list. */
 export const ComponentsChanged = Schema.TaggedStruct("ComponentsChanged", {
   ...base,
@@ -297,6 +309,7 @@ export const DomainEvent = Schema.Union([
   PreferencesChanged,
   ComponentRealtime,
   ComponentEmitted,
+  ItemsIndexed,
   ComponentsChanged,
 ])
 export type DomainEvent = typeof DomainEvent.Type

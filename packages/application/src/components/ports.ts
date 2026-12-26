@@ -301,6 +301,18 @@ export interface ComponentDelegationRow {
  * reads filtered by a viewer (references, tags, files), the readable-items condition for their own
  * SQL, and their delegations.
  */
+export interface ItemTextRow {
+  readonly id: EntityId
+  readonly type: string
+  readonly title: string
+  readonly text: string
+  readonly parentId: EntityId | null
+  readonly projectId: ProjectId | null
+  readonly restricted: boolean
+  readonly deleted: boolean
+  readonly replies: ReadonlyArray<{ readonly id: EntityId; readonly text: string }>
+}
+
 export interface ComponentDataShape {
   /** A live item with its registry flags, or `undefined`; `lock` takes a row lock. */
   readonly findItem: (
@@ -314,6 +326,11 @@ export interface ComponentDataShape {
     grantedBy: UserId | null,
   ) => Effect.Effect<void>
   readonly removeGrant: (id: EntityId, principal: ItemPrincipal) => Effect.Effect<void>
+  /**
+   * The indexed text of `ids` whoever may read them, private and deleted ones included: for a
+   * component holding `content.read_all`. A thread root comes with its live replies.
+   */
+  readonly itemTexts: (ids: ReadonlyArray<EntityId>) => Effect.Effect<ReadonlyArray<ItemTextRow>>
   /** Which of `ids` the person may read. */
   readonly readable: (
     userId: UserId,

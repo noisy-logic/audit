@@ -159,6 +159,8 @@ export interface TestItem {
   readonly createdBy: string | null
   deleted: boolean
   readonly grants: Map<string, string>
+  /** What `host.items.text` answers for it; set it to stand for indexed text. */
+  text: string
 }
 
 export interface TestHost extends ServerHost {
@@ -239,6 +241,8 @@ export interface TestHost extends ServerHost {
   readonly itemStore: Map<string, TestItem>
   /** Answers of the fake DNS; unknown names do not resolve. */
   readonly dns: Map<string, ReadonlyArray<string>>
+  /** The outside servers `host.net.fetch` reaches, by origin; any other does not resolve. */
+  readonly remote: Map<string, (request: Request) => Response | Promise<Response>>
   readonly resolved: Array<string>
   /** A handle for a member, as a route gets one in `request.person`. */
   readonly personFor: (userId: string) => Person
@@ -531,6 +535,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   const runningJobs = new Set<AbortController>()
   const scheduled: Array<{ name: string; cron: string }> = []
   const dns = new Map<string, ReadonlyArray<string>>()
+  const remote = new Map<string, (request: Request) => Response | Promise<Response>>()
+  /** Refuses what the manifest did not ask for, as the server does. */
+  const requirePermission = (
+    permission: ComponentManifest["permissions"][number],
+    what: string,
+  ) => {
+    if (!manifest.permissions.includes(permission)) {
+      throw new Error(`${what} needs the ${permission} permission in the manifest`)
+    }
+  }
   const resolved: Array<string> = []
   const handles = new WeakMap<object, { userId: string | null; assistant: boolean }>()
   let provider:
@@ -571,6 +585,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     const handle = handles.get(acting)
     if (handle === undefined)
       throw new Error("Act through request.person, a delegation or host.self")
+    if (handle.assistant) requirePermission("assistant", "Acting as the assistant")
     if (handle.userId !== null && !users.has(handle.userId)) {
       throw new Error("That person is no longer an active member")
     }
@@ -657,6 +672,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           createdBy: as,
           deleted: false,
           grants: new Map(),
+          text: "",
         })
         record("items", "create", as, [input])
         return itemId
@@ -727,6 +743,29 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           )
         }),
       ),
+    /** Its own items only: the test host holds no one else's. */
+    text: async (itemIds: ReadonlyArray<string>) =>
+      io(async () => {
+        requirePermission("content.read_all", "host.items.text")
+        return itemIds.flatMap((itemId) => {
+          const item = itemStore.get(itemId)
+          return item === undefined
+            ? []
+            : [
+                {
+                  id: item.id,
+                  type: item.type,
+                  title: item.title,
+                  text: item.text,
+                  parentId: item.parentId,
+                  projectId: null,
+                  restricted: item.restricted,
+                  deleted: item.deleted,
+                  replies: [],
+                },
+              ]
+        })
+      }),
     record: async (
       acting: Acting,
       itemId: string,
@@ -1284,6 +1323,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         }
         return addresses
       },
+      fetch: async (url, init) => {
+        requirePermission("network", "host.net.fetch")
+        const answer = URL.canParse(url) ? remote.get(new URL(url).origin) : undefined
+        if (answer === undefined) {
+          throw Object.assign(new Error(`${url} does not resolve`), { code: "unresolved" })
+        }
+        return answer(new Request(url, init))
+      },
     },
     services: {
       provide: (ref, impl) => {
@@ -1425,6 +1472,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     calls,
     itemStore,
     dns,
+    remote,
     resolved,
     jobQueue,
     scheduled,

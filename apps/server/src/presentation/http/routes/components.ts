@@ -12,6 +12,7 @@ import { REAUTH_PROOF_HEADER } from "@audit/domain/auth/schema"
 import { COMPONENT_MAX_PACKED_BYTES } from "@audit/domain/components/schema"
 import { CurrentActor } from "@audit/domain/actor"
 import { Forbidden } from "@audit/domain/errors"
+import type { UserId } from "@audit/domain/ids"
 import { Effect, type ManagedRuntime } from "effect"
 import type { Context, Hono } from "hono"
 import { MULTIPART_OVERHEAD_BYTES } from "../body.ts"
@@ -44,6 +45,11 @@ export interface ComponentHttp {
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
   /** A stable public path a running component declared as an alias; `undefined` when none. */
   readonly alias: (path: string, request: Request) => Promise<Response | undefined>
+  /**
+   * A member route's answer, its body bound to the person's access: it ends when their session,
+   * membership or role does (`endWithAccess`).
+   */
+  readonly withAccess: (userId: UserId, request: Request, response: Response) => Response
   /** By the package's hash, which the URL carries. */
   readonly asset: (id: string, sha256: string, file: string) => ComponentAsset | undefined
   /** CSP sources and Permissions-Policy features the running components add. */
@@ -143,7 +149,9 @@ export const componentRoutes = (
         const response = yield* Effect.promise(() =>
           http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId),
         )
-        return response ?? notFound()
+        return response === undefined
+          ? notFound()
+          : http.withAccess(actor.userId, c.req.raw, response)
       }),
     ),
   )

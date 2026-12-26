@@ -7,6 +7,10 @@
  * It offers `rooms.availability` to other components, emits `rooms:booked`, rewrites `(booked)` in
  * messages, refuses tasks that try to book a room, puts bookings first in search results, and books
  * standing rooms each night for the people who asked it to, through their delegation.
+ *
+ * It also does what an assistant does: it reads any item's text as the system and answers each
+ * person only from what they may read, follows indexing, streams an answer, fetches from a model
+ * server, and retitles a booking as the assistant for a person.
  */
 import {
   defineComponent,
@@ -386,6 +390,89 @@ const register = (host: ServerHost) => {
       ? { reject: "Book rooms in Rooms, not as tasks" }
       : { title: input.title },
   )
+
+  // --- What an assistant does ------------------------------------------------------------------
+
+  // Every item indexed anywhere, once per event even when delivered again.
+  host.events.on(
+    "ItemsIndexed",
+    async (event) => {
+      for (const item of event.data.items) {
+        await host.db.query(
+          `insert into indexed_items (event_id, reason, item_id, item_type) values ($1, $2, $3, $4)
+           on conflict do nothing`,
+          [event.id, event.data.reason, item.id, item.type],
+        )
+      }
+    },
+    { durable: true },
+  )
+
+  host.http.route("GET", "/indexed", async ({ query }) =>
+    json(
+      await host.db.query(
+        "select reason, item_type from indexed_items where item_id = $1 order by id",
+        [query.get("itemId")],
+      ),
+    ),
+  )
+
+  // Reads the items as the system, then answers from those the person may read.
+  host.http.route("POST", "/ask", async ({ request, user }) => {
+    const { itemIds } = (await request.json()) as { itemIds: ReadonlyArray<string> }
+    const texts = await host.items.text(itemIds)
+    const readable = new Set(await host.items.readable(user.id, itemIds))
+    return json({
+      read: texts.length,
+      answer: texts
+        .filter((item) => readable.has(item.id))
+        .map((item) => ({ id: item.id, text: item.text, replies: item.replies.length })),
+    })
+  })
+
+  // An answer token by token, until it is done or the person's access ends.
+  host.http.route("GET", "/stream", async () => {
+    let timer: Timer | undefined
+    const encoder = new TextEncoder()
+    let n = 0
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        timer = setInterval(() => {
+          n += 1
+          controller.enqueue(encoder.encode(`data: token ${n}\n\n`))
+          if (n === 600) {
+            clearInterval(timer)
+            controller.close()
+          }
+        }, 50)
+      },
+      cancel() {
+        clearInterval(timer)
+      },
+    })
+    return new Response(body, { headers: { "content-type": "text/event-stream" } })
+  })
+
+  host.http.route("POST", "/fetch", async ({ request }) => {
+    const { url } = (await request.json()) as { url: string }
+    try {
+      const response = await host.net.fetch(url)
+      return json({ status: response.status, body: await response.text() })
+    } catch (error) {
+      return json({ error: error instanceof Error && "code" in error ? error.code : "failed" }, 502)
+    }
+  })
+
+  // The assistant retitles a booking for the person: history shows the AI, for them.
+  host.http.route("POST", "/bookings/:id/assist", async ({ params, request, person }) => {
+    const { title } = (await request.json()) as { title: string }
+    try {
+      await host.items.update(person.assistant(), params.id!, { title })
+      return json({}, 200)
+    } catch (error) {
+      return refusal(error)
+    }
+  })
 
   // Bookings come first in search results; a transformer only reorders or drops hits.
   host.hooks.transform("search.results", async (results) => [

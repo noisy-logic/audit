@@ -69,6 +69,12 @@ export const readAppConfig = Effect.gen(function* () {
     componentsDir: yield* Config.String("COMPONENTS_DIR").pipe(
       Config.withDefault("./components/dist"),
     ),
+    componentPrivateHosts: (yield* Config.String("COMPONENT_PRIVATE_HOSTS").pipe(
+      Config.withDefault(""),
+    ))
+      .split(",")
+      .map((host) => host.trim().toLowerCase())
+      .filter((host) => host.length > 0),
   }
   return config
 })

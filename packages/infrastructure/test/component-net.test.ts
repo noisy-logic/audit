@@ -2,7 +2,7 @@
  * `host.net.resolvePublic` tells a lookup that failed (worth retrying) from an address the server
  * must not reach (not worth retrying), so a resolver outage does not look like a private host.
  */
-import { resolvePublicWith } from "@audit/infrastructure/components/runtime"
+import { policedFetchWith, resolvePublicWith } from "@audit/infrastructure/components/runtime"
 import { expect, test } from "bun:test"
 
 const codeOf = (promise: Promise<unknown>) =>
@@ -29,4 +29,42 @@ test("a private address or a local name is not public", async () => {
 test("public addresses are returned", async () => {
   const lookup = resolvePublicWith(() => Promise.resolve(["93.184.216.34"]))
   expect(await lookup("mail.example.com")).toEqual(["93.184.216.34"])
+})
+
+/** What `host.net.fetch` connects to, without a network: the base records the URL it got. */
+const policed = (
+  addresses: Record<string, ReadonlyArray<string>>,
+  listed: ReadonlyArray<string>,
+) => {
+  const connected: Array<{ url: string; redirect: string | undefined }> = []
+  const fetchVia = policedFetchWith(
+    async (host) => addresses[host] ?? [],
+    listed,
+    async (url, init) => {
+      connected.push({ url: String(url), redirect: init?.redirect })
+      return new Response("ok")
+    },
+  )
+  return { connected, fetchVia }
+}
+
+test("a fetch goes over https to the public address it checked, redirects unfollowed", async () => {
+  const { connected, fetchVia } = policed({ "api.example.com": ["93.184.216.34"] }, [])
+  expect(await (await fetchVia("https://api.example.com/v1")).text()).toBe("ok")
+  expect(connected).toEqual([{ url: "https://93.184.216.34/v1", redirect: "manual" }])
+  expect(await codeOf(fetchVia("http://api.example.com/v1"))).toBe("refused")
+  expect(await codeOf(fetchVia("https://user:pw@api.example.com/"))).toBe("refused")
+})
+
+test("a private host is reached only when listed, over http too, and link-local never", async () => {
+  const { connected, fetchVia } = policed(
+    { "models.lan": ["10.0.0.7"], "metadata.lan": ["169.254.169.254"] },
+    ["models.lan", "metadata.lan"],
+  )
+  expect(await (await fetchVia("http://models.lan:11434/api")).text()).toBe("ok")
+  expect(connected.map((call) => call.url)).toEqual(["http://10.0.0.7:11434/api"])
+  expect(await codeOf(fetchVia("http://metadata.lan/"))).toBe("not_public")
+  const unlisted = policed({ "models.lan": ["10.0.0.7"] }, []).fetchVia
+  expect(await codeOf(unlisted("https://models.lan/"))).toBe("not_public")
+  expect(await codeOf(unlisted("http://models.lan/"))).toBe("refused")
 })

@@ -20,7 +20,14 @@ export type ComponentPermission =
   | "content.read"
   /** Creates or changes projects, tasks, docs, chats or events. */
   | "content.write"
-  /** Contacts other servers. */
+  /**
+   * Reads the text of every item as the system, private ones included (`host.items.text`), and
+   * hears when items are indexed (`ItemsIndexed`). It answers each person from what they may read.
+   */
+  | "content.read_all"
+  /** Edits as the assistant on a person's behalf (`person.assistant()`), shown as the AI's. */
+  | "assistant"
+  /** Contacts other servers (`host.net.fetch`). */
   | "network"
   /** Keeps passwords or tokens, encrypted. */
   | "secrets"

@@ -313,6 +313,21 @@ export const readableItems = (userId: string, ids: ReadonlyArray<string>) =>
     return (yield* data.readable(userId, entityIds(ids))) as ReadonlyArray<string>
   })
 
+/** At most this many items per `host.items.text` call: one query, bounded. */
+const ITEM_TEXTS_MAX = 200
+
+/**
+ * The indexed text of any items, read as the system (`content.read_all`): the component answers a
+ * person only from what `readableItems` keeps.
+ */
+export const itemTexts = (ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (ids.length > ITEM_TEXTS_MAX) {
+      return yield* invalid(`At most ${ITEM_TEXTS_MAX} items per call`, "itemIds")
+    }
+    return yield* (yield* ComponentData).itemTexts(entityIds(ids))
+  })
+
 /**
  * An item as `userId` may see it: its type, title, parent and project, or `null` when they may
  * not read it or it does not exist (the same answer, so it tells nothing).

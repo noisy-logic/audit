@@ -83,6 +83,7 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
   components: true,
   componentUploads: false,
   componentsDir: join(dataDir, "bundled-components"),
+  componentPrivateHosts: [],
 })
 
 /** Everything commands and queries need, as in the server. */

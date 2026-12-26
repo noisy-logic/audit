@@ -13,6 +13,8 @@ import { type IndexedItem, ItemResolvers } from "../items.ts"
 import { syncContentReferences } from "../references.ts"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Transactions } from "../shared/transactions.ts"
+import { EventBus } from "../shared/event-bus.ts"
+import { DurableOutbox } from "../components/hooks.ts"
 import { CommandScope, record } from "../trail.ts"
 import {
   DERIVED_UPGRADE,
@@ -94,19 +96,31 @@ export const rederiveSource = (source: IndexSource, reason: IndexReason = "reind
     )
   })
 
+/**
+ * `effect` in a transaction of its own, outside any command: what it announces (`ItemsIndexed`)
+ * reaches durable subscribers with the transaction and everyone else once it committed.
+ */
+export const indexingTransaction = <A, E, R>(name: string, effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const scope = CommandScope.of({ name, events: [], trailEntries: 0 })
+    const outbox = yield* DurableOutbox
+    const result = yield* (yield* Transactions).withTransaction(
+      Effect.suspend(() => {
+        // A transaction that collided is run again: start each attempt with no events.
+        scope.events.length = 0
+        return effect.pipe(Effect.tap(() => outbox.write(scope.events)))
+      }).pipe(Effect.provideService(CommandScope, scope)),
+    )
+    yield* (yield* EventBus).publish(scope.events)
+    return result
+  })
+
 /** `rederiveSource` for each source in one transaction, outside any command. */
 const rederiveAll = (sources: ReadonlyArray<IndexSource>) =>
-  Effect.gen(function* () {
-    const transactions = yield* Transactions
-    yield* transactions.withTransaction(
-      Effect.forEach(sources, (source) => rederiveSource(source), { discard: true }).pipe(
-        Effect.provideService(
-          CommandScope,
-          CommandScope.of({ name: "search.reindex", events: [], trailEntries: 0 }),
-        ),
-      ),
-    )
-  })
+  indexingTransaction(
+    "search.reindex",
+    Effect.forEach(sources, (source) => rederiveSource(source), { discard: true }),
+  )
 
 /**
  * What the reindex walks: core's kinds, then each type whose resolver indexes its items on this

@@ -43,6 +43,7 @@ import {
   grantDelegation,
   itemFor,
   itemReferences,
+  itemTexts,
   itemTags,
   listProjectsFor,
   moveTaskFor,
@@ -55,7 +56,7 @@ import {
   useDelegation,
 } from "@audit/application/components/services"
 import type { ApplicationServices } from "@audit/application/services"
-import { indexItems } from "@audit/application/search/reindex"
+import { indexingTransaction, indexItems } from "@audit/application/search/reindex"
 import { EventBus } from "@audit/application/shared/event-bus"
 import { Jobs } from "@audit/application/shared/jobs"
 import { Transactions } from "@audit/application/shared/transactions"
@@ -95,13 +96,14 @@ import { type ChangeReason, externalKey, isLocalLinkKey } from "@audit/domain/co
 import {
   type ComponentId,
   type ComponentManifest,
+  type ComponentPermission,
   componentSchemaName,
 } from "@audit/domain/components/manifest"
 import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId } from "@audit/domain/ids"
 import type { Permission } from "@audit/domain/permissions"
-import { type Context, Effect, Schema, type Semaphore } from "effect"
+import { type Context, Effect, Option, Schema, type Semaphore } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { readableCondition } from "../persistence/component-data.ts"
@@ -247,6 +249,8 @@ export interface HostContext {
   readonly providerHttp: ProviderHttpShape
   /** Shared by every component: `limits.transactions` connections held by their code at once. */
   readonly connections: Semaphore.Semaphore
+  /** `fetch` under the address policy (`host.net.fetch`). */
+  readonly fetch: (url: string, init?: RequestInit) => Promise<Response>
 }
 
 /** Runs a use case for the component, inside whatever transaction is current. */
@@ -280,6 +284,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     if (entry.closed) throw new Error(`${what} after the component stopped`)
     add()
   }
+  /** Refuses a call its manifest did not ask for: what the owner agreed to at install. */
+  const declared = (permission: ComponentPermission, what: string) => {
+    if (!manifest.permissions.includes(permission)) {
+      throw new Error(`${what} needs the ${permission} permission in the manifest`)
+    }
+  }
 
   /** The actor behind a handle, which must be one the host gave this component. */
   const actorOf = (acting: Acting) =>
@@ -287,6 +297,9 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       const handle = typeof acting === "object" && acting !== null ? handles.get(acting) : undefined
       if (handle === undefined || handle.componentId !== id) {
         return Effect.die(new Error("Act through request.person, a delegation or host.self"))
+      }
+      if (handle.assistant && !manifest.permissions.includes("assistant")) {
+        return Effect.die(new Error("Acting as the assistant needs the assistant permission"))
       }
       return componentActor(id, handle.userId, handle.assistant)
     })
@@ -405,23 +418,24 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
 
   // --- Core services, each on whatever transaction is current ---------------------------------
 
-  /** Search indexes the component's own items again, each from its type's `index` answer. */
+  /**
+   * Search indexes the component's own items again, each from its type's `index` answer. Inside
+   * `host.transaction` it joins it, so what it announces waits for the commit; outside, each item
+   * is a transaction of its own.
+   */
   const reindexing = (itemIds: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const data = yield* ComponentData
-      const transactions = yield* Transactions
+      const outer = yield* Effect.serviceOption(CommandScope)
       for (const itemId of itemIds) {
         const item = yield* data.findItem(itemId as EntityId, { lock: false })
         if (item === undefined || !item.type.startsWith(`${id}:`)) continue
-        yield* transactions.withTransaction(
-          indexItems(item.type as never, [item.id]).pipe(
-            Effect.provideService(
-              CommandScope,
-              CommandScope.of({ name: "component.reindex", events: [], trailEntries: 0 }),
-            ),
-            Effect.provideService(CurrentActor, { _tag: "system", reason: `component:${id}` }),
-          ),
-        )
+        const indexing = indexItems(item.type as never, [item.id])
+        yield* (
+          Option.isSome(outer)
+            ? indexing.pipe(Effect.provideService(CommandScope, outer.value))
+            : indexingTransaction("component.reindex", indexing)
+        ).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: `component:${id}` }))
       }
     })
 
@@ -466,6 +480,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     get: (userId: string, itemId: string) => exec(itemFor(userId, itemId)),
     readable: (userId: string, itemIds: ReadonlyArray<string>) =>
       exec(readableItems(userId, itemIds)),
+    text: async (itemIds: ReadonlyArray<string>) => {
+      declared("content.read_all", "host.items.text")
+      return exec(itemTexts(itemIds))
+    },
     record: (
       acting: Acting,
       itemId: string,
@@ -824,7 +842,13 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       record: ({ action, as: acting, details }) =>
         run(as(acting, recordComponentTrail(id, { action, details }))),
     },
-    net: { resolvePublic: context.resolvePublic },
+    net: {
+      resolvePublic: context.resolvePublic,
+      fetch: async (url, init) => {
+        declared("network", "host.net.fetch")
+        return context.fetch(url, init)
+      },
+    },
     services: {
       provide: (ref, impl) =>
         register("service", () => {
