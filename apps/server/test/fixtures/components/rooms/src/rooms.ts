@@ -1,0 +1,279 @@
+/**
+ * Rooms: meeting rooms (`rooms:room`, a container people are granted) and bookings in them
+ * (`rooms:booking`). Written only against `@audit/component-sdk`, as an author outside the
+ * repository would: managing rooms needs `rooms:manage`, booking needs `rooms:book` on the room's
+ * project (the `booker` role gives it per project) and a role on the room itself.
+ *
+ * It offers `rooms.availability` to other components, emits `rooms:booked`, rewrites `(booked)` in
+ * messages, refuses tasks that try to book a room, puts bookings first in search results, and books
+ * standing rooms each night for the people who asked it to, through their delegation.
+ */
+import {
+  defineComponent,
+  type Acting,
+  type ComponentUserRequest,
+  type ServerHost,
+} from "@audit/component-sdk/server"
+import { availability, type Availability } from "./availability.ts"
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+
+const refusal = (error: unknown, status = 403) =>
+  json({ error: error instanceof Error ? error.message : String(error) }, status)
+
+interface RoomRow {
+  readonly item_id: string
+  readonly project_id: string
+  readonly title: string
+  readonly seats: number
+  readonly created_by: string
+}
+
+/** Tomorrow, as `YYYY-MM-DD` (UTC): what a standing booking books. */
+const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+
+const register = (host: ServerHost) => {
+  /** The room, if `userId` may read it. */
+  const readableRoom = async (userId: string, roomId: string) => {
+    const [room] = await host.db.query<RoomRow>(
+      `select * from rooms where item_id = $1 and ${host.items.readableSql(userId, "item_id")}`,
+      [roomId],
+    )
+    return room
+  }
+
+  /** Books `room` for `day` as `as`; the caller checked `rooms:book`. Returns the booking's id. */
+  const book = async (as: Acting, userId: string, room: RoomRow, title: string, day: string) => {
+    const bookingId = await host.transaction(async (tx) => {
+      const id = await tx.items.create(as, { type: "booking", title, parentId: room.item_id })
+      await tx.query(
+        "insert into bookings (item_id, room_id, title, day, booked_by) values ($1, $2, $3, $4, $5)",
+        [id, room.item_id, title, day, userId],
+      )
+      await tx.emit("booked", { bookingId: id, roomId: room.item_id, title, day })
+      return id
+    })
+    await host.notifications.send({
+      userId: room.created_by,
+      title: `${room.title} booked: ${title}`,
+      path: `/bookings/${bookingId}`,
+      kind: "booked",
+      itemId: bookingId,
+    })
+    await host.realtime.publish({ to: "readers", itemId: room.item_id }, "bookings", {
+      roomId: room.item_id,
+    })
+    return bookingId
+  }
+
+  host.items.define("room", {
+    routes: async (ids) =>
+      (
+        await host.db.query<RoomRow>("select * from rooms where item_id = any($1::uuid[])", [ids])
+      ).map((room) => ({ id: room.item_id, href: `/rooms/${room.item_id}`, title: room.title })),
+    index: async (ids) =>
+      (
+        await host.db.query<RoomRow>("select * from rooms where item_id = any($1::uuid[])", [ids])
+      ).map((room) => ({
+        id: room.item_id,
+        title: room.title,
+        text: `${room.title}, a room with ${room.seats} seats`,
+      })),
+  })
+  host.items.define("booking", {
+    routes: async (ids) =>
+      (
+        await host.db.query<{ item_id: string; title: string }>(
+          "select item_id, title from bookings where item_id = any($1::uuid[])",
+          [ids],
+        )
+      ).map((booking) => ({
+        id: booking.item_id,
+        href: `/bookings/${booking.item_id}`,
+        title: booking.title,
+      })),
+    // Only the booking's own words: its room's title is not shown to who cannot see the room.
+    index: async (ids) =>
+      (
+        await host.db.query<{ item_id: string; title: string; day: string }>(
+          "select item_id, title, day::text from bookings where item_id = any($1::uuid[])",
+          [ids],
+        )
+      ).map((booking) => ({
+        id: booking.item_id,
+        title: booking.title,
+        text: `${booking.title} on ${booking.day}`,
+      })),
+  })
+
+  const service: Availability = {
+    free: async (roomId, day) => {
+      const [row] = await host.db.query<{ n: number }>(
+        "select count(*)::int as n from bookings where room_id = $1 and day = $2",
+        [roomId, day],
+      )
+      return row?.n === 0
+    },
+    bookingsOn: async (day) => {
+      const [row] = await host.db.query<{ n: number }>(
+        "select count(*)::int as n from bookings where day = $1",
+        [day],
+      )
+      return row?.n ?? 0
+    },
+  }
+  host.services.provide(availability, service)
+
+  host.http.route("GET", "/rooms", async ({ user }) =>
+    json(
+      await host.db.query(
+        `select item_id as id, title, seats from rooms
+         where ${host.items.readableSql(user.id, "item_id")} order by title`,
+      ),
+    ),
+  )
+
+  host.http.route("POST", "/rooms", async ({ request, user, person }) => {
+    if (!(await host.people.holds(user.id, "manage"))) {
+      return json({ error: "Managing rooms needs rooms:manage" }, 403)
+    }
+    const input = (await request.json()) as { projectId: string; title: string; seats: number }
+    try {
+      const id = await host.transaction(async (tx) => {
+        const itemId = await tx.items.create(person, {
+          type: "room",
+          title: input.title,
+          parentId: input.projectId,
+          restricted: true,
+        })
+        await tx.query(
+          "insert into rooms (item_id, project_id, title, seats, created_by) values ($1, $2, $3, $4, $5)",
+          [itemId, input.projectId, input.title, input.seats, user.id],
+        )
+        return itemId
+      })
+      return json({ id }, 201)
+    } catch (error) {
+      return refusal(error)
+    }
+  })
+
+  /** Grants (`role`) or, with `role: null`, revokes a person's access to a room. */
+  host.http.route("POST", "/rooms/:id/access", async ({ params, request, person }) => {
+    const input = (await request.json()) as {
+      userId: string
+      role: "viewer" | "editor" | "manager" | null
+    }
+    try {
+      if (input.role === null) {
+        await host.items.revoke(person, params.id!, { userId: input.userId })
+      } else {
+        await host.items.grant(person, params.id!, { userId: input.userId }, input.role)
+      }
+      return new Response(null, { status: 204 })
+    } catch (error) {
+      return refusal(error)
+    }
+  })
+
+  host.http.route("GET", "/rooms/:id/bookings", async ({ params, user }) => {
+    if ((await readableRoom(user.id, params.id!)) === undefined) return json({}, 404)
+    return json(
+      await host.db.query(
+        `select item_id as id, title, day::text from bookings
+         where room_id = $1 and ${host.items.readableSql(user.id, "item_id")} order by day, title`,
+        [params.id],
+      ),
+    )
+  })
+
+  host.http.route(
+    "POST",
+    "/rooms/:id/bookings",
+    async ({ params, request, user, person }: ComponentUserRequest) => {
+      const room = await readableRoom(user.id, params.id!)
+      if (room === undefined) return json({}, 404)
+      if (!(await host.people.holds(user.id, "book", room.project_id))) {
+        return json({ error: "Booking needs rooms:book in this project" }, 403)
+      }
+      const input = (await request.json()) as { title: string; day: string }
+      try {
+        return json({ id: await book(person, user.id, room, input.title, input.day) }, 201)
+      } catch (error) {
+        return refusal(error)
+      }
+    },
+  )
+
+  /** Asks for the room to be booked every night for the next day, as the signed-in person. */
+  host.http.route("POST", "/rooms/:id/standing", async ({ params, user, person }) => {
+    const room = await readableRoom(user.id, params.id!)
+    if (room === undefined) return json({}, 404)
+    const delegationId = await host.delegations.grant(person, `Book ${room.title} every night`)
+    await host.db.query(
+      "insert into standing (delegation_id, user_id, room_id) values ($1, $2, $3)",
+      [delegationId, user.id, room.item_id],
+    )
+    return json({ delegationId }, 201)
+  })
+
+  /** Runs the nightly job now, for whoever manages rooms. */
+  host.http.route("POST", "/nightly", async ({ user }) => {
+    if (!(await host.people.holds(user.id, "manage"))) return json({}, 403)
+    await host.jobs.enqueue("nightly", {})
+    return new Response(null, { status: 202 })
+  })
+
+  host.http.route("GET", "/nightly", async () =>
+    json(await host.db.query("select user_id, outcome from nightly_runs order by id")),
+  )
+
+  host.jobs.handle("nightly", async () => {
+    const rows = await host.db.query<{ delegation_id: string; user_id: string; room_id: string }>(
+      "select * from standing order by delegation_id",
+    )
+    for (const row of rows) {
+      const outcome = await (async () => {
+        let as
+        try {
+          as = await host.delegations.use(row.delegation_id)
+        } catch (error) {
+          return `delegation: ${(error as Error).message}`
+        }
+        const room = await readableRoom(as.userId, row.room_id)
+        if (room === undefined) return "refused: cannot see the room"
+        if (!(await host.people.holds(as.userId, "book", room.project_id))) {
+          return "refused: no rooms:book"
+        }
+        try {
+          await book(as, as.userId, room, `Standing: ${room.title}`, tomorrow())
+          return "booked"
+        } catch (error) {
+          return `refused: ${(error as Error).message}`
+        }
+      })()
+      await host.db.query("insert into nightly_runs (user_id, outcome) values ($1, $2)", [
+        row.user_id,
+        outcome,
+      ])
+    }
+  })
+
+  host.hooks.before("message.beforeCreate", async (input) => ({
+    markdown: input.markdown.replaceAll("(booked)", "(booked in Rooms)"),
+  }))
+  host.hooks.before("task.beforeCreate", async (input) =>
+    /^book (a )?room/i.test(input.title)
+      ? { reject: "Book rooms in Rooms, not as tasks" }
+      : { title: input.title },
+  )
+
+  // Bookings come first in search results; a transformer only reorders or drops hits.
+  host.hooks.transform("search.results", async (results) => [
+    ...results.filter((result) => result.type === "rooms:booking"),
+    ...results.filter((result) => result.type !== "rooms:booking"),
+  ])
+}
+
+export default defineComponent({ register })
