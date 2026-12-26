@@ -54,6 +54,9 @@
     "glob": "14.0.6",
     "katex": "0.19.1"
   },
+  "patchedDependencies": {
+    "@tanstack/solid-query@5.108.10": "patches/@tanstack%2Fsolid-query@5.108.10.patch"
+  },
   "trustedDependencies": [
     "better-auth-scjwt"
   ]

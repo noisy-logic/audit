@@ -835,10 +835,12 @@ test("after a status change in the panel, Escape leaves focus on the task's card
 
 test("while the board first loads, its outline shows", async ({ page }) => {
   const board = await projectWithBoard(page.request, "Slow board")
-  await page.route("**/api/boards/*/view*", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2_000))
-    await route.continue()
-  })
+  // The first load asks for the board by key; later ones by id.
+  for (const url of ["**/api/projects/key/*/board*", "**/api/boards/*/view*"])
+    await page.route(url, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+      await route.continue()
+    })
   await page.goto(`/p/${board.key}/board`)
   await expect(page.locator("main [aria-busy='true']").first()).toBeVisible()
   await expect(page.getByRole("region", { name: "Tasks by column", exact: true })).toBeVisible()
