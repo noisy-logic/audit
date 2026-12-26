@@ -14,6 +14,7 @@ import { Mailer } from "./mail.ts"
 import { NotificationStore } from "./ports.ts"
 import { PUSH_CONCURRENCY, PushTransport } from "./push.ts"
 import { recipientLocale } from "./locale.ts"
+import { withLinkTitles } from "./links.ts"
 
 /** Notification kinds with their own catalog message; anything else uses the generic text. */
 const KNOWN_KINDS: Record<string, true> = {
@@ -103,7 +104,9 @@ export const deliverNotification = (input: {
     const actor = row.actorId ? ((yield* store.findAccount(row.actorId))?.name ?? "") : ""
     // `component` and a component's own kinds (`<component>:<kind>`) carry their text and page.
     const component =
-      row.kind === "component" || row.kind.includes(":") ? componentMessage(row.payload) : null
+      row.kind === "component" || row.kind.includes(":")
+        ? componentMessage((yield* withLinkTitles(userId, [row.payload]))[0]!)
+        : null
     const message = component ?? render(row.kind, row.payload, actor, locale)
     if (input.channel === "push") {
       const subscriptions = yield* store.listPushSubscriptions(userId)

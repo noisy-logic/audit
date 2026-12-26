@@ -116,5 +116,17 @@ export const PersonalExport = Schema.Struct({
       entityId: Schema.NullOr(Schema.String),
     }),
   ),
+  /** What components keep for the person: secret names (never values), settings and rows. */
+  components: Schema.Array(
+    Schema.Struct({
+      componentId: Schema.String,
+      secrets: Schema.Array(Schema.String),
+      settings: Schema.Record(Schema.String, Schema.Unknown),
+      tables: Schema.Record(
+        Schema.String,
+        Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
+      ),
+    }),
+  ),
 })
 export type PersonalExport = typeof PersonalExport.Type

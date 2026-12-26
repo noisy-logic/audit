@@ -5,13 +5,19 @@ import { currentUser } from "../current-user.ts"
 import { Mailer } from "./mail.ts"
 import { NotificationReads } from "./ports.ts"
 import { PushTransport } from "./push.ts"
+import { withLinkTitles } from "./links.ts"
 
 /** Newest first; `archived` selects the archive instead of the open inbox. */
 export const myNotifications = (archived: boolean) =>
   Effect.gen(function* () {
     const reads = yield* NotificationReads
     const userId = yield* currentUser("notification.read")
-    return yield* reads.listNotifications(userId, archived)
+    const listed = yield* reads.listNotifications(userId, archived)
+    const payloads = yield* withLinkTitles(
+      userId,
+      listed.map((notification) => notification.payload),
+    )
+    return listed.map((notification, at) => ({ ...notification, payload: payloads[at]! }))
   })
 
 /** How many of the caller's open notifications are unread: the Inbox badge. */

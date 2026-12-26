@@ -5,6 +5,7 @@
  */
 import { type Actor, CurrentActor } from "@audit/domain/actor"
 import type { ComponentId } from "@audit/domain/components/manifest"
+import { externalKey, parseExternalKey } from "@audit/domain/components/links"
 import { ValidationError } from "@audit/domain/errors"
 import {
   notificationProblem,
@@ -32,7 +33,7 @@ import { EventBus } from "../shared/event-bus.ts"
 import { defineJob } from "../shared/jobs.ts"
 import { Secrets } from "../shared/secrets.ts"
 import { record, writeTrail } from "../trail.ts"
-import { ComponentStore } from "./ports.ts"
+import { ComponentStore, type SecretSlot } from "./ports.ts"
 
 /**
  * Every component's jobs share one queue; the payload names the component, its job and the data.
@@ -57,8 +58,14 @@ export const componentJob = defineJob(
 /** The schedule key of a component's job: schedules are per component and job. */
 export const componentScheduleKey = (id: ComponentId, job: string) => `${id}/${job}`
 
-/** The sealing purpose of a component's secrets: one key per component. */
-export const componentSecretPurpose = (id: ComponentId) => `component:${id}`
+/**
+ * The sealing purpose of a secret: one key per component, and per person for theirs, so a sealed
+ * value moved to another person's row (or another component's) does not open.
+ */
+export const componentSecretPurpose = (slot: Omit<SecretSlot, "name">) =>
+  slot.userId === null
+    ? `component:${slot.componentId}`
+    : `component:${slot.componentId}:user:${slot.userId}`
 
 const invalid = (message: string) => new ValidationError({ message })
 
@@ -66,32 +73,70 @@ const invalid = (message: string) => new ValidationError({ message })
 const check = (problem: string | null) =>
   problem === null ? Effect.void : Effect.fail(invalid(problem))
 
-const checkSecretName = (name: string) => check(secretNameProblem(name))
-
-export const readSecret = (id: ComponentId, name: string) =>
+/** A secret's value, or `null` when none is stored. Names are not checked: callers do. */
+export const openSecret = (slot: SecretSlot) =>
   Effect.gen(function* () {
-    yield* checkSecretName(name)
-    const store = yield* ComponentStore
-    const sealed = yield* store.findSecret(id, name)
+    const sealed = yield* (yield* ComponentStore).findSecret(slot)
     if (sealed === undefined) return null
     const secrets = yield* Secrets
-    return Redacted.value(yield* secrets.open(componentSecretPurpose(id), sealed))
+    return Redacted.value(yield* secrets.open(componentSecretPurpose(slot), sealed))
   })
 
-export const writeSecret = (id: ComponentId, name: string, value: string) =>
+/** Seals and stores a secret's value. Names are not checked: callers do. */
+export const sealSecret = (slot: SecretSlot, value: string) =>
   Effect.gen(function* () {
-    yield* checkSecretName(name)
     yield* check(secretValueProblem(value))
-    const store = yield* ComponentStore
     const secrets = yield* Secrets
-    yield* store.saveSecret(id, name, yield* secrets.seal(componentSecretPurpose(id), value))
+    yield* (yield* ComponentStore).saveSecret(
+      slot,
+      yield* secrets.seal(componentSecretPurpose(slot), value),
+    )
   })
 
-export const removeSecret = (id: ComponentId, name: string) =>
+/**
+ * The person a component keeps a secret for: a member id, and (for reads) still active. While they
+ * are deactivated their secrets are kept but not handed out, and nothing new is stored for them.
+ */
+const activePerson = (userId: string) =>
   Effect.gen(function* () {
-    yield* checkSecretName(name)
-    const store = yield* ComponentStore
-    yield* store.deleteSecret(id, name)
+    if (!Schema.is(UserId)(userId)) return yield* invalid("userId is not a member id")
+    return (yield* (yield* Authz).workspaceRole(userId)) === null ? null : userId
+  })
+
+export const readSecret = (id: ComponentId, name: string, forUser: string | null = null) =>
+  Effect.gen(function* () {
+    yield* check(secretNameProblem(name))
+    const userId = forUser === null ? null : yield* activePerson(forUser)
+    if (forUser !== null && userId === null) return null
+    return yield* openSecret({ componentId: id, userId, name })
+  })
+
+export const writeSecret = (
+  id: ComponentId,
+  name: string,
+  value: string,
+  forUser: string | null = null,
+) =>
+  Effect.gen(function* () {
+    yield* check(secretNameProblem(name))
+    const userId = forUser === null ? null : yield* activePerson(forUser)
+    if (forUser !== null && userId === null) {
+      return yield* invalid("That person is not an active member")
+    }
+    yield* sealSecret({ componentId: id, userId, name }, value)
+  })
+
+export const removeSecret = (id: ComponentId, name: string, forUser: string | null = null) =>
+  Effect.gen(function* () {
+    yield* check(secretNameProblem(name))
+    if (forUser !== null && !Schema.is(UserId)(forUser)) {
+      return yield* invalid("userId is not a member id")
+    }
+    yield* (yield* ComponentStore).deleteSecret({
+      componentId: id,
+      userId: forUser as UserId | null,
+      name,
+    })
   })
 
 export interface ComponentMember {
@@ -199,6 +244,8 @@ export interface ComponentNotification {
   readonly kind: string | null
   /** The item a kind's notification is about; its recipient must be able to read it. */
   readonly entityId: string | null
+  /** An outside thing it is about: one of its link providers and that provider's key. */
+  readonly link: { readonly id: string; readonly key: string } | null
 }
 
 /**
@@ -207,7 +254,7 @@ export interface ComponentNotification {
  */
 export const sendComponentNotification = (id: ComponentId, notification: ComponentNotification) =>
   Effect.gen(function* () {
-    const { userId, title, body, path, groupKey, kind, entityId } = notification
+    const { userId, title, body, path, groupKey, kind, entityId, link } = notification
     yield* check(notificationProblem(notification))
     if (!Schema.is(UserId)(userId)) return yield* invalid("userId is not a member id")
     const fullKind = kind === null ? null : `${id}:${kind}`
@@ -217,6 +264,10 @@ export const sendComponentNotification = (id: ComponentId, notification: Compone
     if (entityId !== null && (fullKind === null || !Schema.is(EntityId)(entityId))) {
       return yield* invalid("Only a notification of a registered kind names an entity id")
     }
+    const linkKey = link === null ? null : externalKey(id, link.id, link.key)
+    if (linkKey !== null && parseExternalKey(linkKey) === null) {
+      return yield* invalid("A link is one of its providers and a key of 1 to 300 characters")
+    }
     return yield* Command.make("component.notify", {
       input: Schema.Struct({}),
       output: Schema.Boolean,
@@ -224,7 +275,7 @@ export const sendComponentNotification = (id: ComponentId, notification: Compone
       authorize: () => Effect.void,
       run: () =>
         Effect.gen(function* () {
-          const input = { componentId: id, userId, title, body, path, groupKey }
+          const input = { componentId: id, userId, title, body, path, groupKey, link: linkKey }
           const sent =
             fullKind === null
               ? yield* notifyComponent(input)

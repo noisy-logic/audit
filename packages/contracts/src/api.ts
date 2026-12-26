@@ -22,7 +22,13 @@ import { SearchApi } from "./search/api.ts"
 import { TagsApi } from "./tags/api.ts"
 import { AiAdminApi, AiApi } from "./ai/api.ts"
 import { GraphApi } from "./graph/api.ts"
-import { ComponentsAdminApi, ComponentsApi, DelegationsAdminApi } from "./components/api.ts"
+import {
+  ComponentSettingsApi,
+  ComponentsAdminApi,
+  ComponentsApi,
+  DelegationsAdminApi,
+  LinksApi,
+} from "./components/api.ts"
 import { RolesApi } from "./roles/api.ts"
 
 /** The REST API served under `/api`, shared by the server and the typed web client. */
@@ -56,5 +62,7 @@ export const AuditApi = HttpApi.make("audit")
   .add(ComponentsApi)
   .add(ComponentsAdminApi)
   .add(DelegationsAdminApi)
+  .add(ComponentSettingsApi)
+  .add(LinksApi)
   .annotateMerge(OpenApi.annotations({ title: "audit API", version: "1.0.0" }))
   .annotate(OpenApi.Transform, documentIdempotencyKey)

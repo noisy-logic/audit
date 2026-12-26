@@ -12,7 +12,9 @@ import type { EntityId, UserId } from "@audit/domain/ids"
 import { isJsonNode } from "@audit/editor/json"
 import { extractLinks, privateRefIds, refLabels, relabelRefs } from "@audit/editor/links"
 import { extractMentions } from "@audit/editor/mentions"
+import { addressesIn, parseExternalKey } from "@audit/domain/components/links"
 import { Context, Effect } from "effect"
+import { LinkDirectory } from "./components/links.ts"
 import { ItemResolvers, itemRoutes } from "./items.ts"
 import { emit } from "./trail.ts"
 
@@ -259,19 +261,23 @@ export interface ExternalTarget {
 
 /**
  * Makes `sourceId`'s `external` references exactly `targets`, one per key (the first URL written
- * for it). Only the key and the URL are stored: what the target is called and its state are the
- * provider's to tell each viewer, so nothing here can outlive a viewer's access to it.
+ * for it), leaving alone the stored ones `kept` names. Only the key and the URL are stored: what
+ * the target is called and its state are the provider's to tell each viewer, so nothing here can
+ * outlive a viewer's access to it.
  */
 export const syncExternalReferences = (
   sourceId: EntityId,
   targets: ReadonlyArray<ExternalTarget>,
+  kept: (key: string) => boolean = () => false,
 ) =>
   Effect.gen(function* () {
     const store = yield* ReferenceStore
     const actor = yield* CurrentActor
     const wanted = new Map<string, ExternalTarget>()
     for (const target of targets) if (!wanted.has(target.key)) wanted.set(target.key, target)
-    const existing = yield* store.listTargets(sourceId, "external")
+    const existing = (yield* store.listTargets(sourceId, "external")).filter(
+      (row) => !kept(row.key ?? ""),
+    )
     const current = new Map(existing.map((row) => [row.key ?? "", row]))
     const removed = existing.filter((row) => !wanted.has(row.key ?? ""))
     if (removed.length > 0) yield* store.deleteRows(removed.map((row) => row.id))
@@ -295,6 +301,24 @@ export const syncExternalReferences = (
       if (row !== undefined && row.snippet !== target.url)
         yield* store.updateSnippet(row.id, target.url)
     }
+  })
+
+/**
+ * Records the outside things `json` links to (`syncExternalReferences`), as the link providers
+ * running here recognise them. Keys of a component not running here are left as they are: a
+ * disabled provider keeps its references, and enabling it again brings them up to date.
+ */
+export const syncExternalLinks = (sourceId: EntityId, json: unknown) =>
+  Effect.gen(function* () {
+    const directory = yield* LinkDirectory
+    // Nothing to recognise and nothing to keep in step: the common case costs no query.
+    if (directory.providers().length === 0) return
+    const targets = addressesIn(json).flatMap((address) => directory.match(address) ?? [])
+    yield* syncExternalReferences(
+      sourceId,
+      targets,
+      (key) => !directory.running(parseExternalKey(key)?.componentId ?? ""),
+    )
   })
 
 /** `@channel` and `@here`: their id is their name, not an entity. */
@@ -345,6 +369,7 @@ export const syncContentReferences = (
         ofKind(kind),
       )
     }
+    yield* syncExternalLinks(sourceId, json)
     return added
   })
 

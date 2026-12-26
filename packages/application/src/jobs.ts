@@ -5,6 +5,7 @@ import { docUpkeepJob } from "./ai/doc-upkeep.ts"
 import { aiProposalExpireJob } from "./ai/proposals.ts"
 import { vaultImportJob } from "./vault/import.ts"
 import { componentJob } from "./components/host.ts"
+import { linkBackfillJob } from "./components/link-backfill.ts"
 import { reembedJob } from "./ai/reembed.ts"
 import { aiRetentionJob } from "./ai/retention.ts"
 import { embeddingSyncJob } from "./ai/sync.ts"
@@ -44,4 +45,5 @@ export const jobDefinitions: ReadonlyArray<JobDefinition> = [
   aiProposalExpireJob,
   vaultImportJob,
   componentJob,
+  linkBackfillJob,
 ]

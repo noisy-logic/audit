@@ -29,6 +29,11 @@ import {
   type StartResult,
 } from "@audit/application/components/ports"
 import { sha256Hex } from "@audit/application/components/package"
+import { type LinkAnswer, LinkDirectory, proxiedCard } from "@audit/application/components/links"
+import { SETTINGS_SIGNAL, type SettingsSignal } from "@audit/application/components/settings"
+import { InstanceSignals } from "@audit/application/shared/signals"
+import { Secrets } from "@audit/application/shared/secrets"
+import { type LinkCard, normalizeCard } from "@audit/domain/components/links"
 import {
   type ItemResolver,
   ItemResolvers,
@@ -47,6 +52,7 @@ import type {
   ComponentRequest,
   ComponentServer,
   ComponentUserRequest,
+  LinkResolution,
   ServerHost,
 } from "@audit/component-sdk/server"
 import { CurrentActor } from "@audit/domain/actor"
@@ -285,6 +291,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       const bus = yield* EventBus
       const sql = yield* SqlClient.SqlClient
       const resolvers = yield* ItemResolvers
+      const links = yield* LinkDirectory
+      const secrets = yield* Secrets
       const running = new Map<string, Running>()
       let headers = emptyHeaders
       // Absolute: modules are imported from it, and a relative DATA_DIR (the default) would be
@@ -321,6 +329,25 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               : Effect.logError(message, details)
           ).pipe(Effect.annotateLogs({ component: id })),
         )
+
+      // A settings change on any instance reaches the component's handlers here.
+      yield* (yield* InstanceSignals).subscribe(SETTINGS_SIGNAL, (data) =>
+        Effect.promise(async () => {
+          const signal = data as SettingsSignal
+          const entry = running.get(signal.componentId)
+          if (entry === undefined) return
+          const { componentId: _, ...change } = signal
+          for (const handler of entry.settingsHandlers) {
+            await withTimeout(
+              async () => handler(change),
+              limits.eventMs,
+              "A settings change handler",
+            ).catch((error: unknown) =>
+              log(entry.id, "warn", "A settings change handler failed", messageOf(error)),
+            )
+          }
+        }),
+      )
 
       // A component's own timers and sockets run outside every call the host makes, so an error
       // there would end the process (and, with a restart policy, loop on the same component).
@@ -648,6 +675,143 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         }
       }
 
+      /**
+       * Its link providers, in the directory core asks: each call time limited (aborted at the
+       * limit) and caught, its answers checked and cut to what the interface can show. A call
+       * that fails or passes its limit answers nothing, so its keys are hidden and not cached.
+       */
+      const registerLinks = async (entry: Running) => {
+        for (const [linkId, linkProvider] of entry.links) {
+          const declared = entry.manifest.contributes?.links?.find((link) => link.id === linkId)
+          const patterns = (declared?.patterns ?? []).map((pattern) => {
+            try {
+              return new URLPattern(pattern)
+            } catch {
+              throw new Error(`Link ${linkId} has a pattern that is not a URLPattern: ${pattern}`)
+            }
+          })
+          const what = `${entry.id}:${linkId}`
+          const call = async <A>(
+            name: string,
+            ms: number,
+            work: (signal: AbortSignal) => Promise<A>,
+          ) => {
+            const controller = new AbortController()
+            try {
+              return await withTimeout(() => work(controller.signal), ms, `${what} ${name}`)
+            } catch (error) {
+              controller.abort()
+              log(entry.id, "warn", `Link ${name} for ${what} failed`, messageOf(error))
+              return undefined
+            }
+          }
+          const cards = (raw: unknown) => {
+            const card = normalizeCard(raw, (url) => url)
+            return card === null
+              ? Effect.succeed(null)
+              : proxiedCard(card).pipe(Effect.provideService(Secrets, secrets))
+          }
+          const answer = (local: string, raw: LinkResolution) =>
+            Effect.gen(function* () {
+              const maxAgeMs =
+                Math.min(
+                  Math.max(Number(raw.state === "connect" ? 0 : (raw.maxAgeSeconds ?? 60)), 0),
+                  86_400,
+                ) * 1000
+              const resource =
+                raw.state !== "connect" &&
+                typeof raw.resource === "string" &&
+                raw.resource.length <= 300
+                  ? `${what}:${raw.resource}`
+                  : null
+              if (raw.state === "visible") {
+                const card = yield* cards(raw.card)
+                if (card === null) return undefined
+                return {
+                  state: "visible" as const,
+                  card,
+                  resource: resource ?? `${what}:${local}`,
+                  maxAgeMs: Number.isNaN(maxAgeMs) ? 0 : maxAgeMs,
+                }
+              }
+              if (raw.state === "hidden") {
+                return {
+                  state: "hidden" as const,
+                  resource,
+                  maxAgeMs: Number.isNaN(maxAgeMs) ? 0 : maxAgeMs,
+                }
+              }
+              if (
+                raw.state === "connect" &&
+                typeof raw.path === "string" &&
+                raw.path.startsWith("/")
+              ) {
+                return {
+                  state: "connect" as const,
+                  label: String(raw.label).slice(0, 100),
+                  path: `/x/${entry.id}${raw.path.slice(0, 500)}`,
+                }
+              }
+              return undefined
+            })
+          const remove = await runEffect(
+            links.register({
+              componentId: entry.id,
+              linkId,
+              patterns,
+              parse: (url) => {
+                try {
+                  const local = linkProvider.parse(url)
+                  return typeof local === "string" ? local : null
+                } catch (error) {
+                  log(entry.id, "warn", `Link parse for ${what} failed`, messageOf(error))
+                  return null
+                }
+              },
+              resolve: (locals, userId) =>
+                Effect.gen(function* () {
+                  const raw = yield* Effect.promise(() =>
+                    call("resolve", limits.resolveMs, (signal) =>
+                      linkProvider.resolve(locals, userId, signal),
+                    ),
+                  )
+                  const answers = new Map<string, LinkAnswer>()
+                  if (typeof raw !== "object" || raw === null) return answers
+                  for (const local of locals) {
+                    const one = (raw as Record<string, LinkResolution | undefined>)[local]
+                    if (typeof one !== "object" || one === null) continue
+                    const checked = yield* answer(local, one)
+                    if (checked !== undefined) answers.set(local, checked)
+                  }
+                  return answers
+                }),
+              ...(linkProvider.search === undefined
+                ? {}
+                : {
+                    search: (userId, query, limit) =>
+                      Effect.gen(function* () {
+                        const found = yield* Effect.promise(() =>
+                          call("search", limits.searchMs, (signal) =>
+                            linkProvider.search!(userId, query, limit, signal),
+                          ),
+                        )
+                        if (!Array.isArray(found)) return []
+                        const results: Array<{ url: string; card: LinkCard }> = []
+                        for (const item of found.slice(0, limit)) {
+                          const card = yield* cards(item?.card)
+                          if (card !== null && typeof item.url === "string") {
+                            results.push({ url: item.url, card })
+                          }
+                        }
+                        return results
+                      }),
+                  }),
+            }),
+          )
+          entry.removers.push(remove)
+        }
+      }
+
       /** Runs `activate` and checks what the component registered against its manifest. */
       const start = async (entry: Running, server: ComponentServer | undefined) => {
         entry.phase = "active"
@@ -674,7 +838,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         }
         const problems = contributionProblems(entry.manifest, {
           itemTypes: [...entry.itemTypes.keys()],
-          links: [],
+          links: [...entry.links.keys()],
           hooks: entry.beforeHooks.map((hook) => hook.name),
           transformers: [...entry.transformers.keys()],
           jobs: [...entry.jobs.keys()],
@@ -731,6 +895,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         try {
           await registerInCore(entry)
           await start(entry, server)
+          await registerLinks(entry)
         } catch (error) {
           await close(entry)
           throw error

@@ -19,6 +19,8 @@ export const notifyMessages = [
   msg({ id: "notify.thread_reply", message: "New reply from {actor}" }),
   msg({ id: "notify.invite_accepted", message: "{actor} accepted their invitation" }),
   msg({ id: "notify.fallback", message: "You have a new notification" }),
+  // What a notification calls an outside thing its recipient may not see.
+  msg({ id: "notify.hiddenLink", message: "a linked item" }),
   msg({
     id: "email.footer",
     message:

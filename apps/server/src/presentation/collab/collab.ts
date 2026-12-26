@@ -10,6 +10,7 @@ import type { PersistencePorts } from "@audit/application/services"
 import { Authz } from "@audit/application/authz"
 import { EventBus } from "@audit/application/shared/event-bus"
 import type { Secrets } from "@audit/application/shared/secrets"
+import type { LinkDirectory } from "@audit/application/components/links"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
 import { DocsReads } from "@audit/application/docs/ports"
 import type { LiveEdit } from "@audit/application/docs/live-documents"
@@ -60,7 +61,13 @@ export interface CollabSocketData {
 }
 
 /** `Db` remains while `saveDocContent` reaches projects' `assertWritable`, not yet behind a port. */
-export type CollabServices = Authz | EventBus | Secrets | Sessions | PersistencePorts
+export type CollabServices =
+  | Authz
+  | EventBus
+  | Secrets
+  | Sessions
+  | PersistencePorts
+  | LinkDirectory
 
 export interface CollabOptions {
   readonly runtime: ManagedRuntime.ManagedRuntime<CollabServices, unknown>

@@ -18,6 +18,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 import { user } from "./auth.ts"
+import { projects } from "./core.ts"
 import { timestamptz, updatedAt } from "./columns.ts"
 
 const inList = (column: AnyPgColumn, values: ReadonlyArray<string>) =>
@@ -76,19 +77,62 @@ export const componentMigrations = pgTable(
   (t) => [primaryKey({ columns: [t.componentId, t.name] })],
 )
 
-/** `host.secrets`, sealed under the server secret (purpose `component:<id>`). */
+/**
+ * `host.secrets` and `host.secrets.forUser`, sealed under the server secret: the component's own
+ * (`user_id` null, purpose `component:<id>`) and each person's (purpose
+ * `component:<id>:user:<user id>`, so one person's value never opens as another's). Secret
+ * settings are kept here too, under names a component cannot write itself (`@setting:…`).
+ */
 export const componentSecrets = pgTable(
   "component_secrets",
   {
     componentId: text("component_id")
       .notNull()
       .references(() => components.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     ciphertext: text("ciphertext").notNull(),
     nonce: text("nonce").notNull(),
     updatedAt: updatedAt(),
   },
-  (t) => [primaryKey({ columns: [t.componentId, t.name] })],
+  (t) => [
+    unique("component_secrets_name_key").on(t.componentId, t.userId, t.name).nullsNotDistinct(),
+    index("component_secrets_user_idx").on(t.userId),
+  ],
+)
+
+export const componentSettingScopes = ["workspace", "user", "project"] as const
+
+/**
+ * Values of the settings forms a component declares, one row per field that is set: the
+ * workspace's, a person's (`user_id`) or a project's (`project_id`). Secret fields are not here
+ * but sealed in `component_secrets`.
+ */
+export const componentSettings = pgTable(
+  "component_settings",
+  {
+    componentId: text("component_id")
+      .notNull()
+      .references(() => components.id, { onDelete: "cascade" }),
+    scope: text("scope").notNull().$type<(typeof componentSettingScopes)[number]>(),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+    updatedBy: uuid("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("component_settings_key")
+      .on(t.componentId, t.scope, t.userId, t.projectId, t.key)
+      .nullsNotDistinct(),
+    index("component_settings_user_idx").on(t.userId),
+    check("component_settings_scope_check", inList(t.scope, componentSettingScopes)),
+    check(
+      "component_settings_owner_check",
+      sql`(${t.scope} = 'user') = (${t.userId} is not null) and (${t.scope} = 'project') = (${t.projectId} is not null)`,
+    ),
+  ],
 )
 
 /**

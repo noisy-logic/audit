@@ -42,11 +42,24 @@ export interface ComponentDatabase extends ComponentQueries {
   readonly transaction: <A>(run: (tx: ComponentQueries) => Promise<A>) => Promise<A>
 }
 
-/** Values sealed under the server secret; `audit rotate-secret` re-seals them. */
-export interface ComponentSecrets {
+/**
+ * Values sealed under the server secret, such as a token; `audit rotate-secret` re-seals them.
+ * Names are 1 to 200 letters, digits, `.`, `_`, `:` or `-`; a value is at most 64 KB.
+ */
+export interface SealedValues {
   readonly get: (name: string) => Promise<string | null>
   readonly set: (name: string, value: string) => Promise<void>
   readonly delete: (name: string) => Promise<void>
+}
+
+/** The component's own secrets, and each person's next to them. */
+export interface ComponentSecrets extends SealedValues {
+  /**
+   * One person's secrets, such as their token for an outside service. Sealed for that person
+   * alone; while they are deactivated `get` answers `null` and `set` is refused, and deleting
+   * them deletes their secrets in every component, enabled or not.
+   */
+  readonly forUser: (userId: string) => SealedValues
 }
 
 export type ComponentUserRole = "owner" | "admin" | "member" | "guest"
@@ -249,6 +262,12 @@ export interface ComponentNotification {
    */
   readonly kind?: string
   readonly itemId?: string
+  /**
+   * An outside thing it is about, by one of its link providers and that provider's key. `{link}`
+   * in the title or body becomes the card's title for each recipient who may see it, and a
+   * neutral "a linked item" for the others; only the key is stored with the notification.
+   */
+  readonly link?: { readonly id: string; readonly key: string }
 }
 
 export interface ComponentNotifications {
@@ -325,6 +344,134 @@ export interface ComponentNet {
 
 export interface ComponentNetError extends Error {
   readonly code: "unresolved" | "not_public"
+}
+
+// --- Links to outside things -----------------------------------------------------------------
+
+export type LinkTone = "open" | "progress" | "done" | "closed" | "draft" | "danger" | "neutral"
+
+/**
+ * What a viewer sees of an outside thing. The host renders it, cuts long texts, drops addresses
+ * that are not `http(s)` and loads avatars through its own proxy.
+ */
+export interface LinkCard {
+  /** What sort of thing: `issue`, `pull`, `repo`. */
+  readonly kind: string
+  readonly title: string
+  /** Such as `octo/repo #12`. */
+  readonly subtitle?: string
+  /** Where it opens. */
+  readonly url: string
+  /** A Lucide icon name. */
+  readonly icon?: string
+  readonly status?: { readonly label: string; readonly tone: LinkTone }
+  readonly people?: ReadonlyArray<{
+    readonly name: string
+    /** `https:` only. */
+    readonly avatarUrl?: string
+    readonly role?: string
+  }>
+  /** Colours as `#rrggbb`. */
+  readonly labels?: ReadonlyArray<{ readonly name: string; readonly color?: string }>
+  readonly fields?: ReadonlyArray<{ readonly label: string; readonly value: string }>
+  /** ISO 8601. */
+  readonly updatedAt?: string
+}
+
+/**
+ * One viewer's answer for one key. `resource` is what visibility is decided on (a repository):
+ * the host keeps the card per key for everyone and the decision per viewer and resource, each
+ * for `maxAgeSeconds` (60 by default, at most a day; 0 keeps nothing).
+ */
+export type LinkResolution =
+  | {
+      readonly state: "visible"
+      readonly card: LinkCard
+      readonly resource?: string
+      readonly maxAgeSeconds?: number
+    }
+  /** The viewer may not see it, or it does not exist: they see the address only. */
+  | { readonly state: "hidden"; readonly resource?: string; readonly maxAgeSeconds?: number }
+  /** The viewer must first connect an account; `path` is a page of the component. */
+  | { readonly state: "connect"; readonly label: string; readonly path: string }
+
+export interface LinkProvider {
+  /**
+   * Its own key for an address that matched one of the provider's patterns, or `null`: 1 to 300
+   * printable characters without spaces, stable when the thing is renamed or moved. Synchronous
+   * and without I/O, as it runs while a message or doc is saved.
+   */
+  readonly parse: (url: URL) => string | null
+  /**
+   * What `userId` may see of each key, in one call. A key left out, an error or passing the time
+   * limit (2 s) makes it hidden; `signal` aborts at the limit. Answer `hidden` when unsure.
+   */
+  readonly resolve: (
+    keys: ReadonlyArray<string>,
+    userId: string,
+    signal: AbortSignal,
+  ) => Promise<Readonly<Record<string, LinkResolution>>>
+  /** The link picker: things matching `query` that `userId` may see, with their addresses. */
+  readonly search?: (
+    userId: string,
+    query: string,
+    limit: number,
+    signal: AbortSignal,
+  ) => Promise<ReadonlyArray<{ readonly url: string; readonly card: LinkCard }>>
+}
+
+export interface ComponentLinks {
+  /** Registers the provider declared as `contributes.links[].id`. */
+  readonly provide: (id: string, provider: LinkProvider) => void
+  /**
+   * The things changed (a webhook said so): their cards are fetched again, on every instance, and
+   * open tabs showing them are told to reload them (the message carries keys only).
+   */
+  readonly invalidate: (id: string, keys: ReadonlyArray<string>) => Promise<void>
+  /**
+   * What one person (or everyone, `"*"`) may see changed, such as access to a repository: their
+   * answers for these keys, or for all of the provider's keys, are asked again.
+   */
+  readonly invalidateViewer: (
+    userId: string,
+    id: string,
+    keys?: ReadonlyArray<string>,
+  ) => Promise<void>
+}
+
+// --- Settings ----------------------------------------------------------------------------------
+
+export type SettingValue = string | number | boolean | ReadonlyArray<string>
+
+/** The values of one settings form, as the host stored and checked them. */
+export interface SettingsScope {
+  /** The stored value, else the field's default; a `secret` field gives its value. */
+  readonly get: <T extends SettingValue = SettingValue>(key: string) => Promise<T | undefined>
+  /** Every field with a value, defaults included. */
+  readonly all: () => Promise<Readonly<Record<string, SettingValue>>>
+}
+
+export interface SettingsChange {
+  readonly scope: "workspace" | "user" | "project"
+  /** The person, for `user`. */
+  readonly userId?: string
+  /** The project, for `project`. */
+  readonly projectId?: string
+  readonly keys: ReadonlyArray<string>
+}
+
+/**
+ * The forms declared in `contributes.settings`. People change them through the host's pages (the
+ * workspace's by its admins, a project's by its managers, a person's own by that person); the
+ * host checks every value against its field, audits the change without secret values and never
+ * sends a secret back to a browser.
+ */
+export interface ComponentSettings {
+  readonly workspace: SettingsScope
+  readonly user: (userId: string) => SettingsScope
+  readonly project: (projectId: string) => SettingsScope
+  /** Called after a change on any instance, with the keys that changed. */
+  readonly onChange: (handler: (change: SettingsChange) => void | Promise<void>) => void
 }
 
 // --- Services between components -------------------------------------------------------------
@@ -657,6 +804,8 @@ export interface ServerHost {
    */
   readonly transaction: <A>(run: (tx: ComponentTransaction) => Promise<A>) => Promise<A>
   readonly secrets: ComponentSecrets
+  readonly settings: ComponentSettings
+  readonly links: ComponentLinks
   readonly people: ComponentPeople
   readonly http: ComponentHttp
   readonly jobs: ComponentJobs

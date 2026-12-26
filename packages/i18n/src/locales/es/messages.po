@@ -866,6 +866,11 @@ msgstr "{title} fue actualizada"
 #~ msgid "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 #~ msgstr "Un archivo JSON con tu perfil, la configuración de notificaciones, las tareas, comentarios, mensajes y eventos que creaste o que se te asignaron, y las entradas del registro de actividad sobre ti. El contenido se limita a lo que puedes ver actualmente."
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.hiddenLink"
+msgstr "un elemento enlazado"
+
 #: ../web-core/src/app-update.ts
 msgid "A new version of the app is available."
 msgstr "Hay una nueva versión de la aplicación."

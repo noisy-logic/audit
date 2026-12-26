@@ -13,6 +13,7 @@ import { record, emit } from "../trail.ts"
 import { buildPersonalExport } from "./export.ts"
 import { IdentityStore } from "../identity/ports.ts"
 import { PeopleStore } from "./ports.ts"
+import { erasePersonFromComponents } from "../components/personal.ts"
 
 const requireCapability = (capability: WorkspaceCapability) =>
   Effect.gen(function* () {
@@ -154,6 +155,8 @@ export const deleteMember = Command.make("people.deleteMember", {
       }
 
       yield* store.deletePersonalState(userId, openTaskIds)
+      // Also what disabled components keep: their manifests say where.
+      const components = yield* erasePersonFromComponents(userId)
 
       yield* (yield* IdentityStore).revokePendingInvitesBy(userId, deletedAt)
       yield* store.anonymiseUser(userId, deletedAt)
@@ -168,6 +171,8 @@ export const deleteMember = Command.make("people.deleteMember", {
           reassignedTaskCount: openTaskIds.length,
           deletedPersonalDocCount: personalDocs.length,
           deletedPersonalFolderCount: personalFolders.length,
+          deletedComponentSecretCount: components.secrets,
+          deletedComponentRowCount: components.rows,
         },
       })
       yield* memberEvent(userId, actorId)

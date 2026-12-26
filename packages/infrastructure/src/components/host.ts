@@ -66,11 +66,19 @@ import type {
   ComponentSearchHit,
   ComponentTransaction,
   ItemTypeImpl,
+  LinkProvider,
   Person,
   RankedItem,
   ServerHost,
   ServiceRef,
+  SettingsChange,
+  SettingsScope,
+  SettingValue,
 } from "@audit/component-sdk/server"
+import { invalidateComponentLinks } from "@audit/application/components/links"
+import { componentSettingsValues } from "@audit/application/components/settings"
+import type { SettingsOwner } from "@audit/application/components/ports"
+import { ProjectId, UserId } from "@audit/domain/ids"
 import { CurrentActor } from "@audit/domain/actor"
 import type { BeforeHookName, TransformerName } from "@audit/domain/components/hooks"
 import { jobNameProblem } from "@audit/domain/components/host-rules"
@@ -83,7 +91,7 @@ import { parseRange, parseVersion, satisfies } from "@audit/domain/components/se
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId } from "@audit/domain/ids"
 import type { Permission } from "@audit/domain/permissions"
-import { type Context, Effect } from "effect"
+import { type Context, Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { readableCondition } from "../persistence/component-data.ts"
@@ -119,6 +127,9 @@ export interface Registrations {
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >
   readonly seeds: Array<(as: Acting) => Promise<void>>
+  /** Link providers by their declared id. */
+  readonly links: Map<string, LinkProvider>
+  readonly settingsHandlers: Array<(change: SettingsChange) => void | Promise<void>>
   search:
     | ((input: {
         userId: string
@@ -146,6 +157,8 @@ export const emptyRegistrations = (): Registrations => ({
   itemTypes: new Map(),
   cli: new Map(),
   seeds: [],
+  links: new Map(),
+  settingsHandlers: [],
   search: undefined,
   ranker: undefined,
 })
@@ -315,6 +328,20 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         ),
       ),
   }
+
+  const declaredLink = (linkId: string) => {
+    if (!(contributes.links ?? []).some((link) => link.id === linkId)) {
+      throw new Error(`Link provider ${linkId} is not declared in contributes.links`)
+    }
+    return linkId
+  }
+
+  /** One settings form as the component reads it: defaults, stored values and secrets. */
+  const settingsScope = (owner: SettingsOwner): SettingsScope => ({
+    get: (key) => run(componentSettingsValues(id, owner)).then((values) => values[key] as never),
+    all: () =>
+      run(componentSettingsValues(id, owner)) as Promise<Readonly<Record<string, SettingValue>>>,
+  })
 
   const declaredJob = (name: string) => {
     refuse(jobNameProblem(name))
@@ -578,6 +605,42 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       get: (name) => run(readSecret(id, name)),
       set: (name, value) => run(writeSecret(id, name, value)),
       delete: (name) => run(removeSecret(id, name)),
+      forUser: (userId) => ({
+        get: (name) => run(readSecret(id, name, userId)),
+        set: (name, value) => run(writeSecret(id, name, value, userId)),
+        delete: (name) => run(removeSecret(id, name, userId)),
+      }),
+    },
+    settings: {
+      workspace: settingsScope({ scope: "workspace" }),
+      user: (userId) => {
+        if (!Schema.is(UserId)(userId)) throw new Error("userId is not a member id")
+        return settingsScope({ scope: "user", userId })
+      },
+      project: (projectId) => {
+        if (!Schema.is(ProjectId)(projectId)) throw new Error("projectId is not a project id")
+        return settingsScope({ scope: "project", projectId })
+      },
+      onChange: (handler) =>
+        register("settings handler", () => entry.settingsHandlers.push(handler)),
+    },
+    links: {
+      provide: (linkId, provider) =>
+        register("link provider", () => {
+          if (typeof provider?.parse !== "function" || typeof provider.resolve !== "function") {
+            throw new Error("A link provider has parse and resolve functions")
+          }
+          entry.links.set(declaredLink(linkId), provider)
+        }),
+      invalidate: (linkId, keys) =>
+        run(invalidateComponentLinks(id, declaredLink(linkId), { keys })),
+      invalidateViewer: (userId, linkId, keys) =>
+        run(
+          invalidateComponentLinks(id, declaredLink(linkId), {
+            viewer: userId,
+            ...(keys === undefined ? {} : { keys }),
+          }),
+        ),
     },
     people: {
       get: (userId) => run(findMember(userId)),
@@ -677,6 +740,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
             groupKey: notification.groupKey ?? randomUUID(),
             kind: notification.kind ?? null,
             entityId: notification.itemId ?? null,
+            link:
+              notification.link === undefined
+                ? null
+                : { id: declaredLink(notification.link.id), key: notification.link.key },
           }).pipe(Effect.asVoid),
         ),
     },

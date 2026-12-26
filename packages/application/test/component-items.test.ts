@@ -69,6 +69,7 @@ const notify = async (componentId: string, kind: string, entityId: EntityId | nu
       groupKey: `${kind}:${entityId ?? "none"}`,
       kind,
       entityId,
+      link: null,
     }),
   )
   return Exit.isSuccess(exit)

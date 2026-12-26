@@ -10,6 +10,9 @@ import { secretsLayer } from "@audit/infrastructure/crypto"
 import { APP_ROLE, databaseLayer } from "@audit/infrastructure/database"
 import { outboundHttp } from "@audit/infrastructure/http"
 import { idGeneratorLayer } from "@audit/infrastructure/ids"
+import { instanceSignalsLayer } from "@audit/infrastructure/signals"
+import { linkImagesLayer } from "@audit/infrastructure/components/link-images"
+import { linkDirectoryLayer } from "@audit/application/components/links"
 import { PersistenceLive } from "@audit/infrastructure/persistence/index"
 import { argon2PasswordHasher } from "@audit/infrastructure/passwords/argon2"
 import { authCipherLayer } from "@audit/infrastructure/auth/cipher"
@@ -58,6 +61,7 @@ export const makeInfrastructureLayer = (config: AppConfigShape) => {
     reauthenticationLayer.pipe(Layer.provide(authCipherLayer)),
     componentSchemasLayer,
     componentBundlesLayer,
+    linkImagesLayer(),
     outboundHttp,
     liveAiModels.pipe(Layer.provide(outboundHttp)),
     aiProviderGatewayLayer.pipe(Layer.provide(outboundHttp)),
@@ -69,7 +73,11 @@ export const makeInfrastructureLayer = (config: AppConfigShape) => {
       jobs: jobDefinitions,
     }),
   )
-  return services.pipe(Layer.provideMerge(base))
+  return linkDirectoryLayer.pipe(
+    Layer.provideMerge(services),
+    Layer.provideMerge(instanceSignalsLayer),
+    Layer.provideMerge(base),
+  )
 }
 
 /** Database, persistence and secrets only: enough to chain the trail without the job runner. */

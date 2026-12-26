@@ -12,6 +12,7 @@ import { Effect } from "effect"
 import { PeopleReads } from "./ports.ts"
 import { plainParts } from "../ai/generative.ts"
 import { maskRichFields } from "../references.ts"
+import { componentsPersonalExport } from "../components/personal.ts"
 
 export const buildPersonalExport = (userId: UserId) =>
   Effect.gen(function* () {
@@ -59,6 +60,7 @@ export const buildPersonalExport = (userId: UserId) =>
         })),
       })),
       trail: trailRows,
+      components: yield* componentsPersonalExport(userId),
     }
     return bundle
   })

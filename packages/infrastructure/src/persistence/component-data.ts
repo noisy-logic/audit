@@ -2,9 +2,13 @@
  * What components reach of core's tables beyond the commands (`ComponentData`): their items and
  * grants, bulk reads filtered by a viewer, and their delegations.
  */
-import { ComponentData, type ItemPrincipal } from "@audit/application/components/ports"
+import {
+  ComponentData,
+  type ItemPrincipal,
+  type PersonalTable,
+} from "@audit/application/components/ports"
 import { componentDelegations } from "@audit/db/schema"
-import type { ComponentId } from "@audit/domain/components/manifest"
+import { type ComponentId, componentSchemaName } from "@audit/domain/components/manifest"
 import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import { desc, eq, type SQL, sql } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
@@ -51,6 +55,19 @@ export const ComponentDataLive = Layer.effect(
         Effect.map((result) => result.rows as unknown as ReadonlyArray<A>),
         Effect.orDie,
       )
+    /** The declared tables that exist: a component whose migrations never ran has none. */
+    const existingTables = (componentId: ComponentId, tables: ReadonlyArray<PersonalTable>) =>
+      rows<{ table_name: string; column_name: string }>(
+        sql`select table_name, column_name from information_schema.columns
+            where table_schema = ${componentSchemaName(componentId)}`,
+      ).pipe(
+        Effect.map((found) => {
+          const present = new Set(found.map((row) => `${row.table_name}.${row.column_name}`))
+          return tables.filter(({ table, column }) => present.has(`${table}.${column}`))
+        }),
+      )
+    const tableOf = (componentId: ComponentId, table: string) =>
+      sql`${sql.identifier(componentSchemaName(componentId))}.${sql.identifier(table)}`
     return ComponentData.of({
       findItem: (id, { lock }) =>
         rows<{
@@ -217,6 +234,31 @@ export const ComponentDataLive = Layer.effect(
             ),
             Effect.orDie,
           ),
+      personalRows: (componentId, tables, userId) =>
+        Effect.gen(function* () {
+          const found: Record<string, ReadonlyArray<Record<string, unknown>>> = {}
+          for (const { table, column } of yield* existingTables(componentId, tables)) {
+            found[table] = yield* rows<Record<string, unknown>>(
+              sql`select * from ${tableOf(componentId, table)}
+                  where ${sql.identifier(column)}::text = ${userId}`,
+            )
+          }
+          return found
+        }),
+      erasePersonalRows: (componentId, tables, userId) =>
+        Effect.gen(function* () {
+          let erased = 0
+          for (const { table, column } of yield* existingTables(componentId, tables)) {
+            const [counted] = yield* rows<{ n: number }>(
+              sql`with gone as (
+                    delete from ${tableOf(componentId, table)}
+                    where ${sql.identifier(column)}::text = ${userId} returning 1)
+                  select count(*)::int as n from gone`,
+            )
+            erased += counted?.n ?? 0
+          }
+          return erased
+        }),
     })
   }),
 )

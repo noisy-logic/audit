@@ -14,6 +14,16 @@ import {
   ReauthProof,
   RetryComponentEventsInput,
 } from "@audit/domain/components/schema"
+import { BacklinkGroup } from "@audit/domain/docs/schema"
+import { ProjectId } from "@audit/domain/ids"
+import {
+  LinkBacklinksQuery,
+  LinkSearchQuery,
+  LinkSearchResult,
+  ResolvedLinks,
+  ResolveLinksInput,
+} from "@audit/domain/components/links"
+import { ComponentSettingsView, UpdateComponentSettings } from "@audit/domain/components/settings"
 import { CommandErrors, Forbidden } from "../errors.ts"
 import { Authentication } from "../http.ts"
 
@@ -129,6 +139,91 @@ export const DelegationsAdminApi = HttpApiGroup.make("delegationsAdmin")
     HttpApiEndpoint.post("revoke", "/api/admin/delegations/:delegationId/revoke", {
       params: { delegationId: EntityId },
       success: Schema.Void,
+      error: CommandErrors,
+    }),
+  )
+  .middleware(Authentication)
+
+/**
+ * Links to things outside Audit, for the signed-in person: what they may see of a batch of keys
+ * (rate limited, at most 100 keys, each provider cut off at its time limit), the link picker, and
+ * the sources naming a key that they may see. Card avatars load from `GET /api/links/image/<token>`,
+ * outside this contract.
+ */
+export const LinksApi = HttpApiGroup.make("links")
+  .add(
+    HttpApiEndpoint.post("resolve", "/api/links/resolve", {
+      payload: ResolveLinksInput,
+      success: ResolvedLinks,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("search", "/api/links/search", {
+      query: LinkSearchQuery,
+      success: Schema.Array(LinkSearchResult),
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("backlinks", "/api/links/backlinks", {
+      query: LinkBacklinksQuery,
+      success: Schema.Array(BacklinkGroup),
+      error: CommandErrors,
+    }),
+  )
+  .middleware(Authentication)
+
+const settingsPayload = { payload: UpdateComponentSettings }
+
+/**
+ * A component's settings forms: the workspace's (workspace settings right; the owner for a
+ * component that runs before sign-in), the signed-in person's own (`me`) and a project's (its
+ * settings right). Secret fields are never sent back, only whether they are set.
+ */
+export const ComponentSettingsApi = HttpApiGroup.make("componentSettings")
+  .add(
+    HttpApiEndpoint.get("workspace", "/api/component-settings/:id/workspace", {
+      ...idParams,
+      success: ComponentSettingsView,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("updateWorkspace", "/api/component-settings/:id/workspace", {
+      ...idParams,
+      ...settingsPayload,
+      success: ComponentSettingsView,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("mine", "/api/component-settings/:id/me", {
+      ...idParams,
+      success: ComponentSettingsView,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("updateMine", "/api/component-settings/:id/me", {
+      ...idParams,
+      ...settingsPayload,
+      success: ComponentSettingsView,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("project", "/api/component-settings/:id/projects/:projectId", {
+      params: { id: ComponentId, projectId: ProjectId },
+      success: ComponentSettingsView,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("updateProject", "/api/component-settings/:id/projects/:projectId", {
+      params: { id: ComponentId, projectId: ProjectId },
+      ...settingsPayload,
+      success: ComponentSettingsView,
       error: CommandErrors,
     }),
   )
