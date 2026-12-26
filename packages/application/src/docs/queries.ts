@@ -32,8 +32,11 @@ export const projectTree = (projectId: ProjectId) =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
     const actor = yield* CurrentActor
-    const folders = yield* reads.listProjectFolders(actor, projectId)
-    const docs = yield* reads.listProjectDocs(actor, projectId)
+    // Two reads side by side: the tree costs one round trip, not two.
+    const [folders, docs] = yield* Effect.all(
+      [reads.listProjectFolders(actor, projectId), reads.listProjectDocs(actor, projectId)],
+      { concurrency: 2 },
+    )
     return { folders: folders.map(toFolderNode), docs: docs.map(toNode) } satisfies DocTree
   })
 
@@ -42,8 +45,10 @@ export const spaceTree = () =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
     const actor = yield* CurrentActor
-    const folders = yield* reads.listSpaceFolders(actor)
-    const docs = yield* reads.listSpaceDocs(actor)
+    const [folders, docs] = yield* Effect.all(
+      [reads.listSpaceFolders(actor), reads.listSpaceDocs(actor)],
+      { concurrency: 2 },
+    )
     return { folders: folders.map(toFolderNode), docs: docs.map(toNode) } satisfies DocTree
   })
 
