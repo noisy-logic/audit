@@ -16,5 +16,5 @@ export async function signOut(userId: string): Promise<void> {
   discardUnsynced()
   const ended = await endSession(userId)
   // The provider's own sign-out page, when it has one, sends the browser back to sign-in.
-  window.location.assign(ended === false || ended.location === null ? "/login" : ended.location)
+  window.location.assign(ended === false || ended.location === null ? "/sign-in" : ended.location)
 }

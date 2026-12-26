@@ -49,6 +49,7 @@ import { ConnectionNotice } from "./connection-notice.tsx"
 import { hasScreen, navIcon } from "./nav.ts"
 import { Palette } from "./palette.tsx"
 import { PhoneBar } from "./phone-bar.tsx"
+import { ReauthDialog } from "./reauth-dialog.tsx"
 import { ShortcutsHelp } from "./shortcuts-help.tsx"
 import { SidebarNav, WorkspaceMenu } from "./sidebar-nav.tsx"
 import { chooseTheme, useTheme } from "./theme.ts"
@@ -273,6 +274,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
         />
         <ConnectionNotice />
         <ConfirmHost />
+        <ReauthDialog />
       </div>
     </TopBarProvider>
   )

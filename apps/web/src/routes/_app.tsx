@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_app")({
     const me = await context.queryClient.fetchQuery(sessionQuery).catch(() => null)
     if (me === null) {
       throw redirect({
-        to: "/login",
+        to: "/sign-in",
         search: location.pathname === "/" ? {} : { redirect: location.href },
       })
     }

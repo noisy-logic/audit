@@ -7,7 +7,7 @@ export const Route = createFileRoute("/setup")({
     typeof search["token"] === "string" ? { token: search["token"] } : {},
   beforeLoad: async ({ context }) => {
     const status = await context.queryClient.fetchQuery(setupStatusQuery).catch(() => null)
-    if (status?.needsSetup === false) throw redirect({ to: "/login" })
+    if (status?.needsSetup === false) throw redirect({ to: "/sign-in" })
   },
   component: () => {
     const search = Route.useSearch()

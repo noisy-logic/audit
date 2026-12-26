@@ -34,20 +34,7 @@ import PinOff from "lucide-solid/icons/pin-off"
 import { createMemo, For, from, Show, type Accessor, type JSX } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 import { navIcon } from "./nav.ts"
-
-/** The workspace's mark: our own glyph, tinted with the workspace accent. */
-export const WorkspaceMark = (props: { class?: string }) => (
-  <svg viewBox="0 0 64 64" aria-hidden="true" class={cx("shrink-0", props.class)}>
-    <rect width="64" height="64" rx="14" class="fill-accent" />
-    <path
-      d="M18 40c0-9 6-16 14-16s14 7 14 16"
-      fill="none"
-      stroke="white"
-      stroke-width="6"
-      stroke-linecap="round"
-    />
-  </svg>
-)
+import { WorkspaceMark } from "./workspace-mark.tsx"
 
 /** The sidebar header: the workspace's mark and name, opening the workspace menu. */
 export const WorkspaceMenu = (props: { name: string; entries: ReadonlyArray<MenuEntry> }) => {

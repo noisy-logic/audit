@@ -1,117 +1,130 @@
 /**
- * Sign-in, first-run setup and joining by invite, as plain forms on today's sign-in API (Better
- * Auth's `/api/auth/*`). They are kept in this one file on purpose: the sign-in contract is being
- * replaced, and its final pages arrive with it.
+ * The pages people see before they are signed in: sign in (as the active provider describes it,
+ * through web-core's `createSignInFlow`), the second step, forgotten and new passwords, first-run
+ * setup and joining by invite. One narrow column a third down the page, under the workspace's
+ * name and mark.
  */
+import type { SecondFactorMethod, SignInMethod } from "@audit/domain/auth/schema"
 import { Banner } from "@audit/kit/banner"
-import { Button } from "@audit/kit/button"
+import { Button, LinkButton } from "@audit/kit/button"
+import { Checkbox } from "@audit/kit/choice"
 import { Field, Input } from "@audit/kit/field"
-import { layer } from "@audit/kit/recipes.ts"
+import { cx, layer, link } from "@audit/kit/recipes.ts"
+import { Spinner } from "@audit/kit/spinner"
 import { callApi } from "@audit/web-core/api"
 import { subscribeOnline } from "@audit/web-core/connection"
 import { errorKind, validationField } from "@audit/web-core/errors"
 import { FIELD_LIMITS } from "@audit/web-core/forms"
 import { invitePreviewQuery, sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
+import {
+  createSignInFlow,
+  liveSignInDeps,
+  type SignInProblem,
+  type SignInState,
+} from "@audit/web-core/sign-in-flow"
 import { clearPendingSignOut, pendingSignOut } from "@audit/web-core/sign-out"
-import { t } from "@lingui/core/macro"
+import { applyAccent } from "@audit/web-core/theme"
+import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
-import { useNavigate } from "@tanstack/solid-router"
-import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js"
+import KeyRound from "lucide-solid/icons/key-round"
+import {
+  createEffect,
+  createSignal,
+  For,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+  type JSX,
+} from "solid-js"
 import { usePageTitle } from "./shell/page-title.ts"
+import { WorkspaceMark } from "./shell/workspace-mark.tsx"
 
-/** The centred column every signed-out page uses: mark, title, one sentence, the form. */
+/** The column every signed-out page uses: mark, workspace, title, one sentence, the form. */
 const AuthLayout = (props: {
   title: string
-  description: JSX.Element
+  description?: JSX.Element
   children: JSX.Element
   footer?: JSX.Element
 }) => {
+  const status = useQuery(() => setupStatusQuery)
+  createEffect(() => applyAccent(status.data?.accentColor ?? undefined))
   usePageTitle(() => props.title)
   return (
     <main
       id="main"
       tabIndex={-1}
-      class="flex min-h-dvh flex-col items-center bg-surface px-4 pt-[12vh] pb-12 outline-none"
+      class="grid min-h-dvh grid-rows-[1fr_auto_2fr] bg-surface px-4 py-10 outline-none"
     >
-      <div class="flex w-full max-w-sm flex-col gap-6">
-        <div class="flex flex-col gap-1.5">
-          <img src="/icon.svg" alt="" width="32" height="32" class="mb-4 size-8" />
-          <h1 class="text-2xl font-semibold text-fg-strong" data-route-focus="" tabIndex={-1}>
+      <div class="row-start-2 mx-auto flex w-full max-w-auth flex-col gap-6">
+        <header class="flex flex-col items-center gap-3 text-center">
+          <WorkspaceMark class="size-10" />
+          <Show when={status.data?.workspaceName}>
+            {(name) => <p class="text-base font-medium text-fg-subtle">{name()}</p>}
+          </Show>
+          <h1
+            class="text-2xl font-semibold text-fg-strong outline-none"
+            data-route-focus=""
+            tabIndex={-1}
+          >
             {props.title}
           </h1>
-          <p class="text-base text-fg-subtle">{props.description}</p>
-        </div>
-        <div class={`${layer.tray} p-1.5`}>
-          <div class={`${layer.panel} p-5`}>{props.children}</div>
+          <Show when={props.description}>
+            <p class="text-base text-fg-subtle text-balance">{props.description}</p>
+          </Show>
+        </header>
+        <div class={cx(layer.tray, "p-1.5")}>
+          <div class={cx(layer.panel, "flex flex-col gap-4 p-5")}>{props.children}</div>
         </div>
         <Show when={props.footer}>
-          <div class="text-center text-sm text-fg-subtle">{props.footer}</div>
+          <div class="flex flex-col items-center gap-1 text-sm text-fg-subtle">{props.footer}</div>
         </Show>
       </div>
     </main>
   )
 }
 
-const text = (form: HTMLFormElement, name: string) => {
-  const value = new FormData(form).get(name)
-  return typeof value === "string" ? value.trim() : ""
+/** After signing in, a full load: nothing of the signed-out page or a previous person stays. */
+const enter = (to: string) => {
+  clearPendingSignOut()
+  window.location.assign(to)
 }
 
-/** The sentence for a refused or failed sign-in request. */
-const signInFailure = (status: number | undefined) =>
-  status === undefined
-    ? t`Cannot reach the server. Check your connection.`
-    : status === 429
-      ? t`Too many sign-in attempts. Wait a minute and try again.`
-      : t`Sign-in failed. Check your email and password and try again.`
-
-/** Better Auth's endpoints answer JSON; a failed request has no status. */
-const post = async (path: string, body: object) => {
-  try {
-    const response = await fetch(`/api/auth/${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      credentials: "same-origin",
-    })
-    const data: unknown = await response.json().catch(() => null)
-    return { status: response.status, ok: response.ok, data }
-  } catch {
-    return { status: undefined, ok: false, data: null }
-  }
-}
-
-const needsSecondFactor = (data: unknown) =>
-  typeof data === "object" &&
-  data !== null &&
-  "twoFactorRedirect" in data &&
-  data.twoFactorRedirect === true
-
-/**
- * After a sign-in: whatever is cached belongs to the session before, possibly another person's,
- * and a sign-out pending from an offline moment is replaced by this session.
- */
-const useFinish = () => {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  return async (to: string) => {
-    clearPendingSignOut()
-    queryClient.removeQueries()
-    await navigate({ href: to })
-  }
-}
-
-/** Only paths inside the app, never another site, are followed after signing in. */
+/** Only paths inside the app are followed after signing in, never another site. */
 const safeRedirect = (target: string | undefined) =>
   target !== undefined && target.startsWith("/") && !target.startsWith("//") ? target : "/"
 
-export const SignInPage = (props: { redirect?: string }) => {
-  const finish = useFinish()
+const problemText = (problem: SignInProblem, label: string): string => {
+  switch (problem._tag) {
+    case "Refused":
+      return t`Those details did not work. Check them and try again.`
+    case "RateLimited": {
+      const seconds = problem.retryAfterSeconds
+      return plural(seconds, {
+        one: "Too many attempts. Try again in # second.",
+        other: "Too many attempts. Try again in # seconds.",
+      })
+    }
+    case "Redirect":
+      return t`Signing in with ${label} did not finish. Try again.`
+    case "Network":
+      return t`Cannot reach the server. Check your connection.`
+  }
+}
+
+const fieldLabel = (kind: "email" | "password" | "text") =>
+  kind === "email" ? t`Email` : kind === "password" ? t`Password` : t`Username`
+
+export const SignInPage = (props: { redirect?: string; error?: string }) => {
   const queryClient = useQueryClient()
-  const status = useQuery(() => setupStatusQuery)
-  const [step, setStep] = createSignal<"credentials" | "code">("credentials")
-  const [pending, setPending] = createSignal(false)
-  const [failed, setFailed] = createSignal<string>()
+  const [state, setState] = createSignal<SignInState>({ _tag: "Loading" })
+  const flow = createSignInFlow(liveSignInDeps(), setState)
+  onMount(() => void flow.start(props.error))
+  createEffect(() => {
+    if (state()._tag === "SignedIn") enter(safeRedirect(props.redirect))
+  })
+
   // Signed out while offline: the server's session still runs until it hears of it.
   const [leaving, setLeaving] = createSignal(pendingSignOut() !== null)
   onMount(() => {
@@ -124,86 +137,404 @@ export const SignInPage = (props: { redirect?: string }) => {
     onCleanup(subscribeOnline(retry))
   })
 
-  const submit = async (event: SubmitEvent) => {
-    event.preventDefault()
-    const form = event.currentTarget as HTMLFormElement
-    setPending(true)
-    setFailed(undefined)
-    const result =
-      step() === "credentials"
-        ? await post("sign-in/email", {
-            email: text(form, "email"),
-            password: text(form, "password"),
-          })
-        : await post("two-factor/verify-totp", { code: text(form, "code") })
-    setPending(false)
-    if (!result.ok) {
-      setFailed(
-        step() === "code" && result.status !== undefined && result.status !== 429
-          ? t`That code did not work. Check it and try again.`
-          : signInFailure(result.status),
-      )
-      return
-    }
-    if (step() === "credentials" && needsSecondFactor(result.data)) {
-      setStep("code")
-      return
-    }
-    await finish(safeRedirect(props.redirect))
+  const label = () => {
+    const current = state()
+    return current._tag === "Choose" ? current.label : ""
   }
 
   return (
-    <AuthLayout
-      title={step() === "code" ? t`Two-factor authentication` : t`Sign in`}
-      description={
-        step() === "code"
-          ? t`Enter the 6-digit code from your authenticator app, or a backup code.`
-          : (status.data?.workspaceName ?? t`Sign in to your workspace.`)
-      }
-    >
-      <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-        <Show when={leaving()}>
-          <Banner tone="warning">
-            {t`You signed out while offline. The session ends as soon as the server can be reached.`}
-          </Banner>
-        </Show>
-        <Show
-          when={step() === "credentials"}
-          fallback={
-            <Field label={t`Code`} error={failed()}>
-              <Input
-                name="code"
-                inputMode="text"
-                autocomplete="one-time-code"
-                autocapitalize="off"
-                spellcheck={false}
-                required
-                class="font-mono tracking-widest"
-              />
-            </Field>
+    <Switch>
+      <Match when={state()._tag === "Unavailable"}>
+        <AuthLayout
+          title={t`Sign-in is unavailable`}
+          description={t`The sign-in service is not answering. Where you are signed in already, you stay signed in.`}
+        >
+          <Button variant="primary" size="lg" class="w-full" onClick={() => void flow.start()}>
+            {t`Try again`}
+          </Button>
+        </AuthLayout>
+      </Match>
+      <Match when={state()._tag === "Recovery"}>
+        <AuthLayout
+          title={t`The server is in recovery mode`}
+          description={t`Only the owner can sign in, with the one-time link the server prints for them.`}
+        >
+          <p class="text-base text-fg">
+            {t`On the server, run`}{" "}
+            <code class="rounded-sm bg-tint px-1 font-mono">audit auth recover</code>{" "}
+            {t`and open the link it prints within 15 minutes.`}
+          </p>
+        </AuthLayout>
+      </Match>
+      <Match when={state()._tag === "SecondStep" && state()}>
+        {(current) => (
+          <SecondStep
+            state={current() as Extract<SignInState, { _tag: "SecondStep" }>}
+            onSubmit={(method, code, trust) => void flow.secondFactor(method, code, trust)}
+            onBack={flow.back}
+          />
+        )}
+      </Match>
+      <Match when={true}>
+        <AuthLayout
+          title={t`Sign in`}
+          description={state()._tag === "Redirecting" ? t`Taking you to ${label()}…` : undefined}
+          footer={
+            <Show when={state()._tag === "Choose"}>
+              <span>{t`New here? Ask someone in the workspace for an invite link.`}</span>
+            </Show>
           }
         >
-          <Field label={t`Email`}>
-            <Input name="email" type="email" autocomplete="username" required />
-          </Field>
-          <Field label={t`Password`} error={failed()}>
-            <Input name="password" type="password" autocomplete="current-password" required />
-          </Field>
-        </Show>
-        <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
-          {step() === "code" ? t`Verify` : t`Sign in`}
+          <Show when={leaving()}>
+            <Banner tone="warning">
+              {t`You signed out while offline. The session ends as soon as the server can be reached.`}
+            </Banner>
+          </Show>
+          <Show
+            when={
+              state()._tag === "Choose" && (state() as Extract<SignInState, { _tag: "Choose" }>)
+            }
+            fallback={
+              <div class="flex h-36 items-center justify-center text-fg-subtle" aria-busy="true">
+                <Spinner size={20} />
+              </div>
+            }
+          >
+            {(choose) => (
+              <Methods
+                methods={choose().methods}
+                busy={choose().busy}
+                problem={
+                  choose().problem === null
+                    ? undefined
+                    : problemText(choose().problem as SignInProblem, choose().label)
+                }
+                onCredentials={(email, password) => void flow.credentials(email, password)}
+                onPasskey={() => void flow.passkey()}
+                onRedirect={() => void flow.redirect(props.redirect)}
+              />
+            )}
+          </Show>
+        </AuthLayout>
+      </Match>
+    </Switch>
+  )
+}
+
+/** The ways to sign in the provider offers: its form first, then passkey and redirect buttons. */
+const Methods = (props: {
+  methods: ReadonlyArray<SignInMethod>
+  busy: boolean
+  problem?: string
+  onCredentials: (email: string, password: string) => void
+  onPasskey: () => void
+  onRedirect: () => void
+}) => {
+  const credentials = () =>
+    props.methods.find(
+      (method): method is Extract<SignInMethod, { _tag: "Credentials" }> =>
+        method._tag === "Credentials",
+    )
+  const others = () => props.methods.filter((method) => method._tag !== "Credentials")
+  return (
+    <>
+      <Show when={credentials()}>
+        {(method) => (
+          <form
+            class="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const data = new FormData(event.currentTarget)
+              const value = (kind: string) => {
+                const field = method().fields.find((candidate) => candidate.kind === kind)
+                return field === undefined ? "" : String(data.get(field.name) ?? "")
+              }
+              props.onCredentials(value("email").trim() || value("text").trim(), value("password"))
+            }}
+          >
+            <For each={method().fields}>
+              {(field) => (
+                <Field
+                  label={fieldLabel(field.kind)}
+                  error={field.kind === "password" ? props.problem : undefined}
+                >
+                  <Input
+                    name={field.name}
+                    type={field.kind === "text" ? "text" : field.kind}
+                    autocomplete={field.autocomplete}
+                    required
+                  />
+                </Field>
+              )}
+            </For>
+            <Button type="submit" variant="primary" size="lg" loading={props.busy} class="w-full">
+              {t`Sign in`}
+            </Button>
+            <Show when={method().passwordReset}>
+              <a href="/forgot-password" class={cx(link, "self-center text-sm font-normal")}>
+                {t`Forgot your password?`}
+              </a>
+            </Show>
+          </form>
+        )}
+      </Show>
+      <Show when={credentials() === undefined && props.problem}>
+        <p role="alert" class="text-sm text-danger">
+          {props.problem}
+        </p>
+      </Show>
+      <Show when={credentials() !== undefined && others().length > 0}>
+        <div class="flex items-center gap-3 text-xs text-fg-subtle" aria-hidden="true">
+          <span class="h-px flex-1 bg-hairline" />
+          {t`or`}
+          <span class="h-px flex-1 bg-hairline" />
+        </div>
+      </Show>
+      <For each={others()}>
+        {(method) =>
+          method._tag === "Passkey" ? (
+            <Button
+              size="lg"
+              icon={KeyRound}
+              class="w-full"
+              disabled={props.busy}
+              onClick={props.onPasskey}
+            >
+              {t`Sign in with a passkey`}
+            </Button>
+          ) : method._tag === "Redirect" ? (
+            <Button
+              size="lg"
+              variant={credentials() === undefined ? "primary" : "secondary"}
+              class="w-full"
+              disabled={props.busy}
+              onClick={props.onRedirect}
+            >
+              {t`Continue with ${method.label}`}
+            </Button>
+          ) : null
+        }
+      </For>
+    </>
+  )
+}
+
+/** The second step: an authenticator code (or a backup code), and whether to trust this browser. */
+const SecondStep = (props: {
+  state: Extract<SignInState, { _tag: "SecondStep" }>
+  onSubmit: (method: SecondFactorMethod, code: string, trust: boolean) => void
+  onBack: () => void
+}) => {
+  const [method, setMethod] = createSignal<SecondFactorMethod>(props.state.methods[0] ?? "totp")
+  const [trust, setTrust] = createSignal(false)
+  const other = () => props.state.methods.find((candidate) => candidate !== method())
+  return (
+    <AuthLayout
+      title={t`Confirm it is you`}
+      description={
+        method() === "totp"
+          ? t`Enter the 6-digit code from your authenticator app.`
+          : t`Enter one of the backup codes you saved.`
+      }
+      footer={
+        <button type="button" class={cx(link, "font-normal")} onClick={() => props.onBack()}>
+          {t`Back to sign in`}
+        </button>
+      }
+    >
+      <form
+        class="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const code = String(new FormData(event.currentTarget).get("code") ?? "").trim()
+          props.onSubmit(method(), code, trust())
+        }}
+      >
+        <Field
+          label={method() === "totp" ? t`Authentication code` : t`Backup code`}
+          error={props.state.problem === null ? undefined : problemText(props.state.problem, "")}
+        >
+          <Input
+            name="code"
+            inputMode={method() === "totp" ? "numeric" : "text"}
+            autocomplete="one-time-code"
+            autocapitalize="off"
+            spellcheck={false}
+            required
+            class="font-mono tracking-widest"
+          />
+        </Field>
+        <Checkbox
+          label={t`Trust this browser for 30 days`}
+          description={t`It won't ask for a code here again. Not on a shared computer.`}
+          checked={trust()}
+          onChange={setTrust}
+        />
+        <Button type="submit" variant="primary" size="lg" loading={props.state.busy} class="w-full">
+          {t`Verify`}
         </Button>
+        <Show when={other()}>
+          {(next) => (
+            <button
+              type="button"
+              class={cx(link, "self-center text-sm font-normal")}
+              onClick={() => setMethod(next())}
+            >
+              {next() === "backup_code"
+                ? t`Use a backup code instead`
+                : t`Use the authenticator app`}
+            </button>
+          )}
+        </Show>
       </form>
     </AuthLayout>
   )
 }
 
-/** The field a refused setup or join points at, from the server's answer. */
-const fieldOf = (error: unknown) =>
-  errorKind(error) === "forbidden" ? "token" : (validationField(error) ?? "form")
+export const ForgotPasswordPage = () => {
+  const [sent, setSent] = createSignal(false)
+  const [pending, setPending] = createSignal(false)
+  const [failed, setFailed] = createSignal<string>()
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault()
+    const email = String(new FormData(event.currentTarget as HTMLFormElement).get("email") ?? "")
+    setPending(true)
+    setFailed(undefined)
+    try {
+      await callApi((api) => api.auth.requestPasswordReset({ payload: { email: email.trim() } }))
+      setSent(true)
+    } catch (error) {
+      setFailed(
+        errorKind(error) === "rateLimited"
+          ? t`Too many attempts. Wait a minute and try again.`
+          : errorKind(error) === "network"
+            ? t`Cannot reach the server. Check your connection.`
+            : t`Password resets are not available here. Ask the workspace owner.`,
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <AuthLayout
+      title={t`Reset your password`}
+      description={
+        sent()
+          ? t`If an account uses that address, a link to set a new password is on its way. It works for one hour.`
+          : t`Enter your account's email and we'll send you a link.`
+      }
+      footer={
+        <a href="/sign-in" class={cx(link, "font-normal")}>
+          {t`Back to sign in`}
+        </a>
+      }
+    >
+      <Show
+        when={!sent()}
+        fallback={
+          <LinkButton
+            href="/sign-in"
+            variant="primary"
+            size="lg"
+            class="w-full"
+          >{t`Back to sign in`}</LinkButton>
+        }
+      >
+        <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+          <Field label={t`Email`} error={failed()}>
+            <Input name="email" type="email" autocomplete="email" required />
+          </Field>
+          <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
+            {t`Send the link`}
+          </Button>
+        </form>
+      </Show>
+    </AuthLayout>
+  )
+}
+
+export const ResetPasswordPage = (props: { token?: string }) => {
+  const [done, setDone] = createSignal(false)
+  const [pending, setPending] = createSignal(false)
+  const [failed, setFailed] = createSignal<string>()
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault()
+    const password = String(
+      new FormData(event.currentTarget as HTMLFormElement).get("password") ?? "",
+    )
+    setPending(true)
+    setFailed(undefined)
+    try {
+      await callApi((api) =>
+        api.auth.resetPassword({ payload: { token: props.token ?? "", password } }),
+      )
+      setDone(true)
+    } catch (error) {
+      setFailed(
+        errorKind(error) === "validation" && validationField(error) === "password"
+          ? t`Choose a longer password.`
+          : t`This link has expired or was used already. Ask for a new one.`,
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <AuthLayout
+      title={done() ? t`Password changed` : t`Choose a new password`}
+      description={done() ? t`Sign in with your new password.` : undefined}
+    >
+      <Show
+        when={!done()}
+        fallback={
+          <LinkButton
+            href="/sign-in"
+            variant="primary"
+            size="lg"
+            class="w-full"
+          >{t`Sign in`}</LinkButton>
+        }
+      >
+        <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+          <PasswordField error={failed()} />
+          <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
+            {t`Save the password`}
+          </Button>
+        </form>
+      </Show>
+    </AuthLayout>
+  )
+}
+
+const text = (form: HTMLFormElement, name: string) => {
+  const value = new FormData(form).get(name)
+  return typeof value === "string" ? value.trim() : ""
+}
+
+/** Signs in with what was just set up, then opens the app; a refusal leaves for the sign-in page. */
+const signInAfter = async (email: string, password: string) => {
+  const result = await liveSignInDeps()
+    .credentials({ email, password })
+    .catch(() => null)
+  enter(result?._tag === "SignedIn" ? "/" : "/sign-in")
+}
+
+const PasswordField = (props: { error?: string }) => {
+  const minimum = FIELD_LIMITS.passwordMin
+  return (
+    <Field label={t`Password`} help={t`At least ${minimum} characters.`} error={props.error}>
+      <Input
+        name="password"
+        type="password"
+        autocomplete="new-password"
+        minLength={FIELD_LIMITS.passwordMin}
+        required
+      />
+    </Field>
+  )
+}
 
 export const SetupPage = (props: { token?: string }) => {
-  const finish = useFinish()
   const [pending, setPending] = createSignal(false)
   const [failure, setFailure] = createSignal<{ field: string; message: string }>()
   const errorFor = (field: string) => (failure()?.field === field ? failure()?.message : undefined)
@@ -225,7 +556,7 @@ export const SetupPage = (props: { token?: string }) => {
       await callApi((api) => api.setup.complete({ payload: input }))
     } catch (error) {
       setPending(false)
-      const field = fieldOf(error)
+      const field = errorKind(error) === "forbidden" ? "token" : (validationField(error) ?? "form")
       setFailure({
         field,
         message:
@@ -239,9 +570,7 @@ export const SetupPage = (props: { token?: string }) => {
       })
       return
     }
-    const signedIn = await post("sign-in/email", { email: input.email, password: input.password })
-    setPending(false)
-    await finish(signedIn.ok ? "/" : "/login")
+    await signInAfter(input.email, input.password)
   }
 
   return (
@@ -283,23 +612,7 @@ export const SetupPage = (props: { token?: string }) => {
   )
 }
 
-const PasswordField = (props: { error?: string }) => {
-  const minimum = FIELD_LIMITS.passwordMin
-  return (
-    <Field label={t`Password`} help={t`At least ${minimum} characters.`} error={props.error}>
-      <Input
-        name="password"
-        type="password"
-        autocomplete="new-password"
-        minLength={FIELD_LIMITS.passwordMin}
-        required
-      />
-    </Field>
-  )
-}
-
 export const JoinPage = (props: { token: string }) => {
-  const finish = useFinish()
   const preview = useQuery(() => invitePreviewQuery(props.token))
   const [pending, setPending] = createSignal(false)
   const [failed, setFailed] = createSignal<string>()
@@ -325,22 +638,18 @@ export const JoinPage = (props: { token: string }) => {
       )
       return
     }
-    const email = preview.data?.email ?? ""
-    const signedIn = await post("sign-in/email", { email, password })
-    setPending(false)
-    await finish(signedIn.ok ? "/" : "/login")
+    await signInAfter(preview.data?.email ?? "", password)
   }
 
   return (
     <AuthLayout
       title={preview.data ? t`Join ${preview.data.workspaceName}` : t`Join the workspace`}
       description={
-        <Show
-          when={!preview.isError}
-          fallback={t`This invite has expired or was already used. Ask for a new one.`}
-        >
-          {preview.data ? t`You are invited as ${preview.data.email}.` : t`Checking the invite…`}
-        </Show>
+        preview.isError
+          ? t`This invite has expired or was already used. Ask for a new one.`
+          : preview.data
+            ? t`You are invited as ${preview.data.email}.`
+            : t`Checking the invite…`
       }
     >
       <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
