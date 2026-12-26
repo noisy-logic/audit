@@ -7,7 +7,10 @@
 --   * `ai_proposals` names the items a proposal touches (`subjects`) and keeps the error of one
 --     that failed in `result`.
 --   * `ai_digests` holds the projects' digest switch, which core kept on `projects.ai_digest` and
---     `projects.ai_digest_enabled_by`, with the delegation that lets the digest post as them.
+--     `projects.ai_digest_enabled_by`, with the delegation that lets the digest post as them and
+--     the channel they chose (core posted to the project's channel: copy that one over).
+--   * `ai_reembeds` holds the latest request to embed everything again and when it ran, which
+--     core read from its audit entries (`ai.reembed_requested`, `ai.reembedded`).
 --
 -- Rows go with their person and their item: the keys to core's tables cascade as they did.
 
@@ -146,14 +149,26 @@ create table embeddings (
 create unique index embeddings_entity_chunk_uniq on embeddings using btree (entity_id, chunk);
 create index embeddings_vector_idx on embeddings using hnsw (vector public.halfvec_cosine_ops);
 
--- A project's weekly digest: on while a row exists, posted as the person who turned it on through
--- the delegation they gave.
+-- A project's weekly digest: on while a row exists, posted in the channel they chose as the person
+-- who turned it on, through the delegation they gave.
 create table ai_digests (
   project_id uuid not null,
   enabled_by uuid not null,
   delegation_id text not null,
+  channel_id uuid not null,
   created_at timestamp with time zone default now() not null,
   constraint ai_digests_pkey primary key (project_id),
   constraint ai_digests_project_id_projects_id_fkey foreign key (project_id) references public.projects (id) on delete cascade,
-  constraint ai_digests_enabled_by_user_id_fkey foreign key (enabled_by) references public."user" (id) on delete cascade
+  constraint ai_digests_enabled_by_user_id_fkey foreign key (enabled_by) references public."user" (id) on delete cascade,
+  constraint ai_digests_channel_id_entities_id_fkey foreign key (channel_id) references public.entities (id) on delete cascade
+);
+
+-- One row: the latest request to embed everything again, and when its run queued the items.
+create table ai_reembeds (
+  id integer default 1 not null,
+  requested_at timestamp with time zone not null,
+  completed_at timestamp with time zone,
+  queued integer,
+  constraint ai_reembeds_pkey primary key (id),
+  constraint ai_reembeds_singleton check ((id = 1))
 );

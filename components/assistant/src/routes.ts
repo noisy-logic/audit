@@ -29,6 +29,17 @@ const ChatInput = Schema.Struct({
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(8000)),
 })
 
+/** The latest request to embed everything again, as the admin's maintenance page shows it. */
+export interface ReembedStatus {
+  readonly state: "idle" | "queued" | "done"
+  readonly requestedAt: Date | null
+  readonly completedAt: Date | null
+  /** Items the latest run queued. */
+  readonly count: number | null
+  /** Passages still waiting for their vector. */
+  readonly waiting: number
+}
+
 const STATUSES: ReadonlyArray<string> = ["pending", "approved", "rejected", "expired", "failed"]
 
 export interface RouteDeps {
@@ -41,7 +52,11 @@ export interface RouteDeps {
   readonly chat: Chat
   /** Tells open tabs that whether AI is there changed: for everyone, or one person. */
   readonly announce: (userId?: string) => Promise<void>
-  readonly reembed: () => Promise<number>
+  /** Embedding everything again: asking for it, and how the latest request went. */
+  readonly reembed: {
+    readonly request: () => Promise<void>
+    readonly status: () => Promise<ReembedStatus>
+  }
 }
 
 export const assistantRoutes = (deps: RouteDeps) => {
@@ -106,10 +121,10 @@ export const assistantRoutes = (deps: RouteDeps) => {
   route("GET", "/proposals", async ({ query, user }) => {
     const status = query.get("status")
     return json(
-      await proposals.list(
-        user.id,
-        status !== null && STATUSES.includes(status) ? (status as ProposalStatus) : null,
-      ),
+      await proposals.list(user.id, {
+        status: status !== null && STATUSES.includes(status) ? (status as ProposalStatus) : null,
+        conversationId: query.get("conversationId"),
+      }),
     )
   })
   route("POST", "/proposals/:proposalId/accept", async ({ params, person }) =>
@@ -192,5 +207,9 @@ export const assistantRoutes = (deps: RouteDeps) => {
       byProvider: await group("provider_id"),
     })
   })
-  configure("POST", "/admin/reembed", async () => json({ queued: await deps.reembed() }))
+  configure("GET", "/admin/reembed", async () => json(await deps.reembed.status()))
+  configure("POST", "/admin/reembed", async () => {
+    await deps.reembed.request()
+    return json({ queued: true })
+  })
 }

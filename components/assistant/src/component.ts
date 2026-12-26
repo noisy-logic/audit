@@ -24,6 +24,7 @@ export interface AssistantOptions {
 }
 
 const EMBED_JOB = "embed"
+const REEMBED_JOB = "reembed"
 
 const itemIdsOf = (data: unknown): ReadonlyArray<string> =>
   typeof data === "object" &&
@@ -46,7 +47,12 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
     }
     const retrieval = createRetrieval(host, config, access, models, queue)
     const toolbox = createToolbox(host, workspaceTools(host, retrieval))
-    const proposals = createProposals(host, access, toolbox)
+    const proposals = createProposals(
+      host,
+      access,
+      toolbox,
+      async (userId) => (await config.preferences(userId)).autoApproveTools,
+    )
     const chat = createChat({ host, access, models, conversations, proposals, toolbox })
 
     /** Whether AI is there changed: for everyone, or for one person. */
@@ -65,7 +71,33 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       proposals,
       chat,
       announce,
-      reembed: () => retrieval.rebuild(),
+      reembed: {
+        request: async () => {
+          await host.db.query(
+            `insert into ai_reembeds (id, requested_at) values (1, now())
+             on conflict (id) do update set requested_at = now(), completed_at = null,
+               queued = null`,
+          )
+          await host.jobs.enqueue(REEMBED_JOB, {}, { singletonKey: REEMBED_JOB })
+        },
+        status: async () => {
+          const [row] = await host.db.query<{
+            requested_at: Date
+            completed_at: Date | null
+            queued: number | null
+          }>("select requested_at, completed_at, queued from ai_reembeds where id = 1")
+          const [waiting] = await host.db.query<{ count: number }>(
+            "select count(*)::int as count from embeddings where vector is null",
+          )
+          return {
+            state: row === undefined ? "idle" : row.completed_at === null ? "queued" : "done",
+            requestedAt: row?.requested_at ?? null,
+            completedAt: row?.completed_at ?? null,
+            count: row?.queued ?? null,
+            waiting: waiting?.count ?? 0,
+          }
+        },
+      },
     })
 
     // The assistant's own side of its extension point: other components ask whether to show AI.
@@ -87,8 +119,11 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       { durable: true },
     )
     host.jobs.handle(EMBED_JOB, (data) => retrieval.index(itemIdsOf(data)))
-    host.jobs.handle("reembed", async () => {
-      await retrieval.rebuild()
+    host.jobs.handle(REEMBED_JOB, async () => {
+      const queued = await retrieval.rebuild()
+      await host.db.query("update ai_reembeds set completed_at = now(), queued = $1 where id = 1", [
+        queued,
+      ])
     })
 
     // A role changed: whether AI is there may have changed for those people.

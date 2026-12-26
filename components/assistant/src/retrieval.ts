@@ -91,7 +91,7 @@ export const createRetrieval = (
   queue: { readonly embed: (itemIds: ReadonlyArray<string>) => Promise<void> },
 ): Retrieval => {
   /** The embedding provider while semantic search is on, else `null`. */
-  const embedder = async (): Promise<ProviderConfig | null> => {
+  const embeddingProvider = async (): Promise<ProviderConfig | null> => {
     const settings = await config.settings()
     if (!settings.enabled || !settings.features.semantic_search) return null
     if (settings.embeddingProviderId === null) return null
@@ -99,6 +99,21 @@ export const createRetrieval = (
     return provider?.embeddingModel === null || provider?.embeddingDimensions === null
       ? null
       : provider
+  }
+
+  /**
+   * The embedding provider whose vectors fit the column. One of another size (a model changed
+   * since the last `rebuild`) is not used: passages are kept by their words until an admin
+   * embeds everything again, rather than every job failing on the size.
+   */
+  const embedder = async (): Promise<ProviderConfig | null> => {
+    const provider = await embeddingProvider()
+    if (provider === null) return null
+    const [column] = await host.db.query<{ type: string }>(
+      `select format_type(atttypid, atttypmod) as type from pg_attribute
+       where attrelid = 'embeddings'::regclass and attname = 'vector'`,
+    )
+    return column?.type === `halfvec(${provider.embeddingDimensions})` ? provider : null
   }
 
   const embed = async (
@@ -288,7 +303,7 @@ export const createRetrieval = (
   }
 
   const rebuild: Retrieval["rebuild"] = async () => {
-    const provider = await embedder()
+    const provider = await embeddingProvider()
     const dimensions = provider?.embeddingDimensions ?? 1536
     await host.db.transaction(async (tx) => {
       await tx.query("delete from embeddings")

@@ -117,17 +117,16 @@ describe("the model never gets text the person may not read", () => {
       createdBy: ana.id,
       restricted: true,
     })
-    await world.host.emit({
-      type: "ItemsIndexed",
-      entityId: null,
-      projectId: null,
-      actorId: null,
-      data: {
-        reason: "reindex",
-        items: [...world.host.itemStore.values()].map((item) => ({ id: item.id, type: item.type })),
-      },
-    })
+    // The provider's vectors are 8 long: embedding everything again fits the column to them.
+    const requested = await call(world, world.owner, "POST", "/admin/reembed")
+    expect(requested).toMatchObject({ status: 200, body: { queued: true } })
     await world.host.runJobs()
+    await world.host.runJobs()
+    const status = (await call(world, world.owner, "GET", "/admin/reembed")).body
+    expect(status).toMatchObject({ state: "done", count: world.host.itemStore.size, waiting: 0 })
+    const [embedded] = await world.host.sql<Array<{ count: number }>>`
+      select count(*)::int as count from component_assistant.embeddings where vector is not null`
+    expect(embedded?.count).toBeGreaterThan(0)
     world.model.script.push(
       { call: { name: "search_workspace", input: { query: "launch" } } },
       { text: "It moves to March." },

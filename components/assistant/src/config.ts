@@ -119,6 +119,34 @@ export const PreferencesInput = Schema.Struct({
   generativeUi: Schema.optionalKey(Schema.Boolean),
 })
 
+/** A person's own choices: tools that may act without asking, and generated blocks in answers. */
+export interface Preferences {
+  /** Full names of auto-approvable tools whose proposals are made at once, as the assistant. */
+  readonly autoApproveTools: ReadonlyArray<string>
+  readonly generativeUi: boolean
+}
+
+/** The workspace's providers and settings, and each person's preferences. */
+export interface Config {
+  readonly settings: () => Promise<Settings>
+  readonly saveSettings: (input: typeof SettingsInput.Type) => Promise<Settings>
+  readonly providers: () => Promise<ReadonlyArray<ProviderView>>
+  readonly createProvider: (input: typeof ProviderInput.Type) => Promise<ProviderView>
+  readonly updateProvider: (
+    providerId: string,
+    patch: typeof ProviderPatch.Type,
+  ) => Promise<ProviderView>
+  readonly deleteProvider: (providerId: string) => Promise<void>
+  readonly recordTest: (providerId: string, ok: boolean, error: string | null) => Promise<void>
+  /** What a call to the provider needs, its key opened for the call; `null` when it is gone. */
+  readonly providerConfig: (providerId: string) => Promise<ProviderConfig | null>
+  readonly preferences: (userId: string) => Promise<Preferences>
+  readonly savePreferences: (
+    userId: string,
+    input: typeof PreferencesInput.Type,
+  ) => Promise<Preferences>
+}
+
 /** A provider as an admin sees it: never its key, only whether it has one and its end. */
 export interface ProviderView {
   readonly id: string
@@ -187,7 +215,7 @@ const checkBaseUrl = (kind: ProviderKind, raw: string | undefined) => {
   return value
 }
 
-export const createConfig = (host: ServerHost) => {
+export const createConfig = (host: ServerHost): Config => {
   const providerRow = async (providerId: string) => {
     if (!isUuid(providerId)) return undefined
     const [row] = await host.db.query<ProviderRow>("select * from ai_providers where id = $1", [
@@ -337,7 +365,6 @@ export const createConfig = (host: ServerHost) => {
     )
   }
 
-  /** What a call to the provider needs, its key opened for the call; `null` when it is gone. */
   const providerConfig = async (providerId: string): Promise<ProviderConfig | null> => {
     const row = await providerRow(providerId)
     if (row === undefined) return null
@@ -352,7 +379,7 @@ export const createConfig = (host: ServerHost) => {
     }
   }
 
-  const preferences = async (userId: string) => {
+  const preferences = async (userId: string): Promise<Preferences> => {
     const [row] = await host.db.query<{
       auto_approve_tools: ReadonlyArray<string>
       generative_ui: boolean
@@ -394,8 +421,6 @@ export const createConfig = (host: ServerHost) => {
     savePreferences,
   }
 }
-
-export type Config = ReturnType<typeof createConfig>
 
 /** Whether `value` looks like an id, before it goes into a query typed `uuid`. */
 export const isUuid = (value: string): boolean =>

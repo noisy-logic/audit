@@ -12,6 +12,9 @@ const SEPARATOR = "__"
 const TOOL_NAME = /^[a-z][a-z0-9_]{0,39}$/
 
 export interface ToolEntry extends AssistantToolInfo {
+  readonly acceptedAs: "assistant" | "person"
+  /** Only ever for a tool whose proposals the assistant makes (`acceptedAs: "assistant"`). */
+  readonly autoApprovable: boolean
   /** The name the model sees. */
   readonly fullName: string
   /** The component that offers it; `null` for the assistant's own. */
@@ -34,6 +37,8 @@ export const createToolbox = (host: ServerHost, own: AssistantToolProvider): Too
         )
         .map((tool): ToolEntry => ({
           ...tool,
+          acceptedAs: tool.acceptedAs === "person" ? "person" : "assistant",
+          autoApprovable: tool.autoApprovable === true && tool.acceptedAs !== "person",
           description: tool.description.slice(0, 1000),
           fullName: componentId === null ? tool.name : `${componentId}${SEPARATOR}${tool.name}`,
           componentId,

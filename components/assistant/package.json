@@ -17,6 +17,9 @@
     "effect": "4.1.4"
   },
   "devDependencies": {
+    "@audit/application": "workspace:*",
+    "@audit/domain": "workspace:*",
+    "@audit/editor": "workspace:*",
     "@audit/server": "workspace:*",
     "@audit/testkit": "workspace:*"
   }

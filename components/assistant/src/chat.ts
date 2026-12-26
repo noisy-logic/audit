@@ -3,14 +3,17 @@
  * text; its tool calls then run one by one as the person, each only after the assistant checked
  * again that AI is there for them, and the next step starts with their results. A read tool's
  * result is kept only when the person may read every item it was drawn from; a proposing tool
- * leaves a proposal. The stream ends with the request's hold on the person, and with their access
- * to any item an answer was drawn from.
+ * leaves a proposal, made at once when the person auto-approves its tool. An answer is stored with
+ * its `[[wikilinks]]` resolved among what the person may read. The stream ends with the request's
+ * hold on the person, and with their access to any item an answer was drawn from.
  */
 import type { ComponentUserRequest, ServerHost } from "@audit/component-sdk/server"
 import { GENERATIVE_UI_INSTRUCTIONS } from "@audit/genui/prompt"
+import { BLOCK_LANGUAGES, splitAnswer } from "@audit/genui/segments"
+import { replaceStringLiterals, stringLiterals } from "@audit/genui/strings"
 import { type Access, type Allowed, estimateTokens } from "./access.ts"
 import { type Conversations, type Message, type Part, plainAnswer } from "./conversations.ts"
-import { messageOf } from "./http.ts"
+import { messageOf, refusalOf } from "./http.ts"
 import type * as Prompt from "effect/ai/Prompt"
 import type { ModelMessage, Models, ModelTool } from "./models.ts"
 import type { Proposals } from "./proposals.ts"
@@ -57,6 +60,37 @@ export const systemPrompt = (locale: string, generativeUi: boolean): string =>
     ...(generativeUi ? [GENERATIVE_UI_INSTRUCTIONS] : []),
     `Answer in the user's interface language (${locale}).`,
   ].join("\n\n")
+
+const FENCE = "```"
+
+/**
+ * An answer as it is stored for the person it answers: its wikilinks resolved among what they may
+ * read, in the prose and in every string of every generated block, whose Markdown strings render
+ * with the same live links.
+ */
+export const writtenAnswer = async (host: ServerHost, userId: string, text: string) => {
+  const segments = splitAnswer(text)
+  if (!segments.some((segment) => segment.kind === "block")) {
+    return host.richText.resolveLinks(userId, text)
+  }
+  const parts: Array<string> = []
+  for (const segment of segments) {
+    if (segment.kind === "markdown") {
+      parts.push(await host.richText.resolveLinks(userId, segment.text))
+      continue
+    }
+    const resolved = new Map<string, string>()
+    for (const literal of stringLiterals(segment.program)) {
+      if (!literal.includes("[[") || resolved.has(literal)) continue
+      resolved.set(literal, await host.richText.resolveLinks(userId, literal))
+    }
+    const program = replaceStringLiterals(segment.program, (value) => resolved.get(value))
+    parts.push(
+      [`${FENCE}${BLOCK_LANGUAGES[0]}`, program, ...(segment.closed ? [FENCE] : [])].join("\n"),
+    )
+  }
+  return parts.join("\n\n")
+}
 
 /** A tool call's arguments with every generated block as its text: they become items' text. */
 const plainArguments = (value: unknown): unknown => {
@@ -180,26 +214,38 @@ export const createChat = (deps: {
             proposalId: null,
           }
         }
-        const proposalId = await proposals.create({
-          userId: user.id,
+        const proposed = await proposals.propose(person, {
+          tool: entry,
           conversationId,
-          command: entry.fullName,
           input: answer.input,
-          preview: { summary: answer.summary, fields: answer.fields },
+          preview: {
+            summary: answer.summary,
+            fields: answer.fields,
+            ...(answer.diff === undefined ? {} : { diff: answer.diff }),
+          },
           subjects: itemIds,
         })
-        emit({ type: "proposal", proposalId })
+        emit({ type: "proposal", proposalId: proposed.proposalId })
         return {
           part: {
             type: "tool-result",
             callId,
             name,
-            output: { proposalId, status: "pending", summary: answer.summary },
+            output: {
+              proposalId: proposed.proposalId,
+              status: proposed.status,
+              summary: answer.summary,
+              ...(proposed.status === "pending" ? {} : { result: proposed.result }),
+            },
             itemIds,
           },
-          proposalId,
+          proposalId: proposed.proposalId,
         }
       } catch (error) {
+        // A refusal goes back to the model to correct itself; anything else is ours to look at.
+        if (refusalOf(error) === undefined) {
+          host.log.warn(`The tool ${name} failed`, { error: messageOf(error) })
+        }
         return failed(messageOf(error))
       }
     }
@@ -257,7 +303,16 @@ export const createChat = (deps: {
       if (reported !== undefined) emit({ type: "usage", ...reported })
       const said: Array<Part> = [
         ...(answer.length > 0
-          ? [{ type: "text" as const, text: session.generativeUi ? answer : plainAnswer(answer) }]
+          ? [
+              {
+                type: "text" as const,
+                text: await writtenAnswer(
+                  host,
+                  user.id,
+                  session.generativeUi ? answer : plainAnswer(answer),
+                ),
+              },
+            ]
           : []),
         ...calls.map((one): Part => ({
           type: "tool-call",

@@ -42,6 +42,45 @@ export interface Conversation {
   readonly updatedAt: Date
 }
 
+/** A conversation as its person exports it: masked as they may read it now. */
+export interface ExportedConversation extends Conversation {
+  readonly messages: ReadonlyArray<Message>
+}
+
+/** A person's conversations, their messages, and how stored answers read back. */
+export interface Conversations {
+  /** The person's own conversation; someone else's, or a missing one, is refused as not found. */
+  readonly own: (userId: string, conversationId: string) => Promise<Conversation>
+  /** Their latest 50, most recently used first. */
+  readonly list: (userId: string) => Promise<ReadonlyArray<Conversation>>
+  /** A new one; a context item the person may not read is refused as not found. */
+  readonly create: (
+    userId: string,
+    input: { readonly title?: string; readonly contextEntityId?: string },
+  ) => Promise<Conversation>
+  readonly remove: (userId: string, conversationId: string) => Promise<void>
+  /** Every stored message, in order, as stored: pass them through `visible` before showing. */
+  readonly messages: (conversationId: string) => Promise<ReadonlyArray<Message>>
+  /** Stores messages in order, in one transaction: a call is never kept without its result. */
+  readonly append: (
+    conversationId: string,
+    entries: ReadonlyArray<{ readonly role: Message["role"]; readonly parts: ReadonlyArray<Part> }>,
+  ) => Promise<void>
+  /**
+   * Stored messages as `userId` may see them now: each tool result about an item they may no
+   * longer read is masked. With `plain`, answers lose their generated blocks for their text.
+   */
+  readonly visible: (
+    userId: string,
+    rows: ReadonlyArray<Message>,
+    plain: boolean,
+  ) => Promise<ReadonlyArray<Message>>
+  /** Everything a person said to the assistant and it answered, masked as they may read it now. */
+  readonly exportFor: (userId: string) => Promise<ReadonlyArray<ExportedConversation>>
+  /** Deletes conversations idle longer than `days`, with their messages and proposals. */
+  readonly purgeIdle: (days: number) => Promise<number>
+}
+
 /** What a masked result holds instead of its output. */
 export const REDACTED_OUTPUT = {
   redacted: "This result is hidden because you no longer have access to an item it was about.",
@@ -63,7 +102,7 @@ const subjectsOf = (part: Extract<Part, { type: "tool-result" }>, input: unknown
 export const plainAnswer = (text: string): string =>
   hasGeneratedBlocks(text) ? textVersion(text) : text
 
-export const createConversations = (host: ServerHost) => {
+export const createConversations = (host: ServerHost): Conversations => {
   const own = async (userId: string, conversationId: string): Promise<Conversation> => {
     if (!isUuid(conversationId)) throw notFound()
     // Someone else's conversation reads as missing.
@@ -141,11 +180,7 @@ export const createConversations = (host: ServerHost) => {
       )
     ).map((row) => ({ id: row.id, role: row.role, parts: row.parts, createdAt: row.created_at }))
 
-  /** Stores messages in order, in one transaction: a call is never kept without its result. */
-  const append = async (
-    conversationId: string,
-    entries: ReadonlyArray<{ readonly role: Message["role"]; readonly parts: ReadonlyArray<Part> }>,
-  ) => {
+  const append: Conversations["append"] = async (conversationId, entries) => {
     await host.db.transaction(async (tx) => {
       // Strictly rising times, so messages stored in one go keep their order.
       const at = Date.now()
@@ -167,15 +202,7 @@ export const createConversations = (host: ServerHost) => {
     })
   }
 
-  /**
-   * Stored messages as `userId` may see them now: each tool result about an item they may no
-   * longer read is masked. With `plain`, answers lose their generated blocks for their text.
-   */
-  const visible = async (
-    userId: string,
-    rows: ReadonlyArray<Message>,
-    plain: boolean,
-  ): Promise<ReadonlyArray<Message>> => {
+  const visible: Conversations["visible"] = async (userId, rows, plain) => {
     const inputs = new Map<string, unknown>()
     const asked = new Set<string>()
     for (const row of rows) {
@@ -204,7 +231,6 @@ export const createConversations = (host: ServerHost) => {
     }))
   }
 
-  /** Everything a person said to the assistant and it answered, masked as they may read it now. */
   const exportFor = async (userId: string) => {
     const conversations = await list(userId)
     return Promise.all(
@@ -215,7 +241,6 @@ export const createConversations = (host: ServerHost) => {
     )
   }
 
-  /** Conversations idle longer than `days`, with their messages and proposals. */
   const purgeIdle = async (days: number) => {
     const removed = await host.db.query<{ id: string }>(
       `delete from ai_conversations where updated_at < now() - make_interval(days => $1)
@@ -227,5 +252,3 @@ export const createConversations = (host: ServerHost) => {
 
   return { own, list, create, remove, messages, append, visible, exportFor, purgeIdle }
 }
-
-export type Conversations = ReturnType<typeof createConversations>

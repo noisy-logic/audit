@@ -35,12 +35,44 @@ export interface Allowed {
   readonly generativeUi: boolean
 }
 
+/** Tokens a model call used. */
+export interface TokenCount {
+  readonly inputTokens: number
+  readonly outputTokens: number
+}
+
+/** A model call recorded before it is made, with an estimate. */
+export interface UsageReservation {
+  /** Puts in what the call really used. */
+  readonly settle: (tokens: TokenCount) => Promise<void>
+}
+
+/** Whether there is AI for a person, and the metering of each call against their budget. */
+export interface Access {
+  readonly availability: (userId: string) => Promise<Availability>
+  /**
+   * What a call for `userId` needs, checked now: AI there for them, `feature` on and budget left.
+   * Refuses otherwise, before any provider is reached.
+   */
+  readonly allow: (userId: string, feature: Feature) => Promise<Allowed>
+  /** Records a call before it is made, with an estimate; `settle` puts in what it really used. */
+  readonly reserve: (entry: {
+    readonly userId: string | null
+    readonly providerId: string
+    readonly feature: Feature | "embedding" | "connection_test"
+    readonly model: string
+    readonly estimate: number
+  }) => Promise<UsageReservation>
+  /** Tokens the person used this calendar month (UTC). */
+  readonly usedTokens: (userId: string, now?: Date) => Promise<number>
+}
+
 const startOfMonth = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 
 /** About four characters per token, for a reservation before the provider reports its count. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4)
 
-export const createAccess = (host: ServerHost, config: Config) => {
+export const createAccess = (host: ServerHost, config: Config): Access => {
   const usedTokens = async (userId: string, now = new Date()) => {
     const [row] = await host.db.query<{ used: number }>(
       `select coalesce(sum(input_tokens + output_tokens), 0)::int as used from ai_usage
@@ -82,10 +114,6 @@ export const createAccess = (host: ServerHost, config: Config) => {
     }
   }
 
-  /**
-   * What a call for `userId` needs, checked now: AI there for them, `feature` on and budget left.
-   * Refuses otherwise, before any provider is reached.
-   */
   const allow = async (userId: string, feature: Feature): Promise<Allowed> => {
     const found = await check(userId)
     if (found.reason === "off") throw unavailable("AI is off for this workspace")
@@ -106,14 +134,7 @@ export const createAccess = (host: ServerHost, config: Config) => {
     }
   }
 
-  /** Records a call before it is made, with an estimate; `settle` puts in what it really used. */
-  const reserve = async (entry: {
-    readonly userId: string | null
-    readonly providerId: string
-    readonly feature: Feature | "embedding" | "connection_test"
-    readonly model: string
-    readonly estimate: number
-  }) => {
+  const reserve: Access["reserve"] = async (entry) => {
     const id = crypto.randomUUID()
     await host.db.query(
       `insert into ai_usage (id, user_id, provider_id, feature, model, input_tokens)
@@ -121,7 +142,7 @@ export const createAccess = (host: ServerHost, config: Config) => {
       [id, entry.userId, entry.providerId, entry.feature, entry.model, entry.estimate],
     )
     return {
-      settle: async (tokens: { readonly inputTokens: number; readonly outputTokens: number }) => {
+      settle: async (tokens) => {
         await host.db.query(
           "update ai_usage set input_tokens = $2, output_tokens = $3 where id = $1",
           [id, tokens.inputTokens, tokens.outputTokens],
@@ -132,5 +153,3 @@ export const createAccess = (host: ServerHost, config: Config) => {
 
   return { availability, allow, reserve, usedTokens }
 }
-
-export type Access = ReturnType<typeof createAccess>

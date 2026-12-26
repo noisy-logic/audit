@@ -1,9 +1,12 @@
 /**
  * The assistant's own tools over core's services: search, tasks, docs and messages as the person
- * sees them, and proposals to create tasks and docs, comment and post, made once the person
- * accepts. They have the shape every other component's tools have (`AssistantToolProvider`).
+ * sees them, and proposals to create, change, move, assign and link tasks, create and rewrite
+ * docs, comment and post, made once the person accepts. Task changes are made as the assistant
+ * for the person; rewriting a doc is the person's own act once they accept it. They have the shape
+ * every other component's tools have (`AssistantToolProvider`).
  */
-import type { Person, ServerHost } from "@audit/component-sdk/server"
+import type { Person, ServerHost, TaskRelation, TaskSummary } from "@audit/component-sdk/server"
+import { isUuid } from "./config.ts"
 import { notFound, invalid } from "./http.ts"
 import type { Retrieval } from "./retrieval.ts"
 import type { AssistantToolAnswer, AssistantToolInfo, AssistantToolProvider } from "./tools.ts"
@@ -28,6 +31,12 @@ const optionalText = (input: unknown, field: string, max: number): string | unde
   return value
 }
 
+const RELATIONS: ReadonlyArray<TaskRelation> = ["blocks", "relates", "duplicates"]
+
+/** How every text a proposing tool takes is written; the host resolves the links. */
+const MARKDOWN_NOTE =
+  "Text is Markdown; link workspace items as [[Doc title]], [[Doc title#Heading]], [[ENG-142]], [[@Person]] or [[~channel]]."
+
 const object = (
   properties: Readonly<Record<string, unknown>>,
   required: ReadonlyArray<string>,
@@ -44,8 +53,15 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
     mode: "read",
   },
   {
+    name: "my_tasks",
+    description: "List the open tasks assigned to the user, soonest due first.",
+    input: object({}, []),
+    mode: "read",
+  },
+  {
     name: "get_task",
-    description: "Read a task by its key (such as ENG-142): its title, state and description.",
+    description:
+      "Read a task by its key (such as ENG-142): its title, state, description and its board's columns.",
     input: object({ key: STRING }, ["key"]),
     mode: "read",
   },
@@ -58,7 +74,7 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
   },
   {
     name: "whoami",
-    description: "Return the user's name, workspace role and language.",
+    description: "Return the user's id, name, workspace role and language.",
     input: object({}, []),
     mode: "read",
   },
@@ -70,10 +86,43 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
   },
   {
     name: "create_task",
-    description:
-      "Propose creating a task on a board the user can see. The description is Markdown.",
+    description: `Propose creating a task on a board the user can see. Needs a person's approval. ${MARKDOWN_NOTE}`,
     input: object({ boardId: STRING, title: STRING, description: STRING }, ["boardId", "title"]),
     mode: "propose",
+  },
+  {
+    name: "update_task",
+    description: `Propose changing a task's title or description, by its key. ${MARKDOWN_NOTE}`,
+    input: object({ key: STRING, title: STRING, description: STRING }, ["key"]),
+    mode: "propose",
+  },
+  {
+    name: "move_task",
+    description:
+      "Propose moving a task to another column of its board, by the task's key and the column's id or name.",
+    input: object({ key: STRING, column: STRING }, ["key", "column"]),
+    mode: "propose",
+  },
+  {
+    name: "assign_task",
+    description:
+      "Propose assigning a task to people, by the task's key and the people's ids; an empty list unassigns it.",
+    input: object({ key: STRING, assignees: { type: "array", items: STRING } }, [
+      "key",
+      "assignees",
+    ]),
+    mode: "propose",
+  },
+  {
+    name: "link_entities",
+    description:
+      "Link two tasks by their keys: blocks, relates or duplicates. Low-risk: runs without approval if the user allows it.",
+    input: object(
+      { key: STRING, targetKey: STRING, kind: { type: "string", enum: [...RELATIONS] } },
+      ["key", "targetKey", "kind"],
+    ),
+    mode: "propose",
+    autoApprovable: true,
   },
   {
     name: "add_comment",
@@ -89,12 +138,26 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
     mode: "propose",
   },
   {
+    name: "propose_doc_edit",
+    description: `Propose replacing a document's content with the given Markdown. Shows a text diff; nothing changes until approved. ${MARKDOWN_NOTE}`,
+    input: object({ docId: STRING, markdown: STRING }, ["docId", "markdown"]),
+    mode: "propose",
+    // It rewrites what people wrote: the person makes it, once they accept it.
+    acceptedAs: "person",
+  },
+  {
     name: "draft_message",
-    description: "Propose posting a message (Markdown) to a channel the user can read.",
+    description: `Post a message to a channel the user can read. Always needs the user's approval. ${MARKDOWN_NOTE}`,
     input: object({ channelId: STRING, markdown: STRING }, ["channelId", "markdown"]),
     mode: "propose",
   },
 ]
+
+/** Soonest due first, undated last; among the same, the most recently changed. */
+const byDue = (a: TaskSummary, b: TaskSummary) =>
+  (a.dueAt?.getTime() ?? Number.POSITIVE_INFINITY) -
+    (b.dueAt?.getTime() ?? Number.POSITIVE_INFINITY) ||
+  b.updatedAt.getTime() - a.updatedAt.getTime()
 
 const result = (output: unknown, itemIds: ReadonlyArray<string>): AssistantToolAnswer => ({
   kind: "result",
@@ -125,6 +188,26 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
     return task
   }
 
+  /** A column of the task's board by its id or its name, as the person sees the board. */
+  const columnOf = async (userId: string, task: TaskSummary, wanted: string) => {
+    const columns = (await host.tasks.columns(userId, task.boardId)) ?? []
+    const column =
+      columns.find((one) => one.id === wanted) ??
+      columns.find((one) => one.name.toLowerCase() === wanted.trim().toLowerCase())
+    if (column === undefined) throw invalid("Unknown column")
+    return column
+  }
+
+  /** People by id, named as the workspace shows them; an unknown one is refused. */
+  const peopleNamed = async (ids: ReadonlyArray<string>) =>
+    Promise.all(
+      ids.map(async (id) => {
+        const found = isUuid(id) ? await host.people.get(id) : null
+        if (found === null) throw invalid("Unknown person")
+        return found.name
+      }),
+    )
+
   const run = async (
     name: string,
     person: Person,
@@ -139,15 +222,34 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
           hits.map((hit) => hit.itemId),
         )
       }
+      case "my_tasks": {
+        const tasks = (await host.tasks.list(userId, { assignee: userId, open: true })).toSorted(
+          byDue,
+        )
+        return result(
+          tasks.map((task) => ({
+            key: task.key,
+            title: task.title,
+            priority: task.priority,
+            dueAt: task.dueAt,
+          })),
+          tasks.map((task) => task.id),
+        )
+      }
       case "get_task": {
         const task = await taskByKey(userId, text(input, "key", 40))
         const read = await readText(userId, task.id)
+        const columns = (await host.tasks.columns(userId, task.boardId)) ?? []
         return result(
           {
             key: task.key,
             title: task.title,
             done: task.done,
+            priority: task.priority,
             dueAt: task.dueAt,
+            assignees: task.assignees,
+            column: columns.find((column) => column.id === task.columnId)?.name ?? null,
+            columns: columns.map((column) => ({ columnId: column.id, name: column.name })),
             description: read.text,
           },
           [task.id],
@@ -160,7 +262,7 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
       case "whoami": {
         const me = await host.people.get(userId)
         if (me === null) throw notFound()
-        return result({ name: me.name, role: me.role, locale: me.locale }, [])
+        return result({ userId: me.id, name: me.name, role: me.role, locale: me.locale }, [])
       }
       case "list_projects": {
         const projects = (await host.projects.list(userId)).filter((project) => !project.archived)
@@ -190,6 +292,100 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
           ],
           input: { boardId, title, ...(description === undefined ? {} : { description }) },
           itemIds: [boardId],
+        }
+      }
+      case "update_task": {
+        const task = await taskByKey(userId, text(input, "key", 40))
+        const title = optionalText(input, "title", 300)
+        const description = optionalText(input, "description", MAX_TEXT)
+        if (title === undefined && description === undefined) {
+          throw invalid("Give a title or a description")
+        }
+        return {
+          kind: "proposal",
+          summary: `Update task ${task.key} ${task.title}`,
+          fields: [
+            { label: "Task", value: `${task.key} ${task.title}` },
+            ...(title === undefined ? [] : [{ label: "Title", value: title }]),
+            ...(description === undefined ? [] : [{ label: "Description", value: description }]),
+          ],
+          input: {
+            taskId: task.id,
+            ...(title === undefined ? {} : { title }),
+            ...(description === undefined ? {} : { description }),
+          },
+          itemIds: [task.id],
+        }
+      }
+      case "move_task": {
+        const task = await taskByKey(userId, text(input, "key", 40))
+        const column = await columnOf(userId, task, text(input, "column", 300))
+        return {
+          kind: "proposal",
+          summary: `Move task ${task.key} ${task.title} to ${column.name}`,
+          fields: [
+            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Column", value: column.name },
+          ],
+          input: { taskId: task.id, columnId: column.id },
+          itemIds: [task.id],
+        }
+      }
+      case "assign_task": {
+        const task = await taskByKey(userId, text(input, "key", 40))
+        const raw = fieldsOf(input).assignees
+        if (!Array.isArray(raw) || raw.length > 20 || !raw.every((id) => typeof id === "string")) {
+          throw invalid("assignees is a list of up to 20 people's ids")
+        }
+        const assignees = [...new Set(raw as ReadonlyArray<string>)]
+        const names = await peopleNamed(assignees)
+        return {
+          kind: "proposal",
+          summary: `Assign task ${task.key} ${task.title}`,
+          fields: [
+            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Assignees", value: names.length === 0 ? "Nobody" : names.join(", ") },
+          ],
+          input: { taskId: task.id, assignees },
+          itemIds: [task.id],
+        }
+      }
+      case "link_entities": {
+        const task = await taskByKey(userId, text(input, "key", 40))
+        const target = await taskByKey(userId, text(input, "targetKey", 40))
+        const kind = text(input, "kind", 20)
+        if (!(RELATIONS as ReadonlyArray<string>).includes(kind)) {
+          throw invalid("kind is blocks, relates or duplicates")
+        }
+        return {
+          kind: "proposal",
+          summary: `Link tasks (${kind})`,
+          fields: [
+            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Kind", value: kind },
+            { label: "Related task", value: `${target.key} ${target.title}` },
+          ],
+          input: { taskId: task.id, targetId: target.id, kind },
+          itemIds: [task.id, target.id],
+        }
+      }
+      case "propose_doc_edit": {
+        const docId = text(input, "docId", 64)
+        const doc = isUuid(docId) ? await host.docs.content(userId, docId) : null
+        if (doc === null) throw notFound()
+        const markdown = fieldsOf(input).markdown
+        if (typeof markdown !== "string" || markdown.length > 2_000_000) {
+          throw invalid("markdown is the new content, at most 2,000,000 characters")
+        }
+        return {
+          kind: "proposal",
+          summary: `Replace the content of "${doc.title}"`,
+          fields: [{ label: "Document", value: doc.title }],
+          // The doc's text as the person may read it, as the diff's before.
+          diff: { before: doc.markdown, after: markdown },
+          // Accepting refuses the edit once the doc changed since.
+          input: { docId, markdown, baseContentHash: doc.contentHash },
+          itemIds: [docId],
         }
       }
       case "add_comment": {
@@ -255,6 +451,40 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
           ...(fields.description === undefined ? {} : { markdown: value("description") }),
         })
         return { output: { taskId: task.id, key: task.key, title: task.title }, itemIds: [task.id] }
+      }
+      case "update_task": {
+        const task = await host.tasks.update(person, value("taskId"), {
+          ...(fields.title === undefined ? {} : { title: value("title") }),
+          ...(fields.description === undefined ? {} : { markdown: value("description") }),
+        })
+        return { output: { taskId: task.id, key: task.key, title: task.title }, itemIds: [task.id] }
+      }
+      case "move_task": {
+        const task = await host.tasks.move(person, value("taskId"), value("columnId"))
+        return { output: { taskId: task.id, key: task.key }, itemIds: [task.id] }
+      }
+      case "assign_task": {
+        const assignees = Array.isArray(fields.assignees)
+          ? fields.assignees.filter((id): id is string => typeof id === "string")
+          : []
+        const task = await host.tasks.update(person, value("taskId"), { assignees })
+        return { output: { taskId: task.id, key: task.key }, itemIds: [task.id] }
+      }
+      case "link_entities": {
+        await host.tasks.link(
+          person,
+          value("taskId"),
+          value("targetId"),
+          value("kind") as TaskRelation,
+        )
+        return { output: { linked: true }, itemIds: [value("taskId"), value("targetId")] }
+      }
+      case "propose_doc_edit": {
+        const doc = await host.docs.edit(person, value("docId"), {
+          markdown: value("markdown"),
+          baseContentHash: value("baseContentHash"),
+        })
+        return { output: { docId: doc.id, title: doc.title }, itemIds: [doc.id] }
       }
       case "add_comment": {
         await host.tasks.comment(person, value("taskId"), value("markdown"))

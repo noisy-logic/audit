@@ -7,9 +7,12 @@
  *
  * Each tool runs as the person who asked. A `read` tool answers with what it read and the items it
  * drew from; a `propose` tool changes nothing and answers with a proposal, which the person accepts
- * or rejects. Only an accepted proposal reaches `apply`, as `person.assistant()`, after the
- * assistant checked again that the person may still use it; the implementer's own host checks
- * their rights on the items at that moment.
+ * or rejects. Only an accepted proposal reaches `apply`, after the assistant checked again that the
+ * person may still use it; the implementer's own host checks their rights on the items at that
+ * moment. `apply` gets `person.assistant()`, whose list of commands is shorter than the person's,
+ * unless the tool says its change is the person's own to make (`acceptedAs: "person"`). A person
+ * may let the assistant make the proposals of an `autoApprovable` tool without asking; those are
+ * always made as `person.assistant()`, so its shorter list still holds.
  */
 import type { ExtensionRef, Person } from "@audit/component-sdk/server"
 
@@ -30,6 +33,17 @@ export interface AssistantToolInfo {
   }
   /** `read` answers at once; `propose` answers with a proposal the person must accept. */
   readonly mode: "read" | "propose"
+  /**
+   * Who makes an accepted proposal: `assistant` (the default) applies it as `person.assistant()`;
+   * `person` applies it with the accepting person's own handle, for a change the assistant may not
+   * make on its own, such as rewriting what people wrote (`host.docs.edit`).
+   */
+  readonly acceptedAs?: "assistant" | "person"
+  /**
+   * A low-risk change (linking two tasks) a person may let the assistant make without asking, by
+   * naming the tool in their preferences. Ignored for a tool `acceptedAs: "person"`.
+   */
+  readonly autoApprovable?: boolean
 }
 
 /** What a `read` tool read for the person. */
@@ -52,6 +66,8 @@ export interface AssistantToolProposal {
   readonly summary: string
   /** What the person is shown, as label and value pairs. */
   readonly fields: ReadonlyArray<{ readonly label: string; readonly value: string }>
+  /** A text before and after the change, shown as a diff. */
+  readonly diff?: { readonly before: string; readonly after: string }
   /** What `apply` gets back once accepted: JSON. */
   readonly input: unknown
   /** The items it touches (a calendar): masked like a result's for someone who lost them. */
@@ -77,7 +93,10 @@ export interface AssistantToolProvider {
    * text it read can steer it). Throw to refuse; the message goes back to the model.
    */
   readonly run: (name: string, person: Person, input: unknown) => Promise<AssistantToolAnswer>
-  /** Makes an accepted proposal of `name` as `person`, the assistant acting for them. */
+  /**
+   * Makes an accepted proposal of `name` as `person`: the assistant acting for them, or the
+   * person themselves for a tool `acceptedAs: "person"`.
+   */
   readonly apply: (name: string, person: Person, input: unknown) => Promise<AssistantToolApplied>
 }
 
