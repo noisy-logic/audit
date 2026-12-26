@@ -38,6 +38,8 @@ type Common = {
   error?: JSX.Element
   disabled?: boolean
   size?: "sm" | "base"
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
   class?: string
 }
 
@@ -78,6 +80,7 @@ export const Select = (props: SelectProps) => {
       onChange={(option) => option && props.onChange?.(option.value)}
       placeholder={props.placeholder}
       disabled={props.disabled}
+      readOnly={props.readOnly}
       name={props.name}
       validationState={props.error ? "invalid" : "valid"}
       gutter={4}
@@ -160,9 +163,14 @@ export const Combobox = (props: ComboboxProps) => {
       onChange={(option) => props.onChange?.(option?.value)}
       placeholder={props.placeholder}
       disabled={props.disabled}
+      readOnly={props.readOnly}
       validationState={props.error ? "invalid" : "valid"}
       gutter={4}
       triggerMode="focus"
+      // The chosen option's own text in the input shows every option; typing filters.
+      defaultFilter={(option, input) =>
+        input === selected()?.label || option.label.toLowerCase().includes(input.toLowerCase())
+      }
       itemComponent={(itemProps) => (
         <ComboBase.Item item={itemProps.item} class={item}>
           <ComboBase.ItemLabel class="contents">
@@ -240,8 +248,9 @@ export const MultiSelect = (props: MultiSelectProps) => {
       optionDisabled="disabled"
       value={selected()}
       onChange={(options) => props.onChange(options.map((option) => option.value))}
-      placeholder={props.placeholder}
+      placeholder={props.value.length === 0 ? props.placeholder : undefined}
       disabled={props.disabled}
+      readOnly={props.readOnly}
       validationState={props.error ? "invalid" : "valid"}
       gutter={4}
       triggerMode="focus"
@@ -262,7 +271,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
       </ComboBase.Label>
       <ComboBase.Control<Option>
         data-slot="field"
-        class={cx(field(props.size), "h-auto min-h-9 items-start gap-1 py-1 pe-1")}
+        class={cx(field(props.size), "h-auto min-h-9 items-center gap-1 py-1 pe-1")}
         data-invalid={props.error ? "" : undefined}
       >
         {(state) => (
@@ -286,7 +295,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
                   </span>
                 )}
               </For>
-              <ComboBase.Input class={cx(fieldInput, "h-6 min-w-20")} />
+              <ComboBase.Input class={cx(fieldInput, "h-6 min-w-20 basis-20")} />
             </div>
             <ComboBase.Trigger
               class={iconButton("ghost", "sm")}

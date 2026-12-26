@@ -78,3 +78,14 @@ describe("Link", () => {
     expect(link.getAttribute("rel")).toBe("noreferrer noopener")
   })
 })
+
+describe("IconButton with its tooltip", () => {
+  test("still runs its own click handler", async () => {
+    let presses = 0
+    const { screen, user } = render(() => (
+      <IconButton label="Open navigation" icon={Pencil} onClick={() => presses++} />
+    ))
+    await user.click(screen.getByRole("button", { name: "Open navigation" }))
+    expect(presses).toBe(1)
+  })
+})

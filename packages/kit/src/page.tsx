@@ -22,9 +22,7 @@ export type PageHeaderProps = {
 
 /** The head of a directory page: 30 px semibold title, 16 px muted description, no rule under it. */
 export const PageHeader = (props: PageHeaderProps) => (
-  <header
-    class={cx("flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between", props.class)}
-  >
+  <header class={cx("flex items-start justify-between gap-4", props.class)}>
     <div class="min-w-0">
       <div class="flex min-w-0 items-center gap-1.5">
         <Show when={props.icon}>
@@ -78,10 +76,13 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
           <Base.Link
             href={props.type.href}
             current={props.object === undefined}
-            class="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-fg-subtle hover:text-fg data-current:text-fg-strong data-current:font-medium pointer-coarse:min-h-11"
+            class="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-fg-subtle hover:text-fg data-current:text-fg-strong data-current:font-medium pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center"
           >
             {props.type.icon && <props.type.icon size={16} aria-hidden="true" />}
-            {props.type.label}
+            {/* On phones an object page shows the type by its icon only, leaving room for the object. */}
+            <span class={props.object && props.type.icon ? "max-sm:sr-only" : undefined}>
+              {props.type.label}
+            </span>
           </Base.Link>
         </li>
         <Show when={props.object}>

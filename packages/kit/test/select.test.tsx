@@ -73,3 +73,15 @@ describe("MultiSelect", () => {
     expect(value()).toEqual([])
   })
 })
+
+describe("Combobox with a value", () => {
+  test("opening it lists every option, not only the chosen one", async () => {
+    const { screen, user } = render(() => (
+      <Combobox label="Assignee" options={statuses} value="doing" onChange={() => {}} />
+    ))
+    await user.click(screen.getByRole("combobox", { name: "Assignee" }))
+    await user.keyboard("{ArrowDown}")
+    await settle()
+    expect(screen.getAllByRole("option").length).toBe(4)
+  })
+})

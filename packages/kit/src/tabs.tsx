@@ -35,10 +35,7 @@ export const Tabs = (props: TabsProps) => {
       class={cx("flex min-w-0 flex-col", props.class)}
     >
       <div
-        class={cx(
-          "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
-          !isSegmented() && "border-b border-hairline",
-        )}
+        class={cx("flex min-w-0 items-center gap-3", !isSegmented() && "border-b border-hairline")}
       >
         <Base.List
           aria-label={props.label}

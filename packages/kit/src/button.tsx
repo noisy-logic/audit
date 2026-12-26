@@ -24,6 +24,11 @@ export type ButtonProps = Native & {
   trailing?: Icon
   /** Shows a spinner in place of the icon and blocks clicks, keeping the button's width. */
   loading?: boolean
+  /**
+   * Below 640 px only the icon shows (the label stays the accessible name), so a page's actions
+   * keep their place in its header row. Needs `icon`.
+   */
+  collapse?: boolean
 }
 
 export const Button = (props: ButtonProps) => {
@@ -33,16 +38,28 @@ export const Button = (props: ButtonProps) => {
     "icon",
     "trailing",
     "loading",
+    "collapse",
     "class",
     "children",
     "type",
   ])
   const size = () => iconSize[local.size ?? "base"]
+  const square: Record<Size, string> = {
+    xs: "max-sm:w-5",
+    sm: "max-sm:w-6.5",
+    base: "max-sm:w-9",
+    lg: "max-sm:w-10",
+  }
   return (
     <button
       type={local.type ?? "button"}
       {...rest}
-      class={cx(button(local.variant, local.size), local.class)}
+      class={cx(
+        button(local.variant, local.size),
+        local.collapse &&
+          cx("max-sm:px-0 max-sm:pointer-coarse:min-w-11", square[local.size ?? "base"]),
+        local.class,
+      )}
       aria-busy={local.loading || undefined}
       disabled={rest.disabled || local.loading}
     >
@@ -52,7 +69,7 @@ export const Button = (props: ButtonProps) => {
       >
         <Spinner size={size()} />
       </Show>
-      <span class="truncate">{local.children}</span>
+      <span class={local.collapse ? "truncate max-sm:sr-only" : "truncate"}>{local.children}</span>
       {local.trailing && <local.trailing size={size()} class="opacity-60" aria-hidden="true" />}
     </button>
   )
@@ -81,11 +98,26 @@ export const IconButton = (props: IconButtonProps) => {
     "tooltip",
     "type",
   ])
-  const control = (extra: JSX.HTMLAttributes<HTMLButtonElement> = {}) => (
+  // The tooltip's trigger props carry handlers of their own (pointer, focus, click); the caller's
+  // run as well instead of being replaced.
+  const withTooltip = (extra: Record<string, unknown>) => {
+    const merged: Record<string, unknown> = { ...extra }
+    for (const [key, handler] of Object.entries(rest)) {
+      const own = extra[key]
+      if (!key.startsWith("on") || typeof handler !== "function" || typeof own !== "function")
+        continue
+      merged[key] = (event: Event) => {
+        ;(own as (event: Event) => void)(event)
+        ;(handler as (event: Event) => void)(event)
+      }
+    }
+    return merged
+  }
+  const control = (extra: Record<string, unknown> = {}) => (
     <button
       type={local.type ?? "button"}
       {...rest}
-      {...extra}
+      {...withTooltip(extra)}
       aria-label={local.label}
       class={cx(iconButton(local.variant, local.size), local.class)}
     >

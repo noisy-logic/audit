@@ -2,7 +2,7 @@ import { DragDropProvider, PointerSensor, useDraggable, useDroppable } from "@dn
 import ChevronRight from "lucide-solid/icons/chevron-right"
 import { createMemo, createSignal, For, Index, Show, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
-import { cx, navRow } from "./recipes.ts"
+import { cx, navIcon, navRow } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
 
 export type TreeNode = {
@@ -242,7 +242,7 @@ export const Tree = (props: TreeProps) => {
         <Show when={row().node.icon}>
           {(icon) => {
             const Glyph = icon()
-            return <Glyph size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+            return <Glyph size={16} aria-hidden="true" class={navIcon} />
           }}
         </Show>
         <span class="min-w-0 flex-1 truncate">{row().node.label}</span>

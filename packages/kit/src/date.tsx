@@ -92,6 +92,8 @@ type TextFieldBase = {
   /** An error from outside (a range that ends before it starts). */
   error?: JSX.Element
   disabled?: boolean
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
   class?: string
 }
 
@@ -141,6 +143,7 @@ export const TimeField = (props: TimeFieldProps) => {
         placeholder="14:30"
         value={text()}
         disabled={props.disabled}
+        readOnly={props.readOnly}
         invalid={error() !== undefined}
         aria-describedby={error() ? `${id}-error` : props.help ? `${id}-help` : undefined}
         onInput={(event) => setText(event.currentTarget.value)}
@@ -360,6 +363,7 @@ export const DateField = (props: DateFieldProps) => {
         placeholder="2026-03-14"
         value={text()}
         disabled={props.disabled}
+        readOnly={props.readOnly}
         invalid={error() !== undefined}
         aria-describedby={error() ? `${id}-error` : props.help ? `${id}-help` : undefined}
         onInput={(event) => setText(event.currentTarget.value)}

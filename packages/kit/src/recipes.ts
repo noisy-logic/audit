@@ -73,7 +73,9 @@ export const field = (size: "sm" | "base" = "base") =>
     size === "base"
       ? "h-9 gap-2 rounded-lg px-3 text-base"
       : "h-6.5 gap-1.5 rounded-md px-2 text-sm",
-    "has-disabled:opacity-50 aria-disabled:opacity-50",
+    // Disabled: half opacity (also Kobalte triggers, which carry `data-disabled`). Read only: the
+    // `elevated` fill, so it reads as a value, not an input.
+    "has-disabled:opacity-50 aria-disabled:opacity-50 data-disabled:opacity-50 disabled:opacity-50 has-[[readonly]]:bg-elevated data-readonly:bg-elevated",
     coarse,
   )
 
@@ -141,19 +143,34 @@ export const dotTones: Record<Tone, string> = {
 
 /** Sidebar and tree rows: 34 px, 13 px medium, `tint` on hover and when current. */
 export const navRow = cx(
-  "flex h-8.5 w-full min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium text-fg outline-none",
+  "group/nav flex h-8.5 w-full min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium text-fg outline-none",
   "hover:bg-tint aria-[current=page]:bg-tint data-active:bg-tint focus-inset",
   coarse,
 )
 
+/** Icons in nav rows: muted, the current row's in the text colour. */
+export const navIcon =
+  "shrink-0 text-fg-subtle group-aria-[current=page]/nav:text-fg group-data-active/nav:text-fg"
+
 /** Segmented control: a `recessed` track, the chosen item white with a ring. */
 export const segmented = {
-  track: "inline-flex h-9 max-w-full items-center gap-0.5 rounded-lg bg-recessed p-0.5",
+  track:
+    "inline-flex h-9 max-w-full items-center pointer-coarse:h-auto gap-0.5 rounded-lg bg-recessed p-0.5",
+  /** A tab button (segmented tabs). */
   item: cx(
     "inline-flex h-8 shrink-0 cursor-default select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-base text-fg-subtle outline-none",
-    "hover:text-fg data-checked:bg-surface data-checked:font-medium data-checked:text-fg data-checked:ring-1 data-checked:ring-line data-checked:shadow-xs",
-    "data-selected:bg-surface data-selected:font-medium data-selected:text-fg data-selected:ring-1 data-selected:ring-line data-selected:shadow-xs",
-    "has-focus-visible:outline-2 has-focus-visible:outline-focus focus-visible:outline-2 focus-visible:outline-focus data-disabled:opacity-50",
+    "hover:text-fg data-selected:bg-surface data-selected:font-medium data-selected:text-fg data-selected:ring-1 data-selected:ring-line data-selected:shadow-xs",
+    "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus data-disabled:opacity-50",
+    coarseSquare,
+  ),
+  /**
+   * An option's visible label (segmented control). The radio input before it is visually hidden,
+   * so the label draws the chosen state and the keyboard ring from the input (`peer`).
+   */
+  option: cx(
+    "inline-flex h-8 w-full cursor-default select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-base text-fg-subtle",
+    "hover:text-fg peer-data-checked:bg-surface peer-data-checked:font-medium peer-data-checked:text-fg peer-data-checked:ring-1 peer-data-checked:ring-line peer-data-checked:shadow-xs",
+    "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-focus",
     coarseSquare,
   ),
 }

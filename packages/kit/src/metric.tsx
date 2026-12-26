@@ -55,11 +55,11 @@ export const MetricTile = (props: MetricTileProps) => (
   </div>
 )
 
-/** A row of metric tiles divided by 1 px rules; they stack on phones. */
+/** Metric tiles divided by 1 px rules: four in a row, two by two below 1024 px. */
 export const MetricGroup = (props: { children: JSX.Element; class?: string }) => (
   <div
     class={cx(
-      "grid grid-cols-1 divide-y divide-hairline sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4",
+      "grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-hairline *:bg-surface lg:grid-cols-4",
       props.class,
     )}
   >

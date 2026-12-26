@@ -10,10 +10,11 @@ import { cx, errorText, help, label, segmented } from "./recipes.ts"
 
 // The keyboard ring of a control whose real input is visually hidden.
 const ringOnFocus =
-  "group-has-[input:focus-visible]:outline-2 group-has-[input:focus-visible]:outline-offset-2 group-has-[input:focus-visible]:outline-focus"
+  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-solid peer-focus-visible:outline-focus"
 // A row with a 16 px control: 44 px tall under a coarse pointer, the whole row is the target.
+// `relative` keeps the visually hidden input inside the row (it would otherwise stretch the page).
 const choiceRow =
-  "group flex items-start gap-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center data-disabled:opacity-50"
+  "group relative flex items-start gap-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center data-disabled:opacity-50"
 
 export type CheckboxProps = {
   label: JSX.Element
@@ -22,6 +23,8 @@ export type CheckboxProps = {
   indeterminate?: boolean
   onChange?: (checked: boolean) => void
   disabled?: boolean
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
   name?: string
   class?: string
   /** For a checkbox whose label is given elsewhere (table rows). */
@@ -31,14 +34,15 @@ export type CheckboxProps = {
 /** 16 px box with 4 px corners; checked boxes take the contrast colour, not the accent. */
 export const Checkbox = (props: CheckboxProps) => (
   <CheckboxBase
-    class={cx(choiceRow, props.class)}
+    class={cx(choiceRow, props.hideLabel && "justify-center", props.class)}
     checked={props.checked}
     indeterminate={props.indeterminate}
     onChange={(checked) => props.onChange?.(checked)}
     disabled={props.disabled}
+    readOnly={props.readOnly}
     name={props.name}
   >
-    <CheckboxBase.Input />
+    <CheckboxBase.Input class="peer" />
     <CheckboxBase.Control
       class={cx(
         "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm bg-surface text-checked-fg ring-1 ring-inset ring-control",
@@ -81,6 +85,8 @@ export type RadioGroupProps = {
   error?: JSX.Element
   name?: string
   disabled?: boolean
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
   class?: string
 }
 
@@ -93,6 +99,7 @@ export const RadioGroup = (props: RadioGroupProps) => (
     orientation={props.orientation}
     name={props.name}
     disabled={props.disabled}
+    readOnly={props.readOnly}
     validationState={props.error ? "invalid" : "valid"}
   >
     <RadioBase.Label class={label}>{props.label}</RadioBase.Label>
@@ -105,7 +112,7 @@ export const RadioGroup = (props: RadioGroupProps) => (
       <For each={props.options}>
         {(option) => (
           <RadioBase.Item value={option.value} disabled={option.disabled} class={choiceRow}>
-            <RadioBase.ItemInput />
+            <RadioBase.ItemInput class="peer" />
             <RadioBase.ItemControl
               class={cx(
                 "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-surface ring-1 ring-inset ring-control data-checked:ring-checked pointer-coarse:mt-0",
@@ -144,6 +151,8 @@ export type SwitchProps = {
   checked?: boolean
   onChange?: (checked: boolean) => void
   disabled?: boolean
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
   /** For a switch labelled by a settings row: the label is read, not shown. */
   hideLabel?: boolean
   class?: string
@@ -153,14 +162,15 @@ export type SwitchProps = {
 export const Switch = (props: SwitchProps) => (
   <SwitchBase
     class={cx(
-      "group inline-flex items-center gap-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 data-disabled:opacity-50",
+      "group relative inline-flex items-center gap-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 data-disabled:opacity-50",
       props.class,
     )}
     checked={props.checked}
     onChange={(checked) => props.onChange?.(checked)}
     disabled={props.disabled}
+    readOnly={props.readOnly}
   >
-    <SwitchBase.Input />
+    <SwitchBase.Input class="peer" />
     <SwitchBase.Control
       class={cx(
         "inline-flex h-5 w-8 shrink-0 items-center rounded-full bg-control p-0.5 data-checked:bg-accent",
@@ -185,13 +195,15 @@ export type SegmentedControlProps = {
   onChange: (value: string) => void
   /** Icons only; the labels become their accessible names. */
   iconOnly?: boolean
+  /** Stretches to its container, options sharing the width. */
+  fill?: boolean
   class?: string
 }
 
 /** Switches between views of the same thing (board and list, saved views). */
 export const SegmentedControl = (props: SegmentedControlProps) => (
   <SegmentedBase
-    class={cx(segmented.track, props.class)}
+    class={cx(segmented.track, props.fill ? "w-full" : "w-fit", props.class)}
     value={props.value}
     onChange={(value) => props.onChange(value)}
     aria-label={props.label}
@@ -201,10 +213,16 @@ export const SegmentedControl = (props: SegmentedControlProps) => (
         <SegmentedBase.Item
           value={option.value}
           disabled={option.disabled}
-          class={cx(segmented.item, props.iconOnly && "px-2")}
+          class={cx(
+            "relative flex min-w-0 data-disabled:opacity-50",
+            props.fill ? "flex-1" : "shrink-0",
+          )}
         >
-          <SegmentedBase.ItemInput aria-label={props.iconOnly ? option.label : undefined} />
-          <SegmentedBase.ItemLabel class="inline-flex min-w-0 items-center gap-1.5">
+          <SegmentedBase.ItemInput
+            class="peer"
+            aria-label={props.iconOnly ? option.label : undefined}
+          />
+          <SegmentedBase.ItemLabel class={cx(segmented.option, props.iconOnly && "px-2")}>
             {option.icon && <option.icon size={16} aria-hidden="true" class="shrink-0" />}
             <span class={props.iconOnly ? "sr-only" : "truncate"}>{option.label}</span>
           </SegmentedBase.ItemLabel>

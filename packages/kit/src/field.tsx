@@ -170,6 +170,8 @@ export type NumberFieldProps = {
   unit?: string
   format?: Intl.NumberFormatOptions
   disabled?: boolean
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
   class?: string
 }
 
@@ -187,6 +189,7 @@ export const NumberField = (props: NumberFieldProps) => {
       step={props.step}
       formatOptions={props.format}
       disabled={props.disabled}
+      readOnly={props.readOnly}
       validationState={props.error ? "invalid" : "valid"}
     >
       <NumberBase.Label class={label}>{props.label}</NumberBase.Label>

@@ -17,7 +17,7 @@ import {
 } from "solid-js"
 import { Badge } from "./badge.tsx"
 import type { Icon } from "./button.tsx"
-import { cx, iconButton, kbd, navRow } from "./recipes.ts"
+import { cx, iconButton, kbd, navIcon, navRow } from "./recipes.ts"
 import { ResizeHandle } from "./resizable.tsx"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
@@ -169,20 +169,32 @@ export const SidebarSearch = (props: { label: string; shortcut?: string; onClick
   const sidebar = useSidebar()
   return (
     <div class="px-3.5 pt-3">
-      <button
-        type="button"
-        onClick={() => props.onClick()}
-        aria-label={sidebar.wide() ? undefined : props.label}
-        class="flex h-8.5 w-full items-center gap-2 rounded-lg bg-surface px-2.5 text-sm text-fg-subtle field-ring hover:bg-tint pointer-coarse:min-h-11"
+      {/* A button that opens the palette, so it has a button's light edge, not a field's. In the rail it is a plain row. */}
+      <Show
+        when={sidebar.wide()}
+        fallback={
+          <button
+            type="button"
+            class={navRow}
+            aria-label={props.label}
+            onClick={() => props.onClick()}
+          >
+            <Search size={16} aria-hidden="true" class={navIcon} />
+          </button>
+        }
       >
-        <Search size={16} aria-hidden="true" class="shrink-0" />
-        <Show when={sidebar.wide()}>
+        <button
+          type="button"
+          onClick={() => props.onClick()}
+          class="flex h-8.5 w-full items-center gap-2 rounded-lg bg-surface px-2.5 text-sm text-fg-subtle ring-1 ring-inset ring-line hover:bg-tint pointer-coarse:min-h-11"
+        >
+          <Search size={16} aria-hidden="true" class="shrink-0" />
           <span class="min-w-0 flex-1 truncate text-start">{props.label}</span>
           <Show when={props.shortcut}>
             <kbd class={kbd}>{props.shortcut}</kbd>
           </Show>
-        </Show>
-      </button>
+        </button>
+      </Show>
     </div>
   )
 }
@@ -232,7 +244,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
   const subId = createUniqueId()
   const content = () => (
     <>
-      {props.icon && <props.icon size={16} aria-hidden="true" class="shrink-0" />}
+      {props.icon && <props.icon size={16} aria-hidden="true" class={navIcon} />}
       <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
         {props.label}
       </span>
@@ -324,7 +336,7 @@ export const SidebarBack = (props: { label: string; onClick: () => void }) => {
       onClick={() => props.onClick()}
       aria-label={`${strings.back}: ${props.label}`}
     >
-      <ArrowLeft size={16} aria-hidden="true" class="shrink-0" />
+      <ArrowLeft size={16} aria-hidden="true" class={navIcon} />
       <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
         {props.label}
       </span>
