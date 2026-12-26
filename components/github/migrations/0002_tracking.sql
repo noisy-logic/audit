@@ -21,8 +21,9 @@ create table tracked (
   state text,
   -- When GitHub says it last changed state, to tell it from a person's later move.
   changed_at timestamptz,
-  -- Last seen title and assignees, so a change (not a difference) is what the task follows.
-  title text,
+  -- Last seen title (its SHA-256, never the title) and assignees (GitHub ids), so a change (not a
+  -- difference) is what the task follows.
+  title_hash text,
   assignees text[],
   -- The tracker agreed that this item's title and assignees, read with their own token, may be
   -- written to the task for everyone who can see it. Public items follow without it.

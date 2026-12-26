@@ -138,6 +138,15 @@ test("only someone whose own GitHub account sees the item may track it", async (
   expect(Object.values(views)).toEqual([{ state: "hidden" }])
 })
 
+test("the tracker's export holds no title of a private item they track", async () => {
+  const item = fake.item(vault, { title: "PRIVATE-TITLE export probe" })
+  const task = await newTask("Export probe")
+  expect((await track(task.id, issue(vault, item))).status).toBe(201)
+  const exported = await github.call("GET", "/api/me/export", mia.cookie)
+  expect(exported.status).toBe(200)
+  expect(await exported.text()).not.toContain("export probe")
+})
+
 test("tracking answers alike for a private item and one that does not exist", async () => {
   const item = fake.item(vault, { title: "Private work" })
   const task = await newTask("Probe")

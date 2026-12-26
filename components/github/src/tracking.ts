@@ -25,6 +25,7 @@ import type {
   SettingsScope,
   TaskSummary,
 } from "@audit/component-sdk/server"
+import { createHash } from "node:crypto"
 import type { Accounts } from "./accounts.ts"
 import type { Apps } from "./apps.ts"
 import { type Credential, endpoints } from "./client.ts"
@@ -65,7 +66,7 @@ interface TrackedRow {
   readonly tracked_by: string
   readonly state: ItemState | null
   readonly changed_at: Date | null
-  readonly title: string | null
+  readonly title_hash: string | null
   readonly assignees: ReadonlyArray<string> | null
   readonly share: boolean
 }
@@ -109,6 +110,12 @@ const TASKS_PER_RUN = 10
 
 /** Task keys written in a title or description, such as `ENG-142`. */
 const TASK_KEY = /\b([A-Z][A-Z0-9]{0,9}-[1-9][0-9]{0,6})\b/g
+
+/**
+ * What a tracked row keeps of the title, to tell a change: a hash, so the title of a private item
+ * is in neither the component's tables nor the tracker's export.
+ */
+const titleHash = (title: string) => createHash("sha256").update(title).digest("hex")
 
 const sameSet = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((item) => b.includes(item))
@@ -306,7 +313,7 @@ export class Tracking {
     share: boolean,
   ): Promise<boolean> {
     const changed = await this.host.db.query(
-      `update tracked set share = $6, title = case when $6 then null else title end,
+      `update tracked set share = $6, title_hash = case when $6 then null else title_hash end,
          assignees = case when $6 then null else assignees end
        where task_id = $1 and host = $2 and repository = $3 and number = $4 and tracked_by = $5
        returning 1`,
@@ -401,7 +408,7 @@ export class Tracking {
     await this.follow(taskId, first, settings)
     for (const { row, seen } of looks) {
       await this.host.db.query(
-        `update tracked set state = $5, changed_at = $6, title = $7, assignees = $8::text[], repository = $9, number = $10
+        `update tracked set state = $5, changed_at = $6, title_hash = $7, assignees = $8::text[], repository = $9, number = $10
          where task_id = $1 and host = $2 and repository = $3 and number = $4`,
         [
           taskId,
@@ -410,7 +417,7 @@ export class Tracking {
           row.number,
           seen.state,
           seen.changedAt,
-          seen.title,
+          titleHash(seen.title),
           seen.assignees,
           seen.repository,
           seen.number,
@@ -583,7 +590,7 @@ export class Tracking {
     const patch: { title?: string; assignees?: ReadonlyArray<string> } = {}
     if (
       (await settings.get<boolean>("follow_title")) === true &&
-      row.title !== seen.title &&
+      row.title_hash !== titleHash(seen.title) &&
       task.title !== seen.title
     ) {
       patch.title = seen.title.slice(0, 500)
