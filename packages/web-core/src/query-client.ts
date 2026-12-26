@@ -6,6 +6,7 @@ import {
   type QueryKey,
 } from "@tanstack/query-core"
 import { errorKind, type ErrorKind } from "./errors.ts"
+import { watchUnsentWrites } from "./writes.ts"
 
 /**
  * Failures that asking again cannot fix: the item is gone, hidden from this person, the session
@@ -127,9 +128,12 @@ class LiveQueryClient extends QueryClient {
   }
 }
 
-/** The app's query client: a missing or forbidden item answers at once instead of after retries. */
-export const createQueryClient = () =>
-  new LiveQueryClient({
+/**
+ * The app's query client: a missing or forbidden item answers at once instead of after retries. A
+ * change waiting for the connection counts as a write on its way: closing the page warns.
+ */
+export const createQueryClient = () => {
+  const client = new LiveQueryClient({
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
@@ -138,3 +142,11 @@ export const createQueryClient = () =>
       },
     },
   })
+  watchUnsentWrites(() =>
+    client
+      .getMutationCache()
+      .getAll()
+      .some((mutation) => mutation.state.isPaused),
+  )
+  return client
+}

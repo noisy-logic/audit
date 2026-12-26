@@ -6,6 +6,7 @@ import { reportServerReachable } from "./connection.ts"
 import { errorKind } from "./errors.ts"
 import { notePosition } from "./realtime/position.ts"
 import { takePreloaded } from "./preload.ts"
+import { sendRequest } from "./writes.ts"
 
 /** A client for one API under `/api`: core's `AuditApi` or a built-in feature's own. */
 const makeClient = <Id extends string, Groups extends HttpApiGroup.Constraint>(
@@ -37,8 +38,9 @@ export type ApiClient = ClientOf<typeof AuditApi>
 // The cast only drops Bun's `fetch.preconnect`, which the type carries and Effect never calls.
 // Each response's realtime position is noted for the realtime connection (`realtime-position.ts`).
 // A read the page's boot script already started is answered with its response (`preload.ts`).
+// Writes go through `sendRequest`, so one the page closes on is not lost without a word.
 const currentFetch = ((input, init) =>
-  (takePreloaded(input, init) ?? globalThis.fetch(input, init)).then((response) => {
+  (takePreloaded(input, init) ?? sendRequest(globalThis.fetch, input, init)).then((response) => {
     notePosition(response.headers.get("x-realtime-position"))
     return response
   })) as typeof globalThis.fetch

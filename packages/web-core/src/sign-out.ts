@@ -2,6 +2,7 @@
  * Signing out, including while the server cannot be reached. Kept apart from `auth.ts` (the Better
  * Auth client) so the session check every page runs does not load it.
  */
+import { sendRequest } from "./writes.ts"
 
 /** The person whose sign-out this browser has not got the server to confirm yet. */
 export const PENDING_SIGN_OUT_KEY = "audit.signOutPending"
@@ -40,7 +41,7 @@ export const endSession = async (
   }
   try {
     // 401: the session had already ended.
-    const response = await fetch("/api/auth/sign-out", {
+    const response = await sendRequest(globalThis.fetch, "/api/auth/sign-out", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",
