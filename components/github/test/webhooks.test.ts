@@ -144,6 +144,48 @@ test("only a few webhook bodies are read at once; the rest wait in the delivery 
   expect(fake.log[0]!.status_code).toBe(202)
 })
 
+/** Holds GitHub's answers on `path` until released; `reached` once one is held. */
+const hold = (path: string) => {
+  const reached = Promise.withResolvers<void>()
+  const held = Promise.withResolvers<void>()
+  fake.gate = (given) => {
+    if (given !== path) return undefined
+    reached.resolve()
+    return held.promise
+  }
+  return { reached: reached.promise, release: () => held.resolve() }
+}
+
+test("a cancelled job stops its requests to GitHub at once: delivery handling and the lookup", async () => {
+  const recheck = hold(`/repositories/${api.id}`)
+  await fake.deliver("repository", {
+    action: "renamed",
+    installation: { id: installation },
+    repository: fake.repoPayload(api),
+  })
+  const handling = host.runJobs()
+  await recheck.reached
+  host.abortJobs()
+  await handling
+  recheck.release()
+  // Retried later, as any delivery that failed.
+  expect(await deliveries()).toEqual([expect.objectContaining({ done: false })])
+
+  const elsewhere = fake.repo("someone", "lib")
+  const lookup = hold("/repos/someone/lib")
+  const bo = member("Bo")
+  host.people.add(bo)
+  expect(await view("https://github.com/someone/lib", bo)).toMatchObject({ state: "connect" })
+  const looking = host.runJobs({ ignoreDelay: true })
+  await lookup.reached
+  host.abortJobs()
+  await looking
+  lookup.release()
+  expect(await host.sql.unsafe("select 1 from repositories where id = $1", [elsewhere.id])).toEqual(
+    [],
+  )
+})
+
 test("a delivery is handled once: replays under the same id are dropped", async () => {
   expect(await view("https://github.com/octo/api/issues/1")).toMatchObject({
     card: { status: { label: "Open" } },

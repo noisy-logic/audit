@@ -60,7 +60,8 @@ export class Events {
     private readonly visibility: Visibility,
   ) {}
 
-  async handle(delivery: Delivery): Promise<void> {
+  /** Handles one delivery; `signal` (the job's) stops every request to GitHub it makes. */
+  async handle(delivery: Delivery, signal: AbortSignal): Promise<void> {
     const app = await this.apps.get(delivery.app)
     if (app === null) return
     const payload = delivery.payload as {
@@ -84,13 +85,13 @@ export class Events {
     // An app on an Enterprise host no longer configured asks GitHub for nothing.
     if (typeof installationId !== "number" || !this.apps.configured(app.host)) return
     if (delivery.event === "installation") {
-      await this.installations.onEvent(app, payload.action ?? "", installationId)
+      await this.installations.onEvent(app, payload.action ?? "", installationId, signal)
       return
     }
     const installation = await this.apps.installation(app.id, installationId)
     if (installation === null || !installation.confirmed) return
     if (delivery.event === "installation_repositories") {
-      await this.repositories.syncInstallation(app.id, installationId)
+      await this.repositories.syncInstallation(app.id, installationId, signal)
       await this.everyone(app.host)
       return
     }
@@ -101,7 +102,7 @@ export class Events {
     const repositoryId = payload.repository?.id
     if (typeof repositoryId !== "number") return
     if (delivery.event === "repository" || delivery.event === "public") {
-      await this.repositoryChanged(app.host, repositoryId, installationId, app.id)
+      await this.repositoryChanged(app.host, repositoryId, installationId, app.id, signal)
       return
     }
     if (ITEM_EVENTS.has(delivery.event)) {
@@ -141,12 +142,13 @@ export class Events {
     id: number,
     installation: number,
     app: string,
+    signal: AbortSignal,
   ): Promise<void> {
     await this.close(host, id)
     // Its installation's token, or another in use on the host; with none, it stays closed.
-    const reader = await this.apps.readerFor(host, { app, installation })
+    const reader = await this.apps.readerFor(host, { app, installation }, signal)
     if (reader === null) return
-    await this.recheck(host, id, reader.credential, null)
+    await this.recheck(host, id, reader.credential, null, signal)
   }
 
   /**

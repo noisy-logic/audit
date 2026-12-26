@@ -193,7 +193,12 @@ export class Repositories {
    * GitHub account: kept only when it is public. A private one is not kept, and neither answer is
    * asked for again within `missMs`, so this tells nobody whether a private one exists.
    */
-  async lookUpPublic(host: string, repo: RepoName, missMs: number): Promise<boolean> {
+  async lookUpPublic(
+    host: string,
+    repo: RepoName,
+    missMs: number,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     const id = "id" in repo ? repo.id : this.idOf(host, repo.owner, repo.name)
     if (id !== undefined && (await this.byId(host, id)) !== null) return false
     const ref = repoPart(repo)
@@ -202,10 +207,11 @@ export class Repositories {
       [host, ref, new Date(Date.now() - missMs)],
     )
     if (missed !== undefined) return false
-    const reader = await this.apps.readerFor(host, null)
+    const reader = await this.apps.readerFor(host, null, signal)
     if (reader === null) return false
     const reply = await this.apps.client.request(`${endpoints(host).api}${pathOf(repo)}`, {
       credential: reader.credential,
+      signal,
     })
     if (reply.status === 200 && !isClosed(reply.body as RestRepository)) {
       await this.learn(
@@ -259,7 +265,7 @@ export class Repositories {
    * Lists an installation's repositories with its token and records which installation reads
    * them; ones it no longer lists lose it.
    */
-  async syncInstallation(app: string, installation: number): Promise<void> {
+  async syncInstallation(app: string, installation: number, signal?: AbortSignal): Promise<void> {
     const found = await this.apps.get(app)
     const known = await this.apps.installation(app, installation)
     // One on an account no longer allowed, or a host no longer configured, is not read.
@@ -269,11 +275,14 @@ export class Repositories {
       !(await this.apps.inUse(found.host, known.accountLogin))
     )
       return
-    const credential = await this.apps.installationCredential(found, installation)
+    const credential = await this.apps.installationCredential(found, installation, signal)
     const ids: Array<number> = []
     let url: string | null = `${endpoints(found.host).api}/installation/repositories?per_page=100`
     for (let page = 0; url !== null && page < 100; page++) {
-      const reply = await this.apps.client.request(url, { credential })
+      const reply = await this.apps.client.request(url, {
+        credential,
+        ...(signal === undefined ? {} : { signal }),
+      })
       if (reply.status !== 200)
         throw new Error(`Listing installation ${installation} answered ${reply.status}`)
       const body = reply.body as { repositories?: ReadonlyArray<RestRepository> }

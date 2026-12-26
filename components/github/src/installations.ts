@@ -48,12 +48,10 @@ export class Installations {
   }
 
   /** What GitHub says of an installation now, asked with the app's own token. */
-  async fetch(app: App, id: number): Promise<GitHubInstallation | null> {
+  async fetch(app: App, id: number, signal: AbortSignal): Promise<GitHubInstallation | null> {
     const reply = await this.apps.client.request(
       `${endpoints(app.host).api}/app/installations/${id}`,
-      {
-        credential: await this.apps.jwt(app),
-      },
+      { credential: await this.apps.jwt(app), signal },
     )
     return reply.status === 200 ? (reply.body as GitHubInstallation) : null
   }
@@ -131,12 +129,12 @@ export class Installations {
   }
 
   /** An `installation` event: fetched again rather than trusted. */
-  async onEvent(app: App, action: string, id: number): Promise<void> {
+  async onEvent(app: App, action: string, id: number, signal: AbortSignal): Promise<void> {
     if (action === "deleted") {
       await this.remove(app, id, null)
       return
     }
-    const now = await this.fetch(app, id)
+    const now = await this.fetch(app, id, signal)
     if (now === null) {
       await this.remove(app, id, null)
       return
@@ -146,7 +144,7 @@ export class Installations {
     const known = await this.apps.installation(app.id, id)
     // Anyone can install a public app: one not confirmed here changes nothing anyone sees.
     if (known?.confirmed !== true) return
-    if (!known.suspended) await this.repositories.syncInstallation(app.id, id)
+    if (!known.suspended) await this.repositories.syncInstallation(app.id, id, signal)
     await this.changed(app.host)
   }
 }

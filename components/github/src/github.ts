@@ -132,12 +132,12 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
     )
 
     host.jobs.handle(PROCESS_JOB, async (_data, { signal }) => {
-      await deliveries.drain((delivery) => events.handle(delivery), signal)
+      await deliveries.drain((delivery) => events.handle(delivery, signal), signal)
     })
-    host.jobs.handle(LOOKUP_JOB, async (data) => {
+    host.jobs.handle(LOOKUP_JOB, async (data, { signal }) => {
       const lookup = data as Lookup
       if (!policy.hosts.has(lookup.host)) return
-      if (await repositories.lookUpPublic(lookup.host, lookup.repo, timings.visibilityMs))
+      if (await repositories.lookUpPublic(lookup.host, lookup.repo, timings.visibilityMs, signal))
         await host.links.invalidate(LINK, [lookup.key])
     })
     host.jobs.handle(SYNC_JOB, async (_data, { signal }) => sync.run(signal), {

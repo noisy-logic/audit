@@ -139,7 +139,7 @@ export class Sync {
         }
       }
     }
-    await this.deliveries.drain((delivery) => this.events.handle(delivery), signal)
+    await this.deliveries.drain((delivery) => this.events.handle(delivery, signal), signal)
     await this.recheckPublic(signal)
     await this.accounts.retryRevocations()
     await this.deliveries.prune(this.timings.deliveryKeepMs)
