@@ -42,7 +42,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       aria-valuemin={props.min}
       aria-valuemax={props.max}
       class={cx(
-        "group relative z-10 flex w-2 shrink-0 cursor-col-resize touch-none items-center justify-center outline-none pointer-coarse:w-6",
+        "group relative z-10 flex w-2 shrink-0 cursor-col-resize touch-none items-center justify-center rounded-full outline-none focus-visible:bg-focus/20 pointer-coarse:w-6",
         "-mx-1 pointer-coarse:-mx-3",
         props.class,
       )}

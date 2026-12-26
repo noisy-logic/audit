@@ -43,7 +43,7 @@ const Text = (props: { node: Node }) => {
         has("bold") && "font-semibold",
         has("italic") && "italic",
         has("strike") && "line-through",
-        has("code") && "rounded-sm bg-tint px-1 font-mono text-[0.9em]",
+        has("code") && "rounded-sm bg-tint px-1 font-mono text-sm",
       )}
     >
       {props.node.text}

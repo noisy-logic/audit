@@ -205,11 +205,7 @@ const ProjectRows = (props: {
         )}
       </For>
       <SidebarSubItem
-        label={
-          ordered().length > SHOWN_PROJECTS
-            ? t`All projects (${ordered().length})`
-            : t`All projects`
-        }
+        label={t`All projects`}
         href="/projects"
         current={props.pathname === "/projects"}
       />

@@ -207,14 +207,39 @@ export type ContextMenuProps = {
   class?: string
 }
 
-/** The same menu, opened on the area it wraps. */
-export const ContextMenu = (props: ContextMenuProps) => (
-  <ContextBase>
-    <ContextBase.Trigger class={props.class}>{props.children}</ContextBase.Trigger>
-    <ContextBase.Portal>
-      <ContextBase.Content class={popup}>
-        <Entries parts={ContextBase} entries={props.entries} />
-      </ContextBase.Content>
-    </ContextBase.Portal>
-  </ContextBase>
-)
+/**
+ * The same menu, opened on the area it wraps. Opened from the keyboard (Shift+F10, the menu key) it
+ * starts on its first item, as a menu button does; a right click leaves the pointer to choose.
+ */
+export const ContextMenu = (props: ContextMenuProps) => {
+  let fromKeyboard = false
+  let content: HTMLDivElement | undefined
+  return (
+    <ContextBase>
+      <ContextBase.Trigger
+        class={props.class}
+        onKeyDown={(event: KeyboardEvent) => {
+          fromKeyboard = (event.shiftKey && event.key === "F10") || event.key === "ContextMenu"
+        }}
+        onPointerDown={() => {
+          fromKeyboard = false
+        }}
+      >
+        {props.children}
+      </ContextBase.Trigger>
+      <ContextBase.Portal>
+        <ContextBase.Content
+          ref={content}
+          class={popup}
+          onOpenAutoFocus={(event: Event) => {
+            if (!fromKeyboard) return
+            event.preventDefault()
+            content?.querySelector<HTMLElement>("[role^=menuitem]")?.focus()
+          }}
+        >
+          <Entries parts={ContextBase} entries={props.entries} />
+        </ContextBase.Content>
+      </ContextBase.Portal>
+    </ContextBase>
+  )
+}

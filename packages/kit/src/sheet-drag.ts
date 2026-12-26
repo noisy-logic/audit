@@ -33,12 +33,16 @@ export const createSheetDrag = (axis: "y" | "x-left", onDismiss: () => void) => 
       start = axis === "y" ? event.clientY : event.clientX
       startTime = event.timeStamp
       distance = 0
-      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
       if (surface !== undefined) surface.style.transition = "none"
     },
     onPointerMove: (event: PointerEvent) => {
       if (event.pointerId !== pointer) return
       distance = offset(event)
+      // Captured only once it moves: capturing on press would send a tap's click to the surface
+      // instead of the link or button under it.
+      const element = event.currentTarget as HTMLElement
+      if (Math.abs(distance) > 4 && !element.hasPointerCapture(event.pointerId))
+        element.setPointerCapture(event.pointerId)
       place(distance)
     },
     onPointerUp: (event: PointerEvent) => {

@@ -99,7 +99,11 @@ test("sign-up by approval: request, reject, approve, copy link, join and sign in
     expect(find(rejected)).toHaveLength(1)
     expect(find(outsider)).toHaveLength(0)
 
-    await api(page.request, "POST", `/api/admin/signups/${find(rejected)[0]!.id}/reject`)
+    const rejecting = await page.request.post(
+      `/api/admin/signups/${find(rejected)[0]!.id}/reject`,
+      { headers: { origin: BASE_URL } },
+    )
+    expect(rejecting.ok()).toBe(true)
     const approved = await api<{ url: string }>(
       page.request,
       "POST",

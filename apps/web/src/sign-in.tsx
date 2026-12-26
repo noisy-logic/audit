@@ -187,7 +187,9 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
             <Show when={state()._tag === "Choose"}>
               <Show
                 when={status.data?.signupOpen}
-                fallback={<span>{t`New here? Ask someone in the workspace for an invite link.`}</span>}
+                fallback={
+                  <span>{t`New here? Ask someone in the workspace for an invite link.`}</span>
+                }
               >
                 <span>
                   {t`New here?`}{" "}
@@ -637,7 +639,11 @@ const signInAfter = async (email: string, password: string) => {
 const PasswordField = (props: { error?: string; label?: string }) => {
   const minimum = FIELD_LIMITS.passwordMin
   return (
-    <Field label={props.label ?? t`Password`} help={t`At least ${minimum} characters.`} error={props.error}>
+    <Field
+      label={props.label ?? t`Password`}
+      help={t`At least ${minimum} characters.`}
+      error={props.error}
+    >
       <Input
         name="password"
         type="password"
@@ -771,31 +777,31 @@ export const JoinPage = (props: { token: string }) => {
         />
       }
     >
-    <AuthLayout
-      title={preview.data ? t`Join ${preview.data.workspaceName}` : t`Join the workspace`}
-      description={preview.data ? undefined : t`Checking the invite…`}
-    >
-      <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-        {/* The address is the invite's: shown so the person knows which account they create. */}
-        <Field label={t`Email`}>
-          <Input name="email" type="email" value={preview.data?.email ?? ""} readOnly />
-        </Field>
-        <Field label={t`Your name`}>
-          <Input name="name" autocomplete="name" maxLength={FIELD_LIMITS.personName} required />
-        </Field>
-        <PasswordField error={failed()} />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          loading={pending()}
-          disabled={!preview.isSuccess}
-          class="w-full"
-        >
-          {t`Create account and join`}
-        </Button>
-      </form>
-    </AuthLayout>
+      <AuthLayout
+        title={preview.data ? t`Join ${preview.data.workspaceName}` : t`Join the workspace`}
+        description={preview.data ? undefined : t`Checking the invite…`}
+      >
+        <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+          {/* The address is the invite's: shown so the person knows which account they create. */}
+          <Field label={t`Email`}>
+            <Input name="email" type="email" value={preview.data?.email ?? ""} readOnly />
+          </Field>
+          <Field label={t`Your name`}>
+            <Input name="name" autocomplete="name" maxLength={FIELD_LIMITS.personName} required />
+          </Field>
+          <PasswordField error={failed()} />
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            loading={pending()}
+            disabled={!preview.isSuccess}
+            class="w-full"
+          >
+            {t`Create account and join`}
+          </Button>
+        </form>
+      </AuthLayout>
     </Show>
   )
 }

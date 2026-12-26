@@ -129,7 +129,8 @@ test("the breadcrumb switcher moves to another project on the same page", async 
 
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
   await crumbs.getByRole("button", { name: "Switch project" }).click()
-  await page.getByRole("menuitem", { name: new RegExp(second.key) }).click()
+  // The switcher lists the projects as links, filtered by what is typed.
+  await page.getByRole("link", { name: new RegExp(`^${second.key} `) }).click()
 
   await expect(page).toHaveURL(new RegExp(`/p/${second.key}/board$`))
   await expect(crumbs).toContainText(second.key)
@@ -195,7 +196,8 @@ test("Enter in the palette opens the first result, even when results come slowly
   await search.pressSequentially(title, { delay: 40 })
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(`/p/${project.key}/t/\\d+$`))
-  await expect(page.getByText(title).first()).toBeVisible()
+  // The title is the task page's editable heading.
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title)
 })
 
 test.describe("mobile shell", () => {
