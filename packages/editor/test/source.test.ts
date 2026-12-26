@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { ChangeSet, Text } from "@codemirror/state"
 import * as fc from "fast-check"
 import * as Y from "yjs"
@@ -208,6 +208,13 @@ describe("textChanges", () => {
     )
   })
 
+  test("text added at the end of a line is inserted there, even when it ends like the line", () => {
+    // Inserting "m ^1w10f" before the last "m" gives the same text, but maps onto the wrong place.
+    expect(textChanges("new item\n", "new item ^1w10fm\n")).toEqual([
+      { from: 8, to: 8, insert: " ^1w10fm" },
+    ])
+  })
+
   test("separate edits stay separate changes", () => {
     expect(textChanges("one\ntwo\nthree\n", "One\ntwo\nthree!\n")).toEqual([
       { from: 0, to: 1, insert: "O" },
@@ -305,6 +312,29 @@ describe("SourceSync", () => {
     expect(sync.flush()).toBe("applied")
     expect(toSource(ydocToJson(theirs))).toBe("A: Alpha ^p1\n\nXBeta!? ^p2\n\nGamma ^p3\n")
     sync.destroy()
+  })
+
+  test("a new block's id that ends like its text does not repeat that letter in the text", () => {
+    const random = spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+      // Every id is "mmmmmm" or, for the second block, "nmmmmm": both end like "item".
+      new Uint8Array(array!.buffer).fill(12)
+      if (random.mock.calls.length % 2 === 0) new Uint8Array(array!.buffer)[0] = 13
+      return array
+    })
+    try {
+      const ours = ydocOf("Alpha ^p1\n")
+      let sync: SourceSync | null = null
+      const view = fakeView(() => sync as SourceSync)
+      sync = new SourceSync({ ydoc: ours, view: view.view, debounceMs: 1e9 })
+      view.start(sync.text)
+      view.type(view.text().length, "\n* _new_ item")
+      expect(sync.flush()).toBe("applied")
+      expect(view.text()).toMatch(/\* _new_ item<!--audit:\^[mn]m{5}--> \^[mn]m{5}$/)
+      expect(sync.flush()).toBe("unchanged")
+      sync.destroy()
+    } finally {
+      random.mockRestore()
+    }
   })
 
   test("text written another way stays as typed; new blocks get ids shown in the text", () => {

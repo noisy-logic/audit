@@ -27,9 +27,17 @@ export interface GraphViewProps {
   readonly label: string
   /** Tailwind height of the drawing area. */
   readonly className?: string
+  /** Fill the parent edge to edge, with the legend over the drawing (the graph view page). */
+  readonly fill?: boolean
 }
 
-export function GraphView({ data, rootId, label, className = "h-96" }: GraphViewProps) {
+export function GraphView({
+  data,
+  rootId,
+  label,
+  className = "h-96",
+  fill = false,
+}: GraphViewProps) {
   const { t } = useLingui()
   const router = useRouter()
   const typeLabel: Record<GraphNodeType, string> = {
@@ -49,8 +57,14 @@ export function GraphView({ data, rootId, label, className = "h-96" }: GraphView
   }
 
   return (
-    <div className="space-y-2">
-      <div className={`${className} overflow-hidden rounded-md border bg-surface`}>
+    <div className={fill ? "relative h-full" : "space-y-2"}>
+      <div
+        className={
+          fill
+            ? "absolute inset-0 overflow-hidden bg-recessed"
+            : `${className} overflow-hidden rounded-md border bg-recessed`
+        }
+      >
         <Suspense fallback={<Skeleton className="h-full w-full" />}>
           <GraphCanvas
             data={data}
@@ -60,7 +74,14 @@ export function GraphView({ data, rootId, label, className = "h-96" }: GraphView
           />
         </Suspense>
       </div>
-      <ul aria-label={t`Legend`} className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
+      <ul
+        aria-label={t`Legend`}
+        className={`flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted ${
+          fill
+            ? "absolute start-3 bottom-3 max-w-[60%] rounded-md bg-surface/80 px-2 py-1 backdrop-blur"
+            : ""
+        }`}
+      >
         {[...counts].map(([type, count]) => (
           <li key={type} className="flex items-center gap-1">
             <span
@@ -73,7 +94,9 @@ export function GraphView({ data, rootId, label, className = "h-96" }: GraphView
         ))}
       </ul>
       {data.truncated && (
-        <output className="block text-xs text-fg-muted">
+        <output
+          className={`block text-xs text-fg-muted ${fill ? "absolute end-3 bottom-3 rounded-md bg-surface/80 px-2 py-1" : ""}`}
+        >
           <Trans>
             Showing the first {data.nodes.length} nodes. Narrow the filters to see the rest.
           </Trans>

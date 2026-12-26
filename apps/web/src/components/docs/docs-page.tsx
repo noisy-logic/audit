@@ -1,70 +1,90 @@
 import {
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type TouchEvent as ReactTouchEvent,
 } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
-import { ListTree, Link2, MessageSquare, History, PanelRight, Waypoints, X } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
+import { toast } from "sonner"
+import { FilePlus, FileSearch, ListTree, PanelLeft, PanelRight, X } from "lucide-react"
 import type { Editor } from "@tiptap/core"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@audit/ui/drawer.tsx"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@audit/ui/resizable.tsx"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@audit/ui/sheet.tsx"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/sheet.tsx"
+import { Kbd } from "@audit/ui/kbd.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { useSidebar } from "@audit/ui/sidebar.tsx"
-import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { docHref } from "../../lib/entity-links.ts"
-import { paneLinkTarget } from "./pane-link.ts"
+import { callApi } from "../../lib/api.ts"
+import { docHref, docLocation } from "../../lib/entity-links.ts"
+import { modKey } from "../../lib/platform.ts"
 import { sessionQuery } from "../../lib/queries.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
-import { usePersistedBoolean } from "./persisted.ts"
+import { sourceModeAvailable } from "../../lib/source-mode.ts"
 import { DocEditorPane } from "./doc-editor-pane.tsx"
 import { DocTree } from "./doc-tree.tsx"
 import {
-  neighbourAfterClose,
   closeTab,
+  closeTabRemembered,
+  docTabsNow,
+  groupTabs,
+  historyOf,
   moveTab,
+  navigateInTab,
+  neighbourAfterClose,
   openTab,
+  reopenClosedTab,
+  setSplitDirection,
   setSplitTab,
-  setTabReading,
+  setTabGroup,
+  setTabPinned,
+  setTabView,
+  stepTab,
   useDocTabs,
+  viewOf,
   type DocTab,
 } from "./doc-tabs.ts"
 import { setDocFocus, toggleDocFocus, useDocFocus } from "./docs-focus.ts"
-import { CommentsPanel, type PendingAnchor } from "./comments-panel.tsx"
-import { VersionsPanel } from "./versions-panel.tsx"
-import { OutlinePane } from "./outline-pane.tsx"
-import { LinksPane } from "./links-pane.tsx"
-import { LocalGraphPane } from "../graph/local-graph-pane.tsx"
+import type { PendingAnchor } from "./comments-panel.tsx"
 import { NewDocDialog } from "./new-doc-dialog.tsx"
 import { VaultImportDialog } from "./vault-import-dialog.tsx"
 import { VaultMenu } from "./vault-menu.tsx"
-import { commentsQuery, docQuery, docTreeQuery } from "./queries.ts"
+import { docQuery, docTreeQuery } from "./queries.ts"
 import { headingsFromDoc } from "./outline.ts"
 import { scrollToAnchor } from "./anchor-scroll.ts"
 import { DailyNoteButton, dailySettingQuery, todayIn } from "./daily-note.tsx"
+import { LeftSidebar, RightSidebar } from "./side-panes.tsx"
+import { StatusBar, type Collaborator, type DocView, type SyncState } from "./status-bar.tsx"
+import { TabBar, TAB_DRAG_TYPE } from "./tab-bar.tsx"
+import { sendPaneCommand } from "./pane-commands.ts"
+import { setQuickSwitcherOpen } from "./quick-switcher.tsx"
+import { openCommandPalette } from "../palette/palette-store.ts"
+import {
+  toggleBookmarkIn,
+  updateLayout,
+  useWorkspaceLayout,
+  type RightView,
+  type WorkspaceLayout,
+} from "./workspace-layout.ts"
+import { buildTree, type TreeNode } from "./tree.ts"
 
 interface DocsWorkspaceProps {
   /** `null` for the workspace space, otherwise the project whose docs are shown. */
   readonly projectId: ProjectId | null
   readonly projectKey: string | null
   readonly docId: DocId | null
-  /** Doc opened beside the main one (route search `split`). Desktop only. */
+  /** Doc shown in the second tab group (route search `split`). Desktop only. */
   readonly split?: DocId | undefined
   readonly onSplitChange: (split: DocId | undefined) => void
   /** Template chosen when the doc was created; applied by the editor on first open. */
@@ -95,12 +115,31 @@ const insideOverlay = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest("[role='dialog'],[role='menu'],[role='listbox']") !== null
 
-/** Drag data type of a doc tab, so only tabs (not files or text) can be dropped to split. */
-const TAB_DRAG_TYPE = "application/x-audit-doc-tab"
+type Group = "main" | "side"
+
+/** Collaborators and connection of the doc a tab group shows, for the status bar. */
+interface PaneStatus {
+  readonly presence: ReadonlyArray<Collaborator>
+  readonly sync: SyncState
+}
+
+const NO_STATUS: PaneStatus = { presence: [], sync: "connecting" }
+
+/** How far a swipe from a screen edge must travel to open a side pane on a phone, in px. */
+const SWIPE_DISTANCE = 60
+const EDGE = 28
+
+const allIds = (nodes: ReadonlyArray<TreeNode>): string[] =>
+  nodes.flatMap((node) =>
+    node.children.length === 0 ? [] : [node.doc.id as string, ...allIds(node.children)],
+  )
 
 /**
- * Docs workspace (Obsidian-style): doc tree, tabbed editor with an optional split, and a right pane
- * for outline, links, comments and versions. The same page serves the space and each project.
+ * The docs workspace, laid out as Obsidian's: a left side pane (files, search, tags, bookmarks),
+ * one or two tab groups of notes (split right or down), a right side pane (backlinks, outgoing
+ * links, outline, tags, properties, local graph, comments, versions) and a status bar. Side panes
+ * collapse and resize, remembered per person. On a phone one pane shows at a time; the side panes
+ * slide in from the edges. The same workspace serves the space and each project.
  */
 export const DocsWorkspace = ({
   projectId,
@@ -116,13 +155,20 @@ export const DocsWorkspace = ({
   newRequest,
 }: DocsWorkspaceProps) => {
   const { t } = useLingui()
+  const queryClient = useQueryClient()
   const tree = useQuery(docTreeQuery(projectId))
   const session = useQuery(sessionQuery)
   const dailySetting = useQuery({
     ...dailySettingQuery(projectId ?? ("" as ProjectId)),
     enabled: projectId !== null,
   })
-  const hrefFor = (id: DocId) => docHref(id, projectKey)
+  const person = session.data?.userId ?? "anonymous"
+  const layout = useWorkspaceLayout(person)
+  const setLayout = useCallback(
+    (change: (current: WorkspaceLayout) => WorkspaceLayout) => updateLayout(person, change),
+    [person],
+  )
+  const hrefFor = useCallback((id: DocId) => docHref(id, projectKey), [projectKey])
   const parentId: EntityId = projectId ?? WORKSPACE_SPACE_ID
   const indexHref = projectKey === null ? "/docs" : `/p/${projectKey}/docs`
   const md = useMedia("(min-width: 768px)")
@@ -133,11 +179,19 @@ export const DocsWorkspace = ({
   const sidebar = useSidebar()
   const sidebarOpen = sidebar.open
   const setSidebarOpen = sidebar.setOpen
-  const [treeOpen, setTreeOpen] = usePersistedBoolean("audit.docs.tree", true)
-  const [paneOpen, setPaneOpen] = usePersistedBoolean("audit.docs.pane", true)
-  const [editor, setEditor] = useState<Editor | null>(null)
+  const [mainEditor, setMainEditor] = useState<Editor | null>(null)
+  const [sideEditor, setSideEditor] = useState<Editor | null>(null)
+  const [status, setStatus] = useState<Readonly<Record<Group, PaneStatus>>>({
+    main: NO_STATUS,
+    side: NO_STATUS,
+  })
+  const [activeGroup, setActiveGroup] = useState<Group>("main")
   const [pending, setPending] = useState<PendingAnchor | null>(null)
-  const [rightTab, setRightTab] = useState("outline")
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const [revealRequest, setRevealRequest] = useState(0)
+  const [search, setSearch] = useState("")
+  const [phonePane, setPhonePane] = useState<"left" | "right" | null>(null)
+  const touchStart = useRef<{ readonly x: number; readonly y: number } | null>(null)
   const [subNew, setSubNew] = useState<{
     readonly parent: EntityId
     readonly request: string
@@ -149,20 +203,70 @@ export const DocsWorkspace = ({
   const [vaultParent, setVaultParent] = useState<EntityId | null>(null)
   const sidebarBeforeFocus = useRef<boolean | null>(null)
   const splitPaneRef = useRef<HTMLDivElement>(null)
-  const [draggingTab, setDraggingTab] = useState(false)
+  const [dragging, setDragging] = useState(false)
   // Content, version and comment changes of a doc reach only the clients that have it open.
   useRealtimeScopes([
     docId === null ? null : `entity:${docId}`,
     split === undefined ? null : `entity:${split}`,
   ])
 
-  // Open the active doc as a tab, and the split doc beside it.
+  const docs: ReadonlyArray<DocNode> = tree.data ?? []
+  const showSplit = split !== undefined && wide
+  const mainTabs = groupTabs(tabs, "main")
+  const sideTabs = groupTabs(tabs, "side")
+  const pinned = useMemo(() => new Set<string>(tabs.pinned ?? []), [tabs.pinned])
+  const bookmarked = useMemo(
+    () => new Set<string>(layout.bookmarks.map((bookmark) => bookmark.id)),
+    [layout.bookmarks],
+  )
+
+  // The route moved to a doc: as in Obsidian, the current tab follows it (keeping where it was
+  // for Back), unless the doc is open in a tab already, the move asked for a new tab, or the
+  // current tab is pinned. Opening the page fresh (a reload, a typed address) opens a tab.
+  const shownDoc = useRef<DocId | null>(null)
   useEffect(() => {
-    if (docId !== null) openTab({ id: docId, projectKey })
+    const before = shownDoc.current
+    shownDoc.current = docId
+    if (docId === null) return
+    const now = docTabsNow()
+    const isOpen = now.tabs.some((tab) => tab.id === docId)
+    if (before === null || before === docId || isOpen || now.pendingReplace?.to === docId) {
+      openTab({ id: docId, projectKey })
+    } else {
+      navigateInTab(before, { id: docId, projectKey })
+    }
   }, [docId, projectKey])
+
+  // A new-doc request (the command palette, a sub-doc) opens its dialog from the file tree's
+  // toolbar, so the files view must be on screen.
   useEffect(() => {
-    if (split !== undefined) openTab({ id: split, projectKey })
+    if (newRequest === undefined && subNew === null) return
+    setLayout((current) =>
+      current.leftOpen && current.leftView === "files"
+        ? current
+        : { ...current, leftOpen: true, leftView: "files" },
+    )
+  }, [newRequest, subNew, setLayout])
+  const [shownRequest, setShownRequest] = useState(newRequest)
+  if (shownRequest !== newRequest) {
+    setShownRequest(newRequest)
+    if (newRequest !== undefined && !md) setPhonePane("left")
+  }
+
+  // The split shows one of the second group's tabs; it is remembered with the tabs, so browsing
+  // in the main group, or coming back to the docs page later, keeps it.
+  useEffect(() => {
+    if (split === undefined) return
+    if (!docTabsNow().tabs.some((tab) => tab.id === split)) openTab({ id: split, projectKey })
+    setSplitTab(split)
   }, [split, projectKey])
+  const storedSplit = tabs.split
+  useEffect(() => {
+    if (!wide || docId === null || split !== undefined || storedSplit === null) return
+    // Opening the split's doc in the main group moves it back there.
+    if (storedSplit === docId) onSplitChange(setTabGroup(docId, "main") ?? undefined)
+    else onSplitChange(storedSplit)
+  }, [wide, docId, split, storedSplit, onSplitChange])
 
   // Focus mode collapses the app sidebar and restores its previous state on exit.
   useEffect(() => {
@@ -181,31 +285,48 @@ export const DocsWorkspace = ({
     [],
   )
 
-  const docs: ReadonlyArray<DocNode> = tree.data ?? []
-  const activeTab = tabs.tabs.find((tab) => tab.id === docId)
-  const reading = activeTab?.reading ?? false
+  const activeDoc = activeGroup === "side" && showSplit ? split : docId
+  const activeDetail = useQuery({
+    ...docQuery(activeDoc ?? ("" as DocId)),
+    enabled: activeDoc !== null,
+  })
+  const activeRole = activeDetail.data?.myRole
+  const activeCanWrite = activeRole === "manager" || activeRole === "editor"
+  const sourceMode =
+    session.data !== undefined && session.data !== null && sourceModeAvailable(session.data)
+  const activeView: DocView = viewOf(
+    tabs.tabs.find((tab) => tab.id === activeDoc),
+    activeCanWrite,
+    sourceMode,
+  )
+  const toggleReading = (id: DocId) => {
+    const tab = docTabsNow().tabs.find((candidate) => candidate.id === id)
+    setTabView(id, tab?.reading === true ? "edit" : "read")
+  }
 
   // Making the editor read-only drops focus to <body>; keep Ctrl+E working from there.
   useEffect(() => {
-    if (docId === null) return
+    if (activeDoc === null || activeDoc === undefined) return
     const onBodyKey = (event: KeyboardEvent) => {
       if (document.activeElement !== document.body) return
       if (event.code !== "KeyE" || !(event.ctrlKey || event.metaKey)) return
       if (event.altKey || event.shiftKey) return
       event.preventDefault()
-      setTabReading(docId, !reading)
+      toggleReading(activeDoc)
     }
     document.addEventListener("keydown", onBodyKey)
     return () => document.removeEventListener("keydown", onBodyKey)
-  }, [docId, reading])
+  }, [activeDoc])
 
   // A heading picked in the quick switcher: jump to it once the doc's content has arrived.
   useEffect(() => {
-    if (editor === null || heading === undefined) return
+    if (mainEditor === null || heading === undefined) return
     const jump = () => {
-      const target = headingsFromDoc(editor.getJSON()).find((item) => item.text === heading.trim())
+      const target = headingsFromDoc(mainEditor.getJSON()).find(
+        (item) => item.text === heading.trim(),
+      )
       if (target === undefined) return false
-      editor
+      mainEditor
         .chain()
         .focus()
         .setTextSelection(target.pos + 1)
@@ -216,115 +337,181 @@ export const DocsWorkspace = ({
     }
     if (jump()) return
     const onUpdate = () => {
-      if (jump()) editor.off("update", onUpdate)
+      if (jump()) mainEditor.off("update", onUpdate)
     }
-    editor.on("update", onUpdate)
+    mainEditor.on("update", onUpdate)
     return () => {
-      editor.off("update", onUpdate)
+      mainEditor.off("update", onUpdate)
     }
-  }, [editor, heading, onHeadingDone])
+  }, [mainEditor, heading, onHeadingDone])
 
   // A wikilink to a heading or block: scroll to it once the doc's content has arrived.
   useEffect(() => {
-    if (editor === null || anchor === undefined) return
+    if (mainEditor === null || anchor === undefined) return
     const jump = () => {
-      if (!scrollToAnchor(editor.view.dom, anchor)) return false
+      if (!scrollToAnchor(mainEditor.view.dom, anchor)) return false
       onAnchorDone?.()
       return true
     }
     if (jump()) return
     const onUpdate = () => {
-      if (jump()) editor.off("update", onUpdate)
+      if (jump()) mainEditor.off("update", onUpdate)
     }
-    editor.on("update", onUpdate)
+    mainEditor.on("update", onUpdate)
     return () => {
-      editor.off("update", onUpdate)
+      mainEditor.off("update", onUpdate)
     }
-  }, [editor, anchor, onAnchorDone])
+  }, [mainEditor, anchor, onAnchorDone])
 
-  const openSide = (id: DocId) => {
+  /** Navigates the main group to `id`, keeping the split. */
+  const showInMain = (id: DocId, projectKeyOf: string | null = projectKey) => {
+    const keep = split !== undefined && split !== id ? split : undefined
+    void navigate({
+      to: docHref(id, projectKeyOf),
+      search: keep === undefined ? {} : { split: keep },
+    })
+  }
+
+  const openSide = (id: DocId, direction: "right" | "down" = "right") => {
     if (id === docId) return
+    if (!docTabsNow().tabs.some((tab) => tab.id === id)) openTab({ id, projectKey })
+    setSplitDirection(direction)
+    setSplitTab(id)
     onSplitChange(id)
   }
 
   const closeSplit = () => {
     setSplitTab(null)
     onSplitChange(undefined)
+    setActiveGroup("main")
   }
 
-  // The split is remembered with the tabs: browsing in the main pane, or coming back to the docs
-  // page later, keeps the doc that was open beside it.
-  const storedSplit = tabs.split
-  useEffect(() => {
-    if (split !== undefined) setSplitTab(split)
-  }, [split])
-  useEffect(() => {
-    if (!wide || docId === null || split !== undefined || storedSplit === null) return
-    // Opening the split's doc in the main pane ends the split.
-    if (storedSplit === docId) setSplitTab(null)
-    else onSplitChange(storedSplit)
-  }, [wide, docId, split, storedSplit, onSplitChange])
-
-  /** The doc a `Ctrl/⌘`-click lands on, when it is a doc link this split can show. */
-  const otherPaneTarget = (event: ReactMouseEvent) =>
-    (event.ctrlKey || event.metaKey) && event.button === 0 && wide
-      ? paneLinkTarget(event.target, window.location.href, projectKey)
-      : null
+  /** The doc a click lands on, when it is a doc link this workspace can show. */
+  const docTarget = (event: ReactMouseEvent) =>
+    event.button === 0 ? paneDocTarget(event.target, projectKey) : null
 
   /**
-   * `Ctrl/⌘`-click on a doc link opens it in the other pane: from the main pane beside it, from
-   * the split pane in the main one. Other links, and docs of another project, keep their default.
-   * The mousedown is swallowed too, so the editor's own link handling never sees the click.
+   * Links clicked in a tab group, as Obsidian opens them: a plain click on a doc link opens it in
+   * the same group (the split's group keeps it there), Ctrl/⌘-click in a new tab of that group,
+   * and Ctrl/⌘+Alt-click in the other group. Other links, and docs of another project, keep their
+   * default. The mousedown of a modified click is swallowed, so the editor's own link handling
+   * never sees it.
    */
-  const paneLinks = (from: "main" | "split") => ({
+  const paneLinks = (from: Group) => ({
     onMouseDownCapture: (event: ReactMouseEvent) => {
-      if (otherPaneTarget(event) === null) return
+      if (!(event.ctrlKey || event.metaKey) || docTarget(event) === null) return
       event.preventDefault()
       event.stopPropagation()
     },
     onClickCapture: (event: ReactMouseEvent) => {
-      const target = otherPaneTarget(event)
+      const target = docTarget(event)
       if (target === null) return
+      const modified = event.ctrlKey || event.metaKey
+      if (!modified && (from === "main" || !followsOnPlainClick(event.target))) return
       event.preventDefault()
       event.stopPropagation()
-      if (from === "main") {
-        openSide(target)
-      } else if (target !== docId) {
-        const keep = split === target ? docId : split
-        void navigate({
-          to: docHref(target, projectKey),
-          search: keep === undefined || keep === null ? {} : { split: keep },
-        })
+      if (modified && event.altKey && wide) {
+        if (from === "main") openSide(target)
+        else if (target !== docId) showInMain(target)
+        return
       }
+      if (from === "side" && split !== undefined) {
+        if (modified) openTab({ id: target, projectKey })
+        else navigateInTab(split, { id: target, projectKey })
+        openSide(target, tabs.direction ?? "right")
+        return
+      }
+      openTab({ id: target, projectKey })
+      showInMain(target)
     },
   })
 
   const swap = () => {
     if (docId === null || split === undefined) return
+    setTabGroup(split, "main")
+    setTabGroup(docId, "side")
     void navigate({ to: docHref(split, projectKey), search: { split: docId } })
   }
 
   const closeDocTab = (id: DocId) => {
-    const next = neighbourAfterClose(tabs.tabs, id)
-    closeTab(id)
-    if (id === split) onSplitChange(undefined)
+    const inSide = (tabs.side ?? []).includes(id)
+    if (inSide) {
+      const next = setTabGroup(id, "main")
+      closeTabRemembered(id)
+      onSplitChange(next ?? undefined)
+      return
+    }
+    const next = neighbourAfterClose(mainTabs, id)
+    closeTabRemembered(id)
     if (id !== docId) return
     if (next === null) {
-      void navigate({ to: indexHref })
+      void navigate({ to: indexHref, search: split === undefined ? {} : { split } })
       return
     }
     const nextTab = tabs.tabs.find((tab) => tab.id === next)
-    void navigate({ to: docHref(next, nextTab?.projectKey ?? null) })
+    showInMain(next, nextTab?.projectKey ?? null)
   }
 
-  /** The most recently active tab other than the main doc, to open beside it. */
-  const recentOther = () =>
-    tabs.tabs
-      .filter((tab) => tab.id !== docId)
-      .reduce<DocTab | undefined>(
-        (best, tab) => (best === undefined || tab.lastActive > best.lastActive ? tab : best),
-        undefined,
-      )
+  const closeOthers = (id: DocId) => {
+    const inSide = (tabs.side ?? []).includes(id)
+    for (const tab of inSide ? sideTabs : mainTabs) {
+      if (tab.id !== id && !pinned.has(tab.id)) closeTab(tab.id)
+    }
+    if (inSide) onSplitChange(id)
+    else if (id !== docId) showInMain(id)
+  }
+
+  const step = (group: Group, direction: -1 | 1) => {
+    const from = group === "side" ? split : docId
+    if (from === null || from === undefined) return
+    const to = stepTab(from, direction)
+    if (to === null) return
+    if (group === "side") onSplitChange(to)
+    else showInMain(to)
+  }
+
+  const reopen = () => {
+    const tab = reopenClosedTab()
+    if (tab !== null) showInMain(tab.id, tab.projectKey)
+  }
+
+  const createNote = useMutation({
+    mutationFn: () =>
+      callApi((api) => api.docs.create({ payload: { parentId, title: t`Untitled` } })),
+    onSuccess: (doc) => {
+      void queryClient.invalidateQueries({ queryKey: ["docs"] })
+      openTab({ id: doc.id, projectKey })
+      showInMain(doc.id)
+      // As in Obsidian, a new note starts with its title selected for typing.
+      const focusTitle = () => {
+        if (!sendPaneCommand(doc.id, "title")) requestAnimationFrame(focusTitle)
+      }
+      requestAnimationFrame(focusTitle)
+    },
+    onError: () => toast.error(t`Could not create the doc`),
+  })
+
+  const toggleBookmarks = (items: ReadonlyArray<DocNode>) =>
+    setLayout((current) =>
+      items.reduce(
+        (next, doc) =>
+          toggleBookmarkIn(next, { id: doc.id, projectKey, title: doc.title || t`Untitled` }),
+        current,
+      ),
+    )
+
+  const reveal = (id: DocId | null = docId) => {
+    if (id === null) return
+    setLayout((current) => ({ ...current, leftOpen: true, leftView: "files" }))
+    if (!md) setPhonePane("left")
+    if (id !== docId) showInMain(id)
+    setRevealRequest((count) => count + 1)
+  }
+
+  const showRight = (view: RightView) => {
+    setLayout((current) => ({ ...current, rightOpen: true, rightView: view }))
+    if (!md) setPhonePane("right")
+  }
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && focused && !insideOverlay(event.target)) {
@@ -337,42 +524,80 @@ export const DocsWorkspace = ({
       split !== undefined &&
       event.target instanceof Node &&
       splitPaneRef.current?.contains(event.target) === true
-    if (event.code === "KeyE" && !event.altKey && !event.shiftKey && docId !== null) {
+    const group: Group = inSplit ? "side" : "main"
+    const here = inSplit ? split : docId
+    const handled = () => {
       event.preventDefault()
       event.stopPropagation()
-      if (inSplit)
-        setTabReading(split, !(tabs.tabs.find((tab) => tab.id === split)?.reading ?? false))
-      else setTabReading(docId, !reading)
-    } else if (event.code === "Period" && !event.altKey) {
-      event.preventDefault()
-      event.stopPropagation()
+    }
+    const { code, altKey, shiftKey } = event
+    if (code === "KeyE" && !altKey && !shiftKey && here !== null) {
+      handled()
+      toggleReading(here)
+    } else if (code === "Period" && !altKey) {
+      handled()
       toggleDocFocus()
-    } else if (event.code === "KeyW" && event.altKey && docId !== null) {
-      event.preventDefault()
-      event.stopPropagation()
-      closeDocTab(inSplit ? split : docId)
-    } else if (event.code === "Backslash" && event.altKey && wide && docId !== null) {
-      event.preventDefault()
-      event.stopPropagation()
+    } else if (code === "KeyW" && altKey && here !== null) {
+      // Ctrl/⌘+W belongs to the browser.
+      handled()
+      if (!pinned.has(here)) closeDocTab(here)
+    } else if (code === "KeyT" && altKey && shiftKey) {
+      handled()
+      reopen()
+    } else if (code === "KeyT" && altKey) {
+      handled()
+      void navigate({ to: indexHref, search: split === undefined ? {} : { split } })
+    } else if (code === "KeyN" && altKey && !shiftKey) {
+      handled()
+      if (!createNote.isPending) createNote.mutate()
+    } else if ((code === "ArrowLeft" || code === "ArrowRight") && altKey && !shiftKey) {
+      handled()
+      step(group, code === "ArrowLeft" ? -1 : 1)
+    } else if (code === "KeyF" && shiftKey && !altKey) {
+      handled()
+      const selected = window.getSelection()?.toString().trim() ?? ""
+      if (selected !== "") setSearch(selected.slice(0, 200))
+      setLayout((current) => ({ ...current, leftOpen: true, leftView: "search" }))
+      if (!md) setPhonePane("left")
+    } else if ((code === "KeyF" || code === "KeyH") && !shiftKey && !altKey && here !== null) {
+      // Pressed outside the note's own text (the title, a side pane): find in the active note.
+      handled()
+      sendPaneCommand(here, code === "KeyF" ? "find" : "replace")
+    } else if (code === "KeyP" && !altKey && !shiftKey) {
+      // Ctrl/⌘+K inserts a link in a note, so the palette also answers to Ctrl/⌘+P here.
+      handled()
+      openCommandPalette()
+    } else if (code === "KeyG" && !altKey && !shiftKey) {
+      handled()
+      void navigate({ to: projectKey === null ? "/graph" : `/p/${projectKey}/graph` })
+    } else if (code === "Backslash" && altKey && wide && docId !== null) {
+      handled()
       if (split !== undefined) {
         closeSplit()
         return
       }
-      const other = recentOther()
+      const other = mainTabs
+        .filter((tab) => tab.id !== docId)
+        .reduce<DocTab | undefined>(
+          (best, tab) => (best === undefined || tab.lastActive > best.lastActive ? tab : best),
+          undefined,
+        )
       if (other !== undefined) openSide(other.id)
-    } else if (event.code === "Tab" && wide && docId !== null && tabs.tabs.length > 1) {
-      event.preventDefault()
-      event.stopPropagation()
-      const count = tabs.tabs.length
-      const index = tabs.tabs.findIndex((tab) => tab.id === docId)
-      const step = event.shiftKey ? -1 : 1
-      const next = tabs.tabs[(index + step + count) % count]
-      if (next !== undefined) {
-        void navigate({
-          to: docHref(next.id, next.projectKey),
-          search: split === undefined || split === next.id ? {} : { split },
-        })
-      }
+    } else if (
+      (code === "Tab" || ((code === "PageDown" || code === "PageUp") && altKey)) &&
+      docId !== null
+    ) {
+      // Ctrl+Tab reaches pages only in some browsers; Ctrl/⌘+Alt+PageUp/PageDown always does.
+      const list = inSplit ? sideTabs : mainTabs
+      if (list.length < 2) return
+      handled()
+      const count = list.length
+      const index = list.findIndex((tab) => tab.id === here)
+      const back = code === "PageUp" || (code === "Tab" && shiftKey)
+      const next = list[(index + (back ? -1 : 1) + count) % count]
+      if (next === undefined) return
+      if (inSplit) onSplitChange(next.id)
+      else showInMain(next.id, next.projectKey)
     }
   }
 
@@ -390,82 +615,245 @@ export const DocsWorkspace = ({
           label={t`Today's project note`}
         />
       )}
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <NewDocDialog
-            parentId={activeSubNew?.parent ?? parentId}
-            hrefFor={hrefFor}
-            requestId={activeSubNew?.request ?? newRequest}
-          />
-        </div>
-        <VaultMenu projectId={projectId} onImport={() => setVaultParent(parentId)} />
-      </div>
       <DocTree
         docs={tree.data}
         activeDocId={docId}
         hrefFor={hrefFor}
         projectKey={projectKey ?? undefined}
-        onOpenSide={openSide}
+        onOpenSide={wide ? (id) => openSide(id) : undefined}
+        onOpenBelow={wide ? (id) => openSide(id, "down") : undefined}
         onImportVault={setVaultParent}
+        onToggleBookmark={toggleBookmarks}
+        bookmarked={bookmarked}
+        order={layout.treeSort}
+        autoReveal={layout.autoReveal}
+        revealRequest={revealRequest}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        rootId={parentId}
       />
     </div>
   )
 
-  const primaryPane =
-    docId === null ? null : (
-      <DocEditorPane
-        key={docId}
-        docId={docId}
-        projectId={projectId}
-        projectKey={projectKey}
-        template={template}
-        primary
-        reading={reading}
-        onReadingChange={(next) => setTabReading(docId, next)}
-        onEditor={setEditor}
-        onSelectionComment={(selection, quote) => {
-          setPending({ ...selection, quote })
-          setRightTab("comments")
-        }}
-        onNewSubDoc={() =>
-          setSubNew({ parent: docId, request: crypto.randomUUID(), forNewRequest: newRequest })
-        }
-        onImportVault={() => setVaultParent(docId)}
-        focused={focused}
-        onToggleFocus={toggleDocFocus}
-      />
-    )
-
-  const secondaryPane =
-    split === undefined ? null : (
-      <DocEditorPane
-        key={split}
-        docId={split}
-        projectId={projectId}
-        projectKey={projectKey}
-        primary={false}
-        reading={tabs.tabs.find((tab) => tab.id === split)?.reading ?? false}
-        onReadingChange={(next) => setTabReading(split, next)}
-        onSplit={{ onClose: closeSplit, onSwap: swap }}
-      />
-    )
-
-  const tabBar = wide && !focused && tabs.tabs.length > 0 && (
-    <DocTabBar
-      tabs={tabs.tabs}
-      activeId={docId}
-      splitId={split ?? null}
-      docs={docs}
+  const leftPane = (
+    <LeftSidebar
+      view={layout.leftView}
+      onViewChange={(leftView) => setLayout((current) => ({ ...current, leftView }))}
+      files={treeBody}
+      fileActions={
+        <>
+          <NewDocDialog
+            parentId={activeSubNew?.parent ?? parentId}
+            hrefFor={hrefFor}
+            requestId={activeSubNew?.request ?? newRequest}
+          />
+          <VaultMenu projectId={projectId} onImport={() => setVaultParent(parentId)} />
+        </>
+      }
+      order={layout.treeSort}
+      onOrderChange={(treeSort) => setLayout((current) => ({ ...current, treeSort }))}
+      autoReveal={layout.autoReveal}
+      onAutoRevealChange={(autoReveal) => setLayout((current) => ({ ...current, autoReveal }))}
+      onCollapseAll={() => setCollapsed(new Set(allIds(buildTree(docs))))}
+      onExpandAll={() => setCollapsed(new Set())}
+      onReveal={() => reveal()}
+      projectId={projectId}
       projectKey={projectKey}
-      onClose={closeDocTab}
-      onOpenSide={openSide}
-      onDragChange={setDraggingTab}
+      docs={docs}
+      bookmarks={layout.bookmarks}
+      onRemoveBookmark={(id) =>
+        setLayout((current) => ({
+          ...current,
+          bookmarks: current.bookmarks.filter((bookmark) => bookmark.id !== id),
+        }))
+      }
+      onClose={() => setLayout((current) => ({ ...current, leftOpen: false }))}
+      search={search}
+      onSearchChange={setSearch}
     />
   )
 
-  const splitDrop = draggingTab && wide && docId !== null && (
+  const rightPane = (
+    <RightSidebar
+      docId={activeDoc ?? null}
+      view={layout.rightView}
+      onViewChange={(rightView) => setLayout((current) => ({ ...current, rightView }))}
+      editor={activeGroup === "side" && showSplit ? sideEditor : mainEditor}
+      pending={pending}
+      onPendingDone={() => setPending(null)}
+      currentUserId={session.data?.userId ?? null}
+      projectKey={projectKey}
+      timezone={session.data?.timezone ?? "UTC"}
+      onClose={() => setLayout((current) => ({ ...current, rightOpen: false }))}
+    />
+  )
+
+  const sidebarToggle = (side: "left" | "right") => {
+    const open = side === "left" ? layout.leftOpen : layout.rightOpen
+    const label =
+      side === "left"
+        ? open
+          ? t`Collapse left sidebar`
+          : t`Expand left sidebar`
+        : open
+          ? t`Collapse right sidebar`
+          : t`Expand right sidebar`
+    const Icon = side === "left" ? PanelLeft : PanelRight
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={label}
+              aria-expanded={md ? open : phonePane === side}
+              onClick={() => {
+                if (!md) {
+                  setPhonePane(side)
+                  return
+                }
+                setLayout((current) =>
+                  side === "left"
+                    ? { ...current, leftOpen: !current.leftOpen }
+                    : { ...current, rightOpen: !current.rightOpen },
+                )
+              }}
+              className="text-fg-muted"
+            />
+          }
+        >
+          <Icon aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    )
+  }
+
+  // Awareness changes with every caret move; only a change in who is here re-renders.
+  const reportStatus = (group: Group) => ({
+    onPresence: (presence: ReadonlyArray<Collaborator>) =>
+      setStatus((current) =>
+        samePeople(current[group].presence, presence)
+          ? current
+          : { ...current, [group]: { ...current[group], presence } },
+      ),
+    onSync: (sync: SyncState) =>
+      setStatus((current) =>
+        current[group].sync === sync
+          ? current
+          : { ...current, [group]: { ...current[group], sync } },
+      ),
+  })
+
+  const paneFor = (group: Group, id: DocId) => {
+    const history = historyOf(tabs, id)
+    const common = {
+      docId: id,
+      projectId,
+      projectKey,
+      docs,
+      readable: layout.readable,
+      onReadableChange: (readable: boolean) => setLayout((current) => ({ ...current, readable })),
+      compact: !md,
+      onReveal: () => reveal(id),
+      onToggleBookmark: () => {
+        const node = docs.find((doc) => doc.id === id)
+        if (node !== undefined) toggleBookmarks([node])
+      },
+      bookmarked: bookmarked.has(id),
+      history: {
+        canBack: history.back.length > 0,
+        canForward: history.forward.length > 0,
+        onBack: () => step(group, -1),
+        onForward: () => step(group, 1),
+      },
+      ...reportStatus(group),
+    }
+    return group === "main" ? (
+      <DocEditorPane
+        key={id}
+        {...common}
+        template={template}
+        primary
+        onEditor={setMainEditor}
+        onSelectionComment={(selection, quote) => {
+          setPending({ ...selection, quote })
+          showRight("comments")
+        }}
+        onOpenSide={wide ? () => openSide(id) : undefined}
+        onOpenBelow={wide ? () => openSide(id, "down") : undefined}
+        onNewSubDoc={() => {
+          setSubNew({ parent: id, request: crypto.randomUUID(), forNewRequest: newRequest })
+          if (!md) setPhonePane("left")
+        }}
+        onImportVault={() => setVaultParent(id)}
+        focused={focused}
+        onToggleFocus={toggleDocFocus}
+      />
+    ) : (
+      <DocEditorPane
+        key={id}
+        {...common}
+        primary={false}
+        onEditor={setSideEditor}
+        onSplit={{ onClose: closeSplit, onSwap: swap }}
+      />
+    )
+  }
+
+  const tabBar = (group: Group) => {
+    const list = group === "main" ? mainTabs : sideTabs
+    const active = group === "main" ? docId : (split ?? null)
+    const last = group === "side" || !showSplit || tabs.direction === "down"
+    return (
+      <TabBar
+        label={group === "main" ? t`Open documents` : t`Open documents beside`}
+        tabs={list}
+        activeId={active}
+        docs={docs}
+        pinned={pinned}
+        bookmarked={bookmarked}
+        focused={activeGroup === group}
+        hrefFor={(tab) => docHref(tab.id, tab.projectKey)}
+        onActivate={(tab) => {
+          if (group === "side") onSplitChange(tab.id)
+          else showInMain(tab.id, tab.projectKey)
+        }}
+        onClose={closeDocTab}
+        onCloseOthers={closeOthers}
+        onTogglePin={(id) => setTabPinned(id, !pinned.has(id))}
+        onToggleBookmark={(doc) => toggleBookmarks([doc])}
+        onOpenSide={group === "main" && wide ? (id) => openSide(id) : undefined}
+        onOpenBelow={group === "main" && wide ? (id) => openSide(id, "down") : undefined}
+        onReveal={(id) => reveal(id)}
+        onDropTab={(id, index) => {
+          const inSide = (tabs.side ?? []).includes(id)
+          if (group === "side" && !inSide) {
+            if (id === docId) return
+            openSide(id, tabs.direction ?? "right")
+          } else if (group === "main" && inSide) {
+            onSplitChange(setTabGroup(id, "main") ?? undefined)
+          }
+          const target = list[index]
+          const at = target === undefined ? tabs.tabs.length : tabs.tabs.indexOf(target)
+          moveTab(id, at)
+        }}
+        onNewTab={() => {
+          if (group === "side") setQuickSwitcherOpen(true)
+          else void navigate({ to: indexHref, search: split === undefined ? {} : { split } })
+        }}
+        onDragChange={setDragging}
+        start={group === "main" && md ? sidebarToggle("left") : undefined}
+        end={last && md ? sidebarToggle("right") : undefined}
+      />
+    )
+  }
+
+  const dropZone = (direction: "right" | "down") => (
     <div
-      data-testid="split-drop-zone"
+      data-testid={direction === "right" ? "split-drop-zone" : "split-drop-zone-down"}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes(TAB_DRAG_TYPE)) return
         event.preventDefault()
@@ -473,100 +861,164 @@ export const DocsWorkspace = ({
       }}
       onDrop={(event) => {
         const id = event.dataTransfer.getData(TAB_DRAG_TYPE)
-        setDraggingTab(false)
+        setDragging(false)
         if (id === "") return
         event.preventDefault()
-        openSide(id as DocId)
+        openSide(id as DocId, direction)
       }}
-      className="absolute inset-y-0 end-0 z-20 flex w-1/3 items-center justify-center rounded-md border-2 border-dashed border-accent bg-accent/10 text-sm font-medium text-accent"
+      className={`absolute z-20 flex items-center justify-center rounded-md border-2 border-dashed border-accent bg-accent/10 text-sm font-medium text-accent ${
+        direction === "right" ? "inset-y-2 end-2 w-1/3" : "inset-x-2 bottom-2 h-1/3"
+      }`}
     >
-      <Trans>Drop to open to the side</Trans>
-    </div>
-  )
-
-  const editorColumn = (
-    <div className={`flex min-w-0 flex-col gap-3 ${focused ? "mx-auto w-full max-w-3xl" : ""}`}>
-      {tabBar}
-      {docId === null ? (
-        <p className="text-sm text-fg-muted">
-          <Trans>Select a document to read or edit it.</Trans>
-        </p>
-      ) : split !== undefined && wide ? (
-        <div className="relative">
-          <ResizablePanelGroup orientation="horizontal" className="min-h-[60vh]">
-            <ResizablePanel defaultSize="50%" minSize="30%" className="min-w-0 pe-3">
-              <div {...paneLinks("main")}>{primaryPane}</div>
-            </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel defaultSize="50%" minSize="30%" className="min-w-0 ps-3">
-              <div ref={splitPaneRef} {...paneLinks("split")}>
-                {secondaryPane}
-              </div>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-          {splitDrop}
-        </div>
+      {direction === "right" ? (
+        <Trans>Drop to open to the side</Trans>
       ) : (
-        <div className="relative" {...paneLinks("main")}>
-          {primaryPane}
-          {splitDrop}
-        </div>
+        <Trans>Drop to open below</Trans>
       )}
     </div>
   )
 
-  const rightPane =
-    docId === null ? null : (
-      <DocRightPane
-        docId={docId}
-        tab={rightTab}
-        onTabChange={setRightTab}
-        editor={editor}
-        pending={pending}
-        onPendingDone={() => setPending(null)}
-        currentUserId={session.data?.userId ?? null}
-        projectKey={projectKey}
-      />
+  const group = (which: Group) => {
+    const id = which === "main" ? docId : (split ?? null)
+    return (
+      <div
+        ref={which === "side" ? splitPaneRef : undefined}
+        data-group={which}
+        className="flex h-full min-h-0 min-w-0 flex-col"
+        onFocusCapture={() => setActiveGroup(which)}
+        onPointerDownCapture={() => setActiveGroup(which)}
+        {...paneLinks(which)}
+      >
+        {!focused && md && tabBar(which)}
+        <div className="relative min-h-0 flex-1 bg-surface">
+          {id === null ? (
+            <NewTabView
+              onCreate={() => {
+                if (!createNote.isPending) createNote.mutate()
+              }}
+              onClose={
+                docId === null && mainTabs.length > 0
+                  ? () => {
+                      const last = mainTabs.at(-1)
+                      if (last !== undefined) showInMain(last.id, last.projectKey)
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            paneFor(which, id)
+          )}
+          {which === "main" && dragging && wide && docId !== null && (
+            <>
+              {dropZone("right")}
+              {dropZone("down")}
+            </>
+          )}
+        </div>
+      </div>
     )
+  }
+
+  const editorArea = showSplit ? (
+    <ResizablePanelGroup
+      key={tabs.direction ?? "right"}
+      orientation={tabs.direction === "down" ? "vertical" : "horizontal"}
+      className="min-h-0"
+    >
+      <ResizablePanel id="docs-group-main" defaultSize="50%" minSize="25%" className="min-w-0">
+        {group("main")}
+      </ResizablePanel>
+      <ResizableHandle withHandle />
+      <ResizablePanel id="docs-group-side" defaultSize="50%" minSize="25%" className="min-w-0">
+        {group("side")}
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  ) : (
+    group("main")
+  )
+
+  const statusBar = (
+    <StatusBar
+      docId={activeDoc ?? null}
+      editor={activeGroup === "side" && showSplit ? sideEditor : mainEditor}
+      view={activeView}
+      views={activeCanWrite ? (sourceMode ? ["read", "edit", "source"] : ["read", "edit"]) : []}
+      onViewChange={(view) => {
+        if (activeDoc !== null && activeDoc !== undefined) setTabView(activeDoc, view)
+      }}
+      presence={status[activeGroup === "side" && showSplit ? "side" : "main"].presence}
+      sync={status[activeGroup === "side" && showSplit ? "side" : "main"].sync}
+      onShowBacklinks={() => showRight("backlinks")}
+    />
+  )
+
+  // Phones: an edge swipe brings in the side pane on that side.
+  const onTouchStart = (event: ReactTouchEvent) => {
+    const touch = event.touches[0]
+    if (touch === undefined || event.touches.length > 1) return
+    const fromEdge = touch.clientX < EDGE || touch.clientX > window.innerWidth - EDGE
+    touchStart.current = fromEdge ? { x: touch.clientX, y: touch.clientY } : null
+  }
+  const onTouchEnd = (event: ReactTouchEvent) => {
+    const start = touchStart.current
+    touchStart.current = null
+    const touch = event.changedTouches[0]
+    if (start === null || touch === undefined) return
+    const dx = touch.clientX - start.x
+    if (Math.abs(touch.clientY - start.y) > Math.abs(dx)) return
+    if (dx > SWIPE_DISTANCE && start.x < EDGE) setPhonePane("left")
+    else if (dx < -SWIPE_DISTANCE && start.x > window.innerWidth - EDGE) setPhonePane("right")
+  }
 
   return (
-    <div className="flex min-h-0 flex-col print:block" onKeyDownCapture={onKeyDown}>
+    <div
+      className="flex min-h-0 flex-1 flex-col print:block"
+      onKeyDownCapture={onKeyDown}
+      onTouchStart={md ? undefined : onTouchStart}
+      onTouchEnd={md ? undefined : onTouchEnd}
+    >
       {md ? (
-        <ResizablePanelGroup orientation="horizontal" className="min-h-[70vh]">
-          {!focused && (
+        <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+          {!focused && layout.leftOpen && (
             <>
               <ResizablePanel
                 id="docs-tree"
-                defaultSize={treeOpen ? "20%" : "0%"}
-                minSize="14%"
-                collapsible
-                collapsedSize="0%"
-                onResize={(size) => setTreeOpen(size.asPercentage > 0)}
-                className="min-w-0 pe-3"
+                defaultSize={`${layout.leftSize}%`}
+                minSize="12%"
+                maxSize="45%"
+                onResize={(size) => {
+                  const next = Math.round(size.asPercentage)
+                  if (next >= 10 && next !== layout.leftSize)
+                    setLayout((current) => ({ ...current, leftSize: next }))
+                }}
+                className="min-w-0 bg-recessed"
               >
-                <aside aria-label={t`Documents`} className="print:hidden">
-                  {treeBody}
+                <aside aria-label={t`Documents`} className="h-full print:hidden">
+                  {leftPane}
                 </aside>
               </ResizablePanel>
-              <ResizableHandle withHandle />
+              <ResizableHandle />
             </>
           )}
-          <ResizablePanel defaultSize="56%" minSize="30%" className="min-w-0 px-3">
-            {editorColumn}
+          <ResizablePanel id="docs-editor" minSize="30%" className="min-w-0">
+            <div className="flex h-full min-h-0 flex-col">{editorArea}</div>
           </ResizablePanel>
-          {!focused && (
+          {!focused && layout.rightOpen && (
             <>
-              <ResizableHandle withHandle />
+              <ResizableHandle />
               <ResizablePanel
                 id="docs-pane"
-                defaultSize={paneOpen ? "24%" : "0%"}
-                minSize="18%"
-                collapsible
-                collapsedSize="0%"
-                onResize={(size) => setPaneOpen(size.asPercentage > 0)}
-                className="min-w-0 ps-3"
+                defaultSize={`${layout.rightSize}%`}
+                minSize="16%"
+                maxSize="45%"
+                onResize={(size) => {
+                  const next = Math.round(size.asPercentage)
+                  if (next >= 10 && next !== layout.rightSize)
+                    setLayout((current) => ({ ...current, rightSize: next }))
+                }}
+                className="min-w-0 bg-recessed"
               >
-                <section aria-label={t`Document panel`} className="print:hidden">
+                <section aria-label={t`Document panel`} className="h-full print:hidden">
                   {rightPane}
                 </section>
               </ResizablePanel>
@@ -574,42 +1026,66 @@ export const DocsWorkspace = ({
           )}
         </ResizablePanelGroup>
       ) : (
-        <div className="space-y-3">
+        <div className="flex min-h-0 flex-1 flex-col">
           {!focused && (
-            <div className="flex items-center gap-2 print:hidden">
-              <Sheet>
-                <SheetTrigger render={<Button type="button" variant="outline" size="sm" />}>
-                  <ListTree aria-hidden="true" />
-                  <Trans>Documents</Trans>
-                </SheetTrigger>
-                <SheetContent side="left" className="gap-0">
-                  <SheetHeader className="border-b border-hairline">
-                    <SheetTitle>
-                      <Trans>Documents</Trans>
-                    </SheetTitle>
-                  </SheetHeader>
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4">{treeBody}</div>
-                </SheetContent>
-              </Sheet>
-              <Drawer>
-                <DrawerTrigger render={<Button type="button" variant="outline" size="sm" />}>
-                  <PanelRight aria-hidden="true" />
-                  <Trans>Panel</Trans>
-                </DrawerTrigger>
-                <DrawerContent>
-                  <DrawerHeader>
-                    <DrawerTitle>
-                      <Trans>Panel</Trans>
-                    </DrawerTitle>
-                  </DrawerHeader>
-                  <div className="max-h-[70vh] overflow-y-auto p-4">{rightPane}</div>
-                </DrawerContent>
-              </Drawer>
+            <div className="flex h-11 shrink-0 items-center gap-1 border-b border-hairline px-1 print:hidden">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={phonePane === "left"}
+                onClick={() => setPhonePane("left")}
+              >
+                <ListTree aria-hidden="true" />
+                <Trans>Documents</Trans>
+              </Button>
+              <span className="min-w-0 flex-1" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={phonePane === "right"}
+                onClick={() => setPhonePane("right")}
+              >
+                <PanelRight aria-hidden="true" />
+                <Trans>Panel</Trans>
+              </Button>
             </div>
           )}
-          {editorColumn}
+          {group("main")}
+          <Sheet
+            open={phonePane === "left"}
+            onOpenChange={(open) => setPhonePane(open ? "left" : null)}
+          >
+            <SheetContent side="left" className="w-[88vw] max-w-sm gap-0 p-0">
+              <SheetHeader className="sr-only">
+                <SheetTitle>
+                  <Trans>Documents</Trans>
+                </SheetTitle>
+              </SheetHeader>
+              <aside aria-label={t`Documents`} className="h-full min-h-0">
+                {leftPane}
+              </aside>
+            </SheetContent>
+          </Sheet>
+          <Sheet
+            open={phonePane === "right"}
+            onOpenChange={(open) => setPhonePane(open ? "right" : null)}
+          >
+            <SheetContent side="right" className="w-[88vw] max-w-sm gap-0 p-0">
+              <SheetHeader className="sr-only">
+                <SheetTitle>
+                  <Trans>Panel</Trans>
+                </SheetTitle>
+              </SheetHeader>
+              <section aria-label={t`Document panel`} className="h-full min-h-0">
+                {rightPane}
+              </section>
+            </SheetContent>
+          </Sheet>
         </div>
       )}
+      {!focused && statusBar}
       <VaultImportDialog
         parentId={vaultParent}
         onOpenChange={(open) => {
@@ -621,237 +1097,63 @@ export const DocsWorkspace = ({
   )
 }
 
-interface DocTabBarProps {
-  readonly tabs: ReadonlyArray<DocTab>
-  readonly activeId: DocId | null
-  /** The tab shown in the split's right pane, if any. */
-  readonly splitId: DocId | null
-  readonly docs: ReadonlyArray<DocNode>
-  readonly projectKey: string | null
-  readonly onClose: (id: DocId) => void
-  readonly onOpenSide: (id: DocId) => void
-  /** A tab drag started (`true`) or ended (`false`); the editor shows its split drop zone. */
-  readonly onDragChange: (dragging: boolean) => void
+const samePeople = (a: ReadonlyArray<Collaborator>, b: ReadonlyArray<Collaborator>) =>
+  a.length === b.length &&
+  a.every((person, index) => person.name === b[index]?.name && person.color === b[index]?.color)
+
+/** The doc a link under `target` opens, when it is a doc of this scope; `null` otherwise. */
+const paneDocTarget = (target: EventTarget | null, projectKey: string | null): DocId | null => {
+  if (!(target instanceof Element) || target.closest("[data-tab-bar]") !== null) return null
+  const link = target.closest("a[href]")
+  if (link === null) return null
+  const url = new URL(link.getAttribute("href") ?? "", window.location.href)
+  if (url.origin !== window.location.origin) return null
+  const location = docLocation(url.pathname)
+  return location.projectKey === projectKey ? location.docId : null
 }
 
 /**
- * Open doc tabs. Middle-click or the close button closes a tab; dragging a tab onto another moves
- * it there, dragging it to the editor's right edge opens it to the side.
+ * Whether a plain click on this link navigates: chips, tabs and links outside a note being edited
+ * do; a Markdown link inside an editable note places the caret instead.
  */
-const DocTabBar = ({
-  tabs,
-  activeId,
-  splitId,
-  docs,
+const followsOnPlainClick = (target: EventTarget | null) => {
+  if (!(target instanceof Element)) return false
+  if (target.closest("a[data-link-chip]") !== null) return true
+  return target.closest(".ProseMirror[contenteditable='true']") === null
+}
+
+/** An empty tab, as Obsidian's: create a note, go to a file, or close the tab. */
+const NewTabView = ({
+  onCreate,
   onClose,
-  onOpenSide,
-  onDragChange,
-}: DocTabBarProps) => {
+}: {
+  readonly onCreate: () => void
+  readonly onClose: (() => void) | undefined
+}): ReactNode => {
   const { t } = useLingui()
-  const listRef = useRef<HTMLUListElement>(null)
-  useEffect(() => {
-    listRef.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [activeId])
+  const item =
+    "inline-flex items-center gap-2 rounded-md px-2 py-1 text-link hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
   return (
-    <nav aria-label={t`Open documents`}>
-      <ul ref={listRef} className="flex min-w-0 items-end gap-1 overflow-x-auto border-b">
-        {tabs.map((tab, index) => {
-          const node = docs.find((doc) => doc.id === tab.id)
-          const active = tab.id === activeId
-          const beside = tab.id === splitId
-          const title = node?.title || t`Untitled`
-          const link = (
-            <Link
-              aria-current={active ? "page" : undefined}
-              aria-description={beside ? t`Shown to the side` : undefined}
-              to={docHref(tab.id, tab.projectKey)}
-              draggable
-              onDragStart={(event) => {
-                event.dataTransfer.setData(TAB_DRAG_TYPE, tab.id)
-                event.dataTransfer.effectAllowed = "move"
-                onDragChange(true)
-              }}
-              onDragEnd={() => onDragChange(false)}
-              onDragOver={(event) => {
-                if (event.dataTransfer.types.includes(TAB_DRAG_TYPE)) event.preventDefault()
-              }}
-              onDrop={(event) => {
-                const id = event.dataTransfer.getData(TAB_DRAG_TYPE)
-                onDragChange(false)
-                if (id === "" || id === tab.id) return
-                event.preventDefault()
-                moveTab(id as DocId, index)
-              }}
-              className="focus-visible:ring-focus min-w-0 flex-1 truncate px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {title}
-            </Link>
-          )
-          return (
-            <li
-              key={tab.id}
-              onAuxClick={(event) => {
-                if (event.button !== 1) return
-                event.preventDefault()
-                onClose(tab.id)
-              }}
-              className={`group flex max-w-56 min-w-0 shrink-0 items-center border-b-2 ${
-                active
-                  ? "border-accent bg-tint/60"
-                  : beside
-                    ? "border-accent/50 bg-tint/30"
-                    : "border-transparent hover:bg-tint/40"
-              }`}
-            >
-              {node === undefined ? (
-                link
-              ) : (
-                <EntityContextMenu
-                  target={{
-                    kind: "doc",
-                    doc: node,
-                    projectKey: tab.projectKey ?? undefined,
-                    ...(active || beside ? {} : { onOpenSide: () => onOpenSide(tab.id) }),
-                  }}
-                >
-                  {link}
-                </EntityContextMenu>
-              )}
-              <button
-                type="button"
-                aria-label={t`Close ${title}`}
-                onClick={() => onClose(tab.id)}
-                className={`focus-visible:ring-focus me-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-fg-muted focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11 pointer-coarse:opacity-100 ${active ? "opacity-100" : "max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"}`}
-              >
-                <X aria-hidden="true" className="size-3.5" />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
-  )
-}
-
-interface DocRightPaneProps {
-  readonly docId: DocId
-  readonly tab: string
-  readonly onTabChange: (tab: string) => void
-  readonly editor: Editor | null
-  readonly pending: PendingAnchor | null
-  readonly onPendingDone: () => void
-  readonly currentUserId: string | null
-  readonly projectKey: string | null
-}
-
-/** Outline, links, comments and versions for the main doc. */
-const DocRightPane = ({
-  docId,
-  tab,
-  onTabChange,
-  editor,
-  pending,
-  onPendingDone,
-  currentUserId,
-  projectKey,
-}: DocRightPaneProps) => {
-  const { t } = useLingui()
-  const detail = useQuery(docQuery(docId))
-  const comments = useQuery(commentsQuery(docId))
-  if (detail.isPending) return <LoadingRows />
-  if (detail.isError) return <ErrorMessage error={detail.error} />
-  const role = detail.data.myRole
-  const canWrite = role === "manager" || role === "editor"
-  const canComment = canWrite || role === "commenter"
-  return (
-    <Tabs value={tab} onValueChange={onTabChange} className="@container min-w-0">
-      <TabsList
-        variant="segmented"
-        className="grid w-full grid-cols-5"
-        aria-label={t`Document panel`}
-      >
-        <TabsTrigger
-          value="outline"
-          aria-label={t`Outline`}
-          title={t`Outline`}
-          className="min-w-0 px-2 max-md:h-11"
-        >
-          <ListTree aria-hidden="true" className="size-4" />
-          <span className="hidden @[28rem]:inline">
-            <Trans>Outline</Trans>
-          </span>
-        </TabsTrigger>
-        <TabsTrigger
-          value="links"
-          aria-label={t`Links`}
-          title={t`Links`}
-          className="min-w-0 px-2 max-md:h-11"
-        >
-          <Link2 aria-hidden="true" className="size-4" />
-          <span className="hidden @[28rem]:inline">
-            <Trans>Links</Trans>
-          </span>
-        </TabsTrigger>
-        <TabsTrigger
-          value="graph"
-          aria-label={t`Graph`}
-          title={t`Graph`}
-          className="min-w-0 px-2 max-md:h-11"
-        >
-          <Waypoints aria-hidden="true" className="size-4" />
-          <span className="hidden @[28rem]:inline">
-            <Trans>Graph</Trans>
-          </span>
-        </TabsTrigger>
-        <TabsTrigger
-          value="comments"
-          aria-label={t`Comments`}
-          title={t`Comments`}
-          className="min-w-0 px-2 max-md:h-11"
-        >
-          <MessageSquare aria-hidden="true" className="size-4" />
-          <span className="hidden @[28rem]:inline">
-            <Trans>Comments</Trans>
-          </span>
-        </TabsTrigger>
-        <TabsTrigger
-          value="versions"
-          aria-label={t`Versions`}
-          title={t`Versions`}
-          className="min-w-0 px-2 max-md:h-11"
-        >
-          <History aria-hidden="true" className="size-4" />
-          <span className="hidden @[28rem]:inline">
-            <Trans>Versions</Trans>
-          </span>
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="outline">
-        <OutlinePane editor={editor} />
-      </TabsContent>
-      <TabsContent value="links">
-        <LinksPane docId={docId} editor={editor} />
-      </TabsContent>
-      <TabsContent value="graph">
-        <LocalGraphPane docId={docId} title={detail.data.title} projectKey={projectKey} />
-      </TabsContent>
-      <TabsContent value="comments">
-        <CommentsPanel
-          docId={docId}
-          comments={comments.data ?? []}
-          loading={comments.isPending}
-          canComment={canComment}
-          canManage={canWrite}
-          pending={pending}
-          onPendingDone={onPendingDone}
-          currentUserId={currentUserId ?? ""}
-        />
-      </TabsContent>
-      <TabsContent value="versions">
-        <VersionsPanel docId={docId} canWrite={canWrite} />
-      </TabsContent>
-    </Tabs>
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-sm">
+      <p className="mb-2 text-fg-muted">
+        <Trans>Select a document to read or edit it.</Trans>
+      </p>
+      <button type="button" className={item} onClick={onCreate}>
+        <FilePlus aria-hidden="true" className="size-4" />
+        {t`Create new note`}
+        <Kbd>{modKey()}+Alt+N</Kbd>
+      </button>
+      <button type="button" className={item} onClick={() => setQuickSwitcherOpen(true)}>
+        <FileSearch aria-hidden="true" className="size-4" />
+        {t`Go to file`}
+        <Kbd>{modKey()}+O</Kbd>
+      </button>
+      {onClose !== undefined && (
+        <button type="button" className={item} onClick={onClose}>
+          <X aria-hidden="true" className="size-4" />
+          {t`Close`}
+        </button>
+      )}
+    </div>
   )
 }

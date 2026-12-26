@@ -33,6 +33,13 @@ export const useMoveDoc = () => {
   }
 }
 
+/** An item shown only where the caller can perform it. */
+const optional = (
+  id: string,
+  label: string,
+  action: (() => void) | undefined,
+): ReadonlyArray<EntityAction> => (action === undefined ? [] : [{ id, label, run: action }])
+
 export const useDocActions = (
   target: DocTarget | null,
   open: boolean,
@@ -173,7 +180,14 @@ export const useDocActions = (
     },
   ]
 
+  const tabItems: ReadonlyArray<EntityAction> = [
+    ...optional("close-tab", t`Close`, target.onCloseTab),
+    ...optional("close-others", t`Close others`, target.onCloseOthers),
+    ...optional("pin", target.pinned === true ? t`Unpin` : t`Pin`, target.onTogglePin),
+  ]
+
   return [
+    ...(tabItems.length === 0 ? [] : [tabItems]),
     [
       { id: "open", label: t`Open`, run: () => go(href) },
       {
@@ -189,6 +203,13 @@ export const useDocActions = (
         disabled: target.onOpenTab === undefined,
         run: target.onOpenTab,
       },
+      ...optional("open-below", t`Split down`, target.onOpenBelow),
+      ...optional(
+        "bookmark",
+        target.bookmarked === true ? t`Remove bookmark` : t`Bookmark`,
+        target.onToggleBookmark,
+      ),
+      ...optional("reveal", t`Reveal in file tree`, target.onReveal),
       ...(target.onRename === undefined
         ? []
         : [{ id: "rename", label: t`Rename`, shortcut: "F2", run: target.onRename }]),

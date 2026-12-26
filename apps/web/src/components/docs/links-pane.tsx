@@ -68,67 +68,82 @@ const OutgoingChip = ({ item }: { readonly item: Outgoing }) => {
 export const LinksPane = ({
   docId,
   editor,
+  sections = "all",
 }: {
   readonly docId: EntityId
   readonly editor: Editor | null
+  /** `backlinks` (linked and unlinked mentions), `outgoing`, or both. */
+  readonly sections?: "all" | "backlinks" | "outgoing"
 }) => {
   const { t } = useLingui()
-  const backlinks = useQuery(backlinksQuery(docId))
-  const json = useEditorDoc(editor)
+  const showBacklinks = sections !== "outgoing"
+  const showOutgoing = sections !== "backlinks"
+  const backlinks = useQuery({ ...backlinksQuery(docId), enabled: showBacklinks })
+  const json = useEditorDoc(showOutgoing ? editor : null)
   const outgoing = useMemo(() => (json === null ? [] : outgoingOf(json)), [json])
   const linked = backlinks.data?.flatMap((group) => group.items) ?? []
 
   return (
     <div className="space-y-5 pt-3 text-sm">
-      <section className="space-y-2" aria-label={t`Linked mentions`}>
-        <SectionTitle>
-          <Trans>Linked mentions</Trans>
-          {linked.length > 0 && <span className="ml-1 tabular-nums">({linked.length})</span>}
-        </SectionTitle>
-        {backlinks.isPending ? (
-          <LoadingRows />
-        ) : backlinks.isError ? (
-          <ErrorMessage error={backlinks.error} />
-        ) : linked.length === 0 ? (
-          <EmptyState
-            icon={Link2}
-            title={t`No backlinks yet.`}
-            description={t`Docs and tasks that mention this doc appear here.`}
-          />
-        ) : (
-          <ul className="flex flex-col items-start gap-2">
-            {linked.map((item) => (
-              <li key={item.sourceId} className="flex max-w-full items-center gap-2">
-                <EntityChip id={item.sourceId} type={item.sourceType} label={item.sourceTitle} />
-                <BacklinkKinds kinds={item.kinds} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {showBacklinks && (
+        <>
+          <section className="space-y-2" aria-label={t`Linked mentions`}>
+            <SectionTitle>
+              <Trans>Linked mentions</Trans>
+              {linked.length > 0 && <span className="ml-1 tabular-nums">({linked.length})</span>}
+            </SectionTitle>
+            {backlinks.isPending ? (
+              <LoadingRows />
+            ) : backlinks.isError ? (
+              <ErrorMessage error={backlinks.error} />
+            ) : linked.length === 0 ? (
+              <EmptyState
+                icon={Link2}
+                title={t`No backlinks yet.`}
+                description={t`Docs and tasks that mention this doc appear here.`}
+              />
+            ) : (
+              <ul className="flex flex-col items-start gap-2">
+                {linked.map((item) => (
+                  <li key={item.sourceId} className="flex max-w-full items-center gap-2">
+                    <EntityChip
+                      id={item.sourceId}
+                      type={item.sourceType}
+                      label={item.sourceTitle}
+                    />
+                    <BacklinkKinds kinds={item.kinds} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <UnlinkedMentions docId={docId as DocId} />
+          <UnlinkedMentions docId={docId as DocId} />
+        </>
+      )}
 
-      <section className="space-y-2" aria-label={t`Outgoing links`}>
-        <SectionTitle>
-          <Trans>Outgoing links</Trans>
-        </SectionTitle>
-        {outgoing.length === 0 ? (
-          <EmptyState
-            icon={ArrowUpRight}
-            title={t`No outgoing links yet.`}
-            description={t`Mentions and [[links]] in this doc appear here.`}
-          />
-        ) : (
-          <ul className="flex flex-col items-start gap-2">
-            {outgoing.map((item, index) => (
-              <li key={index} className="max-w-full">
-                <OutgoingChip item={item} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {showOutgoing && (
+        <section className="space-y-2" aria-label={t`Outgoing links`}>
+          <SectionTitle>
+            <Trans>Outgoing links</Trans>
+          </SectionTitle>
+          {outgoing.length === 0 ? (
+            <EmptyState
+              icon={ArrowUpRight}
+              title={t`No outgoing links yet.`}
+              description={t`Mentions and [[links]] in this doc appear here.`}
+            />
+          ) : (
+            <ul className="flex flex-col items-start gap-2">
+              {outgoing.map((item, index) => (
+                <li key={index} className="max-w-full">
+                  <OutgoingChip item={item} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   )
 }

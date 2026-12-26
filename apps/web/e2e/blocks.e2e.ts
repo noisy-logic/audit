@@ -94,7 +94,7 @@ test("typed $$ math and a mermaid block render, and a hostile diagram stays iner
   await expect(diagram).toBeVisible()
 
   // Reading mode renders the same, read-only.
-  await page.getByRole("radio", { name: "Read" }).click()
+  await page.getByRole("button", { name: /^Switch to reading view/ }).click()
   await expect(editor).toHaveAttribute("contenteditable", "false")
   await expect(editor.locator(".math-block .katex-display")).toBeVisible()
   await expect(editor.locator(".math-inline .katex")).toBeVisible()
@@ -130,7 +130,7 @@ test("a heading's fold toggle sits in the gutter, outside the heading's name, an
   expect(toggleBox.y).toBeLessThan(headingBox.y + headingBox.height)
 
   // Reading mode: Tab reaches the toggle, and Enter folds the section.
-  await page.getByRole("radio", { name: "Read" }).click()
+  await page.getByRole("button", { name: /^Switch to reading view/ }).click()
   await expect(editor).toHaveAttribute("contenteditable", "false")
   await expect(heading).toBeVisible()
   for (let step = 0; step < 20; step += 1) {

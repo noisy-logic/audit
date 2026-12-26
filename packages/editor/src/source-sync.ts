@@ -54,6 +54,10 @@ export const textChanges = (
   start = start === 0 ? 0 : a.lastIndexOf("\n", start - 1) + 1
   let end = 0
   while (end < max - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++
+  // And on to a line end: text added to a line can end with the line's own last letters, and would
+  // otherwise be placed before them.
+  const lineEnd = a.indexOf("\n", a.length - end)
+  end = lineEnd === -1 ? 0 : a.length - lineEnd - 1
   const midA = a.slice(start, a.length - end)
   const midB = b.slice(start, b.length - end)
   const linesA = splitLines(midA)

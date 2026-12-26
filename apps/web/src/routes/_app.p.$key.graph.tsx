@@ -8,7 +8,7 @@ import { WithProject } from "../components/list/with-project.tsx"
 
 export const Route = createFileRoute("/_app/p/$key/graph")({
   validateSearch: parseGraphSearch,
-  staticData: { crumb: () => ({ label: tMacro`Graph` }) },
+  staticData: { crumb: () => ({ label: tMacro`Graph` }), fullBleed: true },
   component: ProjectGraphPage,
 })
 
@@ -24,13 +24,16 @@ function ProjectGraph({ project }: { readonly project: ProjectSummary }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   return (
-    <GlobalGraph
-      projectId={project.id}
-      search={search}
-      label={t`Graph of ${project.name}`}
-      onSearchChange={(patch) =>
-        void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
-      }
-    />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <h1 className="sr-only">{t`Graph of ${project.name}`}</h1>
+      <GlobalGraph
+        projectId={project.id}
+        search={search}
+        label={t`Graph of ${project.name}`}
+        onSearchChange={(patch) =>
+          void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
+        }
+      />
+    </div>
   )
 }

@@ -1,3 +1,4 @@
+import { DocsShortcutGroup } from "./docs/docs-shortcuts.tsx"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useEffect, type ReactNode } from "react"
 import {
@@ -8,7 +9,7 @@ import {
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
 import { Kbd, KbdGroup } from "@audit/ui/kbd.tsx"
-import { isMacPlatform, modKey } from "../lib/platform.ts"
+import { modKey } from "../lib/platform.ts"
 import { useNavigationEntries } from "./shell/navigation.tsx"
 import { isShortcutBlocked } from "./shortcuts-keys.ts"
 import {
@@ -87,37 +88,7 @@ export function ShortcutsHelp() {
             />
             <ShortcutRow keys={["x"]} label={t`Select or deselect the focused card`} />
           </ShortcutGroup>
-          <ShortcutGroup heading={t`Docs`}>
-            <ShortcutRow keys={[`${modKey()}+Shift+D`]} label={t`Open today's daily note`} />
-            <ShortcutRow
-              keys={[`${modKey()}+O`]}
-              label={t`Quick switcher: open a doc by title, alias or heading`}
-            />
-            <ShortcutRow
-              keys={[`${modKey()}+Enter`]}
-              label={t`In the quick switcher, open in a new tab`}
-            />
-            <ShortcutRow keys={[`${modKey()}+E`]} label={t`Switch between reading and editing`} />
-            <ShortcutRow keys={[`${modKey()}+.`]} label={t`Focus mode`} />
-            <ShortcutRow
-              keys={isMacPlatform() ? ["⌘+Alt+[", "⌘+Alt+]"] : ["Ctrl+Shift+[", "Ctrl+Shift+]"]}
-              label={t`Fold or unfold the section at the cursor`}
-            />
-            <ShortcutRow keys={["[["]} label={t`Link to another doc or task`} />
-            <ShortcutRow keys={["@"]} label={t`Mention a person`} />
-            <ShortcutRow keys={["/"]} label={t`Open editor commands`} />
-            <ShortcutRow keys={[`${modKey()}+Alt+W`]} label={t`Close the active tab`} />
-            <ShortcutRow keys={["Ctrl+Tab"]} label={t`Next tab`} />
-            <ShortcutRow keys={["Shift+Enter"]} label={t`Open the focused doc to the side`} />
-            <ShortcutRow
-              keys={[`${modKey()}+Alt+\\`]}
-              label={t`Open the last tab to the side, or close the split`}
-            />
-            <ShortcutRow
-              keys={[`${modKey()}+Click`]}
-              label={t`Open a doc link in the other pane`}
-            />
-          </ShortcutGroup>
+          <DocsShortcutGroup Group={ShortcutGroup} Row={ShortcutRow} />
         </div>
       </DialogContent>
     </Dialog>

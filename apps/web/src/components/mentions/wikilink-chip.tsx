@@ -170,7 +170,7 @@ function ResolvedChip({
   )
   if (base === undefined) {
     return (
-      <span className={CHIP} data-link-chip="">
+      <span className={CHIP} data-link-chip="" data-link-type={live.type ?? attrs.targetType}>
         {content}
       </span>
     )
@@ -184,6 +184,7 @@ function ResolvedChip({
       href={href}
       className={LINK}
       data-link-chip=""
+      data-link-type={live.type ?? attrs.targetType}
       onClick={(event) => {
         if (!plainClick(event)) return
         if (sameDoc) {

@@ -16,6 +16,8 @@ import {
 } from "@audit/ui/dialog.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
+import { SquarePen } from "lucide-react"
 import { callApi } from "../../lib/api.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { ImportIssueList } from "./import-issues.tsx"
@@ -107,9 +109,26 @@ export const NewDocDialog = ({ parentId, hrefFor, requestId }: NewDocDialogProps
         if (!next) setImported(null)
       }}
     >
-      <DialogTrigger render={<Button type="button" size="sm" className="w-full" />}>
-        <Trans>New document</Trans>
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DialogTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t`New document`}
+                  className="text-fg-muted"
+                />
+              }
+            />
+          }
+        >
+          <SquarePen aria-hidden="true" />
+        </TooltipTrigger>
+        <TooltipContent>{t`New document`}</TooltipContent>
+      </Tooltip>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>

@@ -27,7 +27,7 @@ test("the local graph shows the doc's neighbours and opens one from the keyboard
   const near = await importDoc(page, SPACE_ID, unique("Graph near"), `Back to [[${hub.title}]].`)
   await page.goto(`/docs/${hub.id}`)
   await requireWebGL2(page)
-  await page.getByRole("tab", { name: "Graph" }).click()
+  await page.getByRole("tab", { name: "Local graph" }).click()
 
   const graph = page.getByRole("application", { name: `Graph of ${hub.title}` })
   await expect(graph).toHaveAttribute("data-node-count", "2")
@@ -50,7 +50,7 @@ test("the local graph shows the doc's neighbours and opens one from the keyboard
   // Two steps out reaches the doc linking the neighbour.
   const far = await importDoc(page, SPACE_ID, unique("Graph far"), `See [[${near.title}]].`)
   await page.goto(`/docs/${hub.id}`)
-  await page.getByRole("tab", { name: "Graph" }).click()
+  await page.getByRole("tab", { name: "Local graph" }).click()
   await expect(graph).toHaveAttribute("data-node-count", "2")
   await page.getByRole("radio", { name: "Links of links" }).click()
   await expect(graph).toHaveAttribute("data-node-count", "3")
@@ -93,7 +93,7 @@ test("an unlinked mention becomes a wikilink in one click", async ({ page }) => 
     `We went through the ${target.title.toLowerCase()} today.`,
   )
   await page.goto(`/docs/${target.id}`)
-  await page.getByRole("tab", { name: "Links" }).click()
+  await page.getByRole("tab", { name: "Backlinks" }).click()
 
   const unlinked = page.getByRole("region", { name: "Unlinked mentions" })
   await expect(unlinked.getByRole("link", { name: source.title })).toBeVisible()

@@ -12,6 +12,9 @@ import { SearchHit, SearchResults } from "@audit/domain/search/schema"
 import { BlockId, Wikilink } from "@audit/editor/extensions"
 import { apiRequests, serveApi } from "../../../test/api.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
+import { WikilinkInput } from "./wikilink-query.ts"
+import { ObsidianKeys } from "../editor/obsidian-keys.ts"
+import { typeInto } from "../../../test/editor.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { useWikilinkPicker, WikilinkPickerMenu } = await import("./wikilink-picker-menu.tsx")
 
@@ -98,6 +101,8 @@ function DocLinkEditor({
       StarterKit,
       Wikilink,
       BlockId.configure({ updateDocument: false }),
+      WikilinkInput,
+      ObsidianKeys,
       picker.extension,
     ],
     content: {
@@ -143,9 +148,12 @@ const render = async (onCreateDoc = (title: string) => Promise.resolve({ id: id(
 }
 
 const type = (editor: Editor, text: string) => act(() => void editor.commands.insertContent(text))
-const press = (editor: Editor, key: string) =>
+const press = (editor: Editor, key: string, shiftKey = false) =>
   act(
-    () => void editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })),
+    () =>
+      void editor.view.dom.dispatchEvent(
+        new KeyboardEvent("keydown", { key, shiftKey, bubbles: true }),
+      ),
   )
 const rows = () =>
   [...(document.querySelector('ul[aria-label="Link"]')?.querySelectorAll("button") ?? [])].map(
@@ -329,5 +337,58 @@ describe("[[ wikilink picker", () => {
     type(editor, "[[Road secrets#")
     await waitFor(() => expect(menuText()).toContain("No matches"))
     expect(rows()).toEqual([])
+  })
+})
+
+describe("Shift+Enter in the [[ picker", () => {
+  test("links what was typed, heading and alias included, without picking a suggestion", async () => {
+    const editor = await render()
+    type(editor, "See [[Roadmap#Goals|our goals")
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0))
+    press(editor, "Enter", true)
+    await waitFor(() =>
+      expect(wikilinksOf(editor.getJSON())).toEqual([
+        {
+          targetType: "doc",
+          targetId: null,
+          title: "Roadmap",
+          anchor: "Goals",
+          alias: "our goals",
+        },
+      ]),
+    )
+    expect(document.querySelector('ul[aria-label="Link"]')).toBeNull()
+  })
+
+  test("with the menu closed, Shift+Enter is left to the editor", async () => {
+    const editor = await render()
+    type(editor, "plain text")
+    press(editor, "Enter", true)
+    expect(wikilinksOf(editor.getJSON())).toEqual([])
+    expect(editor.getText()).toContain("plain text")
+  })
+})
+
+describe("[[ with paired brackets", () => {
+  test("typing [[ pairs to [[]], and picking a doc leaves no brackets behind", async () => {
+    const editor = await render()
+    await typeInto(editor, "See [[Ro")
+    expect(editor.getText()).toContain("[[Ro]]")
+    await waitFor(() => expect(rows()).toContain("RoadmapDoc"))
+    press(editor, "ArrowDown")
+    press(editor, "Enter")
+    await waitFor(() =>
+      expect(wikilinksOf(editor.getJSON())).toEqual([
+        {
+          targetType: "doc",
+          targetId: roadmap.entityId,
+          title: "Roadmap",
+          anchor: null,
+          alias: null,
+        },
+      ]),
+    )
+    expect(editor.getText()).not.toContain("]")
+    expect(editor.getText()).not.toContain("[")
   })
 })

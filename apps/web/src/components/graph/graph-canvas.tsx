@@ -39,6 +39,7 @@ interface NodeAttributes {
   y: number
   readonly size: number
   readonly color: string
+  readonly faded: string
   readonly label: string
   readonly index: number
 }
@@ -46,9 +47,18 @@ interface NodeAttributes {
 /** Neighbours of the hovered node: labelled and drawn on top. */
 interface NodeState {
   isNear: boolean
+  /** Another node is hovered and this one is not linked to it: drawn faint. */
+  isFaded: boolean
+}
+
+/** `#rrggbb` at `alpha`, the faded colour of a node while another one is hovered. */
+const fadedColor = (hex: string, alpha: number) => {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`
 }
 
 const EDGE = { light: "#c4c4cc", dark: "#52525b" }
+const EDGE_NEAR = { light: "#8b8b96", dark: "#a1a1aa" }
 const LABEL = { light: "#18181b", dark: "#f4f4f5" }
 /** Nodes the no-WebGL list shows. */
 const FALLBACK_ROWS = 500
@@ -93,8 +103,10 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
       graph.addNode(node.id, {
         x: positions[index * 2] ?? 0,
         y: positions[index * 2 + 1] ?? 0,
-        size: (node.id === rootId ? 9 : 3) + Math.min(9, Math.sqrt(links) * 1.5),
+        // Small dots that grow with their links, as in Obsidian's graph view.
+        size: (node.id === rootId ? 6 : 2.5) + Math.min(7, Math.sqrt(links) * 1.2),
         color: NODE_COLORS[node.type],
+        faded: fadedColor(NODE_COLORS[node.type], 0.2),
         label: node.title,
         index,
       })
@@ -105,7 +117,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
       const source = indexOf.get(edge.source)
       const target = indexOf.get(edge.target)
       if (source === undefined || target === undefined) continue
-      graph.addEdge(edge.source, edge.target, { color: EDGE[theme], size: 1 })
+      graph.addEdge(edge.source, edge.target, { color: EDGE[theme], size: 0.6 })
       edges.push(source, target)
     }
 
@@ -118,13 +130,14 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
       graph,
       element,
       {
-        customNodeState: { isNear: false },
+        customNodeState: { isNear: false, isFaded: false },
         // `then` below is Sigma's style-rule shape (`whenState` … `then`), not a thenable.
         /* oxlint-disable unicorn/no-thenable */
         styles: {
           nodes: [
             DEFAULT_STYLES.nodes,
             { labelColor: LABEL[theme] },
+            { whenState: "isFaded", then: { color: { attribute: "faded" } } },
             { whenState: "isNear", then: { labelVisibility: "visible", depth: "topNodes" } },
             {
               whenState: "isHighlighted",
@@ -135,7 +148,10 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
               },
             },
           ],
-          edges: [DEFAULT_STYLES.edges, { whenState: "isHighlighted", then: { size: 2 } }],
+          edges: [
+            DEFAULT_STYLES.edges,
+            { whenState: "isHighlighted", then: { size: 1.5, color: EDGE_NEAR[theme] } },
+          ],
         },
         /* oxlint-enable unicorn/no-thenable */
         settings: {
@@ -143,7 +159,11 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
           // when it stops.
           hideEdgesOnMove: large,
           hideLabelsOnMove: large,
-          labelRenderedSizeThreshold: large ? 9 : 6,
+          // Sizes are screen pixels, so dots stay small whatever the graph's extent (sized in
+          // positions, a small graph drew a few huge discs); zooming in still grows them a little,
+          // which is when labels fade in.
+          itemSizesReference: "screen",
+          labelRenderedSizeThreshold: large ? 9 : 5,
           labelDensity: large ? 0.5 : 1,
           allowInvalidContainer: true,
         },
@@ -179,16 +199,28 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
     const trace = createGraphTrace(renderer)
     /** The hovered node whose neighbours and edges are marked, so only those are reset. */
     let marked: string | null = null
+    /** Nodes drawn faint while `marked` is hovered. */
+    let faded: string[] = []
     const hover = (node: string | null) => {
       if (marked === node) return
       trace.note("hover")
       if (marked !== null) {
         renderer.setNodesState(graph.neighbors(marked), { isNear: false })
         renderer.setEdgesState(graph.edges(marked), { isHighlighted: false })
+        renderer.setNodesState(faded, { isFaded: false })
+        faded = []
       }
       marked = node
       if (node !== null) {
-        renderer.setNodesState(graph.neighbors(node), { isNear: true })
+        const near = new Set(graph.neighbors(node))
+        near.add(node)
+        // Item states, set once per hover: styles read them without any work per frame.
+        faded = graph.filterNodes((key) => !near.has(key))
+        renderer.setNodesState(faded, { isFaded: true })
+        renderer.setNodesState(
+          [...near].filter((key) => key !== node),
+          { isNear: true },
+        )
         renderer.setEdgesState(graph.edges(node), { isHighlighted: true })
       }
     }

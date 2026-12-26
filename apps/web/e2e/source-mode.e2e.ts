@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
-import { BASE_URL, OWNER_STATE, api, unique } from "./helpers.ts"
+import { BASE_URL, OWNER_STATE, api, chooseView, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -33,7 +33,7 @@ test("source mode edits the doc's Markdown and returns to live preview when the 
 
     await page.goto(`/docs/${doc.id}`)
     await expect(page.locator(".ProseMirror").first()).toContainText("First bold line.")
-    await page.getByRole("radio", { name: "Source" }).click()
+    await chooseView(page, "Source")
 
     const source = page.getByTestId("source-editor").locator(".cm-content")
     await expect(source).toContainText("First **bold** line.")
@@ -58,18 +58,20 @@ test("source mode edits the doc's Markdown and returns to live preview when the 
     expect(versions.some((version) => version.label === "Before source mode")).toBe(true)
 
     // Live preview shows the edit, formatted.
-    await page.getByRole("radio", { name: "Edit" }).click()
+    await chooseView(page, "Edit")
     const editor = page.locator(".ProseMirror").first()
     await expect(editor).toContainText("Added in source mode")
     await expect(editor.locator("em", { hasText: "source" })).toBeVisible()
 
     // Back in source mode, then the admin turns the workspace switch off: the tab returns to
     // live preview and the toggle disappears.
-    await page.getByRole("radio", { name: "Source" }).click()
+    await chooseView(page, "Source")
     await expect(source).toContainText("Added in *source* mode")
     await setWorkspaceSourceMode(page.request, false)
     await expect(page.getByTestId("source-editor")).toHaveCount(0)
-    await expect(page.getByRole("radio", { name: "Source" })).toHaveCount(0)
+    await page.getByRole("button", { name: /^View: / }).click()
+    await expect(page.getByRole("menuitemradio", { name: "Source" })).toHaveCount(0)
+    await page.keyboard.press("Escape")
     await expect(page.locator(".ProseMirror").first()).toContainText("Added in source mode")
   } finally {
     await setWorkspaceSourceMode(page.request, false)
@@ -95,7 +97,7 @@ test("edits that cannot be saved yet are kept across leaving source mode and sav
 
     await page.goto(`/docs/${doc.id}`)
     await expect(page.locator(".ProseMirror").first()).toContainText("Kept line.")
-    await page.getByRole("radio", { name: "Source" }).click()
+    await chooseView(page, "Source")
     const source = page.getByTestId("source-editor").locator(".cm-content")
     await expect(source).toContainText("Kept line.")
     await source.click()
@@ -106,7 +108,7 @@ test("edits that cannot be saved yet are kept across leaving source mode and sav
     await expect(page.getByRole("button", { name: "Copy the text" })).toBeVisible()
 
     // Leaving source mode keeps them, and says so.
-    await page.getByRole("radio", { name: "Edit" }).click()
+    await chooseView(page, "Edit")
     await expect(page.getByText(/source-mode changes are (not|still not) saved/)).toBeVisible()
     await expect(page.locator(".ProseMirror").first()).not.toContainText("Not lost")
     // Kept across a reload too.
