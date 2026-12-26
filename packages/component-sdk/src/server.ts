@@ -367,7 +367,19 @@ export interface ComponentNet {
    * Redirects come back as they are (status 3xx, `Location`): follow one with another call, which
    * is checked again. Rejects with a `ComponentNetError`.
    */
-  readonly fetch: (url: string, init?: RequestInit) => Promise<Response>
+  readonly fetch: (url: string, init?: ComponentFetchInit) => Promise<Response>
+}
+
+/**
+ * What `host.net.fetch` sends: the standard request fields. Nothing else is passed on, so no
+ * runtime option (a Unix socket, a proxy, TLS settings) can route around the address check, and no
+ * proxy from the environment is used.
+ */
+export interface ComponentFetchInit {
+  readonly method?: string
+  readonly headers?: NonNullable<RequestInit["headers"]>
+  readonly body?: NonNullable<RequestInit["body"]> | null
+  readonly signal?: AbortSignal
 }
 
 export interface ComponentNetError extends Error {

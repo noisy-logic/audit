@@ -70,6 +70,7 @@ import type {
   ComponentDatabase,
   ComponentEvent,
   ComponentEventOptions,
+  ComponentFetchInit,
   EventRef,
   ComponentQueries,
   ComponentSearchHit,
@@ -260,7 +261,7 @@ export interface HostContext {
   /** Shared by every component: `limits.transactions` connections held by their code at once. */
   readonly connections: Semaphore.Semaphore
   /** `fetch` under the address policy (`host.net.fetch`). */
-  readonly fetch: (url: string, init?: RequestInit) => Promise<Response>
+  readonly fetch: (url: string, init?: ComponentFetchInit) => Promise<Response>
 }
 
 /** Runs a use case for the component, inside whatever transaction is current. */

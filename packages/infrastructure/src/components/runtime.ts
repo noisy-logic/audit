@@ -48,6 +48,7 @@ import { Transactions } from "@audit/application/shared/transactions"
 import { ZipArchive } from "@audit/application/shared/zip"
 import type {
   ComponentEvent,
+  ComponentFetchInit,
   ComponentRequest,
   ComponentServer,
   ComponentUserRequest,
@@ -1732,11 +1733,12 @@ const resolvePublic = resolvePublicWith(resolveHost)
  * answer cannot rebind it, and redirects handed back rather than followed (the next hop is a new
  * call, checked again). A host the operator listed (`COMPONENT_PRIVATE_HOSTS`) may be private and
  * plain http, as a model server on the local network rarely has TLS; a link-local address (cloud
- * metadata) never, listed or not.
+ * metadata) never, listed or not. Only the standard request fields go on: Bun's own (`unix`,
+ * `proxy`, `tls`…) would bypass the address check, and no proxy from the environment is used.
  */
 export const policedFetchWith =
   (lookup: Resolve, privateHosts: ReadonlyArray<string>, base: FetchFn = fetch) =>
-  async (raw: string, init?: RequestInit): Promise<Response> => {
+  async (raw: string, init?: ComponentFetchInit): Promise<Response> => {
     if (!URL.canParse(raw)) throw new NetError(`${raw} is not a URL`, "refused")
     const url = new URL(raw)
     if (url.username !== "" || url.password !== "") {
@@ -1761,5 +1763,12 @@ export const policedFetchWith =
     } else {
       addresses = await resolvePublicWith(lookup)(host)
     }
-    return pinnedFetch(addresses[0]!, base)(url, { ...init, redirect: "manual" })
+    return pinnedFetch(addresses[0]!, base)(url, {
+      ...(init?.method === undefined ? {} : { method: init.method }),
+      ...(init?.headers === undefined ? {} : { headers: init.headers }),
+      ...(init?.body === undefined ? {} : { body: init.body }),
+      ...(init?.signal === undefined ? {} : { signal: init.signal }),
+      redirect: "manual",
+      proxy: false,
+    })
   }

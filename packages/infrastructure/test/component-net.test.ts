@@ -68,3 +68,25 @@ test("a private host is reached only when listed, over http too, and link-local 
   expect(await codeOf(unlisted("https://models.lan/"))).toBe("not_public")
   expect(await codeOf(unlisted("http://models.lan/"))).toBe("refused")
 })
+
+test("only the standard request fields go on, and no proxy from the environment", async () => {
+  const sent: Array<Record<string, unknown>> = []
+  const fetchVia = policedFetchWith(
+    async () => ["93.184.216.34"],
+    [],
+    async (_url, init) => {
+      sent.push({ ...init })
+      return new Response("ok")
+    },
+  )
+  await fetchVia("https://api.example.com/", {
+    method: "POST",
+    body: "x",
+    unix: "/var/run/docker.sock",
+    proxy: "http://127.0.0.1:3128",
+    tls: { rejectUnauthorized: false },
+  } as never)
+  expect(sent[0]).toMatchObject({ method: "POST", body: "x", redirect: "manual", proxy: false })
+  expect(sent[0]).not.toHaveProperty("unix")
+  expect(sent[0]?.tls).toEqual({ serverName: "api.example.com" })
+})
