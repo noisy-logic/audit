@@ -19,6 +19,8 @@
     "**/dist",
     // Browser code: checked with apps/web.
     "packages/web-core",
+    // Solid JSX and the DOM: checked with its own tsconfig.
+    "packages/kit",
     // Mail's browser modules: checked with apps/web.
     "components/mail/src/web",
     "components/mail/test/web",

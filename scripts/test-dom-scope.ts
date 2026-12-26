@@ -11,24 +11,27 @@
  * Each test file gets a first import of its own, `test-scope:<path>`, evaluated before the rest of
  * the file (its imports, top-level code and `beforeAll` included): files that import `test/dom.ts`
  * enter the DOM, every other file leaves it.
+ *
+ * The Solid kit's sources are JSX for Solid, not React; its import registers their compiler and
+ * the browser builds of `solid-js`, and its test files are compiled here after the prefix.
  */
 import { plugin } from "bun"
 import { join } from "node:path"
+import { compileSolid, isKitSource } from "../packages/kit/test/solid-compile.ts"
 
 const DOM_ENV = join(import.meta.dir, "../packages/web-core/test/dom-env.ts")
 const SCOPE = "test-scope:"
-const USES_DOM = /\/test\/dom\.ts["']/
+const USES_DOM = /(\/test\/|["']\.\/)dom\.ts["']/
 
 plugin({
   name: "test-dom-scope",
   setup(build) {
     build.onLoad({ filter: /\.test\.tsx?$/ }, async ({ path }) => {
       const source = await Bun.file(path).text()
-      return {
-        // On the first line, so stack traces keep their line numbers.
-        contents: `import ${JSON.stringify(SCOPE + path)};${source}`,
-        loader: path.endsWith(".tsx") ? "tsx" : "ts",
-      }
+      // On the first line, so stack traces keep their line numbers.
+      const contents = `import ${JSON.stringify(SCOPE + path)};${source}`
+      if (isKitSource(path)) return { contents: await compileSolid(contents, path), loader: "ts" }
+      return { contents, loader: path.endsWith(".tsx") ? "tsx" : "ts" }
     })
     build.onResolve({ filter: /^test-scope:/ }, ({ path }) => ({
       path: path.slice(SCOPE.length),
