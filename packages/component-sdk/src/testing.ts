@@ -957,6 +957,18 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
               ]
         })
       }),
+    scan: async (page: { readonly after: string | null; readonly limit: number }) =>
+      io(async () => {
+        requirePermission("content.read_all", "host.items.scan")
+        if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > 1000) {
+          throw Object.assign(new Error("limit is 1 to 1000"), { _tag: "ValidationError" })
+        }
+        return [...itemStore.values()]
+          .filter((item) => !item.deleted && (page.after === null || item.id > page.after))
+          .toSorted((a, b) => (a.id < b.id ? -1 : 1))
+          .slice(0, page.limit)
+          .map((item) => ({ id: item.id, type: item.type }))
+      }),
     /** `text` kept to what the person may read; `readable` already leaves deleted items out. */
     textFor: async (userId: string, itemIds: ReadonlyArray<string>) => {
       const texts = await items.text(itemIds)

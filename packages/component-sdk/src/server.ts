@@ -859,6 +859,15 @@ export interface ItemsService {
     itemIds: ReadonlyArray<string>,
   ) => Promise<ReadonlyArray<ItemText>>
   /**
+   * Every live item of a searchable type, core's and components', by id from `after` (exclusive),
+   * at most `limit` (1 to 1,000) per page: what an index of its own starts from, or is rebuilt
+   * from. Needs `content.read_all`; the ids alone, read their text with `text`.
+   */
+  readonly scan: (page: {
+    readonly after: string | null
+    readonly limit: number
+  }) => Promise<ReadonlyArray<{ readonly id: string; readonly type: string }>>
+  /**
    * A SQL condition, true where the person may read the item whose id is in `column` (such as
    * `t.item_id`), for the component's own list queries: `where ${host.items.readableSql(...)}`.
    */

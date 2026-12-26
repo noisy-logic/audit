@@ -422,6 +422,9 @@ may read. Each of these needs a permission in `permissions`, which the owner see
   in it is filtered: before a person sees anything drawn from it, keep only what
   `host.items.readable(userId, itemIds)` returns for them; for its own tables,
   `host.items.readableSql(userId, column)` does the same inside a query.
+- `host.items.scan({ after, limit })` (`content.read_all`) pages through every live item of a
+  searchable type by id, 1 to 1,000 at a time: what an index of its own is built or rebuilt from.
+  Only ids and types; read their text with `text`.
 - `host.items.textFor(userId, itemIds)` (`content.read_all`) is `text` filtered by the host:
   only the items the person may read and that are not deleted, and of a thread only the replies
   they may read. Use it whenever the text goes into an answer for one person.

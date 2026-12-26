@@ -231,3 +231,33 @@ test("an edit by the assistant for a person shows as the AI's, on their behalf",
   const edit = trail.events.find((entry) => entry.action === "component.item.update")
   expect(edit).toMatchObject({ actorType: "ai", onBehalfOf: server.owner.userId })
 })
+
+test("scan pages through every live item by id, deleted ones left out", async () => {
+  const scanned = async (after: string | null, limit: number) =>
+    json<ReadonlyArray<{ id: string; type: string }>>(
+      await owner().get(
+        `/api/components/rooms/scan?limit=${limit}${after === null ? "" : `&after=${after}`}`,
+      ),
+    )
+  const binned = (
+    await json<{ id: string }>(
+      await owner().post("/api/docs", { parentId: WORKSPACE_SPACE_ID, title: "Binned for scan" }),
+    )
+  ).id
+  expect((await owner().post(`/api/docs/${binned}/delete`, {})).ok).toBe(true)
+  const all: Array<{ id: string; type: string }> = []
+  let after: string | null = null
+  for (;;) {
+    const page = await scanned(after, 2)
+    all.push(...page)
+    if (page.length < 2) break
+    after = page.at(-1)!.id
+  }
+  const ids = all.map((item) => item.id)
+  expect(ids).toEqual(ids.toSorted())
+  expect(all).toContainEqual({ id: taskId, type: "task" })
+  // Rooms' own items are there too, under their component's type.
+  expect(all).toContainEqual({ id: bookingId, type: "rooms:booking" })
+  expect(ids).not.toContain(binned)
+  expect((await owner().get("/api/components/rooms/scan?limit=5000")).status).toBe(500)
+})

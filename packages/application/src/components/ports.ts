@@ -395,6 +395,11 @@ export interface ComponentDataShape {
    * component holding `content.read_all`. A thread root comes with its live replies.
    */
   readonly itemTexts: (ids: ReadonlyArray<EntityId>) => Effect.Effect<ReadonlyArray<ItemTextRow>>
+  /** Live items of searchable types after `after`, by id, at most `limit`. */
+  readonly itemScan: (
+    after: EntityId | null,
+    limit: number,
+  ) => Effect.Effect<ReadonlyArray<{ readonly id: EntityId; readonly type: string }>>
   /** Which of `ids` the person may read. */
   readonly readable: (
     userId: UserId,

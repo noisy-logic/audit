@@ -458,6 +458,22 @@ export const itemTexts = (ids: ReadonlyArray<string>) =>
     return yield* (yield* ComponentData).itemTexts(entityIds(ids))
   })
 
+/** At most this many ids per `host.items.scan` page. */
+const ITEM_SCAN_MAX = 1000
+
+/** Every live item of a searchable type, a page at a time by id (`content.read_all`). */
+export const itemScan = (page: { readonly after: string | null; readonly limit: number }) =>
+  Effect.gen(function* () {
+    if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > ITEM_SCAN_MAX) {
+      return yield* invalid(`limit is 1 to ${ITEM_SCAN_MAX}`, "limit")
+    }
+    const after = page.after === null ? null : yield* idOf(EntityId, page.after, "after")
+    return (yield* (yield* ComponentData).itemScan(after, page.limit)) as ReadonlyArray<{
+      readonly id: string
+      readonly type: string
+    }>
+  })
+
 /**
  * The indexed text of those items `userId` may read, live ones only, with the replies they may
  * read: `itemTexts` filtered in the host, so a component cannot forget to.

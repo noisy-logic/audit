@@ -218,6 +218,14 @@ export const ComponentDataLive = Layer.effect(
                 })),
               ),
             ),
+      itemScan: (after, limit) =>
+        rows<{ id: string; type: string }>(sql`
+          select e.id, e.type from entities e join entity_types t on t.type = e.type
+          where t.searchable and e.deleted_at is null
+            ${after === null ? sql`` : sql`and e.id > ${after}::uuid`}
+          order by e.id limit ${limit}`).pipe(
+          Effect.map((found) => found.map((row) => ({ id: row.id as EntityId, type: row.type }))),
+        ),
       readable: (userId, ids) =>
         ids.length === 0
           ? Effect.succeed([])

@@ -48,6 +48,7 @@ import {
   itemDetailsOf,
   itemFor,
   itemReferences,
+  itemScan,
   itemTexts,
   itemTextsFor,
   itemTags,
@@ -614,6 +615,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     textFor: async (userId: string, itemIds: ReadonlyArray<string>) => {
       declared("content.read_all", "host.items.textFor")
       return exec(itemTextsFor(userId, itemIds))
+    },
+    scan: async (page: { readonly after: string | null; readonly limit: number }) => {
+      declared("content.read_all", "host.items.scan")
+      return exec(itemScan(page))
     },
     record: (
       acting: Acting,
