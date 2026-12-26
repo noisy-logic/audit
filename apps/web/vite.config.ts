@@ -9,6 +9,9 @@ import { heavyPageFiles, lazyLibraryFiles, type BuiltFile } from "./precache.ts"
 import { routePreload } from "./route-preload.ts"
 
 const API_ORIGIN = "http://localhost:3000"
+
+/** The largest module, in bytes before minifying, the shared chunk takes. */
+const SHARED_MODULE_MAX = 4 * 1024
 const linguiConfigPath = fileURLToPath(
   new URL("../../packages/i18n/lingui.config.ts", import.meta.url),
 )
@@ -103,6 +106,19 @@ export default defineConfig({
           return locale === undefined
             ? "assets/[name]-[hash].js"
             : `assets/locale-${locale}-[hash].js`
+        },
+        codeSplitting: {
+          groups: [
+            {
+              // Small modules several pages share (an icon, a link helper, a store) would each be
+              // a file of a few hundred bytes, and over HTTP/1.1 every file costs a round trip:
+              // they go into one file instead.
+              name: "shared",
+              test: /[\\/](apps[\\/]web[\\/]src|packages[\\/](kit|web-core)[\\/]src|lucide-solid)[\\/]/,
+              minShareCount: 2,
+              maxModuleSize: SHARED_MODULE_MAX,
+            },
+          ],
         },
       },
     },
