@@ -3,6 +3,7 @@ import type { UserId } from "@audit/domain/ids"
 import type { ChangeRoleInput, Me } from "@audit/domain/identity/schema"
 import type { WorkspaceRole } from "@audit/domain/roles"
 import { callApi } from "../api.ts"
+import { withProof } from "../reauth.ts"
 import { keys } from "../queries.ts"
 import { type ActionContext, copyText, done, go, runAction } from "./run.ts"
 import type { ActionGroup, EntityAction, TargetOf } from "./types.ts"
@@ -44,10 +45,20 @@ export const memberActions = (
           }
         : undefined,
     run: () =>
-      runAction(() => callApi((api) => api.members.changeRole({ payload: { userId, role } })), {
-        invalidate,
-        after: () => done(t`Role of ${member.displayName} changed to ${roleLabel[role]}`),
-      }),
+      runAction(
+        () =>
+          withProof("roles.manage", (headers) =>
+            callApi(
+              (api) => api.members.changeRole({ payload: { userId, role } }),
+              undefined,
+              headers,
+            ),
+          ),
+        {
+          invalidate,
+          after: () => done(t`Role of ${member.displayName} changed to ${roleLabel[role]}`),
+        },
+      ),
   })
 
   const admin: ReadonlyArray<EntityAction> =
@@ -144,7 +155,14 @@ export const memberActions = (
             },
             run: () =>
               runAction(
-                () => callApi((api) => api.people.transferOwnership({ params: { userId } })),
+                () =>
+                  withProof("roles.manage", (headers) =>
+                    callApi(
+                      (api) => api.people.transferOwnership({ params: { userId } }),
+                      undefined,
+                      headers,
+                    ),
+                  ),
                 {
                   invalidate,
                   after: () => {
