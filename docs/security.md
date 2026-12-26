@@ -115,8 +115,10 @@ Exactly one **sign-in provider** is active. A provider only proves who someone i
 identity (an issuer, a stable subject, the email it knows and whether it vouches for it, the time a
 second factor was used). It never names an account. Core does everything after that, for every
 provider: it links the identity to a person, applies limits, writes the audit entries, and issues
-its own session and cookie. The built-in provider (Better Auth in the server) is the default and,
-in this release, the only one; provider components register through the same port.
+its own session and cookie. The built-in provider (Better Auth in the server) is the default.
+Three official components can take its place: a company's Better Auth server, a company's
+password service and an OpenID Connect identity provider (see
+[Provider components](#provider-components) and the [admin guide](./admin/sign-in.md)).
 
 ### Sessions
 
@@ -275,6 +277,38 @@ Requests to the URLs an owner configures for a provider connect to an address ch
 pinned, follow no redirect, and are limited in time (10 s) and size (1 MiB). Private and loopback
 addresses need `AUTH_ALLOW_PRIVATE_URLS=true`; link-local addresses (cloud metadata) are always
 refused. Failures only say the provider could not be reached.
+
+### Provider components
+
+A sign-in provider is a boot component: it loads before the server listens, only from
+`COMPONENTS_DIR`, and an upload can never be one or replace one. The host seals what a provider
+keeps for a session (its token, an ID token) and a pending second step under `AUDIT_SECRET_KEY`;
+nothing of the provider's reaches the browser readable, and its `Set-Cookie` headers are never
+relayed. Each call is limited to 20 seconds; one that fails or times out is a 503.
+
+- **Better Auth server** (`auth-better-auth`): mail and password go to their `/sign-in/email`
+  and the second step to their two-factor routes. Only the configured session cookie of theirs is
+  ever read or forwarded. Every session is checked with `get-session?disableCookieCache=true`
+  every 5 minutes, so a ban or a deletion there ends it here. Requests made for a browser carry its
+  user agent, `Sec-CH-UA-Platform` and address, which their better-auth-scjwt binding checks.
+- **Password service** (`auth-password-api`): every request is signed with a shared secret
+  (HMAC-SHA256 over the time, a request id, the route and the body); the service refuses old,
+  wrongly signed or repeated requests. Every `200` answer is signed back over the request id and
+  the body, so nothing else on the way can say yes. Anything outside the contract (no answer, a
+  slow, oversized, broken or unsigned one) is unavailable, never a refusal. The subject is the
+  service's stable id, never the address; confirming it is you sends that id.
+- **OpenID Connect** (`auth-oidc`): authorization code flow with PKCE (S256) and the nonce and
+  state core makes. The issuer must match exactly in discovery, in the `iss` sent back with the
+  code (RFC 9207) and in the ID token; multi-tenant issuers are refused. ID tokens must be signed
+  with an asymmetric algorithm the owner listed (`none` and HMAC never pass), with a key from the
+  issuer's JWKS, fetched again once when a token names a new key. Audience, `azp`, nonce and times
+  are checked; the address counts as verified only when `email_verified` is true; an optional
+  allow-list by mail domain or group decides who may sign in. A second factor is read from `amr`
+  or `acr`. Confirming it is you asks with `prompt=login` and `max_age=0` and needs an `auth_time`
+  newer than the request. OpenID Connect cannot say whether a session still holds: a session made
+  through it runs until it ends here.
+- A provider may name a page the browser goes to after signing out here, to end its own session
+  too (OpenID Connect's end-session page): `POST /api/auth/sign-out` answers it as `location`.
 
 ### Passwords and links
 

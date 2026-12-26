@@ -31,6 +31,7 @@ export default defineConfig({
         items: [
           { text: "Admin console", link: "/admin/" },
           { text: "Components", link: "/admin/components" },
+          { text: "Sign-in", link: "/admin/sign-in" },
         ],
       },
       {
