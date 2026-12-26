@@ -190,6 +190,27 @@ export interface LabelChanges {
   readonly color: string
 }
 
+/**
+ * A name a text gives a project, and maybe a task in it: `engineering` of `engineering/Onboarding`,
+ * `engineering#34`, or `#34` inside the project `projectId`.
+ */
+export interface ProjectRefQuery {
+  /** A canonical slug (`readSlug`), or `null` with `projectId`. */
+  readonly slug: string | null
+  readonly projectId: ProjectId | null
+  readonly number: number | null
+}
+
+/** A project a `ProjectRefQuery` named that its viewer holds a role on, and its task if visible. */
+export interface ProjectRefHit {
+  /** The query's index. */
+  readonly at: number
+  readonly projectId: ProjectId
+  readonly slug: string
+  readonly taskId: TaskId | null
+  readonly taskTitle: string | null
+}
+
 export interface ProjectReadsShape {
   /**
    * The live project at `slug`, as its current slug or else as one of its aliases (`alias` true),
@@ -198,6 +219,16 @@ export interface ProjectReadsShape {
   readonly findProjectBySlug: (
     slug: string,
   ) => Effect.Effect<{ readonly projectId: ProjectId; readonly alias: boolean } | undefined>
+  /**
+   * What each query names among the live projects `viewer` holds a role on, by slug or alias (a
+   * project they may only know exists answers like none), with the live task of that number
+   * when they may see it. One query, whatever the answer: neither the result nor its time says
+   * anything about projects hidden from them.
+   */
+  readonly findVisibleRefs: (
+    viewer: Actor,
+    queries: ReadonlyArray<ProjectRefQuery>,
+  ) => Effect.Effect<ReadonlyArray<ProjectRefHit>>
   /** These projects, soft-deleted ones included; unknown ids are absent. */
   readonly listProjects: (
     projectIds: ReadonlyArray<ProjectId>,

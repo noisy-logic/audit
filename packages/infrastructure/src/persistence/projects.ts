@@ -10,6 +10,7 @@ import type {
   TaskId,
   UserId,
 } from "@audit/domain/ids"
+import { actorUserId } from "@audit/domain/actor"
 import type { ResourceRole } from "@audit/domain/roles"
 import {
   type AccessGrant,
@@ -73,6 +74,57 @@ export const ProjectReadsLive = Layer.effect(
             ? undefined
             : { projectId: aliased.id as ProjectId, alias: true }
         }).pipe(Effect.orDie),
+      findVisibleRefs: (viewer, queries) => {
+        if (queries.length === 0) return Effect.succeed([])
+        const userId = actorUserId(viewer)
+        const rows = sql.join(
+          queries.map(
+            (query, at) =>
+              sql`(${at}::int, ${query.slug}::text, ${query.projectId}::uuid, ${query.number}::int)`,
+          ),
+          sql`, `,
+        )
+        const holdsRole =
+          userId === null
+            ? sql`true`
+            : sql`exists (select 1 from container_access ca
+                where ca.container_id = p.id and ca.user_id = ${userId})`
+        return db
+          .execute<{
+            at: number
+            project_id: string
+            slug: string
+            task_id: string | null
+            task_title: string | null
+          }>(
+            sql`with q(at, slug, project_id, number) as (values ${rows})
+              select q.at, p.id as project_id, p.slug, te.id as task_id, te.title as task_title
+              from q
+              join lateral (
+                select pp.id from projects pp where pp.id = q.project_id
+                union all select pp.id from projects pp where pp.slug = q.slug
+                union all select a.project_id from project_aliases a where a.slug = q.slug
+              ) named on true
+              join projects p on p.id = named.id
+              join entities pe on pe.id = p.id and pe.deleted_at is null
+              left join tasks t on t.project_id = p.id and t.number = q.number
+              left join entities te on te.id = t.id and te.deleted_at is null
+                and ${visibilityCondition(viewer, sql`te.id`)}
+              where ${holdsRole} and ${visibilityCondition(viewer, sql`p.id`)}`,
+          )
+          .pipe(
+            Effect.map((result) =>
+              result.rows.map((row) => ({
+                at: Number(row.at),
+                projectId: row.project_id as ProjectId,
+                slug: row.slug,
+                taskId: row.task_id as TaskId | null,
+                taskTitle: row.task_title,
+              })),
+            ),
+            Effect.orDie,
+          )
+      },
       listProjects: (projectIds) =>
         db
           .select({

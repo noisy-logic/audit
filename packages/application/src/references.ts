@@ -514,9 +514,9 @@ export const backlinks = (entityId: EntityId) =>
 export const externalBacklinks = (key: string) => groupBacklinks({ targetKey: key })
 
 /**
- * Live entities `viewer` can see that wikilinks name: tasks by key (`ENG-142`), people, channels
- * (not DMs) and the items of other types by name, compared ignoring case. Each type's resolver finds the
- * candidates; one visibility check keeps the ones `viewer` may see.
+ * Live entities `viewer` can see that wikilinks name: people, channels (not DMs) and the items of
+ * other types by name, compared ignoring case (tasks go by ref, `ProjectReads.findVisibleRefs`).
+ * Each type's resolver finds the candidates; one visibility check keeps the ones `viewer` may see.
  */
 export const findNamedTargets = (
   viewer: Actor,

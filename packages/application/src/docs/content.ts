@@ -18,6 +18,7 @@ import { parseFrontMatter, writeFrontMatter } from "@audit/editor/frontmatter"
 import { jsonToHtml } from "@audit/editor/html"
 import { isJsonNode, type JsonNode } from "@audit/editor/json"
 import { extractLinks, hasBlockIds, withBlockIds } from "@audit/editor/links"
+import { extractMentions } from "@audit/editor/mentions"
 import { jsonToMarkdown, type LinkTarget } from "@audit/editor/markdown"
 import { jsonToSharedText, jsonToText } from "@audit/editor/text"
 import { EMPTY_DOC, jsonToState, readState, replaceContent } from "@audit/editor/ydoc"
@@ -264,16 +265,22 @@ const slugOf = (title: string) => {
 }
 
 /**
- * Portable export's link text: the current title (a task's ref) and heading text of each target
- * the exporter can see. A deleted target they could see keeps the title stored in the doc; one
- * they cannot see was masked before (`maskRichText`), so it shows `HIDDEN_TITLE`.
+ * Portable export's link text: the current title (a task's ref, `engineering#34`, for its links
+ * and mentions) and heading text of each target the exporter can see. A deleted target they could
+ * see keeps the title stored in the doc; one they cannot see was masked before (`maskRichText`),
+ * so it shows `HIDDEN_TITLE`.
  */
 export const liveLinkText = (json: JsonNode) =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
     const links = extractLinks(json)
     const ids = [
-      ...new Set(links.flatMap((link) => (link.targetId === null ? [] : [link.targetId]))),
+      ...new Set([
+        ...links.flatMap((link) => (link.targetId === null ? [] : [link.targetId])),
+        ...extractMentions(json).flatMap((mention) =>
+          mention.type === "task" ? [mention.id] : [],
+        ),
+      ]),
     ] as EntityId[]
     const refs = yield* resolveEntities(ids)
     const visible = (id: string) => {
@@ -297,7 +304,7 @@ export const liveLinkText = (json: JsonNode) =>
     return {
       resolveTitle: ({ targetType, targetId }: LinkTarget) => {
         const ref = targetId === null ? undefined : visible(targetId)
-        return targetType === "task" ? (ref?.ref ?? ref?.title) : ref?.title
+        return targetType === "task" ? ref?.ref : ref?.title
       },
       resolveAnchor: ({ targetId, anchor }: LinkTarget & { readonly anchor: string }) =>
         targetId === null ? undefined : headings.get(targetId)?.get(anchor),

@@ -183,6 +183,45 @@ export const mapLinks = (
   return map(json)
 }
 
+/**
+ * The document with every unresolved task link turned into the text it shows: its alias, else what
+ * was written (`engineering#34`). A ref names a task only while one answers to it; what nothing
+ * answers to, or what the writer may not see, is plain text. Returns `json` itself when there is
+ * none.
+ */
+export const unlinkUnresolvedTasks = (json: JsonNode): JsonNode => {
+  const map = (node: JsonNode): JsonNode => {
+    if (node.type === "wikilink") {
+      const target = linkTargetOf(node)
+      if (target.targetType !== "task" || target.targetId !== null) return node
+      const alias = nullableString(node, "alias")
+      return { type: "text", text: alias ?? target.title }
+    }
+    const children = childrenOf(node)
+    if (children.length === 0) return node
+    const mapped = children.map(map)
+    if (mapped.every((child, index) => child === children[index])) return node
+    // Text next to text of the same marks is one node, as the editor keeps it.
+    const content: JsonNode[] = []
+    for (const child of mapped) {
+      const previous = content.at(-1)
+      if (child.type === "text" && (child.text ?? "") === "") continue
+      if (
+        child.type === "text" &&
+        previous?.type === "text" &&
+        JSON.stringify(previous.marks ?? []) === JSON.stringify(child.marks ?? [])
+      ) {
+        content[content.length - 1] = {
+          ...previous,
+          text: `${previous.text ?? ""}${child.text ?? ""}`,
+        }
+      } else content.push(child)
+    }
+    return { ...node, content }
+  }
+  return map(json)
+}
+
 /** The node types whose shown text names another entity: mentions, wikilinks and embeds. */
 const isRefType = (type: string | undefined) => type === "mention" || isLinkType(type)
 

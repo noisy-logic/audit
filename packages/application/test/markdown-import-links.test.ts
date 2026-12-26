@@ -4,8 +4,10 @@ import { createDoc, importDoc } from "@audit/application/docs/commands"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
 import { exportDoc, listAnchors, previewDoc } from "@audit/application/docs/queries"
 import { createProject } from "@audit/application/projects/commands"
+import { defaultBoardId } from "@audit/application/projects/read"
+import { createTask } from "@audit/application/tasks/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import type { DocId, EntityId } from "@audit/domain/ids"
+import type { BoardId, DocId, EntityId, ProjectId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { extractLinks } from "@audit/editor/links"
 import { jsonToState } from "@audit/editor/ydoc"
@@ -66,10 +68,24 @@ describe("a single imported Markdown file", () => {
 })
 
 describe("links a portable export writes", () => {
-  test("import back to the person and channel they named", async () => {
+  test("import back to the task, person and channel they named", async () => {
+    const project = (await as(owner)(
+      defaultBoardId(
+        (
+          await database.superuser<
+            { id: ProjectId }[]
+          >`select id from projects where slug = 'engineering'`
+        )[0]!.id,
+      ),
+    )) as BoardId
+    const task = await as(owner)(createTask.execute({ boardId: project, title: "Ship" }))
     const channel = await as(owner)(chat.createChannel.execute({ name: "launch", kind: "public" }))
     const source = await as(owner)(createDoc.execute({ parentId: spaceId, title: "Hub" }))
-    const links = [link("user", ana.userId, "Ana Souza"), link("channel", channel.id, "launch")]
+    const links = [
+      link("task", task.id, "Ship"),
+      link("user", ana.userId, "Ana Souza"),
+      link("channel", channel.id, "launch"),
+    ]
     await as(owner)(
       saveDocContent.execute({
         docId: source.id,
@@ -77,6 +93,9 @@ describe("links a portable export writes", () => {
       }),
     )
     const portable = await as(owner)(exportDoc(source.id as DocId, "md", "portable"))
+    // A task without its own text is written bare.
+    expect(portable.body).toContain("engineering#1")
+    expect(portable.body).not.toContain("[[engineering#1]]")
     expect(portable.body).toContain("[[@Ana Souza]]")
     expect(portable.body).toContain("[[~launch]]")
 
@@ -87,6 +106,7 @@ describe("links a portable export writes", () => {
       l.targetId,
     ])
     expect(targets).toEqual([
+      ["task", task.id],
       ["user", ana.userId],
       ["channel", channel.id],
     ])
