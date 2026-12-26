@@ -307,7 +307,7 @@ describe("titles of targets a reader may not see", () => {
     await runAs(
       database,
       owner.actor,
-    )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: "GONE" }))
+    )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: "Gone" }))
     // As an older version left it: its text quoting the hidden title.
     await database.superuser`update entities set search_text = ${`quartz ${SECRET}`} where id = ${doc.id}`
     await database.superuser`update docs set content_text = ${`quartz ${SECRET}`} where id = ${doc.id}`

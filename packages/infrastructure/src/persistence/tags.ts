@@ -7,7 +7,7 @@ import type { EntityId } from "@audit/domain/ids"
 import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
-import { visibilityCondition } from "./authz.ts"
+import { projectSlugFor, visibilityCondition } from "./authz.ts"
 
 const likeEscape = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`)
 
@@ -151,7 +151,8 @@ export const TagStoreLive = Layer.effect(
       listTagged: (viewer, path) =>
         db
           .execute<TaggedSqlRow>(sql`
-            select e.id, e.type, e.title, e.project_id, p.slug as project_slug, tk.number,
+            select e.id, e.type, e.title, e.project_id,
+              ${projectSlugFor(viewer, sql`p.id`, sql`p.slug`)} as project_slug, tk.number,
               tg.path, e.updated_at
             from ${entityTags} et
             join ${tags} tg on tg.id = et.tag_id

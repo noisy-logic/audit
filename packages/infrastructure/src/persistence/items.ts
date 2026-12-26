@@ -18,6 +18,7 @@ import type { EntityId } from "@audit/domain/ids"
 import { eq, type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db, type Database } from "../database.ts"
+import { projectSlugFor } from "./authz.ts"
 import { hasSqlState } from "./errors.ts"
 
 /** An `in (…)` list of text values. */
@@ -90,10 +91,12 @@ const coreTypes: ReadonlyArray<EntityType> = [
 /** Core's resolver: one query for every core type in a batch, as the joins it replaces were. */
 const coreItemResolver = (db: Database): ItemResolver => ({
   types: coreTypes,
-  routes: (ids) =>
+  routes: (ids, viewer) =>
     db
       .execute<CoreRouteRow>(
-        sql`select m.id, m.type, coalesce(p.slug, own.slug) as project_slug, own.slug as own_slug,
+        sql`select m.id, m.type,
+            ${projectSlugFor(viewer, sql`coalesce(p.id, own.id)`, sql`coalesce(p.slug, own.slug)`)} as project_slug,
+            ${projectSlugFor(viewer, sql`own.id`, sql`own.slug`)} as own_slug,
             t.number, ms.channel_id
           from entities m
           left join projects p on p.id = m.project_id

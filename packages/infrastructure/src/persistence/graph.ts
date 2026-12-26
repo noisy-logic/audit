@@ -3,12 +3,13 @@
  * Every entity read is filtered with `visibilityCondition` in the query itself.
  */
 import { GraphReads, type GraphEntityRow } from "@audit/application/graph/ports"
+import type { Actor } from "@audit/domain/actor"
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
 import type { EntityId } from "@audit/domain/ids"
 import { type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
-import { visibilityCondition } from "./authz.ts"
+import { projectSlugFor, visibilityCondition } from "./authz.ts"
 
 /** Ids per statement; keeps every statement well under Postgres' bind-parameter limit. */
 const CHUNK = 10_000
@@ -38,8 +39,6 @@ interface EntityRow {
   readonly number: number | null
 }
 
-/** The columns of `GraphEntityRow` for the entity under alias `e`. */
-const entityColumns = sql`e.id, e.type, e.title, p.slug as project_slug, t.number`
 const entityJoins = sql`
   left join projects p on p.id = coalesce(e.project_id, case when e.type = 'project' then e.id end)
   left join tasks t on t.id = e.id`
@@ -63,10 +62,13 @@ export const GraphReadsLive = Layer.effect(
   Effect.gen(function* () {
     const db = yield* Db
 
-    const entities = (where: SQL, tail: SQL = sql``) =>
+    /** `GraphEntityRow`s of the entities under alias `e`, as `viewer` may read them. */
+    const entities = (viewer: Actor, where: SQL, tail: SQL = sql``) =>
       db
         .execute<EntityRow>(
-          sql`select ${entityColumns} from entities e ${entityJoins} where ${where} ${tail}`,
+          sql`select e.id, e.type, e.title,
+              ${projectSlugFor(viewer, sql`p.id`, sql`p.slug`)} as project_slug, t.number
+            from entities e ${entityJoins} where ${where} ${tail}`,
         )
         .pipe(
           Effect.map((result) => result.rows.map(toEntity)),
@@ -77,6 +79,7 @@ export const GraphReadsLive = Layer.effect(
       listEntities: (viewer, ids) =>
         perChunk(ids, (chunk) =>
           entities(
+            viewer,
             sql`e.id in (select column1 from ${idValues(chunk)} v) and e.deleted_at is null
               and ${visibilityCondition(viewer, sql`e.id`)}`,
           ),
@@ -110,6 +113,7 @@ export const GraphReadsLive = Layer.effect(
         if (scope.until !== null) conditions.push(sql`e.updated_at < ${scope.until}`)
         conditions.push(visibilityCondition(viewer, sql`e.id`))
         return entities(
+          viewer,
           sql.join(conditions, sql` and `),
           sql`order by e.updated_at desc, e.id limit ${limit}`,
         )

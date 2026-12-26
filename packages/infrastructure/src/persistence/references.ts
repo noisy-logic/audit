@@ -11,7 +11,7 @@ import { and, eq, inArray, isNull, type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
 import { visibleTo } from "./access.ts"
-import { visibilityCondition } from "./authz.ts"
+import { projectSlugFor, visibilityCondition } from "./authz.ts"
 
 interface BacklinkRow {
   readonly source_id: string
@@ -171,7 +171,8 @@ export const ReferenceStoreLive = Layer.effect(
         db
           .execute<BacklinkRow>(
             sql`select r.source_id, e.type as source_type, e.title as source_title, r.kind,
-                r.snippet, e.updated_at, coalesce(sp.slug, pp.slug) as project_slug,
+                r.snippet, e.updated_at,
+                ${projectSlugFor(viewer, sql`coalesce(sp.id, pp.id)`, sql`coalesce(sp.slug, pp.slug)`)} as project_slug,
                 coalesce(st.number, pt.number) as number, ms.channel_id, ch.name as channel_name,
                 ch.kind as channel_kind, author.display_name as author_name,
                 cm.target_id as parent_id, pe.type as parent_type, pe.title as parent_title

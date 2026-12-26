@@ -15,6 +15,7 @@ import {
   type EntityType,
   FEATURE_ENTITY_TYPE,
 } from "@audit/domain/entity"
+import { type Actor, CurrentActor } from "@audit/domain/actor"
 import { ValidationError } from "@audit/domain/errors"
 import type { EntityId } from "@audit/domain/ids"
 import { Context, Effect, Layer, Schema } from "effect"
@@ -59,10 +60,14 @@ export interface ItemResolver {
   /** The entity types it answers for; a type has one resolver at a time. */
   readonly types: ReadonlyArray<EntityType>
   /**
-   * Routes for `ids`, all of its types and already found visible to whoever asks; one call per
-   * batch. An id it gives no route has no page.
+   * Routes for `ids`, all of its types and already found visible to `viewer`; one call per batch.
+   * An id it gives no route has no page. A project's slug is given only to a viewer who may see
+   * the project: it is made from the name, which can be confidential.
    */
-  readonly routes: (ids: ReadonlyArray<EntityId>) => Effect.Effect<ReadonlyArray<ItemRoute>>
+  readonly routes: (
+    ids: ReadonlyArray<EntityId>,
+    viewer: Actor,
+  ) => Effect.Effect<ReadonlyArray<ItemRoute>>
   /**
    * Live items of `type` whose name is one of `names`, ignoring case, whoever may see them: the
    * caller keeps only what its viewer can see.
@@ -142,6 +147,7 @@ export const itemResolversLayer = <E, R>(
 export const itemRoutes = (items: ReadonlyArray<{ readonly id: string; readonly type: string }>) =>
   Effect.gen(function* () {
     const resolvers = yield* ItemResolvers
+    const viewer = yield* CurrentActor
     const batches = new Map<ItemResolver, Array<EntityId>>()
     for (const item of items) {
       const resolver = resolvers.forType(item.type)
@@ -150,7 +156,9 @@ export const itemRoutes = (items: ReadonlyArray<{ readonly id: string; readonly 
       if (batch === undefined) batches.set(resolver, [item.id as EntityId])
       else if (!batch.includes(item.id as EntityId)) batch.push(item.id as EntityId)
     }
-    const routes = yield* Effect.forEach([...batches], ([resolver, ids]) => resolver.routes(ids))
+    const routes = yield* Effect.forEach([...batches], ([resolver, ids]) =>
+      resolver.routes(ids, viewer),
+    )
     return new Map<string, ItemRoute>(routes.flat().map((route) => [route.id, route]))
   })
 

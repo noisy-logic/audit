@@ -43,7 +43,7 @@ export const buildPersonalExport = (userId: UserId) =>
       notificationPrefs: prefs,
       tasks: taskRows.map((row) => ({
         id: row.id,
-        ref: taskRef(row.projectSlug, row.number),
+        ref: row.projectSlug === null ? null : taskRef(row.projectSlug, row.number),
         title: row.title,
         createdByMe: row.createdBy === userId,
         assignedToMe: row.assignedToMe,

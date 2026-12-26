@@ -18,16 +18,21 @@ const note = (fields: Partial<Notification>): Notification => ({
 
 describe("inboxHref", () => {
   test.each<[string, Partial<Notification>, string | null]>([
-    ["task mention", { payload: { taskKey: "OPS-42" } }, "/p/OPS/t/42"],
+    ["task mention", { payload: { ref: "ops#42" } }, "/p/ops/t/42"],
     [
       "comment mention opens the comment",
-      { payload: { taskKey: "OPS-42", commentId: "c9" } },
-      "/p/OPS/t/42?comment=c9",
+      { payload: { ref: "ops#42", commentId: "c9" } },
+      "/p/ops/t/42?comment=c9",
     ],
     [
       "new comment opens the comment",
-      { kind: "comment_added", payload: { taskKey: "OPS-42", commentId: "c9" } },
-      "/p/OPS/t/42?comment=c9",
+      { kind: "comment_added", payload: { ref: "ops#42", commentId: "c9" } },
+      "/p/ops/t/42?comment=c9",
+    ],
+    [
+      "a task whose project the reader may not see has no page to open",
+      { kind: "task_assigned", payload: { projectId: "p1", number: 42, title: "Plan" } },
+      null,
     ],
     ["chat mention opens the message", { payload: { channelId: "c1" } }, "/c/c1/t/m1"],
     [
@@ -67,6 +72,14 @@ describe("subjectOf", () => {
       payload: { docId: "doc1", title: "Quarterly plan", commentId: "c9" },
     })
     expect(subjectOf(notification)).toBe("Quarterly plan")
+  })
+
+  test("a task reads as its current ref and title, and as its title alone without a ref", () => {
+    const payload = { projectId: "p1", number: 42, title: "Fix login" }
+    expect(subjectOf(note({ payload: { ...payload, ref: "engineering#42" } }))).toBe(
+      "engineering#42 Fix login",
+    )
+    expect(subjectOf(note({ payload }))).toBe("Fix login")
   })
 })
 

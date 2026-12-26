@@ -16,6 +16,7 @@ import { NotificationStore } from "./ports.ts"
 import { PUSH_CONCURRENCY, PushTransport } from "./push.ts"
 import { recipientLocale } from "./locale.ts"
 import { withLinkTitles } from "./links.ts"
+import { withTaskRefs } from "./refs.ts"
 
 const isCoreNotificationKind = Schema.is(CoreNotificationKind)
 
@@ -41,14 +42,17 @@ interface Rendered {
   readonly body: string
 }
 
-/** Title and body of a notification in the recipient's locale. */
+/**
+ * Title and body of a notification in the recipient's locale; a task is named by the `ref`
+ * `withTaskRefs` gave it, when the recipient may see its project.
+ */
 const render = (
   kind: string,
-  payload: Record<string, unknown>,
+  payload: Readonly<Record<string, unknown>>,
   actor: string,
   locale: string | null,
 ): Rendered => {
-  const item = [payload.taskKey, payload.title]
+  const item = [payload.ref, payload.title]
     .filter((part): part is string => typeof part === "string" && part.length > 0)
     .join(" ")
   const id = KNOWN_KINDS[kind] === true ? `notify.${kind}` : "notify.fallback"
@@ -89,10 +93,11 @@ export const deliverNotification = (input: {
     // A component notification has no entity: being a member is enough.
     const role = yield* authz.workspaceRole(userId)
     if (role === null) return
+    const recipient = { _tag: "user", userId, role } as const
     if (entityId !== null) {
       const visible = yield* authz
         .can("entity.read", entityId)
-        .pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role }))
+        .pipe(Effect.provideService(CurrentActor, recipient))
       if (!visible) return
     }
     const enabled = yield* channelEnabled(userId, row.kind, input.channel)
@@ -115,7 +120,16 @@ export const deliverNotification = (input: {
       row.kind === "component" || (componentKind && typeof row.payload.componentId === "string")
         ? componentMessage((yield* withLinkTitles(userId, [row.payload]))[0]!)
         : null
-    const message = component ?? render(row.kind, row.payload, actor, locale)
+    const message =
+      component ??
+      render(
+        row.kind,
+        (yield* withTaskRefs([row.payload]).pipe(
+          Effect.provideService(CurrentActor, recipient),
+        ))[0]!,
+        actor,
+        locale,
+      )
     if (input.channel === "push") {
       const subscriptions = yield* store.listPushSubscriptions(userId)
       const url = component?.url ?? "/inbox"

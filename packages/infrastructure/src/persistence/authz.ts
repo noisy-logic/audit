@@ -88,6 +88,14 @@ export const visibilityCondition = (actor: Actor, idColumn: SQL): SQL => {
   return userId === null ? sql`true` : visibleTo(userId, idColumn)
 }
 
+/**
+ * The slug of project `projectId` as `actor` may read it: `null` unless they may see the project
+ * itself. A slug is made from the name, and a name can be confidential, so someone who sees a doc
+ * or task inside a restricted project, or only knows that it exists, gets no slug.
+ */
+export const projectSlugFor = (actor: Actor, projectId: SQL, slug: SQL): SQL<string | null> =>
+  sql<string | null>`case when ${visibilityCondition(actor, projectId)} then ${slug} end`
+
 export const AccessStoreLive = Layer.effect(
   AccessStore,
   Effect.gen(function* () {

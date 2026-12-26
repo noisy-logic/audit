@@ -1,4 +1,5 @@
 import type { Notification } from "@audit/domain/notifications/schema"
+import { parseTaskRef } from "@audit/domain/projects/refs"
 import { Temporal } from "temporal-polyfill"
 import { i18n } from "./i18n.ts"
 import { docHref, messageHref, taskHref } from "./entity-links.ts"
@@ -8,13 +9,6 @@ import type { InboxView } from "./inbox-views.ts"
 const text = (payload: Record<string, unknown>, key: string): string | null => {
   const value = payload[key]
   return typeof value === "string" && value.length > 0 ? value : null
-}
-
-/** Task keys look like `OPS-42`: the project key is everything before the last dash. */
-const taskPath = (taskKey: string): string | null => {
-  const dash = taskKey.lastIndexOf("-")
-  if (dash <= 0) return null
-  return taskHref(taskKey.slice(0, dash), taskKey.slice(dash + 1))
 }
 
 /**
@@ -58,15 +52,14 @@ export const inboxHref = (notification: Notification): string | null => {
       return null
     return componentHref(componentId, path)
   }
-  const taskKey = text(payload, "taskKey")
-  if (taskKey !== null) {
-    const path = taskPath(taskKey)
-    const commentId = text(payload, "commentId")
-    if (path !== null) {
-      return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
-    }
-  }
+  // The server names a task (`ref`) only for a reader who may see its project.
+  const ref = text(payload, "ref")
+  const task = ref === null ? null : parseTaskRef(ref)
   const commentId = text(payload, "commentId")
+  if (task !== null) {
+    const path = taskHref(task.slug, task.number)
+    return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
+  }
   // A doc comment mention is on the doc; older ones carried only the comment.
   const docId =
     text(payload, "docId") ?? (kind === "mention" && commentId !== null ? entityId : null)
@@ -99,12 +92,15 @@ export const snippetOf = (notification: Notification): string =>
   text(notification.payload, "summary") ??
   ""
 
-/** What the notification is about, as people read it: `ENG-12 Fix login`, a doc or event title. */
+/**
+ * What the notification is about, as people read it: `engineering#12 Fix login`, a doc or event
+ * title.
+ */
 export const subjectOf = (notification: Notification): string => {
   const { payload } = notification
   const title = text(payload, "title")
-  const taskKey = text(payload, "taskKey")
-  if (taskKey !== null) return title === null ? taskKey : `${taskKey} ${title}`
+  const ref = text(payload, "ref")
+  if (ref !== null) return title === null ? ref : `${ref} ${title}`
   return title ?? ""
 }
 

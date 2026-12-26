@@ -32,7 +32,7 @@ import { and, asc, desc, eq, gt, isNull, type SQL, sql } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
-import { visibilityCondition } from "./authz.ts"
+import { projectSlugFor, visibilityCondition } from "./authz.ts"
 import { folderTitles } from "./docs.ts"
 import { carriesTags } from "./tags.ts"
 
@@ -435,7 +435,8 @@ export const SearchReadsLive = Layer.effect(
             where e.deleted_at is null and ${searching} and ${tagged}
               and d.content_text ilike ${contains} and h.text ilike ${contains}
           )
-          select c.id as doc_id, e.title, d.icon, d.project_id, p.slug as project_slug,
+          select c.id as doc_id, e.title, d.icon, d.project_id,
+            ${projectSlugFor(viewer, sql`p.id`, sql`p.slug`)} as project_slug,
             c.match, c.text, e.updated_at,
             ${folderTitles(viewer, sql`c.id`, sql`null`)} as folder_path
           from candidates c
