@@ -226,6 +226,8 @@ export const ActivityEntry = Schema.Struct({
   actorId: Schema.NullOr(UserId),
   createdAt: Schema.Date,
   diff: Schema.NullOr(Schema.Unknown),
+  /** Why a component made the change, as the reader may see it. */
+  reason: Schema.optionalKey(Schema.String),
 })
 export type ActivityEntry = typeof ActivityEntry.Type
 

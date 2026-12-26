@@ -731,6 +731,21 @@ export interface TaskSummary {
   readonly assignees: ReadonlyArray<string>
 }
 
+/**
+ * Why a component changes something, shown in its history as the component's change. `text` is
+ * its own words and may name an outside thing as `{link}`: each reader sees that thing's title
+ * when they may, and "a linked item" otherwise. Only the key is kept with the change.
+ */
+export interface ComponentChangeReason {
+  readonly text: LocalizedText
+  /** One of its link providers (`contributes.links[].id`) and that provider's key. */
+  readonly link?: { readonly id: string; readonly key: string }
+}
+
+export interface TaskChangeOptions {
+  readonly reason?: ComponentChangeReason
+}
+
 export interface TasksService {
   readonly get: (userId: string, taskId: string) => Promise<TaskSummary | null>
   /** By its key, such as `ENG-142`. */
@@ -755,8 +770,14 @@ export interface TasksService {
       readonly assignees?: ReadonlyArray<string>
       readonly dueAt?: Date | null
     },
+    options?: TaskChangeOptions,
   ) => Promise<TaskSummary>
-  readonly move: (as: Acting, taskId: string, columnId: string) => Promise<TaskSummary>
+  readonly move: (
+    as: Acting,
+    taskId: string,
+    columnId: string,
+    options?: TaskChangeOptions,
+  ) => Promise<TaskSummary>
   readonly comment: (
     as: Acting,
     taskId: string,

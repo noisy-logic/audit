@@ -62,6 +62,7 @@ import { Transactions } from "@audit/application/shared/transactions"
 import { CommandScope } from "@audit/application/trail"
 import type {
   Acting,
+  ComponentChangeReason,
   ComponentDatabase,
   ComponentEvent,
   ComponentEventOptions,
@@ -78,6 +79,7 @@ import type {
   SettingsChange,
   SettingsScope,
   SettingValue,
+  TaskChangeOptions,
 } from "@audit/component-sdk/server"
 import { invalidateComponentLinks } from "@audit/application/components/links"
 import { componentSettingsValues } from "@audit/application/components/settings"
@@ -86,6 +88,7 @@ import { ProjectId, UserId } from "@audit/domain/ids"
 import { CurrentActor } from "@audit/domain/actor"
 import type { BeforeHookName, TransformerName } from "@audit/domain/components/hooks"
 import { jobNameProblem } from "@audit/domain/components/host-rules"
+import { type ChangeReason, externalKey, isLocalLinkKey } from "@audit/domain/components/links"
 import {
   type ComponentId,
   type ComponentManifest,
@@ -459,15 +462,32 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     reindex: (itemIds: ReadonlyArray<string>) => exec(reindexing(itemIds)),
   })
 
+  /** A reason as the history keeps it: its text, and the full key of the thing it names. */
+  const storedReason = (reason: ComponentChangeReason | undefined): ChangeReason | undefined => {
+    if (reason === undefined) return undefined
+    if (reason.link === undefined) return { text: reason.text }
+    if (!isLocalLinkKey(reason.link.key)) {
+      throw new Error("A link key is 1 to 300 printable characters")
+    }
+    return {
+      text: reason.text,
+      link: externalKey(id, declaredLink(reason.link.id), reason.link.key),
+    }
+  }
+
   const tasksService = (exec: Exec) => ({
     get: (userId: string, taskId: string) => exec(viewing(userId, getTask(taskId))),
     findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
     create: (acting: Acting, input: Parameters<ServerHost["tasks"]["create"]>[1]) =>
       exec(as(acting, createTaskFor(input))),
-    update: (acting: Acting, taskId: string, patch: Parameters<ServerHost["tasks"]["update"]>[2]) =>
-      exec(as(acting, updateTaskFor(taskId, patch))),
-    move: (acting: Acting, taskId: string, columnId: string) =>
-      exec(as(acting, moveTaskFor(taskId, columnId))),
+    update: (
+      acting: Acting,
+      taskId: string,
+      patch: Parameters<ServerHost["tasks"]["update"]>[2],
+      options?: TaskChangeOptions,
+    ) => exec(as(acting, updateTaskFor(taskId, patch, storedReason(options?.reason)))),
+    move: (acting: Acting, taskId: string, columnId: string, options?: TaskChangeOptions) =>
+      exec(as(acting, moveTaskFor(taskId, columnId, storedReason(options?.reason)))),
     comment: (acting: Acting, taskId: string, markdown: string) =>
       exec(as(acting, commentOnTask(taskId, markdown))),
   })

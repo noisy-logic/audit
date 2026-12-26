@@ -12891,6 +12891,9 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "reason": {
+                            "type": "string"
                           }
                         },
                         "required": ["id", "action", "actorId", "createdAt", "diff"],
@@ -13736,6 +13739,9 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "reason": {
+                            "type": "string"
                           }
                         },
                         "required": ["id", "action", "actorId", "createdAt", "diff"],

@@ -99,6 +99,13 @@ export default {
       })
       return new Response(null, { status: 204 })
     })
+    host.http.route("POST", "/move", async ({ request, person }) => {
+      const body = await request.json()
+      await host.tasks.move(person, body.taskId, body.columnId, {
+        reason: { text: { en: "Closed with {link}", "pt-BR": "Fechada com {link}" }, link: { id: "issue", key: body.key } },
+      })
+      return new Response(null, { status: 204 })
+    })
     host.http.route("GET", "/settings", async ({ person }) =>
       Response.json({
         workspace: await host.settings.workspace.all(),
@@ -539,6 +546,48 @@ test("a card's own texts are in each reader's language, in cards and the picker"
   await sql(`update public.user_profiles set locale = null where user_id = '${member.userId}'`)
 })
 
+test("a component's reason names the outside thing in the task's history per reader", async () => {
+  const task = await json<{ id: string }>(
+    await api.post(`/api/boards/${boardId}/tasks`, ownerCookie, { title: "Tracked" }),
+  )
+  const [column] = await sql(
+    `select id::text from public.board_columns where board_id = '${boardId}' and category = 'done'`,
+  )
+  expect(
+    (
+      await api.post("/api/components/git/move", ownerCookie, {
+        taskId: task.id,
+        columnId: column!.id,
+        key: "repo-1#1",
+      })
+    ).status,
+  ).toBe(204)
+  await sql(`update public.user_profiles set locale = 'pt-BR' where user_id = '${member.userId}'`)
+  const reason = async (cookie: string) =>
+    (
+      await json<{ activity: Array<{ action: string; reason?: string }> }>(
+        await api.get(`/api/tasks/${task.id}`, cookie),
+      )
+    ).activity.find((entry) => entry.action === "task.moved")?.reason
+  // The owner may see repo-1 on Git; Mia may not, and reads in Portuguese.
+  expect(await reason(ownerCookie)).toBe("Closed with SECRET-TITLE repo-1#1")
+  expect(await reason(memberCookie)).toBe("Fechada com um item vinculado")
+  // The audit log shows it as its reader reads it, never the key.
+  const logged = await (await api.get("/api/trail?action=task.moved", ownerCookie)).text()
+  expect(logged).toContain("Closed with SECRET-TITLE repo-1#1")
+  expect(logged).not.toContain(KEY("repo-1#1"))
+  // Only the key is stored with the change.
+  const [stored] = await sql(
+    `select meta->'details'->'reason' as reason from public.trail_events
+     where entity_id = '${task.id}' and action = 'task.moved'`,
+  )
+  expect(stored!.reason).toEqual({
+    text: { en: "Closed with {link}", "pt-BR": "Fechada com {link}" },
+    link: KEY("repo-1#1"),
+  })
+  await sql(`update public.user_profiles set locale = null where user_id = '${member.userId}'`)
+})
+
 test("notifications name the outside thing per recipient", async () => {
   for (const person of [owner, member]) {
     expect(
@@ -638,7 +687,13 @@ test("a card's title and labels, and secret values, are stored nowhere", async (
     expect(text).not.toContain("SECRET-")
     expect(text).not.toContain("s3cr3t")
   }
-  expect(await (await api.get("/api/trail", ownerCookie)).text()).not.toContain("SECRET-")
+  // The owner reads a component's reason with the title they may see; nothing else names it.
+  expect(
+    (await (await api.get("/api/trail", ownerCookie)).text()).replaceAll(
+      "Closed with SECRET-TITLE repo-1#1",
+      "",
+    ),
+  ).not.toContain("SECRET-")
   const columns = await sql(`
     select table_schema, table_name, column_name from information_schema.columns
     where table_schema in ('public', 'pgboss')

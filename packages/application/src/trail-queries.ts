@@ -7,13 +7,17 @@ import type {
 } from "@audit/domain/trail/schema"
 import { Effect } from "effect"
 import { Authz } from "./authz.ts"
+import { currentUser } from "./current-user.ts"
+import { readReasons } from "./notifications/links.ts"
 import { loadTrailKey, TrailStore } from "./trail.ts"
 
 const DEFAULT_LIMIT = 50
 
 /**
  * Newest first, filtered; admins and owners only. Rows about things the caller cannot see (other
- * people's DMs, private channels they are not in, personal calendars) are left out.
+ * people's DMs, private channels they are not in, personal calendars) are left out. A reason a
+ * component gave (`details.reason`) is shown as the caller reads it (`readReasons`): the outside
+ * thing it names by key is never handed out as such.
  */
 export const listTrail = (filter: TrailFilter) =>
   Effect.gen(function* () {
@@ -23,7 +27,17 @@ export const listTrail = (filter: TrailFilter) =>
     const store = yield* TrailStore
     const limit = filter.limit ?? DEFAULT_LIMIT
     const rows = yield* store.listEvents(viewer, { ...filter, limit: limit + 1 })
-    const page = rows.slice(0, limit)
+    const reasons = yield* readReasons(
+      yield* currentUser("trail.read"),
+      rows.slice(0, limit).map((row) => row.meta.details?.reason),
+    )
+    // Other entries' reasons (a plain word such as `orphaned`) are not a component's and stay.
+    const page = rows.slice(0, limit).map((row, at) => {
+      const reason = reasons[at]
+      return reason === null || reason === undefined
+        ? row
+        : { ...row, meta: { ...row.meta, details: { ...row.meta.details, reason } } }
+    })
     return {
       events: page,
       nextBefore: rows.length > limit ? (page.at(-1)?.seq ?? null) : null,

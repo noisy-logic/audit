@@ -525,6 +525,7 @@ export const TaskReadsLive = Layer.effect(
             actorId: trailEvents.actorId,
             at: trailEvents.at,
             diff: trailEvents.diff,
+            reason: sql<unknown>`${trailEvents.meta} -> 'details' -> 'reason'`,
           })
           .from(trailEvents)
           .where(eq(trailEvents.entityId, entityId))
@@ -538,6 +539,7 @@ export const TaskReadsLive = Layer.effect(
                 actorId: (event.actorId as UserId | null) ?? null,
                 createdAt: event.at,
                 diff: event.diff,
+                reason: event.reason,
               })),
             ),
             Effect.orDie,

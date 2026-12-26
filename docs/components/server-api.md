@@ -98,6 +98,21 @@ Core's own data is reached the same way, as a person: `host.tasks` (`get`, `find
 `create`, `update`, `move`, `comment`), `host.docs` (`get`, `create`, `rename`), `host.chat`
 (`post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
 
+`host.tasks.update` and `move` take an optional `{ reason }` that the task's history shows with
+the change: `{ text, link? }`, where `text` is a localized text that may contain `{link}` and
+`link` is `{ id, key }` of one of its link providers. Only the key is stored. Each reader of the
+history, and of the audit log, sees the thing's title where they may see its card and "a linked
+item" otherwise, in their own language:
+
+```ts
+await host.tasks.move(person, taskId, doneColumnId, {
+  reason: {
+    text: { en: "Closed with {link}", "pt-BR": "Fechada com {link}" },
+    link: { id: "issue", key },
+  },
+})
+```
+
 ## React to changes
 
 - `host.events.on(type, handler, { durable })` handles core's events (`TaskChanged`, …) or

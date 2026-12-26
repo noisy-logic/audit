@@ -5,6 +5,7 @@
  * answer `null` (or leave an item out) where the person may not see it.
  */
 import { type ComponentActor, CurrentActor } from "@audit/domain/actor"
+import type { ChangeReason } from "@audit/domain/components/links"
 import type { ComponentId } from "@audit/domain/components/manifest"
 import type { ComponentDelegation } from "@audit/domain/components/schema"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
@@ -179,6 +180,7 @@ export const updateTaskFor = (
     readonly assignees?: ReadonlyArray<string>
     readonly dueAt?: Date | null
   },
+  reason?: ChangeReason,
 ) =>
   Effect.gen(function* () {
     const id = yield* idOf(TaskId, taskId, "taskId")
@@ -192,16 +194,18 @@ export const updateTaskFor = (
       ...(yield* description(patch.markdown)),
       ...(assignees === undefined ? {} : { assignees }),
       ...(patch.dueAt === undefined ? {} : { dueAt: patch.dueAt }),
+      ...(reason === undefined ? {} : { reason }),
     })
     return taskSummary(card)
   })
 
-export const moveTaskFor = (taskId: string, columnId: string) =>
+export const moveTaskFor = (taskId: string, columnId: string, reason?: ChangeReason) =>
   Effect.gen(function* () {
     const card = yield* moveTask.execute({
       taskId: yield* idOf(TaskId, taskId, "taskId"),
       columnId: yield* idOf(ColumnId, columnId, "columnId"),
       afterTaskId: null,
+      ...(reason === undefined ? {} : { reason }),
     })
     return taskSummary(card)
   })

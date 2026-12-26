@@ -16,6 +16,7 @@ import {
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { currentUser } from "../current-user.ts"
+import { readReasons } from "../notifications/links.ts"
 import { maskRichFields, maskRichText } from "../references.ts"
 import { NotFound, ValidationError } from "@audit/domain/errors"
 import { filterConditions, taskRows, toCards } from "./cards.ts"
@@ -307,7 +308,15 @@ export const taskDetail = (taskId: TaskId) =>
     }
 
     const comments = yield* maskRichFields(yield* reads.listComments(taskId), ["body", "anchor"])
-    const activity = yield* reads.listActivity(taskId, 50)
+    const entries = yield* reads.listActivity(taskId, 50)
+    const reasons = yield* readReasons(
+      me,
+      entries.map((entry) => entry.reason),
+    )
+    const activity = entries.map(({ reason: _stored, ...entry }, at) => {
+      const reason = reasons[at]
+      return reason === null || reason === undefined ? entry : { ...entry, reason }
+    })
 
     const myRole = (yield* authz.roleOn(me, taskId)) ?? "viewer"
 

@@ -216,11 +216,14 @@ export interface TaskReadsShape {
   readonly listWatchers: (entityId: EntityId) => Effect.Effect<ReadonlyArray<UserId>>
   /** Live comments on the task, oldest first. */
   readonly listComments: (taskId: TaskId) => Effect.Effect<ReadonlyArray<Comment>>
-  /** The latest `limit` trail events on the entity, newest first. */
+  /**
+   * The latest `limit` trail events on the entity, newest first, each with the reason a component
+   * gave as stored (`details.reason`), for the reader to read (`readReasons`).
+   */
   readonly listActivity: (
     entityId: EntityId,
     limit: number,
-  ) => Effect.Effect<ReadonlyArray<ActivityEntry>>
+  ) => Effect.Effect<ReadonlyArray<Omit<ActivityEntry, "reason"> & { readonly reason: unknown }>>
   /** The user's saved filters for the project, by name. */
   readonly listSavedFilters: (
     userId: UserId,

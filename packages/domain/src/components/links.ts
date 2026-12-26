@@ -6,6 +6,7 @@
  */
 import { Schema } from "effect"
 import { Locale } from "../identity/schema.ts"
+import { LocalizedText } from "./manifest.ts"
 
 /** The colour a card's status takes. */
 export const LINK_TONES = [
@@ -84,6 +85,20 @@ export const LinkCard = Schema.Struct({
   updatedAt: Schema.optionalKey(Schema.String),
 })
 export type LinkCard = typeof LinkCard.Type
+
+/**
+ * Why a component changed an item, as its history keeps it: the component's own text, which may
+ * name an outside thing as `{link}`, and only that thing's key. Each reader sees the thing's title
+ * when they may, and "a linked item" otherwise.
+ */
+export const ChangeReason = Schema.Struct({
+  text: LocalizedText,
+  link: Schema.optionalKey(ExternalKey),
+})
+export type ChangeReason = typeof ChangeReason.Type
+
+/** Where a reason's text names the outside thing. */
+export const LINK_PLACEHOLDER = "{link}"
 
 /** What one viewer may know of one key. */
 export const LinkView = Schema.Union([

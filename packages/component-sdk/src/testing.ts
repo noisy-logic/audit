@@ -21,6 +21,7 @@ import { type ComponentManifest, componentSchemaName } from "@audit/domain/compo
 import {
   type LinkCard,
   type LinkView,
+  isLocalLinkKey,
   linkText,
   localizeCard,
   normalizeCard,
@@ -65,6 +66,7 @@ import type {
   ItemTypeImpl,
   LinkProvider,
   LinkResolution,
+  TaskChangeOptions,
   Person,
   ProjectSummary,
   RankedItem,
@@ -688,6 +690,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () => void record("items", "reindex", null, [itemIds])),
   }
 
+  /** Refuses a reason the server would: a link of a provider it did not declare, or a bad key. */
+  const declaredReason = (changeOptions: TaskChangeOptions | undefined) => {
+    const link = changeOptions?.reason?.link
+    if (link === undefined) return
+    declaredLink(link.id)
+    if (!isLocalLinkKey(link.key)) {
+      throw new Error("A link key is 1 to 300 printable characters")
+    }
+  }
+
   const tasks: ServerHost["tasks"] = {
     get: async (userId, taskId) => io(async () => (record("tasks", "get", userId, [taskId]), null)),
     findByKey: async (userId, key) =>
@@ -707,9 +719,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           assignees: [...(input.assignees ?? [])],
         } satisfies TaskSummary
       }),
-    update: async (acting, taskId, patch) =>
+    update: async (acting, taskId, patch, changeOptions) =>
       io(async () => {
-        record("tasks", "update", actingAs(acting), [taskId, patch])
+        declaredReason(changeOptions)
+        record("tasks", "update", actingAs(acting), [
+          taskId,
+          patch,
+          ...(changeOptions === undefined ? [] : [changeOptions]),
+        ])
         return {
           id: taskId,
           key: "T-1",
@@ -722,9 +739,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           assignees: [...(patch.assignees ?? [])],
         } satisfies TaskSummary
       }),
-    move: async (acting, taskId, columnId) =>
+    move: async (acting, taskId, columnId, changeOptions) =>
       io(async () => {
-        record("tasks", "move", actingAs(acting), [taskId, columnId])
+        declaredReason(changeOptions)
+        record("tasks", "move", actingAs(acting), [
+          taskId,
+          columnId,
+          ...(changeOptions === undefined ? [] : [changeOptions]),
+        ])
         return {
           id: taskId,
           key: "T-1",
