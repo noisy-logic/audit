@@ -1,4 +1,5 @@
 import { Breadcrumbs as Base } from "@kobalte/core/breadcrumbs"
+import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Star from "lucide-solid/icons/star"
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js"
@@ -241,10 +242,16 @@ const Switcher = (props: { label: string; siblings: ReadonlyArray<Sibling>; curr
             <li>
               <a
                 href={sibling.href}
-                class={cx(item, "hover:bg-tint")}
+                class={cx(item, "hover:bg-tint aria-[current=page]:font-medium")}
                 aria-current={sibling.label === props.current ? "page" : undefined}
               >
-                <span class="truncate">{sibling.label}</span>
+                <span class="min-w-0 flex-1 truncate" dir="auto">
+                  {sibling.label}
+                </span>
+                {/* The project open now, marked by more than its spoken `aria-current`. */}
+                <Show when={sibling.label === props.current}>
+                  <Check size={14} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                </Show>
               </a>
             </li>
           )}

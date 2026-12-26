@@ -3,7 +3,7 @@
  * a fling (velocity above 0.11 px/ms) or past a third of its size; otherwise it springs back.
  * Pointer capture keeps the drag alive outside the handle; a second finger is ignored.
  */
-export const createSheetDrag = (axis: "y" | "x-left", onDismiss: () => void) => {
+export const createSheetDrag = (axis: "y" | "x-left" | "x-right", onDismiss: () => void) => {
   let surface: HTMLElement | undefined
   let start = 0
   let startTime = 0
@@ -11,7 +11,12 @@ export const createSheetDrag = (axis: "y" | "x-left", onDismiss: () => void) => 
   let distance = 0
 
   const offset = (event: PointerEvent) => {
-    const moved = axis === "y" ? event.clientY - start : start - event.clientX
+    const moved =
+      axis === "y"
+        ? event.clientY - start
+        : axis === "x-right"
+          ? event.clientX - start
+          : start - event.clientX
     // Past the open position the surface moves less the further it is pulled.
     return moved < 0 ? -Math.sqrt(-moved) * 2 : moved
   }
@@ -35,7 +40,11 @@ export const createSheetDrag = (axis: "y" | "x-left", onDismiss: () => void) => 
   const place = (value: number) => {
     if (surface === undefined) return
     surface.style.transform =
-      value === 0 ? "" : axis === "y" ? `translateY(${value}px)` : `translateX(${-value}px)`
+      value === 0
+        ? ""
+        : axis === "y"
+          ? `translateY(${value}px)`
+          : `translateX(${axis === "x-right" ? value : -value}px)`
   }
 
   return {

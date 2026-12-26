@@ -205,6 +205,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           width={width()}
           onWidthChange={(next) => sidebarWidth.set(next)}
           mobileOpen={drawer()}
+          mobileSide="end"
           onMobileOpenChange={setDrawer}
           header={
             <WorkspaceMenu
@@ -235,7 +236,10 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
               <SidebarCollapse />
               <button
                 type="button"
-                class={cx(iconButton("ghost", "sm"), "text-fg-subtle hover:text-fg")}
+                class={cx(
+                  iconButton("ghost", "sm"),
+                  "text-fg-subtle hover:text-fg pointer-coarse:hidden",
+                )}
                 aria-label={t`Keyboard shortcuts`}
                 aria-keyshortcuts="?"
                 onClick={openShortcutsHelp}

@@ -102,7 +102,7 @@ test("opening a project slides to its view; Back returns to the workspace page",
   )
   await expect(view(page, "Workspace")).toHaveCount(0)
 
-  await page.getByRole("link", { name: "Back to workspace" }).click()
+  await page.getByRole("link", { name: "Back to Projects" }).click()
   await expect(page).toHaveURL(/\/projects$/)
   await expect(
     view(page, "Workspace").getByRole("link", { name: "Projects", exact: true }),
@@ -271,7 +271,7 @@ test.describe("mobile shell", () => {
       "page",
     )
     // Back is a link to the workspace page the project was opened from; the drawer closes on it.
-    await drawer.getByRole("link", { name: "Back to workspace" }).click()
+    await drawer.getByRole("link", { name: "Back to Projects" }).click()
     await expect(page).toHaveURL(/\/projects$/)
     await expect(drawer).toBeHidden()
   })

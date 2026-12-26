@@ -29,12 +29,15 @@ type SidebarState = {
   /** Labels shown: expanded, or a collapsed rail that peeks open under the pointer or focus. */
   wide: Accessor<boolean>
   collapsed: Accessor<boolean>
+  /** In the phone drawer, which has no breadcrumb or top bar switcher beside it. */
+  mobile: Accessor<boolean>
   toggle: () => void
 }
 
 const SidebarContext = createContext<SidebarState>({
   wide: () => true,
   collapsed: () => false,
+  mobile: () => false,
   toggle: () => {},
 })
 
@@ -50,6 +53,8 @@ export type SidebarProps = {
   /** Below 768 px the sidebar is a drawer, opened by the top bar's menu button. */
   mobileOpen: boolean
   onMobileOpenChange: (open: boolean) => void
+  /** The edge the phone drawer comes from: the side of the button that opens it (`start` by default). */
+  mobileSide?: "start" | "end"
   width?: number
   onWidthChange?: (width: number) => void
 }
@@ -69,7 +74,9 @@ export const Sidebar = (props: SidebarProps) => {
   const width = () => props.width ?? 260
   const wide = () => !props.collapsed || peek()
   const toggle = () => props.onCollapsedChange(!props.collapsed)
-  const drag = createSheetDrag("x-left", () => props.onMobileOpenChange(false))
+  const drag = createSheetDrag(props.mobileSide === "end" ? "x-right" : "x-left", () =>
+    props.onMobileOpenChange(false),
+  )
   const returnFocus = createReturnFocus(() => props.mobileOpen)
 
   onMount(() => {
@@ -86,7 +93,12 @@ export const Sidebar = (props: SidebarProps) => {
 
   const panel = (mobile: boolean) => (
     <SidebarContext.Provider
-      value={{ wide: () => mobile || wide(), collapsed: () => !mobile && props.collapsed, toggle }}
+      value={{
+        wide: () => mobile || wide(),
+        collapsed: () => !mobile && props.collapsed,
+        mobile: () => mobile,
+        toggle,
+      }}
     >
       <div class="flex h-14.5 shrink-0 items-center border-b border-line px-3">{props.header}</div>
       <div class="flex min-h-0 flex-1 flex-col">{props.children}</div>
@@ -151,7 +163,10 @@ export const Sidebar = (props: SidebarProps) => {
             ref={drag.surface}
             onCloseAutoFocus={returnFocus}
             aria-label={props.label}
-            class="fixed inset-y-0 left-0 z-50 flex w-sidebar max-w-full flex-col bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none drawer-motion md:hidden"
+            class={cx(
+              "fixed inset-y-0 z-50 flex w-sidebar max-w-full flex-col bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none md:hidden",
+              props.mobileSide === "end" ? "right-0 drawer-motion-end" : "left-0 drawer-motion",
+            )}
             onPointerDown={drag.onPointerDown}
             onPointerMove={drag.onPointerMove}
             onPointerUp={drag.onPointerUp}

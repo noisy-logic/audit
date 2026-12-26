@@ -252,6 +252,20 @@
   }
 }
 
+/* The phone drawer from the right edge, opened by a button on that side. */
+@utility drawer-motion-end {
+  transition: translate var(--duration-drawer) var(--ease-drawer);
+  animation: overlay-enter var(--duration-drawer);
+  @starting-style {
+    translate: 100% 0;
+  }
+  &[data-closed] {
+    translate: 100% 0;
+    transition-duration: 200ms;
+    animation: overlay-leave 200ms;
+  }
+}
+
 /* Phone sheets rise from the bottom edge in 450 ms and drop in 250 ms. */
 @utility sheet-motion {
   transition: translate var(--duration-sheet) var(--ease-drawer);

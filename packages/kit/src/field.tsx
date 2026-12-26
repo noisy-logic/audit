@@ -253,7 +253,7 @@ export const SearchField = (props: SearchFieldProps) => {
           when={local.value !== ""}
           fallback={
             <Show when={local.shortcut}>
-              <kbd class={kbd}>{local.shortcut}</kbd>
+              <kbd class={cx(kbd, "pointer-coarse:hidden")}>{local.shortcut}</kbd>
             </Show>
           }
         >

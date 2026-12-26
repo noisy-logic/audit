@@ -48,8 +48,9 @@ type Common = {
   class?: string
 }
 
-const listbox = "peer popup-max-h overflow-y-auto outline-none"
-const popupWidth = "w-(--kb-popper-anchor-width) min-w-menu"
+const listbox = "peer min-h-0 shrink overflow-y-auto outline-none"
+// The popup, padding included, fits the room below (or above) its field; its list scrolls inside.
+const popupWidth = "flex flex-col popup-max-h w-(--kb-popper-anchor-width) min-w-menu"
 
 const OptionRow = (props: { option: Option }) => (
   <>

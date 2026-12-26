@@ -117,7 +117,8 @@ export const item = cx(
 
 export const groupLabel = "px-2 pt-2 pb-1 text-xs font-semibold text-fg-subtle"
 export const separator = "-mx-1.5 my-1.5 h-px bg-hairline"
-export const shortcut = "ms-auto ps-4 text-xs text-fg-subtle"
+/** A key hint at the end of an item; hidden on touch, where nobody has the keys. */
+export const shortcut = "ms-auto ps-4 text-xs text-fg-subtle pointer-coarse:hidden"
 
 /** Layered card: an `elevated` tray holding a white panel. */
 export const layer = {

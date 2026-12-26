@@ -276,6 +276,12 @@ export const SidebarNav = (props: SidebarNavProps) => {
   const visible = (view: NavView) => navEntriesFor(props.entries(), "sidebar", props.access, view)
   const workspaceEntries = createMemo(() => visible("workspace"))
   const projectEntries = createMemo(() => visible("project"))
+  // The way back is named by the page it leads to, as the breadcrumb names it ("Projects").
+  const backLabel = createMemo(() => {
+    const path = props.backHref.split(/[?#]/)[0]
+    const entry = workspaceEntries().find((candidate) => entryPath(candidate, undefined) === path)
+    return entry === undefined ? t`Projects` : entry.label()
+  })
   return (
     <>
       <SidebarSearch
@@ -318,7 +324,7 @@ export const SidebarNav = (props: SidebarNavProps) => {
         >
           <nav aria-label={t`Project views`} class="flex min-h-0 flex-1 flex-col">
             <SidebarContent>
-              <SidebarBack label={t`Workspace`} href={props.backHref} />
+              <SidebarBack label={backLabel()} href={props.backHref} />
               <ProjectHeading project={props.project} projectKey={props.projectKey} />
               <EntryGroups
                 view="project"
@@ -326,11 +332,30 @@ export const SidebarNav = (props: SidebarNavProps) => {
                 pathname={props.pathname}
                 projectKey={props.projectKey}
               />
+              <OtherProjects projects={props.projects} pathname={props.pathname} />
             </SidebarContent>
           </nav>
         </Show>
       </SidebarViews>
     </>
+  )
+}
+
+/**
+ * The phone drawer inside a project also lists the projects: there is no breadcrumb switcher
+ * beside it, and the bottom bar already offers the project's views.
+ */
+const OtherProjects = (props: {
+  projects: Accessor<ReadonlyArray<ProjectSummary>>
+  pathname: string
+}) => {
+  const sidebar = useSidebar()
+  return (
+    <Show when={sidebar.mobile()}>
+      <SidebarGroup label={t`Projects`}>
+        <ProjectRows projects={props.projects} pathname={props.pathname} />
+      </SidebarGroup>
+    </Show>
   )
 }
 
