@@ -1,6 +1,7 @@
 import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import Copy from "lucide-solid/icons/copy"
 import { createSignal, Show, type JSX } from "solid-js"
+import { Dynamic } from "solid-js/web"
 import { Button, type Icon } from "./button.tsx"
 import { cx } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
@@ -14,6 +15,11 @@ export type EmptyStateProps = {
   /** Buttons, primary last. */
   actions?: JSX.Element
   size?: "sm" | "base" | "lg"
+  /**
+   * The whole page is this state (not found, no access): the title is the page's `h1`, and it
+   * takes focus after a navigation (`data-route-focus`).
+   */
+  page?: boolean
   class?: string
 }
 
@@ -42,7 +48,14 @@ export const EmptyState = (props: EmptyStateProps) => {
         }}
       </Show>
       <div class="flex max-w-prose flex-col gap-1.5">
-        <h3 class="text-lg font-semibold text-fg-strong text-balance">{props.title}</h3>
+        <Dynamic
+          component={props.page ? "h1" : "h3"}
+          tabIndex={props.page ? -1 : undefined}
+          data-route-focus={props.page ? "" : undefined}
+          class="text-lg font-semibold text-fg-strong text-balance outline-none"
+        >
+          {props.title}
+        </Dynamic>
         <Show when={props.description}>
           <p class="text-base text-fg-subtle text-balance">{props.description}</p>
         </Show>
@@ -79,6 +92,8 @@ export type ErrorStateProps = {
   onRetry?: () => void
   class?: string
   size?: "sm" | "base" | "lg"
+  /** The whole page: see `EmptyStateProps.page`. */
+  page?: boolean
 }
 
 /** A page or panel that failed to load: the empty-state panel with "Try again". */
@@ -88,6 +103,7 @@ export const ErrorState = (props: ErrorStateProps) => {
     <div role="alert" class={props.class}>
       <EmptyState
         icon={CircleAlert}
+        page={props.page}
         size={props.size}
         title={props.title}
         description={props.description}

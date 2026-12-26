@@ -12,6 +12,8 @@ export type ResizeHandleProps = {
   edge: "end" | "start"
   /** Names the pane ("Sidebar", "Details"). */
   label: string
+  /** The whole accessible name, when "Resize: <label>" does not read well. */
+  name?: string
   /** The element the handle resizes, for `aria-controls`. */
   controls?: string
   class?: string
@@ -34,7 +36,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       role="separator"
       tabIndex={0}
       aria-orientation="vertical"
-      aria-label={`${strings.resize}: ${props.label}`}
+      aria-label={props.name ?? `${strings.resize}: ${props.label}`}
       aria-controls={props.controls}
       aria-valuenow={props.size}
       aria-valuemin={props.min}

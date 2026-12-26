@@ -11,6 +11,8 @@ export type FilterDefinition = {
   id: string
   label: string
   options: ReadonlyArray<{ value: string; label: string }>
+  /** One value at a time (a radio list), for filters the data can only apply one of. */
+  single?: boolean
 }
 
 /** Chosen values per filter id; a filter with no values is not applied. */
@@ -49,13 +51,22 @@ export const FilterBar = (props: FilterBarProps) => {
   const set = (id: string, values: ReadonlyArray<string>) =>
     props.onActiveChange({ ...props.active, [id]: values })
   const valueEntries = (filter: FilterDefinition): Array<MenuEntry> =>
-    filter.options.map((option) => ({
-      type: "checkbox",
-      label: option.label,
-      checked: (props.active[filter.id] ?? []).includes(option.value),
-      onChange: (on: boolean) =>
-        set(filter.id, toggled(props.active[filter.id] ?? [], option.value, on)),
-    }))
+    filter.single
+      ? [
+          {
+            type: "radio",
+            value: props.active[filter.id]?.[0] ?? "",
+            options: filter.options,
+            onChange: (value: string) => set(filter.id, [value]),
+          },
+        ]
+      : filter.options.map((option) => ({
+          type: "checkbox",
+          label: option.label,
+          checked: (props.active[filter.id] ?? []).includes(option.value),
+          onChange: (on: boolean) =>
+            set(filter.id, toggled(props.active[filter.id] ?? [], option.value, on)),
+        }))
   const applied = () => props.filters.filter((filter) => (props.active[filter.id] ?? []).length > 0)
   const pillHeight = () =>
     props.size === "base" ? "h-9 pointer-coarse:min-h-11" : "h-6.5 pointer-coarse:min-h-11"

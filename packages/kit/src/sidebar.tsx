@@ -60,6 +60,7 @@ const RAIL = 57
  * is in it. Below 768 px it is a 260 px drawer with a trapped focus that Escape or a swipe closes.
  */
 export const Sidebar = (props: SidebarProps) => {
+  const strings = useStrings()
   const [peek, setPeek] = createSignal(false)
   const id = createUniqueId()
   const width = () => props.width ?? 260
@@ -126,6 +127,7 @@ export const Sidebar = (props: SidebarProps) => {
                 onResize={(next) => props.onWidthChange?.(next)}
                 edge="end"
                 label={props.label}
+                name={strings.resizeSidebar}
                 controls={id}
                 class="mx-0"
               />
@@ -325,22 +327,46 @@ export const SidebarSubItem = (props: {
 
 export const SidebarSeparator = () => <hr class="mx-3 my-3 border-line" />
 
-/** The "Back" row at the top of a sliding view. */
-export const SidebarBack = (props: { label: string; onClick: () => void }) => {
+/**
+ * The "Back" row at the top of a sliding view, named "Back to <label>". With `href` it is a link
+ * (the page the view was entered from), else a button.
+ */
+export const SidebarBack = (props: { label: string; href?: string; onClick?: () => void }) => {
   const strings = useStrings()
   const sidebar = useSidebar()
-  return (
-    <button
-      type="button"
-      class={cx(navRow, "mb-2 text-fg-subtle")}
-      onClick={() => props.onClick()}
-      aria-label={`${strings.back}: ${props.label}`}
-    >
+  const content = () => (
+    <>
       <ArrowLeft size={16} aria-hidden="true" class={navIcon} />
       <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
         {props.label}
       </span>
-    </button>
+    </>
+  )
+  return (
+    <Show
+      when={props.href}
+      fallback={
+        <button
+          type="button"
+          class={cx(navRow, "mb-2 text-fg-subtle")}
+          onClick={() => props.onClick?.()}
+          aria-label={strings.backTo(props.label)}
+        >
+          {content()}
+        </button>
+      }
+    >
+      {(href) => (
+        <a
+          href={href()}
+          class={cx(navRow, "mb-2 text-fg-subtle")}
+          onClick={() => props.onClick?.()}
+          aria-label={strings.backTo(props.label)}
+        >
+          {content()}
+        </a>
+      )}
+    </Show>
   )
 }
 

@@ -13,7 +13,8 @@ import { errorKind } from "../errors.ts"
 import { fetchColumnPage, keys } from "../queries.ts"
 import { mutationOptions } from "../query.ts"
 import { toast } from "../toast.ts"
-import { optimisticMove, placeCard, type MoveRequest } from "./model.ts"
+import { keyBetween } from "@audit/domain/ordering"
+import { findTask, optimisticMove, placeCard, type MoveRequest } from "./model.ts"
 import { appendColumnPage } from "./view.ts"
 
 /** Prefix matching every cached board view of one board (all query variants). */
@@ -118,6 +119,39 @@ export const updateCardMutation = (queryClient: QueryClient, boardId: BoardId) =
       })
       void queryClient.invalidateQueries({ queryKey: viewsKey(boardId) })
     },
+  })
+
+/** Several cards moved together: they show at once at the end of the column, as the server puts them. */
+export const moveManyMutation = (queryClient: QueryClient, boardId: BoardId) =>
+  mutationOptions({
+    mutationFn: ({ taskIds, columnId }: { taskIds: ReadonlyArray<TaskId>; columnId: ColumnId }) =>
+      callApi((api) => api.tasks.bulkMove({ payload: { taskIds: [...taskIds], columnId } })),
+    onMutate: async ({ taskIds, columnId }) => {
+      await queryClient.cancelQueries({ queryKey: viewsKey(boardId) })
+      const snapshot = queryClient.getQueriesData<BoardView>({ queryKey: viewsKey(boardId) })
+      for (const [key, view] of snapshot) {
+        const column = view?.columns.find((candidate) => candidate.id === columnId)
+        if (view === undefined || column === undefined) continue
+        let next = view
+        let last = column.tasks.at(-1)?.position ?? null
+        for (const taskId of taskIds) {
+          const task = findTask(next, taskId)
+          if (task === undefined) continue
+          const position = keyBetween(last, null)
+          last = position
+          next = placeCard(next, { ...task, columnId, columnCategory: column.category, position })
+        }
+        queryClient.setQueryData(key, next)
+      }
+      return { snapshot }
+    },
+    onError: (_error, _input, context) => {
+      for (const [key, view] of context?.snapshot ?? []) {
+        if (view !== undefined) queryClient.setQueryData(key, view)
+      }
+      toast({ tone: "error", title: t`Could not move the tasks.` })
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: viewsKey(boardId) }),
   })
 
 /** Bulk changes; `null` when the tasks may sit on several boards (My tasks). */

@@ -3,6 +3,7 @@ import type { Member } from "@audit/domain/identity/schema"
 import type { TaskDetail, Priority } from "@audit/domain/tasks/schema"
 import type { TaskId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
+import { deleteTasksLater } from "../board/delete-later.ts"
 import { bulkActionMutation, updateCardMutation } from "../board/mutations.ts"
 import { taskHref } from "../entity-links.ts"
 import { membersQuery, taskDetailQuery } from "../queries.ts"
@@ -152,16 +153,12 @@ export const taskActions = (
     ],
     [
       {
+        // No confirmation: the task leaves the board at once and Undo brings it back.
         id: "delete",
         label: t`Delete`,
         icon: "trash-2",
         variant: "destructive",
-        confirm: {
-          title: t`Delete “${task.title}”?`,
-          description: t`The task will be removed from its board.`,
-          confirmLabel: t`Delete`,
-        },
-        run: () => mutate(queryClient, bulk, { _tag: "delete", taskIds: [task.id] }),
+        run: () => deleteTasksLater(queryClient, task.boardId, [task.id], task.key),
       },
     ],
   ]

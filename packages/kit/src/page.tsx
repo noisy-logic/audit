@@ -31,7 +31,14 @@ export const PageHeader = (props: PageHeaderProps) => (
             return <Glyph size={24} aria-hidden="true" class="shrink-0 text-fg-subtle" />
           }}
         </Show>
-        <h1 class={cx(page.title, "min-w-0 break-words")}>{props.title}</h1>
+        {/* The page heading: focus lands on it after a navigation (`data-route-focus`). */}
+        <h1
+          class={cx(page.title, "min-w-0 break-words outline-none")}
+          tabIndex={-1}
+          data-route-focus=""
+        >
+          {props.title}
+        </h1>
         <Show when={props.badge}>
           <span class="ms-1.5 shrink-0 self-center">{props.badge}</span>
         </Show>
@@ -53,8 +60,14 @@ export type BreadcrumbsProps = {
   type: { label: string; href: string; icon?: Icon }
   /** The object, strong; omit on lists. */
   object?: string
+  /** The object's own page, when `page` follows it. */
+  objectHref?: string
+  /** A view of the object ("Board"), after it; it is then the current page. */
+  page?: string
   /** Other objects of the type, offered by the ⌃⌄ switcher. */
   siblings?: ReadonlyArray<Sibling>
+  /** Names the switcher (defaults to "Switch <type>"). */
+  switchLabel?: string
   starred?: boolean
   onStarredChange?: (starred: boolean) => void
   starLabel?: string
@@ -91,8 +104,9 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
           </li>
           <li class="flex min-w-0 items-center gap-0.5">
             <Base.Link
-              current
-              class="truncate px-1 font-medium text-fg-strong"
+              current={props.page === undefined}
+              href={props.page === undefined ? undefined : props.objectHref}
+              class="truncate rounded-md px-1 font-medium text-fg-strong"
               title={props.object}
             >
               {props.object}
@@ -100,7 +114,7 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
             <Show when={props.siblings}>
               {(siblings) => (
                 <Switcher
-                  label={props.type.label}
+                  label={props.switchLabel ?? strings.switchTo(props.type.label)}
                   siblings={siblings()}
                   current={props.object ?? ""}
                 />
@@ -122,6 +136,19 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
               </button>
             </Show>
           </li>
+          <Show when={props.page}>
+            <li
+              class="flex shrink-0 items-center text-fg-placeholder max-sm:hidden"
+              aria-hidden="true"
+            >
+              <Base.Separator />
+            </li>
+            <li class="flex shrink-0 items-center max-sm:hidden">
+              <Base.Link current class="px-1 text-fg-strong">
+                {props.page}
+              </Base.Link>
+            </li>
+          </Show>
         </Show>
       </ol>
     </Base>
@@ -137,14 +164,14 @@ const Switcher = (props: { label: string; siblings: ReadonlyArray<Sibling>; curr
   return (
     <Popover
       placement="bottom-start"
-      label={strings.switchTo(props.label)}
+      label={props.label}
       class="w-switcher p-1.5"
       trigger={(trigger) => (
         <button
           {...trigger}
           type="button"
           class={iconButton("ghost", "sm")}
-          aria-label={strings.switchTo(props.label)}
+          aria-label={props.label}
         >
           <ChevronsUpDown size={14} aria-hidden="true" class="text-fg-subtle" />
         </button>

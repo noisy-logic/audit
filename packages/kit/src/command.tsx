@@ -46,6 +46,13 @@ export type CommandPaletteProps = {
   /** Shown with an empty query, under the results ("Search tips": `doc:`, `task:`). */
   tips?: JSX.Element
   empty?: JSX.Element
+  /**
+   * Results for the query typed are still on their way: Enter then waits for them and runs the
+   * highlighted one once they are in, unless the person moved the highlight themselves.
+   */
+  busy?: boolean
+  /** The item highlighted while the person has not moved the highlight (else the first). */
+  preferred?: string
 }
 
 const matches = (item: CommandItem, query: string) => {
@@ -77,16 +84,30 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   )
   const flat = createMemo(() => groups().flatMap((group) => group.items))
   const [active, setActive] = createSignal(0)
+  const [moved, setMoved] = createSignal(false)
+  const [waiting, setWaiting] = createSignal(false)
   createEffect(() => {
-    flat()
-    setActive(0)
+    props.query
+    setMoved(false)
+  })
+  createEffect(() => {
+    const items = flat()
+    if (moved()) return
+    const preferred = items.findIndex((item) => item.id === props.preferred)
+    setActive(Math.max(preferred, 0))
+  })
+  // Enter pressed before the results were in runs the highlighted result once they are.
+  createEffect(() => {
+    if (!waiting() || props.busy) return
+    setWaiting(false)
+    run(flat()[active()])
   })
   const optionId = (item: CommandItem) => `${id}-${item.id}`
   createEffect(() => {
     const item = flat()[active()]
     if (item) document.getElementById(optionId(item))?.scrollIntoView({ block: "nearest" })
   })
-  const run = (item: CommandItem | undefined) => {
+  function run(item: CommandItem | undefined) {
     if (item === undefined) return
     props.onOpenChange(false)
     item.onSelect()
@@ -118,13 +139,19 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                   onInput={(event) => props.onQueryChange(event.currentTarget.value)}
                   onKeyDown={(event) => {
                     const count = flat().length
-                    if (event.key === "ArrowDown" && count > 0) setActive((active() + 1) % count)
+                    const move = (index: number) => {
+                      setMoved(true)
+                      setActive(index)
+                    }
+                    if (event.key === "ArrowDown" && count > 0) move((active() + 1) % count)
                     else if (event.key === "ArrowUp" && count > 0)
-                      setActive((active() - 1 + count) % count)
-                    else if (event.key === "Home" && event.ctrlKey) setActive(0)
-                    else if (event.key === "End" && event.ctrlKey) setActive(count - 1)
-                    else if (event.key === "Enter") run(flat()[active()])
-                    else return
+                      move((active() - 1 + count) % count)
+                    else if (event.key === "Home" && event.ctrlKey) move(0)
+                    else if (event.key === "End" && event.ctrlKey) move(count - 1)
+                    else if (event.key === "Enter") {
+                      if (props.busy && !moved()) setWaiting(true)
+                      else run(flat()[active()])
+                    } else return
                     event.preventDefault()
                   }}
                   class="h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-placeholder"

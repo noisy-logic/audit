@@ -1,5 +1,6 @@
 import CalendarDays from "lucide-solid/icons/calendar-days"
 import ChevronsLeftRight from "lucide-solid/icons/chevrons-left-right"
+import ChevronsRightLeft from "lucide-solid/icons/chevrons-right-left"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import ListChecks from "lucide-solid/icons/list-checks"
 import MessageSquare from "lucide-solid/icons/message-square"
@@ -26,6 +27,10 @@ export type BoardColumnProps = {
   onCollapsedChange?: (collapsed: boolean) => void
   /** Shown when the column has no cards. */
   empty?: JSX.Element
+  /** Under the cards, outside their scroll area (a quick add field). */
+  footer?: JSX.Element
+  /** The cards' scroll area, for a virtual list or autoscroll while dragging. */
+  scrollRef?: (element: HTMLDivElement) => void
   children?: JSX.Element
   class?: string
 }
@@ -85,6 +90,16 @@ export const BoardColumn = (props: BoardColumnProps) => {
             {count()}
           </span>
           <div class="ms-auto flex items-center">
+            <Show when={props.onCollapsedChange}>
+              <IconButton
+                label={strings.collapseColumn(props.title)}
+                icon={ChevronsRightLeft}
+                size="sm"
+                tooltip={false}
+                aria-expanded="true"
+                onClick={() => props.onCollapsedChange?.(true)}
+              />
+            </Show>
             <Show when={props.onAdd}>
               <IconButton
                 label={strings.addTo(props.title)}
@@ -113,7 +128,10 @@ export const BoardColumn = (props: BoardColumnProps) => {
             </Show>
           </div>
         </header>
-        <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+        <div
+          ref={(element) => props.scrollRef?.(element)}
+          class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2"
+        >
           <Show
             when={props.count > 0}
             fallback={
@@ -127,6 +145,9 @@ export const BoardColumn = (props: BoardColumnProps) => {
             {props.children}
           </Show>
         </div>
+        <Show when={props.footer}>
+          <div class="shrink-0 px-2 pb-2">{props.footer}</div>
+        </Show>
       </section>
     </Show>
   )
@@ -167,7 +188,15 @@ export type BoardCardProps = {
   /** The task key (`WEB-128`). */
   taskKey: string
   title: string
-  href: string
+  /** Where the title links to. */
+  href?: string
+  /**
+   * Makes the title a button that opens the card in place (a side panel) instead of a link; the
+   * attributes carry its handlers, focus order and data hooks.
+   */
+  titleButton?: JSX.ButtonHTMLAttributes<HTMLButtonElement> & Record<`data-${string}`, string>
+  /** Small controls at the top end (grip, select, menu), shown on hover and focus. */
+  controls?: JSX.Element
   tags?: ReadonlyArray<{ label: string; tone?: Tone }>
   due?: { text: string; overdue?: boolean }
   priority?: Priority
@@ -193,20 +222,33 @@ export const BoardCard = (props: BoardCardProps) => {
       data-dragging={props.dragging || undefined}
       class={cx(
         card,
-        "relative flex flex-col gap-2 p-3 hover:bg-tint data-selected:bg-tint data-selected:ring-2 data-selected:ring-focus",
+        "group/card relative flex flex-col gap-2 p-3 hover:bg-tint data-selected:bg-tint data-selected:ring-2 data-selected:ring-focus",
         "data-dragging:rotate-1 data-dragging:shadow-lg",
         props.class,
       )}
     >
       <h3 class="text-base font-medium text-fg-strong">
-        {/* The link covers the card, so the whole card opens the task; other controls sit above it. */}
-        <a
-          href={props.href}
-          class="rounded-sm outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
+        {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
+        <Show
+          when={props.titleButton}
+          fallback={
+            <a href={props.href} class={cardTitle}>
+              {props.title}
+            </a>
+          }
         >
-          {props.title}
-        </a>
+          {(attributes) => (
+            <button type="button" {...attributes()} class={cx(cardTitle, "text-start")}>
+              {props.title}
+            </button>
+          )}
+        </Show>
       </h3>
+      <Show when={props.controls}>
+        <div class="absolute end-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-md bg-surface opacity-0 group-hover/card:bg-tint group-hover/card:opacity-100 group-focus-within/card:opacity-100 group-data-selected/card:bg-tint group-data-selected/card:opacity-100 pointer-coarse:opacity-100">
+          {props.controls}
+        </div>
+      </Show>
       <Show when={props.tags?.length}>
         <div class="flex flex-wrap gap-1">
           <For each={props.tags}>{(tag) => <Badge tone={tag.tone}>{tag.label}</Badge>}</For>
@@ -261,6 +303,9 @@ export const BoardCard = (props: BoardCardProps) => {
   )
 }
 
+const cardTitle =
+  "rounded-sm outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
+
 /** Where a dragged card will land: a 2 px accent line with a dot at its start. */
 export const DropIndicator = (props: { class?: string }) => (
   <div
@@ -273,8 +318,15 @@ export const DropIndicator = (props: { class?: string }) => (
 )
 
 /** A row of columns that scrolls sideways; on phones each column snaps into place. */
-export const Board = (props: { label: string; children: JSX.Element; class?: string }) => (
+export const Board = (props: {
+  label: string
+  children: JSX.Element
+  class?: string
+  /** The scroll area, for autoscroll while dragging. */
+  ref?: (element: HTMLElement) => void
+}) => (
   <section
+    ref={(element) => props.ref?.(element)}
     aria-label={props.label}
     class={cx(
       "relative flex min-h-0 snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-2 md:snap-none",
