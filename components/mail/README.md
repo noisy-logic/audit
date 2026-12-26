@@ -60,11 +60,14 @@ yet. So:
 
 ## The pages
 
-Mail adds a navigation entry with the unread count of every inbox, and four pages: the mail page
-(`/x/mail`), a conversation (`/x/mail/thread/<id>?message=<id>`, where notifications and the app's
-search lead), a message being written (`/x/mail/compose/<id>`) and the accounts (`/x/mail/accounts`),
-where a first visit starts. Each page, and the Spanish and Portuguese texts, load only when first
-used; see [the user guide](../../docs/user/mail.md) for what they do.
+The app's interface is being rebuilt, and Mail has no pages until the new one draws them: the
+package ships its server half only, so the routes, sync, sending, search and notifications work.
+What the pages need besides drawing is kept as plain modules in `src/web`, written against a
+small host (`host.ts`: Mail's routes, the reader's language, notices and live updates): the API
+client and its queries, starting and undoing a message (`compose-flow.ts`), the composer's rules
+(`composer.ts`), message actions (`actions.ts`), live updates and view preferences
+(`live.ts`), the message frame (`frame.ts`), recipient fields (`recipients.ts`), the list
+model (`model.ts`), formatting and the English, Spanish and Portuguese texts.
 
 - **Plain text.** Messages are written as plain text. The server sends a draft's `html` as it is
   given, replies quote the original as text, and a plain message reads the same in every client, so
@@ -95,7 +98,7 @@ The tests (`bun test components/mail`) run against
 network. `test/server.test.ts` builds the package and runs it inside the real server; its entry
 passes `createMailServer` a test DNS table and dialler, which the package's own entry never does.
 
-The pages' tests (`test/web/*.test.tsx`) render them with a stand-in host and routes. The end-to-end
+The browser modules' tests (`test/web`) use a stand-in host. The end-to-end
 spec `apps/web/e2e/mail.e2e.ts` installs Mail in the running app and uses it against IMAP and SMTP
 servers the spec runs on loopback. `bun run e2e` builds that run's package with the same seam as
 `test/server.test.ts` (`buildMail` in `scripts/e2e.ts`); no shipped package has it.
