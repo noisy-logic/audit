@@ -1,14 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import * as chat from "@audit/application/chat/commands"
 import { createDoc, importDoc } from "@audit/application/docs/commands"
 import { loadDocState } from "@audit/application/docs/content"
 import { createFolder } from "@audit/application/docs/folders"
 import { createProject, updateProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
-import { createTask } from "@audit/application/tasks/commands"
+import { createComment, createTask } from "@audit/application/tasks/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import type { BoardId, DocId, EntityId, ProjectId } from "@audit/domain/ids"
+import type { BoardId, ChannelId, DocId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { extractLinks } from "@audit/editor/links"
+import { markdownToJson } from "@audit/editor/markdown"
 import { jsonToText } from "@audit/editor/text"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
@@ -153,5 +155,28 @@ describe("[[project/path]]", () => {
     expect((await imported(owner, spaceId, "platform#1\n")).links).toEqual([
       ["task", fix, "platform#1"],
     ])
+  })
+})
+
+describe("refs in comments and chat", () => {
+  test("#2 in a task's comment and in the project's channel names the project's task", async () => {
+    const comment = await as(owner)(
+      createComment.execute({ taskId: fix as TaskId, body: markdownToJson("After #2.") as never }),
+    )
+    const [stored] = await database.superuser`select body from comments where id = ${comment.id}`
+    expect(extractLinks(stored.body).map((link) => [link.targetType, link.targetId])).toEqual([
+      ["task", write],
+    ])
+    const [channel] = await database.superuser`
+      select id from channels where project_id = ${engineering}`
+    const message = await as(owner)(
+      chat.postMessage.execute({
+        channelId: channel.id as ChannelId,
+        body: markdownToJson("Done with #2 and engineering#1, not #9.") as never,
+      }),
+    )
+    const [posted] = await database.superuser`select body from messages where id = ${message.id}`
+    expect(extractLinks(posted.body).map((link) => link.targetId)).toEqual([write, fix])
+    expect(JSON.stringify(posted.body)).toContain(", not #9.")
   })
 })

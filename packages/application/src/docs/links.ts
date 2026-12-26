@@ -184,7 +184,8 @@ export const compareCloseness = (a: TitledDocRow, b: TitledDocRow, placement: Pl
 }
 
 export interface Placement {
-  readonly parentId: EntityId
+  /** Where the text is: a doc's folder (or project, or the space), a channel; `null` for nowhere. */
+  readonly parentId: EntityId | null
   readonly projectId: string | null
 }
 

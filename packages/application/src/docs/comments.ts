@@ -118,7 +118,10 @@ export const createDocComment = Command.make("doc.comment.create", {
           })
         }
       }
-      const body = yield* storedRichDoc(input.body, "body", "message")
+      const body = yield* storedRichDoc(input.body, "body", "message", undefined, {
+        parentId: doc.parentId,
+        projectId: doc.projectId,
+      })
       const id = (yield* createEntity({
         type: "comment",
         title: "",
@@ -188,6 +191,7 @@ export const updateDocComment = Command.make("doc.comment.update", {
               "body",
               "message",
               (yield* (yield* DocsReads).findComment(input.commentId))?.body,
+              { parentId: doc.parentId, projectId: doc.projectId },
             )
       if (doc.projectId !== null) yield* assertWritable(doc.projectId)
       if (body !== undefined) {
