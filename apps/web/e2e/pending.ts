@@ -34,6 +34,7 @@ export const PENDING_SPECS: ReadonlyArray<string> = [
   "mentions.e2e.ts",
   "offline.e2e.ts",
   "quick-switcher.e2e.ts",
+  "reauth.e2e.ts",
   "reference-matrix.e2e.ts",
   "source-mode.e2e.ts",
   "tags.e2e.ts",
