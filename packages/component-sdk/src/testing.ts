@@ -41,7 +41,9 @@ import type {
   BeforeHookName,
   BeforeHooks,
   ComponentEvent,
+  ComponentEventOptions,
   ComponentJobContext,
+  EventRef,
   ComponentMethod,
   ComponentNotification,
   ComponentQueries,
@@ -191,6 +193,8 @@ export interface TestHost extends ServerHost {
   ) => Promise<
     ReadonlyArray<{ readonly url: string; readonly key: string; readonly card: LinkCard }>
   >
+  /** A person revokes one of its delegations, as from their delegations page. */
+  readonly revokeDelegation: (delegationId: string) => Promise<void>
   /** Its `host.links.invalidate` and `invalidateViewer` calls, in order. */
   readonly invalidations: Array<{
     readonly link: string
@@ -446,7 +450,20 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >()
   const seeds: Array<(as: Acting) => Promise<void>> = []
-  const delegations = new Map<string, { userId: string; revoked: boolean }>()
+  const delegations = new Map<
+    string,
+    { userId: string; purpose: string; createdAt: Date; revokedAt: Date | null }
+  >()
+  const revokedHandlers: Array<
+    (revoked: { readonly delegationId: string; readonly userId: string }) => void | Promise<void>
+  > = []
+  /** A revocation, by the person or the component; its handlers run after. */
+  const revokeDelegation = async (delegationId: string) => {
+    const found = delegations.get(delegationId)
+    if (found === undefined || found.revokedAt !== null) return
+    found.revokedAt = new Date()
+    for (const handler of revokedHandlers) await handler({ delegationId, userId: found.userId })
+  }
   const jobQueue: Array<TestJob> = []
   const runningJobs = new Set<AbortController>()
   const scheduled: Array<{ name: string; cron: string }> = []
@@ -621,6 +638,19 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         itemStore.get(itemId)?.grants.delete("userId" in from ? from.userId : from.teamId)
         record("items", "revoke", actingAs(acting), [itemId, from])
       }),
+    get: async (userId: string, itemId: string) => {
+      const [readable] = await items.readable(userId, [itemId])
+      const item = readable === undefined ? undefined : itemStore.get(itemId)
+      return item === undefined
+        ? null
+        : {
+            id: item.id,
+            type: item.type,
+            title: item.title,
+            parentId: item.parentId,
+            projectId: null,
+          }
+    },
     /** In memory: its creator, its grantees, and everyone unless it is restricted. */
     readable: async (userId: string, itemIds: ReadonlyArray<string>) =>
       io(async () =>
@@ -1068,7 +1098,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     events: {
-      on: (type, handler, eventOptions) => {
+      on: (
+        typeOrRef: string | EventRef<object>,
+        handler: (event: ComponentEvent<never>) => Promise<void>,
+        eventOptions?: ComponentEventOptions,
+      ) => {
+        const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
         const list = eventHandlers.get(type) ?? []
         list.push({
           handler: handler as (event: ComponentEvent<never>) => Promise<void>,
@@ -1222,7 +1257,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
             throw new Error("Only a person, through a component, gives a delegation")
           }
           const delegationId = crypto.randomUUID()
-          delegations.set(delegationId, { userId, revoked: false })
+          delegations.set(delegationId, { userId, purpose, createdAt: new Date(), revokedAt: null })
           record("delegations", "grant", userId, [purpose])
           return delegationId
         }),
@@ -1230,16 +1265,24 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => {
           const found = delegations.get(delegationId)
           if (found === undefined) throw new Error("No such delegation")
-          if (found.revoked) throw new Error("The delegation was revoked")
+          if (found.revokedAt !== null) throw new Error("The delegation was revoked")
           if (!users.has(found.userId)) throw new Error("The person is no longer an active member")
           return person(found.userId)
         }),
-      revoke: async (delegationId) =>
-        io(async () => {
-          const found = delegations.get(delegationId)
-          if (found !== undefined) found.revoked = true
-        }),
+      revoke: async (delegationId) => io(() => revokeDelegation(delegationId)),
+      list: async () =>
+        io(async () =>
+          [...delegations].toReversed().map(([delegationId, found]) => ({
+            id: delegationId,
+            userId: found.userId,
+            purpose: found.purpose,
+            createdAt: found.createdAt,
+            revokedAt: found.revokedAt,
+          })),
+        ),
+      onRevoked: (handler) => void revokedHandlers.push(handler),
     },
+    revokeDelegation,
     cli: { command: (commandName, handler) => void cli.set(commandName, handler) },
     seed: (handler) => void seeds.push(handler),
     secretValues,

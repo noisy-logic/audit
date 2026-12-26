@@ -4,7 +4,7 @@
  * against `@audit/component-sdk`; its copy of the service's type stands in for Rooms' published
  * types.
  */
-import { defineComponent, serviceRef, type ServerHost } from "@audit/component-sdk/server"
+import { defineComponent, eventRef, serviceRef, type ServerHost } from "@audit/component-sdk/server"
 
 interface Availability {
   readonly free: (roomId: string, day: string) => Promise<boolean>
@@ -19,7 +19,9 @@ interface Booked {
   readonly day: string
 }
 
-const availability = serviceRef<Availability>("rooms.availability", "1.2.0")
+// A consumer names the service; the versions it accepts are in its manifest.
+const availability = serviceRef<Availability>("rooms.availability")
+const booked = eventRef<Booked>("rooms:booked")
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
@@ -28,10 +30,9 @@ const register = (host: ServerHost) => {
   const rooms = host.services.require(availability)
 
   host.events.on(
-    "rooms:booked",
+    booked,
     async (event) => {
-      // Another component's event is untyped data; Rooms' documentation is its contract.
-      const { bookingId, title, day } = event.data as unknown as Booked
+      const { bookingId, title, day } = event.data
       const fresh = await host.db.query(
         `insert into seen (event_id, type, entity_id, title) values ($1, $2, $3, $4)
          on conflict do nothing returning event_id`,

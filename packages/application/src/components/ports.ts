@@ -339,6 +339,10 @@ export interface ComponentDataShape {
   readonly listDelegations: (
     userId: UserId | null,
   ) => Effect.Effect<ReadonlyArray<ComponentDelegationRow>>
+  /** The delegations given to a component, live and revoked, newest first. */
+  readonly listComponentDelegations: (
+    componentId: ComponentId,
+  ) => Effect.Effect<ReadonlyArray<ComponentDelegationRow>>
   /**
    * Rows of a component's own tables that name a person (its declared `personalData`), by table,
    * read whatever the component's state; a table its migrations never made is skipped.

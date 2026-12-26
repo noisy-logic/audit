@@ -234,6 +234,22 @@ export const ComponentDataLive = Layer.effect(
             ),
             Effect.orDie,
           ),
+      listComponentDelegations: (componentId) =>
+        db
+          .select()
+          .from(componentDelegations)
+          .where(eq(componentDelegations.componentId, componentId))
+          .orderBy(desc(componentDelegations.createdAt))
+          .pipe(
+            Effect.map((found) =>
+              found.map((row) => ({
+                ...row,
+                componentId: row.componentId as ComponentId,
+                userId: row.userId as UserId,
+              })),
+            ),
+            Effect.orDie,
+          ),
       personalRows: (componentId, tables, userId) =>
         Effect.gen(function* () {
           const found: Record<string, ReadonlyArray<Record<string, unknown>>> = {}

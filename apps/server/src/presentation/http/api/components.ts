@@ -19,7 +19,7 @@ import type { ServerServices } from "../services.ts"
 export const componentsHandlers: GroupHandlers<"components", ServerServices> = {
   enabled: () => components.enabledComponents,
   delegations: () => myDelegations,
-  revokeDelegation: ({ params }) => revokeDelegation.execute({ delegationId: params.delegationId }),
+  revokeDelegation: ({ params }) => Effect.asVoid(revokeDelegation(params.delegationId)),
 }
 
 export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", ServerServices> = {
@@ -38,7 +38,7 @@ export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", ServerSer
 
 export const delegationsAdminHandlers: GroupHandlers<"delegationsAdmin", ServerServices> = {
   list: ({ query }) => listDelegations(query.userId ?? null),
-  revoke: ({ params }) => revokeAnyDelegation.execute({ delegationId: params.delegationId }),
+  revoke: ({ params }) => Effect.asVoid(revokeAnyDelegation(params.delegationId)),
 }
 
 export const componentSettingsHandlers: GroupHandlers<"componentSettings", ServerServices> = {

@@ -41,6 +41,7 @@ import {
   getProjectFor,
   getTask,
   grantDelegation,
+  itemFor,
   itemReferences,
   itemTags,
   listProjectsFor,
@@ -49,6 +50,7 @@ import {
   readableItems,
   renameDocFor,
   revokeDelegation,
+  componentDelegations,
   updateTaskFor,
   useDelegation,
 } from "@audit/application/components/services"
@@ -62,6 +64,8 @@ import type {
   Acting,
   ComponentDatabase,
   ComponentEvent,
+  ComponentEventOptions,
+  EventRef,
   ComponentQueries,
   ComponentSearchHit,
   ComponentTransaction,
@@ -130,6 +134,9 @@ export interface Registrations {
   /** Link providers by their declared id. */
   readonly links: Map<string, LinkProvider>
   readonly settingsHandlers: Array<(change: SettingsChange) => void | Promise<void>>
+  readonly revokedHandlers: Array<
+    (revoked: { readonly delegationId: string; readonly userId: string }) => void | Promise<void>
+  >
   search:
     | ((input: {
         userId: string
@@ -159,6 +166,7 @@ export const emptyRegistrations = (): Registrations => ({
   seeds: [],
   links: new Map(),
   settingsHandlers: [],
+  revokedHandlers: [],
   search: undefined,
   ranker: undefined,
 })
@@ -279,12 +287,17 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       effect.pipe(Effect.provideService(CurrentActor, actor)),
     )
 
+  /**
+   * Unprepared: an update's migrations change the component's tables while the server runs, and
+   * a statement prepared before (`select * from rooms`) would then fail on every pooled
+   * connection with "cached plan must not change result type".
+   */
   const query =
     (sql: SqlClient.SqlClient) =>
     <Row extends object>(text: string, params?: ReadonlyArray<unknown>) =>
       sql
         .unsafe<Row>(text, (params ?? []) as Array<never>)
-        .pipe(Effect.map((rows) => rows as ReadonlyArray<Row>))
+        .unprepared.pipe(Effect.map((rows) => rows as ReadonlyArray<Row>))
 
   /** Work in a transaction with the component's schema first on the search path. */
   const scoped = <A, E, R>(work: Effect.Effect<A, E, R>) =>
@@ -428,6 +441,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       itemId: string,
       from: { readonly userId: string } | { readonly teamId: string },
     ) => exec(as(acting, revokeItem.execute({ itemId: itemId as EntityId, from: from as never }))),
+    get: (userId: string, itemId: string) => exec(itemFor(userId, itemId)),
     readable: (userId: string, itemIds: ReadonlyArray<string>) =>
       exec(readableItems(userId, itemIds)),
     record: (
@@ -712,8 +726,13 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         ),
     },
     events: {
-      on: (type, handler, options) =>
+      on: (
+        typeOrRef: string | EventRef<object>,
+        handler: EventHandler,
+        options?: ComponentEventOptions,
+      ) =>
         register("event handler", () => {
+          const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
           const handlers = entry.events.get(type) ?? []
           handlers.push({ handler: handler as EventHandler, durable: options?.durable === true })
           entry.events.set(type, handlers)
@@ -773,6 +792,11 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           const version = manifest.provides?.[ref.id]
           if (version === undefined)
             throw new Error(`Service ${ref.id} is not declared in provides`)
+          if (ref.version === undefined) {
+            throw new Error(
+              `Service ${ref.id} is provided with its version: serviceRef(id, version)`,
+            )
+          }
           if (version !== ref.version) {
             throw new Error(
               `Service ${ref.id} is declared at ${version}, provided at ${ref.version}`,
@@ -833,7 +857,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       grant: (person, purpose) => run(as(person, grantDelegation.execute({ purpose }))),
       use: (delegationId) =>
         run(Effect.map(useDelegation(id, delegationId), (userId) => makePerson(id, userId, false))),
-      revoke: (delegationId) => run(as(self, revokeDelegation.execute({ delegationId }))),
+      revoke: (delegationId) => run(as(self, Effect.asVoid(revokeDelegation(delegationId)))),
+      list: () => run(componentDelegations(id)),
+      onRevoked: (handler) =>
+        register("revocation handler", () => entry.revokedHandlers.push(handler)),
     },
     cli: {
       command: (name, handler) => register("command", () => entry.cli.set(name, handler)),

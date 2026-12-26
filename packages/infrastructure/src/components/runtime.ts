@@ -31,6 +31,7 @@ import {
 import { sha256Hex } from "@audit/application/components/package"
 import { type LinkAnswer, LinkDirectory, proxiedCard } from "@audit/application/components/links"
 import { SETTINGS_SIGNAL, type SettingsSignal } from "@audit/application/components/settings"
+import { DELEGATION_REVOKED_SIGNAL } from "@audit/application/components/services"
 import { InstanceSignals } from "@audit/application/shared/signals"
 import { Secrets } from "@audit/application/shared/secrets"
 import { type LinkCard, normalizeCard } from "@audit/domain/components/links"
@@ -348,6 +349,27 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           }
         }),
       )
+      // So does a revoked delegation, which only the component it was given to hears of.
+      yield* (yield* InstanceSignals).subscribe(DELEGATION_REVOKED_SIGNAL, (data) =>
+        Effect.promise(async () => {
+          const { componentId, delegationId, userId } = data as {
+            readonly componentId: string
+            readonly delegationId: string
+            readonly userId: string
+          }
+          const entry = running.get(componentId)
+          if (entry === undefined) return
+          for (const handler of entry.revokedHandlers) {
+            await withTimeout(
+              async () => handler({ delegationId, userId }),
+              limits.eventMs,
+              "A revocation handler",
+            ).catch((error: unknown) =>
+              log(entry.id, "warn", "A revocation handler failed", messageOf(error)),
+            )
+          }
+        }),
+      )
 
       // A component's own timers and sockets run outside every call the host makes, so an error
       // there would end the process (and, with a restart policy, loop on the same component).
@@ -428,8 +450,11 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           (entry) => entry.services.has(service) && !entry.closed,
         )
 
-      /** Why one of `manifest`'s aliases cannot be served: another running component serves it. */
-      const aliasTaken = (manifest: ComponentToRun["manifest"]) => {
+      /**
+       * Why `manifest` cannot start beside the running components: one of its aliases is served,
+       * or one of its link patterns claimed, by another.
+       */
+      const claimedElsewhere = (manifest: ComponentToRun["manifest"]) => {
         for (const alias of manifest.contributes?.aliases ?? []) {
           const other = [...running.values()].find(
             (entry) =>
@@ -439,6 +464,21 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               ),
           )
           if (other !== undefined) return `Its alias ${alias.path} is already served by ${other.id}`
+        }
+        // One address is one outside thing: two providers for a pattern would give it two keys.
+        for (const link of manifest.contributes?.links ?? []) {
+          for (const pattern of link.patterns) {
+            const other = [...running.values()].find(
+              (entry) =>
+                entry.id !== manifest.id &&
+                (entry.manifest.contributes?.links ?? []).some((claimed) =>
+                  claimed.patterns.includes(pattern),
+                ),
+            )
+            if (other !== undefined) {
+              return `Its link pattern ${pattern} is already claimed by ${other.id}`
+            }
+          }
         }
         return null
       }
@@ -461,9 +501,11 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
 
       /** Ends a component that was loaded: its stop function, what it registered, its code. */
       const close = async (entry: Running) => {
+        // Core stops asking it (item routes, links) before its host stops answering, so a page
+        // rendered while it stops shows plain titles instead of logging a failure.
+        for (const remove of entry.removers.splice(0)) await runEffect(remove)
         entry.closed = true
         for (const controller of entry.runs) controller.abort(new Error(`${entry.id} stopped`))
-        for (const remove of entry.removers.splice(0)) await runEffect(remove)
         const stop = entry.stop
         entry.stop = undefined
         if (stop !== undefined) await callStop(entry.id, stop)
@@ -644,7 +686,10 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                         startsAt: null,
                       })),
                   (error: unknown) => {
-                    log(entry.id, "warn", `Item routes for ${type} failed`, messageOf(error))
+                    // A call that was already under way when it stopped is not its fault.
+                    if (!entry.closed) {
+                      log(entry.id, "warn", `Item routes for ${type} failed`, messageOf(error))
+                    }
                     return []
                   },
                 ),
@@ -664,7 +709,9 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                               text: String(item.text),
                             })),
                         (error: unknown) => {
-                          log(entry.id, "warn", `Item index for ${type} failed`, messageOf(error))
+                          if (!entry.closed) {
+                            log(entry.id, "warn", `Item index for ${type} failed`, messageOf(error))
+                          }
                           return []
                         },
                       ),
@@ -701,7 +748,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               return await withTimeout(() => work(controller.signal), ms, `${what} ${name}`)
             } catch (error) {
               controller.abort()
-              log(entry.id, "warn", `Link ${name} for ${what} failed`, messageOf(error))
+              if (!entry.closed)
+                log(entry.id, "warn", `Link ${name} for ${what} failed`, messageOf(error))
               return undefined
             }
           }
@@ -885,7 +933,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           if (loaded !== undefined) await close(loaded.entry)
           return { _tag: "Blocked", message: blocked }
         }
-        const taken = aliasTaken(component.manifest)
+        const taken = claimedElsewhere(component.manifest)
         if (taken !== null) {
           if (loaded !== undefined) await close(loaded.entry)
           throw new Error(taken)

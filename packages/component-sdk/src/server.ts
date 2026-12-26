@@ -236,11 +236,19 @@ export interface ComponentEventOptions {
 }
 
 export interface ComponentEvents {
-  readonly on: <K extends SubscribableEvent | `${string}:${string}`>(
-    type: K,
-    handler: (event: ComponentEvent<EventData<K>>) => Promise<void>,
-    options?: ComponentEventOptions,
-  ) => void
+  /** Handles a domain event by name, or another component's event by name or `eventRef`. */
+  readonly on: {
+    <K extends SubscribableEvent | `${string}:${string}`>(
+      type: K,
+      handler: (event: ComponentEvent<EventData<K>>) => Promise<void>,
+      options?: ComponentEventOptions,
+    ): void
+    <Data extends object>(
+      ref: EventRef<Data>,
+      handler: (event: ComponentEvent<Data>) => Promise<void>,
+      options?: ComponentEventOptions,
+    ): void
+  }
   /**
    * Publishes one of its declared events (`contributes.events.emit`) as `<id>:<name>` to other
    * components. Inside `host.transaction` it goes out only if that commits.
@@ -476,16 +484,44 @@ export interface ComponentSettings {
 
 // --- Services between components -------------------------------------------------------------
 
-/** A typed reference to a service one component provides and others require. */
+/**
+ * A typed reference to a service one component provides and others require. A consumer names
+ * the id only; the version range it accepts is in its manifest (`requires` or `optional`).
+ */
 export interface ServiceRef<T> {
   /** `<provider id>.<name>`, as in the manifests. */
   readonly id: string
-  /** The version it is provided at. */
-  readonly version: string
   readonly __type?: (value: T) => T
 }
 
-export const serviceRef = <T>(id: string, version: string): ServiceRef<T> => ({ id, version })
+/** The provider's reference: also the version it provides, as in its manifest's `provides`. */
+export interface ProvidedService<T> extends ServiceRef<T> {
+  readonly version: string
+}
+
+/** `serviceRef<T>(id)` for a consumer, `serviceRef<T>(id, version)` for the provider. */
+export function serviceRef<T>(id: string): ServiceRef<T>
+export function serviceRef<T>(id: string, version: string): ProvidedService<T>
+export function serviceRef(
+  id: string,
+  version?: string,
+): ServiceRef<unknown> | ProvidedService<unknown> {
+  return version === undefined ? { id } : { id, version }
+}
+
+/** A typed reference to another component's event, `<component id>:<name>`. */
+export interface EventRef<Data> {
+  readonly type: `${string}:${string}`
+  readonly __data?: (value: Data) => Data
+}
+
+/**
+ * Names another component's event with the shape its author documents, so a handler gets typed
+ * data: `host.events.on(eventRef<Booked>("rooms:booked"), async (event) => event.data.day)`.
+ */
+export const eventRef = <Data extends object>(type: `${string}:${string}`): EventRef<Data> => ({
+  type,
+})
 
 /**
  * What a service call rejects with once its provider stopped (disabled, updated, failed). The
@@ -498,7 +534,7 @@ export interface ServiceUnavailable extends Error {
 
 export interface ComponentServices {
   /** Offers `impl` under a service the manifest `provides`. Functions only; each call is timed. */
-  readonly provide: <T extends object>(ref: ServiceRef<T>, impl: T) => void
+  readonly provide: <T extends object>(ref: ProvidedService<T>, impl: T) => void
   /**
    * A service the manifest `requires`. The host started the provider first; each call is time
    * limited and rejects with `ServiceUnavailable` once the provider stops.
@@ -575,6 +611,16 @@ export interface ItemTypeImpl {
   >
 }
 
+/** An item as a person may see it. */
+export interface ItemSummary {
+  readonly id: string
+  /** `task`, `doc`, or a component's `<id>:<name>`. */
+  readonly type: string
+  readonly title: string
+  readonly parentId: string | null
+  readonly projectId: string | null
+}
+
 export interface ItemsService {
   /** The implementation of a declared item type (`contributes.itemTypes`), by its own name. */
   readonly define: (type: string, impl: ItemTypeImpl) => void
@@ -611,6 +657,11 @@ export interface ItemsService {
     itemId: string,
     from: { readonly userId: string } | { readonly teamId: string },
   ) => Promise<void>
+  /**
+   * An item (any type, core's too) as the person may see it: its type, title, parent and
+   * project; `null` when they may not read it or it does not exist.
+   */
+  readonly get: (userId: string, itemId: string) => Promise<ItemSummary | null>
   /** Which of `itemIds` the person may read, in one query. */
   readonly readable: (
     userId: string,
@@ -777,6 +828,26 @@ export interface ComponentDelegations {
   /** The person to act as, or a rejection when it was revoked or no longer holds. */
   readonly use: (delegationId: string) => Promise<Person>
   readonly revoke: (delegationId: string) => Promise<void>
+  /** The delegations people gave it, revoked ones too, newest first. */
+  readonly list: () => Promise<ReadonlyArray<DelegationSummary>>
+  /**
+   * Called on every instance after a person (or the component) revokes one of its delegations,
+   * so it can drop what it kept for it. Missed while it was not running: compare with `list`.
+   */
+  readonly onRevoked: (
+    handler: (revoked: {
+      readonly delegationId: string
+      readonly userId: string
+    }) => void | Promise<void>,
+  ) => void
+}
+
+export interface DelegationSummary {
+  readonly id: string
+  readonly userId: string
+  readonly purpose: string
+  readonly createdAt: Date
+  readonly revokedAt: Date | null
 }
 
 /** An operator command: `audit component <id> <name> [args…]`. */
