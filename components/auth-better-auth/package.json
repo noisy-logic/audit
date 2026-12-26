@@ -1,0 +1,16 @@
+{
+  "name": "@audit/component-auth-better-auth",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@audit/component-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@audit/server": "workspace:*",
+    "@audit/testkit": "workspace:*",
+    "better-auth": "1.7.26",
+    "better-auth-scjwt": "github:dark1zinn/better-auth-scjwt#037fbf7f3b5c35cc08d3b58aaa7b447379b6647c"
+  }
+}

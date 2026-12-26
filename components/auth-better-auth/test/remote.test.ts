@@ -1,0 +1,375 @@
+/**
+ * The component inside the real server against real Better Auth servers in this process: plain,
+ * and with better-auth-scjwt in its binding modes and both placements. Owner's connection test
+ * and switch, mail and password with and without two-factor, their site's own session, people
+ * they ban or delete, sign-out there, and revalidation, all through the app's HTTP API.
+ */
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { buildComponent } from "@audit/component-sdk/build"
+import { Browser, freePort, switchProvider } from "@audit/server/test/auth-helpers.ts"
+import { type RunningServer, startServer } from "@audit/server/src/main.ts"
+import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
+import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
+import { join } from "node:path"
+import { startTheirServer, type TheirServer, totp } from "./their-server.ts"
+
+setDefaultTimeout(60_000)
+
+const THEIRS = "their-password-1"
+const PLATFORM = '"Linux"'
+
+let db: TestDatabase
+let running: RunningServer
+let origin = ""
+let owner: Person
+let member: Person
+// People with roles in single tests; invites are accepted only under the built-in provider.
+let totpPerson: Person
+let banned: Person
+let removed: Person
+let unverified: Person
+let headerPerson: Person
+let ownerBrowser: Browser
+/** The owner's password with the provider active right now. */
+let ownerPassword = PASSWORD
+const servers: Array<TheirServer> = []
+
+beforeAll(async () => {
+  db = await makeTestDatabase()
+  const built = await buildComponent({
+    dir: join(import.meta.dir, ".."),
+    outDir: db.config.componentsDir,
+  })
+  const port = freePort()
+  origin = `http://localhost:${port}`
+  running = await startServer(
+    {
+      ...db.config,
+      port,
+      url: new URL(origin),
+      trustProxy: true,
+      trustProxyHops: 1,
+      // Their servers listen on the loopback address.
+      authAllowPrivateUrls: true,
+    },
+    { gracefulStopMs: 500 },
+  )
+  owner = await setupWorkspace(db)
+  member = await addPerson(db, owner, "Mo Member", "member")
+  totpPerson = await addPerson(db, owner, "Tia Totp", "member")
+  banned = await addPerson(db, owner, "Ben Banned", "member")
+  removed = await addPerson(db, owner, "Rae Removed", "member")
+  unverified = await addPerson(db, owner, "Una Unverified", "member")
+  headerPerson = await addPerson(db, owner, "Hal Header", "member")
+  ownerBrowser = new Browser(origin)
+  expect((await ownerBrowser.signIn(owner.email, PASSWORD)).status).toBe(200)
+  const installed = await ownerBrowser.json(
+    "POST",
+    "/api/admin/components/install",
+    { file: built.file.slice(built.file.lastIndexOf("/") + 1) },
+    await ownerBrowser.proof("components.manage", { password: PASSWORD }),
+  )
+  expect(installed.status).toBe(200)
+}, 120_000)
+
+afterAll(async () => {
+  for (const server of servers) await server.stop()
+  await running?.stop()
+  await db?.drop()
+})
+
+const confirm = () => ownerBrowser.proof("auth.settings", { password: ownerPassword })
+
+const settingsFor = (their: TheirServer, extra: Record<string, unknown> = {}) => ({
+  baseUrl: their.url,
+  sessionCookie: "better-auth.session_token",
+  sharedSession: true,
+  siteName: "Acme",
+  ...extra,
+})
+
+/** Their server with the owner and the member, and the app switched to it. */
+const connect = async (options: Parameters<typeof startTheirServer>[0], extra = {}) => {
+  const their = startTheirServer(options)
+  servers.push(their)
+  their.trusted.push(origin)
+  await their.addPerson(owner.email, THEIRS)
+  await their.addPerson(member.email, THEIRS)
+  const switched = await switchProvider(ownerBrowser, "auth-better-auth", {
+    settings: settingsFor(their, extra),
+    linkByEmail: true,
+    test: { _tag: "Credentials", email: owner.email, password: THEIRS },
+    confirm,
+  })
+  expect(switched.tested.status).toBe(200)
+  expect(switched.activated.status).toBe(204)
+  ownerPassword = THEIRS
+  ownerBrowser = new Browser(origin)
+  expect((await ownerBrowser.signIn(owner.email, THEIRS)).status).toBe(200)
+  return their
+}
+
+/** Makes the app ask their server about every session at the next request. */
+const dueForRevalidation = () =>
+  db.superuser`update auth_sessions set revalidate_after = now() - interval '1 second' where revoked_at is null`
+
+/** Their session cookie, as their own site sets it for this browser. */
+const signInAtTheirSite = async (their: TheirServer, browser: Browser, email: string) => {
+  const response = await fetch(`${their.api}/sign-in/email`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "user-agent": browser.userAgent,
+      "sec-ch-ua-platform": PLATFORM,
+      "x-forwarded-for": browser.ip,
+    },
+    body: JSON.stringify({ email, password: THEIRS }),
+  })
+  expect(response.status).toBe(200)
+  const cookie = response.headers
+    .getSetCookie()
+    .map((header) => header.split(";", 1)[0] ?? "")
+    .find((pair) => pair.startsWith("better-auth.session_token="))
+  return cookie?.slice("better-auth.session_token=".length) ?? ""
+}
+
+/** "Continue with your Acme session", as the browser does it. */
+const continueWithTheirSession = async (browser: Browser, extra: Record<string, string> = {}) => {
+  const started = await browser.json<{ url: string }>("POST", "/api/auth/redirect/start", {
+    purpose: "sign_in",
+  })
+  expect(started.status).toBe(200)
+  const target = new URL(started.body.url)
+  expect(target.origin).toBe(origin)
+  return browser.send("GET", `${target.pathname}${target.search}`, undefined, {
+    "sec-ch-ua-platform": PLATFORM,
+    ...extra,
+  })
+}
+
+describe("without better-auth-scjwt", () => {
+  let their: TheirServer
+
+  test("the connection test names what to change, then passes", async () => {
+    const draft = startTheirServer()
+    servers.push(draft)
+    const saved = await ownerBrowser.json(
+      "PUT",
+      "/api/auth/providers/auth-better-auth/settings",
+      { settings: settingsFor(draft, { basePath: "/wrong" }) },
+      await confirm(),
+    )
+    expect(saved.status).toBe(200)
+    const wrongPath = await ownerBrowser.json<{
+      ok: boolean
+      checks: Array<{ message: { en: string } }>
+    }>("POST", "/api/auth/providers/auth-better-auth/check")
+    expect(wrongPath.body.ok).toBe(false)
+    expect(wrongPath.body.checks[0]?.message.en).toContain("base path")
+
+    await ownerBrowser.json(
+      "PUT",
+      "/api/auth/providers/auth-better-auth/settings",
+      { settings: settingsFor(draft) },
+      await confirm(),
+    )
+    const untrusted = await ownerBrowser.json<{
+      ok: boolean
+      checks: Array<{ ok: boolean; message: { en: string } }>
+    }>("POST", "/api/auth/providers/auth-better-auth/check")
+    expect(untrusted.body.ok).toBe(false)
+    expect(untrusted.body.checks.at(-1)?.message.en).toContain(`add it to trustedOrigins`)
+
+    draft.trusted.push(origin)
+    const passing = await ownerBrowser.json<{ ok: boolean }>(
+      "POST",
+      "/api/auth/providers/auth-better-auth/check",
+    )
+    expect(passing.body.ok).toBe(true)
+
+    // Nothing of a refused address reaches a member's eyes: the test is the owner's alone.
+    const memberBrowser = new Browser(origin)
+    expect((await memberBrowser.signIn(member.email, PASSWORD)).status).toBe(200)
+    expect(
+      (await memberBrowser.send("POST", "/api/auth/providers/auth-better-auth/check")).status,
+    ).toBe(403)
+  })
+
+  test("the owner switches; people sign in with their mail and password there", async () => {
+    their = await connect(undefined)
+    expect(await ownerBrowser.me()).toBe(200)
+    const memberBrowser = new Browser(origin)
+    expect((await memberBrowser.signIn(member.email, THEIRS)).status).toBe(200)
+    expect(await memberBrowser.me()).toBe(200)
+    expect((await new Browser(origin).signIn(member.email, "not-it")).status).toBe(401)
+    // Nothing of theirs reaches the browser.
+    expect([...memberBrowser.cookies.keys()].every((name) => name.startsWith("audit_"))).toBe(true)
+    // The session is asked again in the background and still holds.
+    await dueForRevalidation()
+    expect(await memberBrowser.me()).toBe(200)
+  })
+
+  test("a second step there is asked here, and counts as a second factor", async () => {
+    const person = totpPerson
+    await their.addPerson(person.email, THEIRS)
+    const secret = await their.enableTotp(person.email, THEIRS)
+    const browser = new Browser(origin)
+    const first = await browser.signIn(person.email, THEIRS)
+    expect(first.body).toEqual({ _tag: "SecondFactor", methods: ["totp", "backup_code"] })
+    const second = await browser.json("POST", "/api/auth/sign-in/second-factor", {
+      method: "totp",
+      code: totp(secret),
+    })
+    expect(second.status).toBe(200)
+    const [row] =
+      await db.superuser`select mfa_at from auth_sessions where user_id = ${person.userId} and revoked_at is null`
+    expect(row.mfa_at).not.toBeNull()
+  })
+
+  test("someone they ban or delete is out here at the next check, and cannot sign in", async () => {
+    const bannedThere = await their.addPerson(banned.email, THEIRS)
+    const removedThere = await their.addPerson(removed.email, THEIRS)
+    const bannedBrowser = new Browser(origin)
+    expect((await bannedBrowser.signIn(banned.email, THEIRS)).status).toBe(200)
+    const removedBrowser = new Browser(origin)
+    expect((await removedBrowser.signIn(removed.email, THEIRS)).status).toBe(200)
+
+    await their.ban(bannedThere)
+    await their.remove(removedThere)
+    await dueForRevalidation()
+    expect(await bannedBrowser.me()).toBe(401)
+    expect(await removedBrowser.me()).toBe(401)
+    expect((await new Browser(origin).signIn(banned.email, THEIRS)).status).toBe(401)
+    expect((await new Browser(origin).signIn(removed.email, THEIRS)).status).toBe(401)
+  })
+
+  test("an address they have not verified links nobody", async () => {
+    const person = unverified
+    await their.addPerson(person.email, THEIRS, false)
+    expect((await new Browser(origin).signIn(person.email, THEIRS)).status).toBe(401)
+  })
+
+  test("signing out here ends the session there", async () => {
+    const browser = new Browser(origin)
+    expect((await browser.signIn(member.email, THEIRS)).status).toBe(200)
+    const [link] =
+      await db.superuser`select subject from identity_links where user_id = ${member.userId} and provider = 'auth-better-auth' and issuer = ${their.api}`
+    const before = their.sessionsOf(link.subject)
+    expect((await browser.send("POST", "/api/auth/sign-out")).status).toBeLessThan(300)
+    expect(their.sessionsOf(link.subject)).toBe(before - 1)
+  })
+
+  test("continues with the session their own site set; only that cookie is read", async () => {
+    const browser = new Browser(origin)
+    const token = await signInAtTheirSite(their, browser, member.email)
+    browser.cookies.set("better-auth.session_token", token)
+    const back = await continueWithTheirSession(browser)
+    expect(back.status).toBe(302)
+    expect(back.headers.get("location")).toBe("/")
+    expect(await browser.me()).toBe(200)
+    const names = back.headers.getSetCookie().map((header) => header.split("=", 1)[0])
+    expect(names.every((name) => name?.startsWith("audit_"))).toBe(true)
+    expect(browser.cookies.get("better-auth.session_token")).toBe(token)
+
+    // Without their session there is nothing to continue with.
+    const stranger = new Browser(origin)
+    expect((await continueWithTheirSession(stranger)).headers.get("location")).toBe(
+      "/sign-in?error=refused",
+    )
+  })
+})
+
+describe("with better-auth-scjwt, tokens in a cookie", () => {
+  test("dynamic: mail and password, revalidation and their site's session", async () => {
+    const their = await connect({ scjwt: { mode: "dynamic" } })
+    const browser = new Browser(origin)
+    expect((await browser.signIn(member.email, THEIRS)).status).toBe(200)
+    await dueForRevalidation()
+    expect(await browser.me()).toBe(200)
+
+    // Their site's session: the same browser, though the app asks from another address.
+    const atTheirSite = new Browser(origin)
+    atTheirSite.cookies.set(
+      "better-auth.session_token",
+      await signInAtTheirSite(their, atTheirSite, member.email),
+    )
+    expect((await continueWithTheirSession(atTheirSite)).headers.get("location")).toBe("/")
+    await dueForRevalidation()
+    expect(await atTheirSite.me()).toBe(200)
+
+    // A copied token from another network (/24) and another browser is refused there, so here too.
+    const thief = new Browser(origin, "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0")
+    Object.assign(thief, { ip: "198.51.100.7" })
+    thief.cookies.set(
+      "better-auth.session_token",
+      atTheirSite.cookies.get("better-auth.session_token")!,
+    )
+    expect((await continueWithTheirSession(thief)).headers.get("location")).toBe(
+      "/sign-in?error=refused",
+    )
+  })
+
+  test("strict: works while the browser keeps its address; another address is refused", async () => {
+    const their = await connect({ scjwt: { mode: "strict" } })
+    const browser = new Browser(origin)
+    expect((await browser.signIn(member.email, THEIRS)).status).toBe(200)
+    await dueForRevalidation()
+    expect(await browser.me()).toBe(200)
+
+    const atTheirSite = new Browser(origin)
+    const token = await signInAtTheirSite(their, atTheirSite, member.email)
+    atTheirSite.cookies.set("better-auth.session_token", token)
+    expect((await continueWithTheirSession(atTheirSite)).headers.get("location")).toBe("/")
+
+    // The platform is part of the binding: a request without it is another browser there.
+    const noPlatform = new Browser(origin)
+    Object.assign(noPlatform, { ip: atTheirSite.ip })
+    noPlatform.cookies.set("better-auth.session_token", token)
+    const started = await noPlatform.json<{ url: string }>("POST", "/api/auth/redirect/start", {
+      purpose: "sign_in",
+    })
+    const target = new URL(started.body.url)
+    const refused = await noPlatform.send("GET", `${target.pathname}${target.search}`)
+    expect(refused.headers.get("location")).toBe("/sign-in?error=refused")
+  })
+})
+
+describe("with better-auth-scjwt, tokens in a header", () => {
+  test("mail and password, the second step, revalidation and sign-out", async () => {
+    const their = await connect(
+      { scjwt: { mode: "strict", header: true } },
+      { headerTokens: true, sharedSession: false },
+    )
+    const person = headerPerson
+    const subject = await their.addPerson(person.email, THEIRS)
+    const secret = await their.enableTotp(person.email, THEIRS)
+    const browser = new Browser(origin)
+    expect((await browser.signIn(person.email, THEIRS)).body).toMatchObject({
+      _tag: "SecondFactor",
+    })
+    expect(
+      (
+        await browser.json("POST", "/api/auth/sign-in/second-factor", {
+          method: "totp",
+          code: totp(secret),
+        })
+      ).status,
+    ).toBe(200)
+    await dueForRevalidation()
+    expect(await browser.me()).toBe(200)
+    const before = their.sessionsOf(subject)
+    expect((await browser.send("POST", "/api/auth/sign-out")).status).toBeLessThan(300)
+    expect(their.sessionsOf(subject)).toBe(before - 1)
+  })
+
+  test("their server down: sign-in answers unavailable, sessions hold until they must be checked", async () => {
+    const browser = new Browser(origin)
+    expect((await browser.signIn(member.email, THEIRS)).status).toBe(200)
+    const their = servers.at(-1)!
+    await their.stop()
+    expect((await new Browser(origin).signIn(member.email, THEIRS)).status).toBe(503)
+    expect(await browser.me()).toBe(200)
+    await dueForRevalidation()
+    expect(await browser.me()).toBe(503)
+  })
+})
