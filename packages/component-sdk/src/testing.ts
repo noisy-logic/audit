@@ -939,6 +939,11 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       details: Readonly<Record<string, unknown>> = {},
     ) =>
       io(async () => {
+        // As core: a deleted item's history takes nothing more.
+        const item = itemStore.get(itemId)
+        if (item === undefined || item.deleted) {
+          throw Object.assign(new Error(`No item ${itemId}`), { _tag: "NotFound" })
+        }
         trailEntries.push({
           action: `${id}.${action}`,
           userId: actingAs(acting, "component.item.record"),

@@ -1024,6 +1024,8 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
       if (current.version !== input.version) {
         throw new HttpError(409, "conflict", "This event changed since you loaded it")
       }
+      // Recorded while the series is live: a deleted item's history takes nothing more.
+      await tx.items.record(person, series.id, "event.deleted", { scope: input.scope })
       // Its right was checked above: the removals are the component's, as the creator of an
       // event may delete it without the manager role core asks for.
       const out: Array<string> = []
@@ -1057,7 +1059,6 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
         }
         await tx.items.remove(host.self, series.id)
       }
-      await tx.items.record(person, series.id, "event.deleted", { scope: input.scope })
       await tx.emit("event.changed", {
         kind: "deleted",
         calendarId: series.calendarId,
