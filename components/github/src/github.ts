@@ -26,8 +26,14 @@ import { Visibility } from "./visibility.ts"
 
 /** GitHub sends payloads up to 25 MB. */
 const WEBHOOK_BYTES = 25 * 1024 * 1024
+/**
+ * Webhook bodies read at once by this process. Past it a delivery is refused with 503; it stays
+ * in the app's delivery log, which the sync job reads back.
+ */
+const WEBHOOK_READS = 4
 const DELIVERY_ID = /^[0-9a-f-]{8,64}$/i
 const EVENT_NAME = /^[a-z_]{1,64}$/
+const SIGNATURE = /^sha256=[0-9a-f]{64}$/
 
 export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer => ({
   activate: async (host: ServerHost) => {
@@ -87,21 +93,31 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
       linkProvider({ host, apps, accounts, repositories, cards, visibility, policy, eventsReach }),
     )
 
+    let reading = 0
     host.http.hook(
       "POST",
       "/webhook/:app",
       async ({ request, params }) => {
-        const app = await apps.get(params.app ?? "")
-        const secret = app === null ? null : await apps.secret(app.id, "webhook_secret")
-        if (app === null || secret === null) return new Response(null, { status: 404 })
-        const raw = new Uint8Array(await request.arrayBuffer())
-        if (!signatureMatches(secret, raw, request.headers.get("x-hub-signature-256"))) {
-          return new Response(null, { status: 401 })
-        }
+        // Everything the headers can refuse is refused before a byte of the body is read.
+        const signature = request.headers.get("x-hub-signature-256") ?? ""
+        if (!SIGNATURE.test(signature)) return new Response(null, { status: 401 })
         const id = request.headers.get("x-github-delivery") ?? ""
         const event = request.headers.get("x-github-event") ?? ""
         if (!DELIVERY_ID.test(id) || !EVENT_NAME.test(event))
           return new Response(null, { status: 400 })
+        const app = await apps.get(params.app ?? "")
+        const secret = app === null ? null : await apps.secret(app.id, "webhook_secret")
+        if (app === null || secret === null) return new Response(null, { status: 404 })
+        if (reading >= WEBHOOK_READS)
+          return new Response(null, { status: 503, headers: { "retry-after": "60" } })
+        reading++
+        let raw: Uint8Array
+        try {
+          raw = new Uint8Array(await request.arrayBuffer())
+        } finally {
+          reading--
+        }
+        if (!signatureMatches(secret, raw, signature)) return new Response(null, { status: 401 })
         let payload: Record<string, unknown>
         try {
           payload = JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>

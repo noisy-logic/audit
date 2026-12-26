@@ -401,9 +401,13 @@ export const registerRoutes = (deps: RouteDeps): void => {
   host.http.route("GET", "/me", async (request) => {
     const linked = await accounts.of(request.user.id)
     const list = await apps.list()
+    const mayConnect = await policy.mayConnect(request.user)
     return json({
-      mayConnect: await policy.mayConnect(request.user),
-      apps: list.map((app) => ({ id: app.id, host: app.host, owner: app.ownerLogin })),
+      mayConnect,
+      // An app's id is in its webhook address: only people who may connect learn it.
+      apps: mayConnect
+        ? list.map((app) => ({ id: app.id, host: app.host, owner: app.ownerLogin }))
+        : [],
       accounts: linked.map((account) => ({
         app: account.app,
         host: list.find((app) => app.id === account.app)?.host ?? null,

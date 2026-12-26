@@ -73,18 +73,75 @@ const sync = async () => {
   await host.runJobs()
 }
 
+/** A body that never ends until told, and tells when someone starts reading it. */
+const endless = () => {
+  let started = false
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined
+  const read = Promise.withResolvers<void>()
+  const body = new ReadableStream<Uint8Array>(
+    {
+      start: (given) => {
+        controller = given
+      },
+      pull: () => {
+        started = true
+        read.resolve()
+      },
+    },
+    // Nothing is pulled before a reader asks.
+    { highWaterMark: 0 },
+  )
+  return { body, read: read.promise, started: () => started, end: () => controller!.close() }
+}
+
+const signed = (signature: string | null) => ({
+  "x-github-delivery": crypto.randomUUID(),
+  "x-github-event": "issues",
+  ...(signature === null ? {} : { "x-hub-signature-256": signature }),
+})
+
 test("a webhook signed with another secret, or not at all, is refused before it is read", async () => {
   const body = JSON.stringify(issuePayload(api, bug, "closed"))
   expect((await fake.post(crypto.randomUUID(), "issues", body, "not-the-secret")).status).toBe(401)
-  const unsigned = await host.callHook("POST", `/webhook/${setup.appId}`, {
-    method: "POST",
-    headers: { "x-github-delivery": crypto.randomUUID(), "x-github-event": "issues" },
-    body,
-  })
-  expect(unsigned.status).toBe(401)
+  // Without a signature, or with one that cannot be one, the body is never read.
+  for (const signature of [null, "sha256=xyz", `sha1=${"0".repeat(40)}`]) {
+    const stalled = endless()
+    const refused = await host.callHook("POST", `/webhook/${setup.appId}`, {
+      method: "POST",
+      headers: signed(signature),
+      body: stalled.body,
+    })
+    expect(refused.status).toBe(401)
+    expect(stalled.started()).toBe(false)
+  }
   // A correct signature over a body that is not JSON: refused after verifying.
   expect((await fake.post(crypto.randomUUID(), "issues", "{not json")).status).toBe(400)
   expect(await deliveries()).toEqual([])
+})
+
+test("only a few webhook bodies are read at once; the rest wait in the delivery log", async () => {
+  const stalled = Array.from({ length: 4 }, () => endless())
+  const reading = stalled.map((one) =>
+    host.callHook("POST", `/webhook/${setup.appId}`, {
+      method: "POST",
+      headers: signed(`sha256=${"0".repeat(64)}`),
+      body: one.body,
+    }),
+  )
+  await Promise.all(stalled.map((one) => one.read))
+  const busy = await host.callHook("POST", `/webhook/${setup.appId}`, {
+    method: "POST",
+    headers: signed(`sha256=${"0".repeat(64)}`),
+    body: "{}",
+  })
+  expect(busy.status).toBe(503)
+  for (const one of stalled) one.end()
+  expect((await Promise.all(reading)).map((response) => response.status)).toEqual([
+    401, 401, 401, 401,
+  ])
+  // Read again once those are done.
+  await fake.deliver("issues", issuePayload(api, bug, "closed"))
+  expect(fake.log[0]!.status_code).toBe(202)
 })
 
 test("a delivery is handled once: replays under the same id are dropped", async () => {

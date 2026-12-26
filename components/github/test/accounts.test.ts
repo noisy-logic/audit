@@ -217,6 +217,15 @@ test("who may connect follows the workspace's setting", async () => {
   const guest = member("Gus", "guest")
   host.people.add(guest)
   expect((await host.call(guest, "POST", "/connect", { body: { app: appId } })).status).toBe(403)
+  // The apps' ids are in their webhook addresses: only people who may connect see them.
+  expect(await json(await host.call(guest, "GET", "/me"))).toMatchObject({
+    mayConnect: false,
+    apps: [],
+  })
+  expect(await json(await host.call(mia, "GET", "/me"))).toMatchObject({
+    mayConnect: true,
+    apps: [{ id: appId }],
+  })
   await host.changeSettings({ scope: "workspace" }, { connect_policy: "admins" })
   expect((await host.call(mia, "POST", "/connect", { body: { app: appId } })).status).toBe(403)
   await host.changeSettings({ scope: "workspace" }, { connect_policy: "everyone" })
