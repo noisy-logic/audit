@@ -19,7 +19,7 @@ import {
   ThreadView,
   UpdateChannelInput,
 } from "@audit/domain/chat/schema"
-import type { CurrentActor } from "@audit/domain/actor"
+import { assistedBy, CurrentActor } from "@audit/domain/actor"
 import { Conflict, Forbidden, ValidationError } from "@audit/domain/errors"
 import { markdownDoc, storedRichDoc } from "../rich-text.ts"
 import { askBefore } from "../components/hooks.ts"
@@ -770,6 +770,7 @@ const postMessageRun = (input: Schema.Schema.Type<typeof PostMessageInput>, chan
       authorId: userId,
       body,
       bodyText,
+      assistedBy: assistedBy(yield* CurrentActor),
     })
     if (root === null) {
       // Your own message is never unread for you.

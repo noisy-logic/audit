@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a1c45f6a-eca0-4189-8c73-e37d0e1d5302",
+  "prevIds": [
+    "f860fcd4-2fbd-4b15-93ad-f6125e486bd4"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "comments",
+        "assisted_by"
+      ],
+      "writes": [
+        "s|col|public.comments.assisted_by",
+        "n|col|public.comments.assisted_by",
+        "e|col|public.comments.assisted_by"
+      ],
+      "reads": [
+        "n|tbl|public.comments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "messages",
+        "assisted_by"
+      ],
+      "writes": [
+        "s|col|public.messages.assisted_by",
+        "n|col|public.messages.assisted_by",
+        "e|col|public.messages.assisted_by"
+      ],
+      "reads": [
+        "n|tbl|public.messages",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "comments",
+        "name": "assisted_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "messages",
+        "name": "assisted_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

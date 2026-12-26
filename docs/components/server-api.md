@@ -343,8 +343,15 @@ may read. Each of these needs a permission in `permissions`, which the owner see
   (`text/event-stream` for tokens). The stream ends as soon as the person's access changes (their
   session ends, they are deactivated, their roles change), and within a minute for any other
   reason the session stops holding; the client asks again under its new rights.
-- `person.assistant()` (`assistant`) acts as the AI on the person's behalf: only what the AI may
-  do is allowed, and the history and audit log show the change as the AI's, for that person.
+- `person.assistant()` (`assistant`) acts as the AI on the person's behalf, and the history and
+  audit log show the change as the AI's, for that person. Text it read can steer it, so it has a
+  shorter list than the person: it may create and update tasks, comments, docs, messages and the
+  component's own items, move tasks, import and rename docs and send notifications; it may not
+  grant or revoke access, give delegations, delete, edit messages, or write audit entries
+  (`host.trail.record`, `host.items.record`). Messages and comments it writes carry
+  `assistedBy` (the component's id) wherever the app returns them and in the person's export, so
+  readers see the assistant wrote them for that person. Anything beyond that list needs the
+  person to do it themselves.
 
 ## Sign people in
 

@@ -49,6 +49,8 @@ const PersonalExportCore = Schema.Struct({
       bodyText: Schema.String,
       createdAt: Schema.Date,
       editedAt: Schema.NullOr(Schema.Date),
+      /** The assistant that wrote it for them, or `null`. */
+      assistedBy: Schema.NullOr(Schema.String),
     }),
   ),
   messages: Schema.Array(
@@ -58,6 +60,8 @@ const PersonalExportCore = Schema.Struct({
       bodyText: Schema.String,
       createdAt: Schema.Date,
       editedAt: Schema.NullOr(Schema.Date),
+      /** The assistant that wrote it for them, or `null`. */
+      assistedBy: Schema.NullOr(Schema.String),
     }),
   ),
   docs: Schema.Array(

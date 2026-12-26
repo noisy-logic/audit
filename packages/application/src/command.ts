@@ -176,7 +176,11 @@ export const make = <
       const outermost = Option.isNone(parent) || parent.value.outer === true
 
       // A component starts only what its allowlist names; what that command runs is its own.
-      if (actor._tag === "component" && outermost && !componentMayRun(actor.onBehalfOf, name)) {
+      if (
+        actor._tag === "component" &&
+        outermost &&
+        !componentMayRun(actor.onBehalfOf, actor.assistant, name)
+      ) {
         return yield* new Forbidden({ action: name, message: `Components may not run ${name}` })
       }
 

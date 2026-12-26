@@ -65,6 +65,8 @@ export interface NewMessage {
   readonly authorId: UserId
   readonly body: Record<string, unknown>
   readonly bodyText: string
+  /** The assistant writing it for its author (`assistedBy`), or `null`. */
+  readonly assistedBy: string | null
 }
 
 /** A message with its author name and entity timestamps, before reactions, pins and saves. */
@@ -80,6 +82,7 @@ export interface MessageRecord {
   readonly deletedAt: Date | null
   readonly replyCount: number
   readonly lastReplyAt: Date | null
+  readonly assistedBy: string | null
   readonly createdAt: Date
   readonly version: number
 }

@@ -300,6 +300,8 @@ export interface NewComment {
   readonly body: RichDoc
   readonly bodyText: string
   readonly parentCommentId: CommentId | null
+  /** The assistant writing it for its author (`assistedBy`), or `null`. */
+  readonly assistedBy: string | null
 }
 
 export interface CommentPatch {

@@ -43,6 +43,17 @@ export class CurrentActor extends Context.Service<CurrentActor, Actor>()(
   "@audit/domain/CurrentActor",
 ) {}
 
+/**
+ * The assistant writing for a person, for the mark on what it writes: a component's id when a
+ * component acts as the assistant, `assistant` for the built-in AI; `null` for anyone else.
+ */
+export const assistedBy = (actor: Actor): string | null =>
+  actor._tag === "ai"
+    ? "assistant"
+    : actor._tag === "component" && actor.assistant
+      ? actor.componentId
+      : null
+
 /** The user whose permissions apply, or `null` for the system. */
 export const actorUserId = (actor: Actor): UserId | null => {
   switch (actor._tag) {

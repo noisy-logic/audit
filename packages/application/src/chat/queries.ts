@@ -196,6 +196,7 @@ const decorate = (rows: ReadonlyArray<MessageRecord>, viewerId: UserId) =>
       deletedAt: r.deletedAt,
       replyCount: r.replyCount,
       lastReplyAt: r.lastReplyAt,
+      assistedBy: r.assistedBy,
       reactions: reactionsBy.get(r.id) ?? [],
       pinned: pinned.has(r.id),
       saved: saved.has(r.id),

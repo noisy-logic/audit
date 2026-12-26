@@ -95,8 +95,9 @@ export interface Person extends Acting {
   readonly userId: string
   /**
    * The same person with the AI's identity: for edits an assistant made for them. The audit log
-   * shows them as the AI's, and only what the AI may do is allowed. Needs the `assistant`
-   * permission.
+   * shows them as the AI's. It may create and update, move, post and notify, but not grant or
+   * revoke access, delegate, delete, edit messages or write audit entries; the messages and
+   * comments it writes are marked `assistedBy`. Needs the `assistant` permission.
    */
   readonly assistant: () => Person
 }

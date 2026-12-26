@@ -244,6 +244,7 @@ export const PeopleReadsLive = Layer.effect(
             bodyText: comments.bodyText,
             createdAt: entities.createdAt,
             editedAt: comments.editedAt,
+            assistedBy: comments.assistedBy,
           })
           .from(comments)
           .innerJoin(entities, eq(entities.id, comments.id))
@@ -264,6 +265,7 @@ export const PeopleReadsLive = Layer.effect(
             bodyText: messages.bodyText,
             createdAt: entities.createdAt,
             editedAt: messages.editedAt,
+            assistedBy: messages.assistedBy,
           })
           .from(messages)
           .innerJoin(entities, eq(entities.id, messages.id))

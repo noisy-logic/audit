@@ -16,6 +16,7 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { componentMayRun } from "@audit/domain/components/acting"
 import { type Registered, contributionProblems } from "@audit/domain/components/contributions"
 import { BEFORE_HOOK_MS, hookFailurePolicy } from "@audit/domain/components/hooks"
 import { type ComponentManifest, componentSchemaName } from "@audit/domain/components/manifest"
@@ -621,10 +622,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   handles.set(self, { userId: null, assistant: false })
 
   /** The person behind a handle the host made, checked to be an active member. */
-  const actingAs = (acting: Acting): string | null => {
+  const actingAs = (acting: Acting, command?: string): string | null => {
     const handle = handles.get(acting)
     if (handle === undefined)
       throw new Error("Act through request.person, a delegation or host.self")
+    if (
+      command !== undefined &&
+      handle.userId !== null &&
+      !componentMayRun(handle.userId, handle.assistant, command)
+    ) {
+      throw new Error(`Components may not run ${command}`)
+    }
     if (handle.assistant) requirePermission("assistant", "Acting as the assistant")
     if (handle.signal?.aborted === true) {
       throw new Error(
@@ -745,7 +753,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         const item = itemStore.get(itemId)
         if (item === undefined) throw new Error(`No item ${itemId}`)
         item.deleted = true
-        record("items", "remove", actingAs(acting), [itemId])
+        record("items", "remove", actingAs(acting, "component.item.delete"), [itemId])
       }),
     grant: async (
       acting: Acting,
@@ -757,7 +765,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         const item = itemStore.get(itemId)
         if (item === undefined) throw new Error(`No item ${itemId}`)
         item.grants.set("userId" in to ? to.userId : to.teamId, role)
-        record("items", "grant", actingAs(acting), [itemId, to, role])
+        record("items", "grant", actingAs(acting, "component.item.grant"), [itemId, to, role])
       }),
     revoke: async (
       acting: Acting,
@@ -766,7 +774,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     ) =>
       io(async () => {
         itemStore.get(itemId)?.grants.delete("userId" in from ? from.userId : from.teamId)
-        record("items", "revoke", actingAs(acting), [itemId, from])
+        record("items", "revoke", actingAs(acting, "component.item.revoke"), [itemId, from])
       }),
     get: async (userId: string, itemId: string) => {
       const [readable] = await items.readable(userId, [itemId])
@@ -826,7 +834,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () => {
         trailEntries.push({
           action: `${id}.${action}`,
-          userId: actingAs(acting),
+          userId: actingAs(acting, "component.item.record"),
           details: { itemId, ...details },
         })
       }),
@@ -936,7 +944,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         return { messageId: crypto.randomUUID() }
       }),
     edit: async (acting, messageId, markdown) =>
-      io(async () => void record("chat", "edit", actingAs(acting), [messageId, markdown])),
+      io(
+        async () =>
+          void record("chat", "edit", actingAs(acting, "message.edit"), [messageId, markdown]),
+      ),
   }
 
   const emitEvent = async (eventName: string, data: Readonly<Record<string, unknown>>) => {
@@ -1353,7 +1364,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           async () =>
             void trailEntries.push({
               action: entry.action,
-              userId: actingAs(entry.as),
+              userId: actingAs(entry.as, "component.trail"),
               details: entry.details,
             }),
         )
@@ -1455,7 +1466,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     delegations: {
       grant: async (acting, purpose) =>
         io(async () => {
-          const userId = actingAs(acting)
+          const userId = actingAs(acting, "component.delegation.grant")
           if (userId === null || acting.kind !== "person") {
             throw new Error("Only a person, through a component, gives a delegation")
           }

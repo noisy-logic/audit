@@ -191,6 +191,8 @@ export const comments = pgTable(
     editedAt: timestamptz("edited_at"),
     /** Set on comments the AI wrote (doc upkeep findings); see `ai/doc-upkeep`. */
     ai: jsonb("ai").$type<Record<string, unknown>>(),
+    /** The assistant that wrote it for its author: a component's id, `assistant` for the built-in AI. */
+    assistedBy: text("assisted_by"),
   },
   (t) => [index("comments_target_idx").on(t.targetId, t.id)],
 )
