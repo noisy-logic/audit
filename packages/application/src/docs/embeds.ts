@@ -3,6 +3,7 @@
  * which anyone with edit access can fill with any id, so every target is checked against the
  * caller's visibility here, at read time.
  */
+import { taskRef } from "@audit/domain/projects/refs"
 import { CurrentActor } from "@audit/domain/actor"
 import type { EmbedContent, EmbedTarget } from "@audit/domain/docs/schema"
 import type { DocId, EntityId, FileId } from "@audit/domain/ids"
@@ -53,16 +54,16 @@ export const readEmbeds = (targets: ReadonlyArray<EmbedTarget>) =>
             targetId,
             anchor,
             title: row.title,
-            projectKey: routes.get(targetId)?.projectKey ?? null,
+            projectSlug: routes.get(targetId)?.projectSlug ?? null,
             heading: anchor !== null && first?.type === "heading" ? jsonToText(first) : null,
             content: section as Record<string, unknown> | null,
           }
           return embed
         }
         const route = routes.get(targetId)
-        const key =
-          route?.projectKey != null && route.number != null
-            ? `${route.projectKey}-${route.number}`
+        const ref =
+          route?.projectSlug != null && route.number != null
+            ? taskRef(route.projectSlug, route.number)
             : undefined
         const mime =
           row.type === "file" ? (yield* files.findDownload(targetId as FileId))?.mime : undefined
@@ -73,8 +74,8 @@ export const readEmbeds = (targets: ReadonlyArray<EmbedTarget>) =>
           type: row.type,
           title: route?.title ?? row.title,
           ...(route?.href == null ? {} : { href: route.href }),
-          ...(key === undefined ? {} : { key }),
-          ...(route?.projectKey == null ? {} : { projectKey: route.projectKey }),
+          ...(ref === undefined ? {} : { ref }),
+          ...(route?.projectSlug == null ? {} : { projectSlug: route.projectSlug }),
           ...(route?.number == null ? {} : { number: route.number }),
           ...(route?.channelId == null ? {} : { channelId: route.channelId }),
           ...(route?.startsAt == null ? {} : { startsAt: route.startsAt.toISOString() }),

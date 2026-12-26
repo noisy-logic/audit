@@ -112,7 +112,7 @@ type CoreTarget =
   | {
       readonly kind: "doc"
       readonly doc: DocNode
-      readonly projectKey?: string | undefined
+      readonly projectSlug?: string | undefined
       readonly onRename?: (() => void) | undefined
       /** Opens the "Move to…" chooser (`moveTargets`) for the doc. */
       readonly onMoveTo?: (() => void) | undefined
@@ -138,7 +138,7 @@ type CoreTarget =
   | {
       readonly kind: "folder"
       readonly folder: FolderNode
-      readonly projectKey?: string | undefined
+      readonly projectSlug?: string | undefined
       readonly onRename?: (() => void) | undefined
       /** Creates a note or a folder inside it, then starts renaming it. */
       readonly onNewNote?: (() => void) | undefined

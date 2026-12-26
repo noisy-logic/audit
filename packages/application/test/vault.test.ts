@@ -311,7 +311,7 @@ describe("vault import", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "VLT", name: "Vaults", visibility: "restricted" }))
+    )(createProject.execute({ name: "Vaults", visibility: "restricted" }))
     const refused = await exitAs(
       database,
       member.actor,
@@ -396,7 +396,7 @@ describe("vault export", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "RTP", name: "Round trip" }))
+    )(createProject.execute({ name: "Round trip" }))
     const root = await newFolder(space, "Guide")
     // `Guide/Guide.md` is an ordinary note of the folder, as in Obsidian.
     const guide = await newDoc(root, "Guide")

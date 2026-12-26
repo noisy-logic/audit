@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import {
   displayTaskRef,
+  findTaskRefs,
   itemRef,
   parseItemRef,
   parseProjectScope,
@@ -91,7 +92,13 @@ describe("refs", () => {
   })
 
   test("refuse what is not a task", () => {
-    for (const text of ["owner/repo#34", "engineering#034", "engineering#", "engineering#3a", "ENG-34"]) {
+    for (const text of [
+      "owner/repo#34",
+      "engineering#034",
+      "engineering#",
+      "engineering#3a",
+      "ENG-34",
+    ]) {
       expect(parseTaskRef(text, "engineering")).toBeNull()
     }
   })
@@ -102,12 +109,40 @@ describe("refs", () => {
       path: "Guides/Onboarding",
     })
     expect(parseItemRef("Onboarding")).toBeNull()
-    expect(parseProjectScope("engineering#3")).toEqual({ slug: "engineering", kind: "task", rest: "3" })
+    expect(parseProjectScope("engineering#3")).toEqual({
+      slug: "engineering",
+      kind: "task",
+      rest: "3",
+    })
     expect(parseProjectScope("engineering/onb")).toEqual({
       slug: "engineering",
       kind: "item",
       rest: "onb",
     })
     expect(parseProjectScope("engineering")).toBeNull()
+  })
+})
+
+describe("findTaskRefs", () => {
+  const found = (text: string, project?: string) =>
+    findTaskRefs(text, project).map(({ slug, number }) => `${slug}#${number}`)
+
+  test("finds refs where GitHub would", () => {
+    expect(found('See engineering#34, (Design#2) and "ops#7".')).toEqual([
+      "engineering#34",
+      "design#2",
+      "ops#7",
+    ])
+  })
+
+  test("leaves GitHub's own refs, words and colours alone", () => {
+    expect(found("owner/repo#34 e.g.x#3 x#3y #343434abc engineering#34/x", "engineering")).toEqual(
+      [],
+    )
+  })
+
+  test("`#34` names a task only inside a project", () => {
+    expect(found("fixes #34")).toEqual([])
+    expect(found("fixes #34", "engineering")).toEqual(["engineering#34"])
   })
 })

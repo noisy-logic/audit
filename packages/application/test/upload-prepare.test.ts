@@ -21,7 +21,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "PREP", name: "Prepare", visibility: "restricted" }))
+  )(createProject.execute({ name: "Prepare", visibility: "restricted" }))
   parentId = project.id as EntityId
 }, 30_000)
 

@@ -1099,7 +1099,7 @@ test("after a status change in the panel, Escape leaves focus on the task's card
 test("while the board first loads, its outline shows", async ({ page }) => {
   const board = await projectWithBoard(page.request, "Slow board")
   // The first load asks for the board by key; later ones by id.
-  for (const url of ["**/api/projects/key/*/board*", "**/api/boards/*/view*"])
+  for (const url of ["**/api/projects/at/*/board*", "**/api/boards/*/view*"])
     await page.route(url, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 2_000))
       await route.continue()

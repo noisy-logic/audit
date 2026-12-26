@@ -3,7 +3,6 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import { BoardId, ColumnId, CommentId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
-import { ProjectKey } from "@audit/domain/projects/schema"
 import {
   BoardCardState,
   BoardColumnPage,
@@ -48,8 +47,8 @@ export const TasksApi = HttpApiGroup.make("tasks")
     }),
   )
   .add(
-    HttpApiEndpoint.get("boardPage", "/api/projects/key/:key/board", {
-      params: { key: ProjectKey },
+    HttpApiEndpoint.get("boardPage", "/api/projects/at/:address/board", {
+      params: { address: Schema.String.check(Schema.isMaxLength(200)) },
       query: BoardViewQuery,
       success: BoardPage,
       error: CommandErrors,

@@ -52,7 +52,7 @@ import {
 } from "../entities.ts"
 import { diff, emit, record } from "../trail.ts"
 import { initialKeys, keyBetween, keysBetween } from "@audit/domain/ordering"
-import { insertProjectChannel } from "../chat/commands.ts"
+import { insertProjectChannel, renameProjectChannel } from "../chat/commands.ts"
 import { assertWritable, projectRow, projectRowAny, projectDetail } from "./read.ts"
 import { boardColumnsWithCounts, loadBoard, boardRow } from "./board-read.ts"
 import { completedAtFor } from "../tasks/state.ts"
@@ -60,6 +60,7 @@ import { projectSearchText } from "../search/text.ts"
 import { rederiveProject } from "../search/reindex.ts"
 import { newId } from "../shared/ids.ts"
 import { type ColumnPosition, type ColumnRecord, ProjectStore } from "./ports.ts"
+import { claimSlug } from "./slugs.ts"
 
 // --- Shared helpers ---------------------------------------------------------
 
@@ -274,29 +275,29 @@ export const createProject = Command.make("project.create", {
       const visibility = input.visibility ?? "workspace"
       const memberRole = input.memberRole ?? "editor"
       const teamName = `${input.name} team`
+      const slug = yield* claimSlug(input.name, null)
 
       yield* createEntity({
         id: projectId,
         type: "project",
         title: input.name,
-        searchText: `${input.key} ${input.name}`,
+        searchText: projectSearchText(slug, input.name),
         projectId,
         restricted: visibility === "restricted",
       })
-      yield* store
-        .insertProject({
-          id: projectId,
-          key: input.key,
-          name: input.name,
-          leadUserId: userId,
-          visibility,
-          memberRole,
-        })
-        .pipe(
-          Effect.catchTag("UniqueViolation", () =>
-            Effect.fail(new Conflict({ message: "A project with this key already exists" })),
-          ),
-        )
+      yield* (
+        store
+          .insertProject({
+            id: projectId,
+            slug,
+            name: input.name,
+            leadUserId: userId,
+            visibility,
+            memberRole,
+          })
+          // `claimSlug` holds the slug lock: nobody else can take the slug before the commit.
+          .pipe(Effect.catchTag("UniqueViolation", Effect.die))
+      )
 
       // The project's own team holds the project's members; its lead can change settings.
       yield* createEntity({ id: teamId, type: "team", title: teamName, projectId })
@@ -304,14 +305,11 @@ export const createProject = Command.make("project.create", {
         .insertProjectTeam({
           id: teamId,
           name: teamName,
-          slug: `${input.key.toLowerCase()}-team`,
+          // Named by the project's id: no rename changes it and it tells nothing of the name.
+          slug: `project-${projectId}`,
           projectId,
         })
-        .pipe(
-          Effect.catchTag("UniqueViolation", () =>
-            Effect.fail(new Conflict({ message: "A team with this slug already exists" })),
-          ),
-        )
+        .pipe(Effect.catchTag("UniqueViolation", Effect.die))
       yield* store.insertTeamLead(teamId, userId)
 
       const accessRows = [
@@ -367,12 +365,12 @@ export const createProject = Command.make("project.create", {
         })),
       )
 
-      yield* insertProjectChannel(projectId, input.key, userId)
+      yield* insertProjectChannel(projectId, slug, userId)
       // What features give every project (their own containers), inside the same transaction.
       for (const provisioner of (yield* Contributions).all("projectProvisioners")) {
         yield* provisioner.provision({
           id: projectId,
-          key: input.key,
+          slug,
           name: input.name,
           createdBy: userId,
         })
@@ -391,7 +389,6 @@ export const createProject = Command.make("project.create", {
         projectId,
         actorId: userId,
         version: 1,
-        key: input.key,
         visibility,
       })
       return yield* projectDetail(projectId)
@@ -428,9 +425,17 @@ export const updateProject = Command.make("project.update", {
         return yield* invalid("The lead must be an active member", "leadUserId")
       }
       yield* store.updateProject(input.projectId, after)
+      // A new name is a new address; the old one keeps leading here as an alias.
+      const slug =
+        after.name === before.name ? before.slug : yield* claimSlug(after.name, input.projectId)
+      if (slug !== before.slug) {
+        yield* store.setSlug(input.projectId, slug)
+        yield* store.upsertAlias(before.slug, input.projectId)
+        yield* renameProjectChannel(input.projectId, before.slug, slug)
+      }
       yield* touchEntity(input.projectId, {
         title: after.name,
-        searchText: projectSearchText(before.key, after.name),
+        searchText: projectSearchText(slug, after.name),
         restricted: after.visibility === "restricted",
       })
       const accessChanged = visibilityChanged || after.memberRole !== before.memberRole
@@ -462,7 +467,6 @@ export const updateProject = Command.make("project.update", {
         projectId: input.projectId,
         actorId: userId,
         version: lock.version + 1,
-        key: before.key,
         visibility: after.visibility,
       })
       return yield* projectDetail(input.projectId)
@@ -495,7 +499,6 @@ const setArchived = (projectId: ProjectId, archived: boolean) =>
       projectId,
       actorId: userId,
       version,
-      key: before.key,
       visibility: before.visibility,
     })
     return yield* projectDetail(projectId)
@@ -529,8 +532,8 @@ export const deleteProject = Command.make("project.delete", {
       const authz = yield* Authz
       const userId = yield* currentUser("project.delete")
       const row = yield* projectRow(input.projectId)
-      if (input.confirm !== row.key) {
-        return yield* invalid("Type the project key to confirm", "confirm")
+      if (input.confirm.trim() !== row.name) {
+        return yield* invalid("Type the project name to confirm", "confirm")
       }
       const now = new Date()
       yield* store.softDeleteProjectEntities(input.projectId, now)
@@ -548,7 +551,6 @@ export const deleteProject = Command.make("project.delete", {
         projectId: input.projectId,
         actorId: userId,
         version: row.version + 1,
-        key: row.key,
         visibility: row.visibility,
       })
     }),
@@ -586,7 +588,6 @@ export const restoreProject = Command.make("project.restore", {
         projectId: input.projectId,
         actorId: userId,
         version: row.version + 1,
-        key: row.key,
         visibility: row.visibility,
       })
       return yield* projectDetail(input.projectId)
@@ -623,7 +624,6 @@ export const setProjectRestricted = Command.make("project.set_restricted", {
         projectId: input.projectId,
         actorId: userId,
         version,
-        key: row.key,
         visibility,
       })
       return yield* projectDetail(input.projectId)
@@ -657,7 +657,6 @@ export const grantProjectAccess = Command.make("project.grant", {
         projectId: input.projectId,
         actorId: userId,
         version: null,
-        key: row.key,
         visibility: row.visibility,
       })
     }),
@@ -686,7 +685,6 @@ export const revokeProjectAccess = Command.make("project.revoke", {
         projectId: input.projectId,
         actorId: userId,
         version: null,
-        key: row.key,
         visibility: row.visibility,
       })
     }),
@@ -1152,7 +1150,6 @@ export const deleteColumn = Command.make("column.delete", {
         if (moving.length > 0) {
           const lastTask = yield* store.findLastTaskPosition(destination.id)
           const keys = keysBetween(lastTask ?? null, null, moving.length)
-          const projectKey = (yield* projectRow(projectId)).key
           const now = new Date()
           // Each task moves like `task.move` would: locked, versioned, trailed and announced, so a
           // client holding the old version gets a Conflict and live boards follow.
@@ -1185,7 +1182,7 @@ export const deleteColumn = Command.make("column.delete", {
               position,
               title: lock.title,
               priority: task.priority,
-              key: `${projectKey}-${task.number}`,
+              number: task.number,
             })
           }
         }

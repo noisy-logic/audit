@@ -110,7 +110,7 @@ describe("embeds", () => {
     expect(whole).toMatchObject({
       _tag: "DocEmbed",
       title: "Handbook",
-      projectKey: null,
+      projectSlug: null,
       heading: null,
     })
     expect(ids(whole)).toHaveLength(7)
@@ -129,7 +129,7 @@ describe("embeds", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "OPS", name: "Ops", visibility: "workspace" }))
+    )(createProject.execute({ name: "Ops", visibility: "workspace" }))
     const boardId = (await runAs(
       database,
       owner.actor,
@@ -146,9 +146,9 @@ describe("embeds", () => {
         anchor: null,
         type: "task",
         title: "Rotate keys",
-        href: "/p/OPS/t/1",
-        key: "OPS-1",
-        projectKey: "OPS",
+        href: "/p/ops/t/1",
+        ref: "ops#1",
+        projectSlug: "ops",
         number: 1,
       },
     ])
@@ -162,7 +162,7 @@ describe("embeds", () => {
     const secretProject = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "HUSH", name: "Hush", visibility: "restricted" }))
+    )(createProject.execute({ name: "Hush", visibility: "restricted" }))
     const boardId = (await runAs(
       database,
       owner.actor,

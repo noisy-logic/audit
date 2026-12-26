@@ -22,10 +22,7 @@ afterAll(() => database.drop())
 
 describe("people.deleteMember task handling", () => {
   test("open tasks move to the owner and done tasks are left untouched", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "PEOPLE", name: "People" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "People" }))
     const boardId = await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId))
     if (boardId === null) throw new Error("project has no default board")
     const board = await runAs(database, owner.actor)(loadBoard(boardId))

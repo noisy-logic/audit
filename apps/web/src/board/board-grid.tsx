@@ -4,7 +4,6 @@ import { Board } from "@audit/kit/board"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { cx } from "@audit/kit/recipes.ts"
 import { entityActions } from "@audit/web-core/actions/entity"
-import { taskNumber } from "@audit/web-core/board/model"
 import { taskHref } from "@audit/web-core/entity-links"
 import { keys, taskDetailQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
@@ -54,8 +53,7 @@ export const BoardGrid = (props: {
     void queryClient
       .prefetchQuery(taskDetailQuery(id as TaskId))
       .then(() => setMenuTick((tick) => tick + 1))
-  const openTask = (key: string) =>
-    props.update({ task: Number(taskNumber(key)), comment: undefined })
+  const openTask = (number: number) => props.update({ task: number, comment: undefined })
   const taskMenu = (task: TaskCard): ReadonlyArray<MenuEntry> => {
     menuTick()
     const editable = props.editable
@@ -66,8 +64,8 @@ export const BoardGrid = (props: {
           navigate: (href) => {
             // Once the menu let go: while it is open it holds focus, and would take it back from
             // the panel.
-            if (href === taskHref(task.projectKey, taskNumber(task.key)))
-              afterMenu = () => openTask(task.key)
+            if (href === taskHref(task.projectSlug, task.number))
+              afterMenu = () => openTask(task.number)
             else void navigate({ href })
           },
         },
@@ -160,7 +158,7 @@ export const BoardGrid = (props: {
               active={isTabStop(id)}
               selected={isSelected(id)}
               selecting={selecting()}
-              open={isOpen(Number(taskNumber(shown().key)))}
+              open={isOpen(shown().number)}
               carried={isCarried(id)}
               editable={props.editable}
               menuOpen={hasMenu(id)}
@@ -173,7 +171,7 @@ export const BoardGrid = (props: {
                 if (props.editable && (event.ctrlKey || event.metaKey))
                   selection().toggle(id, !isSelected(id))
                 else if (props.editable && event.shiftKey) selection().selectRun(id)
-                else openTask(shown().key)
+                else openTask(shown().number)
               }}
               onFocus={() => selection().setActive(id)}
               onTitleKey={(event) => props.keyboard.titleKey(event, id)}

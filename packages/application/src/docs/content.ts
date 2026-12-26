@@ -297,7 +297,7 @@ export const liveLinkText = (json: JsonNode) =>
     return {
       resolveTitle: ({ targetType, targetId }: LinkTarget) => {
         const ref = targetId === null ? undefined : visible(targetId)
-        return targetType === "task" ? (ref?.key ?? ref?.title) : ref?.title
+        return targetType === "task" ? (ref?.ref ?? ref?.title) : ref?.title
       },
       resolveAnchor: ({ targetId, anchor }: LinkTarget & { readonly anchor: string }) =>
         targetId === null ? undefined : headings.get(targetId)?.get(anchor),

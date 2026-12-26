@@ -75,7 +75,7 @@ export const groupMyTasks = (
   for (const task of tasks) {
     const [key, label, rank] =
       group === "project"
-        ? [task.projectKey, names.projectName(task), 0]
+        ? [task.projectSlug, names.projectName(task), 0]
         : group === "status"
           ? [
               task.columnCategory,

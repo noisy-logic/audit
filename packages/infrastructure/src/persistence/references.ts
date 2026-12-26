@@ -20,7 +20,7 @@ interface BacklinkRow {
   readonly kind: ReferenceKind
   readonly snippet: string | null
   readonly updated_at: Date | string
-  readonly project_key: string | null
+  readonly project_slug: string | null
   readonly number: number | null
   readonly channel_id: string | null
   readonly channel_name: string | null
@@ -171,7 +171,7 @@ export const ReferenceStoreLive = Layer.effect(
         db
           .execute<BacklinkRow>(
             sql`select r.source_id, e.type as source_type, e.title as source_title, r.kind,
-                r.snippet, e.updated_at, coalesce(sp.key, pp.key) as project_key,
+                r.snippet, e.updated_at, coalesce(sp.slug, pp.slug) as project_slug,
                 coalesce(st.number, pt.number) as number, ms.channel_id, ch.name as channel_name,
                 ch.kind as channel_kind, author.display_name as author_name,
                 cm.target_id as parent_id, pe.type as parent_type, pe.title as parent_title
@@ -200,7 +200,7 @@ export const ReferenceStoreLive = Layer.effect(
                 kind: row.kind,
                 snippet: row.snippet,
                 updatedAt: new Date(row.updated_at),
-                projectKey: row.project_key,
+                projectSlug: row.project_slug,
                 number: row.number,
                 channelId: row.channel_id as EntityId | null,
                 channelName:

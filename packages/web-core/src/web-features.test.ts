@@ -37,7 +37,7 @@ const reminder = {
   createdAt: new Date("2026-06-10T12:00:00Z"),
 } as Notification
 const backlink = { sourceId: id, sourceType: "timeline:entry" } as unknown as Backlink
-const project = { id: "p1", key: "OPS", name: "Ops", status: "active" } as ProjectSummary
+const project = { id: "p1", slug: "ops", name: "Ops", status: "active" } as ProjectSummary
 const context: ActionContext = { queryClient: new QueryClient(), navigate: () => {} }
 const projectViews = () =>
   entityActions(context, { kind: "project", project }, { me: undefined })[0]?.map(

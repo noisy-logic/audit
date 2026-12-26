@@ -30,7 +30,7 @@ export interface TaskRow {
   readonly columnId: ColumnId
   readonly columnCategory: ColumnCategory
   readonly projectId: ProjectId
-  readonly projectKey: string
+  readonly projectSlug: string
   readonly number: number
   readonly title: string
   readonly priority: Priority
@@ -253,7 +253,6 @@ export interface TaskBoardState {
   readonly priority: Priority
   readonly completedAt: Date | null
   readonly category: ColumnCategory
-  readonly projectKey: string
 }
 
 export interface TaskPosition {
@@ -262,7 +261,6 @@ export interface TaskPosition {
 }
 
 export interface ProjectTaskSeq {
-  readonly key: string
   readonly taskSeq: number
 }
 
@@ -338,7 +336,7 @@ export interface DueTask {
   readonly id: TaskId
   readonly projectId: ProjectId
   readonly title: string
-  readonly key: string
+  readonly number: number
   readonly dueAt: Date
 }
 
@@ -370,7 +368,7 @@ export interface TaskStoreShape {
   /** The board's first column by position. */
   readonly findFirstColumnId: (boardId: BoardId) => Effect.Effect<ColumnId | undefined>
   /**
-   * The project's key and task sequence. Must run inside `Transactions.withTransaction`; takes
+   * The project's task sequence. Must run inside `Transactions.withTransaction`; takes
    * `FOR KEY SHARE` on the project's entity row, then `FOR UPDATE` on the project row: the order
    * `project.update` takes them in, so the two cannot deadlock.
    */

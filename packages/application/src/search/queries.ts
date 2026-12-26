@@ -332,7 +332,7 @@ export const switchDocs = (query: DocSwitchQuery) =>
       title: row.title,
       icon: row.icon,
       projectId: row.projectId as ProjectId | null,
-      projectKey: row.projectKey,
+      projectSlug: row.projectSlug,
       match: row.match,
       text: row.text,
       folderPath: row.folderPath,

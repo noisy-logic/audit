@@ -80,12 +80,10 @@ beforeAll(async () => {
   owner = await setupWorkspace(database)
   member = await addPerson(database, owner, "Mia", "member")
   const as = runAs(database, owner.actor)
-  const project = await as(createProject.execute({ key: "TAG", name: "Tagged" }))
+  const project = await as(createProject.execute({ name: "Tagged" }))
   projectId = project.id as ProjectId
   boardId = (await as(defaultBoardId(projectId))) as BoardId
-  const hidden = await as(
-    createProject.execute({ key: "HID", name: "Hidden", visibility: "restricted" }),
-  )
+  const hidden = await as(createProject.execute({ name: "Hidden", visibility: "restricted" }))
   hiddenBoardId = (await as(defaultBoardId(hidden.id as ProjectId))) as BoardId
 })
 

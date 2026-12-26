@@ -1,3 +1,4 @@
+import { taskRef } from "@audit/domain/projects/refs"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { CommandPalette, type CommandGroup, type CommandItem } from "@audit/kit/command"
 import {
@@ -102,21 +103,21 @@ export const Palette = (props: PaletteProps) => {
   )
   const projectName = (hit: SearchHit) =>
     props.projects().find((project) => project.id === hit.projectId)?.name
-  /** A task reads as its key and project ("ENG-24 · Engineering"), anything else as its project. */
+  /** A task reads as its ref and project ("engineering#24 · Engineering"), anything else as its project. */
   const hintOf = (hit: SearchHit) => {
     const task = /^\/p\/([^/]+)\/t\/(\d+)/.exec(hit.url)
-    const key = task === null ? undefined : `${task[1]}-${task[2]}`
-    return [key, projectName(hit)].filter(Boolean).join(" · ") || undefined
+    const ref = task === null ? undefined : taskRef(decodeURIComponent(task[1]!), Number(task[2]))
+    return [ref, projectName(hit)].filter(Boolean).join(" · ") || undefined
   }
 
   const local = createMemo(() => {
     const words = query()
     const projectItems: ReadonlyArray<CommandItem> = props.projects().map((project) => ({
       id: `project:${project.id}`,
-      label: `${project.key} ${project.name}`,
+      label: project.name!,
       icon: FolderKanban,
       hint: t`Project`,
-      onSelect: () => void navigate({ href: `/p/${project.key}/board` }),
+      onSelect: () => void navigate({ href: `/p/${project.slug!}/board` }),
     }))
     const keep = (item: CommandItem) => matchesQuery([item.label, ...(item.keywords ?? [])], words)
     return {

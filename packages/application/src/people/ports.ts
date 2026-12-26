@@ -55,8 +55,10 @@ type ExportProfile = PersonalExport["profile"]
 type ExportTask = PersonalExport["tasks"][number]
 
 /** A task the person created or is assigned to; `createdBy` is the creator. */
-export interface ExportTaskRow extends Omit<ExportTask, "createdByMe"> {
+export interface ExportTaskRow extends Omit<ExportTask, "createdByMe" | "ref"> {
   readonly createdBy: string | null
+  readonly projectSlug: string
+  readonly number: number
 }
 
 export interface PeopleReadsShape {

@@ -184,7 +184,7 @@ describe("folder actions", () => {
 describe("a project's delete", () => {
   const project = {
     id: "00000000-0000-4000-8000-0000000000a1",
-    key: "OPS",
+    slug: "operations",
     name: "Operations",
     status: "active",
   } as ProjectSummary
@@ -193,7 +193,7 @@ describe("a project's delete", () => {
     const deleted = Promise.withResolvers<void>()
     const onDeleted = () => deleted.resolve()
     const remove = find({ kind: "project", project, onDeleted }, "delete")
-    expect(remove?.confirm?.typeToConfirm).toBe("OPS")
+    expect(remove?.confirm?.typeToConfirm).toBe("Operations")
     serveApi(({ url }) =>
       url.pathname === `/api/projects/${project.id}/delete`
         ? new Response(null, { status: 204 })

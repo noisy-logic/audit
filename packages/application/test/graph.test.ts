@@ -90,10 +90,7 @@ describe("graph", () => {
     const far = await newDoc(owner, "Far")
     const secret = await newDoc(owner, "Secret plan")
     const behindSecret = await newDoc(owner, "Behind the secret")
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "GRA", name: "Graph" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Graph" }))
     const boardId = (await runAs(
       database,
       owner.actor,
@@ -118,7 +115,7 @@ describe("graph", () => {
     const one = await graphAs(member, { root: hub })
     expect(ids(one)).toEqual([hub, near, member.userId, task.id, "tag:area/ops"].toSorted())
     expect(one.nodes.find((node) => node.id === hub)?.depth).toBe(0)
-    expect(one.nodes.find((node) => node.id === task.id)?.ref?.key).toBe("GRA-1")
+    expect(one.nodes.find((node) => node.id === task.id)?.ref?.ref).toBe("graph#1")
     expect(edgeKeys(one)).toEqual(
       [
         `${near}>${hub}:wikilink`,
@@ -154,10 +151,7 @@ describe("graph", () => {
   })
 
   test("global graph of a project: filters by folder, tag and date; caps with truncated", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "GLB", name: "Global" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Global" }))
     const projectId = project.id as EntityId
     const folder = await newFolder(owner, "Folder", projectId)
     const inside = await newDoc(owner, "Inside", folder)
@@ -212,7 +206,7 @@ describe("graph", () => {
     const secretProject = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "HID", name: "Hidden", visibility: "restricted" }))
+    )(createProject.execute({ name: "Hidden", visibility: "restricted" }))
     const missing = "01900000-0000-7000-8000-000000000001" as ProjectId
     for (const projectId of [secretProject.id as ProjectId, missing]) {
       const exit = await exitAs(database, member.actor)(graph({ projectId }))

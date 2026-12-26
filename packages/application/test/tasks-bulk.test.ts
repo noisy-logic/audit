@@ -39,7 +39,7 @@ const newRestrictedProject = async (key: string) => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key, name: `Project ${key}`, visibility: "restricted" }))
+  )(createProject.execute({ name: `Project ${key}`, visibility: "restricted" }))
   const projectId = project.id as ProjectId
   const boardId = (await runAs(database, owner.actor)(defaultBoardId(projectId)))!
   return { projectId, boardId }
@@ -246,8 +246,8 @@ describe("create response", () => {
       database,
       owner.actor,
     )(createTask.execute({ boardId: readable.boardId, title: "Keyed" }))
-    expect(task.key).toMatch(/^BULKOK-\d+$/)
-    expect(task.projectKey).toBe("BULKOK")
+    expect(task.ref).toBe(`${task.projectSlug}#${task.number}`)
+    expect(task.projectSlug).toBe("project-bulkok")
   })
 })
 

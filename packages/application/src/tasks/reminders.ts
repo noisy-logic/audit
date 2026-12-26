@@ -22,7 +22,12 @@ const remindKind = (kind: ReminderKind) =>
           entityId: row.id,
           projectId: row.projectId,
           actorId: null,
-          payload: { taskKey: row.key, title: row.title, dueAt: row.dueAt.toISOString() },
+          payload: {
+            projectId: row.projectId,
+            number: row.number,
+            title: row.title,
+            dueAt: row.dueAt.toISOString(),
+          },
           groupKey: `${kind}:${row.id}:${row.dueAt.getTime()}`,
         })
       }

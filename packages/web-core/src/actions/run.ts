@@ -75,10 +75,6 @@ export const copyText = (text: string, confirmation: string): void => {
 export const absoluteHref = (href: string): string =>
   new URL(href, window.location.origin).toString()
 
-/** Task number from a human key such as `OPS-42`. */
-export const taskNumberFromKey = (key: string): number =>
-  Number(key.slice(key.lastIndexOf("-") + 1))
-
 /** Cache keys shared by every task surface (board, list, my tasks, panel). */
 export const invalidateTasks = (queryClient: QueryClient): Promise<unknown> =>
   Promise.all([

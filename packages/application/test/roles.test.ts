@@ -152,7 +152,7 @@ beforeAll(async () => {
   other = await addPerson(database, owner, "Other", "member")
   guest = await addPerson(database, owner, "Guest", "guest")
   const create = (key: string) =>
-    runAs(database, owner.actor)(createProject.execute({ key, name: key, visibility: "workspace" }))
+    runAs(database, owner.actor)(createProject.execute({ name: key, visibility: "workspace" }))
   projectA = (await create("PRA")).id as ProjectId
   projectB = (await create("PRB")).id as ProjectId
   // `test:secret` is held by the owner alone; `test:publish` applies on projects.

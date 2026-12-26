@@ -65,6 +65,38 @@ export const parseTaskRef = (text: string, project?: string | null): TaskRefPart
   return short === null ? null : { slug: project, number: Number(short[1]) }
 }
 
+/**
+ * In running text, as on GitHub: a ref starts the text or follows a space, an opening bracket or a
+ * quote, and no letter, digit, `-`, `/` or `#` follows its number. So `owner/repo#34` (GitHub's)
+ * and `#343434abc` are not refs.
+ */
+const BEFORE = String.raw`(?<=^|[\s(\[{<"'“‘«])`
+const AFTER = String.raw`(?![\p{L}\p{N}\p{M}\-/#])`
+const IN_TEXT = new RegExp(String.raw`${BEFORE}(?:(${SLUG_TYPED}))?#(${NUMBER})${AFTER}`, "gu")
+
+/** A ref found in text: what it names and where it stands. */
+export interface TaskRefMatch extends TaskRefParts {
+  readonly index: number
+  readonly length: number
+}
+
+/**
+ * Every `engineering#34` in `text`, and every `#34` when `project` (the slug of the project the text
+ * belongs to) is given, in order. Whether the task exists is the caller's to check.
+ */
+export const findTaskRefs = (
+  text: string,
+  project?: string | null,
+): ReadonlyArray<TaskRefMatch> => {
+  const found: Array<TaskRefMatch> = []
+  for (const match of text.matchAll(IN_TEXT)) {
+    const slug = match[1] === undefined ? (project ?? null) : readSlug(match[1])
+    if (slug === null) continue
+    found.push({ slug, number: Number(match[2]), index: match.index, length: match[0].length })
+  }
+  return found
+}
+
 /** `engineering/Guides/Onboarding` → `{ slug: "engineering", path: "Guides/Onboarding" }`. */
 export const parseItemRef = (text: string): ItemRefParts | null => {
   const match = ITEM.exec(text)
@@ -92,7 +124,9 @@ export const parseProjectScope = (query: string): ProjectScope | null => {
   return { slug, kind: match[2] === "#" ? "task" : "item", rest: match[3]! }
 }
 
-export const TaskNumber = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: TASK_NUMBER_MAX }))
+export const TaskNumber = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: TASK_NUMBER_MAX }),
+)
 
 /** A task's full name, `engineering#34`. */
 export const TaskRef = Schema.String.check(

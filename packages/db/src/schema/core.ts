@@ -279,7 +279,8 @@ export const projects = pgTable(
   "projects",
   {
     id: entityPk().references(() => entities.id, { onDelete: "cascade" }),
-    key: text("key").notNull().unique(),
+    /** The address, `/p/<slug>`, made from the name by `@audit/domain/projects/slug`. */
+    slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
     leadUserId: uuid("lead_user_id").references(() => user.id),
     visibility: text("visibility").notNull().$type<"workspace" | "restricted">(),
@@ -290,11 +291,25 @@ export const projects = pgTable(
     dailyNotes: boolean("daily_notes").notNull().default(false),
   },
   (t) => [
-    check("projects_key_check", sql`${t.key} ~ '^[A-Z]{2,6}$'`),
     check("projects_visibility_check", inList(t.visibility, ["workspace", "restricted"])),
     check("projects_member_role_check", inList(t.memberRole, resourceRoles)),
     check("projects_status_check", inList(t.status, ["active", "archived"])),
   ],
+)
+
+/**
+ * Earlier addresses of renamed projects: `/p/<old slug>` still leads to the project, for people who
+ * may see it, until another project takes the slug (which removes the alias).
+ */
+export const projectAliases = pgTable(
+  "project_aliases",
+  {
+    slug: text("slug").primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("project_aliases_project_idx").on(t.projectId)],
 )
 
 /** Explicit grants. A `role` principal grants every member holding that workspace role. */

@@ -58,8 +58,6 @@ const harness = () => {
     }),
   )
   const reads = Layer.succeed(RealtimeReads, {
-    findProjectIdByKey: () => Effect.succeed(undefined),
-    listProjectIdsByKeys: () => Effect.succeed([]),
     findDisplayName: () => Effect.succeed(undefined),
   })
   const ids = Layer.succeed(IdGenerator, { uuidV7: () => "boot" })
@@ -116,7 +114,7 @@ const taskUpdated: DomainEvent = {
   actorId: null,
   version: null,
   boardId: null,
-  key: "T-1",
+  number: 1,
 }
 
 const docChanged = (kind: "edited" | "renamed" | "comment_created"): DomainEvent => ({

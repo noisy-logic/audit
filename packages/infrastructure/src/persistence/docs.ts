@@ -706,9 +706,9 @@ export const DocsReadsLive = Layer.effect(
           sql` or `,
         )
         return db
-          .execute<{ id: string; title: string; project_key: string | null; content: unknown }>(sql`
+          .execute<{ id: string; title: string; project_slug: string | null; content: unknown }>(sql`
             with q as (select ${query} as tsq)
-            select e.id, e.title, p.key as project_key, d.content
+            select e.id, e.title, p.slug as project_slug, d.content
             from entities e
             join docs d on d.id = e.id
             left join projects p on p.id = d.project_id
@@ -726,7 +726,7 @@ export const DocsReadsLive = Layer.effect(
               result.rows.map((row) => ({
                 id: row.id as DocId,
                 title: row.title,
-                projectKey: row.project_key,
+                projectSlug: row.project_slug,
                 content: row.content,
               })),
             ),

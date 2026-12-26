@@ -1004,7 +1004,10 @@ export interface TagsService {
 
 export interface TaskSummary {
   readonly id: string
-  readonly key: string
+  /** Its full name, such as `engineering#142`. */
+  readonly ref: string
+  /** Its number in its project. */
+  readonly number: number
   readonly title: string
   readonly projectId: string
   readonly boardId: string
@@ -1071,8 +1074,11 @@ export interface TasksService {
     userId: string,
     window: { readonly from: Date; readonly to: Date; readonly projectId?: string },
   ) => Promise<ReadonlyArray<TaskSummary>>
-  /** By its key, such as `ENG-142`. */
-  readonly findByKey: (userId: string, key: string) => Promise<TaskSummary | null>
+  /**
+   * By its ref, such as `engineering#142` (any case; an old address of a project the person may see
+   * leads there too).
+   */
+  readonly findByRef: (userId: string, ref: string) => Promise<TaskSummary | null>
   /**
    * The live tasks the person sees that match `query`, most recently changed first: theirs
    * (`{ assignee: userId, open: true }`), a board's, or a project's changed in a week.
@@ -1288,7 +1294,8 @@ export interface ChatService {
 
 export interface ProjectSummary {
   readonly id: string
-  readonly key: string
+  /** Its address, `/p/<slug>`, made from its name; it changes when the project is renamed. */
+  readonly slug: string
   readonly name: string
   readonly archived: boolean
   /** Where its tasks go unless another board is named. */

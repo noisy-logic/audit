@@ -19,9 +19,10 @@ const doing = "col-doing" as ColumnId
 
 const card = (id: string, columnId: ColumnId, position: string): TaskCard => ({
   id: id as TaskId,
-  key: `OPS-${id}`,
+  number: Number.parseInt(id, 36),
+  ref: `ops#${Number.parseInt(id, 36)}`,
   projectId: "project-1" as ProjectId,
-  projectKey: "OPS",
+  projectSlug: "ops",
   boardId: "board-1" as BoardId,
   columnId,
   columnCategory: columnId === todo ? "todo" : "in_progress",
@@ -32,7 +33,7 @@ const card = (id: string, columnId: ColumnId, position: string): TaskCard => ({
   labels: [],
   tags: [],
   parentId: null,
-  parentKey: null,
+  parentNumber: null,
   startAt: null,
   dueAt: null,
   estimate: null,
@@ -115,7 +116,7 @@ describe("board view cache", () => {
       columnId: doing,
       columnCategory: "in_progress",
       position: "d",
-      key: "OPS-a",
+      number: 10,
     })
     expect(echoed === undefined ? undefined : shape(echoed)).toEqual({
       ids: ["b", "c", "a"],

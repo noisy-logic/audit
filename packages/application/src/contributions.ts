@@ -91,7 +91,7 @@ export interface PersonalData {
 
 export interface NewProject {
   readonly id: ProjectId
-  readonly key: string
+  readonly slug: string
   readonly name: string
   readonly createdBy: UserId
 }

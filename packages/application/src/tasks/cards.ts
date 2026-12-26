@@ -7,6 +7,7 @@ import { ValidationError } from "@audit/domain/errors"
 import type { TaskId } from "@audit/domain/ids"
 import { minimumRole } from "@audit/domain/permissions"
 import { type ResourceRole, roleAtLeast } from "@audit/domain/roles"
+import { taskRef } from "@audit/domain/projects/refs"
 import { parseTagQuery } from "@audit/domain/tags/schema"
 import { dueWindow, type TaskCard, type TaskFilter } from "@audit/domain/tasks/schema"
 import { Effect } from "effect"
@@ -85,7 +86,7 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
     ]
     const parents = new Map(
       (parentIds.length === 0 ? [] : yield* reads.listTasks(actor, { ids: parentIds })).map(
-        (parent) => [parent.id, `${parent.projectKey}-${parent.number}`] as const,
+        (parent) => [parent.id, parent.number] as const,
       ),
     )
     const canDelete = (row: TaskRow) => {
@@ -105,9 +106,10 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
 
     return rows.map((row): TaskCard => ({
       id: row.id,
-      key: `${row.projectKey}-${row.number}`,
+      number: row.number,
+      ref: taskRef(row.projectSlug, row.number),
       projectId: row.projectId,
-      projectKey: row.projectKey,
+      projectSlug: row.projectSlug,
       boardId: row.boardId,
       columnId: row.columnId,
       columnCategory: row.columnCategory,
@@ -118,7 +120,7 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
       labels: (labelIds.get(row.id) ?? []).map((item) => item.labelId),
       tags: (tagPaths.get(row.id) ?? []).map((item) => item.path),
       parentId: row.parentId,
-      parentKey: row.parentId === null ? null : (parents.get(row.parentId) ?? null),
+      parentNumber: row.parentId === null ? null : (parents.get(row.parentId) ?? null),
       startAt: row.startAt,
       dueAt: row.dueAt,
       estimate: row.estimate,

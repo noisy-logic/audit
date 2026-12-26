@@ -1,14 +1,16 @@
+import { readSlug } from "@audit/domain/projects/refs"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { roleAtLeast } from "@audit/domain/roles"
 import { LinkButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { page } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
-import { projectsQuery } from "@audit/web-core/queries"
+import { projectAtQuery, projectsQuery } from "@audit/web-core/queries"
 import { subscribeScopes } from "@audit/web-core/realtime/scopes"
 import { recordRecentLater } from "@audit/web-core/search"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
+import { useNavigate } from "@tanstack/solid-router"
 import FolderX from "lucide-solid/icons/folder-x"
 import {
   createContext,
@@ -24,7 +26,7 @@ import { usePageTitle } from "../shell/page-title.ts"
 
 const ProjectContext = createContext<Accessor<ProjectSummary>>()
 
-/** The project of the page (`/p/<key>/…`); only pages under a project layout call it. */
+/** The project of the page (`/p/<slug>/…`); only pages under a project layout call it. */
 export const useProject = (): Accessor<ProjectSummary> => {
   const project = useContext(ProjectContext)
   if (project === undefined) throw new Error("useProject outside a project page")
@@ -38,16 +40,32 @@ export const projectRights = (project: ProjectSummary) => ({
 })
 
 /**
- * Resolves the key in the address to one of the person's projects, keeps the project's events
- * coming while it is open and lists it under the sidebar's recent items.
+ * Resolves the slug in the address to one of the person's projects, keeps the project's events
+ * coming while it is open and lists it under the sidebar's recent items. An address the list does
+ * not hold may be an old one of a renamed project: the server names the current one, and the page
+ * moves there.
  */
-export const ProjectScope = (props: { projectKey: string; children: JSX.Element }) => {
+export const ProjectScope = (props: { address: string; children: JSX.Element }) => {
   const projects = useQuery(() => projectsQuery)
+  const navigate = useNavigate()
+  const slug = () => readSlug(props.address)
   const project = () =>
-    projects.data?.find(
-      (candidate) => candidate.key === props.projectKey && !candidate.metadataOnly,
-    )
-  createEffect(() => onCleanup(subscribeScopes([`project:${props.projectKey}`])))
+    projects.data?.find((candidate) => candidate.slug !== null && candidate.slug === slug())
+  const moved = useQuery(() => ({
+    ...projectAtQuery(props.address),
+    enabled: projects.data !== undefined && project() === undefined,
+  }))
+  createEffect(() => {
+    const to = moved.data?.slug
+    if (to === undefined || to === slug()) return
+    const { pathname, search, hash } = window.location
+    const rest = pathname.slice(`/p/${encodeURIComponent(props.address)}`.length)
+    void navigate({ href: `/p/${encodeURIComponent(to)}${rest}${search}${hash}`, replace: true })
+  })
+  createEffect(() => {
+    const id = project()?.id
+    if (id !== undefined) onCleanup(subscribeScopes([`project:${id}`]))
+  })
   createEffect(() => {
     const id = project()?.id
     if (id !== undefined) onCleanup(recordRecentLater(id))
@@ -55,6 +73,9 @@ export const ProjectScope = (props: { projectKey: string; children: JSX.Element 
   return (
     <Switch>
       <Match when={projects.isPending}>
+        <ProjectSkeleton />
+      </Match>
+      <Match when={project() === undefined && (moved.isFetching || moved.data !== undefined)}>
         <ProjectSkeleton />
       </Match>
       <Match when={projects.isError && projects.data === undefined}>

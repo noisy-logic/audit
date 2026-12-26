@@ -122,7 +122,7 @@ const taskFields = {
   columnId: tasks.columnId,
   columnCategory: boardColumns.category,
   projectId: tasks.projectId,
-  projectKey: projects.key,
+  projectSlug: projects.slug,
   number: tasks.number,
   title: entities.title,
   priority: tasks.priority,
@@ -144,7 +144,7 @@ interface TaskFieldsRow {
   readonly columnId: string
   readonly columnCategory: string
   readonly projectId: string
-  readonly projectKey: string
+  readonly projectSlug: string
   readonly number: number
   readonly title: string
   readonly priority: string
@@ -166,7 +166,7 @@ const toTaskRow = (row: TaskFieldsRow): TaskRow => ({
   columnId: row.columnId as ColumnId,
   columnCategory: row.columnCategory as ColumnCategory,
   projectId: row.projectId as ProjectId,
-  projectKey: row.projectKey,
+  projectSlug: row.projectSlug,
   number: row.number,
   title: row.title,
   priority: row.priority as Priority,

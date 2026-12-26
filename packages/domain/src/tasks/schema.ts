@@ -10,7 +10,8 @@ import {
   UserId,
 } from "../ids.ts"
 import { ResourceRole } from "../roles.ts"
-import { ColumnCategory, Label, ProjectKey } from "../projects/schema.ts"
+import { ColumnCategory, Label } from "../projects/schema.ts"
+import { ProjectSlug } from "../projects/slug.ts"
 import { MAX_ENTITY_TAGS, TagPath } from "../tags/schema.ts"
 
 export const Priority = Schema.Literals(["none", "low", "medium", "high", "urgent"])
@@ -37,10 +38,12 @@ export type RelationKind = typeof RelationKind.Type
 /** Card data for boards, lists and "my tasks". */
 export const TaskCard = Schema.Struct({
   id: TaskId,
-  /** Human key, e.g. `OPS-42`. */
-  key: Schema.String,
+  /** The task's number in its project. */
+  number: Schema.Int,
+  /** Its full name, `engineering#34` (`@audit/domain/projects/refs`). */
+  ref: Schema.String,
   projectId: ProjectId,
-  projectKey: ProjectKey,
+  projectSlug: ProjectSlug,
   boardId: BoardId,
   columnId: ColumnId,
   columnCategory: ColumnCategory,
@@ -52,8 +55,8 @@ export const TaskCard = Schema.Struct({
   /** Tags: the description's `#tags` and the tag field, one set. */
   tags: Schema.Array(TagPath),
   parentId: Schema.NullOr(TaskId),
-  /** The parent's key (`OPS-40`) for a subtask whose parent the caller can see. */
-  parentKey: Schema.NullOr(Schema.String),
+  /** The parent's number (`40` of `#40`, on the same board) for a subtask whose parent the caller can see. */
+  parentNumber: Schema.NullOr(Schema.Int),
   startAt: Schema.NullOr(Schema.Date),
   dueAt: Schema.NullOr(Schema.Date),
   estimate: Schema.NullOr(Schema.Int),
@@ -229,7 +232,8 @@ export const Relation = Schema.Struct({
   /** `outgoing`: this task blocks/relates/duplicates the target. */
   direction: Schema.Literals(["outgoing", "incoming"]),
   targetId: EntityId,
-  key: Schema.String,
+  /** `engineering#34`. */
+  ref: Schema.String,
   title: Schema.String,
 })
 export type Relation = typeof Relation.Type
@@ -380,12 +384,14 @@ export const SavedFilter = Schema.Struct({
 export type SavedFilter = typeof SavedFilter.Type
 
 /**
- * The board page of a project found by its key: what the page shows first, in one answer, for a
- * page that knows the key from its address but not yet the project's or the board's id. `view` is
- * the project's default board, `null` when it has none.
+ * The board page of a project found by its address: what the page shows first, in one answer, for a
+ * page that knows the slug (or an old one) from its address but not yet the project's or the
+ * board's id. `slug` is the canonical address, for the page to correct its own. `view` is the
+ * project's default board, `null` when it has none.
  */
 export const BoardPage = Schema.Struct({
   projectId: ProjectId,
+  slug: ProjectSlug,
   view: Schema.NullOr(BoardView),
   labels: Schema.Array(Label),
   savedFilters: Schema.Array(SavedFilter),

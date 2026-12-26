@@ -175,7 +175,7 @@ export const useBoardData = (props: BoardScope): BoardData => {
   const labelNames = createMemo(
     () => new Map((labels.data ?? []).map((label) => [label.id as string, label.name])),
   )
-  const taskKey = (id: string) => tasks().get(id)?.key ?? ""
+  const taskKey = (id: string) => tasks().get(id)?.ref ?? ""
 
   const move = useMutation(() => moveTaskMutation(queryClient, props.boardId))
   const moveMany = useMutation(() => moveManyMutation(queryClient, props.boardId))

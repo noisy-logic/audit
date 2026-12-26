@@ -1,0 +1,313 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0ab4f6d4-9b78-432a-b067-bd9e0d1ba714",
+  "prevIds": [
+    "f005e948-b923-4815-8863-7098f44b10ac"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "project_aliases"
+      ],
+      "writes": [
+        "s|tbl|public.project_aliases",
+        "n|tbl|public.project_aliases",
+        "e|tbl|public.project_aliases",
+        "n|rel|public.project_aliases",
+        "n|type|public.project_aliases",
+        "n|rel|public.project_aliases_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "projects"
+      ],
+      "writes": [
+        "s|uq|public.projects.projects_key_key",
+        "n|uq|public.projects.projects_key_key",
+        "e|uq|public.projects.projects_key_key",
+        "n|con|public.projects.projects_key_key",
+        "n|rel|public.projects_key_key"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "e|col|public.projects.key"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.projects.key"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "projects"
+      ],
+      "writes": [
+        "s|ck|public.projects.projects_key_check",
+        "n|ck|public.projects.projects_key_check",
+        "e|ck|public.projects.projects_key_check",
+        "n|con|public.projects.projects_key_check"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "e|col|public.projects.key"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "slug"
+      ],
+      "writes": [
+        "s|col|public.projects.slug",
+        "n|col|public.projects.slug",
+        "e|col|public.projects.slug"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "key"
+      ],
+      "writes": [
+        "s|col|public.projects.key",
+        "n|col|public.projects.key",
+        "e|col|public.projects.key"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "projects"
+      ],
+      "writes": [
+        "s|uq|public.projects.projects_slug_key",
+        "n|uq|public.projects.projects_slug_key",
+        "e|uq|public.projects.projects_slug_key",
+        "n|con|public.projects.projects_slug_key",
+        "n|rel|public.projects_slug_key"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.projects.slug"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "project_aliases",
+        "project_aliases_project_idx"
+      ],
+      "writes": [
+        "s|idx|public.project_aliases_project_idx",
+        "n|idx|public.project_aliases_project_idx",
+        "e|idx|public.project_aliases_project_idx",
+        "n|rel|public.project_aliases_project_idx"
+      ],
+      "reads": [
+        "n|tbl|public.project_aliases",
+        "n|sch|public",
+        "n|col|public.project_aliases.project_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "project_aliases"
+      ],
+      "writes": [
+        "s|fk|public.project_aliases.project_aliases_project_id_projects_id_fkey",
+        "n|fk|public.project_aliases.project_aliases_project_id_projects_id_fkey",
+        "e|fk|public.project_aliases.project_aliases_project_id_projects_id_fkey",
+        "n|con|public.project_aliases.project_aliases_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.project_aliases",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.project_aliases.project_id",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "project_aliases",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_aliases",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_aliases",
+        "name": "project_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_aliases",
+        "name": "project_aliases_project_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_aliases",
+        "name": "project_aliases_project_id_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "project_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_aliases",
+        "name": "project_aliases_pkey",
+        "columns": [
+          "slug"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "projects_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"projects\",\"key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"projects\",\"projects_key_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"projects\",\"projects_key_check\"]"
+    }
+  ]
+}

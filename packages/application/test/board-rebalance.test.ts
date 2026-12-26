@@ -13,18 +13,15 @@ import { Effect, Exit } from "effect"
 
 let database: TestDatabase
 let owner: Person
-let projects = 0
 
 const rebalance = (boardId: BoardId) => rebalanceBoard.execute({ boardId })
 
 /** A new board with three tasks in its first column, created in order. */
 const boardWithTasks = async () => {
-  projects++
-  const key = `RB${String.fromCharCode(64 + projects)}`
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key, name: "Rebalance", visibility: "workspace" }))
+  )(createProject.execute({ name: "Rebalance", visibility: "workspace" }))
   const boardId = (await runAs(
     database,
     owner.actor,

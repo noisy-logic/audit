@@ -72,11 +72,11 @@ const PEOPLE = [
 ]
 
 const PROJECTS = [
-  { key: "ENG", name: "Engineering" },
-  { key: "OPS", name: "Operations" },
-  { key: "MKT", name: "Marketing" },
-  { key: "FIN", name: "Finance" },
-  { key: "PRD", name: "Product" },
+  { name: "Engineering" },
+  { name: "Operations" },
+  { name: "Marketing" },
+  { name: "Finance" },
+  { name: "Product" },
 ]
 
 const CHANNELS: ReadonlyArray<{ readonly name: string; readonly kind: "public" | "private" }> = [
@@ -243,11 +243,11 @@ const seedProjects = (owner: Owner, rnd: Random, people: ReadonlyArray<Person>) 
     const projectRefs: Array<{ readonly id: ProjectId; readonly boardId: BoardId }> = []
     for (const project of PROJECTS) {
       const detail = yield* projects.createProject
-        .execute({ key: project.key, name: project.name })
+        .execute({ name: project.name })
         .pipe(Effect.provideService(CurrentActor, owner.actor))
       if (detail.defaultBoardId === null) {
         return yield* Effect.fail(
-          new SeedFailed({ message: `project ${project.key} has no default board` }),
+          new SeedFailed({ message: `project ${project.name} has no default board` }),
         )
       }
       projectRefs.push({ id: detail.id, boardId: detail.defaultBoardId })

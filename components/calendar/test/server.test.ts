@@ -136,7 +136,7 @@ const newCalendar = async (person: Person, name: string, extra: Record<string, u
 }
 
 const newProject = async (key: string, visibility: "workspace" | "restricted" = "workspace") =>
-  (await as(owner)(createProject.execute({ key, name: key, visibility }))).id as ProjectId
+  (await as(owner)(createProject.execute({ name: key, visibility }))).id as ProjectId
 
 const grant = (projectId: ProjectId, person: Person, role: string) =>
   as(owner)(

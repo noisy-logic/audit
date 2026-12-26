@@ -1,3 +1,4 @@
+import { taskRef } from "@audit/domain/projects/refs"
 import { Breadcrumbs } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
 import { labelsQuery, membersQuery } from "@audit/web-core/queries"
@@ -22,27 +23,26 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
     ...boardColumnsQuery(project().defaultBoardId ?? ("" as never)),
     enabled: project().defaultBoardId !== null,
   }))
-  const key = () => `${project().key}-${props.number}`
+  const ref = () => taskRef(project().slug!, props.number)
   // The tab reads the task's title once it is in, as the board's open panel does.
   const [title, setTitle] = createSignal("")
-  usePageTitle(() => (title() === "" ? key() : `${key()} ${title()}`))
+  usePageTitle(() => (title() === "" ? ref() : `${ref()} ${title()}`))
   useTopBar({
     crumbs: () => (
       <Breadcrumbs
         label={t`Breadcrumb`}
         type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
-        object={project().name}
-        objectCode={project().key}
-        objectHref={`/p/${project().key}/board`}
-        page={key()}
+        object={project().name!}
+        objectHref={`/p/${project().slug!}/board`}
+        page={ref()}
       />
     ),
-    phone: { title: key(), back: { label: t`Board`, href: `/p/${project().key}/board` } },
+    phone: { title: ref(), back: { label: t`Board`, href: `/p/${project().slug!}/board` } },
   })
   return (
     <div class={cx(page.frame, page.directory, "flex flex-col gap-4")}>
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
-        {key()}
+        {ref()}
       </h1>
       {/* Solid Query suspends while the task first loads: its outline shows meanwhile. */}
       <Suspense fallback={<TaskSkeleton />}>

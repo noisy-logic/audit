@@ -26,7 +26,7 @@ export interface ItemRoute {
   readonly href: string | null
   /** What the item is called where its type composes it; `null` keeps `entities.title`. */
   readonly title: string | null
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   /** A task's number. */
   readonly number: number | null
   /** A message's channel. */

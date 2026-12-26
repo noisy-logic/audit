@@ -40,7 +40,7 @@ interface TaggedSqlRow extends Record<string, unknown> {
   type: "doc" | "task"
   title: string
   project_id: string | null
-  project_key: string | null
+  project_slug: string | null
   number: number | null
   path: string
   updated_at: string | Date
@@ -151,7 +151,7 @@ export const TagStoreLive = Layer.effect(
       listTagged: (viewer, path) =>
         db
           .execute<TaggedSqlRow>(sql`
-            select e.id, e.type, e.title, e.project_id, p.key as project_key, tk.number,
+            select e.id, e.type, e.title, e.project_id, p.slug as project_slug, tk.number,
               tg.path, e.updated_at
             from ${entityTags} et
             join ${tags} tg on tg.id = et.tag_id
@@ -170,7 +170,7 @@ export const TagStoreLive = Layer.effect(
                 type: row.type,
                 title: row.title,
                 projectId: row.project_id,
-                projectKey: row.project_key,
+                projectSlug: row.project_slug,
                 number: row.number,
                 path: row.path,
                 updatedAt: new Date(row.updated_at),

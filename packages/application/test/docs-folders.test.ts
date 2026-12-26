@@ -336,10 +336,7 @@ describe("duplicating", () => {
 
 describe("folders as items", () => {
   test("found by search, opened by their link, recorded on the trail", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "FLD", name: "Folders" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Folders" }))
     const folder = await newFolder(owner, "Quarterly reports", project.id as ProjectId)
     await runAs(database, owner.actor)(renameFolder.execute({ folderId: folder, title: "Reports" }))
     const results = await runAs(database, member.actor)(search({ q: "Reports" }))

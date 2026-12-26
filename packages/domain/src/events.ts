@@ -83,7 +83,6 @@ export const ProjectChanged = Schema.TaggedStruct("ProjectChanged", {
     "restored",
     "access_changed",
   ]),
-  key: Schema.String,
   visibility: ProjectVisibility,
 })
 
@@ -119,7 +118,8 @@ export const TaskChanged = Schema.TaggedStruct("TaskChanged", {
   position: Schema.optionalKey(Schema.String),
   title: Schema.optionalKey(Schema.String),
   priority: Schema.optionalKey(Priority),
-  key: Schema.String,
+  /** The task's number in its project; clients name it with the project's slug. */
+  number: Schema.Int,
 })
 
 export const CommentChanged = Schema.TaggedStruct("CommentChanged", {

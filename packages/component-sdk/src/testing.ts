@@ -1084,8 +1084,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     get: async (userId, taskId) => io(async () => (record("tasks", "get", userId, [taskId]), null)),
     due: async (userId, window) =>
       io(async () => (record("tasks", "due", userId, [window]), [] as Array<TaskSummary>)),
-    findByKey: async (userId, key) =>
-      io(async () => (record("tasks", "findByKey", userId, [key]), null)),
+    findByRef: async (userId, ref) =>
+      io(async () => (record("tasks", "findByRef", userId, [ref]), null)),
     columns: async (userId, boardId) =>
       io(async () => (record("tasks", "columns", userId, [boardId]), null)),
     create: async (acting, input) =>
@@ -1093,7 +1093,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         record("tasks", "create", actingAs(acting), [input])
         return {
           id: crypto.randomUUID(),
-          key: `T-${calls.filter((call) => call.method === "create").length}`,
+          ref: `test#${calls.filter((call) => call.method === "create").length}`,
+          number: calls.filter((call) => call.method === "create").length,
           title: input.title,
           projectId: crypto.randomUUID(),
           boardId: input.boardId,
@@ -1115,7 +1116,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         ])
         return {
           id: taskId,
-          key: "T-1",
+          ref: "test#1",
+          number: 1,
           title: patch.title ?? "",
           projectId: "",
           boardId: "",
@@ -1137,7 +1139,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         ])
         return {
           id: taskId,
-          key: "T-1",
+          ref: "test#1",
+          number: 1,
           title: "",
           projectId: "",
           boardId: "",

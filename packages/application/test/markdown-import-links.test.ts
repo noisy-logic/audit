@@ -32,9 +32,7 @@ beforeAll(async () => {
   database = await makeTestDatabase()
   owner = await setupWorkspace(database)
   ana = await addPerson(database, owner, "Ana Souza", "member")
-  await as(owner)(
-    createProject.execute({ key: "ENG", name: "Engineering", visibility: "workspace" }),
-  )
+  await as(owner)(createProject.execute({ name: "Engineering", visibility: "workspace" }))
 }, 60_000)
 
 afterAll(() => database.drop())

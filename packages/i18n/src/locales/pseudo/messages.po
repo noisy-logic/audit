@@ -889,8 +889,8 @@ msgstr ""
 
 #. placeholder {0}: key() || "ENG"
 #: ../../apps/web/src/projects/new-project-dialog.tsx
-msgid "2 to 6 capital letters. Tasks are numbered with it: {0}-12."
-msgstr ""
+#~ msgid "2 to 6 capital letters. Tasks are numbered with it: {0}-12."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #~ msgid "2 to 6 letters. Stored in uppercase."
@@ -1055,7 +1055,7 @@ msgid "Actions"
 msgstr ""
 
 #. placeholder {0}: data().taskKey(menuFor() ?? "")
-#. placeholder {0}: props.task.key
+#. placeholder {0}: props.task.ref
 #: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Actions for {0}"
@@ -1256,12 +1256,12 @@ msgstr ""
 #~ msgid "Added : "
 #~ msgstr ""
 
-#. placeholder {0}: task.key
+#. placeholder {0}: task.ref
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"
 msgstr ""
 
-#. placeholder {0}: task.key
+#. placeholder {0}: task.ref
 #. placeholder {1}: task.title
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../web-core/src/board/mutations.ts
@@ -1483,8 +1483,8 @@ msgid "and open the link it prints within 15 minutes."
 msgstr ""
 
 #: ../../apps/web/src/projects/new-project-dialog.tsx
-msgid "Another project uses this key. Pick another."
-msgstr ""
+#~ msgid "Another project uses this key. Pick another."
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Answers"
@@ -1585,10 +1585,12 @@ msgid "Archive"
 msgstr ""
 
 #. placeholder {0}: channel.name
-#. placeholder {0}: project.name
 #: ../web-core/src/actions/chat.ts
-#: ../web-core/src/actions/projects.ts
 msgid "Archive “{0}”?"
+msgstr ""
+
+#: ../web-core/src/actions/projects.ts
+msgid "Archive “{name}”?"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.inbox.tsx
@@ -2877,8 +2879,8 @@ msgstr ""
 
 #: ../web-core/src/actions/entity.ts
 #: ../web-core/src/actions/tasks.ts
-msgid "Copy key"
-msgstr ""
+#~ msgid "Copy key"
+#~ msgstr ""
 
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
@@ -2888,6 +2890,11 @@ msgstr ""
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
 msgid "Copy link"
+msgstr ""
+
+#: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/tasks.ts
+msgid "Copy reference"
 msgstr ""
 
 #: ../web-core/src/actions/chat.ts
@@ -3333,7 +3340,11 @@ msgstr ""
 
 #. placeholder {0}: project.name
 #: ../web-core/src/actions/projects.ts
-msgid "Delete “{0}”?"
+#~ msgid "Delete “{0}”?"
+#~ msgstr ""
+
+#: ../web-core/src/actions/projects.ts
+msgid "Delete “{name}”?"
 msgstr ""
 
 #: ../web-core/src/actions/docs.ts
@@ -3703,7 +3714,7 @@ msgstr ""
 #~ msgid "Drafted reply"
 #~ msgstr ""
 
-#. placeholder {0}: props.task.key
+#. placeholder {0}: props.task.ref
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Drag {0}"
 msgstr ""
@@ -5215,6 +5226,12 @@ msgstr ""
 #~ msgid "Items you open show up here."
 #~ msgstr ""
 
+#. placeholder {0}: slug()
+#. placeholder {1}: slug()
+#: ../../apps/web/src/projects/new-project-dialog.tsx
+msgid "Its address: /p/{0}. Tasks are named {1}#12; a number is added when another project has it."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Its author lists nothing it does."
 #~ msgstr ""
@@ -5335,13 +5352,13 @@ msgstr ""
 
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
-msgid "Key"
-msgstr ""
+#~ msgid "Key"
+#~ msgstr ""
 
 #: ../web-core/src/actions/entity.ts
 #: ../web-core/src/actions/tasks.ts
-msgid "Key copied"
-msgstr ""
+#~ msgid "Key copied"
+#~ msgstr ""
 
 #: ../../apps/web/src/shell/app-shell.tsx
 #: ../../apps/web/src/shell/shortcuts-help.tsx
@@ -8364,6 +8381,11 @@ msgstr ""
 #~ msgid "Redo"
 #~ msgstr ""
 
+#: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/tasks.ts
+msgid "Reference copied"
+msgstr ""
+
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #~ msgid "References"
 #~ msgstr ""
@@ -8503,7 +8525,7 @@ msgstr ""
 #~ msgid "Remove tag {tag}"
 #~ msgstr ""
 
-#. placeholder {0}: relation.key
+#. placeholder {0}: relation.ref
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Remove the link to {0}"
 msgstr ""
@@ -9162,7 +9184,7 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
-#. placeholder {0}: props.task.key
+#. placeholder {0}: props.task.ref
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Select {0}"
 msgstr ""
@@ -9829,8 +9851,8 @@ msgstr ""
 #~ msgid "Subscribe in another app"
 #~ msgstr ""
 
-#. placeholder {0}: parent()
-#. placeholder {0}: props.task.parentKey
+#. placeholder {0}: shortTaskRef(parent())
+#. placeholder {0}: shortTaskRef(props.task.parentNumber)
 #: ../../apps/web/src/board/task-card.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Subtask of {0}"
@@ -9993,7 +10015,7 @@ msgstr ""
 msgid "Task"
 msgstr ""
 
-#. placeholder {0}: projectOf(hit)?.key ?? ""
+#. placeholder {0}: projectOf(hit)?.name ?? ""
 #: ../../apps/web/src/shell/sidebar-nav.tsx
 msgid "Task · {0}"
 msgstr ""
@@ -11389,8 +11411,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/projects/new-project-dialog.tsx
-msgid "Use 2 to 6 capital letters, like ENG."
-msgstr ""
+#~ msgid "Use 2 to 6 capital letters, like ENG."
+#~ msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "Use a backup code instead"

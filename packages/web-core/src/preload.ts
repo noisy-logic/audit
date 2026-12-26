@@ -28,7 +28,7 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects"] },
   "_app.projects.index": { urls: ["/api/members"] },
   "_app.p.$key.board": {
-    urls: ["/api/projects/key/$key/board", "/api/members", "/api/tags"],
+    urls: ["/api/projects/at/$key/board", "/api/members", "/api/tags"],
     search: ["task", "comment", "new"],
   },
 }

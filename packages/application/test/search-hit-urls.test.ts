@@ -23,9 +23,7 @@ beforeAll(async () => {
   const as = runAs(database, owner.actor)
   const team = await as(createTeam.execute({ name: "Quokkateam", slug: "quokkateam" }))
   ids.team = team
-  const project = await as(
-    createProject.execute({ key: "QHIT", name: "Quokkahits", visibility: "workspace" }),
-  )
+  const project = await as(createProject.execute({ name: "Quokkahits", visibility: "workspace" }))
   await as(createBoard.execute({ projectId: project.id, name: "Quokkaboard" }))
   await as(
     grantProjectAccess.execute({

@@ -32,6 +32,7 @@ import { MultiSelect, Select } from "@audit/kit/select"
 import { callApi } from "@audit/web-core/api"
 import { moveManyMutation } from "@audit/web-core/board/mutations"
 import { taskHref } from "@audit/web-core/entity-links"
+import { parseTaskRef, shortTaskRef } from "@audit/domain/projects/refs"
 import { formatDateTime, formatLongDay } from "@audit/web-core/format"
 import { i18n } from "@audit/web-core/i18n"
 import { keys, taskListQuery } from "@audit/web-core/queries"
@@ -83,6 +84,12 @@ export interface TaskDetailProps {
 }
 
 /** A part of the task's body. `bare`: nothing in it yet, so no heading; its one line invites to add the first. */
+/** Where a related task opens: the page its ref names. */
+const relationHref = (ref: string) => {
+  const parts = parseTaskRef(ref)
+  return parts === null ? undefined : taskHref(parts.slug, parts.number)
+}
+
 const Section = (props: {
   title: string
   end?: JSX.Element
@@ -144,13 +151,13 @@ export const TaskDetailView = (props: TaskDetailProps) => {
       )}
     >
       <div class={cx("flex flex-col gap-1", page() && "lg:col-span-2")}>
-        <Show when={props.task.parentKey}>
+        <Show when={props.task.parentNumber}>
           {(parent) => (
             <a
-              href={taskHref(props.task.projectKey, parent().slice(parent().lastIndexOf("-") + 1))}
+              href={taskHref(props.task.projectSlug, parent())}
               class={cx(link, "self-start text-sm font-normal text-fg-subtle")}
             >
-              {t`Subtask of ${parent()}`}
+              {t`Subtask of ${shortTaskRef(parent())}`}
             </a>
           )}
         </Show>
@@ -736,7 +743,7 @@ const Subtasks = (props: {
                   </Show>
                 </button>
                 <a
-                  href={taskHref(card.projectKey, card.key.slice(card.key.lastIndexOf("-") + 1))}
+                  href={taskHref(card.projectSlug, card.number)}
                   class={cx(
                     "min-w-0 flex-1 truncate rounded-sm text-base hover:underline",
                     finished(card) ? "text-fg-subtle line-through" : "text-fg",
@@ -744,7 +751,7 @@ const Subtasks = (props: {
                 >
                   {card.title}
                 </a>
-                <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.key}</span>
+                <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.ref}</span>
               </li>
             )}
           </For>
@@ -896,7 +903,7 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
               {(card) => (
                 <li>
                   <button type="button" class={item} onClick={() => void add(card)}>
-                    <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.key}</span>
+                    <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.ref}</span>
                     <span class="min-w-0 truncate">{card.title}</span>
                   </button>
                 </li>
@@ -920,20 +927,17 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
                     {relationName(relation.kind, relation.direction)}
                   </span>
                   <a
-                    href={taskHref(
-                      relation.key.slice(0, relation.key.lastIndexOf("-")),
-                      relation.key.slice(relation.key.lastIndexOf("-") + 1),
-                    )}
+                    href={relationHref(relation.ref)}
                     class={cx(link, "min-w-0 flex-1 truncate font-normal text-fg")}
                   >
-                    <span class="me-1.5 font-mono text-xs text-fg-subtle">{relation.key}</span>
+                    <span class="me-1.5 font-mono text-xs text-fg-subtle">{relation.ref}</span>
                     {relation.title}
                   </a>
                   <Show when={props.editable}>
                     <button
                       type="button"
                       class={iconButton("ghost", "xs")}
-                      aria-label={t`Remove the link to ${relation.key}`}
+                      aria-label={t`Remove the link to ${relation.ref}`}
                       onClick={() => void remove(relation)}
                     >
                       <X size={12} aria-hidden="true" />

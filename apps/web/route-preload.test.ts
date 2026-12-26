@@ -78,7 +78,7 @@ describe("route preloading", () => {
   })
 
   test("a page gets its files and its layouts', never what the entry loads", () => {
-    expect(files(table, "/p/ENG/board")).toEqual([
+    expect(files(table, "/p/engineering/board")).toEqual([
       "/assets/app.js",
       "/assets/board.js",
       "/assets/dnd.js",
@@ -93,7 +93,7 @@ describe("route preloading", () => {
     expect(files(table, "/x/mail/inbox/1")).toContain("/assets/component.js")
     expect(files(table, "/x/mail/inbox/1")).not.toContain("/assets/fallback.js")
     expect(files(table, "/nowhere/at/all")).toContain("/assets/fallback.js")
-    expect(files(table, "/p/ENG")).toContain("/assets/project.js")
+    expect(files(table, "/p/engineering")).toContain("/assets/project.js")
   })
 
   test("the reader's catalog comes with it", () => {
@@ -105,26 +105,31 @@ describe("API reads", () => {
   const table = preloadTable(bundle, {
     _app: { urls: ["/api/me", "/api/members"] },
     "_app.p.$key.board": {
-      urls: ["/api/projects/key/$key/board", "/api/members"],
+      urls: ["/api/projects/at/$key/board", "/api/members"],
       search: ["task"],
     },
   })
 
   test("a page starts its layouts' reads and its own, each once, with the address's parameters", () => {
-    expect(reads(table, "/p/ENG/board")).toEqual([
+    expect(reads(table, "/p/engineering/board")).toEqual([
       "/api/me",
       "/api/members",
-      "/api/projects/key/ENG/board",
+      "/api/projects/at/engineering/board",
     ])
-    expect(reads(table, "/p/ENG/board?task=4")).toContain("/api/projects/key/ENG/board")
+    expect(reads(table, "/p/engineering/board?task=4")).toContain(
+      "/api/projects/at/engineering/board",
+    )
   })
 
   test("a search parameter the reads do not allow leaves the page's own reads to the page", () => {
-    expect(reads(table, "/p/ENG/board?assigneeId=1&task=4")).toEqual(["/api/me", "/api/members"])
+    expect(reads(table, "/p/engineering/board?assigneeId=1&task=4")).toEqual([
+      "/api/me",
+      "/api/members",
+    ])
   })
 
   test("nothing is asked for while nobody is remembered signed in, nor on a page without reads", () => {
-    expect(reads(table, "/p/ENG/board", false)).toEqual([])
+    expect(reads(table, "/p/engineering/board", false)).toEqual([])
     expect(reads(table, "/login")).toEqual([])
   })
 })

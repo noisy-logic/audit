@@ -29,11 +29,10 @@ export type IndexSource =
   | {
       readonly kind: "task"
       readonly id: string
-      readonly key: string
       readonly number: number
       readonly description: unknown
     }
-  | { readonly kind: "project"; readonly id: string; readonly key: string; readonly name: string }
+  | { readonly kind: "project"; readonly id: string; readonly slug: string; readonly name: string }
   | { readonly kind: "channel"; readonly id: string; readonly name: string; readonly topic: string }
   | {
       readonly kind: "message"
@@ -191,7 +190,7 @@ export interface DocSwitchRow {
   readonly title: string
   readonly icon: string | null
   readonly projectId: string | null
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   readonly match: "title" | "alias" | "heading"
   readonly text: string
   /** The folders the doc is in, outermost first; `null` for one the viewer cannot see. */

@@ -51,12 +51,9 @@ beforeAll(async () => {
   const member = await addPerson(db, owner, "Mia", "member")
   const demoted = await addPerson(db, owner, "Ned", "admin")
   demotedId = demoted.userId
-  const project = await runAs(db, owner.actor)(createProject.execute({ key: "LIVE", name: "Live" }))
+  const project = await runAs(db, owner.actor)(createProject.execute({ name: "Live" }))
   // Restricted: admins see it by their role, members only once added.
-  await runAs(
-    db,
-    owner.actor,
-  )(createProject.execute({ key: "WATCH", name: "Watched", visibility: "restricted" }))
+  await runAs(db, owner.actor)(createProject.execute({ name: "Watched", visibility: "restricted" }))
   projectId = project.id as ProjectId
   ownerCookie = await signIn(owner.email)
   memberCookie = await signIn(member.email)

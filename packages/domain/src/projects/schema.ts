@@ -1,9 +1,7 @@
 import { Schema } from "effect"
 import { BoardId, ColumnId, EntityId, LabelId, ProjectId, UserId } from "../ids.ts"
 import { PrincipalType, ResourceRole } from "../roles.ts"
-
-export const ProjectKey = Schema.String.check(Schema.isPattern(/^[A-Z]{2,6}$/))
-export type ProjectKey = typeof ProjectKey.Type
+import { ProjectSlug } from "./slug.ts"
 
 export const ProjectName = Schema.String.check(
   Schema.isTrimmed(),
@@ -42,14 +40,16 @@ export type ProjectActivity = typeof ProjectActivity.Type
 
 export const ProjectSummary = Schema.Struct({
   id: ProjectId,
-  key: ProjectKey,
-  name: Schema.String,
+  /** The project's address, `/p/<slug>`; `null` when only metadata is visible. */
+  slug: Schema.NullOr(ProjectSlug),
+  /** `null` when only metadata is visible: a name can be confidential. */
+  name: Schema.NullOr(Schema.String),
   status: ProjectStatus,
   visibility: ProjectVisibility,
   memberRole: ResourceRole,
   /** The caller's effective role on the project; `null` when only metadata is visible. */
   myRole: Schema.NullOr(ResourceRole),
-  /** Admins see restricted projects as metadata only: no name and no boards. */
+  /** Admins see restricted projects as metadata only: no name, no slug and no boards. */
   metadataOnly: Schema.Boolean,
   defaultBoardId: Schema.NullOr(BoardId),
   leadUserId: Schema.NullOr(UserId),
@@ -58,6 +58,13 @@ export const ProjectSummary = Schema.Struct({
   version: Schema.Int,
 })
 export type ProjectSummary = typeof ProjectSummary.Type
+
+/**
+ * Where an address leads: the project and its canonical slug, for the browser to correct an address
+ * typed in another case, or an old one of a renamed project (followed only for who may see it).
+ */
+export const ProjectAddress = Schema.Struct({ projectId: ProjectId, slug: ProjectSlug })
+export type ProjectAddress = typeof ProjectAddress.Type
 
 export const ProjectDetail = Schema.Struct({
   ...ProjectSummary.fields,
@@ -68,7 +75,6 @@ export const ProjectDetail = Schema.Struct({
 export type ProjectDetail = typeof ProjectDetail.Type
 
 export const CreateProjectInput = Schema.Struct({
-  key: ProjectKey,
   name: ProjectName,
   visibility: Schema.optionalKey(ProjectVisibility),
   memberRole: Schema.optionalKey(ResourceRole),
@@ -84,8 +90,8 @@ export const UpdateProjectInput = Schema.Struct({
 })
 export type UpdateProjectInput = typeof UpdateProjectInput.Type
 
-/** Typed confirmation: the caller must send the project key to delete it. */
-export const DeleteProjectInput = Schema.Struct({ confirm: ProjectKey })
+/** Typed confirmation: the caller must send the project's current name to delete it. */
+export const DeleteProjectInput = Schema.Struct({ confirm: Schema.String })
 export type DeleteProjectInput = typeof DeleteProjectInput.Type
 
 export const PrincipalInput = Schema.Struct({

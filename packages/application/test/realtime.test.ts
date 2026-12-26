@@ -72,10 +72,7 @@ const kinds = (received: ReadonlyArray<DomainEvent>, entityId: string) =>
 
 describe("realtime filtering", () => {
   test("deletions reach the subscribers who could see the entity, and only them", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "LIVE", name: "Live" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Live" }))
     const boardId = (await runAs(
       database,
       owner.actor,

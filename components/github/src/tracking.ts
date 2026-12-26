@@ -27,6 +27,7 @@ import type {
 } from "@audit/component-sdk/server"
 import { createHash } from "node:crypto"
 import type { LocalizedText } from "@audit/component-sdk/manifest"
+import { findTaskRefs, taskRef } from "@audit/component-sdk/refs"
 import type { Accounts } from "./accounts.ts"
 import type { Apps } from "./apps.ts"
 import { type Credential, endpoints } from "./client.ts"
@@ -128,9 +129,6 @@ const ITEMS_PER_TASK = 20
 const ITEMS_PER_PERSON = 500
 /** Tasks one scheduled or host-wide run looks at before handing the rest to the next. */
 const TASKS_PER_RUN = 10
-
-/** Task keys written in a title or description, such as `ENG-142`. */
-const TASK_KEY = /\b([A-Z][A-Z0-9]{0,9}-[1-9][0-9]{0,6})\b/g
 
 /**
  * What a tracked row keeps of the title, to tell a change: a hash, so the title of a private item
@@ -781,14 +779,18 @@ export class Tracking {
       )
       if (reply.status !== 200) continue
       const issue = reply.body as RestIssue
-      const keys = new Set(
-        [...`${issue.title}\n${issue.body ?? ""}`.matchAll(TASK_KEY)].map((match) => match[1]!),
+      // Tasks named in the title or description, such as `engineering#142`; `owner/repo#142` is
+      // GitHub's own.
+      const refs = new Set(
+        findTaskRefs(`${issue.title}\n${issue.body ?? ""}`).map((found) =>
+          taskRef(found.slug, found.number),
+        ),
       )
-      for (const taskKey of keys) {
+      for (const ref of refs) {
         await this.host.db.query(
-          `insert into suggestions (task_key, host, repository, number, url) values ($1, $2, $3, $4, $5)
-           on conflict (task_key, host, repository, number) do update set url = excluded.url, seen_at = now()`,
-          [taskKey, hostName, repository, issue.number, issue.html_url],
+          `insert into suggestions (task_ref, host, repository, number, url) values ($1, $2, $3, $4, $5)
+           on conflict (task_ref, host, repository, number) do update set url = excluded.url, seen_at = now()`,
+          [ref, hostName, repository, issue.number, issue.html_url],
         )
       }
     }
@@ -804,8 +806,8 @@ export class Tracking {
     const task = await this.host.tasks.get(userId, taskId)
     if (task === null || !(await this.host.people.can(userId, "task.move", taskId))) return false
     await this.host.db.query(
-      "update suggestions set dismissed = true where task_key = $1 and host = $2 and repository = $3 and number = $4",
-      [task.key.toUpperCase(), hostName, repository, number],
+      "update suggestions set dismissed = true where task_ref = $1 and host = $2 and repository = $3 and number = $4",
+      [task.ref, hostName, repository, number],
     )
     return true
   }
@@ -847,11 +849,11 @@ export class Tracking {
       url: string
     }>(
       `select s.host, s.repository, s.number, s.url from suggestions s
-       where s.task_key = $1 and not s.dismissed
+       where s.task_ref = $1 and not s.dismissed
          and not exists (select 1 from tracked t where t.task_id = $2 and t.host = s.host
                          and t.repository = s.repository and t.number = s.number)
        order by s.seen_at desc limit 20`,
-      [task.key.toUpperCase(), taskId],
+      [task.ref, taskId],
     )
     const suggestions: Array<{
       key: string | null

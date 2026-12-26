@@ -32,7 +32,7 @@ export interface CalendarEntry {
   readonly occurrence?: EventOccurrence
   readonly task?: {
     readonly item: DueTask
-    readonly projectKey: string
+    readonly projectSlug: string
     readonly number: string
   }
 }
@@ -98,12 +98,12 @@ export const eventEntry = (
  * A task due date as a one-day entry on the day it is due. Due dates are days, stored as UTC
  * midnight (like all-day events), so the day is the same in every time zone, as the task shows it.
  */
-export const taskEntry = (item: DueTask, projectKey: string): CalendarEntry => {
+export const taskEntry = (item: DueTask, projectSlug: string): CalendarEntry => {
   const date = allDayDate(item.dueAt)
   return {
     id: `task:${item.id}`,
     kind: "task",
-    title: `${item.key} ${item.title}`,
+    title: `${item.ref} ${item.title}`,
     color: TASK_COLOR,
     spansDays: true,
     allDay: true,
@@ -114,7 +114,7 @@ export const taskEntry = (item: DueTask, projectKey: string): CalendarEntry => {
     start: item.dueAt,
     end: item.dueAt,
     location: "",
-    task: { item, projectKey, number: item.key.slice(item.key.lastIndexOf("-") + 1) },
+    task: { item, projectSlug, number: String(item.number) },
   }
 }
 

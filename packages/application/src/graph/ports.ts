@@ -13,7 +13,7 @@ export interface GraphEntityRow {
   readonly id: EntityId
   readonly type: EntityType
   readonly title: string
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   /** A task's number in its project. */
   readonly number: number | null
 }

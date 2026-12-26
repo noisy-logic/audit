@@ -74,7 +74,7 @@ interface SwitchRow {
   readonly title: string
   readonly icon: string | null
   readonly project_id: string | null
-  readonly project_key: string | null
+  readonly project_slug: string | null
   readonly match: "title" | "alias" | "heading"
   readonly text: string
   readonly folder_path: ReadonlyArray<string | null>
@@ -185,19 +185,17 @@ export const SearchStoreLive = Layer.effect(
               return db
                 .select({
                   id: tasks.id,
-                  key: projects.key,
                   number: tasks.number,
                   description: tasks.description,
                 })
                 .from(tasks)
-                .innerJoin(projects, eq(projects.id, tasks.projectId))
                 .where(after(tasks.id))
                 .orderBy(asc(tasks.id))
                 .limit(limit)
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "project":
               return db
-                .select({ id: projects.id, key: projects.key, name: projects.name })
+                .select({ id: projects.id, slug: projects.slug, name: projects.name })
                 .from(projects)
                 .where(after(projects.id))
                 .orderBy(asc(projects.id))
@@ -389,7 +387,7 @@ export const SearchReadsLive = Layer.effect(
         join tasks t on t.id = m.id
         join projects p on p.id = t.project_id
         where m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
-          and (p.key || '-' || t.number) ilike ${`${likeEscape(q)}%`}
+          and (p.slug || '-' || t.number) ilike ${`${likeEscape(q)}%`}
         order by t.number
         limit ${limit}`),
       listTitleHits: (viewer, q, limit) => {
@@ -437,7 +435,7 @@ export const SearchReadsLive = Layer.effect(
             where e.deleted_at is null and ${searching} and ${tagged}
               and d.content_text ilike ${contains} and h.text ilike ${contains}
           )
-          select c.id as doc_id, e.title, d.icon, d.project_id, p.key as project_key,
+          select c.id as doc_id, e.title, d.icon, d.project_id, p.slug as project_slug,
             c.match, c.text, e.updated_at,
             ${folderTitles(viewer, sql`c.id`, sql`null`)} as folder_path
           from candidates c
@@ -461,7 +459,7 @@ export const SearchReadsLive = Layer.effect(
                 title: row.title,
                 icon: row.icon,
                 projectId: row.project_id,
-                projectKey: row.project_key,
+                projectSlug: row.project_slug,
                 match: row.match,
                 text: row.text,
                 folderPath: row.folder_path,

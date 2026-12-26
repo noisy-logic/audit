@@ -142,8 +142,8 @@ export const BoardHeader = (props: {
         phoneTitle={false}
         title={
           <>
-            <span class="sr-only">{t`${props.project.name} board`}</span>
-            <span aria-hidden="true">{props.project.name}</span>
+            <span class="sr-only">{t`${props.project.name!} board`}</span>
+            <span aria-hidden="true">{props.project.name!}</span>
           </>
         }
         count={

@@ -30,9 +30,9 @@ const textList = (values: ReadonlyArray<string>): SQL =>
 interface CoreRouteRow {
   readonly id: string
   readonly type: EntityType
-  readonly project_key: string | null
+  readonly project_slug: string | null
   /** For a project: the project's own key. */
-  readonly own_key: string | null
+  readonly own_slug: string | null
   readonly number: number | null
   readonly channel_id: string | null
 }
@@ -45,7 +45,7 @@ interface CoreRouteRow {
  * preview (`/files/<id>`, served outside the app). Comments and spaces have no page of their own.
  */
 const coreHref = (row: CoreRouteRow): string | null => {
-  const key = row.project_key
+  const key = row.project_slug
   switch (row.type) {
     case "task":
       return key === null || row.number === null ? null : `/p/${key}/t/${row.number}`
@@ -54,7 +54,7 @@ const coreHref = (row: CoreRouteRow): string | null => {
     case "folder":
       return key === null ? `/docs?folder=${row.id}` : `/p/${key}/docs?folder=${row.id}`
     case "project":
-      return row.own_key === null ? null : `/p/${row.own_key}`
+      return row.own_slug === null ? null : `/p/${row.own_slug}`
     case "board":
       return key === null ? null : `/p/${key}/board`
     case "channel":
@@ -93,7 +93,7 @@ const coreItemResolver = (db: Database): ItemResolver => ({
   routes: (ids) =>
     db
       .execute<CoreRouteRow>(
-        sql`select m.id, m.type, coalesce(p.key, own.key) as project_key, own.key as own_key,
+        sql`select m.id, m.type, coalesce(p.slug, own.slug) as project_slug, own.slug as own_slug,
             t.number, ms.channel_id
           from entities m
           left join projects p on p.id = m.project_id
@@ -108,7 +108,7 @@ const coreItemResolver = (db: Database): ItemResolver => ({
             id: row.id as EntityId,
             href: coreHref(row),
             title: null,
-            projectKey: row.project_key,
+            projectSlug: row.project_slug,
             number: row.number,
             channelId: row.channel_id as EntityId | null,
             startsAt: null,
@@ -120,11 +120,11 @@ const coreItemResolver = (db: Database): ItemResolver => ({
     const lower = textList(names)
     const query =
       type === "task"
-        ? sql`select e.id, p.key || '-' || t.number as name, e.title
+        ? sql`select e.id, p.slug || '-' || t.number as name, e.title
             from tasks t
             join entities e on e.id = t.id
             join projects p on p.id = t.project_id
-            where lower(p.key || '-' || t.number) in (${lower}) and e.deleted_at is null`
+            where lower(p.slug || '-' || t.number) in (${lower}) and e.deleted_at is null`
         : type === "user"
           ? sql`select e.id, e.title as name, e.title
             from entities e

@@ -493,20 +493,20 @@ export const sidebarViewFor = (pathname: string): NavView => {
 }
 
 /** Project key from a `/p/<key>/…` path. */
-export const projectKeyFromPath = (pathname: string): string | undefined =>
+export const projectSlugFromPath = (pathname: string): string | undefined =>
   /^\/p\/([^/]+)/.exec(pathname)?.[1]
 
 /** The entry's path with `$key` filled in. */
-export const entryPath = (entry: NavEntry, projectKey: string | undefined): string =>
-  entry.path.replace("$key", projectKey ?? "")
+export const entryPath = (entry: NavEntry, projectSlug: string | undefined): string =>
+  entry.path.replace("$key", projectSlug ?? "")
 
 /** Whether `pathname` is the entry's page, or below it unless the entry is `exact`. */
 export const isEntryActive = (
   entry: NavEntry,
   pathname: string,
-  projectKey: string | undefined,
+  projectSlug: string | undefined,
 ): boolean => {
-  const path = entryPath(entry, projectKey)
+  const path = entryPath(entry, projectSlug)
   if (entry.exact === true || path === "/") return pathname === path
   return pathname === path || pathname.startsWith(`${path}/`)
 }

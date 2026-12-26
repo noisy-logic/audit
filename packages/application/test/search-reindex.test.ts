@@ -100,7 +100,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "REIX", name: "Reindex", visibility: "workspace" }))
+  )(createProject.execute({ name: "Reindex", visibility: "workspace" }))
   const boardId = (await runAs(
     database,
     owner.actor,

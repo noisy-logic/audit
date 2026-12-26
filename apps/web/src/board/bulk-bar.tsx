@@ -43,7 +43,7 @@ export const BulkBar = (props: {
   const remove = () => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const first = props.data.tasks().get(ids[0] ?? "")
-    deleteTasksLater(queryClient, props.boardId, ids, first?.key ?? "")
+    deleteTasksLater(queryClient, props.boardId, ids, first?.ref ?? "")
     props.selection.clear()
   }
   // A toolbar's keys: the arrows move between its buttons (the far end wraps), Home and End go

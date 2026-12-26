@@ -19,9 +19,10 @@ import { currentUser } from "../current-user.ts"
 import { readReasons } from "../notifications/links.ts"
 import { maskRichFields, maskRichText } from "../references.ts"
 import { NotFound, ValidationError } from "@audit/domain/errors"
-import { ProjectReads } from "../projects/ports.ts"
 import { projectLabels } from "../projects/queries.ts"
 import { projectSummary } from "../projects/read.ts"
+import { projectAt } from "../projects/slugs.ts"
+import { taskRef } from "@audit/domain/projects/refs"
 import { filterConditions, taskRows, toCards } from "./cards.ts"
 import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./ports.ts"
 
@@ -296,7 +297,7 @@ export const taskDetail = (taskId: TaskId) =>
         kind: target.kind,
         direction: target.direction,
         targetId: target.targetId,
-        key: `${other.projectKey}-${other.number}`,
+        ref: taskRef(other.projectSlug, other.number),
         title: other.title,
       })
     }
@@ -361,23 +362,18 @@ export const savedFiltersOf = (projectId: ProjectId) =>
   })
 
 /**
- * The board page of the project with this key among those the caller sees in the sidebar: its
- * default board with the first page of each column, its labels and the caller's saved filters.
+ * The board page of the project at this address (`projectAt`: its slug in any case, or an old one
+ * for people who may see it): its default board with the first page of each column, its labels and
+ * the caller's saved filters, with the canonical `slug` for the page to correct its address.
  * Projects seen as metadata only are not found, as on the page.
  */
-export const boardPage = (key: string, query: BoardViewQuery) =>
+export const boardPage = (address: string, query: BoardViewQuery) =>
   Effect.gen(function* () {
-    const reads = yield* ProjectReads
-    const visible = yield* reads.listProjects(
-      yield* reads.listVisibleProjectIds(yield* CurrentActor),
-    )
-    const row = visible.find((candidate) => candidate.key === key)
-    const project = row === undefined ? undefined : yield* projectSummary(row.id)
-    if (project === undefined || project.metadataOnly) {
-      return yield* new NotFound({ entity: "project", id: key })
-    }
+    const found = yield* projectAt(address)
+    const project = yield* projectSummary(found.projectId)
     return {
       projectId: project.id,
+      slug: found.slug,
       view:
         project.defaultBoardId === null ? null : yield* boardView(project.defaultBoardId, query),
       labels: yield* projectLabels(project.id),

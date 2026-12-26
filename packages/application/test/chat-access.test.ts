@@ -101,7 +101,7 @@ describe("channel membership removal", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "HUSH", name: "Hush", visibility: "restricted" }))
+    )(createProject.execute({ name: "Hush", visibility: "restricted" }))
     const channelId = await projectChannelId(project.id as ProjectId)
     await runAs(
       database,
@@ -156,10 +156,7 @@ describe("channel names", () => {
     expect(Exit.isSuccess(renamed)).toBe(true)
 
     await runAs(database, owner.actor)(chat.createChannel.execute({ name: "zqx", kind: "private" }))
-    const project = await exitAs(
-      database,
-      mia.actor,
-    )(createProject.execute({ key: "ZQX", name: "Zqx" }))
+    const project = await exitAs(database, mia.actor)(createProject.execute({ name: "Zqx" }))
     expect(Exit.isSuccess(project)).toBe(true)
   })
 

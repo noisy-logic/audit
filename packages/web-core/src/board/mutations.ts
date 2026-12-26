@@ -288,7 +288,7 @@ export const createTaskMutation = (queryClient: QueryClient, boardId: BoardId) =
       callApi((api) => api.tasks.create({ params: { boardId }, payload: { title, columnId } })),
     onSuccess: async (task) => {
       // Quick add keeps focus in its field: the new card appearing elsewhere needs saying.
-      announce(t`Added ${task.key}: ${task.title}`)
+      announce(t`Added ${task.ref}: ${task.title}`)
       await syncBoardCard(queryClient, boardId, task.id)
     },
     onError: () => {

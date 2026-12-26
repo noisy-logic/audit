@@ -43,7 +43,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "VIEW", name: "Views", visibility: "workspace" }))
+  )(createProject.execute({ name: "Views", visibility: "workspace" }))
   projectId = project.id as ProjectId
 }, 60_000)
 

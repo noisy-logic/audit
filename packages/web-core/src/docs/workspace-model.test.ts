@@ -27,7 +27,7 @@ describe("workspace layout", () => {
   })
 
   test("bookmarking twice removes the bookmark", () => {
-    const mark = { id: "x" as DocId, projectKey: null, title: "X" }
+    const mark = { id: "x" as DocId, projectSlug: null, title: "X" }
     const once = toggleBookmarkIn(DEFAULT_LAYOUT, mark)
     expect(once.bookmarks).toEqual([mark])
     expect(toggleBookmarkIn(once, mark).bookmarks).toEqual([])

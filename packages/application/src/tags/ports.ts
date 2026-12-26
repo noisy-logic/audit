@@ -22,7 +22,7 @@ export interface TaggedRow {
   readonly type: "doc" | "task"
   readonly title: string
   readonly projectId: string | null
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   readonly number: number | null
   readonly path: string
   readonly updatedAt: Date

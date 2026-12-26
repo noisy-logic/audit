@@ -42,7 +42,7 @@ export const BoardPage = (props: BoardPageProps) => {
   const project = useProject()
   // With a task open, the tab names it, so two tabs of one board can be told apart.
   const [openTitle, setOpenTitle] = createSignal<string>()
-  usePageTitle(() => openTitle() ?? t`${project().name} board`)
+  usePageTitle(() => openTitle() ?? t`${project().name!} board`)
   return (
     <Show
       when={project().defaultBoardId}
@@ -134,17 +134,15 @@ const BoardScreen = (
       <Breadcrumbs
         label={t`Breadcrumb`}
         type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
-        object={props.project.name}
-        objectCode={props.project.key}
-        objectHref={`/p/${props.project.key}/board`}
+        object={props.project.name!}
+        objectHref={`/p/${props.project.slug!}/board`}
         page={t`Board`}
         siblings={(projects.data ?? [])
           .filter((candidate) => !candidate.metadataOnly && candidate.status !== "deleted")
           .map((candidate) => ({
             id: candidate.id,
-            label: candidate.name,
-            code: candidate.key,
-            href: `/p/${candidate.key}/board`,
+            label: candidate.name!,
+            href: `/p/${candidate.slug!}/board`,
           }))}
         switchLabel={t`Switch project`}
         starred={pinned().includes(props.project.id)}
@@ -164,7 +162,7 @@ const BoardScreen = (
         />
       </Show>
     ),
-    phone: { title: props.project.name, back: { label: t`Projects`, href: "/projects" } },
+    phone: { title: props.project.name!, back: { label: t`Projects`, href: "/projects" } },
   })
 
   return (

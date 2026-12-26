@@ -16,7 +16,6 @@ import {
   invalidateTasks,
   mutate,
   runAction,
-  taskNumberFromKey,
 } from "./run.ts"
 import type { ActionGroup, EntityAction, Loaded, TargetOf } from "./types.ts"
 
@@ -49,7 +48,7 @@ export const taskActions = (
 ): ReadonlyArray<ActionGroup> => {
   const { queryClient } = context
   const { task } = target
-  const href = taskHref(task.projectKey, taskNumberFromKey(task.key))
+  const href = taskHref(task.projectSlug, task.number)
   const columns = target.columns ?? []
   const updateCard = updateCardMutation(queryClient, task.boardId)
   const bulk = bulkActionMutation(queryClient, task.boardId)
@@ -153,10 +152,10 @@ export const taskActions = (
         run: () => copyText(absoluteHref(href), t`Link copied`),
       },
       {
-        id: "copy-key",
-        label: t`Copy key`,
+        id: "copy-ref",
+        label: t`Copy reference`,
         icon: "key-round",
-        run: () => copyText(task.key, t`Key copied`),
+        run: () => copyText(task.ref, t`Reference copied`),
       },
     ],
     // Only to whoever the server lets delete it: its creator as an editor, or a manager.
@@ -168,7 +167,7 @@ export const taskActions = (
             label: t`Delete`,
             icon: "trash-2",
             variant: "destructive",
-            run: () => deleteTasksLater(queryClient, task.boardId, [task.id], task.key),
+            run: () => deleteTasksLater(queryClient, task.boardId, [task.id], task.ref),
           },
         ]
       : [],

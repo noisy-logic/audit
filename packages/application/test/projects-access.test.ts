@@ -34,7 +34,7 @@ const createAs = (actor: Person, key: string, visibility: "workspace" | "restric
   runAs(
     database,
     actor.actor,
-  )(createProject.execute({ key, name: `Project ${key}`, visibility })).then((project) => ({
+  )(createProject.execute({ name: `Project ${key}`, visibility })).then((project) => ({
     projectId: project.id as ProjectId,
   }))
 

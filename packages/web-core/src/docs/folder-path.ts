@@ -50,12 +50,12 @@ export interface Breadcrumb {
 /** Breadcrumbs from a doc's or folder's `path` (`DocDetail.path`, `FolderDetail.path`). */
 export const breadcrumbs = (
   path: ReadonlyArray<FolderCrumb>,
-  projectKey: string | null,
+  projectSlug: string | null,
 ): ReadonlyArray<Breadcrumb> =>
   path.map((crumb) => ({
     id: crumb.id,
     label: crumb.title ?? HIDDEN_FOLDER,
-    href: crumb.title === null ? null : folderHref(crumb.id, projectKey),
+    href: crumb.title === null ? null : folderHref(crumb.id, projectSlug),
   }))
 
 /** An open tab's doc: its title and the folders above it, outermost first. */

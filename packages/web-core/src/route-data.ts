@@ -6,6 +6,7 @@
  */
 import type { QueryClient } from "@tanstack/query-core"
 import type { BoardPage, ListTasksQuery } from "@audit/domain/tasks/schema"
+import { readSlug } from "@audit/domain/projects/refs"
 import { callApi } from "./api.ts"
 import {
   boardViewQuery,
@@ -52,19 +53,20 @@ const seedBoardPage = (queryClient: QueryClient, page: BoardPage, filters: ListT
 }
 
 /**
- * The board of the project with key `key`, with `filters`, and the project list it is found in.
- * The first time a project's board is read on this page (its labels are not in the cache), the
- * board, its labels and saved filters come in one answer by project key: on a first load the page
- * knows the key long before the ids. After that each is read by its id, as the page reads them.
+ * The board of the project at `address` (its slug as typed, or an old one), with `filters`, and the
+ * project list it is found in. The first time a project's board is read on this page (its labels are
+ * not in the cache), the board, its labels and saved filters come in one answer by address, with
+ * the canonical slug: on a first load the page knows the address long before the ids. After that
+ * each is read by its id, as the page reads them.
  */
 export const loadBoard = (
   queryClient: QueryClient,
-  key: string,
+  address: string,
   filters: ListTasksQuery,
 ): Promise<void> => {
   const project = queryClient
     .getQueryData(projectsQuery.queryKey)
-    ?.find((candidate) => candidate.key === key && !candidate.metadataOnly)
+    ?.find((candidate) => candidate.slug === readSlug(address))
   const boardId = project?.defaultBoardId ?? null
   const own =
     project !== undefined &&
@@ -76,8 +78,8 @@ export const loadBoard = (
           queryClient.ensureQueryData({ ...savedFiltersQuery(project.id), retry: false }),
         ]
       : [
-          callApi((api) => api.tasks.boardPage({ params: { key }, query: filters })).then((page) =>
-            seedBoardPage(queryClient, page, filters),
+          callApi((api) => api.tasks.boardPage({ params: { address }, query: filters })).then(
+            (page) => seedBoardPage(queryClient, page, filters),
           ),
         ]
   return settled([

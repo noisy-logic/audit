@@ -138,7 +138,7 @@ export const taggedItems = (query: TagItemsQuery) =>
         type: row.type,
         title: row.title,
         projectId: row.projectId as ProjectId | null,
-        projectKey: row.projectKey,
+        projectSlug: row.projectSlug,
         number: row.number,
         tags: [row.path],
         updatedAt: row.updatedAt,

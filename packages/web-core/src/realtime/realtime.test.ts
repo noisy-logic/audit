@@ -37,7 +37,7 @@ const taskEvent = (name: string, fields: Partial<TaskChanged>): TaskChanged => (
   actorId: null,
   version: 2,
   boardId,
-  key: `OPS-${name}`,
+  number: 1,
   ...fields,
 })
 

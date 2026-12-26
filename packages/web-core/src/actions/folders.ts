@@ -33,8 +33,8 @@ export const folderActions = (
 ): ReadonlyArray<ActionGroup> => {
   const { queryClient } = context
   const { folder } = target
-  const projectKey = target.projectKey ?? null
-  const href = folderHref(folder.id, projectKey)
+  const projectSlug = target.projectSlug ?? null
+  const href = folderHref(folder.id, projectSlug)
   const tree = data.tree.data === undefined ? undefined : explorerTree(data.tree.data)
   const inside = tree === undefined ? 0 : descendants(tree, folder.id).length
   const role = data.detail.data?.myRole
@@ -48,7 +48,7 @@ export const folderActions = (
     mutate(queryClient, deleteItemsMutation(queryClient), [
       { kind: "folder", id: folder.id, version: folder.version },
     ])
-    if (open) go(context, leaveHref(folder.parentId, tree, projectKey))
+    if (open) go(context, leaveHref(folder.parentId, tree, projectSlug))
   }
 
   const exportItems: ReadonlyArray<EntityAction> = [

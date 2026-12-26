@@ -42,7 +42,7 @@ import {
   editMessageFor,
   editParagraphFor,
   fileFor,
-  findTaskByKey,
+  findTaskByRef,
   boardColumnsFor,
   getDocFor,
   getMessageFor,
@@ -691,7 +691,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       userId: string,
       window: { readonly from: Date; readonly to: Date; readonly projectId?: string },
     ) => exec(viewing(userId, dueTasksFor(window))),
-    findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
+    findByRef: (userId: string, ref: string) => exec(viewing(userId, findTaskByRef(ref))),
     list: (userId: string, query: Parameters<ServerHost["tasks"]["list"]>[1]) =>
       exec(viewing(userId, tasksFor(query))),
     columns: (userId: string, boardId: string) => exec(viewing(userId, boardColumnsFor(boardId))),

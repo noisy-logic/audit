@@ -7,7 +7,7 @@ import { Sidebar, SidebarCollapse } from "@audit/kit/sidebar"
 import {
   entryPath,
   navEntriesFor,
-  projectKeyFromPath,
+  projectSlugFromPath,
   sidebarViewFor,
   type NavEntry,
 } from "@audit/web-core/navigation"
@@ -68,7 +68,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const navigate = useNavigate()
   const location = useLocation()
   const pathname = () => location().pathname
-  const projectKey = () => projectKeyFromPath(pathname())
+  const projectKey = () => projectSlugFromPath(pathname())
   const view = () => sidebarViewFor(pathname())
   const theme = useTheme(props.me)
   const systemDark = useSystemDark()
@@ -92,7 +92,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const projects = useQuery(() => projectsQuery)
   const recents = useQuery(() => quickFindQuery(""))
   const projectList = () => (projects.data ?? []).filter((project) => !project.metadataOnly)
-  const project = () => projectList().find((candidate) => candidate.key === projectKey())
+  const project = () => projectList().find((candidate) => candidate.slug === projectKey())
   const recentList = createMemo(() =>
     (recents.data ?? []).filter((hit) => hasScreen(router, hit.url)),
   )

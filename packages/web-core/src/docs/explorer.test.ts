@@ -257,7 +257,7 @@ describe("folder paths", () => {
     title,
     icon: null,
     projectId: null,
-    projectKey: null,
+    projectSlug: null,
     match: "title",
     text: title,
     folderPath,

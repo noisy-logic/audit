@@ -82,7 +82,7 @@ export const unlinkedMentions = (docId: DocId) =>
       out.push({
         sourceId: candidate.id,
         sourceTitle: candidate.title,
-        projectKey: candidate.projectKey,
+        projectSlug: candidate.projectSlug,
         text: first.text,
         snippet: first.snippet,
         count: found.length,

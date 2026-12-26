@@ -16,7 +16,6 @@ import type { EntityId, UserId } from "@audit/domain/ids"
 import type { ResourceAction } from "@audit/domain/permissions"
 import type { Hello, RealtimeMessage, SubscribeInput } from "@audit/domain/realtime"
 import { Context, Effect, Layer, PubSub, Stream } from "effect"
-import { RealtimeReads } from "./ports.ts"
 
 const BUFFER_MS = 5 * 60_000
 
@@ -137,7 +136,6 @@ export class Realtime extends Context.Service<Realtime, RealtimeShape>()(
     Effect.gen(function* () {
       const bus = yield* EventBus
       const authz = yield* Authz
-      const reads = yield* RealtimeReads
       /** A fresh id per process start: resuming across restarts always resyncs. */
       const bootId = (yield* IdGenerator).uuidV7()
       const buffer: Array<Sequenced> = []
@@ -185,9 +183,9 @@ export class Realtime extends Context.Service<Realtime, RealtimeShape>()(
       )
 
       const resolveScopes = (scopes: ReadonlyArray<string>, userId: UserId | null) =>
-        Effect.gen(function* () {
-          const keys = scopes.filter((s) => s.startsWith("project:")).map((s) => s.slice(8))
-          const projectIds = keys.length === 0 ? [] : yield* reads.listProjectIdsByKeys(keys)
+        Effect.sync(() => {
+          // `project:<id>`: an unknown id matches no event, and events reach only who may read them.
+          const projectIds = scopes.filter((s) => s.startsWith("project:")).map((s) => s.slice(8))
           return {
             workspace: scopes.includes("workspace"),
             userId,

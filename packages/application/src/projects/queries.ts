@@ -17,7 +17,7 @@ export const sidebarProjects = () =>
 
 /**
  * Every project, for workspace admins. Projects the admin holds no role on come back as metadata
- * only (key, status, no name, no default board).
+ * only (status, no name, no slug, no default board).
  */
 export const adminProjects = () =>
   Effect.gen(function* () {

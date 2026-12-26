@@ -217,7 +217,8 @@ export const PeopleReadsLive = Layer.effect(
         return db
           .select({
             id: tasks.id,
-            key: sql<string>`${projects.key} || '-' || ${tasks.number}`,
+            projectSlug: projects.slug,
+            number: tasks.number,
             title: entities.title,
             createdBy: entities.createdBy,
             createdAt: entities.createdAt,

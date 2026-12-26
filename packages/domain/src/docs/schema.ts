@@ -487,8 +487,8 @@ export const DocSwitchHit = Schema.Struct({
   title: Schema.String,
   icon: Schema.NullOr(Schema.String),
   projectId: Schema.NullOr(ProjectId),
-  /** The project's key, for the doc's URL; `null` in the space. */
-  projectKey: Schema.NullOr(Schema.String),
+  /** The project's slug, for the doc's URL; `null` in the space. */
+  projectSlug: Schema.NullOr(Schema.String),
   match: DocSwitchMatch,
   /** The title, alias or heading text that matched. */
   text: Schema.String,
@@ -559,8 +559,9 @@ export const EntityRef = Schema.Struct({
   title: Schema.optionalKey(Schema.String),
   /** App path the entity opens at, from its type's resolver; absent when it has no page. */
   href: Schema.optionalKey(Schema.String),
-  key: Schema.optionalKey(Schema.String),
-  projectKey: Schema.optionalKey(Schema.String),
+  /** A task's full name, `engineering#34`. */
+  ref: Schema.optionalKey(Schema.String),
+  projectSlug: Schema.optionalKey(Schema.String),
   number: Schema.optionalKey(Schema.Int),
   channelId: Schema.optionalKey(EntityId),
   /** ISO date-time of an event's start, for deep links to its day. */
@@ -592,7 +593,7 @@ export const Backlink = Schema.Struct({
   /** App path the source opens at, from its type's resolver; absent when it has no page. */
   href: Schema.optionalKey(Schema.String),
   /** Where the source opens: the project of a doc or task, or of the task or doc a comment is on. */
-  projectKey: Schema.optionalKey(Schema.String),
+  projectSlug: Schema.optionalKey(Schema.String),
   /** A task's number, or the number of the task a comment is on. */
   number: Schema.optionalKey(Schema.Int),
   /** A message's channel. */
@@ -643,8 +644,8 @@ export const DocEmbed = Schema.TaggedStruct("DocEmbed", {
   targetId: EntityId,
   anchor: Schema.NullOr(Schema.String),
   title: Schema.String,
-  /** The doc's project key, for its route; null for a workspace-space doc. */
-  projectKey: Schema.NullOr(Schema.String),
+  /** The doc's project slug, for its route; null for a workspace-space doc. */
+  projectSlug: Schema.NullOr(Schema.String),
   /** The anchored heading's text, when the anchor names a heading. */
   heading: Schema.NullOr(Schema.String),
   content: Schema.NullOr(RichDoc),
@@ -658,8 +659,9 @@ export const EntityEmbed = Schema.TaggedStruct("EntityEmbed", {
   title: Schema.String,
   /** App path the entity opens at, from its type's resolver; absent when it has no page. */
   href: Schema.optionalKey(Schema.String),
-  key: Schema.optionalKey(Schema.String),
-  projectKey: Schema.optionalKey(Schema.String),
+  /** A task's full name, `engineering#34`. */
+  ref: Schema.optionalKey(Schema.String),
+  projectSlug: Schema.optionalKey(Schema.String),
   number: Schema.optionalKey(Schema.Int),
   channelId: Schema.optionalKey(EntityId),
   /** ISO date-time of an event's start. */
@@ -678,7 +680,7 @@ export type EmbedContent = typeof EmbedContent.Type
 export const UnlinkedMention = Schema.Struct({
   sourceId: DocId,
   sourceTitle: Schema.String,
-  projectKey: Schema.NullOr(Schema.String),
+  projectSlug: Schema.NullOr(Schema.String),
   /** The name as written in the source. */
   text: Schema.String,
   snippet: Schema.String,

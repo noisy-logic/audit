@@ -99,7 +99,7 @@ describe("links in chat and comments are references", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "REF", name: "Refs", visibility: "workspace" }))
+    )(createProject.execute({ name: "Refs", visibility: "workspace" }))
     const boardId = (await runAs(
       database,
       owner.actor,
@@ -113,7 +113,7 @@ describe("links in chat and comments are references", () => {
     expect(row).toMatchObject({
       sourceType: "comment",
       sourceTitle: "REF-1 Plan",
-      projectKey: "REF",
+      projectSlug: "REF",
       number: 1,
       parentId: task.id,
       parentType: "task",

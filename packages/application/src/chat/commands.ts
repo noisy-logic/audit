@@ -43,6 +43,8 @@ import type { UniqueViolation } from "../shared/persistence.ts"
 import { currentUser } from "../current-user.ts"
 import { checkVersion, createEntity, lockEntity, touchEntity } from "../entities.ts"
 import { assertWritable } from "../projects/read.ts"
+import { slugHead } from "../projects/slugs.ts"
+import { nextFreeSlug } from "@audit/domain/projects/slug"
 import { ReferenceStore, syncContentReferences, syncReferences } from "../references.ts"
 import { channelSearchText } from "../search/text.ts"
 import { createTask } from "../tasks/commands.ts"
@@ -226,16 +228,27 @@ export const createChannel = Command.make("channel.create", {
 })
 
 /**
- * Project channel `#<key>`: created inside `createProject`'s transaction. It inherits access from
- * the project, so only the creator gets a manager grant on it. Its name stays outside the public
- * channel namespace, so a public channel's name never blocks a project key and vice versa.
+ * The name of a project's channel: its slug, or the next free of `-2`, `-3`… when a public
+ * channel already has it. The channel gives way, never the project.
  */
-export const insertProjectChannel = (projectId: ProjectId, key: string, userId: UserId) =>
+const projectChannelName = (slug: string) =>
+  Effect.gen(function* () {
+    const channelStore = yield* ChannelStore
+    const taken = new Set(yield* channelStore.listPublicChannelNamesStartingWith(slugHead(slug)))
+    return nextFreeSlug(slug, (name) => taken.has(name))
+  })
+
+/**
+ * Project channel `#<slug>`: created inside `createProject`'s transaction. It inherits access from
+ * the project, so only the creator gets a manager grant on it. Project channels stay outside the
+ * public channel namespace (its unique index), so a restricted project never shows by a clash.
+ */
+export const insertProjectChannel = (projectId: ProjectId, slug: string, userId: UserId) =>
   Effect.gen(function* () {
     const channelStore = yield* ChannelStore
     const authz = yield* Authz
     const channelId = yield* newId<ChannelId>()
-    const name = key.toLowerCase()
+    const name = yield* projectChannelName(slug)
     yield* createEntity({
       id: entityOf(channelId),
       type: "channel",
@@ -258,6 +271,35 @@ export const insertProjectChannel = (projectId: ProjectId, key: string, userId: 
     yield* channelStore.setUserGrant(channelId, userId, "manager", userId)
     yield* authz.rebuild({ containerId: entityOf(channelId) })
     return channelId
+  })
+
+/**
+ * After a project's slug changed from `from` to `to`: its channel follows when its name still came
+ * from the slug (`from`, or `from-2`… when a public channel had it); a name changed by hand stays.
+ */
+export const renameProjectChannel = (projectId: ProjectId, from: string, to: string) =>
+  Effect.gen(function* () {
+    const channelStore = yield* ChannelStore
+    const channel = yield* channelStore.findProjectChannel(projectId)
+    if (channel === undefined) return
+    const fromSlug =
+      channel.name === from ||
+      (channel.name.startsWith(`${from}-`) &&
+        /^[1-9][0-9]*$/.test(channel.name.slice(from.length + 1)))
+    if (!fromSlug) return
+    const name = yield* projectChannelName(to)
+    yield* channelStore
+      .updateChannel(channel.id, { name, topic: channel.topic })
+      .pipe(Effect.catchTag("UniqueViolation", Effect.die))
+    const version = yield* touchEntity(entityOf(channel.id), {
+      title: name,
+      searchText: channelSearchText(name, channel.topic),
+    })
+    yield* emitChannel(
+      { id: channel.id, projectId, version },
+      yield* currentUser("channel.update"),
+      "updated",
+    )
   })
 
 export const updateChannel = Command.make("channel.update", {

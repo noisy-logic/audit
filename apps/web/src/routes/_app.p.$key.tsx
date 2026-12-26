@@ -3,7 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/solid-router"
 import { ProjectScope } from "../projects/project-context.tsx"
 
 export const Route = createFileRoute("/_app/p/$key")({
-  // `/p/eng/t/1` and the bare `/p/ENG` lead to the canonical address, so keys typed by hand work.
+  // `/p/Engineering/t/1` and the bare `/p/engineering` lead to the canonical address.
   beforeLoad: ({ location }) => {
     const href = canonicalProjectHref(location.href)
     if (href !== null) throw redirect({ href, replace: true })
@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_app/p/$key")({
   component: () => {
     const params = Route.useParams()
     return (
-      <ProjectScope projectKey={params().key}>
+      <ProjectScope address={params().key}>
         <Outlet />
       </ProjectScope>
     )

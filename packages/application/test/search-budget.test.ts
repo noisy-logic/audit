@@ -25,7 +25,7 @@ beforeAll(async () => {
   const hidden = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "SECRET", name: "Secret", visibility: "restricted" }))
+  )(createProject.execute({ name: "Secret", visibility: "restricted" }))
   // Hidden matches in bulk, newer than the visible ones so they rank first.
   await database.superuser`
     insert into entities (type, project_id, parent_id, title, created_by, updated_at, search)
@@ -36,7 +36,7 @@ beforeAll(async () => {
   const open = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "PUBLIC", name: "Public", visibility: "workspace" }))
+  )(createProject.execute({ name: "Public", visibility: "workspace" }))
   const board = (await runAs(
     database,
     owner.actor,

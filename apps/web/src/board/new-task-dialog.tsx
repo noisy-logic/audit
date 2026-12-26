@@ -101,7 +101,7 @@ export const NewTaskDialog = (props: {
           },
         }),
       )
-      announce(t`Added ${task.key}: ${task.title}`)
+      announce(t`Added ${task.ref}: ${task.title}`)
       clear()
       await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
       props.onOpenChange(false)

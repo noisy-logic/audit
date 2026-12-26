@@ -202,9 +202,9 @@ const ProjectRows = (props: {
       <For each={ordered().slice(0, SHOWN_PROJECTS)}>
         {(project) => (
           <SidebarSubItem
-            label={project.name}
-            href={`/p/${project.key}/board`}
-            current={props.pathname.startsWith(`/p/${project.key}/`)}
+            label={project.name!}
+            href={`/p/${project.slug!}/board`}
+            current={props.pathname.startsWith(`/p/${project.slug!}/`)}
           />
         )}
       </For>
@@ -241,7 +241,7 @@ const Recents = (props: {
               title={hit.title}
               area={
                 hit.type === "task"
-                  ? t`Task · ${projectOf(hit)?.key ?? ""}`
+                  ? t`Task · ${projectOf(hit)?.name ?? ""}`
                   : (projectOf(hit)?.name ?? "")
               }
               current={props.pathname === hit.url}

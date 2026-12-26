@@ -99,7 +99,7 @@ export function matchesTaskQuery(task: TaskCard, query: ListTasksQuery): boolean
   if (
     text !== undefined &&
     !task.title.toLowerCase().includes(text) &&
-    !task.key.toLowerCase().includes(text)
+    !task.ref.toLowerCase().includes(text)
   ) {
     return false
   }

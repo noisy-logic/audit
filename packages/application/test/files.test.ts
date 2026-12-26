@@ -49,7 +49,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "FILESA", name: "Files", visibility: "restricted" }))
+  )(createProject.execute({ name: "Files", visibility: "restricted" }))
   projectId = project.id as ProjectId
 }, 30_000)
 
@@ -150,7 +150,7 @@ describe("attaching files to a message", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "FILESV", name: "Files viewers", visibility: "restricted" }))
+    )(createProject.execute({ name: "Files viewers", visibility: "restricted" }))
     await runAs(
       database,
       owner.actor,
@@ -202,7 +202,7 @@ describe("file purge and orphan cleanup", () => {
     const parent = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "FILESC", name: "Racer", visibility: "workspace" }))
+    )(createProject.execute({ name: "Racer", visibility: "workspace" }))
     const parentId = parent.id as ProjectId
     const ref = await runAs(
       database,
@@ -233,7 +233,7 @@ describe("file purge and orphan cleanup", () => {
     const parent = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "FILESB", name: "Doomed", visibility: "workspace" }))
+    )(createProject.execute({ name: "Doomed", visibility: "workspace" }))
     const doomedId = parent.id as ProjectId
     const ref = await runAs(
       database,
@@ -272,7 +272,7 @@ describe("file purge and orphan cleanup", () => {
     const parent = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "FILESR", name: "Comeback", visibility: "workspace" }))
+    )(createProject.execute({ name: "Comeback", visibility: "workspace" }))
     const comebackId = parent.id as ProjectId
     const ref = await runAs(
       database,

@@ -60,12 +60,12 @@ export const openDailyNoteMutation = (queryClient: QueryClient) =>
 /** Where a new note opens: with `template`, the editor fills the empty note from it. */
 export const newDocHref = (
   docId: string,
-  projectKey: string | null,
+  projectSlug: string | null,
   template: string | null,
 ): string =>
   template === null || template === "blank"
-    ? docHref(docId, projectKey)
-    : `${docHref(docId, projectKey)}?template=${encodeURIComponent(template)}`
+    ? docHref(docId, projectSlug)
+    : `${docHref(docId, projectSlug)}?template=${encodeURIComponent(template)}`
 
 export interface ImportMarkdownInput {
   readonly file: File

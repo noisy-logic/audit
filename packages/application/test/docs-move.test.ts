@@ -34,7 +34,7 @@ describe("moving out of a project", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "MOVA", name: "Leaving", visibility: "workspace" }))
+    )(createProject.execute({ name: "Leaving", visibility: "workspace" }))
     const projectId = project.id as ProjectId
     const doc = await runAs(
       database,
@@ -84,7 +84,7 @@ describe("moving out of a project", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "MOVB", name: "Leaving too", visibility: "workspace" }))
+    )(createProject.execute({ name: "Leaving too", visibility: "workspace" }))
     const projectId = project.id as ProjectId
     const as = runAs(database, owner.actor)
     const folder = await as(createFolder.execute({ parentId: projectId, title: "Handbook" }))

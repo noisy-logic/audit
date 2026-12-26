@@ -34,12 +34,12 @@ interface EntityRow {
   readonly id: string
   readonly type: EntityType
   readonly title: string
-  readonly project_key: string | null
+  readonly project_slug: string | null
   readonly number: number | null
 }
 
 /** The columns of `GraphEntityRow` for the entity under alias `e`. */
-const entityColumns = sql`e.id, e.type, e.title, p.key as project_key, t.number`
+const entityColumns = sql`e.id, e.type, e.title, p.slug as project_slug, t.number`
 const entityJoins = sql`
   left join projects p on p.id = coalesce(e.project_id, case when e.type = 'project' then e.id end)
   left join tasks t on t.id = e.id`
@@ -48,7 +48,7 @@ const toEntity = (row: EntityRow): GraphEntityRow => ({
   id: row.id as EntityId,
   type: row.type,
   title: row.title,
-  projectKey: row.project_key,
+  projectSlug: row.project_slug,
   number: row.number,
 })
 

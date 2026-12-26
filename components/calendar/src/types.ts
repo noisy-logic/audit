@@ -128,7 +128,9 @@ export interface EventOccurrence {
 /** A task due in the window, as the calendar shows it beside the events. */
 export interface DueTask {
   readonly id: string
-  readonly key: string
+  /** `engineering#34`. */
+  readonly ref: string
+  readonly number: number
   readonly title: string
   readonly projectId: string
   readonly dueAt: Date

@@ -4,6 +4,7 @@
  * What features keep for the person comes as their own sections (`PersonalData.export`), and what
  * components keep as `components`.
  */
+import { taskRef } from "@audit/domain/projects/refs"
 import { CurrentActor } from "@audit/domain/actor"
 import { NotFound } from "@audit/domain/errors"
 import type { UserId } from "@audit/domain/ids"
@@ -42,7 +43,7 @@ export const buildPersonalExport = (userId: UserId) =>
       notificationPrefs: prefs,
       tasks: taskRows.map((row) => ({
         id: row.id,
-        key: row.key,
+        ref: taskRef(row.projectSlug, row.number),
         title: row.title,
         createdByMe: row.createdBy === userId,
         assignedToMe: row.assignedToMe,

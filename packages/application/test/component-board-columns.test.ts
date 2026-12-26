@@ -22,7 +22,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "SEC", name: "Secret", visibility: "restricted" }))
+  )(createProject.execute({ name: "Secret", visibility: "restricted" }))
   boardId = (await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId)))!
 })
 

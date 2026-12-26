@@ -1,7 +1,8 @@
 import { LinkButton } from "@audit/kit/button"
 import { createMedia, PHONE } from "@audit/kit/media.ts"
 import { SidePanel } from "@audit/kit/sheet"
-import { cardStep, locate, taskNumber } from "@audit/web-core/board/model"
+import { shortTaskRef } from "@audit/domain/projects/refs"
+import { cardStep, locate } from "@audit/web-core/board/model"
 import { taskHref } from "@audit/web-core/entity-links"
 import { registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { t } from "@lingui/core/macro"
@@ -93,17 +94,18 @@ export const createBoardPanel = (options: {
       { defer: true },
     ),
   )
-  const shownKey = () => `${scope.project.key}-${panelTask() ?? ""}`
-  // The card is found by its key once; after that, by its id while it keeps that key.
+  // Inside its own project a task is named by its number alone.
+  const shownRef = () => shortTaskRef(panelTask() ?? 0)
+  // The card is found by its number once; after that, by its id while it keeps that number.
   let lastShown: TaskCard | undefined
   const shownCard = createMemo(() => {
-    if (panelTask() === undefined) return undefined
-    const key = shownKey()
+    const number = panelTask()
+    if (number === undefined) return undefined
     const tasks = data.tasks()
     const known = lastShown === undefined ? undefined : tasks.get(lastShown.id)
-    if (known?.key === key) return (lastShown = known)
+    if (known?.number === number) return (lastShown = known)
     lastShown = undefined
-    for (const task of tasks.values()) if (task.key === key) return (lastShown = task)
+    for (const task of tasks.values()) if (task.number === number) return (lastShown = task)
     return undefined
   })
   const openId = () => (open() ? shownCard()?.id : undefined)
@@ -111,7 +113,7 @@ export const createBoardPanel = (options: {
   const [loadedTitle, setLoadedTitle] = createSignal("")
   const shownTitle = () => shownCard()?.title ?? loadedTitle()
   createEffect(() =>
-    options.onTitle(!open() || shownTitle() === "" ? undefined : `${shownKey()} ${shownTitle()}`),
+    options.onTitle(!open() || shownTitle() === "" ? undefined : `${shownRef()} ${shownTitle()}`),
   )
 
   /** Where the board was before it moved for the open card, and where it moved to. */
@@ -270,7 +272,7 @@ export const createBoardPanel = (options: {
         const task = next === undefined ? undefined : data.tasks().get(next)
         if (task === undefined) return
         event.preventDefault()
-        options.update({ task: Number(taskNumber(task.key)), comment: undefined }, true)
+        options.update({ task: task.number, comment: undefined }, true)
       },
     })
     onCleanup(stop)
@@ -300,7 +302,7 @@ export const createBoardPanel = (options: {
             })
           }}
         >
-          {shownKey()}
+          {shownRef()}
           <Show when={shownTitle()}>{(title) => <span class="sr-only">: {title()}</span>}</Show>
         </span>
       }
@@ -309,7 +311,7 @@ export const createBoardPanel = (options: {
           variant="ghost"
           size="sm"
           icon={ArrowUpRight}
-          href={taskHref(scope.project.key, panelTask() ?? 0)}
+          href={taskHref(scope.project.slug!, panelTask() ?? 0)}
         >
           {t`Open as page`}
         </LinkButton>

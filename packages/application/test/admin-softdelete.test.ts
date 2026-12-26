@@ -63,7 +63,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "SOFTD", name: "Soft delete", visibility: "workspace" }))
+  )(createProject.execute({ name: "Soft delete", visibility: "workspace" }))
   projectId = project.id as EntityId
   boardId = (await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId))) as BoardId
   await runAs(
@@ -213,7 +213,7 @@ describe("soft-delete retention", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key, name: "Restore me", visibility: "workspace" }))
+    )(createProject.execute({ name: "Restore me", visibility: "workspace" }))
     const restoredBoard = (await runAs(
       database,
       owner.actor,

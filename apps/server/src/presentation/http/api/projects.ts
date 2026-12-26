@@ -1,12 +1,14 @@
 /** Handlers for the `projects` API group. */
 import * as projectCommands from "@audit/application/projects/commands"
 import * as projectQueries from "@audit/application/projects/queries"
+import { projectAt } from "@audit/application/projects/slugs"
 import type { GroupHandlers } from "../contract/handlers.ts"
 import type { ServerServices } from "../services.ts"
 
 export const projectsHandlers: GroupHandlers<"projects", ServerServices> = {
   list: () => projectQueries.sidebarProjects(),
   adminList: () => projectQueries.adminProjects(),
+  at: ({ params }) => projectAt(params.address),
   create: ({ payload }) => projectCommands.createProject.execute(payload),
   get: ({ params }) => projectQueries.projectDetailFor(params.projectId),
   update: ({ params, payload }) =>
