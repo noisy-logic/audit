@@ -371,3 +371,13 @@ test("events of installations not confirmed here are ignored", async () => {
     await host.sql.unsafe("select 1 from repositories where id = $1", [theirs.id]),
   ).toHaveLength(0)
 })
+
+test("someone installing or removing the app on their own account drops nobody's answers", async () => {
+  const stranger = fake.user("mallory")
+  const other = fake.install(stranger, [fake.repo("mallory", "thing")])
+  const before = host.invalidations.length
+  await fake.deliver("installation", { action: "created", installation: { id: other } })
+  await fake.deliver("installation", { action: "deleted", installation: { id: other } })
+  await host.runJobs()
+  expect(host.invalidations.slice(before)).toEqual([])
+})

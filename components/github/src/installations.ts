@@ -99,8 +99,8 @@ export class Installations {
 
   /** Forgets an installation here (GitHub keeps it until someone uninstalls the app there). */
   async remove(app: App, id: number, as: Acting | null): Promise<void> {
-    const removed = await this.host.db.query<{ account_login: string }>(
-      "delete from installations where app = $1 and id = $2 returning account_login",
+    const removed = await this.host.db.query<{ account_login: string; confirmed_at: Date | null }>(
+      "delete from installations where app = $1 and id = $2 returning account_login, confirmed_at",
       [app.id, id],
     )
     await this.host.db.query(
@@ -108,7 +108,8 @@ export class Installations {
       [app.id, id],
     )
     this.apps.forget(app.id, id)
-    await this.changed(app.host)
+    // Anyone can install a public app: one never confirmed here changed nothing anyone sees.
+    if (removed[0] !== undefined && removed[0].confirmed_at !== null) await this.changed(app.host)
     if (as !== null && removed.length > 0) {
       await this.host.trail.record({
         action: "installation.removed",
@@ -137,8 +138,9 @@ export class Installations {
     await this.note(app, now)
     this.apps.forget(app.id, id)
     const known = await this.apps.installation(app.id, id)
-    if (known?.confirmed === true && !known.suspended)
-      await this.repositories.syncInstallation(app.id, id)
+    // Anyone can install a public app: one not confirmed here changes nothing anyone sees.
+    if (known?.confirmed !== true) return
+    if (!known.suspended) await this.repositories.syncInstallation(app.id, id)
     await this.changed(app.host)
   }
 }
