@@ -42,3 +42,10 @@ export const seedPositions = (count: number): Float32Array => {
   }
   return positions
 }
+
+/**
+ * Starts the layout worker (ForceAtlas2 over graphology, off the main thread). The bundler builds
+ * the worker from this module's address.
+ */
+export const startLayoutWorker = (): Worker =>
+  new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" })

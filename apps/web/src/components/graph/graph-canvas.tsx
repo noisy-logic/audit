@@ -24,15 +24,16 @@ import { DEFAULT_STYLES, Sigma } from "sigma"
 import type { Graph as GraphData, GraphNode, GraphNodeType } from "@audit/domain/graph/schema"
 import { useTheme } from "@audit/ui/theme.tsx"
 import { directionOf, nextInDirection } from "@audit/web-core/graph/nav"
-import { createGraphTrace } from "./graph-trace.ts"
-import { LayoutGate, STILL_AFTER_MS } from "./layout-gate.ts"
+import { createGraphTrace } from "@audit/web-core/graph/trace"
+import { LayoutGate, STILL_AFTER_MS } from "@audit/web-core/graph/layout-gate"
 import {
   type LayoutControl,
   layoutIterations,
+  startLayoutWorker,
   type LayoutTick,
   seedPositions,
-} from "./layout-protocol.ts"
-import { NODE_COLORS } from "./node-colors.ts"
+} from "@audit/web-core/graph/layout-protocol"
+import { NODE_COLORS } from "@audit/web-core/graph/node-colors"
 import { nodeMenuTarget } from "./node-target.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
@@ -268,7 +269,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
       if (target !== undefined) callbacks.current.onOpen(target)
     })
 
-    const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" })
+    const worker = startLayoutWorker()
     const run = Date.now()
     const control = (type: LayoutControl["type"]) => {
       trace.note(`worker-${type}`)

@@ -9,7 +9,7 @@ import { lazy, Suspense } from "react"
 import type { Graph, GraphNode, GraphNodeType } from "@audit/domain/graph/schema"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { nodeHref } from "./node-target.ts"
-import { NODE_COLORS } from "./node-colors.ts"
+import { NODE_COLORS } from "@audit/web-core/graph/node-colors"
 
 const GraphCanvas = lazy(() => import("./graph-canvas.tsx"))
 
