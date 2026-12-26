@@ -159,15 +159,28 @@
   }
 }
 
+/*
+ * The shine moves as a transform of a layer two gradients wide, so the compositor runs it and the
+ * page neither paints nor lays out while a placeholder waits.
+ */
 @utility skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton) 0%,
-    var(--skeleton-shine) 50%,
-    var(--skeleton) 100%
-  );
-  background-size: 200% 100%;
-  animation: var(--animate-shimmer);
+  position: relative;
+  overflow: hidden;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 400%;
+    background: linear-gradient(
+      90deg,
+      var(--skeleton) 0%,
+      var(--skeleton-shine) 50%,
+      var(--skeleton) 100%
+    );
+    background-size: 50% 100%;
+    animation: var(--animate-shimmer);
+  }
 }
 
 /*

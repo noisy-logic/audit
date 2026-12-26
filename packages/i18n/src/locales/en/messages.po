@@ -1250,6 +1250,10 @@ msgstr "Add column"
 #~ msgid "Add to team"
 #~ msgstr "Add to team"
 
+#: ../web-core/src/board/mutations.ts
+#~ msgid "Added : "
+#~ msgstr "Added : "
+
 #. placeholder {0}: task.key
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"

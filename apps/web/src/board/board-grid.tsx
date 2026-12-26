@@ -1,7 +1,7 @@
 import type { ColumnId, TaskId } from "@audit/domain/ids"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import { Board } from "@audit/kit/board"
-import type { MenuEntry } from "@audit/kit/menu"
+import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { cx } from "@audit/kit/recipes.ts"
 import { entityActions } from "@audit/web-core/actions/entity"
 import { taskNumber } from "@audit/web-core/board/model"
@@ -13,7 +13,7 @@ import { useNavigate } from "@tanstack/solid-router"
 import Plus from "lucide-solid/icons/plus"
 import SquareCheck from "lucide-solid/icons/square-check"
 import SquareX from "lucide-solid/icons/square-x"
-import { createSignal, For, Show } from "solid-js"
+import { createMemo, createSelector, createSignal, For, Show } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
 import { ColumnView } from "./board-column.tsx"
 import type { BoardColumn, BoardData } from "./board-data.ts"
@@ -83,9 +83,45 @@ export const BoardGrid = (props: {
     )
   }
 
+  // One menu for the whole board, built for the card it opens on and only while it is open:
+  // a card carries a plain "…" button instead of menus of its own.
+  const [menuFor, setMenuFor] = createSignal<string>()
+  const [menuOpen, setMenuOpen] = createSignal(false)
+  let openMenuAt: ((anchor: HTMLElement, fromKeyboard: boolean) => void) | undefined
+  const menuEntries = (): ReadonlyArray<MenuEntry> => {
+    const id = menuFor()
+    const task = id === undefined ? undefined : data().tasks().get(id)
+    if (id === undefined || task === undefined) return []
+    const selected = selection().selected().has(id)
+    return [
+      {
+        label: selected ? t`Deselect` : t`Select`,
+        icon: selected ? SquareX : SquareCheck,
+        onSelect: () => selection().toggle(id, !selected),
+      },
+      { type: "separator" as const },
+      ...(props.editable ? [props.reorder.menu(id)] : []),
+      ...taskMenu(task),
+    ]
+  }
+
+  // Each card listens to its own answer: a change of the tab stop, the selection, the open task
+  // or the carried cards redraws the cards it concerns, not every card on the board.
+  const isTabStop = createSelector(() => selection().tabStop())
+  const isSelected = createSelector(
+    () => selection().selected(),
+    (id: string, selected) => selected.has(id),
+  )
+  const selecting = createMemo(() => selection().selected().size > 0)
+  const isOpen = createSelector(() => props.search.task)
+  const isCarried = createSelector(
+    () => drag().state()?.ids,
+    (id: string, ids) => ids?.includes(id) === true,
+  )
+  const hasMenu = createSelector(() => (menuOpen() ? menuFor() : undefined))
+
   const card = (id: string) => {
     const task = () => data().tasks().get(id)
-    const selected = () => selection().selected().has(id)
     return (
       <Show when={task()}>
         {(shown) => (
@@ -93,28 +129,20 @@ export const BoardGrid = (props: {
             task={shown()}
             people={(ids) => ids.map((user) => ({ name: data().memberNames().get(user) ?? "?" }))}
             labelNames={(ids) => ids.flatMap((label) => data().labelNames().get(label) ?? [])}
-            active={selection().tabStop() === id}
-            selected={selected()}
-            selecting={selection().selected().size > 0}
-            open={props.search.task === Number(taskNumber(shown().key))}
-            carried={drag().state()?.ids.includes(id) === true}
+            active={isTabStop(id)}
+            selected={isSelected(id)}
+            selecting={selecting()}
+            open={isOpen(Number(taskNumber(shown().key)))}
+            carried={isCarried(id)}
             editable={props.editable}
-            menu={() => [
-              {
-                label: selected() ? t`Deselect` : t`Select`,
-                icon: selected() ? SquareX : SquareCheck,
-                onSelect: () => selection().toggle(id, !selected()),
-              },
-              { type: "separator" as const },
-              ...(props.editable ? [props.reorder.menu(id)] : []),
-              ...taskMenu(shown()),
-            ]}
+            menuOpen={hasMenu(id)}
+            onMenu={(anchor, fromKeyboard) => openMenuAt?.(anchor, fromKeyboard)}
             onMenuOpen={() => prefetchMenu(id)}
             onOpen={(event) => {
               if (drag().consumedClick()) return
               // Ctrl/⌘+click adds a card to the selection, Shift+click the run from the last one
               // picked; a plain click opens the task.
-              if (event.ctrlKey || event.metaKey) selection().toggle(id, !selected())
+              if (event.ctrlKey || event.metaKey) selection().toggle(id, !isSelected(id))
               else if (event.shiftKey) selection().selectRun(id)
               else openTask(shown().key)
             }}
@@ -136,62 +164,79 @@ export const BoardGrid = (props: {
   }
 
   return (
-    <Board
-      ref={(element) => selection().setBoard(element)}
-      label={t`Tasks by column`}
-      class={cx(
-        "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10",
-        data().view.isPlaceholderData && "opacity-60",
-      )}
+    <ContextMenu
+      class="flex min-h-0 flex-1 flex-col"
+      entries={menuEntries()}
+      accepts={(target) => {
+        const id = target.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"]
+        if (id === undefined) return false
+        // The menu keeps the card it opened for until it closes.
+        if (!menuOpen()) setMenuFor(id)
+        return true
+      }}
+      onOpenChange={setMenuOpen}
+      opener={(openAt) => (openMenuAt = openAt)}
     >
-      {/* Keyed by id: a column keeps its element (and the focus in it) when the board changes. */}
-      <For
-        each={data()
-          .columns()
-          .map((column) => column.id)}
+      <Board
+        ref={(element) => selection().setBoard(element)}
+        label={t`Tasks by column`}
+        class={cx(
+          "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10",
+          data().view.isPlaceholderData && "opacity-60",
+        )}
       >
-        {(columnId, index) => {
-          const column = () => data().column(columnId) as BoardColumn
-          return (
-            <ColumnView
-              column={column()}
-              ids={data().lanes()[columnId] ?? []}
-              collapsed={selection().collapsed().has(columnId)}
-              onCollapsedChange={(value) => selection().setCollapsed(columnId, value)}
-              entries={[
-                ...(props.manageable
-                  ? [...props.dialogs.columnMenu(column(), index()), { type: "separator" as const }]
-                  : []),
-                { label: t`Collapse`, onSelect: () => selection().setCollapsed(columnId, true) },
-              ]}
-              editable={props.editable}
-              filtered={data().filtered()}
-              drag={drag()}
-              exposeReveal={(reveal) => selection().reveals.set(columnId, reveal)}
-              quickAddRef={(element) => selection().quickAdds.set(columnId, element)}
-              onQuickAddEscape={() => props.keyboard.quickAddEscape()}
-              onQuickAdd={(title) =>
-                data()
-                  .create({ title, columnId: columnId as ColumnId })
-                  .then(props.dialogs.showAdded)
-              }
-              loadingMore={data().loading().has(columnId)}
-              onLoadMore={() => void data().loadNext(columnId)}
-              card={card}
-            />
-          )
-        }}
-      </For>
-      <Show when={props.manageable}>
-        <button
-          type="button"
-          class="flex h-10 w-64 shrink-0 items-center gap-2 rounded-lg border border-dashed border-line px-3 text-sm font-medium text-fg-subtle hover:bg-tint hover:text-fg pointer-coarse:min-h-11"
-          onClick={() => props.dialogs.newColumn()}
+        {/* Keyed by id: a column keeps its element (and the focus in it) when the board changes. */}
+        <For
+          each={data()
+            .columns()
+            .map((column) => column.id)}
         >
-          <Plus size={16} aria-hidden="true" />
-          {t`Add column`}
-        </button>
-      </Show>
-    </Board>
+          {(columnId, index) => {
+            const column = () => data().column(columnId) as BoardColumn
+            return (
+              <ColumnView
+                column={column()}
+                ids={data().lanes()[columnId] ?? []}
+                collapsed={selection().collapsed().has(columnId)}
+                onCollapsedChange={(value) => selection().setCollapsed(columnId, value)}
+                entries={[
+                  ...(props.manageable
+                    ? [
+                        ...props.dialogs.columnMenu(column(), index()),
+                        { type: "separator" as const },
+                      ]
+                    : []),
+                  { label: t`Collapse`, onSelect: () => selection().setCollapsed(columnId, true) },
+                ]}
+                editable={props.editable}
+                filtered={data().filtered()}
+                drag={drag()}
+                exposeReveal={(reveal) => selection().reveals.set(columnId, reveal)}
+                quickAddRef={(element) => selection().quickAdds.set(columnId, element)}
+                onQuickAddEscape={() => props.keyboard.quickAddEscape()}
+                onQuickAdd={(title) =>
+                  data()
+                    .create({ title, columnId: columnId as ColumnId })
+                    .then(props.dialogs.showAdded)
+                }
+                loadingMore={data().loading().has(columnId)}
+                onLoadMore={() => void data().loadNext(columnId)}
+                card={card}
+              />
+            )
+          }}
+        </For>
+        <Show when={props.manageable}>
+          <button
+            type="button"
+            class="flex h-10 w-64 shrink-0 items-center gap-2 rounded-lg border border-dashed border-line px-3 text-sm font-medium text-fg-subtle hover:bg-tint hover:text-fg pointer-coarse:min-h-11"
+            onClick={() => props.dialogs.newColumn()}
+          >
+            <Plus size={16} aria-hidden="true" />
+            {t`Add column`}
+          </button>
+        </Show>
+      </Board>
+    </ContextMenu>
   )
 }

@@ -5,6 +5,7 @@ import { Authentication } from "../http.ts"
 import { BoardId, ColumnId, CommentId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
 import { ProjectKey } from "@audit/domain/projects/schema"
 import {
+  BoardCardState,
   BoardColumnPage,
   BoardColumnQuery,
   BoardPage,
@@ -26,6 +27,7 @@ import {
   SavedFilter,
   TaskCard,
   TaskDetail,
+  TaskFilter,
   TaskListResult,
   UpdateCommentInput,
   UpdateTaskInput,
@@ -58,6 +60,14 @@ export const TasksApi = HttpApiGroup.make("tasks")
       params: { boardId: BoardId, columnId: ColumnId },
       query: BoardColumnQuery,
       success: BoardColumnPage,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("boardCard", "/api/boards/:boardId/tasks/:taskId/card", {
+      params: { boardId: BoardId, taskId: TaskId },
+      query: TaskFilter,
+      success: BoardCardState,
       error: CommandErrors,
     }),
   )

@@ -157,6 +157,17 @@ export const BoardColumnPage = Schema.Struct({
 })
 export type BoardColumnPage = typeof BoardColumnPage.Type
 
+/**
+ * One task as a board under filters shows it, for a change made elsewhere: its card, `null` when
+ * the caller cannot see it or it does not match, and every column's count under the same filters
+ * (a column missing from `counts` has none).
+ */
+export const BoardCardState = Schema.Struct({
+  card: Schema.NullOr(TaskCard),
+  counts: Schema.Array(Schema.Struct({ columnId: ColumnId, taskCount: Schema.Int })),
+})
+export type BoardCardState = typeof BoardCardState.Type
+
 export const TaskGroup = Schema.Struct({
   key: Schema.String,
   label: Schema.String,

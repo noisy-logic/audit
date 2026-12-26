@@ -1224,6 +1224,10 @@ msgstr ""
 #~ msgid "Add to team"
 #~ msgstr ""
 
+#: ../web-core/src/board/mutations.ts
+#~ msgid "Added : "
+#~ msgstr ""
+
 #. placeholder {0}: task.key
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"

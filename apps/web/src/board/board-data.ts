@@ -101,7 +101,22 @@ export const useBoardData = (props: BoardScope): BoardData => {
   const columns = () => view.data?.columns ?? []
   const column = (id: string | undefined): BoardColumn | undefined =>
     columns().find((candidate) => candidate.id === id)
-  const lanes = createMemo(() => (view.data === undefined ? {} : lanesOf(view.data)))
+  // A column whose cards did not change keeps its array, so only the columns a change touched
+  // lay their rows out again.
+  const lanes = createMemo<Lanes>((previous) => {
+    if (view.data === undefined) return {}
+    const next: Record<string, ReadonlyArray<string>> = { ...lanesOf(view.data) }
+    for (const [id, ids] of Object.entries(next)) {
+      const before = previous[id]
+      if (
+        before !== undefined &&
+        before.length === ids.length &&
+        before.every((card, at) => card === ids[at])
+      )
+        next[id] = before
+    }
+    return next
+  }, {})
   const tasks = createMemo(() => {
     const byId = new Map<string, TaskCard>()
     for (const entry of columns()) for (const task of entry.tasks) byId.set(task.id, task)

@@ -8,7 +8,16 @@ import { useStrings } from "@audit/kit/strings"
 import { t } from "@lingui/core/macro"
 import { createVirtualizer } from "@tanstack/solid-virtual"
 import Plus from "lucide-solid/icons/plus"
-import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js"
 import type { BoardDrag } from "./drag.ts"
 
 type Column = BoardView["columns"][number]
@@ -52,17 +61,22 @@ export const ColumnView = (props: ColumnViewProps) => {
   const [attachedScroller, attachScroller] = createAttachedRef<HTMLDivElement>()
   let section: HTMLDivElement | undefined
   let quickAdd: HTMLInputElement | undefined
+  // A new function for each new order, and only then: the virtualizer lays out its rows again
+  // when the count or this function changes (a card moved within its column keeps the count),
+  // and a change elsewhere on the board leaves this column's rows alone.
+  const ids = createMemo(() => props.ids)
+  const keyOf = createMemo(() => {
+    const order = ids()
+    return (index: number) => order[index] ?? index
+  })
   const virtualizer = createVirtualizer({
     get count() {
-      return props.ids.length
+      return ids().length
     },
     getScrollElement: () => attachedScroller() ?? null,
     estimateSize: () => ESTIMATE + GAP,
-    // A new function for each new order: the virtualizer lays out its rows again only when the
-    // count or this function changes, and a card moved within its column keeps the count.
     get getItemKey() {
-      const ids = props.ids
-      return (index: number) => ids[index] ?? index
+      return keyOf()
     },
     overscan: 6,
   })
@@ -195,7 +209,8 @@ export const ColumnView = (props: ColumnViewProps) => {
             )}
           </Show>
         </ul>
-        <Show when={props.column.nextCursor !== null}>
+        {/* Only while the next page is on its way: an idle column animates nothing. */}
+        <Show when={props.loadingMore}>
           <div class="flex flex-col gap-2" aria-hidden="true">
             <Skeleton class="h-16 w-full rounded-lg" />
           </div>

@@ -1,6 +1,5 @@
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import { BoardCard } from "@audit/kit/board"
-import { ContextMenu, Menu, type MenuEntry } from "@audit/kit/menu"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import Ellipsis from "lucide-solid/icons/ellipsis"
@@ -25,7 +24,11 @@ export interface TaskCardViewProps {
   /** Carried in a drag: it stays in place, faded. */
   readonly carried: boolean
   readonly editable: boolean
-  readonly menu: () => ReadonlyArray<MenuEntry>
+  /** The board's menu is open for this card. */
+  readonly menuOpen: boolean
+  /** "…" was pressed: the board's menu opens under it (`fromKeyboard`: on its first item). */
+  readonly onMenu: (anchor: HTMLElement, fromKeyboard: boolean) => void
+  /** The menu is about to open (right click or "…"): the task's details may be fetched. */
   readonly onMenuOpen: () => void
   readonly onOpen: (event: MouseEvent) => void
   readonly onFocus: () => void
@@ -41,8 +44,8 @@ const SHOWN_TAGS = 3
 
 /**
  * A card of the board: the kit's card (title first; key, priority, due date and counts on one
- * line) with a grip, a select box and the task's menu, which show on hover and focus. The title
- * opens the task; right click and Shift+F10 open the same menu as "…".
+ * line) with a grip, a select box and "…", which show on hover and focus. The title opens the
+ * task; "…", right click and Shift+F10 open the board's one menu for this card.
  */
 export const TaskCardView = (props: TaskCardViewProps) => {
   let item: HTMLDivElement | undefined
@@ -60,106 +63,101 @@ export const TaskCardView = (props: TaskCardViewProps) => {
     "pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
   )
   return (
-    <ContextMenu entries={props.menu()} class="block">
-      <div
-        ref={(element) => (item = element)}
-        data-task-id={props.task.id}
-        class={cx("rounded-lg", props.carried && "opacity-40")}
-        onPointerDown={(event) => {
-          if (
-            !props.editable ||
-            (event.target instanceof Element && event.target.closest("[data-control]") !== null)
-          )
-            return
-          props.onPress(event, item as HTMLElement)
+    <div
+      ref={(element) => (item = element)}
+      data-task-id={props.task.id}
+      class={cx("rounded-lg", props.carried && "opacity-40")}
+      onPointerDown={(event) => {
+        if (
+          !props.editable ||
+          (event.target instanceof Element && event.target.closest("[data-control]") !== null)
+        )
+          return
+        props.onPress(event, item as HTMLElement)
+      }}
+      onContextMenu={() => props.onMenuOpen()}
+    >
+      <BoardCard
+        taskKey={props.task.key}
+        title={props.task.title}
+        selected={props.selected || props.open}
+        priority={props.task.priority === "none" ? undefined : props.task.priority}
+        due={dueLabel(props.task)}
+        people={props.people(props.task.assignees)}
+        comments={props.task.commentCount}
+        checklist={
+          props.task.subtaskCount > 0
+            ? { done: props.task.subtasksDone, total: props.task.subtaskCount }
+            : undefined
+        }
+        tags={tags()}
+        titleButton={{
+          id: `board-card-${props.task.id}`,
+          tabIndex: tabIndex(),
+          "data-card-title": "",
+          "aria-current": props.open ? "true" : undefined,
+          onFocus: () => props.onFocus(),
+          onKeyDown: (event) => props.onTitleKey(event),
+          onClick: (event: MouseEvent) => props.onOpen(event),
         }}
-        onContextMenu={() => props.onMenuOpen()}
-      >
-        <BoardCard
-          taskKey={props.task.key}
-          title={props.task.title}
-          selected={props.selected || props.open}
-          priority={props.task.priority === "none" ? undefined : props.task.priority}
-          due={dueLabel(props.task)}
-          people={props.people(props.task.assignees)}
-          comments={props.task.commentCount}
-          checklist={
-            props.task.subtaskCount > 0
-              ? { done: props.task.subtasksDone, total: props.task.subtaskCount }
-              : undefined
-          }
-          tags={tags()}
-          titleButton={{
-            id: `board-card-${props.task.id}`,
-            tabIndex: tabIndex(),
-            "data-card-title": "",
-            "aria-current": props.open ? "true" : undefined,
-            onFocus: () => props.onFocus(),
-            onKeyDown: (event) => props.onTitleKey(event),
-            onClick: (event: MouseEvent) => props.onOpen(event),
-          }}
-          selecting={props.selecting}
-          grip={
-            <Show when={props.editable}>
-              {/* Mouse and touch drag the whole card; the grip is the keyboard's and screen readers' handle. */}
-              <button
-                type="button"
-                data-control=""
-                data-grip=""
-                data-grip-for={props.task.id}
-                tabIndex={tabIndex()}
-                aria-label={t`Drag ${props.task.key}`}
-                aria-roledescription={t`draggable card`}
-                class={cx(control, "sr-only focus-visible:not-sr-only")}
-                onKeyDown={(event) => props.onGripKey(event)}
-                onBlur={() => props.onGripBlur()}
-              >
-                <GripVertical size={14} aria-hidden="true" />
-              </button>
-            </Show>
-          }
-          select={
+        selecting={props.selecting}
+        grip={
+          <Show when={props.editable}>
+            {/* Mouse and touch drag the whole card; the grip is the keyboard's and screen readers' handle. */}
             <button
               type="button"
-              role="checkbox"
               data-control=""
+              data-grip=""
+              data-grip-for={props.task.id}
               tabIndex={tabIndex()}
-              aria-checked={props.selected}
-              aria-label={t`Select ${props.task.key}`}
-              class={cx(
-                "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
-                props.selected ? "bg-checked ring-checked" : "bg-surface ring-control",
-              )}
-              onClick={() => props.onSelectedChange(!props.selected)}
+              aria-label={t`Drag ${props.task.key}`}
+              aria-roledescription={t`draggable card`}
+              class={cx(control, "sr-only focus-visible:not-sr-only")}
+              onKeyDown={(event) => props.onGripKey(event)}
+              onBlur={() => props.onGripBlur()}
             >
-              <Show when={props.selected}>
-                <Check size={12} stroke-width={3} aria-hidden="true" />
-              </Show>
+              <GripVertical size={14} aria-hidden="true" />
             </button>
-          }
-          menu={
-            <Menu
-              placement="bottom-end"
-              entries={props.menu()}
-              onOpenChange={(open) => {
-                if (open) props.onMenuOpen()
-              }}
-              trigger={(trigger) => (
-                <button
-                  {...trigger}
-                  type="button"
-                  data-control=""
-                  tabIndex={tabIndex()}
-                  aria-label={t`Actions for ${props.task.key}`}
-                  class={control}
-                >
-                  <Ellipsis size={14} aria-hidden="true" />
-                </button>
-              )}
-            />
-          }
-        />
-      </div>
-    </ContextMenu>
+          </Show>
+        }
+        select={
+          <button
+            type="button"
+            role="checkbox"
+            data-control=""
+            tabIndex={tabIndex()}
+            aria-checked={props.selected}
+            aria-label={t`Select ${props.task.key}`}
+            class={cx(
+              "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
+              props.selected ? "bg-checked ring-checked" : "bg-surface ring-control",
+            )}
+            onClick={() => props.onSelectedChange(!props.selected)}
+          >
+            <Show when={props.selected}>
+              <Check size={12} stroke-width={3} aria-hidden="true" />
+            </Show>
+          </button>
+        }
+        menu={
+          <button
+            type="button"
+            data-control=""
+            tabIndex={tabIndex()}
+            aria-label={t`Actions for ${props.task.key}`}
+            aria-haspopup="menu"
+            aria-expanded={props.menuOpen}
+            class={control}
+            onClick={(event) => {
+              props.onMenuOpen()
+              // A click from Enter or Space has no pointer behind it.
+              props.onMenu(event.currentTarget, event.detail === 0)
+            }}
+          >
+            <Ellipsis size={14} aria-hidden="true" />
+          </button>
+        }
+      />
+    </div>
   )
 }

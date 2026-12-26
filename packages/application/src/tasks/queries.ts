@@ -210,6 +210,27 @@ export const boardColumnTasks = (boardId: BoardId, columnId: ColumnId, query: Bo
     }
   })
 
+/**
+ * One task as the board shows it under `filter`, and the board's column counts under it: what a
+ * client needs to patch its cached board after the task changed elsewhere, without reloading it.
+ * The card is `null` when the caller cannot see the task or it does not match.
+ */
+export const boardCard = (boardId: BoardId, taskId: TaskId, filter: TaskFilter) =>
+  Effect.gen(function* () {
+    const reads = yield* TaskReads
+    const authz = yield* Authz
+    yield* authz.requireOn("board.read", boardId)
+    const actor = yield* CurrentActor
+    const conditions = { ...(yield* filterConditions(filter)), boardId }
+    const rows = yield* reads.listTasks(actor, { ...conditions, id: taskId })
+    const heads = yield* reads.listBoardHeads(actor, conditions, 1)
+    const [card] = yield* toCards(rows)
+    return {
+      card: card ?? null,
+      counts: heads.totals.map((row) => ({ columnId: row.columnId, taskCount: row.total })),
+    }
+  })
+
 /** One page of the project's visible tasks, sorted, then grouped within the page. */
 export const listTasks = (projectId: ProjectId, query: ListTasksPageQuery) =>
   Effect.gen(function* () {

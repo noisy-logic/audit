@@ -16,6 +16,7 @@ import { toast } from "../toast.ts"
 import { keyBetween } from "@audit/domain/ordering"
 import { findTask, optimisticMove, placeCard, type MoveRequest } from "./model.ts"
 import { saveTaskPatch } from "../tasks/update.ts"
+import { syncBoardCard } from "./card-sync.ts"
 import { appendColumnPage } from "./view.ts"
 
 /** Prefix matching every cached board view of one board (all query variants). */
@@ -152,7 +153,9 @@ export const moveManyMutation = (queryClient: QueryClient, boardId: BoardId) =>
       }
       toast({ tone: "error", title: t`Could not move the tasks.` })
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: viewsKey(boardId) }),
+    // Each card as the server placed it: past what a column has loaded, it waits for its page.
+    onSettled: (_result, _error, { taskIds }) =>
+      Promise.all(taskIds.map((taskId) => syncBoardCard(queryClient, boardId, taskId))),
   })
 
 /** Bulk changes; `null` when the tasks may sit on several boards (My tasks). */
@@ -211,7 +214,7 @@ export const createTaskMutation = (queryClient: QueryClient, boardId: BoardId) =
     onSuccess: async (task) => {
       // Quick add keeps focus in its field: the new card appearing elsewhere needs saying.
       announce(t`Added ${task.key}: ${task.title}`)
-      await queryClient.invalidateQueries({ queryKey: viewsKey(boardId) })
+      await syncBoardCard(queryClient, boardId, task.id)
     },
     onError: () => {
       toast({ tone: "error", title: t`Could not create the task.` })

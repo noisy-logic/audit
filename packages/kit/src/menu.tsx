@@ -2,7 +2,7 @@ import { ContextMenu as ContextBase } from "@kobalte/core/context-menu"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import Check from "lucide-solid/icons/check"
 import ChevronRight from "lucide-solid/icons/chevron-right"
-import { Index, Match, Show, Switch, type JSX } from "solid-js"
+import { createSignal, Index, Match, Show, Switch, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
@@ -213,10 +213,23 @@ export const Menu = (props: MenuProps) => (
 )
 
 export type ContextMenuProps = {
+  /** Read only while the menu is open, so a menu shared by many items builds one item's entries. */
   entries: ReadonlyArray<MenuEntry>
   /** The area that opens the menu on right click, long press or Shift+F10. */
   children: JSX.Element
   class?: string
+  /**
+   * Whether a right click or long press on this element of the area opens the menu (else the
+   * browser's own does); a menu shared by many items notes here which one it opens for.
+   */
+  accepts?: (target: Element) => boolean
+  onOpenChange?: (open: boolean) => void
+  /**
+   * Hands over a way to open the menu under an element of the area (an item's "…" button), so
+   * one menu serves many items instead of each carrying its own. From the keyboard it starts on
+   * its first item, as a menu button does.
+   */
+  opener?: (openAt: (anchor: HTMLElement, fromKeyboard: boolean) => void) => void
 }
 
 /**
@@ -227,15 +240,37 @@ export const ContextMenu = (props: ContextMenuProps) => {
   let fromKeyboard = false
   let content: HTMLDivElement | undefined
   const closed = passEscapeWhenClosed()
+  const [refused, setRefused] = createSignal(false)
+  const ask = (event: Event) =>
+    setRefused(
+      props.accepts !== undefined &&
+        !(event.target instanceof Element && props.accepts(event.target)),
+    )
+  props.opener?.((anchor, keyboard) => {
+    // Kobalte opens a context menu at the point of a `contextmenu` event: under the anchor here.
+    const box = anchor.getBoundingClientRect()
+    fromKeyboard = keyboard
+    anchor.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: box.left,
+        clientY: box.bottom + 4,
+      }),
+    )
+  })
   return (
-    <ContextBase>
+    <ContextBase onOpenChange={(open) => props.onOpenChange?.(open)}>
       <ContextBase.Trigger
         class={props.class}
+        disabled={refused()}
         onKeyDown={(event: KeyboardEvent) => {
           fromKeyboard = (event.shiftKey && event.key === "F10") || event.key === "ContextMenu"
         }}
-        onPointerDown={() => {
+        onContextMenu={ask}
+        onPointerDown={(event: PointerEvent) => {
           fromKeyboard = false
+          ask(event)
         }}
       >
         {props.children}
