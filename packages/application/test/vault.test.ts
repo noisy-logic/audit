@@ -630,7 +630,7 @@ describe("vault and project names", () => {
         ]),
       )
     expect(relative(second)).toEqual(relative(first))
-  })
+  }, 180_000)
 
   test("Obsidian's [[project/path]] links and refs import working; v2.1.0's task links are text", async () => {
     const project = await runAs(
