@@ -49,6 +49,12 @@ const rng = (seed: number) => () => {
 const ROLES = ["viewer", "commenter", "editor", "manager"] as const
 const WORKSPACE_ROLES = ["owner", "admin", "member", "guest"] as const
 
+/** The `user item` pairs whose role differs, as `user item: before → after`. */
+const diff = (a: Map<string, string>, b: Map<string, string>) =>
+  [...new Set([...a.keys(), ...b.keys()])]
+    .filter((key) => a.get(key) !== b.get(key))
+    .map((key) => `${key}: ${a.get(key) ?? "none"} → ${b.get(key) ?? "none"}`)
+
 interface Doc {
   readonly id: string
   readonly parent: string
@@ -233,10 +239,6 @@ test("nobody gains or loses a role on any item, and every tree keeps its shape",
   const after = await roles()
 
   // Same role for everyone on every doc, deleted ones included.
-  const diff = (a: Map<string, string>, b: Map<string, string>) =>
-    [...new Set([...a.keys(), ...b.keys()])]
-      .filter((key) => a.get(key) !== b.get(key))
-      .map((key) => `${key}: ${a.get(key) ?? "none"} → ${b.get(key) ?? "none"}`)
   expect(diff(before, after)).toEqual([])
 
   // The shape: what each doc became, and where its children went.
