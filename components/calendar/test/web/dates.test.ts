@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { buildRrule, defaultRecurrence, retargetRecurrence } from "./calendar.ts"
+import { buildRrule, defaultRecurrence, retargetRecurrence } from "../../src/web/dates.ts"
 
 describe("the repeat rule of a new event", () => {
   test("a weekly series starts on the event's own day after the start date changes", () => {

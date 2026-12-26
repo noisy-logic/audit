@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { EventOccurrence } from "@audit/domain/calendar/schema"
-import type { CalendarId, EventId } from "@audit/domain/calendar/ids"
+import type { EventOccurrence } from "../../src/types.ts"
 import {
   eventEntry,
   layoutDay,
@@ -9,11 +8,11 @@ import {
   stepAnchor,
   viewDays,
   type CalendarEntry,
-} from "./model.ts"
+} from "../../src/web/model.ts"
 
 const occurrence = (fields: Partial<EventOccurrence>): EventOccurrence => ({
-  eventId: "e1" as EventId,
-  calendarId: "c1" as CalendarId,
+  eventId: "e1",
+  calendarId: "c1",
   title: "Sync",
   occurrenceStart: new Date("2026-06-10T09:00:00Z"),
   startsAt: new Date("2026-06-10T09:00:00Z"),

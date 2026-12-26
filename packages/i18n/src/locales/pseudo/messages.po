@@ -1266,8 +1266,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "All events in the series"
-msgstr ""
+#~ msgid "All events in the series"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #~ msgid "All folders"
@@ -1872,12 +1872,12 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/feature.ts
-msgid "Calendar"
-msgstr ""
+#~ msgid "Calendar"
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Calendar deleted"
-msgstr ""
+#~ msgid "Calendar deleted"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Calendar settings"
@@ -2645,7 +2645,6 @@ msgstr ""
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Copy link"
 msgstr ""
 
@@ -3004,16 +3003,13 @@ msgstr ""
 #: ../web-core/src/actions/members.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Delete"
 msgstr ""
 
-#. placeholder {0}: event.title
 #. placeholder {0}: project.name
-#. placeholder {0}: target.calendar.name
+#. placeholder {0}: task.title
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Delete “{0}”?"
 msgstr ""
 
@@ -3726,8 +3722,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Event deleted"
-msgstr ""
+#~ msgid "Event deleted"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Event invitation"
@@ -3905,12 +3901,12 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Feed link regenerated"
-msgstr ""
+#~ msgid "Feed link regenerated"
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Feed link turned off"
-msgstr ""
+#~ msgid "Feed link turned off"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Field"
@@ -4191,8 +4187,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Going"
-msgstr ""
+#~ msgid "Going"
+#~ msgstr ""
 
 #. placeholder {0}: me.displayName
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -4418,8 +4414,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Import .ics"
-msgstr ""
+#~ msgid "Import .ics"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Import events"
@@ -4751,8 +4747,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Its events are deleted with it."
-msgstr ""
+#~ msgid "Its events are deleted with it."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/extensions/loader.ts
 #~ msgid "Its web module does not default-export defineWeb({ … })."
@@ -5045,7 +5041,6 @@ msgstr ""
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Link copied"
 msgstr ""
 
@@ -5370,8 +5365,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Maybe"
-msgstr ""
+#~ msgid "Maybe"
+#~ msgstr ""
 
 #: ../web-core/src/actions/tasks.ts
 #: ../web-core/src/tasks/labels.ts
@@ -6475,8 +6470,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Not going"
-msgstr ""
+#~ msgid "Not going"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Not restricted"
@@ -6739,7 +6734,6 @@ msgstr ""
 #: ../web-core/src/actions/entity.ts
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Open"
 msgstr ""
 
@@ -7671,16 +7665,16 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Regenerate"
-msgstr ""
+#~ msgid "Regenerate"
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Regenerate feed link"
-msgstr ""
+#~ msgid "Regenerate feed link"
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Regenerate feed link?"
-msgstr ""
+#~ msgid "Regenerate feed link?"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #~ msgid "Regenerate link"
@@ -8110,12 +8104,12 @@ msgid "Role of {0} changed to {1}"
 msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "RSVP"
-msgstr ""
+#~ msgid "RSVP"
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "RSVP updated"
-msgstr ""
+#~ msgid "RSVP updated"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 #~ msgid "Rules every new password must meet."
@@ -8573,7 +8567,6 @@ msgstr ""
 
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/projects.ts
-#: ../web-core/src/calendar/actions.ts
 #: ../web-core/src/navigation.ts
 msgid "Settings"
 msgstr ""
@@ -9345,12 +9338,12 @@ msgid "The channel becomes read-only for everyone."
 msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "The current feed link stops working until you generate a new one."
-msgstr ""
+#~ msgid "The current feed link stops working until you generate a new one."
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "The current feed link stops working."
-msgstr ""
+#~ msgid "The current feed link stops working."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "The data of {name} is deleted"
@@ -9397,8 +9390,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "The event is removed from the calendar for everyone."
-msgstr ""
+#~ msgid "The event is removed from the calendar for everyone."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 #~ msgid "The file could not be uploaded."
@@ -9641,8 +9634,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "This and following events"
-msgstr ""
+#~ msgid "This and following events"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #~ msgid "This browser cannot draw the graph (no WebGL 2), so it is listed instead."
@@ -9695,8 +9688,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "This event"
-msgstr ""
+#~ msgid "This event"
+#~ msgstr ""
 
 #: ../../apps/web/src/texts.ts
 msgid "This interface is being rebuilt"
@@ -9981,16 +9974,16 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Turn off"
-msgstr ""
+#~ msgid "Turn off"
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Turn off feed link"
-msgstr ""
+#~ msgid "Turn off feed link"
+#~ msgstr ""
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Turn off feed link?"
-msgstr ""
+#~ msgid "Turn off feed link?"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 #~ msgid "Turn off push on this device"

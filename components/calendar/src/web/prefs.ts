@@ -1,4 +1,4 @@
-import { createStore, type Readable } from "../store.ts"
+import { createStore, type Readable } from "./store.ts"
 
 /**
  * Per-browser calendar view preferences: which calendars are hidden and whether the task due

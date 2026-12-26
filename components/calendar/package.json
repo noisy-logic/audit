@@ -6,7 +6,9 @@
   "type": "module",
   "dependencies": {
     "@audit/component-sdk": "workspace:*",
-    "rrule-temporal": "2.3.0"
+    "@tanstack/query-core": "5.108.0",
+    "rrule-temporal": "2.3.0",
+    "temporal-polyfill": "1.0.8"
   },
   "devDependencies": {
     "@audit/application": "workspace:*",

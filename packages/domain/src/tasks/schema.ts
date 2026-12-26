@@ -34,7 +34,7 @@ export const TaskTags = Schema.Array(TagPath).check(Schema.isMaxLength(MAX_ENTIT
 export const RelationKind = Schema.Literals(["blocks", "relates", "duplicates"])
 export type RelationKind = typeof RelationKind.Type
 
-/** Card data for boards, lists, "my tasks" and the calendar. */
+/** Card data for boards, lists and "my tasks". */
 export const TaskCard = Schema.Struct({
   id: TaskId,
   /** Human key, e.g. `OPS-42`. */
@@ -91,7 +91,7 @@ export const BoardView = Schema.Struct({
 })
 export type BoardView = typeof BoardView.Type
 
-/** Filters shared by board, list, calendar and saved filters. Empty fields match everything. */
+/** Filters shared by board, list and saved filters. Empty fields match everything. */
 export const TaskFilter = Schema.Struct({
   assigneeId: Schema.optionalKey(UserId),
   labelId: Schema.optionalKey(LabelId),
@@ -173,24 +173,6 @@ export const TaskListResult = Schema.Struct({
   nextCursor: Schema.NullOr(Schema.String),
 })
 export type TaskListResult = typeof TaskListResult.Type
-
-export const CalendarItem = Schema.Struct({
-  id: TaskId,
-  key: Schema.String,
-  title: Schema.String,
-  dueAt: Schema.Date,
-  startAt: Schema.NullOr(Schema.Date),
-  columnCategory: ColumnCategory,
-  assignees: Schema.Array(UserId),
-})
-export type CalendarItem = typeof CalendarItem.Type
-
-export const CalendarQuery = Schema.Struct({
-  from: Schema.String,
-  to: Schema.String,
-  ...TaskFilter.fields,
-})
-export type CalendarQuery = typeof CalendarQuery.Type
 
 // --- Task detail -----------------------------------------------------------
 

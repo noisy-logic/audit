@@ -1,7 +1,6 @@
 import { Temporal } from "temporal-polyfill"
-import type { EventOccurrence } from "@audit/domain/calendar/schema"
-import type { CalendarItem as DueItem } from "@audit/domain/tasks/schema"
-import { addDays, allDayDate, allDayInstant, fromWall, occurrenceKey } from "./calendar.ts"
+import type { DueTask, EventOccurrence } from "../types.ts"
+import { addDays, allDayDate, allDayInstant, fromWall, occurrenceKey } from "./dates.ts"
 import type { CalendarView } from "./search.ts"
 
 export const MINUTES_PER_DAY = 24 * 60
@@ -32,7 +31,7 @@ export interface CalendarEntry {
   readonly location: string
   readonly occurrence?: EventOccurrence
   readonly task?: {
-    readonly item: DueItem
+    readonly item: DueTask
     readonly projectKey: string
     readonly number: string
   }
@@ -99,7 +98,7 @@ export const eventEntry = (
  * A task due date as a one-day entry on the day it is due. Due dates are days, stored as UTC
  * midnight (like all-day events), so the day is the same in every time zone, as the task shows it.
  */
-export const taskEntry = (item: DueItem, projectKey: string): CalendarEntry => {
+export const taskEntry = (item: DueTask, projectKey: string): CalendarEntry => {
   const date = allDayDate(item.dueAt)
   return {
     id: `task:${item.id}`,

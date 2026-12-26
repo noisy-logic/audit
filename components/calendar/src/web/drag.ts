@@ -1,4 +1,4 @@
-import { createStore, type Readable } from "../store.ts"
+import { createStore, type Readable } from "./store.ts"
 
 /** Pixels a pointer must travel before a press turns into a drag. */
 const DRAG_THRESHOLD = 4

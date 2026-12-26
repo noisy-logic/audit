@@ -1292,8 +1292,8 @@ msgstr "AI"
 #~ msgstr "All day"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "All events in the series"
-msgstr "All events in the series"
+#~ msgid "All events in the series"
+#~ msgstr "All events in the series"
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #~ msgid "All folders"
@@ -1927,12 +1927,12 @@ msgstr "Bulleted list"
 #~ msgstr "By provider"
 
 #: ../web-core/src/calendar/feature.ts
-msgid "Calendar"
-msgstr "Calendar"
+#~ msgid "Calendar"
+#~ msgstr "Calendar"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Calendar deleted"
-msgstr "Calendar deleted"
+#~ msgid "Calendar deleted"
+#~ msgstr "Calendar deleted"
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Calendar settings"
@@ -2705,7 +2705,6 @@ msgstr "Copy key"
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Copy link"
 msgstr "Copy link"
 
@@ -3068,16 +3067,13 @@ msgstr "Deactivate {0}?"
 #: ../web-core/src/actions/members.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Delete"
 msgstr "Delete"
 
-#. placeholder {0}: event.title
 #. placeholder {0}: project.name
-#. placeholder {0}: target.calendar.name
+#. placeholder {0}: task.title
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Delete “{0}”?"
 msgstr "Delete “{0}”?"
 
@@ -3803,8 +3799,8 @@ msgstr "Event"
 #~ msgstr "Event created"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Event deleted"
-msgstr "Event deleted"
+#~ msgid "Event deleted"
+#~ msgstr "Event deleted"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Event invitation"
@@ -3982,12 +3978,12 @@ msgstr "Export"
 #~ msgstr "Feed link copied"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Feed link regenerated"
-msgstr "Feed link regenerated"
+#~ msgid "Feed link regenerated"
+#~ msgstr "Feed link regenerated"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Feed link turned off"
-msgstr "Feed link turned off"
+#~ msgid "Feed link turned off"
+#~ msgstr "Feed link turned off"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Field"
@@ -4272,8 +4268,8 @@ msgstr "General"
 #~ msgstr "Go to today"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Going"
-msgstr "Going"
+#~ msgid "Going"
+#~ msgstr "Going"
 
 #. placeholder {0}: me.displayName
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -4503,8 +4499,8 @@ msgstr "Image"
 #~ msgstr "Import"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Import .ics"
-msgstr "Import .ics"
+#~ msgid "Import .ics"
+#~ msgstr "Import .ics"
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Import events"
@@ -4836,8 +4832,8 @@ msgstr "It opens once you are back online."
 #~ msgstr "Its code is removed and its waiting background jobs are dropped. Its data (the database schema <0>{schema}</0> and its secrets) stays, in case you install it again; purge it afterwards to delete it."
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Its events are deleted with it."
-msgstr "Its events are deleted with it."
+#~ msgid "Its events are deleted with it."
+#~ msgstr "Its events are deleted with it."
 
 #: ../../apps/web/src/components/extensions/loader.ts
 #~ msgid "Its web module does not default-export defineWeb({ … })."
@@ -5134,7 +5130,6 @@ msgstr "Link address"
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Link copied"
 msgstr "Link copied"
 
@@ -5463,8 +5458,8 @@ msgstr "Marked as unread"
 #~ msgstr "Maximum uses"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Maybe"
-msgstr "Maybe"
+#~ msgid "Maybe"
+#~ msgstr "Maybe"
 
 #: ../web-core/src/actions/tasks.ts
 #: ../web-core/src/tasks/labels.ts
@@ -6588,8 +6583,8 @@ msgstr "None"
 #~ msgstr "Not found: {title}"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Not going"
-msgstr "Not going"
+#~ msgid "Not going"
+#~ msgstr "Not going"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Not restricted"
@@ -6865,7 +6860,6 @@ msgstr "Only the creator or a manager can delete this folder"
 #: ../web-core/src/actions/entity.ts
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/tasks.ts
-#: ../web-core/src/calendar/actions.ts
 msgid "Open"
 msgstr "Open"
 
@@ -7825,16 +7819,16 @@ msgstr "Reads the text of every item in the workspace, private ones included, an
 #~ msgstr "References"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Regenerate"
-msgstr "Regenerate"
+#~ msgid "Regenerate"
+#~ msgstr "Regenerate"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Regenerate feed link"
-msgstr "Regenerate feed link"
+#~ msgid "Regenerate feed link"
+#~ msgstr "Regenerate feed link"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Regenerate feed link?"
-msgstr "Regenerate feed link?"
+#~ msgid "Regenerate feed link?"
+#~ msgstr "Regenerate feed link?"
 
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #~ msgid "Regenerate link"
@@ -8273,12 +8267,12 @@ msgid "Role of {0} changed to {1}"
 msgstr "Role of {0} changed to {1}"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "RSVP"
-msgstr "RSVP"
+#~ msgid "RSVP"
+#~ msgstr "RSVP"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "RSVP updated"
-msgstr "RSVP updated"
+#~ msgid "RSVP updated"
+#~ msgstr "RSVP updated"
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 #~ msgid "Rules every new password must meet."
@@ -8740,7 +8734,6 @@ msgstr "Set up AI providers, models and who may use the assistant."
 
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/projects.ts
-#: ../web-core/src/calendar/actions.ts
 #: ../web-core/src/navigation.ts
 msgid "Settings"
 msgstr "Settings"
@@ -9512,12 +9505,12 @@ msgid "The channel becomes read-only for everyone."
 msgstr "The channel becomes read-only for everyone."
 
 #: ../web-core/src/calendar/actions.ts
-msgid "The current feed link stops working until you generate a new one."
-msgstr "The current feed link stops working until you generate a new one."
+#~ msgid "The current feed link stops working until you generate a new one."
+#~ msgstr "The current feed link stops working until you generate a new one."
 
 #: ../web-core/src/calendar/actions.ts
-msgid "The current feed link stops working."
-msgstr "The current feed link stops working."
+#~ msgid "The current feed link stops working."
+#~ msgstr "The current feed link stops working."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "The data of {name} is deleted"
@@ -9564,8 +9557,8 @@ msgstr "The doc moves to the trash. Undo brings it back."
 #~ msgstr "The event could not be moved."
 
 #: ../web-core/src/calendar/actions.ts
-msgid "The event is removed from the calendar for everyone."
-msgstr "The event is removed from the calendar for everyone."
+#~ msgid "The event is removed from the calendar for everyone."
+#~ msgstr "The event is removed from the calendar for everyone."
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 #~ msgid "The file could not be uploaded."
@@ -9820,8 +9813,8 @@ msgstr "They will set up two-factor again on next sign-in."
 #~ msgstr "This and following"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "This and following events"
-msgstr "This and following events"
+#~ msgid "This and following events"
+#~ msgstr "This and following events"
 
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #~ msgid "This browser cannot draw the graph (no WebGL 2), so it is listed instead."
@@ -9874,8 +9867,8 @@ msgstr "This diagram could not be drawn: {0}"
 #~ msgstr "This embed contains itself."
 
 #: ../web-core/src/calendar/actions.ts
-msgid "This event"
-msgstr "This event"
+#~ msgid "This event"
+#~ msgstr "This event"
 
 #: ../../apps/web/src/texts.ts
 msgid "This interface is being rebuilt"
@@ -10168,16 +10161,16 @@ msgstr "Transfer ownership to {0}?"
 #~ msgstr "Turn AI on for the workspace, choose the providers it uses and watch token use."
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Turn off"
-msgstr "Turn off"
+#~ msgid "Turn off"
+#~ msgstr "Turn off"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Turn off feed link"
-msgstr "Turn off feed link"
+#~ msgid "Turn off feed link"
+#~ msgstr "Turn off feed link"
 
 #: ../web-core/src/calendar/actions.ts
-msgid "Turn off feed link?"
-msgstr "Turn off feed link?"
+#~ msgid "Turn off feed link?"
+#~ msgstr "Turn off feed link?"
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 #~ msgid "Turn off push on this device"

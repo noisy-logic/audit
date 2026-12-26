@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { parseCalendarSearch } from "./search.ts"
+import { parseCalendarSearch } from "../../src/web/search.ts"
 
 describe("parseCalendarSearch", () => {
   test("accepts an event id", () => {
@@ -19,6 +19,15 @@ describe("parseCalendarSearch", () => {
   test("accepts the four views and drops any other", () => {
     expect(parseCalendarSearch({ view: "agenda" })).toEqual({ view: "agenda" })
     expect(parseCalendarSearch({ view: "year" })).toEqual({})
+  })
+
+  test("keeps the calendar and the project its items and the old addresses open", () => {
+    expect(parseCalendarSearch({ project: "ENG", calendar: "c1", event: "e1" })).toEqual({
+      project: "ENG",
+      calendar: "c1",
+      event: "e1",
+    })
+    expect(parseCalendarSearch({ project: "", calendar: 7 })).toEqual({})
   })
 
   test("drops empty, non-string and unknown values", () => {

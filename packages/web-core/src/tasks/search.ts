@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect"
-import { ListTasksQuery, TaskFilter, type TaskCard } from "@audit/domain/tasks/schema"
+import { ListTasksQuery, type TaskCard } from "@audit/domain/tasks/schema"
 
 /** Keys that hold plain strings; TanStack's default search parser turns "123" into a number. */
 const STRING_KEYS = ["assigneeId", "labelId", "tag", "dueAfter", "dueBefore", "text"] as const
@@ -71,12 +71,6 @@ export function countActiveFilters(query: ListTasksQuery): number {
   ].filter((value) => value !== undefined).length
 }
 
-/** The filter part of a query (no sort or grouping), e.g. for the calendar endpoint. */
-export function filterOf(query: ListTasksQuery): TaskFilter {
-  const decoded = Schema.decodeUnknownResult(TaskFilter)(query)
-  return Result.isSuccess(decoded) ? decoded.success : {}
-}
-
 /** The `task` search param of board and list: the number of the task open in the side panel. */
 export const parseOpenTask = (value: unknown): number | undefined => {
   const number =
@@ -92,7 +86,6 @@ export const parseCommentId = (value: unknown): string | undefined =>
  * Start of a `YYYY-MM-DD` day as the server reads the date filters: UTC midnight, the instant due
  * dates are stored at, so a task due that day is on that day in every time zone.
  */
-// Same instant as `allDayInstant`, written here so the app shell does not load lib/calendar.
 const dayStart = (day: string) => new Date(`${day}T00:00:00Z`).getTime()
 
 /**

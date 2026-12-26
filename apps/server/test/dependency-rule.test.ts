@@ -496,15 +496,12 @@ const FEATURES: ReadonlyArray<{
   readonly paths: ReadonlyArray<string>
   readonly names: RegExp
 }> = [
+  // A component now: all of it, server and browser modules, is in `components/calendar`.
   {
     name: "calendar",
-    paths: [
-      "packages/domain/src/calendar",
-      "packages/contracts/src/calendar",
-      "packages/web-core/src/calendar",
-    ],
+    paths: ["components/calendar"],
     names:
-      /\b(calendars|eventAttendees|eventReminders|CalendarId|EventId|CalendarStore|CalendarReads|CalendarItems|CalendarHttpApi|EventChanged|CalendarChanged|icalTokenHash|ical_token_hash|recurrence_parent_id|EventOccurrence|CalendarSummary|callCalendarApi|calendarKeys|calendarRealtime|calendarWebFeature)\b/,
+      /\b(calendars|eventAttendees|eventReminders|CalendarId|EventId|CalendarStore|CalendarReads|CalendarItems|CalendarItem|CalendarQuery|CalendarHttpApi|EventChanged|CalendarChanged|icalTokenHash|ical_token_hash|recurrence_parent_id|EventOccurrence|CalendarSummary|CalendarHost|callCalendarApi|calendarKeys|calendarRealtime|calendarWebFeature|watchCalendar|eventWrites|calendarWrites|parseCalendarSearch|createCalendarDrag|component_calendar|component-calendar)\b/,
   },
   {
     name: "graph",
@@ -625,12 +622,15 @@ describe("built-in features stay out of core", () => {
     const source = [
       `import { AiRpcs } from "@audit/contracts/ai/rpc"`,
       `import type { GraphReads } from "../graph/ports.ts"`,
+      `import { watchCalendar } from "../../../../components/calendar/src/web/live.ts"`,
       `// AiModels in a comment is prose`,
       `const table = aiProviders`,
     ].join("\n")
     expect(featureViolations(file, source)).toEqual([
       "imports assistant: @audit/contracts/ai/rpc",
       "imports graph: ../graph/ports.ts",
+      "imports calendar: ../../../../components/calendar/src/web/live.ts",
+      "names calendar: watchCalendar",
       "names graph: GraphReads",
       "names assistant: AiRpcs",
       "names assistant: aiProviders",

@@ -1,5 +1,5 @@
 import { Temporal } from "temporal-polyfill"
-import type { EventOccurrence } from "@audit/domain/calendar/schema"
+import type { EventOccurrence } from "../types.ts"
 
 /** Stable identity of one occurrence: its event plus the un-overridden series start. */
 export const occurrenceKey = (occurrence: EventOccurrence): string =>
