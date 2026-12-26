@@ -85,7 +85,7 @@ const expectAccessible = async (page: Page) => {
 }
 
 const row = (page: Page, text: string) =>
-  page.locator("[aria-posinset]").filter({ hasText: text }).first()
+  page.getByRole("listitem").filter({ hasText: text }).first()
 
 test.describe.configure({ mode: "serial" })
 
@@ -104,13 +104,21 @@ test.afterAll(() => {
 
 test("the owner installs Mail", async ({ page }) => {
   await page.goto("/admin/components")
-  const bundle = page.locator('[data-bundle="mail-0.1.0.zip"]')
+  const bundle = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Mail", exact: true }) })
   await bundle.getByRole("button", { name: "Install" }).click()
   const dialog = page.getByRole("dialog", { name: "Install Mail 0.1.0" })
   await dialog.getByLabel("Your password").fill(OWNER.password)
   await dialog.getByRole("button", { name: "Install" }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.locator('tr[data-component="mail"]').getByText("Running")).toBeVisible()
+  await expect(
+    page
+      .getByRole("table", { name: "Installed components" })
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: "Mail", exact: true }) })
+      .getByText("Running"),
+  ).toBeVisible()
 })
 
 test("a first visit leads to connecting an account, and a wrong password is explained", async ({
@@ -122,10 +130,7 @@ test("a first visit leads to connecting an account, and a wrong password is expl
   await shoot(page, "first-run")
   await expectAccessible(page)
   // Laid out like the app's settings pages: one gap under the header, fields as wide as an address.
-  const header = await page
-    .getByRole("heading", { level: 1 })
-    .locator("xpath=ancestor::header[1]")
-    .boundingBox()
+  const header = await page.getByRole("heading", { level: 1 }).boundingBox()
   const card = await page.getByRole("region", { name: "Connect your mailbox" }).boundingBox()
   expect((card?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0))).toBeLessThanOrEqual(25)
   expect((await page.getByLabel("Email address").boundingBox())?.width).toBeLessThanOrEqual(385)
@@ -153,7 +158,11 @@ test("reads a conversation and replies with an attachment", async ({ page }) => 
   await expect(list).toBeVisible({ timeout: 30_000 })
   await expect(row(page, "Hello pineapple")).toBeVisible({ timeout: 30_000 })
   // The navigation badge counts unread inbox mail.
-  await expect(page.locator('[data-nav-key="component:mail:/"]').first()).toContainText(/\d/)
+  await expect(
+    page
+      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("link", { name: /^Mail/ }),
+  ).toContainText(/\d/)
 
   await row(page, "Hello pineapple").getByRole("button").nth(0).click()
   const body = page.frameLocator('iframe[title="Message text"]')

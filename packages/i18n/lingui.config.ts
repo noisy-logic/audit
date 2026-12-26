@@ -12,7 +12,6 @@ export default defineConfig({
       path: "<rootDir>/src/locales/{locale}/messages",
       include: [
         "<rootDir>/../../apps/web/src",
-        "<rootDir>/../ui/src",
         "<rootDir>/../web-core/src",
         "<rootDir>/../../apps/server/src",
       ],

@@ -163,7 +163,7 @@ test("a graph of 5,000 nodes stays interactive", async ({ page }) => {
 
   await view.focus()
   // Each keydown's dispatch, and when its new focus reached the DOM (a MutationObserver callback
-  // runs in the same task as React's commit, so no frame or rasterisation falls in between).
+  // runs in the same task as the DOM change, so no frame or rasterisation falls in between).
   const recorded = await view.evaluateHandle((element) => {
     const keys: KeyEvent[] = []
     window.addEventListener("keydown", () => keys.push({ start: performance.now() }), {

@@ -4,12 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#4f46e5" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script src="/theme-init.js"></script>
     <title>audit</title>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <main>
+      <img src="/icon.svg" alt="" width="48" height="48" />
+      <h1 data-text="title">This interface is being rebuilt</h1>
+      <p data-text="replaced">
+        The web interface of this audit server is being replaced by a new one. Until it is ready,
+        this page is all the server shows in a browser.
+      </p>
+      <p data-text="api">
+        Your data stays as it is, and the API keeps working for scripts and other apps.
+      </p>
+      <ul>
+        <li><a href="/api/openapi.json" data-text="openapi">API description (OpenAPI)</a></li>
+        <li><a href="/healthz" data-text="health">Server health</a></li>
+      </ul>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

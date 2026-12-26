@@ -26,7 +26,7 @@ test("a reply in a message thread shows up in the thread", async ({ page }) => {
   await expect(root).toBeVisible()
   // Avatars are round here as everywhere else.
   const round = await root
-    .locator(".overflow-hidden.size-8")
+    .getByRole("img", { name: "Olivia Owner", exact: true })
     .first()
     .evaluate(
       (avatar: HTMLElement) =>
