@@ -40,11 +40,14 @@ the next server start. The rest of the workspace keeps working.
 ## Enable, disable, uninstall, purge
 
 - **Disable** stops it: its pages, routes, background work and schedules stop; jobs waiting for it
-  are kept and run once it is enabled again. Enabling asks for your password again.
-- **Uninstall** removes its code. Its data (its schema and secrets) stays, in case you install it
-  again.
-- **Purge** deletes an uninstalled component's schema and secrets for good. Type the component's id
-  to confirm.
+  are kept and run once it is enabled again. Enabling asks for your password again. The items it
+  added to the workspace and its own kinds of notification are hidden from everyone (search, links,
+  backlinks, the inbox) until it is enabled again.
+- **Uninstall** removes its code. Its data (its schema, secrets, items and notifications) stays,
+  hidden, in case you install it again.
+- **Purge** deletes an uninstalled component's schema and secrets for good, with the items it added
+  to the workspace (and the comments, links and grants on them), its notifications and everyone's
+  settings for them. Type the component's id to confirm.
 
 Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
