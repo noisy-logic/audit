@@ -117,6 +117,17 @@ export const ComponentDataLive = Layer.effect(
               where ae.resource_id = e.id and ae.principal_type = 'team')`).pipe(
           Effect.map((found) => found.map((row) => row.id as EntityId)),
         ),
+      titledItems: (componentId, type, titles) =>
+        titles.length === 0
+          ? Effect.succeed([])
+          : rows<{ id: string; title: string }>(sql`
+              select e.id, e.title from entities e join entity_types t on t.type = e.type
+              where t.component_id = ${componentId} and e.type = ${type}
+                and e.deleted_at is null and lower(e.title) = any(${sql.param([...titles])}::text[])`).pipe(
+              Effect.map((found) =>
+                found.map((row) => ({ id: row.id as EntityId, title: row.title })),
+              ),
+            ),
       itemDetails: (componentId, ids) =>
         ids.length === 0
           ? Effect.succeed([])

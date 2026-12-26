@@ -263,10 +263,13 @@ export interface ComponentRuntimeShape {
     print: (line: string) => void,
   ) => Effect.Effect<void, ComponentActivationFailed>
   /**
-   * Runs the demo data contributions of `components` (those declaring `seed`), each loaded and
-   * registered but not activated; one that fails is logged and skipped.
+   * Runs the demo data contributions of `components` (those declaring `seed`) as the workspace's
+   * owner, each loaded and registered but not activated; one that fails is logged and skipped.
    */
-  readonly seed: (components: ReadonlyArray<ComponentToRun>) => Effect.Effect<void>
+  readonly seed: (
+    components: ReadonlyArray<ComponentToRun>,
+    ownerId: string,
+  ) => Effect.Effect<void>
   /** Stops a running component: its stop function, routes, jobs and handlers. */
   readonly deactivate: (id: ComponentId) => Effect.Effect<void>
   /**
@@ -372,6 +375,12 @@ export interface ComponentDataShape {
    * person is deleted, as their private docs do.
    */
   readonly personalContainers: (userId: UserId) => Effect.Effect<ReadonlyArray<EntityId>>
+  /** `componentId`'s live items of `type` whose lowercased title is one of `titles`. */
+  readonly titledItems: (
+    componentId: string,
+    type: string,
+    titles: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<{ readonly id: EntityId; readonly title: string }>>
   /** `componentId`'s own items among `ids`, deleted ones included. */
   readonly itemDetails: (
     componentId: string,

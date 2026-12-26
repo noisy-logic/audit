@@ -40,6 +40,7 @@ import {
   fileFor,
   findTaskByKey,
   getDocFor,
+  getMessageFor,
   getProjectFor,
   getTask,
   grantDelegation,
@@ -59,6 +60,7 @@ import {
   componentDelegations,
   storedText,
   teamFor,
+  titledItemsOf,
   updateTaskFor,
   useDelegation,
 } from "@audit/application/components/services"
@@ -147,7 +149,7 @@ export interface Registrations {
     string,
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >
-  readonly seeds: Array<(as: Acting) => Promise<void>>
+  readonly seeds: Array<(owner: Person) => Promise<void>>
   /** Its sign-in provider (`host.auth.provider`). */
   signIn: AuthProviderDefinition | undefined
   /** Its sections of a person's export (`host.people.exports`). */
@@ -500,6 +502,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
             title: input.title,
             parentId: input.parentId as EntityId | null,
             restricted: input.restricted ?? false,
+            ...(input.creatorOf === undefined ? {} : { creatorOf: input.creatorOf as EntityId }),
           }),
         ),
       )) as string
@@ -628,6 +631,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
   })
 
   const chatService = (exec: Exec) => ({
+    get: (userId: string, messageId: string) => exec(viewing(userId, getMessageFor(messageId))),
     post: (
       acting: Acting,
       channelId: string,
@@ -1025,6 +1029,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           (contributes.itemTypes ?? []).some((declared) => declared.name === type),
         ),
       readableSql: (userId, column) => readableCondition(userId as never, column),
+      titled: (type, titles) => run(titledItemsOf(id, type, titles)),
       ...itemsService(direct),
     },
     richText: {

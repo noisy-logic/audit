@@ -176,9 +176,10 @@ const seed = async (force: boolean) => {
     await runtime.runPromise(
       Effect.gen(function* () {
         yield* seedDemo({ force })
-        // Then each enabled component's own demo data, over the core data just made.
-        if (config.components) {
-          yield* (yield* ComponentRuntime).seed(yield* wantedComponents)
+        // Then each enabled component's own demo data, over the core data just made, as the owner.
+        const ownerId = yield* findOwner(undefined)
+        if (config.components && ownerId !== null) {
+          yield* (yield* ComponentRuntime).seed(yield* wantedComponents, ownerId)
         }
       }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
     )

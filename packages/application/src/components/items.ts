@@ -77,6 +77,8 @@ export const createItem = Command.make("component.item.create", {
     /** `null`: a container of its own outside any project (a person's calendar). */
     parentId: Schema.NullOr(EntityId),
     restricted: Schema.Boolean,
+    /** Another of its own items whose creator the new one keeps. */
+    creatorOf: Schema.optionalKey(EntityId),
   }),
   output: EntityId,
   authorize: (input) =>
@@ -108,12 +110,21 @@ export const createItem = Command.make("component.item.create", {
       // A project is its own project; anything else sits in its parent's.
       const projectId =
         parent === null ? null : parent.type === "project" ? parent.id : parent.projectId
+      let createdBy: UserId | null | undefined
+      if (input.creatorOf !== undefined) {
+        const [kept] = yield* data.itemDetails(actor.componentId, [input.creatorOf])
+        if (kept === undefined || kept.deleted) {
+          return yield* new NotFound({ entity: "item", id: input.creatorOf })
+        }
+        createdBy = kept.createdBy
+      }
       const id = yield* createEntity({
         type: type as never,
         title: input.title,
         parentId: input.parentId,
         projectId: projectId as never,
         restricted: input.restricted,
+        ...(createdBy === undefined ? {} : { createdBy }),
       })
       yield* record({
         action: "component.item.create",

@@ -169,6 +169,11 @@ that existed before it was installed, so the handler must be idempotent.
   only marks it changed (search reads `index` again). `remove`, `grant`, `revoke` change one;
   `host.items.record(as, itemId, action, details)` adds to its history; `host.items.reindex(ids)`
   asks search to read `index` again.
+- `host.items.create` may take `creatorOf: itemId`, another of its own items: the new item keeps
+  that item's creator instead of the person acting (the part of a series someone else splits off
+  stays its creator's, who may still delete it). `host.items.titled(type, titles)` lists its own
+  live items of a type by their lowercase title, at most 100 titles at once: what `named` answers
+  from.
 - `host.items.details(ids)` reads its own items back as core keeps them, deleted ones too: title,
   version, creator and dates, at most 1,000 per call. Show them only to people `readableSql` or
   `readable` lets see them.
@@ -194,7 +199,9 @@ that existed before it was installed, so the handler must be idempotent.
 
 Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`,
 `create`, `update`, `move`, `comment`), `host.docs` (`get`, `create`, `rename`), `host.chat`
-(`post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
+(`get`, `post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
+`host.chat.get` answers a message's channel and the root of the thread it replies in
+(`threadRootId`, `null` for a message that is not a reply).
 
 `host.tasks.update` and `move` take an optional `{ reason }` that the task's history shows with
 the change: `{ text, link? }`, where `text` is a localized text that may contain `{link}` and
@@ -235,7 +242,7 @@ await host.tasks.move(person, taskId, doneColumnId, {
 - `host.trail.record({ action, as, details })` writes the audit log.
 - `host.search.provide(fn)` gives its own search results; `host.search.rank(fn)` ranks core's.
 - `host.cli.command(name, fn)` adds `audit component <id> <name>`; `host.seed(fn)` adds demo
-  data.
+  data: `fn(owner)` acts as the workspace's owner, and runs only while the component is enabled.
 
 ### Durable events
 

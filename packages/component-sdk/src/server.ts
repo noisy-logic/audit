@@ -756,6 +756,12 @@ export interface ItemsService {
       readonly title: string
       readonly parentId: string | null
       readonly restricted?: boolean
+      /**
+       * Another of its own items whose creator the new one keeps (the part of a series split
+       * off by someone else stays its creator's): rights such as deleting one's own items hang on
+       * the creator. Without it, the creator is the person `as` acts for.
+       */
+      readonly creatorOf?: string
     },
   ) => Promise<string>
   /**
@@ -825,6 +831,15 @@ export interface ItemsService {
   ) => Promise<void>
   /** Asks search to index these items again (their `index` answers changed). */
   readonly reindex: (itemIds: ReadonlyArray<string>) => Promise<void>
+  /**
+   * Its own live items of its type `type` whose title, in lowercase, is one of `titles` (at most
+   * 100), whoever may see them: what an item type's `named` answers from. Show them only to
+   * people `readable` lets see them.
+   */
+  readonly titled: (
+    type: string,
+    titles: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<{ readonly id: string; readonly title: string }>>
   /**
    * Its own items among `itemIds` as core keeps them, deleted ones too (at most 1,000 per call):
    * the title, version and creator of each, for its own lists. Show them only to people its
@@ -998,7 +1013,17 @@ export interface DocsService {
   readonly rename: (as: Acting, docId: string, title: string) => Promise<DocSummary>
 }
 
+/** A chat message as a person may see it. */
+export interface MessageSummary {
+  readonly id: string
+  readonly channelId: string
+  /** The root of the thread it replies in; `null` for a message that is not a reply. */
+  readonly threadRootId: string | null
+}
+
 export interface ChatService {
+  /** A live message the person may read; `null` otherwise. */
+  readonly get: (userId: string, messageId: string) => Promise<MessageSummary | null>
   readonly post: (
     as: Acting,
     channelId: string,
@@ -1390,13 +1415,16 @@ export interface ServerHost {
   readonly cli: ComponentCli
   /** Sign-in providers: only for a `boot` component that declares `contributes.signIn`. */
   readonly auth: ComponentAuth
-  /** Adds demo data when a workspace is seeded with demo content. */
-  readonly seed: (run: (as: Acting) => Promise<void>) => void
+  /**
+   * Adds demo data when a workspace is seeded with demo content, acting as the workspace's owner.
+   * Runs only while the component is enabled.
+   */
+  readonly seed: (run: (owner: Person) => Promise<void>) => void
 }
 
 /** Core services and its own SQL on one connection: see `ServerHost.transaction`. */
 export interface ComponentTransaction extends ComponentQueries {
-  readonly items: Omit<ItemsService, "define" | "readableSql">
+  readonly items: Omit<ItemsService, "define" | "readableSql" | "titled">
   readonly references: Pick<ReferencesService, "set">
   readonly tasks: TasksService
   readonly docs: DocsService

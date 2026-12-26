@@ -1601,15 +1601,20 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               }),
             catch: activationFailed,
           }),
-        seed: (components) =>
+        seed: (components, ownerId) =>
           Effect.promise(async () => {
             for (const component of components) {
               if (component.manifest.contributes?.seed !== true) continue
+              // The owner's handle ends with the seeding, whatever the component keeps of it.
+              const seeding = new AbortController()
               await withLoaded(component, async (entry) => {
-                for (const seed of entry.seeds) await seed(entry.host.self)
-              }).catch((error: unknown) =>
-                log(component.id, "error", "Demo data failed", messageOf(error)),
-              )
+                const owner = makePerson(entry.id, ownerId, false, { signal: seeding.signal })
+                for (const seed of entry.seeds) await seed(owner)
+              })
+                .catch((error: unknown) =>
+                  log(component.id, "error", "Demo data failed", messageOf(error)),
+                )
+                .finally(() => seeding.abort())
             }
           }),
         deactivate: (id) => Effect.promise(() => deactivate(id)),

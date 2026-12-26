@@ -323,7 +323,8 @@ export interface TestHost extends ServerHost {
   /** Stops offering it: calls reject with `ServiceUnavailable`. */
   readonly withdrawService: (id: string) => void
   readonly runCommand: (name: string, args?: ReadonlyArray<string>) => Promise<Array<string>>
-  readonly runSeeds: () => Promise<void>
+  /** Runs its demo data as `ownerId`, the workspace's owner, who must be among `people`. */
+  readonly runSeeds: (ownerId: string) => Promise<void>
   /** What it adds to `userId`'s export of their data (`host.people.exports`). */
   readonly personalExport: (userId: string) => Promise<Readonly<Record<string, unknown>>>
   /**
@@ -583,7 +584,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     string,
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >()
-  const seeds: Array<(as: Acting) => Promise<void>> = []
+  const seeds: Array<(owner: Person) => Promise<void>> = []
   const exportHandlers: Array<(userId: string) => Promise<Readonly<Record<string, unknown>>>> = []
   const delegations = new Map<
     string,
@@ -761,6 +762,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         if (!(contributes.itemTypes ?? []).some((type) => type.name === input.type)) {
           throw new Error(`${input.type} is not among contributes.itemTypes`)
         }
+        const kept = input.creatorOf === undefined ? undefined : itemStore.get(input.creatorOf)
+        if (input.creatorOf !== undefined && (kept === undefined || kept.deleted)) {
+          throw Object.assign(new Error(`No item ${input.creatorOf}`), { _tag: "NotFound" })
+        }
         const itemId = crypto.randomUUID()
         itemStore.set(itemId, {
           id: itemId,
@@ -768,7 +773,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           title: input.title,
           parentId: input.parentId,
           restricted: input.restricted ?? false,
-          createdBy: as,
+          createdBy: kept === undefined ? as : kept.createdBy,
           createdAt: new Date(),
           updatedAt: new Date(),
           version: 1,
@@ -899,6 +904,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       }),
     reindex: async (itemIds: ReadonlyArray<string>) =>
       io(async () => void record("items", "reindex", null, [itemIds])),
+    titled: async (type: string, titles: ReadonlyArray<string>) =>
+      io(async () => {
+        if (titles.length > 100) throw new Error("At most 100 titles per call")
+        const wanted = new Set(titles)
+        return [...itemStore.values()].flatMap((item) =>
+          item.type === type && !item.deleted && wanted.has(item.title.toLowerCase())
+            ? [{ id: item.id, title: item.title }]
+            : [],
+        )
+      }),
     details: async (itemIds: ReadonlyArray<string>) =>
       io(async () =>
         itemIds.flatMap((itemId) => {
@@ -1043,6 +1058,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   }
 
   const chat: ServerHost["chat"] = {
+    get: async (userId, messageId) =>
+      io(async () => (record("chat", "get", userId, [messageId]), null)),
     post: async (acting, channelId, markdown, postOptions) =>
       io(async () => {
         record("chat", "post", actingAs(acting), [channelId, markdown, postOptions])
@@ -1854,8 +1871,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       await command(args, { print: (line) => lines.push(line) })
       return lines
     },
-    runSeeds: async () => {
-      for (const seed of seeds) await seed(self)
+    runSeeds: async (ownerId) => {
+      if (!users.has(ownerId)) throw new Error(`${ownerId} is not a member: add the owner first`)
+      for (const seed of seeds) await seed(person(ownerId))
     },
     personalExport: async (userId) => {
       const sections: Record<string, unknown> = {}

@@ -26,6 +26,7 @@ import { isPrivileged } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { editMessage, postMessage } from "../chat/commands.ts"
+import { visibleMessageRow } from "../chat/queries.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { createDoc, importDoc, renameDoc } from "../docs/commands.ts"
@@ -207,6 +208,30 @@ export const itemDetailsOf = (componentId: string, ids: ReadonlyArray<string>) =
     }))
   })
 
+/** The most titles `titledItemsOf` looks for at once. */
+const TITLES_MAX = 100
+
+/** The component's live items of its type `name` named by one of `titles` (lowercase). */
+export const titledItemsOf = (
+  componentId: string,
+  name: string,
+  titles: ReadonlyArray<string>,
+) =>
+  Effect.gen(function* () {
+    if (titles.length > TITLES_MAX) {
+      return yield* invalid(`At most ${TITLES_MAX} titles per call`, "titles")
+    }
+    const data = yield* ComponentData
+    const type = /^[a-z][a-z0-9_]{0,39}$/.test(name)
+      ? yield* data.ownItemType(componentId, name)
+      : undefined
+    if (type === undefined) return yield* invalid(`${name} is not an item type`, "type")
+    return (yield* data.titledItems(componentId, type.type, titles)).map((row) => ({
+      id: row.id as string,
+      title: row.title,
+    }))
+  })
+
 /** A task by its key (`ENG-142`) among the projects the actor sees. */
 export const findTaskByKey = (key: string) =>
   Effect.gen(function* () {
@@ -356,6 +381,20 @@ export const postMessageFor = (
         : { threadRootId: yield* idOf(MessageId, threadRootId, "threadRootId") }),
     })
     return { messageId: message.id as string }
+  })
+
+/** A live message the actor may read, with its channel and the root it replies to. */
+export const getMessageFor = (messageId: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(MessageId)(messageId)) return null
+    const row = yield* orNull(visibleMessageRow(messageId))
+    return row === null || row.deletedAt !== null
+      ? null
+      : {
+          id: row.id as string,
+          channelId: row.channelId as string,
+          threadRootId: row.threadRootId as string | null,
+        }
   })
 
 export const editMessageFor = (messageId: string, markdown: string) =>

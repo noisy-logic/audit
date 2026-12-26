@@ -4,9 +4,10 @@
  * or sends late content.
  */
 import { CurrentActor } from "@audit/domain/actor"
+import { CoreNotificationKind } from "@audit/domain/notifications/schema"
 import type { NotificationId } from "@audit/domain/ids"
 import { translate } from "@audit/i18n/server"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { ItemTypeStore } from "../items.ts"
 import { channelEnabled, type NotificationChannel } from "./notify.ts"
@@ -15,6 +16,8 @@ import { NotificationStore } from "./ports.ts"
 import { PUSH_CONCURRENCY, PushTransport } from "./push.ts"
 import { recipientLocale } from "./locale.ts"
 import { withLinkTitles } from "./links.ts"
+
+const isCoreNotificationKind = Schema.is(CoreNotificationKind)
 
 /** Notification kinds with their own catalog message; anything else uses the generic text. */
 const KNOWN_KINDS: Record<string, true> = {
@@ -94,9 +97,11 @@ export const deliverNotification = (input: {
     }
     const enabled = yield* channelEnabled(userId, row.kind, input.channel)
     if (!enabled) return
-    // A component's kind goes quiet while its component is not enabled.
+    // A component's kind (`<component>:<kind>`, or a bare one it kept from a built-in feature)
+    // goes quiet while its component is not enabled.
+    const componentKind = !isCoreNotificationKind(row.kind)
     if (
-      row.kind.includes(":") &&
+      componentKind &&
       (yield* (yield* ItemTypeStore).findActiveNotificationKind(row.kind)) === undefined
     ) {
       return
@@ -104,9 +109,10 @@ export const deliverNotification = (input: {
     const locale = yield* recipientLocale(userId)
     const account = yield* store.findAccount(userId)
     const actor = row.actorId ? ((yield* store.findAccount(row.actorId))?.name ?? "") : ""
-    // `component` and a component's own kinds (`<component>:<kind>`) carry their text and page.
+    // `component` and a component's own kinds carry their text and page (a bare kind's rows from
+    // before its feature became a component do not: they read as core's did).
     const component =
-      row.kind === "component" || row.kind.includes(":")
+      row.kind === "component" || (componentKind && typeof row.payload.componentId === "string")
         ? componentMessage((yield* withLinkTitles(userId, [row.payload]))[0]!)
         : null
     const message = component ?? render(row.kind, row.payload, actor, locale)
