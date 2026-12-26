@@ -52,14 +52,14 @@ export const pgBossLayer = (options: {
           await setup.start()
           try {
             const db = setup.getDb()
-            await db.executeSql(`GRANT USAGE ON SCHEMA pgboss TO ${APP_ROLE}`)
-            await db.executeSql(
-              `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO ${APP_ROLE}`,
-            )
-            await db.executeSql(
-              `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA pgboss TO ${APP_ROLE}`,
-            )
-            await db.executeSql(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pgboss TO ${APP_ROLE}`)
+            // One query without parameters is one transaction: the lock holds until its end, so
+            // servers starting together grant one after another. Postgres refuses two at once.
+            await db.executeSql(`
+              SELECT pg_advisory_xact_lock(hashtext('audit:pgboss-grants'));
+              GRANT USAGE ON SCHEMA pgboss TO ${APP_ROLE};
+              GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO ${APP_ROLE};
+              GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA pgboss TO ${APP_ROLE};
+              GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pgboss TO ${APP_ROLE};`)
             for (const job of options.jobs) {
               const policy = {
                 ...(job.retry === undefined
