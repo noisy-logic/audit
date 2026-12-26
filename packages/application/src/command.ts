@@ -1,12 +1,20 @@
 /**
  * Every write is a named command: decode the input, check permission, run in one transaction with
  * its audit entry and reference changes, then publish events after commit. Nothing else writes.
+ *
+ * Components take part in three places: a component acting may start only the commands on its
+ * allowlist; a command with a before-hook runs the running components' handlers on its proposed
+ * input (outermost command only, after a first permission check, before its transaction, never on
+ * a replay), then decodes and authorizes the changed input again; and its events go to the durable
+ * outbox inside its transaction.
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
-import { type Conflict, ValidationError } from "@audit/domain/errors"
+import { componentMayRun } from "@audit/domain/components/acting"
+import { type Conflict, Forbidden, ValidationError } from "@audit/domain/errors"
 import type { UserId } from "@audit/domain/ids"
 import { createHash } from "node:crypto"
 import { Context, Effect, Option, Schema } from "effect"
+import { DurableOutbox } from "./components/hooks.ts"
 import { RequestIdempotencyKey } from "./request.ts"
 import { EventBus } from "./shared/event-bus.ts"
 import type { Secrets } from "./shared/secrets.ts"
@@ -34,6 +42,11 @@ export interface CommandSpec<I, IE, O, OE, E, R, EA, RA, P = void, EP = never, R
   readonly discard?: (prepared: P) => Effect.Effect<void, never, RP>
   /** The change itself; runs inside the transaction. */
   readonly run: (input: I, prepared: P) => Effect.Effect<O, E, R>
+  /**
+   * Its before-hook: asks the running components about the proposed input and returns it with
+   * their answer applied (editable fields only). The result is decoded and authorized again.
+   */
+  readonly hook?: (input: I) => Effect.Effect<I, ValidationError, Exclude<R, CommandScope>>
   /**
    * `false` for a command whose output is a secret: an idempotency key is taken and ignored, so
    * the output is never stored and a retried call runs again.
@@ -91,6 +104,8 @@ export interface IdempotencyStoreShape {
   readonly claim: (claim: IdempotencyClaim) => Effect.Effect<ClaimOutcome>
   /** Stores the output of the command that claimed `key` in the current transaction. */
   readonly complete: (actorId: UserId, key: string, result: unknown) => Effect.Effect<void>
+  /** Whether an unexpired call already holds `key` for `actorId`: the request is a replay. */
+  readonly taken: (actorId: UserId, key: string, now: Date) => Effect.Effect<boolean>
 }
 
 export class IdempotencyStore extends Context.Service<IdempotencyStore, IdempotencyStoreShape>()(
@@ -120,7 +135,7 @@ export const make = <
   I,
   IE,
   O,
-  E | EA | EP | ValidationError | Conflict,
+  E | EA | EP | ValidationError | Conflict | Forbidden,
   | Exclude<R, CommandScope>
   | RA
   | RP
@@ -147,13 +162,41 @@ export const make = <
   const execute = (
     input: I,
     options?: ExecuteOptions,
-  ): Effect.Effect<O, E | EA | EP | ValidationError | Conflict, Requirements> =>
+  ): Effect.Effect<O, E | EA | EP | ValidationError | Conflict | Forbidden, Requirements> =>
     Effect.gen(function* () {
       const actor = yield* CurrentActor
       const transactions = yield* Transactions
       const idempotency = yield* IdempotencyStore
       const bus = yield* EventBus
+      const outbox = yield* DurableOutbox
       const parent = yield* Effect.serviceOption(CommandScope)
+      // A component transaction is a scope, not a command: what runs in it is outermost.
+      const outermost = Option.isNone(parent) || parent.value.outer === true
+
+      // A component starts only what its allowlist names; what that command runs is its own.
+      if (actor._tag === "component" && outermost && !componentMayRun(actor.onBehalfOf, name)) {
+        return yield* new Forbidden({ action: name, message: `Components may not run ${name}` })
+      }
+
+      const userId = actorUserId(actor)
+      const requested = options?.idempotencyKey ?? (yield* RequestIdempotencyKey).take()
+      const key = spec.idempotent === false ? undefined : requested
+      // The fingerprint is of what the caller sent, so a replay matches whatever hooks answered.
+      const original = input
+      const replay =
+        key !== undefined && userId !== null && outermost && Option.isNone(parent)
+          ? yield* idempotency.taken(userId, key, new Date())
+          : false
+
+      if (spec.hook !== undefined && outermost && !replay) {
+        yield* spec.authorize(original)
+        const answered = yield* spec.hook(original)
+        // Decoded again: a hook's answer gets the checks the caller's input got.
+        const encoded = yield* Schema.encodeEffect(spec.input)(answered).pipe(Effect.orDie)
+        input = yield* Schema.decodeUnknownEffect(spec.input)(encoded).pipe(
+          Effect.mapError((issue) => new ValidationError({ message: issue.message })),
+        )
+      }
 
       // Unauthorized callers never reach `prepare`; the check inside the transaction is the one
       // the write relies on.
@@ -191,19 +234,21 @@ export const make = <
 
       // The work stays interruptible (an interrupted transaction rolls back), but once it has
       // committed, a caller going away (a client disconnect) can't drop the change's events.
+      // Durable subscribers get the events from rows written in the same transaction.
       const commitThenPublish = <A, E2, R2>(
         work: Effect.Effect<A, E2, R2>,
         published: (result: A) => boolean,
       ) =>
         Effect.uninterruptibleMask((restore) =>
-          undoOnFailure(transactions.withTransaction(restore(work))).pipe(
+          undoOnFailure(
+            transactions.withTransaction(
+              restore(work).pipe(Effect.tap(() => outbox.write(scope.events))),
+            ),
+          ).pipe(
             Effect.tap((result) => (published(result) ? bus.publish(scope.events) : Effect.void)),
           ),
         )
 
-      const userId = actorUserId(actor)
-      const requested = options?.idempotencyKey ?? (yield* RequestIdempotencyKey).take()
-      const key = spec.idempotent === false ? undefined : requested
       if (key === undefined || userId === null) {
         return yield* commitThenPublish(
           spec.authorize(input).pipe(Effect.andThen(body)),
@@ -211,7 +256,7 @@ export const make = <
         )
       }
 
-      const encodedInput = yield* Schema.encodeEffect(inputJson)(input).pipe(Effect.orDie)
+      const encodedInput = yield* Schema.encodeEffect(inputJson)(original).pipe(Effect.orDie)
       const fingerprint = createHash("sha256")
         .update(`${name}\n${JSON.stringify(encodedInput)}`)
         .digest("hex")

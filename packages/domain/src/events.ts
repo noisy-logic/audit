@@ -266,6 +266,17 @@ export const ComponentRealtime = Schema.TaggedStruct("ComponentRealtime", {
   data: Schema.Unknown,
 })
 
+/**
+ * A component published one of its own events (`<componentId>:<name>`) for other components. It
+ * reaches no browser: only components subscribed to it.
+ */
+export const ComponentEmitted = Schema.TaggedStruct("ComponentEmitted", {
+  ...base,
+  componentId: Schema.String,
+  name: Schema.String,
+  data: Schema.Record(Schema.String, Schema.Unknown),
+})
+
 /** A component was enabled, disabled, updated or removed: clients reload the enabled list. */
 export const ComponentsChanged = Schema.TaggedStruct("ComponentsChanged", {
   ...base,
@@ -295,6 +306,7 @@ export const DomainEvent = Schema.Union([
   EventChanged,
   CalendarChanged,
   ComponentRealtime,
+  ComponentEmitted,
   ComponentsChanged,
 ])
 export type DomainEvent = typeof DomainEvent.Type

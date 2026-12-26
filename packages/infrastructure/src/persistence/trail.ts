@@ -17,6 +17,13 @@ const actorColumns = (actor: Actor) => {
       return { actorType: "user" as const, actorId: actor.userId, onBehalfOf: null }
     case "ai":
       return { actorType: "ai" as const, actorId: null, onBehalfOf: actor.onBehalfOf }
+    case "component":
+      // An AI edit made through a component is the AI's; `meta.component` names the component.
+      return {
+        actorType: actor.assistant ? ("ai" as const) : ("component" as const),
+        actorId: null,
+        onBehalfOf: actor.onBehalfOf,
+      }
     case "system":
       return { actorType: "system" as const, actorId: null, onBehalfOf: null }
   }

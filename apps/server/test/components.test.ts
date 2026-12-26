@@ -481,18 +481,22 @@ describe("the host API", () => {
     expect(Date.now() - started).toBeLessThan(5_000)
   })
 
-  test("trail entries name the component and the member", async () => {
+  test("trail entries name the component acting for the member", async () => {
     const page = await json<{
       events: ReadonlyArray<{
         action: string
+        actorType: string
         actorId: string | null
-        meta: { details?: Record<string, unknown> }
+        onBehalfOf: string | null
+        meta: { component?: string; details?: Record<string, unknown> }
       }>
     }>(await api.get("/api/trail?action=component.probe.note.created", ownerCookie))
     expect(page.events.length).toBeGreaterThan(0)
     expect(page.events[0]).toMatchObject({
-      actorId: member.userId,
-      meta: { details: expect.objectContaining({ componentId: "probe" }) },
+      actorType: "component",
+      actorId: null,
+      onBehalfOf: member.userId,
+      meta: { component: "probe", details: expect.objectContaining({ componentId: "probe" }) },
     })
     const installed = await json<{
       events: ReadonlyArray<{ meta: { details?: Record<string, unknown> } }>

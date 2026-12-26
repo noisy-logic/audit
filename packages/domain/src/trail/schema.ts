@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { EntityId, ProjectId, TrailEventId, UserId } from "../ids.ts"
 
-export const TrailActorType = Schema.Literals(["user", "ai", "system"])
+export const TrailActorType = Schema.Literals(["user", "ai", "component", "system"])
 export type TrailActorType = typeof TrailActorType.Type
 
 /** Field-level change: `[before, after]` per changed field. */
@@ -15,6 +15,8 @@ export const TrailMeta = Schema.Struct({
   ip: Schema.optionalKey(Schema.String),
   userAgent: Schema.optionalKey(Schema.String),
   requestId: Schema.optionalKey(Schema.String),
+  /** The component that acted, for entries of a component or an AI edit made through one. */
+  component: Schema.optionalKey(Schema.String),
   details: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 })
 export type TrailMeta = typeof TrailMeta.Type

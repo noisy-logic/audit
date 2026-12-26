@@ -43,16 +43,17 @@ interface Row {
 
 const rows = async (h: Harness): Promise<Array<Row>> =>
   (await h.host.sql`select m.id, m.uid, m.subject, f.path as folder, m.hidden, m.body_fetched
-                     from mail.messages m join mail.folders f on f.id = m.view_folder_id
+                     from component_mail.messages m join component_mail.folders f on f.id = m.view_folder_id
                      order by f.path, m.uid`) as Array<Row>
 
 const firstAccount = async (h: Harness) => {
-  const [row] = (await h.host.sql`select id from mail.accounts`) as Array<{ id: string }>
+  const [row] = (await h.host.sql`select id from component_mail.accounts`) as Array<{ id: string }>
   return (await accountById(h.host.db, row!.id))!
 }
 
 const folderNamed = async (h: Harness, path: string) => {
-  const [row] = (await h.host.sql`select id from mail.folders where path = ${path}`) as Array<{
+  const [row] = (await h.host
+    .sql`select id from component_mail.folders where path = ${path}`) as Array<{
     id: string
   }>
   return (await folderById(h.host.db, row!.id))!
@@ -170,7 +171,7 @@ describe("4. sending through a passing outage", () => {
       return h.servers.smtp.received.length === 1
     }, 20_000)
     const [row] = (await h.host
-      .sql`select state, attempts from mail.drafts where id = ${created.draft.id}`) as Array<{
+      .sql`select state, attempts from component_mail.drafts where id = ${created.draft.id}`) as Array<{
       state: string
       attempts: number
     }>
@@ -194,7 +195,7 @@ describe("4. sending through a passing outage", () => {
     await eventually(async () => {
       await h.host.runJobs()
       const [row] = (await h.host
-        .sql`select state from mail.drafts where id = ${created.draft.id}`) as Array<{
+        .sql`select state from component_mail.drafts where id = ${created.draft.id}`) as Array<{
         state: string
       }>
       return row!.state === "failed"
@@ -218,7 +219,7 @@ describe("4. sending through a passing outage", () => {
     )
     await h.json(h.host.call(h.alice, "POST", `/drafts/${created.draft.id}/send`))
     h.host.jobQueue.length = 0
-    await h.host.sql`update mail.drafts set send_at = now() - interval '5 minutes'`
+    await h.host.sql`update component_mail.drafts set send_at = now() - interval '5 minutes'`
     await h.host.jobs.enqueue("sync", null)
     await eventually(async () => {
       await h.host.runJobs()
@@ -236,13 +237,17 @@ describe("5. a DNS outage", () => {
     h.host.dns.delete("imap.mail.test")
     h.imap.dropConnections()
     await eventually(async () => {
-      const [row] = (await h.host.sql`select state from mail.accounts`) as Array<{ state: string }>
+      const [row] = (await h.host.sql`select state from component_mail.accounts`) as Array<{
+        state: string
+      }>
       return row!.state === "unreachable"
     })
     h.host.dns.set("imap.mail.test", [MAIL_ADDRESS])
     h.imap.deliver("INBOX", raw({ id: "back@example.org", subject: "Back" }))
     await eventually(async () => (await rows(h)).some((row) => row.subject === "Back"), 10_000)
-    const [row] = (await h.host.sql`select state from mail.accounts`) as Array<{ state: string }>
+    const [row] = (await h.host.sql`select state from component_mail.accounts`) as Array<{
+      state: string
+    }>
     expect(row!.state).toBe("ok")
   })
 
@@ -251,12 +256,14 @@ describe("5. a DNS outage", () => {
     const h = harness
     await h.connectAccount()
     await eventually(async () => (await rows(h)).length === 1)
-    await h.host.sql`update mail.accounts set state = 'host_not_allowed',
+    await h.host.sql`update component_mail.accounts set state = 'host_not_allowed',
                        state_changed_at = now() - interval '2 hours'`
     await h.host.jobs.enqueue("sync", null)
     await h.host.runJobs()
     await eventually(async () => {
-      const [row] = (await h.host.sql`select state from mail.accounts`) as Array<{ state: string }>
+      const [row] = (await h.host.sql`select state from component_mail.accounts`) as Array<{
+        state: string
+      }>
       return row!.state === "ok"
     })
   })
@@ -295,9 +302,14 @@ describe("7. an abandoned download", () => {
     })
     const h = harness
     await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.attachments`).length === 2)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
-    const [file] = (await h.host.sql`select id from mail.attachments where not inline`) as Array<{
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.attachments`).length === 2,
+    )
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
+    const [file] = (await h.host
+      .sql`select id from component_mail.attachments where not inline`) as Array<{
       id: string
     }>
     // Nobody reads this answer.
@@ -335,7 +347,7 @@ describe("8. actions on a failing connection", () => {
     await expect(flushActions(deps(h), client, await firstAccount(h))).rejects.toBeInstanceOf(
       ConnectionLost,
     )
-    expect(await h.host.sql`select 1 from mail.pending_actions`).toHaveLength(1)
+    expect(await h.host.sql`select 1 from component_mail.pending_actions`).toHaveLength(1)
     expect((await rows(h)).map((row) => row.folder)).toEqual(["Trash"])
   })
 
@@ -350,7 +362,7 @@ describe("8. actions on a failing connection", () => {
       messageMove: async () => false,
     })
     await flushActions(deps(h), client, await firstAccount(h))
-    expect(await h.host.sql`select 1 from mail.pending_actions`).toHaveLength(0)
+    expect(await h.host.sql`select 1 from component_mail.pending_actions`).toHaveLength(0)
     expect((await rows(h)).map((row) => row.folder)).toEqual(["INBOX"])
   })
 })
@@ -405,7 +417,7 @@ describe("10. deleting on a server without UIDPLUS", () => {
       }),
     )
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.pending_actions`).length === 0,
+      async () => (await h.host.sql`select 1 from component_mail.pending_actions`).length === 0,
     )
     await eventually(() =>
       (h.imap.server.getMailbox("Trash").messages[0]?.flags ?? []).includes("\\Deleted"),
@@ -416,7 +428,9 @@ describe("10. deleting on a server without UIDPLUS", () => {
 
 /** Queues a message to `to` from the harness's account; returns the draft id. */
 const send = async (h: Harness, to: ReadonlyArray<string>) => {
-  const [account] = (await h.host.sql`select id from mail.accounts`) as Array<{ id: string }>
+  const [account] = (await h.host.sql`select id from component_mail.accounts`) as Array<{
+    id: string
+  }>
   const created = await h.json<{ draft: { id: string } }>(
     h.host.call(h.alice, "POST", "/drafts", {
       body: {
@@ -441,7 +455,7 @@ describe("11 and 12. what SMTP says about a message", () => {
     await eventually(async () => {
       await h.host.runJobs()
       const [row] = (await h.host
-        .sql`select state from mail.drafts where id = ${draftId}`) as Array<{
+        .sql`select state from component_mail.drafts where id = ${draftId}`) as Array<{
         state: string
       }>
       return row!.state === "unknown"
@@ -519,8 +533,12 @@ describe("14. a member who is no longer active", () => {
     harness = await startHarness({ imap: { inbox: [{ raw: withParts() }] } })
     const h = harness
     const accountId = await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.attachments`).length === 2)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.attachments`).length === 2,
+    )
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     const { message: shown } = await h.json<{ message: { document: string } }>(
       h.host.call(h.alice, "GET", `/messages/${message!.id}`),
     )
@@ -532,7 +550,7 @@ describe("14. a member who is no longer active", () => {
     )
     await h.json(h.host.call(h.alice, "POST", `/drafts/${created.draft.id}/send`))
 
-    h.host.users.remove(h.alice.id)
+    h.host.people.remove(h.alice.id)
     await h.host.emit({
       type: "MembersChanged",
       entityId: null,
@@ -596,9 +614,14 @@ describe("17. files over the limit", () => {
     })
     const h = harness
     await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.attachments`).length === 2)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
-    const [file] = (await h.host.sql`select id from mail.attachments where not inline`) as Array<{
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.attachments`).length === 2,
+    )
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
+    const [file] = (await h.host
+      .sql`select id from component_mail.attachments where not inline`) as Array<{
       id: string
     }>
     const download = await h.host.call(
@@ -611,7 +634,7 @@ describe("17. files over the limit", () => {
       body: { reply: { messageId: message!.id, mode: "forward" } },
     })
     expect(forward.status).toBe(413)
-    expect(await h.host.sql`select 1 from mail.drafts`).toHaveLength(0)
+    expect(await h.host.sql`select 1 from component_mail.drafts`).toHaveLength(0)
   })
 })
 
@@ -667,7 +690,7 @@ describe("19. an upload that lands after Send", () => {
     await h.json(h.host.call(h.alice, "POST", `/drafts/${created.draft.id}/send`))
     body.resolve()
     expect((await upload).status).toBe(409)
-    expect(await h.host.sql`select 1 from mail.draft_attachments`).toHaveLength(0)
+    expect(await h.host.sql`select 1 from component_mail.draft_attachments`).toHaveLength(0)
   })
 })
 
@@ -686,7 +709,9 @@ describe("20. new-mail notifications", () => {
         from: `${"N".repeat(300)} <n@example.org>`,
       }),
     )
-    const [account] = (await h.host.sql`select id from mail.accounts`) as Array<{ id: string }>
+    const [account] = (await h.host.sql`select id from component_mail.accounts`) as Array<{
+      id: string
+    }>
     await h.json(h.host.call(h.alice, "POST", `/accounts/${account!.id}/sync`))
     await eventually(async () => (await rows(h)).length === 3)
     await eventually(() => h.host.sentNotifications.length > 0)
@@ -701,8 +726,12 @@ describe("21. signed image links", () => {
     harness = await startHarness({ imap: { inbox: [{ raw: withParts() }] } })
     const h = harness
     await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.attachments`).length === 2)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.attachments`).length === 2,
+    )
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     const { message: shown } = await h.json<{ message: { document: string } }>(
       h.host.call(h.alice, "GET", `/messages/${message!.id}?images=allow`),
     )

@@ -40,6 +40,7 @@ import { isJsonNode } from "@audit/editor/json"
 import { EMPTY_DOC } from "@audit/editor/ydoc"
 import { syncDocTags, TAGS_PROPERTY } from "../tags/tags.ts"
 import * as Command from "../command.ts"
+import { askBefore } from "../components/hooks.ts"
 import { Authz } from "../authz.ts"
 import { currentUser } from "../current-user.ts"
 import {
@@ -249,6 +250,11 @@ export const createDoc = Command.make("doc.create", {
       const authz = yield* Authz
       yield* authz.requireOn("doc.create", input.parentId)
     }),
+  hook: (input) =>
+    Effect.map(
+      askBefore("doc.beforeCreate", { parentId: input.parentId, title: input.title }),
+      (answer) => ({ ...input, title: answer.title }),
+    ),
   run: insertNewDoc,
 })
 
@@ -260,6 +266,14 @@ export const importDoc = Command.make("doc.import", {
       const authz = yield* Authz
       yield* authz.requireOn("doc.create", input.parentId)
     }),
+  // An import without a title takes it from its content; hooks see a title only when given one.
+  hook: (input) =>
+    input.title === undefined
+      ? Effect.succeed(input)
+      : Effect.map(
+          askBefore("doc.beforeCreate", { parentId: input.parentId, title: input.title }),
+          (answer) => ({ ...input, title: answer.title }),
+        ),
   prepare: (input) => markdownDoc(input.markdown, "markdown"),
   run: (input, json) =>
     Effect.gen(function* () {
@@ -290,6 +304,14 @@ export const renameDoc = Command.make("doc.rename", {
   input: Schema.Struct({ docId: DocId, ...RenameDocInput.fields }),
   output: DocNode,
   authorize: onDoc("doc.update"),
+  hook: (input) =>
+    Effect.map(
+      askBefore("doc.beforeUpdate", { docId: input.docId, title: input.title }),
+      (answer) => ({
+        ...input,
+        title: answer.title,
+      }),
+    ),
   run: (input) =>
     changeDoc({
       docId: input.docId,

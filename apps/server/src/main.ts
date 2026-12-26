@@ -196,6 +196,9 @@ export const startServer = async (
     })
   }
 
+  // Boot components (auth providers) start before anyone can sign in.
+  await serverRuntime.runPromise(startComponents("boot"))
+
   const server: Bun.Server<SocketData> = Bun.serve<SocketData>({
     port: config.port,
     // Seconds an idle keep-alive connection stays open. Longer than common reverse-proxy upstream
@@ -233,7 +236,9 @@ export const startServer = async (
   })
 
   // Components start once the server listens, so `/readyz` never waits on a slow or hung one.
-  const componentsStarted = serverRuntime.runPromise(startComponents).catch(() => undefined)
+  const componentsStarted = serverRuntime
+    .runPromise(startComponents("ready"))
+    .catch(() => undefined)
 
   return {
     server,

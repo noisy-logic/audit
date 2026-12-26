@@ -11,7 +11,7 @@ import { Effect, Stream } from "effect"
 import { crc32 } from "node:zlib"
 
 const manifest = {
-  manifestVersion: 1,
+  manifestVersion: 2,
   id: "probe",
   name: "Probe",
   version: "1.0.0",
@@ -181,6 +181,30 @@ describe("component packages", () => {
       [{ csp: { "img-src": ["http://plain.example"] } }, "http://plain.example"],
       [{ unknownKey: true }, "unknownKey"],
       [{ server: "missing.js" }, "lacks"],
+      [{ manifestVersion: 1 }, "manifestVersion 1 is no longer supported"],
+      [{ engines: { audit: ">=2.0.0" } }, "upper bound"],
+      [{ provides: { "other.api": "1.0.0" } }, "not under its own id"],
+      [
+        {
+          contributes: {
+            permissions: [
+              {
+                name: "use",
+                scope: "workspace",
+                grantable: true,
+                defaultRoles: ["owner"],
+                title: "Use",
+              },
+            ],
+            roles: [{ name: "user", title: "User", permissions: ["use", "admin"] }],
+          },
+        },
+        "holds admin",
+      ],
+      [{ contributes: { hooks: ["message.beforeDelete"] } }, '["hooks"]'],
+      [{ contributes: { events: { subscribe: [{ type: "NotAnEvent" }] } } }, "NotAnEvent"],
+      [{ contributes: { aliases: [{ path: "/api/feed" }] } }, "alias /api/feed"],
+      [{ contributes: { jobs: [{ name: "tick", schedule: "every day" }] } }, "cron"],
     ]
     for (const [overrides, expected] of cases) {
       const message = await refusal(await packageOf([], overrides))

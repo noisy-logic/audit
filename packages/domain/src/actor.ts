@@ -16,13 +16,26 @@ export const AiActor = Schema.TaggedStruct("ai", {
 })
 export type AiActor = typeof AiActor.Type
 
+/**
+ * A component acting: for a person (`onBehalfOf`, with that person's rights, limited to the
+ * actions components may take) or as itself (`null`, only on its own item types). `assistant`
+ * marks an AI edit made through the component, recorded as the AI's, not the person's.
+ */
+export const ComponentActor = Schema.TaggedStruct("component", {
+  componentId: Schema.String,
+  onBehalfOf: Schema.NullOr(UserId),
+  role: Schema.NullOr(WorkspaceRole),
+  assistant: Schema.Boolean,
+})
+export type ComponentActor = typeof ComponentActor.Type
+
 /** The server itself: jobs, setup, migrations. */
 export const SystemActor = Schema.TaggedStruct("system", {
   reason: Schema.String,
 })
 export type SystemActor = typeof SystemActor.Type
 
-export const Actor = Schema.Union([UserActor, AiActor, SystemActor])
+export const Actor = Schema.Union([UserActor, AiActor, ComponentActor, SystemActor])
 export type Actor = typeof Actor.Type
 
 /** Who is acting in the current request, job or AI tool call. */
@@ -36,6 +49,8 @@ export const actorUserId = (actor: Actor): UserId | null => {
     case "user":
       return actor.userId
     case "ai":
+      return actor.onBehalfOf
+    case "component":
       return actor.onBehalfOf
     case "system":
       return null

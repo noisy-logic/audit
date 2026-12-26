@@ -607,7 +607,7 @@ export const trailEvents = pgTable(
     id: id(),
     seq: bigint("seq", { mode: "number" }).notNull().unique().generatedAlwaysAsIdentity(),
     at: timestamptz("at").notNull().defaultNow(),
-    actorType: text("actor_type").notNull().$type<"user" | "ai" | "system">(),
+    actorType: text("actor_type").notNull().$type<"user" | "ai" | "component" | "system">(),
     actorId: uuid("actor_id"),
     onBehalfOf: uuid("on_behalf_of"),
     action: text("action").notNull(),
@@ -622,7 +622,10 @@ export const trailEvents = pgTable(
     rowMac: text("row_mac"),
   },
   (t) => [
-    check("trail_events_actor_type_check", inList(t.actorType, ["user", "ai", "system"])),
+    check(
+      "trail_events_actor_type_check",
+      inList(t.actorType, ["user", "ai", "component", "system"]),
+    ),
     // A chained row always carries its hash, so nulling one cannot hide it from verification.
     check("trail_events_chain_hash_check", sql`(${t.chainPos} is null) = (${t.hash} is null)`),
     index("trail_events_entity_idx").on(t.entityId, t.at.desc()),

@@ -87,7 +87,7 @@ export const accountRoutes = (ctx: MailContext): void => {
     return ownedAccount(host.db, userId, accountId)
   }
 
-  route("POST", "/accounts", async ({ request, user }) => {
+  route("POST", "/accounts", async ({ request, user, person }) => {
     const body = await readJson(request, createBody)
     const existing = await accountsOf(host.db, user.id)
     if (existing.length >= ctx.limits.accountsPerUser) {
@@ -152,7 +152,7 @@ export const accountRoutes = (ctx: MailContext): void => {
     }
     await host.trail.record({
       action: "account.connect",
-      userId: user.id,
+      as: person,
       details: { accountId: account.id },
     })
     await ctx.publish.accounts(user.id, account.id)
@@ -160,7 +160,7 @@ export const accountRoutes = (ctx: MailContext): void => {
     return json({ account: accountView(account) }, 201)
   })
 
-  route("PATCH", "/accounts/:accountId", async ({ request, user, params }) => {
+  route("PATCH", "/accounts/:accountId", async ({ request, user, person, params }) => {
     const account = await ownedAccount(host.db, user.id, params["accountId"])
     const body = await readJson(request, updateBody)
     const connectionChanged =
@@ -216,14 +216,14 @@ export const accountRoutes = (ctx: MailContext): void => {
     }
     await host.trail.record({
       action: "account.update",
-      userId: user.id,
+      as: person,
       details: { accountId: account.id },
     })
     await ctx.publish.accounts(user.id, account.id)
     return json({ account: accountView(updated) })
   })
 
-  route("DELETE", "/accounts/:accountId", async ({ user, params }) => {
+  route("DELETE", "/accounts/:accountId", async ({ user, person, params }) => {
     const account = await ownedAccount(host.db, user.id, params["accountId"])
     // Row and password first: a session started meanwhile finds no account and does not connect.
     await host.db.query(`delete from accounts where id = $1`, [account.id])
@@ -231,7 +231,7 @@ export const accountRoutes = (ctx: MailContext): void => {
     await ctx.sessions.stop(account.id)
     await host.trail.record({
       action: "account.remove",
-      userId: user.id,
+      as: person,
       details: { accountId: account.id },
     })
     await ctx.publish.accounts(user.id, account.id)

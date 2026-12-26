@@ -1,0 +1,1218 @@
+/**
+ * `@audit/component-sdk/testing`: a `ServerHost` for fast component tests, without the app. It
+ * applies the real host's rules where a component could get them wrong: the component's own
+ * schema in a fresh Postgres database (its migrations applied as the app applies them), the
+ * checks of `@audit/component-sdk/rules` on secrets, jobs, topics, realtime data, trail actions
+ * and notifications, declared jobs, events and services only, member ids that must be real ids,
+ * route bodies cut at their limit, routes answering 504 at 30 seconds, search cut off at 2
+ * seconds, jobs run one at a time with the host's retries, `register` refusing I/O, hooks run in
+ * the host's order with its fail policy, handles that only the host makes, and a check that what
+ * the code registers is what the manifest declares.
+ *
+ * Core's services (items, tasks, docs, chat…) are kept in memory and recorded, for tests of what a
+ * component asks of them; their authorization is the app's, so test that through the real server
+ * (`@audit/component-sdk/testing/server`).
+ */
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { type Registered, contributionProblems } from "@audit/domain/components/contributions"
+import { BEFORE_HOOK_MS, hookFailurePolicy } from "@audit/domain/components/hooks"
+import { type ComponentManifest, componentSchemaName } from "@audit/domain/components/manifest"
+import { UserId } from "@audit/domain/ids"
+import { isPublicAddress } from "@audit/infrastructure/address"
+import { SQL } from "bun"
+import { Schema } from "effect"
+import {
+  emailVisible,
+  jobNameProblem,
+  notificationProblem,
+  realtimeDataProblem,
+  secretNameProblem,
+  secretValueProblem,
+  topicProblem,
+  trailActionProblem,
+  userMatches,
+  userSearchProblem,
+} from "./rules.ts"
+import type {
+  Acting,
+  BeforeHookName,
+  BeforeHooks,
+  ComponentEvent,
+  ComponentJobContext,
+  ComponentMethod,
+  ComponentNotification,
+  ComponentQueries,
+  ComponentRequest,
+  ComponentSearchHit,
+  ComponentServer,
+  ComponentTransaction,
+  ComponentUser,
+  ComponentUserMatch,
+  ComponentUserRequest,
+  DocSummary,
+  ItemReference,
+  ItemTypeImpl,
+  Person,
+  ProjectSummary,
+  RankedItem,
+  RealtimeAudience,
+  ServerHost,
+  ServiceRef,
+  TaskSummary,
+  TransformerName,
+  Transformers,
+} from "./server.ts"
+
+const adminUrl = process.env.TEST_DATABASE_URL ?? "postgres://audit:audit@127.0.0.1:5432/audit"
+
+const ROUTE_MS = 30_000
+const SEARCH_MS = 2_000
+const SERVICE_MS = 10_000
+const JOB_MS = 2 * 60_000
+const MAX_JOB_MS = 10 * 60_000
+const JOB_GRACE_MS = 4 * 60_000
+const ROUTE_BODY = 10 * 1024 * 1024
+const HOOK_BODY = 1024 * 1024
+const RETRIES = 5
+
+interface Route<R> {
+  readonly method: ComponentMethod
+  readonly path: string
+  readonly pattern: RegExp
+  readonly names: ReadonlyArray<string>
+  readonly maxBodyBytes: number
+  readonly handler: (request: R) => Promise<Response>
+}
+
+export interface TestJob {
+  readonly name: string
+  readonly data: unknown
+  startAfter: number
+  readonly singletonKey: string | undefined
+  attempts: number
+}
+
+const refuse = (problem: string | null): void => {
+  if (problem !== null) throw new Error(problem)
+}
+
+const isUserId = Schema.is(UserId)
+
+const compile = <R>(
+  method: ComponentMethod,
+  path: string,
+  handler: (request: R) => Promise<Response>,
+  maxBodyBytes: number,
+): Route<R> => {
+  if (!/^\/[A-Za-z0-9:._~/-]*$/.test(path)) throw new Error(`Route paths start with /: ${path}`)
+  const names: Array<string> = []
+  const pattern = new RegExp(
+    `^${path.replace(/:(\w+)/g, (_, name: string) => {
+      names.push(name)
+      return "([^/]+)"
+    })}$`,
+  )
+  return { method, path, pattern, names, maxBodyBytes, handler }
+}
+
+export interface LogEntry {
+  readonly level: "info" | "warn" | "error"
+  readonly message: string
+  readonly details: unknown
+}
+
+/** What a core service was asked, in order. */
+export interface ServiceCall {
+  readonly service: string
+  readonly method: string
+  /** The person it acted as, `null` for the component itself or a read with no actor. */
+  readonly as: string | null
+  readonly args: ReadonlyArray<unknown>
+}
+
+export interface TestItem {
+  readonly id: string
+  readonly type: string
+  title: string
+  readonly parentId: string
+  restricted: boolean
+  readonly createdBy: string | null
+  deleted: boolean
+  readonly grants: Map<string, string>
+}
+
+export interface TestHost extends ServerHost {
+  /** The component's database, `null` for a dry host. */
+  readonly sql: SQL
+  readonly people: ServerHost["people"] & {
+    readonly add: (user: ComponentUser) => void
+    readonly remove: (id: string) => void
+  }
+  readonly secretValues: Map<string, string>
+  readonly logs: Array<LogEntry>
+  readonly sentNotifications: Array<ComponentNotification>
+  readonly published: Array<{
+    readonly audience: RealtimeAudience
+    /** The person, for a push to one person. */
+    readonly userId: string | null
+    readonly topic: string
+    readonly data: unknown
+  }>
+  readonly trailEntries: Array<{
+    readonly action: string
+    readonly userId: string | null
+    readonly details: unknown
+  }>
+  /** Events the component published (`host.events.emit`), as `<id>:<name>`. */
+  readonly emitted: Array<{ readonly type: string; readonly data: unknown }>
+  /** Core service calls, for checking what the component asked core to do. */
+  readonly calls: Array<ServiceCall>
+  /** The items it made through `host.items`, by id. */
+  readonly itemStore: Map<string, TestItem>
+  /** Answers of the fake DNS; unknown names do not resolve. */
+  readonly dns: Map<string, ReadonlyArray<string>>
+  readonly resolved: Array<string>
+  /** A handle for a member, as a route gets one in `request.person`. */
+  readonly personFor: (userId: string) => Person
+  /** Calls a member route as `user`. */
+  readonly call: (
+    user: ComponentUser,
+    method: ComponentMethod,
+    path: string,
+    init?: {
+      readonly body?: unknown
+      readonly raw?: Uint8Array
+      /** A body that arrives over time; the route reads it as it comes. */
+      readonly stream?: ReadableStream<Uint8Array>
+      readonly headers?: Record<string, string>
+    },
+  ) => Promise<Response>
+  /** Calls a hook route, without a session. */
+  readonly callHook: (
+    method: ComponentMethod,
+    path: string,
+    init?: RequestInit,
+  ) => Promise<Response>
+  /** Its search provider as the host runs it: cut off after 2 seconds, then at `limit`. */
+  readonly searchProvider: () => (input: {
+    userId: string
+    text: string
+    limit: number
+  }) => Promise<ReadonlyArray<ComponentSearchHit>>
+  /** Its ranker, as core calls it. */
+  readonly ranker: () => (input: {
+    userId: string
+    text: string
+    limit: number
+  }) => Promise<ReadonlyArray<RankedItem>>
+  readonly jobQueue: Array<TestJob>
+  readonly scheduled: Array<{ readonly name: string; readonly cron: string }>
+  /**
+   * Runs every job due now (or all with `ignoreDelay`) once, one at a time as the host does; a
+   * rejected job is retried up to five times, 30 seconds later and doubling.
+   */
+  readonly runJobs: (options?: {
+    readonly ignoreDelay?: boolean
+    readonly concurrent?: boolean
+  }) => Promise<Array<unknown>>
+  /** Aborts the signal of every running job, as stopping the component does. */
+  readonly abortJobs: () => void
+  /**
+   * Delivers an event to the component's handlers of its type, durable ones too (the host would
+   * deliver those from the outbox, at least once).
+   */
+  readonly emit: (event: Omit<ComponentEvent, "id"> & { readonly id?: string }) => Promise<void>
+  /** Runs the component's before-hooks for `name` as the host does; a veto rejects. */
+  readonly runHook: <K extends BeforeHookName>(
+    name: K,
+    input: BeforeHooks[K]["input"],
+    userId?: string | null,
+  ) => Promise<BeforeHooks[K]["result"]>
+  readonly runTransformer: <K extends TransformerName>(
+    name: K,
+    value: Transformers[K],
+  ) => Promise<Transformers[K]>
+  /** The routes its item type gives for `ids`, as core asks for them. */
+  readonly itemRoutes: (
+    type: string,
+    ids: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<{ readonly id: string; readonly href: string | null }>>
+  /** Offers a service the component requires or uses, as its provider would. */
+  readonly provideService: <T extends object>(ref: ServiceRef<T>, impl: T) => void
+  /** Stops offering it: calls reject with `ServiceUnavailable`. */
+  readonly withdrawService: (id: string) => void
+  readonly runCommand: (name: string, args?: ReadonlyArray<string>) => Promise<Array<string>>
+  readonly runSeeds: () => Promise<void>
+  /**
+   * Runs `register` then `activate` as the host does, and fails as the host would when what it
+   * registered differs from the manifest. Returns its stop function.
+   */
+  readonly start: (server: ComponentServer) => Promise<() => Promise<void>>
+  /** What it registered so far, as the manifest check sees it. */
+  readonly registered: () => Registered
+  readonly close: () => Promise<void>
+}
+
+class TimedOut extends Error {}
+
+const withTimeout = <A>(work: () => Promise<A>, ms: number): Promise<A> => {
+  const late = Promise.withResolvers<never>()
+  const timer = setTimeout(() => late.reject(new TimedOut(`took longer than ${ms} ms`)), ms)
+  return Promise.race([Promise.resolve().then(work), late.promise]).finally(() =>
+    clearTimeout(timer),
+  )
+}
+
+class ServiceUnavailable extends Error {
+  readonly code = "service_unavailable"
+  constructor(readonly service: string) {
+    super(`The service ${service} is not available: its provider is not running`)
+  }
+}
+
+/** A handler's answer as the host gives it: 504 after the route limit, 500 when it throws. */
+const answer = async (handler: () => Promise<Response>): Promise<Response> => {
+  try {
+    return await withTimeout(handler, ROUTE_MS)
+  } catch (error) {
+    return new Response(null, { status: error instanceof TimedOut ? 504 : 500 })
+  }
+}
+
+const queries = (client: SQL): ComponentQueries => ({
+  query: async <Row extends object>(text: string, params: ReadonlyArray<unknown> = []) =>
+    (await client.unsafe(text, [...params])) as ReadonlyArray<Row>,
+})
+
+/** The route matching `path`, with its `:name` values and query. */
+const dispatch = <R>(
+  table: ReadonlyArray<Route<R>>,
+  method: ComponentMethod,
+  path: string,
+): { route: Route<R>; params: Record<string, string>; query: URLSearchParams } | null => {
+  const [pathname = "", search = ""] = path.split("?")
+  for (const route of table) {
+    const match = route.method === method ? route.pattern.exec(pathname) : null
+    if (match === null) continue
+    const params = Object.fromEntries(
+      route.names.map((key, index) => [key, decodeURIComponent(match[index + 1] ?? "")]),
+    )
+    return { route, params, query: new URLSearchParams(search) }
+  }
+  return null
+}
+
+const HOOK_FIELDS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "message.beforeCreate": ["markdown"],
+  "message.beforeUpdate": ["markdown"],
+  "task.beforeCreate": ["title"],
+  "task.beforeUpdate": ["title"],
+  "doc.beforeCreate": ["title"],
+  "doc.beforeUpdate": ["title"],
+  "file.beforeStore": ["name"],
+  "invite.beforeCreate": [],
+  "auth.beforeSignIn": [],
+}
+
+export interface TestHostOptions {
+  readonly manifest: ComponentManifest
+  /** Folder of its migrations; none applied without it. */
+  readonly migrations?: string
+  readonly url?: string
+  /** `false`: no database at all, every query answers no rows (for `checkContributions`). */
+  readonly database?: boolean
+  /** The audit version it sees. */
+  readonly version?: string
+}
+
+/** A test host for the component `manifest` describes, with a database of its own. */
+export const createTestHost = async (options: TestHostOptions): Promise<TestHost> => {
+  const manifest = options.manifest
+  const id = manifest.id
+  const contributes = manifest.contributes ?? {}
+  const url = options.url ?? "https://app.example.test"
+  const schema = componentSchemaName(id)
+  const withDatabase = options.database !== false
+  const name = `component_test_${Bun.randomUUIDv7().replaceAll("-", "")}`
+  const admin = withDatabase ? new SQL(adminUrl) : null
+  let sql: SQL
+  if (admin !== null) {
+    await admin.unsafe(`create database ${name}`)
+    await admin.unsafe(`alter database ${name} set search_path to ${schema}, public`)
+    const databaseUrl = new URL(adminUrl)
+    databaseUrl.pathname = `/${name}`
+    sql = new SQL(databaseUrl.toString(), { max: 8 })
+    await sql.unsafe(`create schema ${schema}`)
+    if (options.migrations !== undefined) {
+      for (const file of (await readdir(options.migrations))
+        .filter((entry) => entry.endsWith(".sql"))
+        .toSorted()) {
+        await sql.unsafe(await Bun.file(join(options.migrations, file)).text())
+      }
+    }
+  } else {
+    sql = new Proxy({} as SQL, {
+      get: () => () => Promise.resolve([]),
+    })
+  }
+
+  let phase: "register" | "active" = "active"
+  const users = new Map<string, ComponentUser>()
+  const secretValues = new Map<string, string>()
+  const logs: Array<LogEntry> = []
+  const notifications: Array<ComponentNotification> = []
+  const published: TestHost["published"] = []
+  const trailEntries: TestHost["trailEntries"] = []
+  const emitted: TestHost["emitted"] = []
+  const calls: Array<ServiceCall> = []
+  const itemStore = new Map<string, TestItem>()
+  const routes: Array<Route<ComponentUserRequest>> = []
+  const hooks: Array<Route<ComponentRequest>> = []
+  const handlers = new Map<
+    string,
+    { run: (data: unknown, context: ComponentJobContext) => Promise<void>; limitMs: number }
+  >()
+  const eventHandlers = new Map<
+    string,
+    Array<{ handler: (event: ComponentEvent<never>) => Promise<void>; durable: boolean }>
+  >()
+  const beforeHooks: Array<{
+    name: BeforeHookName
+    priority: number
+    handler: (input: never, context: never) => Promise<unknown>
+  }> = []
+  const transformers = new Map<string, (value: never, context: never) => Promise<unknown>>()
+  const provided = new Map<string, object>()
+  const external = new Map<string, object>()
+  const itemTypes = new Map<string, ItemTypeImpl>()
+  const cli = new Map<
+    string,
+    (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
+  >()
+  const seeds: Array<(as: Acting) => Promise<void>> = []
+  const delegations = new Map<string, { userId: string; revoked: boolean }>()
+  const jobQueue: Array<TestJob> = []
+  const runningJobs = new Set<AbortController>()
+  const scheduled: Array<{ name: string; cron: string }> = []
+  const dns = new Map<string, ReadonlyArray<string>>()
+  const resolved: Array<string> = []
+  const handles = new WeakMap<object, { userId: string | null; assistant: boolean }>()
+  let provider:
+    | ((input: {
+        userId: string
+        text: string
+        limit: number
+      }) => Promise<ReadonlyArray<ComponentSearchHit>>)
+    | undefined
+  let rankFn:
+    | ((input: {
+        userId: string
+        text: string
+        limit: number
+      }) => Promise<ReadonlyArray<RankedItem>>)
+    | undefined
+
+  /** I/O, which `register` may not do. */
+  const io = <A>(work: () => Promise<A>): Promise<A> =>
+    phase === "register"
+      ? Promise.reject(new Error(`${id} called the host during register; do that in activate`))
+      : work()
+
+  const person = (userId: string, assistant = false): Person => {
+    const handle: Person = Object.freeze({
+      kind: assistant ? ("assistant" as const) : ("person" as const),
+      userId,
+      assistant: () => person(userId, true),
+    })
+    handles.set(handle, { userId, assistant })
+    return handle
+  }
+  const self: Acting = Object.freeze({ kind: "component" as const, userId: null })
+  handles.set(self, { userId: null, assistant: false })
+
+  /** The person behind a handle the host made, checked to be an active member. */
+  const actingAs = (acting: Acting): string | null => {
+    const handle = handles.get(acting)
+    if (handle === undefined)
+      throw new Error("Act through request.person, a delegation or host.self")
+    if (handle.userId !== null && !users.has(handle.userId)) {
+      throw new Error("That person is no longer an active member")
+    }
+    return handle.userId
+  }
+  const record = (
+    service: string,
+    method: string,
+    as: string | null,
+    args: ReadonlyArray<unknown>,
+  ) => calls.push({ service, method, as, args })
+
+  const declaredJob = (jobName: string) => {
+    refuse(jobNameProblem(jobName))
+    if (!(contributes.jobs ?? []).some((job) => job.name === jobName)) {
+      throw new Error(`Job ${jobName} is not declared in contributes.jobs`)
+    }
+  }
+
+  /** The request as the host hands it on: a body over the route's limit is refused. */
+  const request = (
+    path: string,
+    method: ComponentMethod,
+    limit: number,
+    init: {
+      readonly body?: unknown
+      readonly raw?: Uint8Array
+      readonly stream?: ReadableStream<Uint8Array>
+      readonly headers?: Record<string, string>
+    },
+  ): Request | null => {
+    if (init.stream !== undefined) {
+      return new Request(`${url}${path}`, {
+        method,
+        body: init.stream,
+        headers: init.headers ?? {},
+        duplex: "half",
+      } as RequestInit)
+    }
+    const body = init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
+    const size =
+      body === undefined ? 0 : typeof body === "string" ? Buffer.byteLength(body) : body.byteLength
+    if (size > limit) return null
+    const headers =
+      init.headers ?? (init.body === undefined ? {} : { "content-type": "application/json" })
+    return body === undefined
+      ? new Request(`${url}${path}`, { method, headers })
+      : new Request(`${url}${path}`, {
+          method,
+          headers,
+          body: body as NonNullable<RequestInit["body"]>,
+        })
+  }
+
+  const serviceProxy = <T extends object>(service: string): T =>
+    new Proxy({} as T, {
+      get: (_target, property) => {
+        if (property === "then" || typeof property !== "string") return undefined
+        return async (...args: ReadonlyArray<unknown>) => {
+          const impl = external.get(service) as Record<string, unknown> | undefined
+          if (impl === undefined) throw new ServiceUnavailable(service)
+          const method = impl[property]
+          if (typeof method !== "function")
+            throw new Error(`${service} has no function ${property}`)
+          return withTimeout(() => method.apply(impl, args) as Promise<unknown>, SERVICE_MS)
+        }
+      },
+    })
+
+  const items = {
+    create: async (acting: Acting, input: Parameters<ServerHost["items"]["create"]>[1]) =>
+      io(async () => {
+        const as = actingAs(acting)
+        if (!(contributes.itemTypes ?? []).some((type) => type.name === input.type)) {
+          throw new Error(`${input.type} is not among contributes.itemTypes`)
+        }
+        const itemId = crypto.randomUUID()
+        itemStore.set(itemId, {
+          id: itemId,
+          type: input.type,
+          title: input.title,
+          parentId: input.parentId,
+          restricted: input.restricted ?? false,
+          createdBy: as,
+          deleted: false,
+          grants: new Map(),
+        })
+        record("items", "create", as, [input])
+        return itemId
+      }),
+    update: async (
+      acting: Acting,
+      itemId: string,
+      patch: { title?: string; restricted?: boolean },
+    ) =>
+      io(async () => {
+        const item = itemStore.get(itemId)
+        if (item === undefined || item.deleted) throw new Error(`No item ${itemId}`)
+        if (patch.title !== undefined) item.title = patch.title
+        if (patch.restricted !== undefined) item.restricted = patch.restricted
+        record("items", "update", actingAs(acting), [itemId, patch])
+      }),
+    remove: async (acting: Acting, itemId: string) =>
+      io(async () => {
+        const item = itemStore.get(itemId)
+        if (item === undefined) throw new Error(`No item ${itemId}`)
+        item.deleted = true
+        record("items", "remove", actingAs(acting), [itemId])
+      }),
+    grant: async (
+      acting: Acting,
+      itemId: string,
+      to: { readonly userId: string } | { readonly teamId: string },
+      role: string,
+    ) =>
+      io(async () => {
+        const item = itemStore.get(itemId)
+        if (item === undefined) throw new Error(`No item ${itemId}`)
+        item.grants.set("userId" in to ? to.userId : to.teamId, role)
+        record("items", "grant", actingAs(acting), [itemId, to, role])
+      }),
+    revoke: async (
+      acting: Acting,
+      itemId: string,
+      from: { readonly userId: string } | { readonly teamId: string },
+    ) =>
+      io(async () => {
+        itemStore.get(itemId)?.grants.delete("userId" in from ? from.userId : from.teamId)
+        record("items", "revoke", actingAs(acting), [itemId, from])
+      }),
+    /** In memory: its creator, its grantees, and everyone unless it is restricted. */
+    readable: async (userId: string, itemIds: ReadonlyArray<string>) =>
+      io(async () =>
+        itemIds.filter((itemId) => {
+          const item = itemStore.get(itemId)
+          return (
+            item !== undefined &&
+            !item.deleted &&
+            users.has(userId) &&
+            (!item.restricted || item.createdBy === userId || item.grants.has(userId))
+          )
+        }),
+      ),
+    record: async (
+      acting: Acting,
+      itemId: string,
+      action: string,
+      details: Readonly<Record<string, unknown>> = {},
+    ) =>
+      io(async () => {
+        trailEntries.push({
+          action: `${id}.${action}`,
+          userId: actingAs(acting),
+          details: { itemId, ...details },
+        })
+      }),
+    reindex: async (itemIds: ReadonlyArray<string>) =>
+      io(async () => void record("items", "reindex", null, [itemIds])),
+  }
+
+  const tasks: ServerHost["tasks"] = {
+    get: async (userId, taskId) => io(async () => (record("tasks", "get", userId, [taskId]), null)),
+    findByKey: async (userId, key) =>
+      io(async () => (record("tasks", "findByKey", userId, [key]), null)),
+    create: async (acting, input) =>
+      io(async () => {
+        record("tasks", "create", actingAs(acting), [input])
+        return {
+          id: crypto.randomUUID(),
+          key: `T-${calls.filter((call) => call.method === "create").length}`,
+          title: input.title,
+          projectId: crypto.randomUUID(),
+          boardId: input.boardId,
+          columnId: input.columnId ?? crypto.randomUUID(),
+          done: false,
+          dueAt: input.dueAt ?? null,
+          assignees: [...(input.assignees ?? [])],
+        } satisfies TaskSummary
+      }),
+    update: async (acting, taskId, patch) =>
+      io(async () => {
+        record("tasks", "update", actingAs(acting), [taskId, patch])
+        return {
+          id: taskId,
+          key: "T-1",
+          title: patch.title ?? "",
+          projectId: "",
+          boardId: "",
+          columnId: "",
+          done: false,
+          dueAt: patch.dueAt ?? null,
+          assignees: [...(patch.assignees ?? [])],
+        } satisfies TaskSummary
+      }),
+    move: async (acting, taskId, columnId) =>
+      io(async () => {
+        record("tasks", "move", actingAs(acting), [taskId, columnId])
+        return {
+          id: taskId,
+          key: "T-1",
+          title: "",
+          projectId: "",
+          boardId: "",
+          columnId,
+          done: false,
+          dueAt: null,
+          assignees: [],
+        } satisfies TaskSummary
+      }),
+    comment: async (acting, taskId, markdown) =>
+      io(async () => {
+        record("tasks", "comment", actingAs(acting), [taskId, markdown])
+        return { id: crypto.randomUUID() }
+      }),
+  }
+
+  const docs: ServerHost["docs"] = {
+    get: async (userId, docId) => io(async () => (record("docs", "get", userId, [docId]), null)),
+    create: async (acting, input) =>
+      io(async () => {
+        record("docs", "create", actingAs(acting), [input])
+        return {
+          id: crypto.randomUUID(),
+          title: input.title,
+          parentId: input.parentId,
+          projectId: null,
+        } satisfies DocSummary
+      }),
+    rename: async (acting, docId, title) =>
+      io(async () => {
+        record("docs", "rename", actingAs(acting), [docId, title])
+        return { id: docId, title, parentId: "", projectId: null } satisfies DocSummary
+      }),
+  }
+
+  const chat: ServerHost["chat"] = {
+    post: async (acting, channelId, markdown, postOptions) =>
+      io(async () => {
+        record("chat", "post", actingAs(acting), [channelId, markdown, postOptions])
+        return { messageId: crypto.randomUUID() }
+      }),
+    edit: async (acting, messageId, markdown) =>
+      io(async () => void record("chat", "edit", actingAs(acting), [messageId, markdown])),
+  }
+
+  const emitEvent = async (eventName: string, data: Readonly<Record<string, unknown>>) => {
+    if (!(contributes.events?.emit ?? []).includes(eventName)) {
+      throw new Error(`Event ${eventName} is not declared in contributes.events.emit`)
+    }
+    emitted.push({ type: `${id}:${eventName}`, data: JSON.parse(JSON.stringify(data)) as unknown })
+  }
+
+  const registered = (): Registered => ({
+    itemTypes: [...itemTypes.keys()],
+    links: [],
+    hooks: beforeHooks.map((hook) => hook.name),
+    transformers: [...transformers.keys()],
+    jobs: [...handlers.keys()],
+    events: [...eventHandlers].flatMap(([type, list]) =>
+      list.map((entry) => ({ type, durable: entry.durable })),
+    ),
+    services: [...provided.keys()],
+    cli: [...cli.keys()],
+    seed: seeds.length > 0,
+    ranker: rankFn !== undefined,
+    search: provider !== undefined,
+    hookPaths: hooks.map((hook) => hook.path),
+  })
+
+  const host: TestHost = {
+    id,
+    version: options.version ?? "2.1.0",
+    url,
+    sql,
+    log: {
+      info: (message, details) => logs.push({ level: "info", message, details }),
+      warn: (message, details) => logs.push({ level: "warn", message, details }),
+      error: (message, error) => logs.push({ level: "error", message, details: String(error) }),
+    },
+    db: {
+      ...queries(sql),
+      query: (text, params) => io(() => queries(sql).query(text, params)),
+      transaction: (run) =>
+        io(
+          () =>
+            (withDatabase
+              ? sql.begin((tx) => run(queries(tx as unknown as SQL)))
+              : run(queries(sql))) as never,
+        ),
+    },
+    transaction: <A>(run: (tx: ComponentTransaction) => Promise<A>) =>
+      io(async () => {
+        const body = (client: SQL) => {
+          const pending: Array<{ type: string; data: unknown }> = []
+          const tx: ComponentTransaction = {
+            ...queries(client),
+            items,
+            tasks,
+            docs,
+            chat,
+            emit: async (eventName, data) => {
+              if (!(contributes.events?.emit ?? []).includes(eventName)) {
+                throw new Error(`Event ${eventName} is not declared in contributes.events.emit`)
+              }
+              pending.push({ type: `${id}:${eventName}`, data })
+            },
+          }
+          return run(tx).then((value) => {
+            emitted.push(...pending)
+            return value
+          })
+        }
+        return withDatabase
+          ? (sql.begin((tx) => body(tx as unknown as SQL)) as Promise<A>)
+          : body(sql)
+      }),
+    secrets: {
+      get: async (key) => {
+        refuse(secretNameProblem(key))
+        return io(async () => secretValues.get(key) ?? null)
+      },
+      set: async (key, value) => {
+        refuse(secretNameProblem(key))
+        refuse(secretValueProblem(value))
+        return io(async () => void secretValues.set(key, value))
+      },
+      delete: async (key) => {
+        refuse(secretNameProblem(key))
+        return io(async () => void secretValues.delete(key))
+      },
+    },
+    people: {
+      get: async (userId) =>
+        io(async () => (isUserId(userId) ? (users.get(userId) ?? null) : null)),
+      can: async (userId, _action, itemId) =>
+        io(async () => (await items.readable(userId, [itemId])).length > 0),
+      search: async (viewerId, query, limit) => {
+        refuse(userSearchProblem(query, limit))
+        return io(async () => {
+          const viewer = users.get(viewerId)
+          if (viewer === undefined) return []
+          const text = query.trim().toLowerCase()
+          const starts = (user: ComponentUserMatch) =>
+            user.name.toLowerCase().startsWith(text) ||
+            (user.email?.toLowerCase().startsWith(text) ?? false)
+          return [...users.values()]
+            .map((user) => ({ ...user, email: emailVisible(viewer, user.id) ? user.email : null }))
+            .filter((user) => userMatches(user, query))
+            .toSorted(
+              (a, b) => Number(starts(b)) - Number(starts(a)) || a.name.localeCompare(b.name),
+            )
+            .slice(0, limit)
+        })
+      },
+      add: (user) => void users.set(user.id, user),
+      remove: (userId) => void users.delete(userId),
+    },
+    http: {
+      route: (method, path, handler, routeOptions) =>
+        void routes.push(compile(method, path, handler, routeOptions?.maxBodyBytes ?? ROUTE_BODY)),
+      hook: (method, path, handler, routeOptions) =>
+        void hooks.push(compile(method, path, handler, routeOptions?.maxBodyBytes ?? HOOK_BODY)),
+    },
+    jobs: {
+      handle: (jobName, handler, handlerOptions) => {
+        declaredJob(jobName)
+        handlers.set(jobName, {
+          run: handler,
+          limitMs: Math.min(handlerOptions?.timeLimitMs ?? JOB_MS, MAX_JOB_MS),
+        })
+      },
+      enqueue: async (jobName, data, jobOptions) => {
+        declaredJob(jobName)
+        return io(async () => {
+          if (
+            jobOptions?.singletonKey !== undefined &&
+            jobQueue.some((job) => job.singletonKey === jobOptions.singletonKey)
+          )
+            return
+          jobQueue.push({
+            name: jobName,
+            data: JSON.parse(JSON.stringify(data ?? null)),
+            startAfter: jobOptions?.startAfter?.getTime() ?? 0,
+            singletonKey: jobOptions?.singletonKey,
+            attempts: 0,
+          })
+        })
+      },
+      schedule: async (jobName, cron) => {
+        declaredJob(jobName)
+        return io(async () => void scheduled.push({ name: jobName, cron }))
+      },
+    },
+    events: {
+      on: (type, handler, eventOptions) => {
+        const list = eventHandlers.get(type) ?? []
+        list.push({
+          handler: handler as (event: ComponentEvent<never>) => Promise<void>,
+          durable: eventOptions?.durable === true,
+        })
+        eventHandlers.set(type, list)
+      },
+      emit: (eventName, data) => io(() => emitEvent(eventName, data)),
+    },
+    emit: async (event) => {
+      const delivered = { ...event, id: event.id ?? crypto.randomUUID() } as ComponentEvent<never>
+      for (const { handler } of eventHandlers.get(event.type) ?? []) await handler(delivered)
+    },
+    notifications: {
+      send: async (notification) => {
+        refuse(notificationProblem(notification))
+        if (
+          notification.kind !== undefined &&
+          !(contributes.notifications ?? []).some((kind) => kind.kind === notification.kind)
+        ) {
+          throw new Error(`${notification.kind} is not among contributes.notifications`)
+        }
+        return io(async () => void notifications.push(notification))
+      },
+    },
+    sentNotifications: notifications,
+    realtime: {
+      publish: async (audience, topic, data) => {
+        if (audience.to === "user" && !isUserId(audience.userId)) {
+          throw new Error("userId is not a member id")
+        }
+        refuse(topicProblem(topic))
+        refuse(realtimeDataProblem(data))
+        return io(
+          async () =>
+            void published.push({
+              audience,
+              userId: audience.to === "user" ? audience.userId : null,
+              topic,
+              data: data === undefined ? null : JSON.parse(JSON.stringify(data)),
+            }),
+        )
+      },
+    },
+    search: {
+      provide: (search) => void (provider = search),
+      rank: (ranker) => void (rankFn = ranker),
+    },
+    trail: {
+      record: async (entry) => {
+        refuse(trailActionProblem(entry.action))
+        return io(
+          async () =>
+            void trailEntries.push({
+              action: entry.action,
+              userId: actingAs(entry.as),
+              details: entry.details,
+            }),
+        )
+      },
+    },
+    net: {
+      resolvePublic: async (hostname) => {
+        resolved.push(hostname)
+        const addresses = dns.get(hostname.toLowerCase())
+        if (addresses === undefined || addresses.length === 0) {
+          throw Object.assign(new Error(`${hostname} does not resolve`), { code: "unresolved" })
+        }
+        if (!addresses.every(isPublicAddress)) {
+          throw Object.assign(new Error(`${hostname} resolves to a private address`), {
+            code: "not_public",
+          })
+        }
+        return addresses
+      },
+    },
+    services: {
+      provide: (ref, impl) => {
+        if (manifest.provides?.[ref.id] !== ref.version) {
+          throw new Error(`Service ${ref.id} ${ref.version} is not declared in provides`)
+        }
+        provided.set(ref.id, impl)
+      },
+      require: (ref) => {
+        if (manifest.requires?.[ref.id] === undefined) {
+          throw new Error(`Service ${ref.id} is not declared in requires`)
+        }
+        return serviceProxy(ref.id)
+      },
+      optional: <T extends object>(ref: ServiceRef<T>) => {
+        if (manifest.optional?.[ref.id] === undefined) {
+          throw new Error(`Service ${ref.id} is not declared in optional`)
+        }
+        const proxy = serviceProxy<T>(ref.id)
+        return {
+          get current() {
+            return external.has(ref.id) ? proxy : undefined
+          },
+        }
+      },
+    },
+    hooks: {
+      before: (hookName, handler, hookOptions) =>
+        void beforeHooks.push({
+          name: hookName,
+          priority: hookOptions?.priority ?? 0,
+          handler: handler as (input: never, context: never) => Promise<unknown>,
+        }),
+      transform: (transformerName, transformer) =>
+        void transformers.set(
+          transformerName,
+          transformer as (value: never, context: never) => Promise<unknown>,
+        ),
+    },
+    items: {
+      ...items,
+      define: (type, impl) => void itemTypes.set(type, impl),
+      readableSql: () => "true",
+    },
+    references: {
+      from: async (userId, itemIds) =>
+        io(
+          async () => (record("references", "from", userId, [itemIds]), [] as Array<ItemReference>),
+        ),
+      to: async (userId, itemIds) =>
+        io(async () => (record("references", "to", userId, [itemIds]), [] as Array<ItemReference>)),
+    },
+    tags: {
+      of: async (userId, itemIds) => io(async () => (record("tags", "of", userId, [itemIds]), {})),
+    },
+    tasks,
+    docs,
+    chat,
+    projects: {
+      get: async (userId, projectId) =>
+        io(async () => (record("projects", "get", userId, [projectId]), null)),
+      list: async (userId) =>
+        io(async () => (record("projects", "list", userId, []), [] as Array<ProjectSummary>)),
+    },
+    files: {
+      get: async (userId, fileId) =>
+        io(async () => (record("files", "get", userId, [fileId]), null)),
+    },
+    self,
+    delegations: {
+      grant: async (acting, purpose) =>
+        io(async () => {
+          const userId = actingAs(acting)
+          if (userId === null || acting.kind !== "person") {
+            throw new Error("Only a person, through a component, gives a delegation")
+          }
+          const delegationId = crypto.randomUUID()
+          delegations.set(delegationId, { userId, revoked: false })
+          record("delegations", "grant", userId, [purpose])
+          return delegationId
+        }),
+      use: async (delegationId) =>
+        io(async () => {
+          const found = delegations.get(delegationId)
+          if (found === undefined) throw new Error("No such delegation")
+          if (found.revoked) throw new Error("The delegation was revoked")
+          if (!users.has(found.userId)) throw new Error("The person is no longer an active member")
+          return person(found.userId)
+        }),
+      revoke: async (delegationId) =>
+        io(async () => {
+          const found = delegations.get(delegationId)
+          if (found !== undefined) found.revoked = true
+        }),
+    },
+    cli: { command: (commandName, handler) => void cli.set(commandName, handler) },
+    seed: (handler) => void seeds.push(handler),
+    secretValues,
+    logs,
+    published,
+    trailEntries,
+    emitted,
+    calls,
+    itemStore,
+    dns,
+    resolved,
+    jobQueue,
+    scheduled,
+    personFor: (userId) => person(userId),
+    call: async (user, method, path, init = {}) => {
+      if ((await host.people.get(user.id)) === null) return new Response(null, { status: 403 })
+      const found = dispatch(routes, method, path)
+      if (found === null) return new Response("no route", { status: 404 })
+      const req = request(`/api/components/${id}${path}`, method, found.route.maxBodyBytes, init)
+      if (req === null) return new Response(null, { status: 413 })
+      return answer(() =>
+        found.route.handler({
+          request: req,
+          params: found.params,
+          query: found.query,
+          user,
+          person: person(user.id),
+        }),
+      )
+    },
+    callHook: async (method, path, init) => {
+      const found = dispatch(hooks, method, path)
+      if (found === null) return new Response("no route", { status: 404 })
+      const req =
+        init === undefined
+          ? request(`/hooks/${id}${path}`, method, found.route.maxBodyBytes, {})!
+          : new Request(`${url}/hooks/${id}${path}`, { method, ...init })
+      return answer(() =>
+        found.route.handler({ request: req, params: found.params, query: found.query }),
+      )
+    },
+    searchProvider: () => {
+      const search = provider
+      if (search === undefined) throw new Error("No search provider")
+      return async (input) =>
+        (await withTimeout(() => search(input), SEARCH_MS)).slice(0, input.limit)
+    },
+    ranker: () => {
+      const rank = rankFn
+      if (rank === undefined) throw new Error("No ranker")
+      return async (input) =>
+        (await withTimeout(() => rank(input), SEARCH_MS)).slice(0, input.limit)
+    },
+    runJobs: async (runOptions = {}) => {
+      const errors: Array<unknown> = []
+      const due = jobQueue.filter(
+        (job) => runOptions.ignoreDelay === true || job.startAfter <= Date.now(),
+      )
+      for (const job of due) jobQueue.splice(jobQueue.indexOf(job), 1)
+      const run = async (job: TestJob) => {
+        const handler = handlers.get(job.name)
+        const controller = new AbortController()
+        runningJobs.add(controller)
+        try {
+          if (handler === undefined) throw new Error(`No handler for job ${job.name}`)
+          const running = handler.run(job.data, { signal: controller.signal })
+          try {
+            await withTimeout(() => running, handler.limitMs)
+          } catch (error) {
+            // As the host does: past the limit the signal aborts and the run keeps the slot until
+            // it settles, for at most 4 more minutes.
+            if (error instanceof TimedOut) {
+              controller.abort(error)
+              await withTimeout(() => running, JOB_GRACE_MS).catch(() => {})
+            }
+            throw error
+          }
+        } catch (error) {
+          errors.push(error)
+          job.attempts++
+          if (job.attempts <= RETRIES) {
+            job.startAfter = Date.now() + Math.min(30_000 * 2 ** (job.attempts - 1), 600_000)
+            jobQueue.push(job)
+          }
+        } finally {
+          runningJobs.delete(controller)
+        }
+      }
+      // The host runs one job of a component at a time; tests of duplicate delivery ask for more.
+      if (runOptions.concurrent === true) await Promise.all(due.map(run))
+      else for (const job of due) await run(job)
+      return errors
+    },
+    abortJobs: () => {
+      for (const controller of runningJobs) controller.abort(new Error("The component stopped"))
+    },
+    runHook: async (hookName, input, userId = null) => {
+      const fields = HOOK_FIELDS[hookName] ?? []
+      let current: Record<string, unknown> = { ...input }
+      const ordered = beforeHooks
+        .filter((hook) => hook.name === hookName)
+        .toSorted((a, b) => a.priority - b.priority)
+      for (const hook of ordered) {
+        const controller = new AbortController()
+        let result: unknown
+        try {
+          result = await withTimeout(
+            () =>
+              (hook.handler as (input: unknown, context: unknown) => Promise<unknown>)(
+                { ...current },
+                { userId, signal: controller.signal },
+              ),
+            BEFORE_HOOK_MS,
+          )
+        } catch (error) {
+          controller.abort(error)
+          if (hookFailurePolicy(hookName) === "refuse") throw error
+          continue
+        }
+        if (typeof result === "object" && result !== null && "reject" in result) {
+          throw new Error(String(result.reject))
+        }
+        if (typeof result !== "object" || result === null) continue
+        for (const field of fields) {
+          if (field in result)
+            current = { ...current, [field]: (result as Record<string, unknown>)[field] }
+        }
+      }
+      return Object.fromEntries(fields.map((field) => [field, current[field]])) as never
+    },
+    runTransformer: async (transformerName, value) => {
+      const transformer = transformers.get(transformerName)
+      if (transformer === undefined) return value
+      return (await (transformer as (value: unknown, context: unknown) => Promise<unknown>)(value, {
+        userId: null,
+        signal: new AbortController().signal,
+      })) as typeof value
+    },
+    itemRoutes: async (type, ids) => {
+      const impl = itemTypes.get(type)
+      if (impl === undefined) throw new Error(`No item type ${type}`)
+      return (await impl.routes(ids)).map((route) => ({ id: route.id, href: route.href }))
+    },
+    provideService: (ref, impl) => void external.set(ref.id, impl),
+    withdrawService: (service) => void external.delete(service),
+    runCommand: async (commandName, args = []) => {
+      const command = cli.get(commandName)
+      if (command === undefined) throw new Error(`No command ${commandName}`)
+      const lines: Array<string> = []
+      await command(args, { print: (line) => lines.push(line) })
+      return lines
+    },
+    runSeeds: async () => {
+      for (const seed of seeds) await seed(self)
+    },
+    start: async (server) => {
+      phase = "register"
+      try {
+        const result = server.register?.(host) as unknown
+        if (result instanceof Promise)
+          throw new Error("register must not be async; start work in activate")
+      } finally {
+        phase = "active"
+      }
+      const stop = (await server.activate?.(host)) ?? (async () => {})
+      const problems = contributionProblems(manifest, registered())
+      if (problems.length > 0) {
+        await stop()
+        throw new Error(`Its code does not match its manifest: it ${problems.join("; it ")}`)
+      }
+      return stop
+    },
+    registered,
+    close: async () => {
+      if (admin === null) return
+      await sql.close()
+      await admin.unsafe(`drop database if exists ${name} with (force)`)
+      await admin.close()
+    },
+  }
+  return host
+}
+
+/**
+ * Every difference between what `manifest` declares and what `server` registers in `register`
+ * and `activate`, run on a host without a database (queries answer no rows); none when they
+ * match. Fit for a unit test of every component.
+ */
+export const checkContributions = async (
+  manifest: ComponentManifest,
+  server: ComponentServer,
+): Promise<ReadonlyArray<string>> => {
+  const host = await createTestHost({ manifest, database: false })
+  host.people.add(member("checker"))
+  server.register?.(host)
+  const stop = (await server.activate?.(host)) ?? (async () => {})
+  try {
+    return contributionProblems(manifest, host.registered())
+  } finally {
+    await stop()
+  }
+}
+
+/** A member with a real member id (a UUID), named `name`. */
+export const member = (name: string, role: ComponentUser["role"] = "member"): ComponentUser => ({
+  id: crypto.randomUUID(),
+  name,
+  email: `${name}@example.test`,
+  role,
+  locale: "en",
+})
+
+/** The manifest at `dir/audit-component.json`, typed for the test host. */
+export const readManifest = async (dir: string): Promise<ComponentManifest> =>
+  (await Bun.file(join(dir, "audit-component.json")).json()) as ComponentManifest

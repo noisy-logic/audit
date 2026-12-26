@@ -9,7 +9,8 @@ import type {
   ComponentSource,
   ComponentStatus,
 } from "@audit/domain/components/schema"
-import type { UserId } from "@audit/domain/ids"
+import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
+import type { ResourceRole } from "@audit/domain/roles"
 import { Context, type Effect, Schema } from "effect"
 import type { Sealed } from "../shared/secrets.ts"
 
@@ -141,15 +142,54 @@ export interface ActiveComponent {
   readonly sha256: string
 }
 
+/** Whether an activation started the component, or left it waiting for a required service. */
+export type ActivationOutcome =
+  | { readonly _tag: "Running" }
+  | { readonly _tag: "Blocked"; readonly message: string }
+
+export interface StartResult {
+  readonly id: ComponentId
+  readonly outcome: "running" | "blocked" | "failed"
+  readonly message: string
+}
+
 export interface ComponentRuntimeShape {
   /** The audit version packages' `engines.audit` ranges are checked against. */
   readonly version: string
   /**
    * Runs a component on this instance: unpacks its stored package into the cache (checked against
-   * `sha256`), imports its server module and calls `activate`. Fails, leaving nothing running,
-   * when any of it throws or takes too long. Activating a component that runs stops it first.
+   * `sha256`), imports its server module, checks the services it requires are running (else it
+   * is `Blocked`, and nothing runs), calls `register` and `activate`, checks that what it
+   * registered is what its manifest declares, and registers its item types, notification kinds,
+   * permissions and roles. Fails, leaving nothing running, when any of it throws or takes too
+   * long. Activating a component that runs stops it first.
    */
-  readonly activate: (component: ComponentToRun) => Effect.Effect<void, ComponentActivationFailed>
+  readonly activate: (
+    component: ComponentToRun,
+  ) => Effect.Effect<ActivationOutcome, ComponentActivationFailed>
+  /**
+   * Starts several components at server start: every one's `register` first, then `activate` in
+   * dependency order (providers before those that require them). Never fails; each result says
+   * how its component ended.
+   */
+  readonly startAll: (
+    components: ReadonlyArray<ComponentToRun>,
+  ) => Effect.Effect<ReadonlyArray<StartResult>>
+  /**
+   * Runs one of a component's operator commands (`audit component <id> <name>`) in this process,
+   * after its `register` and without `activate`.
+   */
+  readonly runCommand: (
+    component: ComponentToRun,
+    name: string,
+    args: ReadonlyArray<string>,
+    print: (line: string) => void,
+  ) => Effect.Effect<void, ComponentActivationFailed>
+  /**
+   * Runs the demo data contributions of `components` (those declaring `seed`), each loaded and
+   * registered but not activated; one that fails is logged and skipped.
+   */
+  readonly seed: (components: ReadonlyArray<ComponentToRun>) => Effect.Effect<void>
   /** Stops a running component: its stop function, routes, jobs and handlers. */
   readonly deactivate: (id: ComponentId) => Effect.Effect<void>
   /**
@@ -169,4 +209,97 @@ export interface ComponentRuntimeShape {
 
 export class ComponentRuntime extends Context.Service<ComponentRuntime, ComponentRuntimeShape>()(
   "@audit/application/ComponentRuntime",
+) {}
+
+/** A live item as the component item commands need it. */
+export interface ComponentItemRow {
+  readonly id: EntityId
+  readonly type: string
+  readonly title: string
+  readonly parentId: EntityId | null
+  readonly projectId: ProjectId | null
+  readonly restricted: boolean
+  readonly container: boolean
+}
+
+export type ItemPrincipal = { readonly userId: UserId } | { readonly teamId: string }
+
+export interface ItemReferenceRow {
+  readonly sourceId: EntityId
+  readonly targetId: EntityId | null
+  readonly targetKey: string | null
+  readonly kind: string
+}
+
+export interface ComponentDelegationRow {
+  readonly id: string
+  readonly componentId: ComponentId
+  readonly userId: UserId
+  readonly purpose: string
+  readonly createdAt: Date
+  readonly revokedAt: Date | null
+}
+
+/**
+ * What components reach of core's data beyond the commands: items by id and their grants, bulk
+ * reads filtered by a viewer (references, tags, files), the readable-items condition for their own
+ * SQL, and their delegations.
+ */
+export interface ComponentDataShape {
+  /** A live item with its registry flags, or `undefined`; `lock` takes a row lock. */
+  readonly findItem: (
+    id: EntityId,
+    options: { readonly lock: boolean },
+  ) => Effect.Effect<ComponentItemRow | undefined>
+  readonly setGrant: (
+    id: EntityId,
+    principal: ItemPrincipal,
+    role: ResourceRole,
+    grantedBy: UserId | null,
+  ) => Effect.Effect<void>
+  readonly removeGrant: (id: EntityId, principal: ItemPrincipal) => Effect.Effect<void>
+  /** Which of `ids` the person may read. */
+  readonly readable: (
+    userId: UserId,
+    ids: ReadonlyArray<EntityId>,
+  ) => Effect.Effect<ReadonlyArray<EntityId>>
+  /** A SQL condition, true where the person may read the item whose id is in `column`. */
+  readonly readableCondition: (userId: UserId, column: string) => string
+  /** References from (`from`) or to (`to`) `ids` whose both ends the person may read. */
+  readonly references: (
+    userId: UserId,
+    ids: ReadonlyArray<EntityId>,
+    direction: "from" | "to",
+  ) => Effect.Effect<ReadonlyArray<ItemReferenceRow>>
+  /** The tags of the items among `ids` the person may read. */
+  readonly tags: (
+    userId: UserId,
+    ids: ReadonlyArray<EntityId>,
+  ) => Effect.Effect<ReadonlyMap<EntityId, ReadonlyArray<string>>>
+  readonly file: (
+    userId: UserId,
+    fileId: EntityId,
+  ) => Effect.Effect<
+    | {
+        readonly id: EntityId
+        readonly name: string
+        readonly type: string
+        readonly size: number
+        readonly itemId: EntityId | null
+      }
+    | undefined
+  >
+  readonly saveDelegation: (
+    componentId: ComponentId,
+    userId: UserId,
+    purpose: string,
+  ) => Effect.Effect<string>
+  readonly findDelegation: (id: string) => Effect.Effect<ComponentDelegationRow | undefined>
+  readonly revokeDelegation: (id: string, at: Date) => Effect.Effect<void>
+  /** A person's delegations, live and revoked, newest first. */
+  readonly listDelegations: (userId: UserId) => Effect.Effect<ReadonlyArray<ComponentDelegationRow>>
+}
+
+export class ComponentData extends Context.Service<ComponentData, ComponentDataShape>()(
+  "@audit/application/ComponentData",
 ) {}

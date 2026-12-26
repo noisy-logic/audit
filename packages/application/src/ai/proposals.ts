@@ -48,7 +48,7 @@ const actingPerson = (action: string) =>
   Effect.gen(function* () {
     const actor = yield* CurrentActor
     const userId = actorUserId(actor)
-    if (userId === null || actor._tag === "system") {
+    if (userId === null || actor._tag === "system" || actor._tag === "component") {
       return yield* new Forbidden({ action, message: "Only people can do this" })
     }
     return { _tag: "user", userId, role: actor.role } as const

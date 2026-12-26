@@ -24,7 +24,7 @@ import type {
   ComponentLogger,
   ComponentNotifications,
   ComponentSecrets,
-  ComponentUsers,
+  ComponentPeople,
 } from "@audit/component-sdk/server"
 import type { ImapFlow } from "imapflow"
 import { loadAuth } from "../accounts/auth.ts"
@@ -42,7 +42,7 @@ export interface OutboxDeps {
   readonly db: ComponentDatabase
   readonly jobs: ComponentJobs
   readonly secrets: ComponentSecrets
-  readonly users: ComponentUsers
+  readonly users: ComponentPeople
   readonly notifications: ComponentNotifications
   readonly dialer: Dialer
   readonly sessions: Sessions

@@ -37,13 +37,16 @@ const original = raw({
 
 const ready = async (h: Harness): Promise<string> => {
   await h.connectAccount()
-  await eventually(async () => (await h.host.sql`select 1 from mail.messages`).length === 1)
-  const [{ id }] = (await h.host.sql`select id from mail.messages`) as [{ id: string }]
+  await eventually(
+    async () => (await h.host.sql`select 1 from component_mail.messages`).length === 1,
+  )
+  const [{ id }] = (await h.host.sql`select id from component_mail.messages`) as [{ id: string }]
   return id
 }
 
 const state = async (h: Harness, draftId: string): Promise<string> => {
-  const [row] = (await h.host.sql`select state from mail.drafts where id = ${draftId}`) as Array<{
+  const [row] = (await h.host
+    .sql`select state from component_mail.drafts where id = ${draftId}`) as Array<{
     state: string
   }>
   return row?.state ?? "missing"
@@ -173,7 +176,7 @@ describe("sending", () => {
     harness = await startHarness({ imap: { inbox: [{ raw: original }] } })
     const h = harness
     await ready(h)
-    const [{ id: accountId }] = (await h.host.sql`select id from mail.accounts`) as [
+    const [{ id: accountId }] = (await h.host.sql`select id from component_mail.accounts`) as [
       {
         id: string
       },
@@ -220,7 +223,7 @@ describe("sending", () => {
 
 /** Queues a new message from the harness's account and returns its draft id. */
 const queueOne = async (h: Harness): Promise<string> => {
-  const [{ id: accountId }] = (await h.host.sql`select id from mail.accounts`) as [
+  const [{ id: accountId }] = (await h.host.sql`select id from component_mail.accounts`) as [
     {
       id: string
     },
@@ -249,7 +252,9 @@ describe("sending under retries", () => {
     await drain(h, draftId)
     expect(h.servers.smtp.received).toHaveLength(1)
     const [row] = (await h.host
-      .sql`select attempts from mail.drafts where id = ${draftId}`) as Array<{ attempts: number }>
+      .sql`select attempts from component_mail.drafts where id = ${draftId}`) as Array<{
+      attempts: number
+    }>
     expect(row!.attempts).toBe(2)
   })
 
@@ -258,7 +263,8 @@ describe("sending under retries", () => {
     const h = harness
     await ready(h)
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.folders where role = 'sent'`).length === 1,
+      async () =>
+        (await h.host.sql`select 1 from component_mail.folders where role = 'sent'`).length === 1,
     )
     h.imap.server.deleteMailbox("Sent")
     const draftId = await queueOne(h)
@@ -277,7 +283,7 @@ describe("sending under retries", () => {
     }
     await eventually(async () => {
       const [row] = (await h.host
-        .sql`select sent_copy_done from mail.drafts where id = ${draftId}`) as Array<{
+        .sql`select sent_copy_done from component_mail.drafts where id = ${draftId}`) as Array<{
         sent_copy_done: boolean
       }>
       return row!.sent_copy_done
@@ -305,11 +311,12 @@ describe("sending under retries", () => {
     const h = harness
     await ready(h)
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.folders where role = 'sent'`).length === 1,
+      async () =>
+        (await h.host.sql`select 1 from component_mail.folders where role = 'sent'`).length === 1,
     )
     const draftId = await queueOne(h)
     const [{ message_id: messageId }] = (await h.host.sql`
-      update mail.drafts set state = 'sending', send_at = now() - interval '1 minute',
+      update component_mail.drafts set state = 'sending', send_at = now() - interval '1 minute',
                              lease_until = now() - interval '1 second', attempts = 1,
                              smtp_started_at = now() - interval '1 minute'
        where id = ${draftId} returning message_id`) as [{ message_id: string }]

@@ -57,8 +57,8 @@ export const startHarness = async (
   const servers = await startMailServers(host, imap)
   const alice = member("alice")
   const bob = member("bob")
-  host.users.add(alice)
-  host.users.add(bob)
+  host.people.add(alice)
+  host.people.add(bob)
   const component = createMailServer({
     ca: [CERT],
     dial: servers.dial,
@@ -73,7 +73,7 @@ export const startHarness = async (
       ...options.mail?.timings,
     },
   })
-  const deactivate = (await component.activate(host)) ?? (async () => {})
+  const deactivate = await host.start(component)
   return {
     host,
     servers,

@@ -4,7 +4,8 @@
  * `script-src` entry, a wildcard origin) rather than ignoring it.
  */
 import { Schema } from "effect"
-import { parseRange, parseVersion } from "./semver.ts"
+import { BEFORE_HOOKS, isSubscribableEvent, TRANSFORMERS } from "./hooks.ts"
+import { isBounded, parseRange, parseVersion } from "./semver.ts"
 
 /** Lowercase letters, digits and `-`, starting with a letter; at most 40 characters. */
 export const ComponentId = Schema.String.check(
@@ -78,6 +79,107 @@ const PagePath = Schema.String.check(
   ),
 )
 
+/** A name a component gives a thing of its own: lowercase letters, digits and `_`. */
+const OwnName = Schema.String.check(
+  Schema.makeFilter<string>((name) =>
+    /^[a-z][a-z0-9_]{0,39}$/.test(name)
+      ? undefined
+      : "must be lowercase letters, digits and _, start with a letter and be at most 40 characters",
+  ),
+)
+
+/** Like `OwnName`, optionally in two parts (`accounts.manage`), as permissions and events are. */
+const DottedName = Schema.String.check(
+  Schema.makeFilter<string>((name) =>
+    /^[a-z][a-z0-9_]{0,39}(?:\.[a-z][a-z0-9_]{0,39})?$/.test(name)
+      ? undefined
+      : "must be lowercase letters, digits and _, optionally two parts joined by a dot",
+  ),
+)
+
+/** A command or slash command id: letters, digits and `-`. */
+const CommandId = Schema.String.check(
+  Schema.makeFilter<string>((id) =>
+    /^[a-z][a-z0-9-]{0,63}$/.test(id) ? undefined : "must be lowercase letters, digits and -",
+  ),
+)
+
+/** Five cron fields, UTC. */
+const Cron = Schema.String.check(
+  Schema.makeFilter<string>((cron) =>
+    /^([0-9*,/-]+)( [0-9*,/-]+){4}$/.test(cron)
+      ? undefined
+      : "must be a cron expression of five fields, such as 0 3 * * *",
+  ),
+)
+
+/**
+ * A service between components: `<component id>.<name>`, such as `calendar.events`. The provider
+ * publishes it under its own id; others require it by that id and a version range.
+ */
+export const ServiceId = Schema.String.check(
+  Schema.makeFilter<string>((id) =>
+    /^[a-z][a-z0-9-]{0,39}\.[a-z][a-zA-Z0-9]{0,39}$/.test(id)
+      ? undefined
+      : "must be <component id>.<name>, such as calendar.events",
+  ),
+)
+
+export const SettingType = Schema.Literals([
+  "boolean",
+  "string",
+  "text",
+  "number",
+  "select",
+  "url",
+  "secret",
+  "member",
+  "project",
+  "channel",
+])
+export type SettingType = typeof SettingType.Type
+
+export const SettingField = Schema.Struct({
+  key: OwnName,
+  label: LocalizedText,
+  help: Schema.optionalKey(LocalizedText),
+  type: SettingType,
+  /** Never for a `secret`. */
+  default: Schema.optionalKey(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+  /** The choices of a `select`. */
+  options: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ value: Text(100), label: LocalizedText })).check(
+      Schema.isMaxLength(50),
+    ),
+  ),
+  required: Schema.optionalKey(Schema.Boolean),
+})
+export type SettingField = typeof SettingField.Type
+
+/** A settings form the host renders, checks and stores; keys are unique. */
+export const SettingsSchema = Schema.Array(SettingField)
+  .check(Schema.isMaxLength(50))
+  .check(
+    Schema.makeFilter<ReadonlyArray<SettingField>>((fields) => {
+      const keys = new Set<string>()
+      for (const field of fields) {
+        if (keys.has(field.key)) return `setting ${field.key} is declared twice`
+        keys.add(field.key)
+        if (field.type === "secret" && field.default !== undefined)
+          return `secret setting ${field.key} cannot have a default`
+        if (field.type === "select" && (field.options?.length ?? 0) === 0)
+          return `select setting ${field.key} needs options`
+      }
+      return undefined
+    }),
+  )
+export type SettingsSchema = typeof SettingsSchema.Type
+
+export const SettingsScope = Schema.Literals(["workspace", "user", "project"])
+export type SettingsScope = typeof SettingsScope.Type
+
+const WorkspaceRoleName = Schema.Literals(["owner", "admin", "member", "guest"])
+
 export const ComponentContributions = Schema.Struct({
   navigation: Schema.optionalKey(
     Schema.Array(Schema.Struct({ page: PagePath, label: LocalizedText, icon: Text(64) })).check(
@@ -93,7 +195,24 @@ export const ComponentContributions = Schema.Struct({
       }),
     ).check(Schema.isMaxLength(100)),
   ),
-  settings: Schema.optionalKey(Schema.Array(Schema.Literals(["workspace", "user"]))),
+  /** Forms the host renders and stores, per scope. */
+  settings: Schema.optionalKey(
+    Schema.Struct({
+      workspace: Schema.optionalKey(SettingsSchema),
+      user: Schema.optionalKey(SettingsSchema),
+      project: Schema.optionalKey(SettingsSchema),
+    }),
+  ),
+  /** Command palette entries; the web module runs them. */
+  commands: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: CommandId,
+        title: LocalizedText,
+        keywords: Schema.optionalKey(Schema.Array(Text(64))),
+      }),
+    ).check(Schema.isMaxLength(50)),
+  ),
   slashCommands: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -108,7 +227,116 @@ export const ComponentContributions = Schema.Struct({
       Schema.isMaxLength(50),
     ),
   ),
+  /** Title of its group in search results; its server module provides the results. */
   search: Schema.optionalKey(Schema.Struct({ title: LocalizedText })),
+  /** It ranks core's search hits too (`host.search.rank`); core fuses the rankings. */
+  ranker: Schema.optionalKey(Schema.Boolean),
+  /** Item types stored as core entities `<component id>:<name>`. */
+  itemTypes: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        name: OwnName,
+        title: LocalizedText,
+        /** A Lucide icon name. */
+        icon: Text(64),
+        container: Schema.optionalKey(Schema.Boolean),
+        linkable: Schema.optionalKey(Schema.Boolean),
+        searchable: Schema.optionalKey(Schema.Boolean),
+      }),
+    ).check(Schema.isMaxLength(20)),
+  ),
+  /** Notification kinds `<component id>:<kind>`, each with its own switch for every person. */
+  notifications: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ kind: OwnName, title: LocalizedText })).check(
+      Schema.isMaxLength(30),
+    ),
+  ),
+  /** Permissions `<component id>:<name>`. */
+  permissions: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        name: DottedName,
+        scope: Schema.Literals(["workspace", "project"]),
+        grantable: Schema.Boolean,
+        defaultRoles: Schema.Array(WorkspaceRoleName),
+        title: LocalizedText,
+        description: Schema.optionalKey(LocalizedText),
+      }),
+    ).check(Schema.isMaxLength(50)),
+  ),
+  /** Roles `<component id>:<name>` over its own permissions only. */
+  roles: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        name: OwnName,
+        title: LocalizedText,
+        description: Schema.optionalKey(LocalizedText),
+        permissions: Schema.Array(DottedName),
+      }),
+    ).check(Schema.isMaxLength(20)),
+  ),
+  /** Outside things it recognises by URL (URLPattern syntax), resolves and searches. */
+  links: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: OwnName,
+        title: LocalizedText,
+        patterns: Schema.Array(Text(300)).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+      }),
+    ).check(Schema.isMaxLength(10)),
+  ),
+  /** Before-hooks it registers, from the closed catalogue. */
+  hooks: Schema.optionalKey(Schema.Array(Schema.Literals(BEFORE_HOOKS))),
+  transformers: Schema.optionalKey(Schema.Array(Schema.Literals(TRANSFORMERS))),
+  events: Schema.optionalKey(
+    Schema.Struct({
+      /** Domain events or other components' events it handles; `durable` ones are never lost. */
+      subscribe: Schema.optionalKey(
+        Schema.Array(
+          Schema.Struct({
+            type: Schema.String.check(
+              Schema.makeFilter<string>((type) =>
+                isSubscribableEvent(type)
+                  ? undefined
+                  : `${type} is not an event a component may subscribe to`,
+              ),
+            ),
+            durable: Schema.optionalKey(Schema.Boolean),
+          }),
+        ).check(Schema.isMaxLength(50)),
+      ),
+      /** Its own events, published as `<component id>:<name>`. */
+      emit: Schema.optionalKey(Schema.Array(DottedName).check(Schema.isMaxLength(50))),
+    }),
+  ),
+  /** Background jobs it handles, some on a schedule (UTC cron). */
+  jobs: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: Text(64), schedule: Schema.optionalKey(Cron) })).check(
+      Schema.isMaxLength(50),
+    ),
+  ),
+  /** Operator commands: `audit component <id> <name> [args…]`. */
+  cli: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: CommandId, description: Text(200) })).check(
+      Schema.isMaxLength(20),
+    ),
+  ),
+  /** It adds demo data when the workspace is seeded with demo content. */
+  seed: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Public paths outside `/hooks/<id>` that stay stable (an old feed address), served by its hook
+   * of the same path.
+   */
+  aliases: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ path: PagePath })).check(Schema.isMaxLength(5)),
+  ),
+  /**
+   * Its tables that hold a person's data, by the column naming them: the host deletes their rows
+   * when the person is deleted and includes them in their export, also while it is disabled.
+   */
+  personalData: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ table: OwnName, column: OwnName })).check(Schema.isMaxLength(30)),
+  ),
 })
 export type ComponentContributions = typeof ComponentContributions.Type
 
@@ -164,8 +392,39 @@ const VersionRange = Schema.String.check(
   ),
 )
 
+/** A range a newer major can never satisfy by accident: every alternative has an upper bound. */
+const BoundedRange = VersionRange.check(
+  Schema.makeFilter<string>((range) =>
+    isBounded(parseRange(range)!)
+      ? undefined
+      : "needs an upper bound, such as >=3.0.0 <4, so a later major is not assumed to fit",
+  ),
+)
+
+const Services = Schema.Record(ServiceId, VersionRange).check(
+  Schema.makeFilter<Record<string, string>>((services) =>
+    Object.keys(services).length <= 20 ? undefined : "at most 20 services",
+  ),
+)
+
+/** The first path segments the app serves itself; an alias may not take one. */
+const RESERVED_SEGMENTS: Record<string, true> = {
+  api: true,
+  hooks: true,
+  x: true,
+  components: true,
+  assets: true,
+  rpc: true,
+  collab: true,
+  readyz: true,
+  healthz: true,
+  files: true,
+  openapi: true,
+  "sw.js": true,
+}
+
 const ManifestFields = Schema.Struct({
-  manifestVersion: Schema.Literal(1),
+  manifestVersion: Schema.Literal(2),
   id: ComponentId,
   name: Text(80),
   version: SemanticVersion,
@@ -173,28 +432,113 @@ const ManifestFields = Schema.Struct({
   author: Schema.optionalKey(Text(200)),
   homepage: Schema.optionalKey(Text(500)),
   license: Schema.optionalKey(Text(100)),
-  engines: Schema.Struct({ audit: VersionRange }),
+  /** A Lucide icon name. */
+  icon: Schema.optionalKey(Text(64)),
+  /** Semver range of audit versions it runs on, with an upper bound: `>=3.0.0 <4`. */
+  engines: Schema.Struct({ audit: BoundedRange }),
+  /**
+   * `boot`: loads before the server listens (auth providers), only from the bundled folder.
+   * `ready` (default): starts once the server listens.
+   */
+  phase: Schema.optionalKey(Schema.Literals(["boot", "ready"])),
   server: Schema.optionalKey(PackagePath),
   web: Schema.optionalKey(PackagePath),
   style: Schema.optionalKey(PackagePath),
   migrations: Schema.optionalKey(PackagePath),
   permissions: Schema.Array(ComponentPermission),
+  /** Services of other components it cannot run without: it is `blocked` while one is missing. */
+  requires: Schema.optionalKey(Services),
+  /** Services it uses when they are there. */
+  optional: Schema.optionalKey(Services),
+  /** Services it offers others, by id and its version. */
+  provides: Schema.optionalKey(
+    Schema.Record(ServiceId, SemanticVersion).check(
+      Schema.makeFilter<Record<string, string>>((services) =>
+        Object.keys(services).length <= 20 ? undefined : "at most 20 services",
+      ),
+    ),
+  ),
   contributes: Schema.optionalKey(ComponentContributions),
   csp: Schema.optionalKey(ComponentCsp),
   permissionsPolicy: Schema.optionalKey(Schema.Array(ComponentPermissionsPolicy)),
 })
 
-/** Every navigation entry opens a declared page. */
+const duplicate = (values: ReadonlyArray<string>): string | undefined =>
+  values.find((value, index) => values.indexOf(value) !== index)
+
+/** What the fields cannot say alone: references between them and their own ids. */
+const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefined => {
+  const contributes = manifest.contributes ?? {}
+  const pages = new Set(contributes.pages?.map((page) => page.path))
+  const missing = contributes.navigation?.find((entry) => !pages.has(entry.page))
+  if (missing !== undefined)
+    return `navigation opens ${missing.page}, which is not among contributes.pages`
+  for (const service of Object.keys(manifest.provides ?? {})) {
+    if (!service.startsWith(`${manifest.id}.`))
+      return `provides ${service}, which is not under its own id (${manifest.id}.…)`
+  }
+  for (const service of [
+    ...Object.keys(manifest.requires ?? {}),
+    ...Object.keys(manifest.optional ?? {}),
+  ]) {
+    if (service.startsWith(`${manifest.id}.`)) return `requires its own service ${service}`
+  }
+  const lists: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+    ["itemTypes", contributes.itemTypes?.map((type) => type.name) ?? []],
+    ["notifications", contributes.notifications?.map((kind) => kind.kind) ?? []],
+    ["permissions", contributes.permissions?.map((permission) => permission.name) ?? []],
+    ["roles", contributes.roles?.map((role) => role.name) ?? []],
+    ["links", contributes.links?.map((link) => link.id) ?? []],
+    ["hooks", contributes.hooks ?? []],
+    ["transformers", contributes.transformers ?? []],
+    ["jobs", contributes.jobs?.map((job) => job.name) ?? []],
+    ["cli", contributes.cli?.map((command) => command.name) ?? []],
+    ["commands", contributes.commands?.map((command) => command.id) ?? []],
+    ["events.subscribe", contributes.events?.subscribe?.map((event) => event.type) ?? []],
+    ["events.emit", contributes.events?.emit ?? []],
+    ["aliases", contributes.aliases?.map((alias) => alias.path) ?? []],
+  ]
+  for (const [list, values] of lists) {
+    const twice = duplicate(values)
+    if (twice !== undefined) return `contributes.${list} names ${twice} twice`
+  }
+  const permissions = new Set(contributes.permissions?.map((permission) => permission.name))
+  for (const role of contributes.roles ?? []) {
+    const foreign = role.permissions.find((permission) => !permissions.has(permission))
+    if (foreign !== undefined)
+      return `role ${role.name} holds ${foreign}, which is not among its contributes.permissions`
+  }
+  for (const permission of contributes.permissions ?? []) {
+    if (!permission.defaultRoles.includes("owner"))
+      return `permission ${permission.name} must list owner among its default roles`
+  }
+  for (const alias of contributes.aliases ?? []) {
+    const first = alias.path.split("/")[1] ?? ""
+    if (first.length === 0 || first.startsWith(":") || RESERVED_SEGMENTS[first] === true)
+      return `alias ${alias.path} must start with a fixed segment the app does not serve itself`
+  }
+  if (manifest.phase === "boot" && manifest.server === undefined)
+    return "a boot component needs a server module"
+  return undefined
+}
+
+/** `audit-component.json`, version 2. */
 export const ComponentManifest = ManifestFields.check(
-  Schema.makeFilter<typeof ManifestFields.Type>((manifest) => {
-    const pages = new Set(manifest.contributes?.pages?.map((page) => page.path))
-    const missing = manifest.contributes?.navigation?.find((entry) => !pages.has(entry.page))
-    return missing === undefined
-      ? undefined
-      : `navigation opens ${missing.page}, which is not among contributes.pages`
-  }),
+  Schema.makeFilter<typeof ManifestFields.Type>(manifestProblem),
 )
 export type ComponentManifest = typeof ComponentManifest.Type
 
 /** The manifest's file name, at the root of every package. */
 export const MANIFEST_FILE = "audit-component.json"
+
+/** Why a manifest of an older format is refused before its fields are read, or `null`. */
+export const manifestVersionProblem = (json: unknown): string | null => {
+  const version =
+    typeof json === "object" && json !== null && "manifestVersion" in json
+      ? json.manifestVersion
+      : undefined
+  if (version === 2) return null
+  return version === 1
+    ? "manifestVersion 1 is no longer supported; move the component to manifestVersion 2 (see docs/components)"
+    : "manifestVersion must be 2"
+}

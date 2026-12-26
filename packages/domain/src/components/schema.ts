@@ -20,11 +20,18 @@ export const COMPONENT_MAX_MANIFEST_BYTES = 256 * 1024
 
 /**
  * `enabled`: wanted running and running (or about to, at start). `failed`: wanted running, but it
- * did not load or activate; it is tried again at the next start. `disabled`: turned off, by the
+ * did not load or activate; it is tried again at the next start. `blocked`: wanted running, but a
+ * service it requires is missing; it starts once its provider does. `disabled`: turned off, by the
  * owner or by an update that failed after its migrations ran. `uninstalled`: its code is gone,
  * its schema and secrets stay until it is purged.
  */
-export const ComponentStatus = Schema.Literals(["enabled", "disabled", "failed", "uninstalled"])
+export const ComponentStatus = Schema.Literals([
+  "enabled",
+  "disabled",
+  "failed",
+  "blocked",
+  "uninstalled",
+])
 export type ComponentStatus = typeof ComponentStatus.Type
 
 export const ComponentSource = Schema.Literals(["bundled", "upload"])

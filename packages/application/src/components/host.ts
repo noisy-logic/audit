@@ -274,24 +274,18 @@ export const publishComponentRealtime = (
     ])
   })
 
-/** An audit entry `component.<id>.<action>`, as the member who did it or as the component. */
+/**
+ * An audit entry `component.<id>.<action>`, as the current actor: the component acting for a
+ * person (the log shows both) or as itself.
+ */
 export const recordComponentTrail = (
   id: ComponentId,
-  entry: {
-    readonly action: string
-    readonly userId: string | null
-    readonly details: Readonly<Record<string, unknown>>
-  },
+  entry: { readonly action: string; readonly details: Readonly<Record<string, unknown>> },
 ) =>
   Effect.gen(function* () {
     yield* check(trailActionProblem(entry.action))
-    const authz = yield* Authz
-    const userId = entry.userId !== null && Schema.is(UserId)(entry.userId) ? entry.userId : null
-    const role = userId === null ? null : yield* authz.workspaceRole(userId)
-    const actor: Actor =
-      userId === null || role === null ? componentActor(id) : { _tag: "user", userId, role }
     yield* writeTrail({
       action: `component.${id}.${entry.action}`,
       details: { ...entry.details, componentId: id },
-    }).pipe(Effect.provideService(CurrentActor, actor))
+    })
   })

@@ -1,0 +1,751 @@
+/**
+ * The `ServerHost` one running component gets: the promise API of `@audit/component-sdk/server`
+ * over the application's use cases. Every call into the app runs as an actor the host resolves
+ * from a handle it made (`request.person`, a delegation, `host.self`), never from an id the
+ * component passes. Registration calls record handlers on the component's entry; I/O is refused
+ * while it is still registering.
+ */
+import {
+  componentJob,
+  componentScheduleKey,
+  findMember,
+  memberCan,
+  publishComponentRealtime,
+  readSecret,
+  recordComponentTrail,
+  removeSecret,
+  searchMembers,
+  sendComponentNotification,
+  writeSecret,
+} from "@audit/application/components/host"
+import { DurableOutbox } from "@audit/application/components/hooks"
+import {
+  createItem,
+  grantItem,
+  recordItem,
+  removeItem,
+  revokeItem,
+  updateItem,
+} from "@audit/application/components/items"
+import { ComponentData } from "@audit/application/components/ports"
+import {
+  commentOnTask,
+  componentActor,
+  createDocFor,
+  createTaskFor,
+  editMessageFor,
+  fileFor,
+  findTaskByKey,
+  getDocFor,
+  getProjectFor,
+  getTask,
+  grantDelegation,
+  itemReferences,
+  itemTags,
+  listProjectsFor,
+  moveTaskFor,
+  postMessageFor,
+  readableItems,
+  renameDocFor,
+  revokeDelegation,
+  updateTaskFor,
+  useDelegation,
+} from "@audit/application/components/services"
+import type { ApplicationServices } from "@audit/application/services"
+import { indexItems } from "@audit/application/search/reindex"
+import { EventBus } from "@audit/application/shared/event-bus"
+import { Jobs } from "@audit/application/shared/jobs"
+import { Transactions } from "@audit/application/shared/transactions"
+import { CommandScope } from "@audit/application/trail"
+import type {
+  Acting,
+  ComponentDatabase,
+  ComponentEvent,
+  ComponentQueries,
+  ComponentSearchHit,
+  ComponentTransaction,
+  ItemTypeImpl,
+  Person,
+  RankedItem,
+  ServerHost,
+  ServiceRef,
+} from "@audit/component-sdk/server"
+import { CurrentActor } from "@audit/domain/actor"
+import type { BeforeHookName, TransformerName } from "@audit/domain/components/hooks"
+import { jobNameProblem } from "@audit/domain/components/host-rules"
+import {
+  type ComponentId,
+  type ComponentManifest,
+  componentSchemaName,
+} from "@audit/domain/components/manifest"
+import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
+import type { DomainEvent } from "@audit/domain/events"
+import type { EntityId } from "@audit/domain/ids"
+import { type Context, Effect } from "effect"
+import { SqlClient } from "effect/sql"
+import { randomUUID } from "node:crypto"
+import { readableCondition } from "../persistence/component-data.ts"
+import { codeFailed, type ComponentLimits, messageOf, TimedOut, withTimeout } from "./limits.ts"
+import type { Route, RouteCompiler } from "./routes.ts"
+
+export interface JobHandler {
+  readonly run: (data: unknown, context: { readonly signal: AbortSignal }) => Promise<void>
+  /** Its time limit. */
+  readonly ms: number
+}
+
+export interface BeforeHookEntry {
+  readonly name: BeforeHookName
+  readonly priority: number
+  readonly handler: (input: never, context: never) => Promise<unknown>
+}
+
+export type EventHandler = (event: ComponentEvent<never>) => Promise<void>
+
+/** What a component registered, kept until it stops. */
+export interface Registrations {
+  readonly routes: Array<Route>
+  readonly hooks: Array<Route>
+  readonly jobs: Map<string, JobHandler>
+  readonly events: Map<string, Array<{ readonly handler: EventHandler; readonly durable: boolean }>>
+  readonly beforeHooks: Array<BeforeHookEntry>
+  readonly transformers: Map<TransformerName, (value: never, context: never) => Promise<unknown>>
+  readonly services: Map<string, object>
+  readonly itemTypes: Map<string, ItemTypeImpl>
+  readonly cli: Map<
+    string,
+    (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
+  >
+  readonly seeds: Array<(as: Acting) => Promise<void>>
+  search:
+    | ((input: {
+        userId: string
+        text: string
+        limit: number
+      }) => Promise<ReadonlyArray<ComponentSearchHit>>)
+    | undefined
+  ranker:
+    | ((input: {
+        userId: string
+        text: string
+        limit: number
+      }) => Promise<ReadonlyArray<RankedItem>>)
+    | undefined
+}
+
+export const emptyRegistrations = (): Registrations => ({
+  routes: [],
+  hooks: [],
+  jobs: new Map(),
+  events: new Map(),
+  beforeHooks: [],
+  transformers: new Map(),
+  services: new Map(),
+  itemTypes: new Map(),
+  cli: new Map(),
+  seeds: [],
+  search: undefined,
+  ranker: undefined,
+})
+
+export interface HostEntry extends Registrations {
+  readonly id: ComponentId
+  readonly version: string
+  readonly manifest: ComponentManifest
+  /** `register`: only registrations; `active`: everything. */
+  phase: "register" | "active"
+  /** Set when it stops or fails to start: every host call from then on is refused. */
+  closed: boolean
+}
+
+/** What a service call rejects with once its provider stopped. */
+export class ServiceUnavailable extends Error {
+  readonly code = "service_unavailable"
+  constructor(readonly service: string) {
+    super(`The service ${service} is not available: its provider is not running`)
+  }
+}
+
+interface Handle {
+  readonly componentId: ComponentId
+  readonly userId: string | null
+  readonly assistant: boolean
+}
+
+/** Every handle the host gave out: a component can act only through one of its own. */
+const handles = new WeakMap<object, Handle>()
+
+const makeSelf = (componentId: ComponentId): Acting => {
+  const self = Object.freeze({ kind: "component" as const, userId: null })
+  handles.set(self, { componentId, userId: null, assistant: false })
+  return self
+}
+
+export const makePerson = (
+  componentId: ComponentId,
+  userId: string,
+  assistant: boolean,
+): Person => {
+  const person: Person = Object.freeze({
+    kind: assistant ? ("assistant" as const) : ("person" as const),
+    userId,
+    assistant: () => makePerson(componentId, userId, true),
+  })
+  handles.set(person, { componentId, userId, assistant })
+  return person
+}
+
+export interface HostContext {
+  readonly limits: ComponentLimits
+  readonly url: string
+  readonly runEffect: <A, E>(
+    effect: Effect.Effect<A, E, ApplicationServices | SqlClient.SqlClient>,
+  ) => Promise<A>
+  readonly log: (
+    id: string,
+    level: "info" | "warn" | "error",
+    message: string,
+    details?: unknown,
+  ) => void
+  readonly compile: RouteCompiler
+  /** The running provider of a service, if any. */
+  readonly provider: (service: string) => HostEntry | undefined
+  readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
+}
+
+/** Runs a use case for the component, inside whatever transaction is current. */
+type Exec = <A, E>(
+  effect: Effect.Effect<A, E, ApplicationServices | SqlClient.SqlClient>,
+) => Promise<A>
+
+const refuse = (problem: string | null) => {
+  if (problem !== null) throw new Error(problem)
+}
+
+export const buildHost = (context: HostContext, entry: HostEntry): ServerHost => {
+  const { limits, runEffect } = context
+  const id = entry.id
+  const manifest = entry.manifest
+  const contributes = manifest.contributes ?? {}
+  const searchPath = `"${componentSchemaName(id)}", public`
+  const timeout = `${limits.statementMs}ms`
+  const self = makeSelf(id)
+
+  const stopped = () => new Error(`${id} has stopped; its host no longer answers`)
+  const registering = () => new Error(`${id} called the host during register; do that in activate`)
+  /** A use case for the component, refused once it stopped or while it registers. */
+  const run = <A, E>(effect: Effect.Effect<A, E, ApplicationServices | SqlClient.SqlClient>) =>
+    entry.closed
+      ? Promise.reject(stopped())
+      : entry.phase === "register"
+        ? Promise.reject(registering())
+        : runEffect(effect)
+  const register = (what: string, add: () => void) => {
+    if (entry.closed) throw new Error(`${what} after the component stopped`)
+    add()
+  }
+
+  /** The actor behind a handle, which must be one the host gave this component. */
+  const actorOf = (acting: Acting) =>
+    Effect.suspend(() => {
+      const handle = typeof acting === "object" && acting !== null ? handles.get(acting) : undefined
+      if (handle === undefined || handle.componentId !== id) {
+        return Effect.die(new Error("Act through request.person, a delegation or host.self"))
+      }
+      return componentActor(id, handle.userId, handle.assistant)
+    })
+  const as = <A, E, R>(acting: Acting, effect: Effect.Effect<A, E, R>) =>
+    Effect.flatMap(actorOf(acting), (actor) =>
+      effect.pipe(Effect.provideService(CurrentActor, actor)),
+    )
+  /** A read for a person, as the component acting for them. */
+  const viewing = <A, E, R>(userId: string, effect: Effect.Effect<A, E, R>) =>
+    Effect.flatMap(componentActor(id, userId, false), (actor) =>
+      effect.pipe(Effect.provideService(CurrentActor, actor)),
+    )
+
+  const query =
+    (sql: SqlClient.SqlClient) =>
+    <Row extends object>(text: string, params?: ReadonlyArray<unknown>) =>
+      sql
+        .unsafe<Row>(text, (params ?? []) as Array<never>)
+        .pipe(Effect.map((rows) => rows as ReadonlyArray<Row>))
+
+  /** Work in a transaction with the component's schema first on the search path. */
+  const scoped = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      return yield* sql.withTransaction(
+        Effect.gen(function* () {
+          // Local to the transaction: none of it outlives it on a pooled connection.
+          yield* sql`
+            select set_config('search_path', ${searchPath}, true),
+              set_config('statement_timeout', ${timeout}, true),
+              set_config('idle_in_transaction_session_timeout', ${timeout}, true)`
+          return yield* work
+        }),
+      )
+    })
+
+  /** Queries on the transaction's connection, from the component's promise code. */
+  const queriesIn = (inner: Context.Context<SqlClient.SqlClient>): ComponentQueries => ({
+    query: <Row extends object>(text: string, params?: ReadonlyArray<unknown>) =>
+      Effect.runPromiseWith(inner)(
+        Effect.flatMap(SqlClient.SqlClient, (sql) => query(sql)<Row>(text, params)),
+      ).catch((error: unknown) => {
+        throw error instanceof Error ? error : new Error(messageOf(error))
+      }),
+  })
+
+  const db: ComponentDatabase = {
+    query: (text, params) =>
+      run(scoped(Effect.flatMap(SqlClient.SqlClient, (sql) => query(sql)(text, params)))),
+    transaction: (body) =>
+      run(
+        scoped(
+          Effect.gen(function* () {
+            const inner = yield* Effect.context<SqlClient.SqlClient>()
+            return yield* Effect.tryPromise({
+              try: () => body(queriesIn(inner)),
+              catch: codeFailed,
+            })
+          }),
+        ),
+      ),
+  }
+
+  const declaredJob = (name: string) => {
+    refuse(jobNameProblem(name))
+    if (!(contributes.jobs ?? []).some((job) => job.name === name)) {
+      throw new Error(`Job ${name} is not declared in contributes.jobs`)
+    }
+    return name
+  }
+
+  /** Publishes a component event: queued for durable subscribers in `tx`, then to everyone. */
+  const emitted = (name: string, data: Readonly<Record<string, unknown>>): DomainEvent => {
+    if (!(contributes.events?.emit ?? []).includes(name)) {
+      throw new Error(`Event ${name} is not declared in contributes.events.emit`)
+    }
+    return {
+      _tag: "ComponentEmitted",
+      componentId: id,
+      name,
+      data: JSON.parse(JSON.stringify(data)) as Record<string, unknown>,
+      entityId: null,
+      projectId: null,
+      actorId: null,
+      version: null,
+    }
+  }
+
+  // --- Core services, each on whatever transaction is current ---------------------------------
+
+  const itemsService = (exec: Exec) => ({
+    create: (acting: Acting, input: Parameters<ServerHost["items"]["create"]>[1]) =>
+      exec(
+        as(
+          acting,
+          createItem.execute({
+            type: input.type,
+            title: input.title,
+            parentId: input.parentId as EntityId,
+            restricted: input.restricted ?? false,
+          }),
+        ),
+      ) as Promise<string>,
+    update: (acting: Acting, itemId: string, patch: { title?: string; restricted?: boolean }) =>
+      exec(as(acting, updateItem.execute({ itemId: itemId as EntityId, ...patch }))),
+    remove: (acting: Acting, itemId: string) =>
+      exec(as(acting, removeItem.execute({ itemId: itemId as EntityId }))),
+    grant: (
+      acting: Acting,
+      itemId: string,
+      to: { readonly userId: string } | { readonly teamId: string },
+      role: "viewer" | "commenter" | "editor" | "manager",
+    ) => exec(as(acting, grantItem.execute({ itemId: itemId as EntityId, to: to as never, role }))),
+    revoke: (
+      acting: Acting,
+      itemId: string,
+      from: { readonly userId: string } | { readonly teamId: string },
+    ) => exec(as(acting, revokeItem.execute({ itemId: itemId as EntityId, from: from as never }))),
+    readable: (userId: string, itemIds: ReadonlyArray<string>) =>
+      exec(readableItems(userId, itemIds)),
+    record: (
+      acting: Acting,
+      itemId: string,
+      action: string,
+      details: Readonly<Record<string, unknown>> = {},
+    ) =>
+      exec(
+        as(
+          acting,
+          recordItem.execute({ itemId: itemId as EntityId, action, details: { ...details } }),
+        ),
+      ),
+    reindex: (itemIds: ReadonlyArray<string>) =>
+      exec(
+        Effect.gen(function* () {
+          const data = yield* ComponentData
+          const transactions = yield* Transactions
+          for (const itemId of itemIds) {
+            const item = yield* data.findItem(itemId as EntityId, { lock: false })
+            if (item === undefined || !item.type.startsWith(`${id}:`)) continue
+            yield* transactions.withTransaction(
+              indexItems(item.type as never, [item.id]).pipe(
+                Effect.provideService(
+                  CommandScope,
+                  CommandScope.of({ name: "component.reindex", events: [], trailEntries: 0 }),
+                ),
+                Effect.provideService(CurrentActor, { _tag: "system", reason: `component:${id}` }),
+              ),
+            )
+          }
+        }),
+      ),
+  })
+
+  const tasksService = (exec: Exec) => ({
+    get: (userId: string, taskId: string) => exec(viewing(userId, getTask(taskId))),
+    findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
+    create: (acting: Acting, input: Parameters<ServerHost["tasks"]["create"]>[1]) =>
+      exec(as(acting, createTaskFor(input))),
+    update: (acting: Acting, taskId: string, patch: Parameters<ServerHost["tasks"]["update"]>[2]) =>
+      exec(as(acting, updateTaskFor(taskId, patch))),
+    move: (acting: Acting, taskId: string, columnId: string) =>
+      exec(as(acting, moveTaskFor(taskId, columnId))),
+    comment: (acting: Acting, taskId: string, markdown: string) =>
+      exec(as(acting, commentOnTask(taskId, markdown))),
+  })
+
+  const docsService = (exec: Exec) => ({
+    get: (userId: string, docId: string) => exec(viewing(userId, getDocFor(docId))),
+    create: (acting: Acting, input: Parameters<ServerHost["docs"]["create"]>[1]) =>
+      exec(as(acting, createDocFor(input))),
+    rename: (acting: Acting, docId: string, title: string) =>
+      exec(as(acting, renameDocFor(docId, title))),
+  })
+
+  const chatService = (exec: Exec) => ({
+    post: (
+      acting: Acting,
+      channelId: string,
+      markdown: string,
+      options?: { readonly threadRootId?: string },
+    ) => exec(as(acting, postMessageFor(channelId, markdown, options?.threadRootId))),
+    edit: (acting: Acting, messageId: string, markdown: string) =>
+      exec(as(acting, editMessageFor(messageId, markdown))),
+  })
+
+  /** Outside a component transaction: each call is its own command. */
+  const direct: Exec = (effect) => run(effect)
+
+  const transaction = <A>(body: (tx: ComponentTransaction) => Promise<A>): Promise<A> => {
+    const scope = CommandScope.of({
+      name: "component.transaction",
+      events: [],
+      trailEntries: 0,
+      outer: true,
+    })
+    return run(
+      Effect.gen(function* () {
+        const bus = yield* EventBus
+        const result = yield* scoped(
+          Effect.gen(function* () {
+            const sql = yield* SqlClient.SqlClient
+            const inner = yield* Effect.context<ApplicationServices | SqlClient.SqlClient>()
+            // Core's statements run with core's search path, so a table of the component's own
+            // named like one of core's (Mail's `messages`) is never the one they read or write.
+            const inCore: Exec = (effect) =>
+              Effect.runPromiseWith(inner)(
+                Effect.acquireUseRelease(
+                  sql`select set_config('search_path', 'public', true)`,
+                  () => effect.pipe(Effect.provideService(CommandScope, scope)),
+                  () =>
+                    sql`select set_config('search_path', ${searchPath}, true)`.pipe(Effect.orDie),
+                ),
+              ).catch((error: unknown) => {
+                throw error instanceof Error ? error : new Error(messageOf(error))
+              })
+            const tx: ComponentTransaction = {
+              ...queriesIn(inner),
+              items: itemsService(inCore),
+              tasks: tasksService(inCore),
+              docs: docsService(inCore),
+              chat: chatService(inCore),
+              emit: async (name, data) => {
+                scope.events.push(emitted(name, data))
+              },
+            }
+            const value = yield* Effect.tryPromise({ try: () => body(tx), catch: codeFailed })
+            // Durable subscribers get the transaction's events from rows it commits with them.
+            yield* (yield* DurableOutbox).write(scope.events)
+            return value
+          }),
+        )
+        yield* bus.publish(scope.events)
+        return result
+      }),
+    )
+  }
+
+  const declaredService = (
+    list: Readonly<Record<string, string>> | undefined,
+    ref: ServiceRef<never>,
+    what: string,
+  ) => {
+    const range = list?.[ref.id]
+    if (range === undefined) throw new Error(`Service ${ref.id} is not declared in ${what}`)
+    return range
+  }
+
+  /** Calls into a provider's service, time limited, refused once it stops. */
+  const serviceProxy = <T extends object>(service: string, range: string): T =>
+    new Proxy({} as T, {
+      get: (_target, property) => {
+        // Not a thenable: `await host.services.require(ref)` gives the proxy itself.
+        if (property === "then" || typeof property !== "string") return undefined
+        return (...args: ReadonlyArray<unknown>) => {
+          const provider = context.provider(service)
+          const impl = provider?.services.get(service) as Record<string, unknown> | undefined
+          const version = parseVersion(provider?.manifest.provides?.[service] ?? "")
+          const wanted = parseRange(range)
+          if (
+            provider === undefined ||
+            provider.closed ||
+            impl === undefined ||
+            version === null ||
+            wanted === null ||
+            !satisfies(version, wanted)
+          ) {
+            return Promise.reject(new ServiceUnavailable(service))
+          }
+          const method = impl[property]
+          if (typeof method !== "function") {
+            return Promise.reject(new Error(`${service} has no function ${property}`))
+          }
+          return withTimeout(
+            () => method.apply(impl, args) as Promise<unknown>,
+            limits.serviceMs,
+            `${service}.${property}`,
+          ).catch((error: unknown) => {
+            if (error instanceof TimedOut) {
+              context.log(id, "warn", `Service call ${service}.${property} timed out`)
+            }
+            throw error
+          })
+        }
+      },
+    })
+
+  return {
+    id,
+    version: entry.version,
+    url: context.url,
+    log: {
+      info: (message, details) => context.log(id, "info", message, details),
+      warn: (message, details) => context.log(id, "warn", message, details),
+      error: (message, error) => context.log(id, "error", message, error),
+    },
+    db,
+    transaction,
+    secrets: {
+      get: (name) => run(readSecret(id, name)),
+      set: (name, value) => run(writeSecret(id, name, value)),
+      delete: (name) => run(removeSecret(id, name)),
+    },
+    people: {
+      get: (userId) => run(findMember(userId)),
+      can: (userId, action, itemId) => run(memberCan(userId, action, itemId)),
+      search: (viewerId, text, limit) => run(searchMembers(viewerId, text, limit)),
+    },
+    http: {
+      route: (method, path, handler, options) =>
+        register("route", () =>
+          entry.routes.push(context.compile(method, path, handler, options?.maxBodyBytes, "route")),
+        ),
+      hook: (method, path, handler, options) =>
+        register("hook", () =>
+          entry.hooks.push(context.compile(method, path, handler, options?.maxBodyBytes, "hook")),
+        ),
+    },
+    jobs: {
+      handle: (name, handler, options) =>
+        register("job handler", () => {
+          const ms = options?.timeLimitMs ?? limits.jobMs
+          if (!Number.isInteger(ms) || ms <= 0 || ms > limits.jobMaxMs) {
+            throw new Error(`timeLimitMs is a whole number of ms up to ${limits.jobMaxMs}`)
+          }
+          entry.jobs.set(declaredJob(name), { run: handler, ms })
+        }),
+      enqueue: (name, data, options) =>
+        run(
+          Effect.flatMap(Jobs, (jobs) =>
+            jobs.enqueue(
+              componentJob,
+              {
+                component: id,
+                job: declaredJob(name),
+                data: JSON.parse(JSON.stringify(data ?? null)),
+              },
+              {
+                // The worker runs one job of a group at a time.
+                group: id,
+                ...(options?.startAfter === undefined ? {} : { startAfter: options.startAfter }),
+                ...(options?.singletonKey === undefined
+                  ? {}
+                  : { singletonKey: `${id}:${name}:${options.singletonKey}` }),
+              },
+            ),
+          ),
+        ),
+      schedule: (name, cron, data) =>
+        run(
+          Effect.flatMap(Jobs, (jobs) =>
+            jobs.schedule(
+              componentJob,
+              cron,
+              {
+                component: id,
+                job: declaredJob(name),
+                data: JSON.parse(JSON.stringify(data ?? null)),
+                // A run that finds the component stopped is dropped, not kept.
+                scheduled: true,
+              },
+              { key: componentScheduleKey(id, name), group: id },
+            ),
+          ),
+        ),
+    },
+    events: {
+      on: (type, handler, options) =>
+        register("event handler", () => {
+          const handlers = entry.events.get(type) ?? []
+          handlers.push({ handler: handler as EventHandler, durable: options?.durable === true })
+          entry.events.set(type, handlers)
+        }),
+      emit: (name, data) =>
+        run(
+          Effect.gen(function* () {
+            const event = emitted(name, data)
+            const transactions = yield* Transactions
+            const outbox = yield* DurableOutbox
+            yield* transactions.withTransaction(outbox.write([event]))
+            yield* (yield* EventBus).publish([event])
+          }),
+        ),
+    },
+    notifications: {
+      send: (notification) =>
+        run(
+          sendComponentNotification(id, {
+            userId: notification.userId,
+            title: notification.title,
+            body: notification.body ?? null,
+            path: notification.path,
+            groupKey: notification.groupKey ?? randomUUID(),
+            kind: notification.kind ?? null,
+            entityId: notification.itemId ?? null,
+          }).pipe(Effect.asVoid),
+        ),
+    },
+    realtime: {
+      publish: (audience, topic, data) =>
+        run(
+          publishComponentRealtime(
+            id,
+            audience.to === "readers" ? { to: "readers", entityId: audience.itemId } : audience,
+            topic,
+            data,
+          ),
+        ),
+    },
+    search: {
+      provide: (provider) => register("search provider", () => (entry.search = provider)),
+      rank: (ranker) => register("search ranker", () => (entry.ranker = ranker)),
+    },
+    trail: {
+      record: ({ action, as: acting, details }) =>
+        run(as(acting, recordComponentTrail(id, { action, details }))),
+    },
+    net: { resolvePublic: context.resolvePublic },
+    services: {
+      provide: (ref, impl) =>
+        register("service", () => {
+          const version = manifest.provides?.[ref.id]
+          if (version === undefined)
+            throw new Error(`Service ${ref.id} is not declared in provides`)
+          if (version !== ref.version) {
+            throw new Error(
+              `Service ${ref.id} is declared at ${version}, provided at ${ref.version}`,
+            )
+          }
+          entry.services.set(ref.id, impl)
+        }),
+      require: <T extends object>(ref: ServiceRef<T>) =>
+        serviceProxy<T>(ref.id, declaredService(manifest.requires, ref as never, "requires")),
+      optional: <T extends object>(ref: ServiceRef<T>) => {
+        const range = declaredService(manifest.optional, ref as never, "optional")
+        const proxy = serviceProxy<T>(ref.id, range)
+        return {
+          get current() {
+            const provider = context.provider(ref.id)
+            return provider === undefined || provider.closed ? undefined : proxy
+          },
+        }
+      },
+    },
+    hooks: {
+      before: (name, handler, options) =>
+        register("hook", () =>
+          entry.beforeHooks.push({
+            name,
+            priority: options?.priority ?? 0,
+            handler: handler as BeforeHookEntry["handler"],
+          }),
+        ),
+      transform: (name, transformer) =>
+        register("transformer", () =>
+          entry.transformers.set(
+            name,
+            transformer as (value: never, context: never) => Promise<unknown>,
+          ),
+        ),
+    },
+    items: {
+      define: (type, impl) => register("item type", () => entry.itemTypes.set(type, impl)),
+      readableSql: (userId, column) => readableCondition(userId as never, column),
+      ...itemsService(direct),
+    },
+    references: {
+      from: (userId, itemIds) => run(itemReferences(userId, itemIds, "from")),
+      to: (userId, itemIds) => run(itemReferences(userId, itemIds, "to")),
+    },
+    tags: { of: (userId, itemIds) => run(itemTags(userId, itemIds)) },
+    tasks: tasksService(direct),
+    docs: docsService(direct),
+    chat: chatService(direct),
+    projects: {
+      get: (userId, projectId) => run(viewing(userId, getProjectFor(projectId))),
+      list: (userId) => run(viewing(userId, listProjectsFor)),
+    },
+    files: { get: (userId, fileId) => run(fileFor(userId, fileId)) },
+    self,
+    delegations: {
+      grant: (person, purpose) => run(as(person, grantDelegation.execute({ purpose }))),
+      use: (delegationId) =>
+        run(Effect.map(useDelegation(id, delegationId), (userId) => makePerson(id, userId, false))),
+      revoke: (delegationId) => run(as(self, revokeDelegation.execute({ delegationId }))),
+    },
+    cli: {
+      command: (name, handler) => register("command", () => entry.cli.set(name, handler)),
+    },
+    seed: (handler) => register("demo data", () => entry.seeds.push(handler)),
+  }
+}
+
+export const declaredSchedule = (entry: HostEntry) =>
+  (entry.manifest.contributes?.jobs ?? []).filter(
+    (job): job is { readonly name: string; readonly schedule: string } =>
+      job.schedule !== undefined,
+  )

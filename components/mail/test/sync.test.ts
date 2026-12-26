@@ -33,12 +33,13 @@ interface Row {
 
 const rows = async (h: Harness): Promise<Array<Row>> =>
   (await h.host.sql`select m.id, m.uid, m.subject, m.seen, m.flagged, f.path as folder, m.message_id
-                     from mail.messages m join mail.folders f on f.id = m.view_folder_id
+                     from component_mail.messages m join component_mail.folders f on f.id = m.view_folder_id
                      where not m.hidden
                      order by f.path, m.uid`) as Array<Row>
 
 const folderId = async (h: Harness, path: string): Promise<string> => {
-  const [row] = (await h.host.sql`select id from mail.folders where path = ${path}`) as Array<{
+  const [row] = (await h.host
+    .sql`select id from component_mail.folders where path = ${path}`) as Array<{
     id: string
   }>
   return row!.id
@@ -64,7 +65,7 @@ describe("accounts", () => {
     expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
       "imap_auth_failed",
     )
-    expect(await h.host.sql`select * from mail.accounts`).toHaveLength(0)
+    expect(await h.host.sql`select * from component_mail.accounts`).toHaveLength(0)
 
     const created = await h.host.call(h.alice, "POST", "/accounts", {
       body: {
@@ -87,10 +88,11 @@ describe("accounts", () => {
     expect([...h.host.secretValues.values()]).toContain(PASSWORD)
     await eventually(
       async () =>
-        (await rows(h)).length >= 0 && (await h.host.sql`select 1 from mail.folders`).length > 0,
+        (await rows(h)).length >= 0 &&
+        (await h.host.sql`select 1 from component_mail.folders`).length > 0,
     )
     const dump = JSON.stringify(
-      await h.host.sql`select row_to_json(t) as r from (select * from mail.accounts) t`,
+      await h.host.sql`select row_to_json(t) as r from (select * from component_mail.accounts) t`,
     )
     expect(dump).not.toContain(PASSWORD)
     expect(JSON.stringify(h.host.logs)).not.toContain(PASSWORD)
@@ -101,8 +103,8 @@ describe("accounts", () => {
 
     await h.json(h.host.call(h.alice, "DELETE", `/accounts/${account.id}`))
     expect(h.host.secretValues.has(`account:${account.id}:password`)).toBe(false)
-    expect(await h.host.sql`select * from mail.messages`).toHaveLength(0)
-    expect(await h.host.sql`select * from mail.folders`).toHaveLength(0)
+    expect(await h.host.sql`select * from component_mail.messages`).toHaveLength(0)
+    expect(await h.host.sql`select * from component_mail.folders`).toHaveLength(0)
   })
 })
 
@@ -146,7 +148,8 @@ describe("first sync", () => {
     // After the first chunk of the inbox the database is gone, as if the process died there:
     // every transaction fails until the test brings it back.
     ;(h.host.db as { transaction: typeof original }).transaction = async (run) => {
-      const stored = (await h.host.sql`select count(*)::int as n from mail.messages`) as Array<{
+      const stored = (await h.host
+        .sql`select count(*)::int as n from component_mail.messages`) as Array<{
         n: number
       }>
       if (crashed || stored[0]!.n >= 2) {
@@ -158,7 +161,7 @@ describe("first sync", () => {
     const accountId = await h.connectAccount()
     await eventually(() => crashed)
     const [folder] = (await h.host
-      .sql`select low_uid, initial_done from mail.folders where path = 'INBOX'`) as Array<{
+      .sql`select low_uid, initial_done from component_mail.folders where path = 'INBOX'`) as Array<{
       low_uid: string
       initial_done: boolean
     }>
@@ -316,7 +319,7 @@ describe("conflicts", () => {
       )
     })
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.pending_actions`).length === 0,
+      async () => (await h.host.sql`select 1 from component_mail.pending_actions`).length === 0,
     )
   })
 })

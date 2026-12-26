@@ -38,6 +38,7 @@ import { Effect, Schema, type Types } from "effect"
 import { type TaskPatch, TaskReads, TaskStore } from "./ports.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
+import { askBefore } from "../components/hooks.ts"
 import { boundAnchor, storedRichDoc } from "../rich-text.ts"
 import { currentUser } from "../current-user.ts"
 import { boardRow } from "../projects/board-read.ts"
@@ -473,6 +474,11 @@ export const createTask = Command.make("task.create", {
       const authz = yield* Authz
       yield* authz.requireOn("task.create", input.boardId)
     }),
+  hook: (input) =>
+    Effect.map(
+      askBefore("task.beforeCreate", { boardId: input.boardId, title: input.title }),
+      (answer) => ({ ...input, title: answer.title }),
+    ),
   run: (input) =>
     Effect.gen(function* () {
       const store = yield* TaskStore
@@ -569,6 +575,14 @@ export const updateTask = Command.make("task.update", {
       const authz = yield* Authz
       yield* authz.requireOn("task.update", input.taskId)
     }),
+  hook: (input) =>
+    Effect.map(
+      askBefore("task.beforeUpdate", { taskId: input.taskId, title: input.title ?? null }),
+      (answer) =>
+        answer.title === null || answer.title === (input.title ?? null)
+          ? input
+          : { ...input, title: answer.title },
+    ),
   run: (input) =>
     Effect.gen(function* () {
       const store = yield* TaskStore

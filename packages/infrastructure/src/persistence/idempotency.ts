@@ -64,6 +64,21 @@ export const IdempotencyStoreLive = Layer.effect(
           .set({ result })
           .where(and(eq(idempotencyKeys.actorId, actorId), eq(idempotencyKeys.key, key)))
           .pipe(Effect.asVoid, Effect.orDie),
+      taken: (actorId, key, now) =>
+        db
+          .select({ key: idempotencyKeys.key })
+          .from(idempotencyKeys)
+          .where(
+            and(
+              eq(idempotencyKeys.actorId, actorId),
+              eq(idempotencyKeys.key, key),
+              sql`${idempotencyKeys.expiresAt} > ${now}`,
+            ),
+          )
+          .pipe(
+            Effect.map((rows) => rows.length > 0),
+            Effect.orDie,
+          ),
     })
   }),
 )

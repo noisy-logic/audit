@@ -10,6 +10,7 @@ import { secretsLayer } from "@audit/infrastructure/crypto"
 import { APP_ROLE, databaseLayer } from "@audit/infrastructure/database"
 import { outboundHttp } from "@audit/infrastructure/http"
 import { idGeneratorLayer } from "@audit/infrastructure/ids"
+import { durableOutboxLayer } from "@audit/infrastructure/components/outbox"
 import { PersistenceLive } from "@audit/infrastructure/persistence/index"
 import { argon2PasswordHasher } from "@audit/infrastructure/passwords/argon2"
 import { authCipherLayer } from "@audit/infrastructure/auth/cipher"
@@ -69,7 +70,8 @@ export const makeInfrastructureLayer = (config: AppConfigShape) => {
       jobs: jobDefinitions,
     }),
   )
-  return services.pipe(Layer.provideMerge(base))
+  // The outbox queues durable events in the transaction that makes them, on every entry point.
+  return durableOutboxLayer.pipe(Layer.provideMerge(services), Layer.provideMerge(base))
 }
 
 /** Database, persistence and secrets only: enough to chain the trail without the job runner. */

@@ -28,6 +28,7 @@ import { notify } from "../notifications/notify.ts"
 import { inviteMailJob, sendResetPasswordEmail } from "../notifications/account-mail.ts"
 import { Mailer } from "../notifications/mail.ts"
 import * as Command from "../command.ts"
+import { askBefore } from "../components/hooks.ts"
 import { diff, emit, nothingChanged, record } from "../trail.ts"
 import { checkTimezone, createAccount, normalizeEmail } from "./accounts.ts"
 import { inviterStillAllowed, inviteStatus, requireMayInvite, toInvite } from "./queries.ts"
@@ -147,6 +148,9 @@ export const createInvite = Command.make("invite.create", {
       teamIds: input.teamIds ?? [],
       hasGrants: (input.teamIds?.length ?? 0) > 0 || (input.projectGrants?.length ?? 0) > 0,
     }),
+  // Fail-closed: a component that cannot answer refuses the invite.
+  hook: (input) =>
+    Effect.as(askBefore("invite.beforeCreate", { email: input.email, role: input.role }), input),
   run: (input) =>
     Effect.gen(function* () {
       const store = yield* IdentityStore

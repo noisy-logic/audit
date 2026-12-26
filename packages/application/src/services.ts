@@ -47,7 +47,12 @@ import type { TaskReads, TaskStore } from "./tasks/ports.ts"
 import type { TrailStore } from "./trail.ts"
 import type { VaultImportStore } from "./vault/ports.ts"
 import type { ZipArchive } from "./shared/zip.ts"
-import type { ComponentBundles, ComponentSchemas, ComponentStore } from "./components/ports.ts"
+import type {
+  ComponentBundles,
+  ComponentData,
+  ComponentSchemas,
+  ComponentStore,
+} from "./components/ports.ts"
 import type { ItemResolvers, ItemTypeStore } from "./items.ts"
 import type { RoleStore } from "./roles/ports.ts"
 
@@ -94,6 +99,7 @@ export type PersistencePorts =
   | AiReads
   | VaultImportStore
   | ComponentStore
+  | ComponentData
   | ItemTypeStore
   | ItemResolvers
   | RoleStore
