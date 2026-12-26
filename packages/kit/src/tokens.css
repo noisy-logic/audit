@@ -1,0 +1,271 @@
+/*
+ * The kit's one token file. Every colour, size step, radius, elevation and motion value of the
+ * interface is defined here and nowhere else: packages/kit/style-check.ts refuses colour literals
+ * in any other file, and Tailwind's own scales are reset below, so a utility outside these steps
+ * (`rounded-2xl`, `text-4xl`, `bg-red-500`, `shadow-md`) generates nothing.
+ *
+ * Surfaces: `surface` (the spec's `base`) is the page, sidebar, top bar, panels and popups; `elevated` the tray of a
+ * layered card, dialog or palette; `recessed` a sunken track; `tint` hover and selection; `fill`
+ * the inner ring of a layered panel. Edges: `line` outlines a card, control or popup, `hairline`
+ * divides inside a surface, `control` outlines a field and keeps 3:1 against every surface
+ * (WCAG 1.4.11; Kumo's lighter field ring does not). `--accent` is the workspace accent, set at
+ * runtime through `--workspace-accent`.
+ *
+ * The grey lightness values, sizes, radii, shadows and curves are adapted from Kumo (MIT); see
+ * NOTICE.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --surface: oklch(1 0 0);
+  --elevated: oklch(0.98 0 0);
+  --recessed: oklch(0.96 0 0);
+  --tint: oklch(0.965 0 0);
+  --fill: oklch(0.922 0 0);
+  --line: oklch(0.145 0 0 / 0.1);
+  --hairline: oklch(0.935 0 0);
+  --control: oklch(0.62 0 0);
+  --backdrop: oklch(0.96 0 0 / 0.8);
+
+  --fg: oklch(0.21 0 0);
+  --fg-strong: oklch(0.145 0 0);
+  /* Darker than Kumo's 0.556 so muted text keeps 4.5:1 on `tint` and `elevated` as well. */
+  --fg-subtle: oklch(0.5 0 0);
+  --fg-placeholder: oklch(0.556 0 0);
+
+  --accent: var(--workspace-accent, oklch(0.49 0.19 264));
+  --accent-fg: oklch(0.985 0 0);
+  --accent-top: color-mix(in oklab, var(--accent), oklch(1 0 0) 15%);
+  --accent-highlight: color-mix(in oklab, var(--accent), oklch(1 0 0) 30%);
+  --accent-edge: color-mix(in oklab, var(--accent), oklch(0 0 0) 10%);
+  --link: oklch(from var(--accent) min(l, 0.5) c h);
+  --focus: var(--accent);
+  --checked: oklch(0.145 0 0);
+  --checked-fg: oklch(0.985 0 0);
+
+  --danger: oklch(0.505 0.213 27.5);
+  --danger-fg: oklch(0.985 0 0);
+  --danger-top: color-mix(in oklab, var(--danger), oklch(1 0 0) 15%);
+  --danger-highlight: color-mix(in oklab, var(--danger), oklch(1 0 0) 30%);
+  --danger-edge: color-mix(in oklab, var(--danger), oklch(0 0 0) 10%);
+  --danger-tint: oklch(0.637 0.237 25.3 / 0.12);
+  --success: oklch(0.432 0.095 166.9);
+  --success-tint: oklch(0.696 0.17 162.5 / 0.16);
+  --warning: oklch(0.5 0.12 57.5);
+  --warning-tint: oklch(0.75 0.15 70 / 0.2);
+  --info: oklch(0.488 0.217 264);
+  --info-tint: oklch(0.623 0.214 259.8 / 0.14);
+
+  /* Series and status colours of charts (Kumo's palette without its brand orange). */
+  --chart-1: oklch(0.65 0.15 255);
+  --chart-2: oklch(0.81 0.14 78);
+  --chart-3: oklch(0.67 0.18 355);
+  --chart-4: oklch(0.6 0.21 295);
+  --chart-5: oklch(0.76 0.1 182);
+  --chart-up: oklch(0.6 0.17 148);
+  --chart-down: oklch(0.66 0.2 28);
+
+  --shadow-color: oklch(0 0 0 / 0.05);
+  --shadow-drop: oklch(0 0 0 / 0.1);
+  --shadow-tray: oklch(0 0 0 / 0.03);
+  --skeleton: oklch(0 0 0 / 0.05);
+  --skeleton-shine: oklch(0 0 0 / 0.03);
+
+  /* Layout limits of dialogs and phone sheets. */
+  --dialog-top: 10vh;
+  --dialog-max: 80dvh;
+  --sheet-max: 85dvh;
+  --safe-bottom: max(0.375rem, env(safe-area-inset-bottom));
+  --dl-cols: fit-content(12rem) minmax(0, 1fr);
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: oklch(0.17 0 0);
+  --elevated: oklch(0.12 0 0);
+  --recessed: oklch(0.15 0 0);
+  --tint: oklch(0.269 0 0);
+  --fill: oklch(0.269 0 0);
+  --line: oklch(0.32 0 0);
+  --hairline: oklch(0.269 0 0);
+  --control: oklch(0.56 0 0);
+  --backdrop: oklch(0.15 0 0 / 0.8);
+
+  --fg: oklch(0.97 0 0);
+  --fg-strong: oklch(0.985 0 0);
+  --fg-subtle: oklch(0.74 0 0);
+  --fg-placeholder: oklch(0.66 0 0);
+
+  --accent: oklch(from var(--workspace-accent, oklch(0.49 0.19 264)) max(l, 0.72) min(c, 0.15) h);
+  --accent-fg: oklch(0.16 0 0);
+  --accent-top: color-mix(in oklab, var(--accent), oklch(1 0 0) 10%);
+  --accent-highlight: color-mix(in oklab, var(--accent), oklch(1 0 0) 25%);
+  --accent-edge: color-mix(in oklab, var(--accent), oklch(0 0 0) 20%);
+  --link: oklch(from var(--accent) max(l, 0.76) c h);
+  --checked: oklch(0.97 0 0);
+  --checked-fg: oklch(0.145 0 0);
+
+  --danger: oklch(0.704 0.191 22.2);
+  --danger-fg: oklch(0.16 0 0);
+  --danger-tint: oklch(0.637 0.237 25.3 / 0.22);
+  --success: oklch(0.905 0.093 164.2);
+  --success-tint: oklch(0.696 0.17 162.5 / 0.22);
+  --warning: oklch(0.837 0.128 66.3);
+  --warning-tint: oklch(0.75 0.15 70 / 0.2);
+  --info: oklch(0.809 0.105 251.8);
+  --info-tint: oklch(0.623 0.214 259.8 / 0.24);
+
+  --shadow-color: oklch(0 0 0 / 0.3);
+  --shadow-drop: oklch(0 0 0 / 0.3);
+  --shadow-tray: oklch(0 0 0 / 0.3);
+  --skeleton: oklch(1 0 0 / 0.05);
+  --skeleton-shine: oklch(1 0 0 / 0.04);
+}
+
+@theme {
+  /* Tailwind's own scales off: only the steps below exist. */
+  --*: initial;
+
+  --spacing: 0.25rem;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+
+  /* One type scale: 14 px content, 12 and 13 px metadata, 16 px and up for headings only. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.1625rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.3125rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  /* Never bold. */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* Four radii, plus `rounded-full` for pills. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+
+  /* Three elevations: white buttons and single cards, popups and toasts, the dialog tray. */
+  --shadow-xs: 0 1px 2px 0 var(--shadow-color);
+  --shadow-lg: 0 10px 15px -3px var(--shadow-drop), 0 4px 6px -4px var(--shadow-drop);
+  --shadow-dialog: 0 20px 25px -5px var(--shadow-tray), 0 8px 10px -6px var(--shadow-tray);
+
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  /* Widths: popups, dialogs (448/576/672/768), forms, settings, pages. */
+  --container-menu: 9rem;
+  --container-switcher: 15rem;
+  --container-toast: 21.25rem;
+  --container-dialog-sm: 28rem;
+  --container-dialog-md: 36rem;
+  --container-dialog-lg: 42rem;
+  --container-dialog-xl: 48rem;
+  --container-prose: 35rem;
+  --container-form: 45rem;
+  --container-settings: 62.5rem;
+  --container-page: 87.5rem;
+  --container-aside: 23.75rem;
+  --container-sidebar: 16.25rem;
+
+  /* Motion: popups 150 ms, dialogs 200 ms, the sidebar and drawers 250 ms, phone sheets 450 ms. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-popup: 150ms;
+  --duration-dialog: 200ms;
+  --duration-drawer: 250ms;
+  --duration-sheet: 450ms;
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: var(--ease-out);
+
+  --animate-spin: spin 0.7s linear infinite;
+  --animate-shimmer: shimmer 1.5s linear infinite;
+  --animate-ping: ping 1.5s var(--ease-out) infinite;
+  --animate-slide-in-end: slide-in-end var(--duration-drawer) var(--ease-in-out);
+  --animate-slide-in-start: slide-in-start var(--duration-drawer) var(--ease-in-out);
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes slide-in-end {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-in-start {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes ping {
+    75%,
+    100% {
+      transform: scale(2);
+      opacity: 0;
+    }
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-recessed: var(--recessed);
+  --color-tint: var(--tint);
+  --color-fill: var(--fill);
+  --color-line: var(--line);
+  --color-hairline: var(--hairline);
+  --color-control: var(--control);
+  --color-backdrop: var(--backdrop);
+  --color-fg: var(--fg);
+  --color-fg-strong: var(--fg-strong);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-fg-placeholder: var(--fg-placeholder);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-link: var(--link);
+  --color-focus: var(--focus);
+  --color-checked: var(--checked);
+  --color-checked-fg: var(--checked-fg);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-tint: var(--danger-tint);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-up: var(--chart-up);
+  --color-chart-down: var(--chart-down);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+}
