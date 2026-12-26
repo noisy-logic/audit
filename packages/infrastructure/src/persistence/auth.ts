@@ -28,6 +28,7 @@ import {
   workspaceMembers,
 } from "@audit/db/schema"
 import { RESET_IDENTIFIER_PREFIX } from "@audit/application/identity/reset-token"
+import { BUILTIN_PROVIDER } from "@audit/domain/auth/schema"
 import type { UserId } from "@audit/domain/ids"
 import { and, desc, eq, gt, inArray, isNull, like, ne, notInArray, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
@@ -64,6 +65,14 @@ const toSession = (row: typeof authSessions.$inferSelect): SessionRecord => ({
   revokedAt: row.revokedAt,
   revokedReason: row.revokedReason,
 })
+
+/**
+ * The built-in provider's own session ids among `rows`. Only those name a row of its `session`
+ * table; another provider's reference is its own (a component's is sealed text).
+ */
+const builtinRefs = (
+  rows: ReadonlyArray<{ readonly provider: string; readonly ref: string | null }>,
+) => rows.flatMap((row) => (row.provider === BUILTIN_PROVIDER && row.ref !== null ? [row.ref] : []))
 
 const toLink = (row: typeof identityLinks.$inferSelect): LinkRecord => ({
   id: row.id,
@@ -365,10 +374,10 @@ export const AuthStoreLive = Layer.effect(
             exceptId === undefined
               ? []
               : yield* db
-                  .select({ ref: authSessions.providerSessionRef })
+                  .select({ provider: authSessions.provider, ref: authSessions.providerSessionRef })
                   .from(authSessions)
                   .where(eq(authSessions.id, exceptId))
-          const keptRefs = kept.flatMap((row) => (row.ref === null ? [] : [row.ref]))
+          const keptRefs = builtinRefs(kept)
           yield* db
             .delete(session)
             .where(
@@ -509,7 +518,7 @@ export const AuthStoreLive = Layer.effect(
               ),
             )
             .returning({ provider: authSessions.provider, ref: authSessions.providerSessionRef })
-          const refs = ended.flatMap((row) => (row.ref === null ? [] : [row.ref]))
+          const refs = builtinRefs(ended)
           if (refs.length > 0) yield* db.delete(session).where(inArray(session.id, refs))
           return ended
         }).pipe(Effect.orDie),
