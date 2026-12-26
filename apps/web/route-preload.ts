@@ -9,6 +9,7 @@
  */
 import { LAST_PERSON_KEY } from "@audit/web-core/person-storage"
 import { ROUTE_REQUESTS } from "@audit/web-core/preload"
+import { COLLAPSED_KEY, SIDEBAR_WIDTH, WIDTH_KEY } from "@audit/web-core/sidebar"
 import { PENDING_SIGN_OUT_KEY } from "@audit/web-core/sign-out"
 import type { Plugin } from "vite"
 
@@ -145,23 +146,46 @@ const SCRIPT_SIGNED_IN = `(function () {
 })()`
 
 /**
+ * Shows the frame's outline in `index.html` at the sidebar's width on this device (`sidebar.ts`;
+ * the kit's rail is 57 px wide). Only an app page that starts its reads shows it: a page where
+ * nobody is signed in, the sign-in page among them, stays as it was until the app draws.
+ */
+const SCRIPT_SHOW_SHELL = `function () {
+  var root = document.documentElement
+  if (root.hasAttribute("data-boot-shell")) return
+  root.setAttribute("data-boot-shell", "")
+  try {
+    var rail = localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)}) === "true"
+    var width = Number(localStorage.getItem(${JSON.stringify(WIDTH_KEY)}))
+    if (rail) root.setAttribute("data-boot-rail", "")
+    root.style.setProperty("--boot-sidebar", (rail ? 57 : width > 0
+      ? Math.min(${SIDEBAR_WIDTH.max}, Math.max(${SIDEBAR_WIDTH.min}, width))
+      : ${SIDEBAR_WIDTH.default}) + "px")
+  } catch (e) {}
+}`
+
+/**
  * The script `index.html` runs before the app. Each read's response waits on
  * `window.auditPreloaded` for the app's first request of the same URL (web-core's `preload.ts`).
  */
 export const preloadScript = (table: PreloadTable): string =>
-  `(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, ${SCRIPT_SIGNED_IN}, function (file) {
+  `(function () {
+var showShell = ${SCRIPT_SHOW_SHELL};
+(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, ${SCRIPT_SIGNED_IN}, function (file) {
   var link = document.createElement("link")
   link.rel = "modulepreload"
   link.crossOrigin = ""
   link.href = file
   document.head.appendChild(link)
 }, function (url) {
+  showShell()
   var waiting = window.auditPreloaded || (window.auditPreloaded = {})
   var response = fetch(url, { credentials: "same-origin" })
   // A failure is the app's to see when it takes the response, not an unhandled rejection.
   response.catch(function () {})
   waiting[url] = response
-})\n`
+})
+})()\n`
 
 interface Chunk {
   readonly type: "chunk"

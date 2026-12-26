@@ -8,8 +8,8 @@ import { createStore, type Readable } from "./store.ts"
 
 export const SIDEBAR_WIDTH = { min: 200, default: 260, max: 480 } as const
 
-const COLLAPSED_KEY = "audit.sidebar.collapsed"
-const WIDTH_KEY = "audit.sidebar.width"
+export const COLLAPSED_KEY = "audit.sidebar.collapsed"
+export const WIDTH_KEY = "audit.sidebar.width"
 
 const read = (storage: () => Storage, key: string): string | null => {
   try {

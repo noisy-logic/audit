@@ -23,10 +23,16 @@ export const router = createRouter({
   scrollToTopSelectors: ["#main"],
 })
 
-// The boot script's answers serve the first page load only: what it did not use goes with it.
-const stopDiscarding = router.subscribe("onResolved", () => {
-  stopDiscarding()
+// What the boot script started serves the first page load only: the answers it did not use go
+// with it, and its outline of the frame (`index.html`) once the page has drawn over it.
+const stopFirstLoad = router.subscribe("onResolved", () => {
+  stopFirstLoad()
   discardPreloaded()
+  requestAnimationFrame(() => {
+    document.getElementById("boot-shell")?.remove()
+    document.documentElement.removeAttribute("data-boot-shell")
+    document.documentElement.removeAttribute("data-boot-rail")
+  })
 })
 
 declare module "@tanstack/solid-router" {
