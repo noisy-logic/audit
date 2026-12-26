@@ -9,6 +9,10 @@ export const taskHref = (projectKey: string, number: number | string) =>
 export const docHref = (id: string, projectKey: string | null) =>
   projectKey === null ? `/docs/${id}` : `/p/${projectKey}/docs/${id}`
 
+/** Route for a folder: the docs explorer of its project, or of the space, showing it. */
+export const folderHref = (id: string, projectKey: string | null) =>
+  `${projectKey === null ? "/docs" : `/p/${projectKey}/docs`}?folder=${id}`
+
 /**
  * Route for a heading or block of a doc (`anchor`: a heading id, or `^` and a block id): the doc
  * page scrolls to the block once the doc has loaded.
@@ -36,6 +40,8 @@ export const entityHref = (ref: EntityRef): string | undefined => {
         : undefined
     case "doc":
       return docHref(ref.id, ref.projectKey ?? null)
+    case "folder":
+      return folderHref(ref.id, ref.projectKey ?? null)
     case "project":
     case "board":
       return ref.projectKey !== undefined ? `/p/${ref.projectKey}/board` : undefined

@@ -22,7 +22,9 @@ import {
   SetDocAliasesInput,
 } from "@audit/domain/docs/schema"
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
-import { Conflict, NotFound, ValidationError } from "@audit/domain/errors"
+import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
+import { minimumRole } from "@audit/domain/permissions"
+import { roleAtLeast } from "@audit/domain/roles"
 import {
   DocId,
   DocVersionId,
@@ -40,7 +42,14 @@ import { syncDocTags, TAGS_PROPERTY } from "../tags/tags.ts"
 import * as Command from "../command.ts"
 import { Authz } from "../authz.ts"
 import { currentUser } from "../current-user.ts"
-import { checkVersion, createEntity, lockEntity, softDeleteTree, touchEntity } from "../entities.ts"
+import {
+  checkVersion,
+  createEntity,
+  lockEntity,
+  restoreTree,
+  softDeleteTree,
+  touchEntity,
+} from "../entities.ts"
 import type { EntityChanges } from "../entities.ts"
 import { resolveGrantee, resolvePrincipal } from "../projects/commands.ts"
 import { assertWritable } from "../projects/read.ts"
@@ -383,6 +392,62 @@ export const deleteDoc = Command.make("doc.delete", {
         actorId: userId,
         version: lock.version + 1,
       })
+    }),
+})
+
+/**
+ * Brings a deleted doc back where it was, with the comments and attachments deleted with it: the
+ * undo of `deleteDoc`. Its folder must still exist; the actor must have been allowed to delete it.
+ */
+export const restoreDoc = Command.make("doc.restore", {
+  input: Schema.Struct({ docId: DocId }),
+  output: DocNode,
+  authorize: (input) =>
+    Effect.gen(function* () {
+      const authz = yield* Authz
+      const store = yield* DocsStore
+      const userId = actorUserId(yield* CurrentActor)
+      const entity = yield* store.findEntity(input.docId)
+      const role = userId === null ? null : yield* authz.roleOn(userId, input.docId)
+      if (entity?.type !== "doc" || entity.deletedAt === null || role === null) {
+        return yield* new NotFound({ entity: "doc", id: input.docId })
+      }
+      const own = entity.createdBy !== null && entity.createdBy === userId
+      if (!roleAtLeast(role, minimumRole(own ? "doc.delete_own" : "doc.delete"))) {
+        return yield* new Forbidden({
+          action: "doc.restore",
+          message: "Only the creator or a manager can restore this doc",
+        })
+      }
+    }),
+  run: (input) =>
+    Effect.gen(function* () {
+      const store = yield* DocsStore
+      const userId = yield* currentUser("doc.restore")
+      const entity = yield* store.findEntity(input.docId)
+      if (entity === undefined || entity.deletedAt === null || entity.parentId === null) {
+        return yield* new NotFound({ entity: "doc", id: input.docId })
+      }
+      yield* store.lockChildren([entity.parentId])
+      const scope = yield* scopeUnder(entity.parentId)
+      yield* restoreTree(input.docId, entity.deletedAt)
+      const doc = yield* loadDoc(input.docId)
+      yield* record({
+        action: "doc.restore",
+        entityId: input.docId,
+        entityType: "doc",
+        projectId: scope.projectId,
+      })
+      yield* emit({
+        _tag: "DocChanged",
+        kind: "restored",
+        docId: input.docId,
+        entityId: input.docId,
+        projectId: scope.projectId,
+        actorId: userId,
+        version: doc.version,
+      })
+      return toNode(doc)
     }),
 })
 

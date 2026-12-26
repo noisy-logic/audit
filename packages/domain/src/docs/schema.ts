@@ -88,6 +88,8 @@ export const DocNode = Schema.Struct({
   verifiedAt: Schema.NullOr(Schema.Date),
   lastEditedAt: Schema.NullOr(Schema.Date),
   updatedAt: Schema.Date,
+  /** When the doc was created, for the explorer's "Created time" sort. */
+  createdAt: Schema.Date,
   createdBy: Schema.NullOr(UserId),
   version: Schema.Int,
   /** The day (`YYYY-MM-DD`) of a daily note, personal or project; null for other docs. */

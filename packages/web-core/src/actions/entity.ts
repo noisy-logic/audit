@@ -2,7 +2,7 @@
  * The actions of any entity, as data: id, label, icon, the condition that shows, disables or
  * confirms it, and the request it runs. The interface draws the menu (context menu, row menu,
  * command palette), runs the queries a kind reads once the menu opens (`taskActionQueries`,
- * `docActionQueries`, the session) and passes their state in `data`.
+ * `docActionQueries`, `folderActionQueries`, the session) and passes their state in `data`.
  */
 import { t } from "@lingui/core/macro"
 import type { Me } from "@audit/domain/identity/schema"
@@ -10,6 +10,7 @@ import { calendarActions, eventActions } from "../calendar/actions.ts"
 import { entityHref } from "../entity-links.ts"
 import { channelActions, messageActions } from "./chat.ts"
 import { type DocActionData, docActions } from "./docs.ts"
+import { type FolderActionData, folderActions } from "./folders.ts"
 import { memberActions } from "./members.ts"
 import { notificationActions } from "./notifications.ts"
 import { projectActions } from "./projects.ts"
@@ -54,6 +55,7 @@ export interface EntityActionData {
   readonly me: Me | undefined
   readonly task?: TaskActionData
   readonly doc?: Omit<DocActionData, "me">
+  readonly folder?: Omit<FolderActionData, "me">
 }
 
 const NOTHING = { data: undefined, pending: false }
@@ -70,6 +72,11 @@ export const entityActions = (
     case "doc":
       return docActions(context, target, {
         ...(data.doc ?? { detail: NOTHING, tree: NOTHING }),
+        me: data.me,
+      })
+    case "folder":
+      return folderActions(context, target, {
+        ...(data.folder ?? { detail: NOTHING, tree: NOTHING }),
         me: data.me,
       })
     case "project":

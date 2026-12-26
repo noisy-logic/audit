@@ -25,6 +25,8 @@ export const TREE_SORTS: ReadonlyArray<TreeOrder> = [
   "title-desc",
   "updated-desc",
   "updated-asc",
+  "created-desc",
+  "created-asc",
 ]
 
 export interface Bookmark {

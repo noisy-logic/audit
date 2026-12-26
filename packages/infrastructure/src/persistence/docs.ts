@@ -104,6 +104,7 @@ export const DocsStoreLive = Layer.effect(
         db
           .select({
             type: entities.type,
+            parentId: entities.parentId,
             projectId: entities.projectId,
             createdBy: entities.createdBy,
             deletedAt: entities.deletedAt,
@@ -116,6 +117,7 @@ export const DocsStoreLive = Layer.effect(
                 ? undefined
                 : {
                     type: row.type,
+                    parentId: row.parentId as EntityId | null,
                     projectId: row.projectId as ProjectId | null,
                     createdBy: row.createdBy as UserId | null,
                     deletedAt: row.deletedAt,
@@ -486,7 +488,8 @@ export const DocsReadsLive = Layer.effect(
     /** Live folder rows matching `where`, by position (byte order). */
     const selectFolders = (where: SQL | undefined) =>
       selectFoldersAny(and(isNull(entities.deletedAt), where)).pipe(
-        Effect.map((rows) => rows.map(({ deletedAt: _, ...row }): FolderRow => row)),
+        // Every row is live: the `deletedAt` they carry is null and goes unread.
+        Effect.map((rows): ReadonlyArray<FolderRow> => rows),
       )
 
     /** Version rows matching `where`, newest first, with their JSON content. */

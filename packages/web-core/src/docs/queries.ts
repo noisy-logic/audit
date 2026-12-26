@@ -6,7 +6,7 @@ import {
   type EmbedTarget,
   type EntityRef,
 } from "@audit/domain/docs/schema"
-import type { DocId, DocVersionId, EntityId, ProjectId } from "@audit/domain/ids"
+import type { DocId, DocVersionId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
 
 /** Keys for doc data. Realtime `DocChanged` events invalidate these by prefix (see `realtime.ts`). */
@@ -14,6 +14,8 @@ export const docKeys = {
   space: ["docs", "space"] as const,
   project: (projectId: ProjectId) => ["docs", "project", projectId] as const,
   doc: (docId: DocId) => ["doc", docId] as const,
+  /** A folder with the caller's role and its path; realtime `FolderChanged` refreshes it. */
+  folder: (folderId: FolderId) => ["folder", folderId] as const,
   /** Under `doc`, so the doc's change events refresh it too. */
   anchors: (docId: DocId) => ["doc", docId, "anchors"] as const,
   preview: (docId: DocId, anchor: string | null) => ["doc", docId, "preview", anchor] as const,
@@ -56,6 +58,15 @@ export const docQuery = (docId: DocId) =>
     queryFn: () => callApi((api) => api.docs.get({ params: { docId } })),
     retry: false,
     // Each part of the page reading the doc would otherwise ask again after a refusal.
+    retryOnMount: false,
+  })
+
+/** A folder with the caller's role on it and the folders above it, for breadcrumbs and menus. */
+export const folderQuery = (folderId: FolderId) =>
+  queryOptions({
+    queryKey: docKeys.folder(folderId),
+    queryFn: () => callApi((api) => api.folders.get({ params: { folderId } })),
+    retry: false,
     retryOnMount: false,
   })
 

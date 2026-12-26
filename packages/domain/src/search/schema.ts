@@ -13,7 +13,7 @@ export const SearchHit = Schema.Struct({
   snippet: Schema.String,
   url: Schema.String.annotate({
     description:
-      "Where the hit opens in the web app: the page of a task, doc, project or channel; a message's channel; an event as /calendar?event=<id>&date=<YYYY-MM-DD>; a person as /dm/<id>; a workspace team as /admin/teams?team=<id> (left out for people who are not admins) (a project's team as its project settings); a file as /files/<id>, its preview served outside the app.",
+      "Where the hit opens in the web app: the page of a task, doc, project or channel; a folder as the docs explorer showing it, /docs?folder=<id> in the space or /p/<key>/docs?folder=<id> in a project; a message's channel; an event as /calendar?event=<id>&date=<YYYY-MM-DD>; a person as /dm/<id>; a workspace team as /admin/teams?team=<id> (left out for people who are not admins) (a project's team as its project settings); a file as /files/<id>, its preview served outside the app.",
   }),
   projectId: Schema.NullOr(ProjectId),
   updatedAt: Schema.Date,

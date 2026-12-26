@@ -29,6 +29,7 @@ export const docsHandlers: GroupHandlers<"docs", ServerServices> = {
   moveItems: ({ payload }) => folderCommands.moveItems.execute(payload),
   delete: ({ params, payload }) =>
     docCommands.deleteDoc.execute({ docId: params.docId, ...payload }),
+  restore: ({ params }) => docCommands.restoreDoc.execute({ docId: params.docId }),
   setRestricted: ({ params, payload }) =>
     docCommands.setDocRestricted.execute({ docId: params.docId, ...payload }),
   setReview: ({ params, payload }) =>

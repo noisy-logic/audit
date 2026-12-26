@@ -166,6 +166,14 @@ export const DocsApi = HttpApiGroup.make("docs")
     }),
   )
   .add(
+    /** Brings a deleted doc back where it was: the undo of `delete`. */
+    HttpApiEndpoint.post("restore", "/api/docs/:docId/restore", {
+      ...docParams,
+      success: DocNode,
+      error: CommandErrors,
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("setRestricted", "/api/docs/:docId/restricted", {
       ...docParams,
       payload: SetDocRestrictedInput,

@@ -124,6 +124,7 @@ export interface VersionSnapshot {
 /** An entity row, live or soft-deleted, as doc placement and delete rules need it. */
 export interface DocEntity {
   readonly type: EntityType
+  readonly parentId: EntityId | null
   readonly projectId: ProjectId | null
   readonly createdBy: UserId | null
   readonly deletedAt: Date | null
