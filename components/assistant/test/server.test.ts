@@ -6,7 +6,7 @@
  * export go through the server.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { importDoc } from "@audit/application/docs/commands"
+import { deleteDoc, importDoc, setDocRestricted } from "@audit/application/docs/commands"
 import { postMessage } from "@audit/application/chat/commands"
 import { createProject } from "@audit/application/projects/commands"
 import { boardFor } from "@audit/application/projects/queries"
@@ -345,6 +345,90 @@ describe("the task and doc tools, on core", () => {
       await owner("GET", `${BASE}/proposals?conversationId=${second.conversationId}`),
     )
     expect(again?.status).toBe("pending")
+  })
+
+  test("previews name their target; what the person cannot see is unknown, never named", async () => {
+    const space = WORKSPACE_SPACE_ID as EntityId
+    const secret = (
+      await runAs(
+        server.db,
+        server.owner.actor,
+      )(importDoc.execute({ parentId: space, title: "Secret memo", markdown: "Owner only." }))
+    ).id
+    await runAs(
+      server.db,
+      server.owner.actor,
+    )(setDocRestricted.execute({ docId: secret, restricted: true }))
+    const gone = (
+      await runAs(
+        server.db,
+        server.owner.actor,
+      )(importDoc.execute({ parentId: space, title: "Gone memo", markdown: "Bin." }))
+    ).id
+    await runAs(server.db, server.owner.actor)(deleteDoc.execute({ docId: gone }))
+    const hidden = await runAs(
+      server.db,
+      server.owner.actor,
+    )(createProject.execute({ key: "HDN", name: "Hidden", visibility: "restricted" }))
+    const hiddenBoard = (await runAs(server.db, server.owner.actor)(defaultBoardId(hidden.id)))!
+    await runAs(
+      server.db,
+      server.owner.actor,
+    )(createTask.execute({ boardId: hiddenBoard, title: "Quiet" }))
+    const [hiddenChannel] = await server.db.superuser<Array<{ id: string }>>`
+      select id from channels where project_id = ${hidden.id} and kind = 'public'`
+    const first = await turn(
+      mia.cookie,
+      { call: { name: "propose_doc_edit", input: { docId: secret, markdown: "x" } } },
+      { call: { name: "propose_doc_edit", input: { docId: gone, markdown: "x" } } },
+      { call: { name: "create_task", input: { boardId: hiddenBoard, title: "x" } } },
+      { text: "-" },
+    )
+    const second = await turn(
+      mia.cookie,
+      { call: { name: "move_task", input: { key: "HDN-1", column: "done" } } },
+      { call: { name: "draft_message", input: { channelId: hiddenChannel!.id, markdown: "x" } } },
+      {
+        call: {
+          name: "propose_doc_edit",
+          input: { docId: notesId, markdown: "x".repeat(2_000_001) },
+        },
+      },
+      { text: "-" },
+    )
+    const events = [...first.events, ...second.events]
+    const outputs = events
+      .filter((event) => event.type === "tool_result")
+      .map((event) => event.output)
+    expect(outputs.slice(0, 5)).toEqual(Array.from({ length: 5 }, () => ({ error: "Not found" })))
+    expect(JSON.stringify(outputs)).not.toContain("Quiet")
+    expect(outputs[5]).toMatchObject({ error: expect.stringContaining("2,000,000") })
+    expect(events.filter((event) => event.type === "proposal")).toEqual([])
+
+    // What she sees is named in the preview: the task, the column, the people and the channel.
+    const [channel] = await server.db.superuser<Array<{ id: string; name: string }>>`
+      select c.id, e.title as name from channels c join entities e on e.id = c.id
+      where c.project_id = (select project_id from tasks where id = ${docs}) and c.kind = 'public'`
+    const named = await turn(
+      mia.cookie,
+      { call: { name: "move_task", input: { key: "OPS-2", column: "done" } } },
+      { call: { name: "assign_task", input: { key: "OPS-2", assignees: [mia.person.userId] } } },
+      { call: { name: "draft_message", input: { channelId: channel!.id, markdown: "Hello" } } },
+      { text: "-" },
+    )
+    const previews = await json<ReadonlyArray<{ preview: { summary: string; fields: unknown } }>>(
+      await server.fetch(
+        "GET",
+        `${BASE}/proposals?conversationId=${named.conversationId}`,
+        mia.cookie,
+      ),
+    )
+    const text = JSON.stringify(previews)
+    expect(text).toContain("OPS-2")
+    expect(text).toMatch(/"value":"Done"/i)
+    expect(text).toContain("Mia Lund")
+    expect(text).not.toContain(mia.person.userId)
+    expect(text).toContain(`#${channel!.name}`)
   })
 
   test("a stored answer has its wikilinks resolved for the person it answers", async () => {
