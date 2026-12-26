@@ -10,7 +10,7 @@ import { Context, type Effect } from "effect"
 export const SNIPPET_MARK_START = "\u0001"
 export const SNIPPET_MARK_END = "\u0002"
 
-/** Indexed entity types, in the order the reindex walks them. */
+/** Indexed core entity types, in the order the reindex walks them; component types come after. */
 export const INDEX_SOURCE_KINDS = [
   "task",
   "project",
@@ -59,6 +59,13 @@ export type IndexSource =
       /** In the trash: its tags wait for a restore, which derives the doc again. */
       readonly deleted: boolean
     }
+  /** A component's item: its title and text, as its type's resolver indexes them. */
+  | {
+      readonly kind: "component"
+      readonly id: string
+      readonly title: string
+      readonly text: string
+    }
 
 export interface SearchStoreShape {
   /** `entityId` when it exists, is not deleted and `viewer` can see it. */
@@ -78,8 +85,24 @@ export interface SearchStoreShape {
     limit: number,
     projectId?: ProjectId,
   ) => Effect.Effect<ReadonlyArray<IndexSource>>
+  /**
+   * Up to `limit` ids of entities of `type` sorting after `afterId` (all when null), in id order,
+   * deleted ones included; only those of `projectId` when given.
+   */
+  readonly listEntityIds: (
+    type: EntityType,
+    afterId: string | null,
+    limit: number,
+    projectId?: ProjectId,
+  ) => Effect.Effect<ReadonlyArray<EntityId>>
   /** Writes `entities.search_text`; the search trigger recomputes the tsvector. */
   readonly updateSearchText: (entityId: string, searchText: string) => Effect.Effect<void>
+  /** Writes `entities.title` and `search_text` of a component's item. */
+  readonly updateTitleAndText: (
+    entityId: string,
+    title: string,
+    searchText: string,
+  ) => Effect.Effect<void>
   /** Writes a doc's stored plain text (`docs.content_text`). */
   readonly updateDocText: (docId: string, contentText: string) => Effect.Effect<void>
   /** Whether the derived-data rebuild `name` has run (`derived_upgrades`). */
@@ -154,7 +177,6 @@ export interface SearchHitRow {
   readonly projectId: string | null
   readonly updatedAt: Date
   readonly snippet: string | null
-  readonly url: string
 }
 
 /** A trail event's position, time and `details.updated` count. */

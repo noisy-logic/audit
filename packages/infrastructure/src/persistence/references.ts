@@ -1,8 +1,9 @@
 /**
- * Cross-references (`references`) and the entity reads behind mention and link resolution.
+ * Cross-references (`references`) and the entity reads behind mention and link resolution. Where a
+ * target opens and what a written name points at are its type's resolver's (`items.ts`).
  */
-import { type NamedTargetType, ReferenceStore } from "@audit/application/references"
-import { entities, events, messages, projects, references, tasks } from "@audit/db/schema"
+import { ReferenceStore } from "@audit/application/references"
+import { entities, entityTypes, references } from "@audit/db/schema"
 import { actorUserId } from "@audit/domain/actor"
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
 import type { EntityId } from "@audit/domain/ids"
@@ -53,6 +54,7 @@ export const ReferenceStoreLive = Layer.effect(
             targetId: references.targetId,
             anchor: references.targetAnchor,
             title: references.targetTitle,
+            key: references.targetKey,
             snippet: references.snippet,
           })
           .from(references)
@@ -72,6 +74,7 @@ export const ReferenceStoreLive = Layer.effect(
             targetId: references.targetId,
             anchor: references.targetAnchor,
             title: references.targetTitle,
+            key: references.targetKey,
             snippet: references.snippet,
           })
           .from(references)
@@ -89,6 +92,15 @@ export const ReferenceStoreLive = Layer.effect(
 
       filterVisible: (viewer, ids) =>
         entityIdsWhere(ids, visibilityCondition(viewer, sql`${entities.id}`)),
+
+      filterLinkTargets: (viewer, ids) =>
+        entityIdsWhere(
+          ids,
+          and(
+            visibilityCondition(viewer, sql`${entities.id}`),
+            sql`${entities.type} in (select ${entityTypes.type} from ${entityTypes} where ${entityTypes.linkable})`,
+          ),
+        ),
 
       filterFormerlyVisible: (viewer, ids) => {
         const userId = actorUserId(viewer)
@@ -134,41 +146,9 @@ export const ReferenceStoreLive = Layer.effect(
             Effect.orDie,
           ),
 
-      findRoutes: (ids) =>
-        db
-          .select({
-            id: entities.id,
-            projectKey: projects.key,
-            number: tasks.number,
-            channelId: messages.channelId,
-            startsAt: events.startsAt,
-          })
-          .from(entities)
-          .leftJoin(
-            projects,
-            eq(
-              projects.id,
-              sql`coalesce(${entities.projectId}, case when ${entities.type} = 'project' then ${entities.id} end)`,
-            ),
-          )
-          .leftJoin(tasks, eq(tasks.id, entities.id))
-          .leftJoin(messages, eq(messages.id, entities.id))
-          .leftJoin(events, eq(events.id, entities.id))
-          .where(inArray(entities.id, ids))
-          .pipe(
-            Effect.map((rows) =>
-              rows.map((row) => ({
-                ...row,
-                id: row.id as EntityId,
-                channelId: row.channelId as EntityId | null,
-              })),
-            ),
-            Effect.orDie,
-          ),
-
       // A message's channel and author, a comment's task or doc: the parent of a visible source
       // is visible, as sources inherit their parent's access.
-      listBacklinkSources: (viewer, targetId) =>
+      listBacklinkSources: (viewer, target) =>
         db
           .execute<BacklinkRow>(
             sql`select r.source_id, e.type as source_type, e.title as source_title, r.kind,
@@ -187,7 +167,8 @@ export const ReferenceStoreLive = Layer.effect(
               left join tasks pt on pt.id = cm.target_id
               left join projects pp on pp.id = pe.project_id
               left join user_profiles author on author.user_id = coalesce(ms.author_id, cm.author_id)
-              where r.target_id = ${targetId} and e.deleted_at is null
+              where ${"targetId" in target ? sql`r.target_id = ${target.targetId}` : sql`r.target_key = ${target.targetKey}`}
+                and e.deleted_at is null
                 and ${visibilityCondition(viewer, sql`e.id`)}
               order by e.updated_at desc`,
           )
@@ -215,64 +196,6 @@ export const ReferenceStoreLive = Layer.effect(
             ),
             Effect.orDie,
           ),
-
-      listNamedTargets: (viewer, names) => {
-        const of = (type: NamedTargetType) => [
-          ...new Set(
-            names.filter((item) => item.type === type).map((item) => item.name.toLowerCase()),
-          ),
-        ]
-        const inList = (values: ReadonlyArray<string>) =>
-          sql.join(
-            values.map((value) => sql`${value}`),
-            sql`, `,
-          )
-        const visible = visibilityCondition(viewer, sql`e.id`)
-        const parts: SQL[] = []
-        const taskKeys = of("task")
-        if (taskKeys.length > 0) {
-          parts.push(sql`select e.id, 'task' as type, p.key || '-' || t.number as name, e.title
-            from tasks t
-            join entities e on e.id = t.id
-            join projects p on p.id = t.project_id
-            where lower(p.key || '-' || t.number) in (${inList(taskKeys)})
-              and e.deleted_at is null and ${visible}`)
-        }
-        const people = of("user")
-        if (people.length > 0) {
-          parts.push(sql`select e.id, 'user' as type, e.title as name, e.title
-            from entities e
-            join workspace_members wm on wm.user_id = e.id
-            join user_profiles up on up.user_id = e.id
-            where e.type = 'user' and lower(e.title) in (${inList(people)})
-              and up.deactivated_at is null and e.deleted_at is null and ${visible}`)
-        }
-        const channelNames = of("channel")
-        if (channelNames.length > 0) {
-          parts.push(sql`select e.id, 'channel' as type, e.title as name, e.title
-            from entities e
-            join channels ch on ch.id = e.id
-            where ch.kind not in ('dm', 'group_dm') and lower(e.title) in (${inList(channelNames)})
-              and e.deleted_at is null and ${visible}`)
-        }
-        const eventNames = of("event")
-        if (eventNames.length > 0) {
-          parts.push(sql`select e.id, 'event' as type, e.title as name, e.title
-            from entities e
-            join events ev on ev.id = e.id
-            where ev.recurrence_parent_id is null and lower(e.title) in (${inList(eventNames)})
-              and e.deleted_at is null and ${visible}`)
-        }
-        if (parts.length === 0) return Effect.succeed([])
-        return db
-          .execute<{ id: string; type: NamedTargetType; name: string; title: string }>(
-            sql.join(parts, sql` union all `),
-          )
-          .pipe(
-            Effect.map((result) => result.rows.map((row) => ({ ...row, id: row.id as EntityId }))),
-            Effect.orDie,
-          )
-      },
 
       listUnresolvedSources: (viewer, title) =>
         db

@@ -186,4 +186,36 @@ describe("realtime fan-out", () => {
     expect(reader.received.map((event) => event.entityId)).toEqual([task])
     expect(outsider.received.map((event) => event.entityId)).toEqual([doc])
   })
+
+  test("a component's push reaches one person, an item's readers or the workspace", async () => {
+    const { roles, publish, subscribe } = harness()
+    roles.set(`${ana}:${task}`, "viewer")
+    const anaTab = await subscribe(ana, ["workspace", "inbox"])
+    const benTab = await subscribe(ben, ["workspace", "inbox"])
+    const push = (
+      topic: string,
+      audience: "user" | "readers" | "workspace",
+      target: { readonly userId?: UserId; readonly entityId?: EntityId },
+    ): DomainEvent => ({
+      _tag: "ComponentRealtime",
+      audience,
+      userId: target.userId ?? null,
+      componentId: "test",
+      topic,
+      data: null,
+      entityId: target.entityId ?? null,
+      projectId: null,
+      actorId: null,
+      version: null,
+    })
+    await publish(push("readers", "readers", { entityId: task }))
+    await publish(push("ben", "user", { userId: ben }))
+    await publish(push("everyone", "workspace", {}))
+    await eventually(() => anaTab.received.length === 2 && benTab.received.length === 2)
+
+    const topics = (received: ReadonlyArray<DomainEvent>) =>
+      received.map((event) => (event._tag === "ComponentRealtime" ? event.topic : event._tag))
+    expect(topics(anaTab.received)).toEqual(["readers", "everyone"])
+    expect(topics(benTab.received)).toEqual(["ben", "everyone"])
+  })
 })

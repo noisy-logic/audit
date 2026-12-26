@@ -425,6 +425,8 @@ export const EntityRef = Schema.Struct({
   id: EntityId,
   type: Schema.optionalKey(Schema.String),
   title: Schema.optionalKey(Schema.String),
+  /** App path the entity opens at, from its type's resolver; absent when it has no page. */
+  href: Schema.optionalKey(Schema.String),
   key: Schema.optionalKey(Schema.String),
   projectKey: Schema.optionalKey(Schema.String),
   number: Schema.optionalKey(Schema.Int),
@@ -455,6 +457,8 @@ export const Backlink = Schema.Struct({
   /** The text around the source's most recent reference. */
   snippet: Schema.String,
   updatedAt: Schema.Date,
+  /** App path the source opens at, from its type's resolver; absent when it has no page. */
+  href: Schema.optionalKey(Schema.String),
   /** Where the source opens: the project of a doc or task, or of the task or doc a comment is on. */
   projectKey: Schema.optionalKey(Schema.String),
   /** A task's number, or the number of the task a comment is on. */
@@ -520,6 +524,8 @@ export const EntityEmbed = Schema.TaggedStruct("EntityEmbed", {
   anchor: Schema.NullOr(Schema.String),
   type: Schema.String,
   title: Schema.String,
+  /** App path the entity opens at, from its type's resolver; absent when it has no page. */
+  href: Schema.optionalKey(Schema.String),
   key: Schema.optionalKey(Schema.String),
   projectKey: Schema.optionalKey(Schema.String),
   number: Schema.optionalKey(Schema.Int),

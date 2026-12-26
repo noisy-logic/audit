@@ -4,10 +4,16 @@
  * same item within a burst window fold into the open notification instead of adding new ones.
  */
 import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
-import type { NotificationChannel, NotificationKind } from "@audit/domain/notifications/schema"
+import { ValidationError } from "@audit/domain/errors"
+import type {
+  ComponentNotificationKind,
+  NotificationChannel,
+  NotificationKind,
+} from "@audit/domain/notifications/schema"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
+import { ItemTypeStore } from "../items.ts"
 import { emit } from "../trail.ts"
 import { NotificationStore } from "./ports.ts"
 
@@ -215,6 +221,52 @@ export const notifyComponent = (input: ComponentNotifyInput) =>
       entityId: null,
       projectId: null,
       actorId: null,
+      payload: {
+        componentId: input.componentId,
+        title: input.title,
+        ...(input.body === null ? {} : { body: input.body }),
+        path: input.path,
+      },
+      groupKey: `component:${input.componentId}:${input.groupKey}`,
+    })
+  })
+
+export interface ComponentKindNotifyInput extends ComponentNotifyInput {
+  /** One of the component's registered kinds. */
+  readonly kind: ComponentNotificationKind
+  /** The item it is about, which the recipient must be able to read, or `null` for none. */
+  readonly entityId: EntityId | null
+  readonly projectId: ProjectId | null
+  readonly actorId: UserId | null
+}
+
+/**
+ * Writes a notification of one of a component's own kinds: with an entity, only to a recipient who
+ * can see it (and delivery checks again), as core's kinds; without one, to any active member, as a
+ * `component` notification. Each person's switches for the kind apply. A kind that is not the
+ * component's, not registered or whose component is not enabled is refused.
+ */
+export const notifyComponentKind = (input: ComponentKindNotifyInput) =>
+  Effect.gen(function* () {
+    const kind = yield* (yield* ItemTypeStore).findActiveNotificationKind(input.kind)
+    if (kind === undefined || kind.componentId !== input.componentId) {
+      return yield* new ValidationError({
+        field: "kind",
+        message: `${input.kind} is not a notification kind of ${input.componentId}`,
+      })
+    }
+    const authz = yield* Authz
+    const allowed =
+      input.entityId === null
+        ? (yield* authz.workspaceRole(input.userId)) !== null
+        : (yield* authz.roleOn(input.userId, input.entityId)) !== null
+    if (!allowed) return false
+    return yield* deliverToInbox({
+      userId: input.userId,
+      kind: input.kind,
+      entityId: input.entityId,
+      projectId: input.projectId,
+      actorId: input.actorId,
       payload: {
         componentId: input.componentId,
         title: input.title,

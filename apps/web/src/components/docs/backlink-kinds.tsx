@@ -14,6 +14,7 @@ export function BacklinkKinds({ kinds }: { readonly kinds: ReadonlyArray<Referen
     relates: t`relates to`,
     duplicates: t`duplicates`,
     scheduled_for: t`schedules`,
+    external: t`links`,
   }
   const names = [...new Set(kinds.map((kind) => label[kind]))]
   return <span className="text-fg-muted text-xs">{names.join(", ")}</span>

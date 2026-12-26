@@ -1,8 +1,9 @@
 /**
  * Cross-references: mentions and links become rows in `references`, diffed in the same transaction
  * as the change that made them. Also cross-entity reads: resolving mention and link targets, and
- * backlinks into an entity. Invisible entities are masked (`restricted`, untitled); soft-deleted
- * ones are `deleted` to callers who could see them before deletion, `restricted` to the rest.
+ * backlinks into an entity or an external key. Invisible entities are masked (`restricted`,
+ * untitled); soft-deleted ones are `deleted` to callers who could see them before deletion,
+ * `restricted` to the rest. Where a target opens comes from its type's resolver (`itemRoutes`).
  */
 import { type Actor, actorUserId, CurrentActor } from "@audit/domain/actor"
 import type { BacklinkGroup, Backlink, EntityRef } from "@audit/domain/docs/schema"
@@ -12,6 +13,7 @@ import { isJsonNode } from "@audit/editor/json"
 import { extractLinks, privateRefIds, refLabels, relabelRefs } from "@audit/editor/links"
 import { extractMentions } from "@audit/editor/mentions"
 import { Context, Effect } from "effect"
+import { ItemResolvers, itemRoutes } from "./items.ts"
 import { emit } from "./trail.ts"
 
 /**
@@ -30,6 +32,8 @@ export interface StoredReference {
   readonly targetId: EntityId | null
   readonly anchor: string | null
   readonly title: string | null
+  /** An `external` reference's key. */
+  readonly key: string | null
   readonly snippet: string | null
 }
 
@@ -39,6 +43,8 @@ export interface NewReference {
   readonly targetAnchor: string | null
   /** Set only while unresolved (`targetId` null). */
   readonly targetTitle: string | null
+  /** Set only on `external` references, which have neither id nor title. */
+  readonly targetKey: string | null
   readonly kind: ReferenceKind
   readonly snippet: string | null
   readonly createdBy: UserId | null
@@ -51,14 +57,8 @@ export interface ReferencedEntity {
   readonly deletedAt: Date | null
 }
 
-/** Where an entity opens in the client: its project key, task number, channel or start. */
-export interface EntityRoute {
-  readonly id: EntityId
-  readonly projectKey: string | null
-  readonly number: number | null
-  readonly channelId: EntityId | null
-  readonly startsAt: Date | null
-}
+/** Whose backlinks to list: an entity's, or an external target's by its key. */
+export type BacklinkTarget = { readonly targetId: EntityId } | { readonly targetKey: string }
 
 export interface BacklinkSource {
   readonly sourceId: EntityId
@@ -118,6 +118,14 @@ export interface ReferenceStoreShape {
     ids: ReadonlyArray<EntityId>,
   ) => Effect.Effect<ReadonlyArray<EntityId>>
   /**
+   * The ids among `ids` a reference from `viewer` may point at: ones they can see (as
+   * `filterVisible`) whose type is linkable.
+   */
+  readonly filterLinkTargets: (
+    viewer: Actor,
+    ids: ReadonlyArray<EntityId>,
+  ) => Effect.Effect<ReadonlyArray<EntityId>>
+  /**
    * The ids among `ids` that `viewer` could see before they were deleted; the system, every row.
    */
   readonly filterFormerlyVisible: (
@@ -132,11 +140,10 @@ export interface ReferenceStoreShape {
   readonly findEntities: (
     ids: ReadonlyArray<EntityId>,
   ) => Effect.Effect<ReadonlyArray<ReferencedEntity>>
-  readonly findRoutes: (ids: ReadonlyArray<EntityId>) => Effect.Effect<ReadonlyArray<EntityRoute>>
-  /** Live sources `viewer` can see that reference `targetId`, most recently updated first. */
+  /** Live sources `viewer` can see that reference `target`, most recently updated first. */
   readonly listBacklinkSources: (
     viewer: Actor,
-    targetId: EntityId,
+    target: BacklinkTarget,
   ) => Effect.Effect<ReadonlyArray<BacklinkSource>>
   /**
    * Live docs `viewer` can see holding an unresolved wikilink or embed whose title is `title`,
@@ -146,14 +153,6 @@ export interface ReferenceStoreShape {
     viewer: Actor,
     title: string,
   ) => Effect.Effect<ReadonlyArray<EntityId>>
-  /**
-   * Live entities `viewer` can see that a wikilink names: tasks by key (`ENG-142`), people,
-   * channels (not DMs) and event series by name, compared ignoring case.
-   */
-  readonly listNamedTargets: (
-    viewer: Actor,
-    names: ReadonlyArray<{ readonly type: NamedTargetType; readonly name: string }>,
-  ) => Effect.Effect<ReadonlyArray<NamedTarget>>
 }
 
 export class ReferenceStore extends Context.Service<ReferenceStore, ReferenceStoreShape>()(
@@ -161,7 +160,7 @@ export class ReferenceStore extends Context.Service<ReferenceStore, ReferenceSto
 ) {}
 
 /** One reference's identity: its target (id, or title while unresolved) and anchor. */
-const targetKey = (target: {
+const referenceIdentity = (target: {
   readonly targetId: EntityId | null
   readonly anchor?: string | null
   readonly title?: string | null
@@ -186,8 +185,8 @@ export const syncReferences = (
     const store = yield* ReferenceStore
     const actor = yield* CurrentActor
     const existing = stored ?? (yield* store.listTargets(sourceId, kind))
-    const wanted = new Map(targets.map((target) => [targetKey(target), target]))
-    const current = new Map(existing.map((row) => [targetKey(row), row]))
+    const wanted = new Map(targets.map((target) => [referenceIdentity(target), target]))
+    const current = new Map(existing.map((row) => [referenceIdentity(row), row]))
 
     const removed = [...current].filter(([key]) => !wanted.has(key)).map(([, row]) => row)
     if (removed.length > 0) yield* store.deleteRows(removed.map((row) => row.id))
@@ -199,7 +198,7 @@ export const syncReferences = (
       ),
     ]
     const visible = new Set<string>(
-      candidateIds.length === 0 ? [] : yield* store.filterVisible(actor, candidateIds),
+      candidateIds.length === 0 ? [] : yield* store.filterLinkTargets(actor, candidateIds),
     )
     const added = candidates.filter((target) =>
       target.targetId === null
@@ -213,6 +212,7 @@ export const syncReferences = (
           targetId: target.targetId,
           targetAnchor: target.anchor ?? null,
           targetTitle: target.targetId === null ? (target.title ?? null) : null,
+          targetKey: null,
           kind,
           snippet: target.snippet ?? null,
           createdBy: actorUserId(actor),
@@ -248,6 +248,53 @@ export const syncReferences = (
     return [
       ...new Set(added.flatMap((target) => (target.targetId === null ? [] : [target.targetId]))),
     ]
+  })
+
+/** Something outside the workspace a source points at: its provider's key and the URL written. */
+export interface ExternalTarget {
+  /** Canonical, such as `github:issue:<repo id>:12`. */
+  readonly key: string
+  readonly url: string
+}
+
+/**
+ * Makes `sourceId`'s `external` references exactly `targets`, one per key (the first URL written
+ * for it). Only the key and the URL are stored: what the target is called and its state are the
+ * provider's to tell each viewer, so nothing here can outlive a viewer's access to it.
+ */
+export const syncExternalReferences = (
+  sourceId: EntityId,
+  targets: ReadonlyArray<ExternalTarget>,
+) =>
+  Effect.gen(function* () {
+    const store = yield* ReferenceStore
+    const actor = yield* CurrentActor
+    const wanted = new Map<string, ExternalTarget>()
+    for (const target of targets) if (!wanted.has(target.key)) wanted.set(target.key, target)
+    const existing = yield* store.listTargets(sourceId, "external")
+    const current = new Map(existing.map((row) => [row.key ?? "", row]))
+    const removed = existing.filter((row) => !wanted.has(row.key ?? ""))
+    if (removed.length > 0) yield* store.deleteRows(removed.map((row) => row.id))
+    const added = [...wanted.values()].filter((target) => !current.has(target.key))
+    if (added.length > 0) {
+      yield* store.insert(
+        added.map((target) => ({
+          sourceId,
+          targetId: null,
+          targetAnchor: null,
+          targetTitle: null,
+          targetKey: target.key,
+          kind: "external",
+          snippet: target.url,
+          createdBy: actorUserId(actor),
+        })),
+      )
+    }
+    for (const [key, target] of wanted) {
+      const row = current.get(key)
+      if (row !== undefined && row.snippet !== target.url)
+        yield* store.updateSnippet(row.id, target.url)
+    }
   })
 
 /** `@channel` and `@here`: their id is their name, not an entity. */
@@ -319,9 +366,7 @@ export const resolveEntities = (ids: ReadonlyArray<EntityId>) =>
     const formerlySeen =
       deletedIds.length === 0 ? [] : yield* store.filterFormerlyVisible(actor, deletedIds)
     const formerlyVisibleIds = new Set<string>(formerlySeen)
-    const routeRows =
-      visibleIds.size === 0 ? [] : yield* store.findRoutes([...visibleIds] as EntityId[])
-    const routeById = new Map<string, EntityRoute>(routeRows.map((row) => [row.id, row]))
+    const routeById = yield* itemRoutes(rows.filter((row) => visibleIds.has(row.id)))
     const rowById = new Map(rows.map((row) => [row.id, row]))
     for (const id of new Set(ids)) {
       const row = rowById.get(id)
@@ -338,7 +383,8 @@ export const resolveEntities = (ids: ReadonlyArray<EntityId>) =>
         out[id] = {
           id,
           type: row.type,
-          title: row.title,
+          title: route?.title ?? row.title,
+          ...(route?.href == null ? {} : { href: route.href }),
           ...(key === undefined ? {} : { key }),
           ...(route?.projectKey == null ? {} : { projectKey: route.projectKey }),
           ...(route?.number == null ? {} : { number: route.number }),
@@ -377,17 +423,18 @@ const backlinkTitle = (row: BacklinkSource): string => {
 }
 
 /**
- * Live sources the caller can see that reference `entityId`, grouped by source type. Each source is
+ * Live sources the caller can see that reference `target`, grouped by source type. Each source is
  * listed once, with every kind of reference it makes (a doc that links and embeds the target is one
- * item with both kinds) and the snippet of its most recent one.
+ * item with both kinds), the snippet of its most recent one and where it opens.
  */
-export const backlinks = (entityId: EntityId) =>
+const groupBacklinks = (target: BacklinkTarget) =>
   Effect.gen(function* () {
     const store = yield* ReferenceStore
     const actor = yield* CurrentActor
-    const [target] = yield* store.filterVisible(actor, [entityId])
-    if (target === undefined) return []
-    const rows = yield* store.listBacklinkSources(actor, entityId)
+    const rows = yield* store.listBacklinkSources(actor, target)
+    const routes = yield* itemRoutes(
+      rows.map((row) => ({ id: row.sourceId, type: row.sourceType })),
+    )
     const sources = new Map<
       string,
       { readonly row: BacklinkSource; readonly kinds: ReferenceKind[] }
@@ -399,13 +446,15 @@ export const backlinks = (entityId: EntityId) =>
     }
     const groups = new Map<string, Backlink[]>()
     for (const { row, kinds } of sources.values()) {
+      const route = routes.get(row.sourceId)
       const item: Backlink = {
         sourceId: row.sourceId,
         sourceType: row.sourceType,
-        sourceTitle: backlinkTitle(row),
+        sourceTitle: route?.title ?? backlinkTitle(row),
         kinds,
         snippet: row.snippet ?? "",
         updatedAt: row.updatedAt,
+        ...(route?.href == null ? {} : { href: route.href }),
         ...(row.projectKey === null ? {} : { projectKey: row.projectKey }),
         ...(row.number === null ? {} : { number: row.number }),
         ...(row.channelId === null ? {} : { channelId: row.channelId }),
@@ -416,6 +465,56 @@ export const backlinks = (entityId: EntityId) =>
       groups.set(row.sourceType, [...(groups.get(row.sourceType) ?? []), item])
     }
     return [...groups].map(([type, items]): BacklinkGroup => ({ type, items }))
+  })
+
+/** Backlinks into `entityId` (`groupBacklinks`); none when the caller cannot see it. */
+export const backlinks = (entityId: EntityId) =>
+  Effect.gen(function* () {
+    const store = yield* ReferenceStore
+    const [target] = yield* store.filterVisible(yield* CurrentActor, [entityId])
+    if (target === undefined) return []
+    return yield* groupBacklinks({ targetId: entityId })
+  })
+
+/**
+ * Backlinks into an external target by its key (`groupBacklinks`): the sources the caller can see
+ * that name it. The key itself reveals nothing a visible source does not already hold.
+ */
+export const externalBacklinks = (key: string) => groupBacklinks({ targetKey: key })
+
+/**
+ * Live entities `viewer` can see that wikilinks name: tasks by key (`ENG-142`), people, channels
+ * (not DMs) and event series by name, compared ignoring case. Each type's resolver finds the
+ * candidates; one visibility check keeps the ones `viewer` may see.
+ */
+export const findNamedTargets = (
+  viewer: Actor,
+  names: ReadonlyArray<{ readonly type: NamedTargetType; readonly name: string }>,
+) =>
+  Effect.gen(function* () {
+    const resolvers = yield* ItemResolvers
+    const byType = new Map<NamedTargetType, Set<string>>()
+    for (const { type, name } of names) {
+      const lower = name.toLowerCase()
+      const set = byType.get(type)
+      if (set === undefined) byType.set(type, new Set([lower]))
+      else set.add(lower)
+    }
+    const found = yield* Effect.forEach([...byType], ([type, wanted]) => {
+      const named = resolvers.forType(type)?.named
+      return named === undefined
+        ? Effect.succeed([])
+        : Effect.map(named(type, [...wanted]), (items) =>
+            items.map((item): NamedTarget => ({ ...item, type })),
+          )
+    })
+    const candidates = found.flat()
+    if (candidates.length === 0) return []
+    const store = yield* ReferenceStore
+    const visible = new Set<string>(
+      yield* store.filterVisible(viewer, [...new Set(candidates.map((item) => item.id))]),
+    )
+    return candidates.filter((item) => visible.has(item.id))
   })
 
 /*

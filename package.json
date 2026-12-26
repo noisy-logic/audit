@@ -17,6 +17,7 @@
     "test:web-coverage": "bun scripts/web-coverage.ts",
     "version": "bunx --bun changeset version && bun install --lockfile-only",
     "bench:search": "bun apps/server/src/bench-search.ts",
+    "bench:access": "bun apps/server/src/bench-access.ts",
     "db:up": "docker compose -f deploy/compose.dev.yml up -d --wait",
     "db:down": "docker compose -f deploy/compose.dev.yml down",
     "dev": "bun scripts/dev.ts",

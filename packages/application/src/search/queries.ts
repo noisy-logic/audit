@@ -12,6 +12,7 @@ import { parseTagQuery } from "@audit/domain/tags/schema"
 import { Effect } from "effect"
 import { Authz } from "../authz.ts"
 import { rrf } from "../ai/chunk.ts"
+import { itemRoutes } from "../items.ts"
 import { semanticEntityIds } from "../ai/retrieval.ts"
 import {
   type SearchFilter,
@@ -47,13 +48,15 @@ const highlight = (snippet: string) =>
 const OWN_PROFILE_URL = "/settings/profile"
 
 /**
- * The hits `actor` can open, in order, as sent to the client. A workspace team opens on the admin
- * console and a project's team in the project settings, which only its managers see, so each is
- * left out for everyone else; mentions of a team (`@team`) are not search results.
+ * The hits `actor` can open, in order, as sent to the client, each opening where its type's
+ * resolver says (the app's home when it has no page). A workspace team opens on the admin console
+ * and a project's team in the project settings, which only its managers see, so each is left out
+ * for everyone else; mentions of a team (`@team`) are not search results.
  */
 const openableHits = (actor: Actor, rows: ReadonlyArray<SearchHitRow>) =>
   Effect.gen(function* () {
     const authz = yield* Authz
+    const routes = yield* itemRoutes(rows)
     const self = actorUserId(actor)
     const admin = actor._tag === "system" || actor.role === "owner" || actor.role === "admin"
     const manages = new Map<string, boolean>()
@@ -70,12 +73,13 @@ const openableHits = (actor: Actor, rows: ReadonlyArray<SearchHitRow>) =>
           if (!can) continue
         }
       }
+      const route = routes.get(row.id)
       hits.push({
         entityId: row.id as EntityId,
         type: row.type,
-        title: row.title,
+        title: route?.title ?? row.title,
         snippet: highlight(row.snippet ?? ""),
-        url: row.type === "user" && row.id === self ? OWN_PROFILE_URL : row.url,
+        url: row.type === "user" && row.id === self ? OWN_PROFILE_URL : (route?.href ?? "/"),
         projectId: row.projectId as ProjectId | null,
         updatedAt: new Date(row.updatedAt),
       })

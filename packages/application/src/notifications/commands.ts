@@ -16,6 +16,7 @@ import {
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
+import { ItemTypeStore } from "../items.ts"
 import { emit } from "../trail.ts"
 import { NotificationStore, type NotificationStatePatch } from "./ports.ts"
 import { MAX_PUSH_SUBSCRIPTIONS, PushTransport } from "./push.ts"
@@ -126,7 +127,11 @@ export const updateNotificationPref = Command.make("notification.pref", {
     Effect.gen(function* () {
       const store = yield* NotificationStore
       const userId = yield* currentUser("notification.pref")
-      if (!Schema.is(NotificationKind)(input.kind))
+      // A component's kind must be registered and its component enabled; core's always are.
+      if (
+        !Schema.is(NotificationKind)(input.kind) ||
+        (yield* (yield* ItemTypeStore).findActiveNotificationKind(input.kind)) === undefined
+      )
         return yield* new ValidationError({ field: "kind", message: "unknown notification kind" })
       yield* store.upsertPref(userId, input.kind, input.channel, input.enabled)
     }),

@@ -1,0 +1,701 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d713de55-e506-4233-9b84-6c3089f29b36",
+  "prevIds": [
+    "7b88bb41-8aa4-4bbf-b69d-407da006b441"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "entity_types"
+      ],
+      "writes": [
+        "s|tbl|public.entity_types",
+        "n|tbl|public.entity_types",
+        "e|tbl|public.entity_types",
+        "n|rel|public.entity_types",
+        "n|type|public.entity_types",
+        "n|rel|public.entity_types_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "notification_kinds"
+      ],
+      "writes": [
+        "s|tbl|public.notification_kinds",
+        "n|tbl|public.notification_kinds",
+        "e|tbl|public.notification_kinds",
+        "n|rel|public.notification_kinds",
+        "n|type|public.notification_kinds",
+        "n|rel|public.notification_kinds_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "entities"
+      ],
+      "writes": [
+        "s|ck|public.entities.entities_type_check",
+        "n|ck|public.entities.entities_type_check",
+        "e|ck|public.entities.entities_type_check",
+        "n|con|public.entities.entities_type_check"
+      ],
+      "reads": [
+        "n|tbl|public.entities",
+        "n|sch|public",
+        "e|col|public.entities.type"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifications"
+      ],
+      "writes": [
+        "s|ck|public.notifications.notifications_kind_check",
+        "n|ck|public.notifications.notifications_kind_check",
+        "e|ck|public.notifications.notifications_kind_check",
+        "n|con|public.notifications.notifications_kind_check"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "e|col|public.notifications.kind"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "notification_prefs"
+      ],
+      "writes": [
+        "s|ck|public.notification_prefs.notification_prefs_kind_check",
+        "n|ck|public.notification_prefs.notification_prefs_kind_check",
+        "e|ck|public.notification_prefs.notification_prefs_kind_check",
+        "n|con|public.notification_prefs.notification_prefs_kind_check"
+      ],
+      "reads": [
+        "n|tbl|public.notification_prefs",
+        "n|sch|public",
+        "e|col|public.notification_prefs.kind"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entities",
+        "is_container"
+      ],
+      "writes": [
+        "s|col|public.entities.is_container",
+        "n|col|public.entities.is_container",
+        "e|col|public.entities.is_container"
+      ],
+      "reads": [
+        "n|tbl|public.entities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "references",
+        "target_key"
+      ],
+      "writes": [
+        "s|col|public.references.target_key",
+        "n|col|public.references.target_key",
+        "e|col|public.references.target_key"
+      ],
+      "reads": [
+        "n|tbl|public.references",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "references",
+        "references_source_target_kind_uq"
+      ],
+      "writes": [
+        "s|idx|public.references_source_target_kind_uq",
+        "n|idx|public.references_source_target_kind_uq",
+        "e|idx|public.references_source_target_kind_uq",
+        "n|rel|public.references_source_target_kind_uq"
+      ],
+      "reads": [
+        "n|tbl|public.references",
+        "n|sch|public",
+        "n|col|public.references.source_id",
+        "n|col|public.references.kind"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "531a1b58c54ed4d3"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "entities",
+        "entities_container_idx"
+      ],
+      "writes": [
+        "s|idx|public.entities_container_idx",
+        "n|idx|public.entities_container_idx",
+        "e|idx|public.entities_container_idx",
+        "n|rel|public.entities_container_idx"
+      ],
+      "reads": [
+        "n|tbl|public.entities",
+        "n|sch|public",
+        "n|col|public.entities.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "references",
+        "references_target_key_idx"
+      ],
+      "writes": [
+        "s|idx|public.references_target_key_idx",
+        "n|idx|public.references_target_key_idx",
+        "e|idx|public.references_target_key_idx",
+        "n|rel|public.references_target_key_idx"
+      ],
+      "reads": [
+        "n|tbl|public.references",
+        "n|sch|public",
+        "n|col|public.references.target_key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "entities"
+      ],
+      "writes": [
+        "s|fk|public.entities.entities_type_entity_types_type_fkey",
+        "n|fk|public.entities.entities_type_entity_types_type_fkey",
+        "e|fk|public.entities.entities_type_entity_types_type_fkey",
+        "n|con|public.entities.entities_type_entity_types_type_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.entities",
+        "n|sch|public",
+        "n|tbl|public.entity_types",
+        "n|sch|public",
+        "n|col|public.entities.type",
+        "n|col|public.entity_types.type",
+        "e|uniqueness|public.entity_types.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "notification_prefs"
+      ],
+      "writes": [
+        "s|fk|public.notification_prefs.notification_prefs_kind_notification_kinds_kind_fkey",
+        "n|fk|public.notification_prefs.notification_prefs_kind_notification_kinds_kind_fkey",
+        "e|fk|public.notification_prefs.notification_prefs_kind_notification_kinds_kind_fkey",
+        "n|con|public.notification_prefs.notification_prefs_kind_notification_kinds_kind_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notification_prefs",
+        "n|sch|public",
+        "n|tbl|public.notification_kinds",
+        "n|sch|public",
+        "n|col|public.notification_prefs.kind",
+        "n|col|public.notification_kinds.kind",
+        "e|uniqueness|public.notification_kinds.kind"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifications"
+      ],
+      "writes": [
+        "s|fk|public.notifications.notifications_kind_notification_kinds_kind_fkey",
+        "n|fk|public.notifications.notifications_kind_notification_kinds_kind_fkey",
+        "e|fk|public.notifications.notifications_kind_notification_kinds_kind_fkey",
+        "n|con|public.notifications.notifications_kind_notification_kinds_kind_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|tbl|public.notification_kinds",
+        "n|sch|public",
+        "n|col|public.notifications.kind",
+        "n|col|public.notification_kinds.kind",
+        "e|uniqueness|public.notification_kinds.kind"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "references"
+      ],
+      "writes": [
+        "s|ck|public.references.references_kind_check"
+      ],
+      "reads": [
+        "n|tbl|public.references",
+        "n|sch|public",
+        "n|col|public.references.kind",
+        "e|col|public.references.kind"
+      ],
+      "sqlHash": "2d28385341fe8908"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "references"
+      ],
+      "writes": [
+        "s|ck|public.references.references_target_check"
+      ],
+      "reads": [
+        "n|tbl|public.references",
+        "n|sch|public",
+        "n|col|public.references.kind",
+        "n|col|public.references.target_key",
+        "n|col|public.references.target_id",
+        "n|col|public.references.target_title",
+        "e|col|public.references.target_id",
+        "e|col|public.references.target_title"
+      ],
+      "sqlHash": "bda07141bbbc8347"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifications"
+      ],
+      "writes": [
+        "s|ck|public.notifications.notifications_entity_check"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.kind",
+        "n|col|public.notifications.entity_id",
+        "e|col|public.notifications.kind",
+        "e|col|public.notifications.entity_id"
+      ],
+      "sqlHash": "57d6642bddd66c5d"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entity_types",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notification_kinds",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "is_container",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_types",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_types",
+        "name": "component_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_types",
+        "name": "container",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_types",
+        "name": "linkable",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_types",
+        "name": "searchable",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_kinds",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_kinds",
+        "name": "component_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "references",
+        "name": "target_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "entities_container_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"is_container\"",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "references",
+        "name": "references_target_key_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"target_key\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entities",
+        "name": "entities_type_entity_types_type_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "type"
+        ],
+        "schemaTo": "public",
+        "tableTo": "entity_types",
+        "columnsTo": [
+          "type"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_prefs",
+        "name": "notification_prefs_kind_notification_kinds_kind_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "kind"
+        ],
+        "schemaTo": "public",
+        "tableTo": "notification_kinds",
+        "columnsTo": [
+          "kind"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifications",
+        "name": "notifications_kind_notification_kinds_kind_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "kind"
+        ],
+        "schemaTo": "public",
+        "tableTo": "notification_kinds",
+        "columnsTo": [
+          "kind"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entity_types",
+        "name": "entity_types_pkey",
+        "columns": [
+          "type"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notification_kinds",
+        "name": "notification_kinds_pkey",
+        "columns": [
+          "kind"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"entities\",\"entities_type_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"notifications\",\"notifications_kind_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"notification_prefs\",\"notification_prefs_kind_check\"]"
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"references_source_target_kind_uq\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "source_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "coalesce(\"target_id\"::text, \"target_key\", \"target_title\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "coalesce(\"target_anchor\", '')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"references\",\"references_kind_check\"]",
+      "set": {
+        "value": "\"kind\" in ('mention', 'link', 'embed', 'blocks', 'relates', 'duplicates', 'scheduled_for', 'wikilink', 'tag', 'external')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"references\",\"references_target_check\"]",
+      "set": {
+        "value": "case when \"kind\" = 'external'\n        then \"target_key\" is not null and \"target_id\" is null and \"target_title\" is null\n        else \"target_key\" is null and (\"target_id\" is not null or \"target_title\" is not null) end"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"notifications\",\"notifications_entity_check\"]",
+      "set": {
+        "value": "case when \"kind\" = 'component' then \"entity_id\" is null\n        when strpos(\"kind\", ':') > 0 then true\n        else \"entity_id\" is not null end"
+      }
+    }
+  ]
+}
