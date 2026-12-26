@@ -27,7 +27,9 @@ together with the new interface, and this guide will gain a page for it then.
 
 A component is a package with a manifest. The manifest, `audit-component.json`, says what the
 component is and everything it adds: its item types, its settings, its jobs, the events it
-listens to, the links it understands. The owner reads the manifest before installing.
+listens to, the links it understands. Before installing, the owner inspects the package: the
+server shows its manifest, its hash and each permission it asks for, explained, and installs only
+that package with the permissions the owner accepted ([Install](publishing.md#install)).
 
 The package may hold a server module. The server loads it and calls two functions:
 
@@ -49,7 +51,8 @@ says which.
 
 A component runs inside the server process, with the server's full rights. There is no sandbox.
 Install only components you would let change the server itself. This is decision
-[0004](../decisions/0004-components.md).
+[0004](../decisions/0004-components.md). Its permissions (`content.read_all`, `assistant`,
+`network`) are checked by the host API, not a sandbox: they tell the owner what it means to do.
 
 The host still makes the right thing easy and keeps one component's failure from hurting others:
 

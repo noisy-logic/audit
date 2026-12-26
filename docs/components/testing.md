@@ -38,14 +38,34 @@ Inside `host.transaction` and `host.db.transaction` the test host refuses `fetch
 calls with an error, as on the server they would hold a database connection while they wait
 ([Store data](server-api.md#store-data)); make them before or after the transaction.
 
+A route that calls `endWhenUnreadable(itemIds)` behaves as on the server
+([Answer requests](server-api.md#answer-requests)): once the person may no longer read one of
+those items, its streamed body ends and its `signal` fires. In the test host an item stops being
+readable when it is removed, made restricted, or its grant to the person is revoked
+(`host.items.remove`, `update`, `revoke`); an item that is already unreadable ends the request at
+once. For example:
+
+```ts
+const reader = (await host.call(mia, "GET", `/answer?item=${itemId}`)).body!.getReader()
+await host.items.revoke(host.self, itemId, { userId: mia.id })
+expect((await reader.read()).done).toBe(true)
+```
+
+Its `host.items.readable` follows the same rule: the item's creator, its grantees, and everyone
+unless it is restricted; never a removed item. `host.items.text` and `host.items.textFor` hold
+only the component's own items here, and both need `content.read_all` in the manifest.
+
 ## Against the real server: `@audit/component-sdk/testing/server`
 
 `startTestServer({ components: [dir] })` starts the whole app on a fresh database, builds the
 component folders you name and installs them as the owner. `server.addMember(name, role)` adds a
 person and signs them in; `server.fetch(method, path, cookie, body)` calls the app as them; `server.proof(cookie, action)`
 gives the headers for a request that asks to confirm it is really you;
-`server.install(dir)` installs or updates a component; `server.restart()` restarts on the same
-database; `server.stop()` ends it. Pass `limits` to shorten time limits.
+`server.install(dir)` installs or updates a component as the owner does: it inspects the package,
+then installs it with its hash and every permission it asks for; `server.restart()` restarts on
+the same database; `server.stop()` ends it. Pass `limits` to shorten time limits, and
+`privateHosts` (`["<component>=<host>:<port>"]`) for the private addresses a component may reach
+with `host.net.fetch`, as `COMPONENT_PRIVATE_HOSTS` lists them.
 
 These tests take seconds each. Use them to check what people see: who gets which card, which
 search hits, which notifications.

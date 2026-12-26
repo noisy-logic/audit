@@ -37,7 +37,9 @@ when (`adoptedAt`) and its permissions in the component list: review them there.
 started, its code cannot register anything its manifest does not declare.
 
 Installing asks for your password again (an account without a password enters a code from its
-authenticator app instead). The server then:
+authenticator app instead). The package and your consent are checked first: a package that is not
+the one you reviewed, or that asks for a permission you did not accept, is refused without using
+up that confirmation. The server then:
 
 1. checks the package: no paths outside the package, links or encrypted files, at most 100 MB
    unpacked, a valid manifest, and an `engines.audit` range this server is in;
@@ -72,7 +74,8 @@ Every step is recorded in the audit trail as `component.installed`, `component.m
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
 `component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. A
 bundled component taking over a built-in feature's data at start leaves `component.adopted`, by
-the system. If an uploaded package already holds that feature's id, the take-over is refused: the
+the system; if the server stops right after the take-over, the entry is written at its next
+start. If an uploaded package already holds that feature's id, the take-over is refused: the
 server starts without the feature, logs an error at every start, leaves that package disabled with
 the reason and records `component.adoption_refused` once. Uninstall and purge that package (its
 schema, which then holds the feature's data, is kept) and restart. Entries a component writes
@@ -108,5 +111,7 @@ component loads; the list still shows them, and you can disable or uninstall the
 ## API
 
 `GET /api/admin/components` lists installed and bundled components;
-`POST /api/admin/components/install`, `/upload` and `/:id/enable|disable|uninstall|purge` manage
-them. See the [endpoint table](../api/endpoints.md).
+`POST /api/admin/components/inspect` (a bundled package) and `/upload/inspect` (an uploaded one)
+show what a package asks for; `POST /api/admin/components/install`, `/upload` and
+`/:id/enable|disable|uninstall|purge` manage them. See the
+[endpoint table](../api/endpoints.md).
