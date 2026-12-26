@@ -81,16 +81,18 @@ const dayFormat = (locale: string, month: "short" | "long", year: boolean) => {
   return format
 }
 
-/**
- * Whether a day needs its year to be read right: always when it falls in another year than the
- * reader's current one, so "January 30" is never next January and last January at once.
- */
-const otherYear = (date: Date, now: Date) => date.getUTCFullYear() !== now.getFullYear()
+/** Half a year: a day nearer than this is the nearest of its name, before or after today. */
+const NEAREST_DAY_MS = 183 * 24 * 60 * 60 * 1000
 
-/** A calendar day as lists and cards name it: "Jan 15" / "15 Jan", with the year when it is not this year's. */
+/**
+ * A calendar day as lists and cards name it: "Jan 15" / "15 Jan". Without a year it is always the
+ * nearest such day, past or to come; one further away shows its year.
+ */
 export const formatShortDay = (date: Date, now: Date = new Date()): string =>
-  dayFormat(i18n.locale, "short", otherYear(date, now)).format(date)
+  dayFormat(i18n.locale, "short", Math.abs(date.getTime() - now.getTime()) > NEAREST_DAY_MS).format(
+    date,
+  )
 
 /** A calendar day in words, as a task's field reads: "30 January", the year when it is not this year's. */
 export const formatLongDay = (date: Date, now: Date = new Date()): string =>
-  dayFormat(i18n.locale, "long", otherYear(date, now)).format(date)
+  dayFormat(i18n.locale, "long", date.getUTCFullYear() !== now.getFullYear()).format(date)

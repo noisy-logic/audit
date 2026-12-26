@@ -16,17 +16,20 @@ describe("formatBytes", () => {
 describe("formatShortDay and formatLongDay", () => {
   const now = new Date("2025-03-10T12:00:00")
   beforeAll(() => i18n.loadAndActivate({ locale: "en", messages: {} }))
-  test("a day of this year has no year, however far away", () => {
+  test("on a card, a day without a year is always the nearest one", () => {
     expect(formatShortDay(new Date("2025-01-15T00:00:00Z"), now)).toBe("Jan 15")
-    expect(formatLongDay(new Date("2025-08-30T00:00:00Z"), now)).toBe("August 30")
-    expect(formatShortDay(new Date("2025-12-24T00:00:00Z"), now)).toBe("Dec 24")
+    expect(formatShortDay(new Date("2024-12-31T00:00:00Z"), now)).toBe("Dec 31")
+    const december = new Date("2025-12-26T12:00:00")
+    expect(formatShortDay(new Date("2026-01-30T00:00:00Z"), december)).toBe("Jan 30")
+    // Last January, not the next one.
+    expect(formatShortDay(new Date("2025-01-30T00:00:00Z"), december)).toBe("Jan 30, 2025")
   })
 
-  test("a day of another year always shows it, however near", () => {
+  test("written out, a day of another year always shows it, however near", () => {
+    expect(formatLongDay(new Date("2025-08-30T00:00:00Z"), now)).toBe("August 30")
     expect(formatLongDay(new Date("2026-01-30T00:00:00Z"), new Date("2025-12-26T12:00:00"))).toBe(
       "January 30, 2026",
     )
-    expect(formatShortDay(new Date("2024-12-31T00:00:00Z"), now)).toBe("Dec 31, 2024")
   })
 
   test("the day is read in UTC, so it is the same day everywhere", () => {
