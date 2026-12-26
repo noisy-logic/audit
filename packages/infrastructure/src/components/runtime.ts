@@ -150,7 +150,7 @@ const CONTENT_TYPES: Record<string, string> = {
 class NetError extends Error {
   constructor(
     message: string,
-    readonly code: "unresolved" | "not_public" | "refused",
+    readonly code: "unresolved" | "not_public" | "refused" | "timeout" | "too_large",
   ) {
     super(message)
   }
@@ -1739,6 +1739,20 @@ const resolvePublic = resolvePublicWith(resolveHost)
 export const policedFetchWith =
   (lookup: Resolve, privateHosts: ReadonlyArray<string>, base: FetchFn = fetch) =>
   async (raw: string, init?: ComponentFetchInit): Promise<Response> => {
+    const timeoutMs = fetchLimit(
+      init?.timeoutMs,
+      FETCH_TIMEOUT_MS,
+      FETCH_MAX_TIMEOUT_MS,
+      "timeoutMs",
+    )
+    const maxBytes = fetchLimit(init?.maxBytes, FETCH_MAX_BYTES, FETCH_MAX_MAX_BYTES, "maxBytes")
+    const deadline = AbortSignal.timeout(timeoutMs)
+    const late = () => new NetError(`${raw} took longer than ${timeoutMs} ms`, "timeout")
+    const expired = Promise.withResolvers<never>()
+    expired.promise.catch(() => undefined)
+    deadline.addEventListener("abort", () => expired.reject(late()), { once: true })
+    /** `work`, or `timeout` once the deadline passes: a lookup that never answers is cut too. */
+    const inTime = <A>(work: Promise<A>): Promise<A> => Promise.race([work, expired.promise])
     if (!URL.canParse(raw)) throw new NetError(`${raw} is not a URL`, "refused")
     const url = new URL(raw)
     if (url.username !== "" || url.password !== "") {
@@ -1752,8 +1766,9 @@ export const policedFetchWith =
     let addresses: ReadonlyArray<string>
     if (listed) {
       try {
-        addresses = isIP(host) === 0 ? await lookup(host) : [host]
+        addresses = isIP(host) === 0 ? await inTime(lookup(host)) : [host]
       } catch (error) {
+        if (error instanceof NetError) throw error
         throw new NetError(`${host} could not be looked up: ${messageOf(error)}`, "unresolved")
       }
       if (addresses.length === 0) throw new NetError(`${host} does not resolve`, "unresolved")
@@ -1761,14 +1776,78 @@ export const policedFetchWith =
         throw new NetError(`${host} resolves to a link-local address`, "not_public")
       }
     } else {
-      addresses = await resolvePublicWith(lookup)(host)
+      addresses = await inTime(resolvePublicWith(lookup)(host))
     }
-    return pinnedFetch(addresses[0]!, base)(url, {
+    const signal = init?.signal === undefined ? deadline : AbortSignal.any([init.signal, deadline])
+    const response = await pinnedFetch(addresses[0]!, base)(url, {
       ...(init?.method === undefined ? {} : { method: init.method }),
       ...(init?.headers === undefined ? {} : { headers: init.headers }),
       ...(init?.body === undefined ? {} : { body: init.body }),
-      ...(init?.signal === undefined ? {} : { signal: init.signal }),
+      signal,
       redirect: "manual",
       proxy: false,
+    }).catch((error: unknown) => {
+      throw deadline.aborted ? late() : error
     })
+    return limitedResponse(response, maxBytes, deadline, late)
   }
+
+/** `host.net.fetch`'s default and largest time limit, from the lookup to the body's last byte. */
+const FETCH_TIMEOUT_MS = 30_000
+const FETCH_MAX_TIMEOUT_MS = 5 * 60_000
+/** Its default and largest answer, counted as the component reads it: after decompression. */
+const FETCH_MAX_BYTES = 10 * 1024 * 1024
+const FETCH_MAX_MAX_BYTES = 100 * 1024 * 1024
+
+/** A limit the component asked for, or the default; refused when not a positive integer under `max`. */
+const fetchLimit = (asked: number | undefined, fallback: number, max: number, name: string) => {
+  if (asked === undefined) return fallback
+  if (!Number.isInteger(asked) || asked <= 0 || asked > max) {
+    throw new NetError(`${name} must be a whole number from 1 to ${max}`, "refused")
+  }
+  return asked
+}
+
+/**
+ * `response` with a body that fails with `too_large` past `maxBytes` (counted on what the
+ * component reads, decompressed) and with `timeout` once `deadline` passes. The encoding and
+ * length headers go, since they describe the compressed body.
+ */
+const limitedResponse = (
+  response: Response,
+  maxBytes: number,
+  deadline: AbortSignal,
+  late: () => NetError,
+): Response => {
+  const source = response.body
+  if (source === null) return response
+  const reader = source.getReader()
+  let size = 0
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let chunk: Awaited<ReturnType<typeof reader.read>>
+      try {
+        chunk = await reader.read()
+      } catch (error) {
+        controller.error(deadline.aborted ? late() : error)
+        return
+      }
+      if (chunk.done) {
+        controller.close()
+        return
+      }
+      size += chunk.value.byteLength
+      if (size > maxBytes) {
+        void reader.cancel().catch(() => undefined)
+        controller.error(new NetError(`The answer is larger than ${maxBytes} bytes`, "too_large"))
+        return
+      }
+      controller.enqueue(chunk.value)
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+  const headers = new Headers(response.headers)
+  headers.delete("content-encoding")
+  headers.delete("content-length")
+  return new Response(body, { status: response.status, statusText: response.statusText, headers })
+}

@@ -315,8 +315,13 @@ permission. It goes to https addresses that are public, connected to the address
 second DNS answer cannot point it elsewhere. A host the operator lists in `COMPONENT_PRIVATE_HOSTS`
 (a model server on the local network) may also be private and plain http; a link-local address
 (cloud metadata) is never reached. Redirects come back as they are: follow one with another call,
-which is checked again. It rejects with `code: "refused"` (not https, credentials in the URL),
-`"not_public"` or `"unresolved"`.
+which is checked again. `init` takes the standard request fields only (`method`, `headers`, `body`,
+`signal`); runtime options such as a Unix socket or a proxy are not passed on, and no proxy from
+the environment is used. Each call has a time limit, from the lookup to the body's last byte (30
+seconds, `timeoutMs` up to 5 minutes), and a size limit on the answer as the component reads it,
+after decompression (10 MiB, `maxBytes` up to 100 MiB). It rejects with `code: "refused"` (not
+https, credentials in the URL, a limit out of range), `"not_public"`, `"unresolved"`, `"timeout"`
+or `"too_large"`; reading the body rejects with the last two as well.
 
 `host.net.resolvePublic(hostname)` resolves a name and rejects when it points at a private
 address, for a component that opens connections of its own (IMAP, SMTP). Connect to the address it

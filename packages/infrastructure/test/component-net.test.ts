@@ -3,7 +3,7 @@
  * must not reach (not worth retrying), so a resolver outage does not look like a private host.
  */
 import { policedFetchWith, resolvePublicWith } from "@audit/infrastructure/components/runtime"
-import { expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 
 const codeOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -89,4 +89,49 @@ test("only the standard request fields go on, and no proxy from the environment"
   expect(sent[0]).toMatchObject({ method: "POST", body: "x", redirect: "manual", proxy: false })
   expect(sent[0]).not.toHaveProperty("unix")
   expect(sent[0]?.tls).toEqual({ serverName: "api.example.com" })
+})
+
+describe("limits", () => {
+  let server: Bun.Server<undefined>
+  const zeros = new Uint8Array(8 * 1024 * 1024)
+  beforeAll(() => {
+    const packed = Bun.gzipSync(zeros)
+    server = Bun.serve({
+      port: 0,
+      fetch: (request) => {
+        const path = new URL(request.url).pathname
+        if (path === "/bomb")
+          return new Response(packed, { headers: { "content-encoding": "gzip" } })
+        if (path === "/small") return new Response("fine")
+        // Headers at once, then a body that never ends.
+        return new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(1)) }))
+      },
+    })
+  })
+  afterAll(() => server.stop(true))
+
+  const local = (lookup: () => Promise<ReadonlyArray<string>> = async () => ["127.0.0.1"]) =>
+    policedFetchWith(lookup, ["local.test"])
+  const read = (response: Promise<Response>) =>
+    response
+      .then((r) => r.arrayBuffer())
+      .then(
+        (body) => body.byteLength,
+        (error: { code?: string }) => error.code,
+      )
+
+  test("the size limit counts the decompressed answer", async () => {
+    const url = `http://local.test:${server.port}/bomb`
+    expect(await read(local()(url, { maxBytes: 1024 * 1024 }))).toBe("too_large")
+    expect(await read(local()(url, { maxBytes: 16 * 1024 * 1024 }))).toBe(zeros.byteLength)
+    expect(await read(local()(`http://local.test:${server.port}/small`))).toBe(4)
+  })
+
+  test("the time limit covers the lookup, the headers and the body", async () => {
+    const slowBody = `http://local.test:${server.port}/slow`
+    expect(await read(local()(slowBody, { timeoutMs: 300 }))).toBe("timeout")
+    const hung = local(() => new Promise(() => {}))
+    expect(await read(hung(slowBody, { timeoutMs: 300 }))).toBe("timeout")
+    expect(await read(local()(slowBody, { timeoutMs: 10 * 60_000 }))).toBe("refused")
+  })
 })

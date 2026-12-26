@@ -380,11 +380,24 @@ export interface ComponentFetchInit {
   readonly headers?: NonNullable<RequestInit["headers"]>
   readonly body?: NonNullable<RequestInit["body"]> | null
   readonly signal?: AbortSignal
+  /**
+   * How long the whole call may take, from the lookup to the last byte of the body: 30 seconds by
+   * default, at most 5 minutes. Past it the call, or reading the body, rejects with `timeout`.
+   */
+  readonly timeoutMs?: number
+  /**
+   * The largest answer it reads, counted after decompression: 10 MiB by default, at most 100 MiB.
+   * Past it reading the body rejects with `too_large`.
+   */
+  readonly maxBytes?: number
 }
 
 export interface ComponentNetError extends Error {
-  /** `refused`: not https, credentials in the URL or not a URL; retrying will not help. */
-  readonly code: "unresolved" | "not_public" | "refused"
+  /**
+   * `refused`: not https, credentials in the URL, not a URL or a limit out of range; retrying will
+   * not help. `timeout` and `too_large`: past `timeoutMs` or `maxBytes`.
+   */
+  readonly code: "unresolved" | "not_public" | "refused" | "timeout" | "too_large"
 }
 
 // --- Links to outside things -----------------------------------------------------------------
