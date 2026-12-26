@@ -947,6 +947,13 @@ export interface TaskChangeOptions {
   readonly reason?: ComponentChangeReason
 }
 
+/** A column of a board; `category` says what it means (`done` for finished work). */
+export interface ColumnSummary {
+  readonly id: string
+  readonly name: string
+  readonly category: "backlog" | "todo" | "in_progress" | "done" | "canceled"
+}
+
 export interface TasksService {
   readonly get: (userId: string, taskId: string) => Promise<TaskSummary | null>
   /**
@@ -959,6 +966,11 @@ export interface TasksService {
   ) => Promise<ReadonlyArray<TaskSummary>>
   /** By its key, such as `ENG-142`. */
   readonly findByKey: (userId: string, key: string) => Promise<TaskSummary | null>
+  /** A board's columns in their order, as the person sees the board; `null` when they cannot. */
+  readonly columns: (
+    userId: string,
+    boardId: string,
+  ) => Promise<ReadonlyArray<ColumnSummary> | null>
   readonly create: (
     as: Acting,
     input: {

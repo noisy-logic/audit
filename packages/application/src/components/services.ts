@@ -33,7 +33,7 @@ import { createDoc, importDoc, renameDoc } from "../docs/commands.ts"
 import { getDoc } from "../docs/queries.ts"
 import { IdentityReads } from "../identity/ports.ts"
 import { ProjectStore } from "../projects/ports.ts"
-import { sidebarProjects } from "../projects/queries.ts"
+import { boardFor, sidebarProjects } from "../projects/queries.ts"
 import { maskRichTexts } from "../references.ts"
 import { markdownDoc, storedRichDoc } from "../rich-text.ts"
 import { taskRows, toCards } from "../tasks/cards.ts"
@@ -226,6 +226,20 @@ export const titledItemsOf = (componentId: string, name: string, titles: Readonl
       id: row.id as string,
       title: row.title,
     }))
+  })
+
+/** A board's columns in order, or `null` when the actor may not read the board. */
+export const boardColumnsFor = (boardId: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(BoardId)(boardId)) return null
+    const board = yield* orNull(boardFor(boardId))
+    return board === null
+      ? null
+      : board.columns.map((column) => ({
+          id: column.id as string,
+          name: column.name,
+          category: column.category,
+        }))
   })
 
 /** A task by its key (`ENG-142`) among the projects the actor sees. */

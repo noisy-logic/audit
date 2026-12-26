@@ -39,6 +39,7 @@ import {
   editMessageFor,
   fileFor,
   findTaskByKey,
+  boardColumnsFor,
   getDocFor,
   getMessageFor,
   getProjectFor,
@@ -608,6 +609,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       window: { readonly from: Date; readonly to: Date; readonly projectId?: string },
     ) => exec(viewing(userId, dueTasksFor(window))),
     findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
+    columns: (userId: string, boardId: string) => exec(viewing(userId, boardColumnsFor(boardId))),
     create: (acting: Acting, input: Parameters<ServerHost["tasks"]["create"]>[1]) =>
       exec(as(acting, createTaskFor(input))),
     update: (
