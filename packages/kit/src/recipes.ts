@@ -151,11 +151,20 @@ export const dotTones: Record<Tone, string> = {
   danger: "bg-danger",
 }
 
+const navStates = "hover:bg-tint aria-[current=page]:bg-tint data-active:bg-tint focus-inset"
+
 /** Sidebar and tree rows: 34 px, 13 px medium, `tint` on hover and when current. */
 export const navRow = cx(
   "group/nav flex h-8.5 w-full min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium text-fg outline-none",
-  "hover:bg-tint aria-[current=page]:bg-tint data-active:bg-tint focus-inset",
+  navStates,
   coarse,
+)
+
+/** A row of the collapsed sidebar rail: its icon in a 34 px square (44 px on touch). */
+export const navRail = cx(
+  "group/nav flex size-8.5 shrink-0 items-center justify-center rounded-lg text-sm font-medium text-fg outline-none",
+  navStates,
+  coarseSquare,
 )
 
 /** Icons in nav rows: muted, the current row's in the text colour. */

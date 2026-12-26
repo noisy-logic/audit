@@ -39,6 +39,14 @@ test("Ctrl+\\ collapses the sidebar to icons and the state survives a reload", a
   await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(64)
   // The label is still the accessible name through the tooltip.
   await expect(board).toBeVisible()
+  // Every row and footer button fits inside the rail; rows are squares.
+  const rail = await sidebarWidth(page)
+  for (const name of ["Expand sidebar", "Keyboard shortcuts"]) {
+    const box = await page.getByRole("button", { name, exact: true }).boundingBox()
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(rail)
+  }
+  const row = await board.boundingBox()
+  expect(row?.width).toBe(row?.height)
 
   await page.reload()
   await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(64)

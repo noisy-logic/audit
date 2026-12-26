@@ -19,7 +19,7 @@ import {
 } from "solid-js"
 import { Badge } from "./badge.tsx"
 import type { Icon } from "./button.tsx"
-import { cx, iconButton, kbd, navIcon, navRow } from "./recipes.ts"
+import { cx, iconButton, kbd, navIcon, navRail, navRow } from "./recipes.ts"
 import { ResizeHandle } from "./resizable.tsx"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
@@ -54,7 +54,8 @@ export type SidebarProps = {
   onWidthChange?: (width: number) => void
 }
 
-const RAIL = 57
+// A 34 px square row with the content's 14 px on each side, and the edge.
+const RAIL = 63
 
 /**
  * The app sidebar: 260 px with a `line` edge, resizable from 200 to 480 px, collapsing to a 57 px
@@ -90,7 +91,13 @@ export const Sidebar = (props: SidebarProps) => {
       <div class="flex h-14.5 shrink-0 items-center border-b border-line px-3">{props.header}</div>
       <div class="flex min-h-0 flex-1 flex-col">{props.children}</div>
       <Show when={props.footer}>
-        <div class="flex h-12 shrink-0 items-center gap-1 border-t border-line px-3">
+        <div
+          class={cx(
+            "flex shrink-0 items-center gap-1 border-t border-line",
+            // The rail stacks the footer's buttons, so none sticks out of it.
+            mobile || wide() ? "h-12 px-3" : "flex-col py-2",
+          )}
+        >
           {props.footer}
         </div>
       </Show>
@@ -179,7 +186,7 @@ export const SidebarSearch = (props: { label: string; shortcut?: string; onClick
         fallback={
           <button
             type="button"
-            class={navRow}
+            class={navRail}
             aria-label={props.label}
             onClick={() => props.onClick()}
           >
@@ -255,7 +262,10 @@ export const SidebarItem = (props: SidebarItemProps) => {
   const content = (chevron: boolean) => (
     <>
       {props.icon && <props.icon size={16} aria-hidden="true" class={navIcon} />}
-      <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
+      <span
+        dir="auto"
+        class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}
+      >
         {props.label}
       </span>
       <Show when={sidebar.wide() && props.badge !== undefined}>
@@ -275,7 +285,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
   const link = (withToggle: boolean) => (
     <a
       href={props.href}
-      class={cx(navRow, withToggle && "pe-9")}
+      class={sidebar.wide() ? cx(navRow, withToggle && "pe-9") : navRail}
       aria-current={props.current ? "page" : undefined}
       onClick={() => props.onClick?.()}
     >
@@ -314,7 +324,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
         <Match when={true}>
           <button
             type="button"
-            class={navRow}
+            class={sidebar.wide() ? navRow : navRail}
             aria-current={props.current ? "page" : undefined}
             aria-expanded={nested() ? props.open === true : undefined}
             aria-controls={nested() && props.open && sidebar.wide() ? subId : undefined}
@@ -350,7 +360,9 @@ export const SidebarSubItem = (props: {
       aria-current={props.current ? "page" : undefined}
       onClick={() => props.onClick?.()}
     >
-      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+      <span dir="auto" class="min-w-0 flex-1 truncate text-start">
+        {props.label}
+      </span>
     </a>
   </li>
 )
@@ -378,7 +390,7 @@ export const SidebarBack = (props: { label: string; href?: string; onClick?: () 
       fallback={
         <button
           type="button"
-          class={cx(navRow, "mb-2 text-fg-subtle")}
+          class={cx(sidebar.wide() ? navRow : navRail, "mb-2 text-fg-subtle")}
           onClick={() => props.onClick?.()}
           aria-label={strings.backTo(props.label)}
         >
@@ -389,7 +401,7 @@ export const SidebarBack = (props: { label: string; href?: string; onClick?: () 
       {(href) => (
         <a
           href={href()}
-          class={cx(navRow, "mb-2 text-fg-subtle")}
+          class={cx(sidebar.wide() ? navRow : navRail, "mb-2 text-fg-subtle")}
           onClick={() => props.onClick?.()}
           aria-label={strings.backTo(props.label)}
         >

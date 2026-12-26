@@ -2,6 +2,7 @@ import type { Me } from "@audit/domain/identity/schema"
 import { isWorkspaceAdmin, roleAtLeast } from "@audit/domain/roles"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import type { CommandItem } from "@audit/kit/command"
+import { createMedia } from "@audit/kit/media.ts"
 import { Sidebar, SidebarCollapse } from "@audit/kit/sidebar"
 import {
   entryPath,
@@ -51,6 +52,7 @@ import { Palette } from "./palette.tsx"
 import { PhoneBar } from "./phone-bar.tsx"
 import { ReauthDialog } from "./reauth-dialog.tsx"
 import { ShortcutsHelp } from "./shortcuts-help.tsx"
+import { railRequested } from "./sidebar-rail.ts"
 import { SidebarNav, WorkspaceMenu } from "./sidebar-nav.tsx"
 import { chooseTheme, useTheme } from "./theme.ts"
 import { createTopBarSlot, TopBar, TopBarProvider } from "./top-bar.tsx"
@@ -70,7 +72,19 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const view = () => sidebarViewFor(pathname())
   const theme = useTheme(props.me)
   const systemDark = useSystemDark()
-  const collapsed = fromStore(sidebarCollapsed)
+  const chosenCollapsed = fromStore(sidebarCollapsed)
+  // Below 1280 px a part of the page may ask for room (a task open beside the board): the sidebar
+  // shows its rail meanwhile, unless the person opens it again themselves.
+  const narrow = createMedia("(max-width: 79.99rem)")
+  const [released, setReleased] = createSignal(false)
+  createEffect(on(railRequested, () => setReleased(false)))
+  const railed = () => railRequested() && narrow() && !released()
+  const collapsed = () => chosenCollapsed() || railed()
+  const setCollapsed = (next: boolean) => {
+    if (!next && railed()) setReleased(true)
+    if (!next && !chosenCollapsed()) return
+    sidebarCollapsed.set(next)
+  }
   const width = fromStore(sidebarWidth)
   const [drawer, setDrawer] = createSignal(false)
   const slot = createTopBarSlot()
@@ -146,7 +160,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
       id: "sidebar",
       label: collapsed() ? t`Expand the sidebar` : t`Collapse the sidebar`,
       icon: PanelLeft,
-      onSelect: () => sidebarCollapsed.set(!collapsed()),
+      onSelect: () => setCollapsed(!collapsed()),
     },
     {
       id: "shortcuts",
@@ -187,7 +201,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
         <Sidebar
           label={t`Primary`}
           collapsed={collapsed()}
-          onCollapsedChange={(next) => sidebarCollapsed.set(next)}
+          onCollapsedChange={setCollapsed}
           width={width()}
           onWidthChange={(next) => sidebarWidth.set(next)}
           mobileOpen={drawer()}
