@@ -79,9 +79,13 @@ export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
           {...trigger}
           type="button"
           class={cx(iconButton("ghost", "base"), "rounded-full")}
-          aria-label={t`Account: ${props.me.displayName}`}
         >
-          <Avatar name={props.me.displayName} size="sm" />
+          {/* Named by hidden text, not aria-label: the initials shown are a picture of the name,
+              and a label that does not contain what is visible confuses voice control. */}
+          <span class="sr-only">{t`Account: ${props.me.displayName}`}</span>
+          <span aria-hidden="true" class="contents">
+            <Avatar name={props.me.displayName} size="sm" />
+          </span>
         </button>
       )}
     />

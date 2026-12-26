@@ -1099,7 +1099,7 @@ const BulkBar = (props: {
       class="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-max items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion md:bottom-6"
     >
       <span class="flex flex-col pe-2">
-        <span class="text-base font-medium text-fg-strong tabular-nums">
+        <span class="text-base font-medium whitespace-nowrap text-fg-strong tabular-nums">
           {plural(props.count, { one: "# selected", other: "# selected" })}
         </span>
         {/* How to add more: the board shows no boxes until a selection starts. */}

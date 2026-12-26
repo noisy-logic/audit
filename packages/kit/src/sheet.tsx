@@ -62,7 +62,7 @@ export const SidePanel = (props: SidePanelProps) => {
           onInteractOutside={(event) => event.preventDefault()}
           class={cx(
             "fixed z-40 flex flex-col bg-surface outline-none",
-            "max-md:inset-x-0 max-md:bottom-0 max-md:max-h-(--sheet-max) max-md:rounded-t-xl max-md:ring-1 max-md:ring-line max-md:shadow-lg max-md:sheet-motion max-md:pb-(--safe-bottom)",
+            "max-md:inset-x-0 max-md:bottom-0 max-md:h-(--sheet-max) max-md:rounded-t-xl max-md:ring-1 max-md:ring-line max-md:shadow-lg max-md:sheet-motion max-md:pb-(--safe-bottom)",
             "md:inset-y-0 md:right-0 md:w-(--panel-width) md:border-s md:border-line md:panel-motion",
           )}
           style={{ "--panel-width": `${width()}px` }}
@@ -91,7 +91,7 @@ export const SidePanel = (props: SidePanelProps) => {
               controls={id}
             />
           </div>
-          <header class="flex min-h-14.5 shrink-0 items-center gap-2 border-b border-line px-4 max-md:min-h-12">
+          <div class="flex min-h-14.5 shrink-0 items-center gap-2 border-b border-line px-4 max-md:min-h-12">
             <Base.Title class="min-w-0 flex-1 truncate text-lg font-semibold text-fg-strong">
               {props.title}
             </Base.Title>
@@ -101,7 +101,7 @@ export const SidePanel = (props: SidePanelProps) => {
                 <IconButton {...close} label={strings.close} icon={X} size="sm" tooltip={false} />
               )}
             />
-          </header>
+          </div>
           <div class="min-h-0 flex-1 overflow-y-auto p-4">{props.children}</div>
           <Show when={props.footer}>
             <footer class="flex shrink-0 justify-end gap-2 border-t border-hairline p-4">

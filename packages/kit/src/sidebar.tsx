@@ -195,7 +195,7 @@ export const SidebarSearch = (props: { label: string; shortcut?: string; onClick
           <Search size={16} aria-hidden="true" class="shrink-0" />
           <span class="min-w-0 flex-1 truncate text-start">{props.label}</span>
           <Show when={props.shortcut}>
-            <kbd class={kbd}>{props.shortcut}</kbd>
+            <kbd class={cx(kbd, "pointer-coarse:hidden")}>{props.shortcut}</kbd>
           </Show>
         </button>
       </Show>
@@ -433,7 +433,8 @@ export const SidebarCollapse = () => {
   return (
     <button
       type="button"
-      class={cx(iconButton("ghost", "sm"), "text-fg-subtle hover:text-fg")}
+      // Phones show the sidebar as a drawer, which has nothing to collapse to.
+      class={cx(iconButton("ghost", "sm"), "text-fg-subtle hover:text-fg max-md:hidden")}
       aria-label={sidebar.collapsed() ? strings.expandSidebar : strings.collapseSidebar}
       aria-keyshortcuts="Control+\\"
       onClick={() => sidebar.toggle()}
