@@ -206,6 +206,23 @@ const codeOf = (response: AuthFetchResponse) => {
   return typeof body === "object" && body !== null && "code" in body ? String(body.code) : ""
 }
 
+/** Clock difference allowed between this server and theirs. */
+const SKEW_MS = 60_000
+
+/**
+ * When a second factor was used, by the `mfaField` of their session: `true` (at the session's
+ * start), or a time between the session's start and now. Anything else, `0`, `false` or a time
+ * outside the session, says nothing.
+ */
+export const mfaAtOf = (value: unknown, sessionCreatedAt: unknown, now = Date.now()) => {
+  const created = new Date(String(sessionCreatedAt))
+  const start = Number.isNaN(created.getTime()) ? null : created.getTime()
+  if (value === true) return new Date(start ?? now)
+  if (start === null || (typeof value !== "string" && typeof value !== "number")) return null
+  const at = new Date(value).getTime()
+  return at >= start - SKEW_MS && at <= now + SKEW_MS ? new Date(at) : null
+}
+
 const isUser = (value: unknown): value is TheirUser =>
   typeof value === "object" && value !== null && "id" in value && typeof value.id === "string"
 
@@ -277,21 +294,6 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
       throw new Error("get-session answered with something that is not a session")
     }
     return body.user.banned === true ? null : (body as TheirSession)
-  }
-
-  /** When their session says a second factor was used (`mfaField`), if it says so. */
-  const mfaOf = (config: Config, theirs: TheirSession): Date | null => {
-    if (config.mfaField === null) return null
-    const value = theirs.session[config.mfaField]
-    if (value === true) {
-      const created = new Date(String(theirs.session.createdAt))
-      return Number.isNaN(created.getTime()) ? new Date() : created
-    }
-    if (typeof value === "string" || typeof value === "number") {
-      const at = new Date(value)
-      return Number.isNaN(at.getTime()) ? null : at
-    }
-    return null
   }
 
   const identity = (
@@ -673,7 +675,11 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
           const created = new Date(String(theirs.session.createdAt))
           if (Number.isNaN(created.getTime()) || created < input.authenticatedAfter) return null
         }
-        return identity(config, theirs.user, mfaOf(config, theirs), {
+        const mfaAt =
+          config.mfaField === null
+            ? null
+            : mfaAtOf(theirs.session[config.mfaField], theirs.session.createdAt)
+        return identity(config, theirs.user, mfaAt, {
           api: config.api,
           cookie: config.sessionCookie,
           token,

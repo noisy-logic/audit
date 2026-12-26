@@ -61,7 +61,8 @@ For a company that runs [Better Auth](https://www.better-auth.com) for its own s
      cookie, so only give other teams' hosts under it to people you trust.
    - **Header tokens** when their tokens travel in a header rather than a cookie.
    - **Second-factor field**: for their site's session, the field of their session that records a
-     second factor, if they keep one.
+     second factor, if they keep one: `true`, or the time it was used, between the session's start
+     and now. Anything else (`0`, `false`, another time) counts as no second factor.
 3. On their server, add this app's address to `trustedOrigins`. Better Auth checks the origin of
    requests that carry cookies: here the second step and the sign-out.
 4. Run the connection test: it checks the address, the base path and the trusted origin.
