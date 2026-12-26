@@ -1,8 +1,8 @@
 /**
  * The pages people see before they are signed in: sign in (as the active provider describes it,
  * through web-core's `createSignInFlow`), the second step, forgotten and new passwords, first-run
- * setup and joining by invite. One narrow column a third down the page, under the workspace's
- * name and mark.
+ * setup and joining by invite. One narrow column at the same height on every page, under the
+ * workspace's name and mark, so nothing moves from page to page or when an error shows.
  */
 import type { SecondFactorMethod, SignInMethod } from "@audit/domain/auth/schema"
 import { Banner } from "@audit/kit/banner"
@@ -56,16 +56,16 @@ const AuthLayout = (props: {
     <main
       id="main"
       tabIndex={-1}
-      class="grid min-h-dvh grid-rows-[1fr_auto_2fr] bg-surface px-4 py-10 outline-none"
+      class="min-h-dvh bg-surface px-4 pt-16 pb-10 outline-none sm:pt-24"
     >
-      <div class="row-start-2 mx-auto flex w-full max-w-auth flex-col gap-6">
+      <div class="mx-auto flex w-full max-w-auth flex-col gap-6">
         <header class="flex flex-col items-center gap-3 text-center">
           <WorkspaceMark class="size-10" />
           <Show when={status.data?.workspaceName}>
             {(name) => <p class="text-base font-medium text-fg-subtle">{name()}</p>}
           </Show>
           <h1
-            class="text-2xl font-semibold text-fg-strong outline-none"
+            class="text-2xl font-semibold text-balance text-fg-strong outline-none"
             data-route-focus=""
             tabIndex={-1}
           >
@@ -76,12 +76,12 @@ const AuthLayout = (props: {
           </Show>
         </header>
         <Show when={props.children}>
-          <div class={cx(layer.tray, "p-1.5")}>
-            <div class={cx(layer.panel, "flex flex-col gap-4 p-5")}>{props.children}</div>
-          </div>
+          <div class={cx(layer.panel, "flex flex-col gap-4 p-5")}>{props.children}</div>
         </Show>
         <Show when={props.footer}>
-          <div class="flex flex-col items-center gap-1 text-sm text-fg-subtle">{props.footer}</div>
+          <div class="flex flex-col items-center gap-1 text-center text-sm text-balance text-fg-subtle">
+            {props.footer}
+          </div>
         </Show>
       </div>
     </main>
@@ -225,6 +225,7 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
                     ? undefined
                     : problemText(choose().problem as SignInProblem, choose().label)
                 }
+                canReset={status.data?.emailEnabled === true}
                 onCredentials={(email, password) => void flow.credentials(email, password)}
                 onPasskey={() => void flow.passkey()}
                 onRedirect={() => void flow.redirect(props.redirect)}
@@ -240,6 +241,8 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
 /** The ways to sign in the provider offers: its form first, then passkey and redirect buttons. */
 const Methods = (props: {
   methods: ReadonlyArray<SignInMethod>
+  /** Whether a reset link can reach anyone: the server sends email. */
+  canReset: boolean
   busy: boolean
   problem?: string
   onCredentials: (email: string, password: string) => void
@@ -289,7 +292,7 @@ const Methods = (props: {
             <Button type="submit" variant="primary" size="lg" loading={props.busy} class="w-full">
               {t`Sign in`}
             </Button>
-            <Show when={method().passwordReset}>
+            <Show when={method().passwordReset && props.canReset}>
               <a href="/forgot-password" class={cx(link, "self-center text-sm font-normal")}>
                 {t`Forgot your password?`}
               </a>
