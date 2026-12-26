@@ -12,4 +12,8 @@ New in the component API:
 
 - An item type's resolver can give a dated route (`startsAt`), rich text that becomes the item's references (`index` → `content`), and names a `[[Name]]` link may point at (`named`, `namedByTitle` for plain `[[Title]]` links that no doc answers).
 - `contributes.itemLinks` makes retention purge linked items together.
-- A bundled component can take over a built-in feature's data when the server starts.
+- A bundled component can take over a built-in feature's data when the server starts. The audit log records it as `component.adopted`, by the system.
+- Two new manifest permissions the server enforces, shown to the owner at install: `content.read_all` and `assistant`. `person.assistant()` needs `assistant`, and the audit log shows such edits as the assistant's on behalf of the person.
+- `host.items.text(itemIds)` (needs `content.read_all`) reads the text of any item, private and deleted ones included, up to 200 per call.
+- The `ItemsIndexed` event says which items' text changed (`changed`, `reindex` or `restored`). Subscribing to it needs `content.read_all`.
+- `host.net.fetch(url, init)` (needs `network`) reaches https servers on public addresses and returns redirects instead of following them. `COMPONENT_PRIVATE_HOSTS` lists private hosts components may reach too, plain http included.

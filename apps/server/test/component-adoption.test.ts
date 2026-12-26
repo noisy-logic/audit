@@ -120,6 +120,23 @@ test("the component takes over the moved data once, as the system's, enabled by 
   expect(await upgraded.superuser`select body, tag from component_memo.memos`).toEqual([
     { body: "kept", tag: null },
   ])
+  // One audit entry by the system, for the run that adopted, none for the one that found it.
+  const entries = await upgraded.superuser`
+    select actor_type, actor_id, meta->>'system' as system, meta->'details' as details
+    from trail_events where action = 'component.adopted'`
+  expect(entries).toEqual([
+    {
+      actor_type: "system",
+      actor_id: null,
+      system: "components",
+      details: {
+        componentId: "memo",
+        version: "1.0.0",
+        sha256: expect.any(String),
+        baseline: ["0001_init.sql"],
+      },
+    },
+  ])
 }, 60_000)
 
 test("an upgraded database and a fresh install end in the same schema", async () => {

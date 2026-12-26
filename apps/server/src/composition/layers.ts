@@ -85,8 +85,14 @@ export const makeTrailLayer = (config: AppConfigShape) =>
     Layer.provide(Layer.succeed(AppConfig, config)),
   )
 
-/** What adopting a feature's data needs: the bundled packages and the owner's login, no job runner. */
+/**
+ * What adopting a feature's data needs: the bundled packages, the owner's login and the trail for
+ * its audit entry, no job runner.
+ */
 export const makeAdoptionLayer = (config: AppConfigShape) =>
-  Layer.mergeAll(componentBundlesLayer, componentSchemasLayer, zipArchiveLayer).pipe(
-    Layer.provide(Layer.succeed(AppConfig, config)),
-  )
+  Layer.mergeAll(
+    componentBundlesLayer,
+    componentSchemasLayer,
+    zipArchiveLayer,
+    makeTrailLayer(config),
+  ).pipe(Layer.provide(Layer.succeed(AppConfig, config)))

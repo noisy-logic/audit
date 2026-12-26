@@ -52,7 +52,9 @@ the next server start. The rest of the workspace keeps working.
 
 Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
-`component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. Entries a component writes
+`component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. A
+bundled component taking over a built-in feature's data at start leaves `component.adopted`, by
+the system. Entries a component writes
 itself are named `component.<id>.<action>`.
 
 ## Events a component missed
