@@ -74,12 +74,10 @@ msgstr ""
 #~ msgid "{0, plural, one {# invite} other {# invites}}"
 #~ msgstr "{0, plural, one {# invitación} other {# invitaciones}}"
 
-#. placeholder {0}: all.length
-#. placeholder {0}: data.members.length
-#: ../../apps/web/src/components/chat/channel-header.tsx
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "{0, plural, one {# member} other {# members}}"
-#~ msgstr "{0, plural, one {# miembro} other {# miembros}}"
+#. placeholder {0}: props.members.length
+#: ../../apps/web/src/projects/projects-page.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, one {# miembro} other {# miembros}}"
 
 #. placeholder {0}: (section.total ?? 0) - section.rows.length
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -547,6 +545,11 @@ msgstr "{0}: {1}, {links, plural, one {# enlace} other {# enlaces}}"
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 #~ msgid "{0}% of the quota"
 #~ msgstr "{0}% de la cuota"
+
+#. placeholder {0}: modKey()
+#: ../../apps/web/src/board/board-page.tsx
+msgid "{0}+click or X adds a card, Shift+click a run"
+msgstr "{0}+clic o X añade una tarjeta, Mayús+clic un tramo"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
@@ -1033,20 +1036,9 @@ msgstr "Actuar como el asistente"
 #~ msgid "Action starts with"
 #~ msgstr "La acción empieza por"
 
-#: ../../apps/web/src/components/extensions/admin/components-admin.tsx
-#: ../../apps/web/src/components/list/task-table.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
-#: ../../apps/web/src/components/project-settings/access-section.tsx
-#: ../../apps/web/src/components/project-settings/board-columns.tsx
-#: ../../apps/web/src/components/project-settings/labels-section.tsx
-#: ../../apps/web/src/routes/_app.admin.ai.tsx
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#: ../../apps/web/src/routes/_app.projects.index.tsx
-#~ msgid "Actions"
-#~ msgstr "Acciones"
+#: ../../apps/web/src/shell/palette.tsx
+msgid "Actions"
+msgstr "Acciones"
 
 #. placeholder {0}: props.task.key
 #: ../../apps/web/src/board/task-card.tsx
@@ -1107,6 +1099,10 @@ msgstr "Activo"
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Add"
 msgstr "Añadir"
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Add a card to the selection"
+msgstr "Añadir una tarjeta a la selección"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Add a checklist item"
@@ -4133,8 +4129,8 @@ msgid "Every project you can see, with its board of tasks."
 msgstr "Todos los proyectos que puedes ver, con su tablero de tareas."
 
 #: ../../apps/web/src/projects/projects-page.tsx
-msgid "Everyone"
-msgstr "Todos"
+#~ msgid "Everyone"
+#~ msgstr "Todos"
 
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 msgid "Everyone in the workspace"
@@ -5358,6 +5354,10 @@ msgstr "Idioma"
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "Last active {0}"
 #~ msgstr "Última actividad {0}"
+
+#: ../../apps/web/src/projects/projects-page.tsx
+msgid "Last activity"
+msgstr "Última actividad"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Last edited"
@@ -9139,6 +9139,10 @@ msgstr "Seleccionar todas las filas"
 #: ../../apps/web/src/shell/shortcuts-help.tsx
 msgid "Select the card"
 msgstr "Seleccionar la tarjeta"
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Select the cards in between"
+msgstr "Seleccionar las tarjetas intermedias"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Select the doc, or extend the selection"
