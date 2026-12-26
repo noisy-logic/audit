@@ -41,7 +41,8 @@ GitHub account can see on the accounts where the app is installed.
 ## Tasks that track issues and pull requests
 
 A task can track one or more issues or pull requests: add one by its address on the task, or from a
-card's action. You can add only items your own GitHub account sees, on tasks you may move.
+card's action. You can add only items your own GitHub account sees, on tasks you may move. A task
+tracks at most 20 items, and one person at most 500.
 
 From then on the task follows them, as your project's managers chose in the project's GitHub
 settings:

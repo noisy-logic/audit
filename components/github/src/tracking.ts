@@ -98,6 +98,15 @@ const finished = (state: ItemState | null) => state === "closed" || state === "m
 /** The member directory's most people per search. */
 const AUDIENCE = 50
 
+/**
+ * Every tracked item is looked at with its tracker's token on each change and every 10 minutes:
+ * caps keep one task's look short and one person from filling the component's job slot.
+ */
+const ITEMS_PER_TASK = 20
+const ITEMS_PER_PERSON = 500
+/** Tasks one scheduled or host-wide run looks at before handing the rest to the next. */
+const TASKS_PER_RUN = 10
+
 /** Task keys written in a title or description, such as `ENG-142`. */
 const TASK_KEY = /\b([A-Z][A-Z0-9]{0,9}-[1-9][0-9]{0,6})\b/g
 
@@ -125,15 +134,16 @@ export class Tracking {
     hostName: string,
     repo: RepoName,
     number: number,
+    signal?: AbortSignal,
   ): Promise<Seen | "no_account" | "no_access"> {
     let linked = false
     for (const app of await this.apps.onHost(hostName)) {
-      const credential = await this.accounts.credential(userId, app)
+      const credential = await this.accounts.credential(userId, app, signal)
       if (credential === null) continue
       linked = true
       const reply = await this.apps.client.request(
         `${endpoints(hostName).api}${pathOf(repo)}/issues/${number}`,
-        { credential },
+        { credential, ...(signal === undefined ? {} : { signal }) },
       )
       if (reply.status !== 200) continue
       const issue = reply.body as RestIssue
@@ -237,6 +247,21 @@ export class Tracking {
     if (target === null || (target.ref.kind !== "issue" && target.ref.kind !== "pull")) {
       return { status: 400, message: "Only issues and pull requests can be tracked" }
     }
+    const [counts] = await this.host.db.query<{ task: number; person: number }>(
+      `select (select count(*) from tracked where task_id = $1)::int as task,
+              (select count(*) from tracked where tracked_by = $2)::int as person`,
+      [taskId, person.userId],
+    )
+    if (counts!.task >= ITEMS_PER_TASK)
+      return {
+        status: 409,
+        message: `A task tracks at most ${ITEMS_PER_TASK} issues and pull requests`,
+      }
+    if (counts!.person >= ITEMS_PER_PERSON)
+      return {
+        status: 409,
+        message: `You track at most ${ITEMS_PER_PERSON} issues and pull requests`,
+      }
     // Only the person's own token is asked, and only once they have one: without an account the
     // answer is the same whether the item exists or not.
     const seen = await this.seenBy(person.userId, target.host, target.repo, target.ref.number)
@@ -340,7 +365,7 @@ export class Tracking {
    * Looks at every item a task tracks with its tracker's token and acts on what changed since the
    * last look. Pauses when any tracker cannot look; resumes when all can.
    */
-  async sync(taskId: string): Promise<void> {
+  async sync(taskId: string, signal?: AbortSignal): Promise<void> {
     const rows = await this.host.db.query<TrackedRow>(
       "select * from tracked where task_id = $1 order by added_at, repository, number",
       [taskId],
@@ -356,7 +381,7 @@ export class Tracking {
     const looks: Array<{ row: TrackedRow; person: Person; task: TaskSummary; seen: Seen }> = []
     let reason: PauseReason | null = null
     for (const row of rows) {
-      const found = await this.look(row)
+      const found = await this.look(row, signal)
       if (typeof found === "string") {
         reason ??= found
         continue
@@ -399,6 +424,7 @@ export class Tracking {
   /** The tracker, the task as they see it and the item as their token sees it, or why not. */
   private async look(
     row: TrackedRow,
+    signal: AbortSignal | undefined,
   ): Promise<{ person: Person; task: TaskSummary; seen: Seen } | PauseReason> {
     const [tracker] = await this.host.db.query<{ delegation: string }>(
       "select delegation from trackers where user_id = $1",
@@ -419,6 +445,7 @@ export class Tracking {
       row.host,
       { id: Number(row.repository) },
       row.number,
+      signal,
     )
     if (seen === "no_account") return "not_connected"
     if (seen === "no_access") return "github_access"
@@ -618,29 +645,49 @@ export class Tracking {
     )
   }
 
-  /** The `track` job: one task, a host's tasks, or every tracking task (the schedule). */
-  async run(data: unknown): Promise<void> {
+  /**
+   * The `track` job: one task, or (for a host, a tracker, or every tracking task on the schedule) a few tasks
+   * per run, the next ones in a job of their own, so no run holds the component's one job slot for
+   * long and deliveries are handled between them.
+   */
+  async run(data: unknown, signal: AbortSignal): Promise<void> {
     const input = (typeof data === "object" && data !== null ? data : {}) as {
       taskId?: unknown
       host?: unknown
+      trackedBy?: unknown
+      after?: unknown
     }
     if (typeof input.taskId === "string") {
-      await this.sync(input.taskId)
+      await this.sync(input.taskId, signal)
       return
     }
+    const hostName = typeof input.host === "string" ? input.host : null
+    const trackedBy = typeof input.trackedBy === "string" ? input.trackedBy : null
+    const after = typeof input.after === "string" ? input.after : ""
     const tasks = await this.host.db.query<{ task_id: string }>(
-      "select distinct task_id from tracked where $1::text is null or host = $1",
-      [typeof input.host === "string" ? input.host : null],
+      `select distinct task_id from tracked
+       where ($1::text is null or host = $1) and ($2::text is null or tracked_by = $2) and task_id > $3
+       order by task_id limit ${TASKS_PER_RUN}`,
+      [hostName, trackedBy, after],
     )
     for (const { task_id } of tasks) {
+      if (signal.aborted) return
       try {
-        await this.sync(task_id)
+        await this.sync(task_id, signal)
       } catch (error) {
         this.host.log.warn("Looking at a tracked task failed", {
           taskId: task_id,
           error: String(error),
         })
       }
+    }
+    const last = tasks.at(-1)?.task_id
+    if (tasks.length === TASKS_PER_RUN && last !== undefined) {
+      await this.host.jobs.enqueue(
+        TRACK_JOB,
+        { host: hostName, trackedBy, after: last },
+        { singletonKey: `track:${hostName ?? "*"}:${trackedBy ?? "*"}:${last}` },
+      )
     }
   }
 
@@ -664,17 +711,11 @@ export class Tracking {
 
   /** A tracker was deactivated or came back: their tasks pause, or resume. */
   async personChanged(userId: string): Promise<void> {
-    const tasks = await this.host.db.query<{ task_id: string }>(
-      "select distinct task_id from tracked where tracked_by = $1",
-      [userId],
+    await this.host.jobs.enqueue(
+      TRACK_JOB,
+      { trackedBy: userId },
+      { singletonKey: `track:person:${userId}` },
     )
-    for (const { task_id } of tasks) {
-      await this.host.jobs.enqueue(
-        TRACK_JOB,
-        { taskId: task_id },
-        { singletonKey: `track:${task_id}` },
-      )
-    }
   }
 
   /** A tracker revoked their delegation: their tasks pause until they track again. */

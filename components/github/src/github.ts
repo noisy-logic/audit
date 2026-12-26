@@ -159,7 +159,7 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
       { durable: true },
     )
 
-    host.jobs.handle(TRACK_JOB, async (data) => tracking.run(data))
+    host.jobs.handle(TRACK_JOB, async (data, { signal }) => tracking.run(data, signal))
     host.events.on("TaskChanged", (event) => tracking.taskChanged(event), { durable: true })
     host.delegations.onRevoked(({ userId }) => tracking.revoked(userId))
     registerTrackingRoutes(host, tracking)

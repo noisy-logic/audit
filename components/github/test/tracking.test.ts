@@ -287,6 +287,16 @@ test("a private item's title follows only once its tracker agreed, shown who see
   await setProject({ follow_title: false })
 })
 
+test("a task tracks at most 20 items", async () => {
+  const task = await newTask("Many")
+  for (let index = 0; index < 20; index++) {
+    const item = fake.item(api, { title: `Item ${index}` })
+    expect((await track(task.id, issue(api, item))).status).toBe(201)
+  }
+  const one = fake.item(api, { title: "One too many" })
+  expect((await track(task.id, issue(api, one))).status).toBe(409)
+})
+
 test("a finishing column that is deleted falls back to the first column of its category", async () => {
   const project = await github.json<{ defaultBoardId: string }>(
     "GET",
