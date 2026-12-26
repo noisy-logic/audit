@@ -42,8 +42,8 @@ Every Spanish and Brazilian Portuguese string of the old interface stays in the 
 screens need no new translations where they say the same thing. `lingui extract` never drops a
 message whose source is gone: it keeps it, with its translations, as an obsolete entry (`#~`) of
 each `.po` file, and when a source uses the same message again, `bun run i18n:extract` brings it
-back with the translations it had. Compiled catalogs ship the obsolete entries too, so they stay
-inside their size budget only while the old strings are reused.
+back with the translations it had. `bun run i18n:compile` leaves the obsolete
+entries out, so nobody downloads strings of screens that do not exist.
 
 The rule: **never run `lingui extract --clean`** (and add no script that does) until the last
 SolidJS screen is in. The change that empties `apps/web/e2e/pending.ts` runs `lingui extract

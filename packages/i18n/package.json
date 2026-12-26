@@ -14,7 +14,7 @@
   },
   "scripts": {
     "extract": "bunx --bun lingui extract",
-    "compile": "bunx --bun lingui compile",
+    "compile": "AUDIT_I18N_USED_ONLY=1 bunx --bun lingui compile",
     "check": "bunx --bun lingui check sync && bunx --bun lingui check missing --mode catalog"
   },
   "dependencies": {
