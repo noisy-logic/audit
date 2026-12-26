@@ -70,8 +70,8 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
     const events = new Events(host, apps, accounts, repositories, installations, cards, visibility)
     const sync = new Sync(host, apps, accounts, deliveries, events, timings, now)
     const tracking = new Tracking(host, apps, accounts, repositories, visibility, policy)
-    events.onItemsChanged((name, repository, numbers) =>
-      tracking.itemsChanged(name, repository, numbers),
+    events.onItemsChanged((name, repository, numbers, signal) =>
+      tracking.itemsChanged(name, repository, numbers, signal),
     )
     events.onAccessChanged((name) => tracking.accessChanged(name))
 

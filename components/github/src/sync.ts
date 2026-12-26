@@ -279,7 +279,7 @@ export class Sync {
       if (reply.status === 200 && Array.isArray(reply.body)) {
         const items = reply.body as ReadonlyArray<{ number: number; updated_at: string }>
         const numbers = items.map((item) => item.number)
-        if (numbers.length > 0) await this.events.itemsChanged(app.host, id, numbers)
+        if (numbers.length > 0) await this.events.itemsChanged(app.host, id, numbers, signal)
         const newest = items.reduce(
           (at, item) => Math.max(at, Date.parse(item.updated_at)),
           since.getTime(),

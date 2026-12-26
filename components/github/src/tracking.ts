@@ -175,7 +175,7 @@ export class Tracking {
       )
       if (reply.status !== 200) continue
       const issue = reply.body as RestIssue
-      const now = await this.repositoryOf(hostName, issue.repository_url, credential)
+      const now = await this.repositoryOf(hostName, issue.repository_url, credential, signal)
       if (now === null) continue
       const state: ItemState = issue.pull_request?.merged_at
         ? "merged"
@@ -203,6 +203,7 @@ export class Tracking {
     hostName: string,
     url: string,
     credential: Credential,
+    signal: AbortSignal | undefined,
   ): Promise<number | null> {
     const byId = /\/repositories\/(\d+)$/.exec(url)
     if (byId !== null) return Number(byId[1])
@@ -212,7 +213,7 @@ export class Tracking {
     if (known !== undefined) return known
     const reply = await this.apps.client.request(
       `${endpoints(hostName).api}${pathOf({ owner: byName[1]!, name: byName[2]! })}`,
-      { credential },
+      { credential, ...(signal === undefined ? {} : { signal }) },
     )
     if (reply.status !== 200) return null
     return (await this.repositories.learn(hostName, reply.body as RestRepository)).id
@@ -657,6 +658,7 @@ export class Tracking {
     hostName: string,
     repository: number,
     numbers: ReadonlyArray<number>,
+    signal: AbortSignal,
   ): Promise<void> {
     const tasks = await this.host.db.query<{ task_id: string }>(
       "select distinct task_id from tracked where host = $1 and repository = $2 and number = any($3::int[])",
@@ -669,7 +671,7 @@ export class Tracking {
         { singletonKey: `track:${task_id}` },
       )
     }
-    await this.suggest(hostName, repository, numbers)
+    await this.suggest(hostName, repository, numbers, signal)
   }
 
   /** What people may see on a host changed: every task tracking items there looks again. */
@@ -763,14 +765,19 @@ export class Tracking {
   // --- Suggestions -----------------------------------------------------------------------------
 
   /** Records which task keys changed items name, read with the installation's token. */
-  private async suggest(hostName: string, repository: number, numbers: ReadonlyArray<number>) {
+  private async suggest(
+    hostName: string,
+    repository: number,
+    numbers: ReadonlyArray<number>,
+    signal: AbortSignal,
+  ) {
     const known = await this.repositories.byId(hostName, repository)
-    const reader = await this.apps.readerFor(hostName, known)
+    const reader = await this.apps.readerFor(hostName, known, signal)
     if (reader === null) return
     for (const number of numbers) {
       const reply = await this.apps.client.request(
         `${endpoints(hostName).api}/repositories/${repository}/issues/${number}`,
-        { credential: reader.credential },
+        { credential: reader.credential, signal },
       )
       if (reply.status !== 200) continue
       const issue = reply.body as RestIssue

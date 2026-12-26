@@ -186,6 +186,18 @@ test("a cancelled job stops its requests to GitHub at once: delivery handling an
   )
 })
 
+test("a cancelled job stops the requests tracking makes for a delivery too", async () => {
+  // Every changed item is read for task keys in its text.
+  const suggest = hold(`/repositories/${api.id}/issues/${bug.number}`)
+  await fake.deliver("issues", issuePayload(api, bug, "edited"))
+  const handling = host.runJobs()
+  await suggest.reached
+  host.abortJobs()
+  await handling
+  suggest.release()
+  expect(await deliveries()).toEqual([expect.objectContaining({ done: false })])
+})
+
 test("a delivery is handled once: replays under the same id are dropped", async () => {
   expect(await view("https://github.com/octo/api/issues/1")).toMatchObject({
     card: { status: { label: "Open" } },
