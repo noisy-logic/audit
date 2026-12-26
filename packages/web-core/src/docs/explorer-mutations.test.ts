@@ -11,6 +11,7 @@ import { docKeys } from "./queries.ts"
 
 // Loaded after dom.ts registers the Lingui macro mock.
 const { moveItemsMutation, renameItemMutation } = await import("./explorer-mutations.ts")
+const { placeNewDoc } = await import("./new-docs.ts")
 
 const id = (name: string) => itemId<EntityId>(name)
 
@@ -117,6 +118,19 @@ describe("explorer writes", () => {
     answer.resolve(Response.json({ _tag: "Conflict", message: "changed" }, { status: 409 }))
     await running.catch(() => undefined)
     expect(queryClient.getQueryData(docKeys.space)).toBe(fresh)
+    expect(queryClient.getQueryState(docKeys.space)?.isInvalidated).toBe(true)
+  })
+})
+
+describe("new notes", () => {
+  test("a new note lands in its folder; one in a folder the tree lacks fetches the trees", () => {
+    const queryClient = seeded()
+    placeNewDoc(queryClient, doc("Today", "Team", "a5"))
+    expect(
+      queryClient.getQueryData<DocTree>(docKeys.space)?.docs.map((node) => node.title),
+    ).toEqual(["Plan", "Today"])
+    expect(queryClient.getQueryState(docKeys.space)?.isInvalidated).toBe(false)
+    placeNewDoc(queryClient, doc("Daily", "Daily notes", "a1"))
     expect(queryClient.getQueryState(docKeys.space)?.isInvalidated).toBe(true)
   })
 })
