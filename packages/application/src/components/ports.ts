@@ -266,10 +266,7 @@ export interface ComponentRuntimeShape {
    * Runs the demo data contributions of `components` (those declaring `seed`) as the workspace's
    * owner, each loaded and registered but not activated; one that fails is logged and skipped.
    */
-  readonly seed: (
-    components: ReadonlyArray<ComponentToRun>,
-    ownerId: string,
-  ) => Effect.Effect<void>
+  readonly seed: (components: ReadonlyArray<ComponentToRun>, ownerId: string) => Effect.Effect<void>
   /** Stops a running component: its stop function, routes, jobs and handlers. */
   readonly deactivate: (id: ComponentId) => Effect.Effect<void>
   /**

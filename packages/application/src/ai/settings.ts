@@ -11,7 +11,6 @@ export const defaultFeatures: AiFeatureFlags = {
   editor: false,
   chat: false,
   board: false,
-  calendar: false,
 }
 
 /** Days an AI conversation is kept after its last activity, unless the workspace changes it. */
@@ -40,7 +39,13 @@ export const readAiSettings = Effect.gen(function* () {
     allowedRoles: [...row.allowedRoles],
     monthlyTokenBudget: row.monthlyTokenBudget,
     conversationRetentionDays: row.conversationRetentionDays,
-    features: { ...defaultFeatures, ...row.features },
+    // Only today's switches: one stored by an earlier version (`calendar`) is left out.
+    features: Object.fromEntries(
+      Object.entries(defaultFeatures).map(([key, value]) => [
+        key,
+        row.features[key as keyof AiFeatureFlags] ?? value,
+      ]),
+    ) as unknown as AiFeatureFlags,
     generativeUi: row.generativeUi,
   } satisfies AiSettings
 })

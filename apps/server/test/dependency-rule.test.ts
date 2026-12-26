@@ -105,9 +105,7 @@ const PRESENTATION_ENTRIES = [
   "socket-data.ts",
   // What the feature registration (`features.ts`) wires: each built-in feature's API and routes.
   "http/api/ai.ts",
-  "http/api/calendar.ts",
   "http/api/graph.ts",
-  "http/routes/ical.ts",
   "realtime/ai-rpc.ts",
 ].map((entry) => join(presentation, entry))
 
@@ -503,11 +501,6 @@ const FEATURES: ReadonlyArray<{
     paths: [
       "packages/domain/src/calendar",
       "packages/contracts/src/calendar",
-      "packages/application/src/calendar",
-      "packages/infrastructure/src/persistence/calendar.ts",
-      "packages/db/src/schema/calendar.ts",
-      "apps/server/src/presentation/http/api/calendar.ts",
-      "apps/server/src/presentation/http/routes/ical.ts",
       "packages/web-core/src/calendar",
     ],
     names:
@@ -556,8 +549,7 @@ const FEATURE_REGISTRATIONS = [
  * schema: the schema barrel drizzle-kit reads, and a column on a core table.
  */
 const UNTIL_DATA_MOVES: Readonly<Record<string, RegExp>> = {
-  "packages/db/src/schema/index.ts": /\.\/(calendar|ai)\.ts/,
-  "packages/db/src/schema/core.ts": /\b(icalTokenHash|ical_token_hash)\b/,
+  "packages/db/src/schema/index.ts": /\.\/ai\.ts/,
 }
 
 /** Core, on the server and the web logic every interface shares. */
@@ -631,15 +623,16 @@ describe("built-in features stay out of core", () => {
   test("an import or a name of a feature in core is caught", () => {
     const file = join(root, "packages/application/src/search/example.ts")
     const source = [
-      `import { calendarFeature } from "@audit/application/calendar/feature"`,
+      `import { AiRpcs } from "@audit/contracts/ai/rpc"`,
       `import type { GraphReads } from "../graph/ports.ts"`,
       `// AiModels in a comment is prose`,
       `const table = aiProviders`,
     ].join("\n")
     expect(featureViolations(file, source)).toEqual([
-      "imports calendar: @audit/application/calendar/feature",
+      "imports assistant: @audit/contracts/ai/rpc",
       "imports graph: ../graph/ports.ts",
       "names graph: GraphReads",
+      "names assistant: AiRpcs",
       "names assistant: aiProviders",
     ])
   })

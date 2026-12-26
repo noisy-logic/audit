@@ -5,9 +5,10 @@
  * them. The throwaway databases live on the server of `TEST_DATABASE_URL`, else the dev database.
  */
 import { SQL } from "bun"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { buildComponent } from "../packages/component-sdk/src/build.ts"
 
 export const root = join(import.meta.dir, "..")
 /** The CLI of a checkout: this one, or a released version's for the upgrade fixture. */
@@ -48,6 +49,20 @@ export const tempDir = (label: string) => mkdtemp(join(tmpdir(), `audit-${label}
 
 export const removeDir = (path: string) => rm(path, { recursive: true, force: true })
 
+/**
+ * Every official component (`components/<name>/` with a manifest) built into `outDir`, as the image
+ * bundles them: the server adopts calendar's data from its package at every start, so it refuses
+ * to start without it.
+ */
+export const buildBundledComponents = async (outDir: string): Promise<string> => {
+  const dir = join(root, "components")
+  for (const name of (await readdir(dir)).sort()) {
+    if (!(await Bun.file(join(dir, name, "audit-component.json")).exists())) continue
+    await buildComponent({ dir: join(dir, name), outDir })
+  }
+  return outDir
+}
+
 export const freePort = () => {
   const probe = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") })
   const port = probe.port
@@ -63,6 +78,8 @@ export const appEnv = (options: {
   readonly backupDir?: string
   readonly migrationsDir?: string
   readonly port: number
+  /** The bundled components folder (`buildBundledComponents`). */
+  readonly componentsDir?: string
 }): Record<string, string> => {
   const env: Record<string, string> = {
     ...(Object.fromEntries(
@@ -76,6 +93,7 @@ export const appEnv = (options: {
     LOG_LEVEL: "warn",
   }
   if (options.backupDir !== undefined) env.BACKUP_DIR = options.backupDir
+  if (options.componentsDir !== undefined) env.COMPONENTS_DIR = options.componentsDir
   if (options.migrationsDir !== undefined) env.MIGRATIONS_DIR = options.migrationsDir
   else delete env.MIGRATIONS_DIR
   return env

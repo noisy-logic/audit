@@ -13,7 +13,6 @@
  *   secret back and reach the component's change handler.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import * as calendar from "@audit/application/calendar/commands"
 import * as projects from "@audit/application/projects/commands"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
@@ -276,21 +275,23 @@ beforeAll(async () => {
       body: doc(`Before install: ${url("repo-1", 1)}.`),
     }),
   )
+  // The bundled calendar, which a fresh workspace starts without: an event written through it.
+  expect((await api.confirmed("/api/admin/components/calendar/enable", ownerCookie)).status).toBe(
+    200,
+  )
   const calendarId = (
-    await runAs(
-      db,
-      owner.actor,
-    )(calendar.createCalendar.execute({ name: "Team", color: "#336699" }))
+    await json<{ id: string }>(
+      await api.post("/api/components/calendar/calendars", ownerCookie, {
+        name: "Team",
+        color: "#336699",
+      }),
+    )
   ).id
-  await runAs(
-    db,
-    owner.actor,
-  )(
-    calendar.createEvent.execute({
-      calendarId,
+  await json(
+    await api.post(`/api/components/calendar/calendars/${calendarId}/events`, ownerCookie, {
       title: "Review",
-      startsAt: new Date("2027-01-04T10:00:00Z"),
-      endsAt: new Date("2027-01-04T11:00:00Z"),
+      startsAt: "2027-01-04T10:00:00Z",
+      endsAt: "2027-01-04T11:00:00Z",
       allDay: false,
       timezone: "UTC",
       rrule: null,

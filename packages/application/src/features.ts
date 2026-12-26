@@ -1,5 +1,5 @@
 /**
- * Built-in features that will become components: calendar, the graph, the assistant. Each declares
+ * Built-in features that will become components: the graph and the assistant. Each declares
  * what it contributes in one place (`defineFeature`), as a component's manifest and `register`
  * would, and `featureLayer` registers it in the registries a running component reaches through
  * its host (`ItemResolvers`, `Contributions`). Core asks those registries and never names a

@@ -203,6 +203,8 @@ export interface ItemTypeStoreShape {
   readonly findActiveNotificationKind: (
     kind: string,
   ) => Effect.Effect<{ readonly componentId: string | null } | undefined>
+  /** Linkable item types (not containers) of the components that run: an event, say. */
+  readonly linkableComponentItems: () => Effect.Effect<ReadonlyArray<EntityType>>
 }
 
 export class ItemTypeStore extends Context.Service<ItemTypeStore, ItemTypeStoreShape>()(

@@ -5,14 +5,10 @@
 import { CurrentActor } from "@audit/domain/actor"
 import { NotFound, ValidationError } from "@audit/domain/errors"
 import type { ChannelId, ColumnId, CommentId, ProjectId, TaskId, UserId } from "@audit/domain/ids"
-import type { CalendarId } from "@audit/domain/calendar/ids"
 import { BoardId, DocId, EntityId } from "@audit/domain/ids"
 import type { EntityType } from "@audit/domain/entity"
 import type { RelationKind, RichDoc } from "@audit/domain/tasks/schema"
 import { Effect, Schema } from "effect"
-import { createEvent } from "../calendar/commands.ts"
-import { CALENDAR_TYPE } from "../calendar/types.ts"
-import { listEvents as listEventsQuery } from "../calendar/queries.ts"
 import { applyDocEdit, createDoc } from "../docs/commands.ts"
 import { contentFingerprint } from "../docs/content.ts"
 import { getDoc } from "../docs/queries.ts"
@@ -44,9 +40,6 @@ export const getTask = (input: { readonly taskId: TaskId }) => taskDetail(input.
 
 export const getDocById = (input: { readonly docId: DocId }) => getDoc(input.docId)
 
-export const listEvents = (input: { readonly from: string; readonly to: string }) =>
-  listEventsQuery({ from: input.from, to: input.to })
-
 export const whoami = () => getMe
 
 // ---- write tools ----
@@ -74,13 +67,6 @@ const request = <I, IE>(spec: RequestSpec<I, IE>) =>
       target: spec.target,
     })),
   )
-
-const parseDate = (value: string, field: string) => {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? Effect.fail(new ValidationError({ message: `${field} is not an ISO 8601 date`, field }))
-    : Effect.succeed(date)
-}
 
 // Previews name every target as the user sees it (task key and title, column, channel, people),
 // resolved here under the user's visibility, so an approval card shows what the change hits.
@@ -408,45 +394,6 @@ export const upkeepEditRequest = (
     target: doc.id,
   })
 }
-
-export const createEventRequest = (input: {
-  readonly calendarId: CalendarId
-  readonly title: string
-  readonly startsAt: string
-  readonly endsAt: string
-}) =>
-  Effect.gen(function* () {
-    const startsAt = yield* parseDate(input.startsAt, "startsAt")
-    const endsAt = yield* parseDate(input.endsAt, "endsAt")
-    const calendar = yield* visibleEntity(input.calendarId, CALENDAR_TYPE, "calendar", "calendarId")
-    return yield* request({
-      command: "event.create",
-      schema: createEvent.input,
-      input: {
-        calendarId: input.calendarId,
-        title: input.title,
-        startsAt,
-        endsAt,
-        allDay: false,
-        timezone: "UTC",
-        rrule: null,
-        location: "",
-        description: null,
-        attendees: [],
-        reminders: [],
-      },
-      preview: {
-        summary: `Create event "${input.title}"`,
-        fields: [
-          { label: "Calendar", value: calendar.title },
-          { label: "Title", value: input.title },
-          { label: "Starts", value: startsAt.toISOString() },
-          { label: "Ends", value: endsAt.toISOString() },
-        ],
-      },
-      target: input.calendarId,
-    })
-  })
 
 export const draftMessageRequest = (input: {
   readonly channelId: ChannelId

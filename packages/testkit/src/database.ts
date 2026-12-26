@@ -45,6 +45,7 @@ import {
 } from "@audit/application/components/links"
 import type { InstanceSignals } from "@audit/application/shared/signals"
 import { type RecordingJobs, recordingJobs } from "@audit/infrastructure/jobs"
+import { addBundledComponents } from "./bundled-components.ts"
 import type { SqlClient } from "effect/sql"
 import { SQL } from "bun"
 import * as EmbeddingModel from "effect/ai/EmbeddingModel"
@@ -125,8 +126,6 @@ const SUBJECTLESS_ACTIONS = new Set([
   "ai.conversation.delete",
   "ai.preferences.update",
   "channel.notify",
-  "ical.disable",
-  "ical.regenerate",
   "message.save",
   "message.unsave",
   "notification.archive",
@@ -149,7 +148,6 @@ const SUBJECTLESS_ACTIONS = new Set([
   "ai.digest.run",
   "ai.index.prepare",
   "ai.index.store",
-  "calendar.reminder",
   "chat.retention",
   "docs.freshness",
   "files.mark_orphaned",
@@ -240,6 +238,7 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
 
   const dataDir = await mkdtemp(join(tmpdir(), "audit-test-"))
   const config = testConfig(databaseUrl, dataDir)
+  await addBundledComponents(config.componentsDir)
   const jobs = recordingJobs()
   const mail: MailMessage[] = []
   const push: PushStub = {

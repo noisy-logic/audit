@@ -1,7 +1,7 @@
 /**
- * One-shot AI actions from the editor, chat, board and calendar surfaces. Each runs a single model
+ * One-shot AI actions from the editor, chat and board surfaces. Each runs a single model
  * turn over context read through the same queries the UI uses, as the AI actor acting for the
- * signed-in person. Editor, chat, calendar and column summaries are text only. Board triage and
+ * signed-in person. Editor, chat and column summaries are text only. Board triage and
  * task breakdown store their suggestions as pending proposals; nothing is applied without approval.
  */
 import type { ProviderConfig } from "@audit/domain/ai/provider"
@@ -16,10 +16,8 @@ import { BoardView } from "@audit/domain/tasks/schema"
 import { Effect, Schema } from "effect"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import { Authz } from "../authz.ts"
-import { calendarsVisibleTo, occurrencesIn } from "../calendar/queries.ts"
 import { messagePage } from "../chat/queries.ts"
 import { recipientLocale } from "../notifications/locale.ts"
-import { plainText } from "../notifications/notify.ts"
 import { taskRows, toCards } from "../tasks/cards.ts"
 import { boardView } from "../tasks/queries.ts"
 import { loadAiContext } from "./guard.ts"
@@ -34,7 +32,7 @@ import { meteredCall, reportedTokens } from "./usage.ts"
 import { generativeUiFor, plainAnswer } from "./generative.ts"
 import { GENERATIVE_UI_INSTRUCTIONS } from "@audit/genui/prompt"
 
-type ActionFeature = "editor" | "chat" | "board" | "calendar"
+type ActionFeature = "editor" | "chat" | "board"
 
 type EditorInput = Extract<AiActionInput, { surface: "editor" }>
 type TextEditorInput = Exclude<EditorInput, { action: "link_mentions" }>
@@ -42,7 +40,6 @@ type LinkMentionsInput = Extract<EditorInput, { action: "link_mentions" }>
 type ChatInput = Extract<AiActionInput, { surface: "chat" }>
 type BoardInput = Extract<AiActionInput, { surface: "board" }>
 type BreakDownInput = Extract<BoardInput, { action: "break_down" }>
-type CalendarInput = Extract<AiActionInput, { surface: "calendar" }>
 
 type BoardViewValue = typeof BoardView.Type
 
@@ -66,7 +63,6 @@ const LOCALE_NAMES: Record<"en" | "pt-BR" | "es", string> = {
   es: "Spanish",
 }
 
-const DAY_MS = 86_400_000
 const CHAT_LIMIT = 40
 const BOARD_CARD_LIMIT = 200
 
@@ -355,51 +351,11 @@ const boardAction = (input: BoardInput, call: ModelCall) =>
     return result
   })
 
-const calendarAction = (input: CalendarInput, call: ModelCall) =>
-  Effect.gen(function* () {
-    const calendars = yield* calendarsVisibleTo(call.userId).pipe(Effect.orDie)
-    if (!calendars.some((calendar) => calendar.id === input.calendarId)) {
-      return yield* new NotFound({ entity: "calendar", id: input.calendarId })
-    }
-    const now = new Date()
-    let from: Date
-    let to: Date
-    if (input.action === "summarize_week") {
-      // Monday 00:00 UTC of the current week, seven days forward.
-      const mondayOffset = (now.getUTCDay() + 6) % 7
-      from = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - mondayOffset),
-      )
-      to = new Date(from.getTime() + 7 * DAY_MS)
-    } else {
-      from = now
-      to = new Date(now.getTime() + 7 * DAY_MS)
-    }
-    const occurrences = yield* occurrencesIn(call.userId, from, to).pipe(Effect.orDie)
-    const lines = occurrences
-      .filter((occurrence) => occurrence.calendarId === input.calendarId)
-      .map((occurrence) => {
-        const where = occurrence.location.length > 0 ? ` @ ${occurrence.location}` : ""
-        const notes =
-          occurrence.description === null ? "" : ` — ${plainText(occurrence.description)}`
-        return `${occurrence.startsAt.toISOString()} – ${occurrence.endsAt.toISOString()} ${occurrence.title}${where}${notes}`
-      })
-    const task =
-      input.action === "suggest_agenda"
-        ? "Suggest an agenda for the upcoming events in this calendar: items, time for each, and what to prepare. Flag overlaps."
-        : "Summarize this week's calendar: key events, busy days, conflicts and what to prepare."
-    const body = lines.length === 0 ? "No events in this range." : lines.join("\n")
-    const text = yield* complete(call, system(call.locale, task), body, true)
-    const result: AiActionResult = { text, proposals: [] }
-    return result
-  })
-
 type ActionArms = [
   ReturnType<typeof editorAction>,
   ReturnType<typeof linkMentionsAction>,
   ReturnType<typeof chatAction>,
   ReturnType<typeof boardAction>,
-  ReturnType<typeof calendarAction>,
 ]
 type ActionError = Effect.Error<ActionArms[number]>
 type ActionServices = Effect.Services<ActionArms[number]>
@@ -417,8 +373,6 @@ const dispatch = (
       return chatAction(input, call)
     case "board":
       return boardAction(input, call)
-    case "calendar":
-      return calendarAction(input, call)
   }
 }
 

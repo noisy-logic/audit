@@ -5,7 +5,6 @@
  */
 import type { AiConversationId } from "@audit/domain/ai/ids"
 import { ChannelId, ColumnId, DocId, EntityId, TaskId, UserId } from "@audit/domain/ids"
-import { CalendarId } from "@audit/domain/calendar/ids"
 import { RelationKind } from "@audit/domain/tasks/schema"
 import { Effect, Schema } from "effect"
 import * as Tool from "effect/ai/Tool"
@@ -167,13 +166,6 @@ export const readTools: ReadonlyArray<ReadTool> = [
     subjects: (input) => inputId(input, "docId"),
   }),
   readTool({
-    name: "list_events",
-    description: "List calendar events in a time range (ISO 8601 dates).",
-    input: Schema.Struct({ from: Schema.String, to: Schema.String }),
-    run: Commands.listEvents,
-    subjects: (_input, output) => listIds(output, "eventId"),
-  }),
-  readTool({
     name: "whoami",
     description: "Return the user's profile and workspace role.",
     input: EmptyParams,
@@ -244,18 +236,6 @@ export const writeTools: ReadonlyArray<WriteTool> = [
     prepare: Commands.docEditRequest,
   }),
   writeTool({
-    name: "create_event",
-    description: "Propose creating a calendar event. Times are ISO 8601.",
-    input: Schema.Struct({
-      calendarId: CalendarId,
-      title: Title,
-      startsAt: Schema.String,
-      endsAt: Schema.String,
-    }),
-    autoApprovable: false,
-    prepare: Commands.createEventRequest,
-  }),
-  writeTool({
     name: "draft_message",
     description: `Post a message to a channel. Always needs the user's approval. ${MARKDOWN_NOTE}`,
     input: Schema.Struct({ channelId: ChannelId, text: Body }),
@@ -268,6 +248,22 @@ export const allTools: ReadonlyArray<AiTool> = [...readTools, ...writeTools]
 
 export const findTool = (name: string): AiTool | undefined =>
   allTools.find((tool) => tool.name === name)
+
+/**
+ * The subjects of read tools an earlier version had (`list_events`, which went with the calendar):
+ * conversations keep their results, redacted by the same rule as a current tool's. The model is
+ * never shown them again (`toPromptMessages`).
+ */
+const RETIRED_READ_TOOLS: Readonly<Record<string, ReadTool["subjects"]>> = {
+  list_events: (_input, output) => listIds(output, "eventId"),
+}
+
+/** What a stored read-tool result is about, for a current tool or a retired one. */
+export const resultSubjects = (name: string): ReadTool["subjects"] | undefined => {
+  const tool = findTool(name)
+  if (tool !== undefined) return tool.kind === "read" ? tool.subjects : undefined
+  return Object.hasOwn(RETIRED_READ_TOOLS, name) ? RETIRED_READ_TOOLS[name] : undefined
+}
 
 /** Tool definitions the model sees; parameters are the schemas the tools decode with. */
 export const toolkit = Toolkit.make(

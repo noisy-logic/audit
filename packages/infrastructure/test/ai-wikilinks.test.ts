@@ -35,7 +35,6 @@ const FEATURES = {
   editor: true,
   chat: true,
   board: true,
-  calendar: true,
 }
 
 let database: TestDatabase

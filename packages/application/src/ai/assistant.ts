@@ -92,13 +92,16 @@ export const systemPrompt = (locale: string, generativeUi: boolean) =>
     `Answer in the user's interface language (${locale}).`,
   ].join("\n\n")
 
+/** Whether the model is offered the tool `name` today. */
+const offered = (name: string) => findTool(name) !== undefined
+
 const textOf = (parts: ReadonlyArray<AiPartRow>) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
 
 const assistantContent = (parts: ReadonlyArray<AiPartRow>) =>
   parts.flatMap((part): Array<Prompt.AssistantMessagePartEncoded> => {
     if (part.type === "text") return [{ type: "text", text: part.text }]
-    if (part.type === "tool-call") {
+    if (part.type === "tool-call" && offered(part.name)) {
       return [{ type: "tool-call", id: part.callId, name: part.name, params: part.input }]
     }
     return []
@@ -119,24 +122,23 @@ const toolContent = (
     isFailure: false,
   }))
 
-/** Stored history back into prompt messages. */
+/**
+ * Stored history back into prompt messages. Calls of tools the assistant no longer has (an earlier
+ * version's `list_events`) are left out with their results: the model is never told about them.
+ */
 export const toPromptMessages = (rows: ReadonlyArray<MessageRow>): Array<PromptMessage> =>
   rows.flatMap((row): Array<PromptMessage> => {
     if (row.role === "user") return [{ role: "user", content: textOf(row.parts) }]
-    if (row.role === "assistant")
-      return [{ role: "assistant", content: assistantContent(row.parts) }]
-    return [
-      {
-        role: "tool",
-        content: toolContent(
-          row.parts.flatMap((part) =>
-            part.type === "tool-result"
-              ? [{ callId: part.callId, name: part.name, output: part.output }]
-              : [],
-          ),
-        ),
-      },
-    ]
+    if (row.role === "assistant") {
+      const content = assistantContent(row.parts)
+      return content.length === 0 ? [] : [{ role: "assistant", content }]
+    }
+    const results = row.parts.flatMap((part) =>
+      part.type === "tool-result" && offered(part.name)
+        ? [{ callId: part.callId, name: part.name, output: part.output }]
+        : [],
+    )
+    return results.length === 0 ? [] : [{ role: "tool", content: toolContent(results) }]
   })
 
 const describeFailure = (error: unknown): string =>

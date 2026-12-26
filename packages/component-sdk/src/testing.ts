@@ -507,6 +507,18 @@ const insideTransaction = <A>(name: string, body: () => A): A => {
   return inTransaction.run(name, body)
 }
 
+/**
+ * Core's tables a component's migration may reference (calendar's keys to people, items, projects
+ * and teams), with only their ids: the people this host knows and the items it made. Projects and
+ * teams are never in memory, so theirs stay empty.
+ */
+const CORE_TABLES = `
+  create table public."user" (id uuid primary key);
+  create table public.entities (id uuid primary key);
+  create table public.projects (id uuid primary key);
+  create table public.teams (id uuid primary key);
+`
+
 /** A test host for the component `manifest` describes, with a database of its own. */
 export const createTestHost = async (options: TestHostOptions): Promise<TestHost> => {
   const manifest = options.manifest
@@ -525,6 +537,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     databaseUrl.pathname = `/${name}`
     sql = new SQL(databaseUrl.toString(), { max: 8 })
     await sql.unsafe(`create schema ${schema}`)
+    // The core tables a migration may name in a foreign key, holding the ids of the people and
+    // items this host knows (`CORE_TABLES`).
+    await sql.unsafe(CORE_TABLES)
     if (options.migrations !== undefined) {
       for (const file of (await readdir(options.migrations))
         .filter((entry) => entry.endsWith(".sql"))
@@ -641,10 +656,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     | undefined
 
   /** I/O, which `register` may not do. */
+  /** Rows of `public."user"` for people added since the last call, written before any other. */
+  let mirrored: Promise<unknown> = Promise.resolve()
+  const mirror = (text: string, params: ReadonlyArray<unknown>) => {
+    if (!withDatabase) return
+    mirrored = mirrored.then(() => sql.unsafe(text, [...params]))
+  }
+
   const io = <A>(work: () => Promise<A>): Promise<A> =>
     phase === "register"
       ? Promise.reject(new Error(`${id} called the host during register; do that in activate`))
-      : work()
+      : mirrored.then(work)
 
   const person = (
     userId: string,
@@ -755,6 +777,19 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     })
 
+  /**
+   * Whether `userId` reads `item`, as core decides: their own grant; a restricted item only so or
+   * as its creator; one outside any project (a person's calendar) only so; anything else as its
+   * parent, and every member reads what sits in a project (no projects are kept in memory).
+   */
+  const readsItem = (userId: string, item: TestItem): boolean => {
+    if (item.grants.has(userId)) return true
+    if (item.restricted) return item.createdBy === userId
+    if (item.parentId === null) return false
+    const parent = itemStore.get(item.parentId)
+    return parent === undefined || readsItem(userId, parent)
+  }
+
   const items = {
     create: async (acting: Acting, input: Parameters<ServerHost["items"]["create"]>[1]) =>
       io(async () => {
@@ -767,6 +802,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           throw Object.assign(new Error(`No item ${input.creatorOf}`), { _tag: "NotFound" })
         }
         const itemId = crypto.randomUUID()
+        if (withDatabase) await sql`insert into public.entities (id) values (${itemId})`
         itemStore.set(itemId, {
           id: itemId,
           type: input.type,
@@ -852,12 +888,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () =>
         itemIds.filter((itemId) => {
           const item = itemStore.get(itemId)
-          return (
-            item !== undefined &&
-            !item.deleted &&
-            users.has(userId) &&
-            (!item.restricted || item.createdBy === userId || item.grants.has(userId))
-          )
+          return item !== undefined && !item.deleted && users.has(userId) && readsItem(userId, item)
         }),
       ),
     /** Its own items only: the test host holds no one else's. */
@@ -1395,7 +1426,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
             .slice(0, limit)
         })
       },
-      add: (user) => void users.set(user.id, user),
+      add: (user) => {
+        users.set(user.id, user)
+        mirror(`insert into public."user" (id) values ($1) on conflict do nothing`, [user.id])
+      },
       remove: (userId) => {
         users.delete(userId)
         void recheckHolds()
@@ -1598,7 +1632,13 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         )
         itemTypes.set(type, impl)
       },
-      readableSql: () => "true",
+      // The ids `readable` keeps for the person now, written into the condition.
+      readableSql: (userId: string, column: string) => {
+        const ids = [...itemStore.values()].flatMap((item) =>
+          !item.deleted && users.has(userId) && readsItem(userId, item) ? [item.id] : [],
+        )
+        return `(${column} = any('{${ids.join(",")}}'::uuid[]))`
+      },
     },
     /** In memory: nothing is hidden from anyone, and what is written is stored as it is. */
     richText: {

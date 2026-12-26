@@ -8,7 +8,7 @@ import { EntityId } from "@audit/domain/ids"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import type { StoredMessage } from "./ports.ts"
-import { findTool } from "./tools.ts"
+import { resultSubjects } from "./tools.ts"
 
 /** The stored part fields read here (the parts are `AiPartRow`s, see `assistant.ts`). */
 type StoredPart =
@@ -60,9 +60,9 @@ export const visibleHistory = (rows: ReadonlyArray<StoredMessage>) =>
         const parts = yield* Effect.forEach(row.parts as ReadonlyArray<StoredPart>, (part) =>
           Effect.gen(function* () {
             if (part.type !== "tool-result" || isFailure(part.output)) return part
-            const tool = findTool(part.name)
-            if (tool === undefined || tool.kind !== "read") return part
-            const subjects = tool.subjects(inputs.get(part.callId), part.output).filter(isEntityId)
+            const subjectsOf = resultSubjects(part.name)
+            if (subjectsOf === undefined) return part
+            const subjects = subjectsOf(inputs.get(part.callId), part.output).filter(isEntityId)
             for (const id of subjects) {
               if (!(yield* canRead(id))) return { ...part, output: REDACTED_OUTPUT }
             }

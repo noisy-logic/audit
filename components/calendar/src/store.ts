@@ -98,7 +98,7 @@ const datesJson = (dates: ReadonlyArray<Date>) =>
 /** `$n` as a timestamptz[] from the JSON list of ISO dates it binds. */
 const dateArray = (n: number) =>
   `(select coalesce(array_agg(value::timestamptz order by ordinality), '{}')
-    from jsonb_array_elements_text($${n}::jsonb) with ordinality)`
+    from jsonb_array_elements_text($${n}::text::jsonb) with ordinality)`
 
 export const store = (db: ComponentQueries) => ({
   /** An event row, whatever core says of its item; `undefined` when there is none. */
@@ -159,7 +159,7 @@ export const store = (db: ComponentQueries) => ({
       `insert into events (id, calendar_id, starts_at, ends_at, all_day, timezone, rrule, exdates,
          recurrence_parent_id, original_start, location, description)
        values ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6, $7, ${dateArray(8)}, $9,
-         $10::timestamptz, $11, $12::jsonb)`,
+         $10::timestamptz, $11, $12::text::jsonb)`,
       [
         event.id,
         event.calendarId,
@@ -184,7 +184,7 @@ export const store = (db: ComponentQueries) => ({
     await db.query(
       `update events set starts_at = $2::timestamptz, ends_at = $3::timestamptz, all_day = $4,
          timezone = $5, rrule = $6, exdates = ${dateArray(7)}, original_start = $8::timestamptz,
-         location = $9, description = $10::jsonb, recurrence_parent_id = $11
+         location = $9, description = $10::text::jsonb, recurrence_parent_id = $11
        where id = $1`,
       [
         event.id,

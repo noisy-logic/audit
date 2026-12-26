@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import {
   appEnv,
+  buildBundledComponents,
   createDatabase,
   databaseName,
   databaseUrl,
@@ -34,19 +35,22 @@ try {
   const sourceData = await tempDir("drill-src")
   const targetData = await tempDir("drill-dst")
   const backups = await tempDir("drill-backups")
-  dirs.push(sourceData, targetData, backups)
+  const components = await buildBundledComponents(await tempDir("drill-components"))
+  dirs.push(sourceData, targetData, backups, components)
   const port = freePort()
   const sourceEnv = appEnv({
     database: databaseUrl(source),
     dataDir: sourceData,
     backupDir: backups,
     port,
+    componentsDir: components,
   })
   const targetEnv = appEnv({
     database: databaseUrl(target),
     dataDir: targetData,
     backupDir: backups,
     port,
+    componentsDir: components,
   })
 
   step("migrate and seed the source database")

@@ -8,8 +8,6 @@ import { mountApi } from "../src/presentation/http/contract/mount.ts"
 import type { AppEnv } from "../src/presentation/http/env.ts"
 import { accessLog } from "../src/presentation/http/middleware/access-log.ts"
 import { requestId } from "../src/presentation/http/middleware/request-id.ts"
-import { icalRoutes } from "../src/presentation/http/routes/ical.ts"
-import type { CalendarServices } from "../src/presentation/http/api/calendar.ts"
 
 const TOKEN = "s3cretTokenValue_abcDEF0123456789"
 
@@ -47,8 +45,6 @@ const loggedUrls = async (paths: ReadonlyArray<string>): Promise<ReadonlyArray<s
   const app = new Hono<AppEnv>()
   app.use(requestId, accessLog(runtime))
   mountApi(app, runtime, mountedApi(AuditApi, handlers))
-  // The feed's services are absent, so it dies; only the logged path matters here.
-  icalRoutes(app, runtime as unknown as ManagedRuntime.ManagedRuntime<CalendarServices, unknown>)
   app.get("*", (c) => c.text("spa"))
   for (const path of paths) await app.request(path, {}, env)
   await runtime.dispose()
@@ -57,12 +53,13 @@ const loggedUrls = async (paths: ReadonlyArray<string>): Promise<ReadonlyArray<s
 
 describe("access log", () => {
   test("paths carrying a credential are logged as their route template", async () => {
-    const urls = await loggedUrls([`/ical/${TOKEN}.ics`, `/api/join/${TOKEN}`])
-    expect(urls).toEqual(["/ical/:file", "/api/join/:token"])
+    const urls = await loggedUrls([`/api/join/${TOKEN}`])
+    expect(urls).toEqual(["/api/join/:token"])
   })
 
   test("a path answered by a wildcard route is logged with its tokens redacted", async () => {
-    const urls = await loggedUrls([`/join/${TOKEN}`])
-    expect(urls).toEqual(["/join/:redacted"])
+    // A component's public alias (calendar's feed, `/ical/<token>.ics`) answers from the wildcard too.
+    const urls = await loggedUrls([`/join/${TOKEN}`, `/ical/${TOKEN}.ics`])
+    expect(urls).toEqual(["/join/:redacted", "/ical/:redacted"])
   })
 })

@@ -20,14 +20,19 @@ import {
 } from "@audit/domain/graph/schema"
 import type { EntityId } from "@audit/domain/ids"
 import { Effect, Schema } from "effect"
-import { EVENT_TYPE } from "../calendar/types.ts"
-import { itemRoutes } from "../items.ts"
+import { ItemTypeStore, itemRoutes } from "../items.ts"
 import { type EntityTagRow, type GraphEntityRow, GraphReads } from "./ports.ts"
 
 const tagNodeId = (path: string) => `tag:${path}`
 
-/** Types a global graph starts from; the others join only when linked to one of these. */
-const SCOPE_TYPES: ReadonlyArray<EntityType> = ["doc", "task", EVENT_TYPE]
+/**
+ * Types a global graph starts from: docs, tasks and the linkable items of the components that run
+ * (an event); the others join only when linked to one of these.
+ */
+const scopeTypesNow = Effect.map(
+  Effect.flatMap(Effect.service(ItemTypeStore), (store) => store.linkableComponentItems()),
+  (items): ReadonlyArray<EntityType> => ["doc", "task", ...items],
+)
 
 const isNodeType = Schema.is(GraphNodeType)
 
@@ -227,9 +232,10 @@ const globalGraph = (query: GraphQuery, types: ReadonlyArray<GraphNodeType>, lim
       const [row] = yield* reads.listEntities(actor, [id])
       if (row === undefined || row.type !== entity) return yield* new NotFound({ entity, id })
     }
-    const scopeTypes = SCOPE_TYPES.filter((type) => (types as ReadonlyArray<string>).includes(type))
+    const scopable = yield* scopeTypesNow
+    const scopeTypes = scopable.filter((type) => (types as ReadonlyArray<string>).includes(type))
     const satelliteTypes = new Set<string>(
-      types.filter((type) => type !== "tag" && !SCOPE_TYPES.includes(type as EntityType)),
+      types.filter((type) => type !== "tag" && !scopable.includes(type as EntityType)),
     )
     const withTags = types.includes("tag")
     const tag = query.tag?.trim().replace(/^#/, "").toLowerCase() ?? ""

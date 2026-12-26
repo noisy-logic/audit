@@ -610,21 +610,17 @@ describe("team leads on teams that hold grants", () => {
 })
 
 describe("deactivation", () => {
-  test("a deactivated person loses their push subscriptions and calendar token", async () => {
+  // The calendar's feed token goes too: components/calendar/test/lifecycle.test.ts.
+  test("a deactivated person loses their push subscriptions", async () => {
     const leaver = await addPerson(database, owner, "Leo", "member")
-    await database.superuser`
-      update user_profiles set ical_token_hash = 'hash' where user_id = ${leaver.userId}`
     await database.superuser`
       insert into push_subscriptions (user_id, endpoint, p256dh, auth)
       values (${leaver.userId}, 'https://push.example.test/leo', 'p', 'a')`
 
     await runAs(database, owner.actor)(identity.deactivateMember.execute(leaver.userId))
 
-    const [profile] = await database.superuser`
-      select ical_token_hash from user_profiles where user_id = ${leaver.userId}`
     const [subs] = await database.superuser`
       select count(*)::int as n from push_subscriptions where user_id = ${leaver.userId}`
-    expect(profile?.ical_token_hash).toBeNull()
     expect(subs?.n).toBe(0)
   })
 

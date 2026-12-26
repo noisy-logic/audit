@@ -1,9 +1,9 @@
 /**
  * `bun run test:component-binary`: the compiled server runs components. Compiles `audit` with
- * `bun build --compile`, builds the probe test component and Mail into a COMPONENTS_DIR, starts the
- * binary on a throwaway database, sets the owner's password through the one-time link
- * `create-owner` prints, installs both through the API and calls one route of each. Everything is
- * removed afterwards. Exits 0 when the routes answer as expected, 1 otherwise.
+ * `bun build --compile`, builds the probe test component, Mail and Calendar into a COMPONENTS_DIR, starts
+ * the binary on a throwaway database (which adopts Calendar), sets the owner's password through the
+ * one-time link `create-owner` prints, installs the probe and Mail through the API, enables
+ * Calendar and calls one route of each. Everything is removed afterwards. Exits 0 when the routes answer as expected, 1 otherwise.
  */
 import { buildComponent, type BuiltPackage } from "../packages/component-sdk/src/build.ts"
 import { basename, join } from "node:path"
@@ -57,12 +57,13 @@ try {
   )
   if (compiled.exitCode !== 0) throw new Error("bun build --compile failed")
 
-  step("build the probe and mail components")
+  step("build the probe, mail and calendar components")
   const probe = await buildComponent({
     dir: join(root, "apps/server/test/fixtures/components/probe"),
     outDir: components,
   })
   const mail = await buildComponent({ dir: join(root, "components/mail"), outDir: components })
+  await buildComponent({ dir: join(root, "components/calendar"), outDir: components })
 
   await createDatabase(database)
   const port = freePort()
@@ -116,11 +117,8 @@ try {
     .map((value) => value.split(";")[0])
     .join("; ")
 
-  /** Installs a package and returns what `path`, one of its routes, answers. */
-  const installAndCall = async (built: BuiltPackage, path: string) => {
-    const { id } = built.manifest
-    const file = basename(built.file)
-    step(`install ${file} through the API and call its ${path}`)
+  /** A fresh proof that the owner is who they say, for managing components. */
+  const proof = async () => {
     const confirmed = await expectStatus(
       await fetch(`${origin}/api/auth/reauthenticate`, {
         method: "POST",
@@ -130,7 +128,24 @@ try {
       200,
       "confirming it is the owner",
     )
-    const { proof } = (await confirmed.json()) as { proof: string }
+    return ((await confirmed.json()) as { proof: string }).proof
+  }
+
+  /** What `path`, one of component `id`'s routes, answers. */
+  const call = async (id: string, path: string) => {
+    const response = await expectStatus(
+      await fetch(`${origin}/api/components/${id}${path}`, { headers: { cookie } }),
+      200,
+      `GET /api/components/${id}${path}`,
+    )
+    return JSON.stringify(await response.json())
+  }
+
+  /** Installs a package and returns what `path`, one of its routes, answers. */
+  const installAndCall = async (built: BuiltPackage, path: string) => {
+    const { id } = built.manifest
+    const file = basename(built.file)
+    step(`install ${file} through the API and call its ${path}`)
     const inspected = await expectStatus(
       await fetch(`${origin}/api/admin/components/inspect`, {
         method: "POST",
@@ -147,7 +162,7 @@ try {
     await expectStatus(
       await fetch(`${origin}/api/admin/components/install`, {
         method: "POST",
-        headers: { ...json, cookie, "reauth-proof": proof },
+        headers: { ...json, cookie, "reauth-proof": await proof() },
         body: JSON.stringify({
           file,
           sha256: consent.sha256,
@@ -157,12 +172,7 @@ try {
       200,
       `installing ${id}`,
     )
-    const response = await expectStatus(
-      await fetch(`${origin}/api/components/${id}${path}`, { headers: { cookie } }),
-      200,
-      `GET /api/components/${id}${path}`,
-    )
-    return JSON.stringify(await response.json())
+    return call(id, path)
   }
 
   const info = JSON.parse(await installAndCall(probe, "/info")) as Record<string, unknown>
@@ -175,7 +185,19 @@ try {
   if (!Array.isArray(listed.accounts) || listed.accounts.length > 0) {
     throw new Error(`unexpected answer: ${accounts}`)
   }
-  console.log("probe and mail answered from the compiled binary")
+  // Adopted at start and disabled, as on any workspace that never used a calendar.
+  step("enable the adopted calendar and list its calendars")
+  await expectStatus(
+    await fetch(`${origin}/api/admin/components/calendar/enable`, {
+      method: "POST",
+      headers: { origin, cookie, "reauth-proof": await proof() },
+    }),
+    200,
+    "enabling calendar",
+  )
+  const calendars = await call("calendar", "/calendars")
+  if (calendars !== "[]") throw new Error(`unexpected answer: ${calendars}`)
+  console.log("probe, mail and calendar answered from the compiled binary")
 } catch (error) {
   failed = true
   console.error(error instanceof Error ? error.message : String(error))

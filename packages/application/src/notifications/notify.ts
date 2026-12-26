@@ -5,10 +5,7 @@
  */
 import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import { ValidationError } from "@audit/domain/errors"
-import type {
-  NotificationChannel,
-  NotificationKind,
-} from "@audit/domain/notifications/schema"
+import type { NotificationChannel, NotificationKind } from "@audit/domain/notifications/schema"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"

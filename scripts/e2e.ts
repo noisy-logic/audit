@@ -34,8 +34,9 @@ const mailOwnerEmail = "owner@e2e.test"
 const log = (message: string) => console.log(`[e2e] ${message}`)
 
 /**
- * The bundled components the server offers: the probe test component, and one that fails when it
- * starts, for the components spec.
+ * The bundled components the server offers: the probe test component, one that fails when it
+ * starts, for the components spec, Mail with its test seam, and Calendar, whose data the server
+ * adopts at start.
  */
 const buildComponents = async (): Promise<string> => {
   const out = await mkdtemp(join(tmpdir(), "audit-e2e-components-"))
@@ -60,6 +61,7 @@ const buildComponents = async (): Promise<string> => {
   )
   await buildComponent({ dir: broken, outDir: out })
   await buildMail(out)
+  await buildComponent({ dir: join(root, "components/calendar"), outDir: out })
   // The image runs as its own user, and `mkdtemp` folders are closed to others.
   await chmod(out, 0o755)
   return out

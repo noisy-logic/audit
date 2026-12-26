@@ -315,6 +315,7 @@
       "version": "2.1.0",
       "dependencies": {
         "@audit/application": "workspace:*",
+        "@audit/component-sdk": "workspace:*",
         "@audit/db": "workspace:*",
         "@audit/domain": "workspace:*",
         "@audit/infrastructure": "workspace:*",

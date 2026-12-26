@@ -159,7 +159,6 @@ export const userProfiles = pgTable(
     /** Vim keys in source mode. */
     editorVimKeys: boolean("editor_vim_keys").notNull().default(false),
     avatarFileId: uuid("avatar_file_id"),
-    icalTokenHash: text("ical_token_hash").unique(),
     lastSeenAt: timestamptz("last_seen_at"),
     deactivatedAt: timestamptz("deactivated_at"),
     deletedAt: timestamptz("deleted_at"),

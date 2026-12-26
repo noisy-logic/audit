@@ -212,11 +212,7 @@ export const itemDetailsOf = (componentId: string, ids: ReadonlyArray<string>) =
 const TITLES_MAX = 100
 
 /** The component's live items of its type `name` named by one of `titles` (lowercase). */
-export const titledItemsOf = (
-  componentId: string,
-  name: string,
-  titles: ReadonlyArray<string>,
-) =>
+export const titledItemsOf = (componentId: string, name: string, titles: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     if (titles.length > TITLES_MAX) {
       return yield* invalid(`At most ${TITLES_MAX} titles per call`, "titles")
