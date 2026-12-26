@@ -33,6 +33,10 @@ Start the component with `host.start(server)` and stop with `host.close()`. Then
 
 The [example's test](first-component.md#the-test) is a complete one.
 
+Inside `host.transaction` and `host.db.transaction` the test host refuses `fetch` and `host.net`
+calls with an error, as on the server they would hold a database connection while they wait
+([Store data](server-api.md#store-data)); make them before or after the transaction.
+
 ## Against the real server: `@audit/component-sdk/testing/server`
 
 `startTestServer({ components: [dir] })` starts the whole app on a fresh database, builds the

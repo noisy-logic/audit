@@ -13,6 +13,7 @@
  * component asks of them; their authorization is the app's, so test that through the real server
  * (`@audit/component-sdk/testing/server`).
  */
+import { AsyncLocalStorage } from "node:async_hooks"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { type Registered, contributionProblems } from "@audit/domain/components/contributions"
@@ -389,8 +390,46 @@ export interface TestHostOptions {
   readonly version?: string
 }
 
+/**
+ * Which transaction the code running now is inside, if any: set only for the transaction body
+ * and the work it starts, never for work started before or after it.
+ */
+const inTransaction = new AsyncLocalStorage<string>()
+
+/**
+ * Refuses a network call inside a transaction. On the server the transaction holds a database
+ * connection while the call waits, and a few such waits can take every connection.
+ */
+const refuseInTransaction = (call: string) => {
+  const where = inTransaction.getStore()
+  if (where === undefined) return
+  throw new Error(
+    `${call} inside ${where}: the transaction holds a database connection while the call waits, ` +
+      "and a few such waits can stop the whole server. Call it before or after the transaction " +
+      "(docs/components/server-api.md, Store data).",
+  )
+}
+
+let fetchGuarded = false
+
+/** `fetch` refuses inside a test host's transaction and behaves as before everywhere else. */
+const guardFetch = () => {
+  if (fetchGuarded) return
+  fetchGuarded = true
+  const original = globalThis.fetch
+  globalThis.fetch = Object.assign((...args: Parameters<typeof fetch>) => {
+    try {
+      refuseInTransaction("fetch")
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    return original(...args)
+  }, original)
+}
+
 /** A test host for the component `manifest` describes, with a database of its own. */
 export const createTestHost = async (options: TestHostOptions): Promise<TestHost> => {
+  guardFetch()
   const manifest = options.manifest
   const id = manifest.id
   const contributes = manifest.contributes ?? {}
@@ -880,8 +919,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(
           () =>
             (withDatabase
-              ? sql.begin((tx) => run(queries(tx as unknown as SQL)))
-              : run(queries(sql))) as never,
+              ? sql.begin((tx) =>
+                  inTransaction.run("host.db.transaction", () =>
+                    run(queries(tx as unknown as SQL)),
+                  ),
+                )
+              : inTransaction.run("host.db.transaction", () => run(queries(sql)))) as never,
         ),
     },
     transaction: <A>(run: (tx: ComponentTransaction) => Promise<A>) =>
@@ -901,10 +944,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
               pending.push({ type: `${id}:${eventName}`, data })
             },
           }
-          return run(tx).then((value) => {
-            emitted.push(...pending)
-            return value
-          })
+          return inTransaction
+            .run("host.transaction", () => run(tx))
+            .then((value) => {
+              emitted.push(...pending)
+              return value
+            })
         }
         return withDatabase
           ? (sql.begin((tx) => body(tx as unknown as SQL)) as Promise<A>)
@@ -1212,6 +1257,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     },
     net: {
       resolvePublic: async (hostname) => {
+        refuseInTransaction("host.net.resolvePublic")
         resolved.push(hostname)
         const addresses = dns.get(hostname.toLowerCase())
         if (addresses === undefined || addresses.length === 0) {
