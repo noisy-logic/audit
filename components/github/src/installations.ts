@@ -75,7 +75,7 @@ export class Installations {
       if (reply.status !== 200) break
       const body = reply.body as { installations?: ReadonlyArray<GitHubInstallation> }
       found = body.installations?.find((item) => item.id === id && item.app_id === app.appId)
-      url = nextPage(reply.link)
+      url = nextPage(reply.link, app.host)
     }
     if (found === undefined || found.account === null) {
       throw new InstallationRefused("Your GitHub account does not reach that installation")

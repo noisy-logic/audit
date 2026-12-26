@@ -8,7 +8,7 @@
 import type { LocalizedText } from "@audit/component-sdk/manifest"
 import type { LinkCard, ServerHost } from "@audit/component-sdk/server"
 import type { Apps } from "./apps.ts"
-import { type Credential, endpoints, RateLimited } from "./client.ts"
+import { type Credential, endpoints, RateLimited, withinApi } from "./client.ts"
 import {
   type GqlAnswer,
   type GqlCommit,
@@ -521,7 +521,10 @@ export class Cards {
       },
     )
     if (reply.status !== 301 || reply.location === null) return false
-    const moved = await this.apps.client.request(new URL(reply.location, api).href, {
+    // Followed only on the host's own API, as any redirect.
+    const location = new URL(reply.location, api).href
+    if (!withinApi(location, item.repository.host)) return false
+    const moved = await this.apps.client.request(location, {
       credential,
       signal,
     })

@@ -274,7 +274,7 @@ export class Repositories {
         await this.learn(found.host, repository, { app, installation })
         ids.push(repository.id)
       }
-      url = nextPage(reply.link)
+      url = nextPage(reply.link, found.host)
     }
     await this.host.db.query(
       `update repositories set app = null, installation = null

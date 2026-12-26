@@ -30,6 +30,15 @@ export const endpoints = (host: string): Endpoints =>
         graphql: `https://${host}/api/graphql`,
       }
 
+/**
+ * Whether an address GitHub gave (a redirect, the next page) is on the host's own API: same
+ * scheme, host and port, below the API's base. Anything else is not followed.
+ */
+export const withinApi = (url: string, host: string): boolean => {
+  const api = endpoints(host).api
+  return url.startsWith(`${api}/`) && new URL(url).origin === new URL(api).origin
+}
+
 /** The host of a request's address: `api.github.com` belongs to github.com. */
 const hostOf = (url: string) => {
   const name = new URL(url).hostname
@@ -111,12 +120,36 @@ export interface RequestOptions {
   readonly form?: Readonly<Record<string, string>>
   /** Sends `If-None-Match`; a 304 answer costs nothing against the limit. */
   readonly etag?: string | null
-  /** Follows redirects on the same host (renamed repositories); off to see where things moved. */
+  /** Follows redirects within the host's API (renamed repositories); off to see where things moved. */
   readonly follow?: boolean
   readonly signal?: AbortSignal
+  /** The largest answer read; a longer one is cut off and fails. */
+  readonly maxBytes?: number
 }
 
 const MAX_REDIRECTS = 3
+/** GitHub's answers the component asks for are far smaller: a page of 100 repositories, a batch of cards. */
+const MAX_BYTES = 8 * 1024 * 1024
+
+/** The answer's text, refused past `cap` bytes without reading further. */
+const readCapped = async (response: Response, cap: number): Promise<string> => {
+  const tooLarge = () => new GitHubError(response.status, "GitHub's answer is too large")
+  if (Number(response.headers.get("content-length") ?? 0) > cap) {
+    await response.body?.cancel()
+    throw tooLarge()
+  }
+  if (response.body === null) return ""
+  const chunks: Array<Uint8Array> = []
+  let size = 0
+  // Leaving the loop early cancels the rest of the body.
+  for await (const chunk of response.body) {
+    size += chunk.byteLength
+    if (size > cap) throw tooLarge()
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks).toString("utf8")
+}
+
 /** A secondary limit without `retry-after` waits at least this long (GitHub's advice). */
 const SECONDARY_WAIT_MS = 60_000
 
@@ -161,9 +194,9 @@ export class GitHubClient {
         reply.location !== null &&
         hop < MAX_REDIRECTS
       ) {
-        const next = new URL(reply.location, address)
-        if (hostOf(next.href) !== hostOf(address)) return reply
-        address = next.href
+        const next = new URL(reply.location, address).href
+        if (!withinApi(next, hostOf(address))) return reply
+        address = next
         continue
       }
       return reply
@@ -198,7 +231,7 @@ export class GitHubClient {
       ...(body === undefined ? {} : { body }),
       signal: AbortSignal.any(signals),
     })
-    const text = await response.text()
+    const text = await readCapped(response, options.maxBytes ?? MAX_BYTES)
     let parsed: unknown = null
     if (text !== "") {
       try {
@@ -295,12 +328,12 @@ export interface GraphQLError {
   readonly message: string
 }
 
-/** The next page of a paginated answer, from its `Link` header. */
-export const nextPage = (link: string | null): string | null => {
+/** The next page of a paginated answer, from its `Link` header, if it is on the host's API. */
+export const nextPage = (link: string | null, host: string): string | null => {
   if (link === null) return null
   for (const part of link.split(",")) {
     const match = /<([^>]+)>;\s*rel="next"/.exec(part)
-    if (match !== null) return match[1]!
+    if (match !== null) return withinApi(match[1]!, host) ? match[1]! : null
   }
   return null
 }

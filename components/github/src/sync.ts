@@ -45,6 +45,8 @@ const RECENT_MS = 5 * 60_000
 /** GitHub keeps deliveries for redelivery this long; older ones are not asked for. */
 const LOG_DAYS_MS = 3 * 24 * 60 * 60_000
 const LOG_PAGES = 3
+/** A delivery read back from the log carries its payload, which GitHub caps at 25 MB. */
+const DELIVERY_BYTES = 26 * 1024 * 1024
 /** Public repositories asked about again per run, the longest unchecked first. */
 const RECHECKS = 100
 
@@ -175,6 +177,7 @@ export class Sync {
         const detail = await this.apps.client.request(`${api}/app/hook/deliveries/${entry.id}`, {
           credential,
           signal,
+          maxBytes: DELIVERY_BYTES,
         })
         const body = detail.body as {
           request?: { payload?: Record<string, unknown> | null }
@@ -191,7 +194,7 @@ export class Sync {
       }
       if (missing.length === 0 || entries.length < (reply.body as ReadonlyArray<unknown>).length)
         break
-      url = nextPage(reply.link)
+      url = nextPage(reply.link, app.host)
     }
     await this.host.db.query(
       "update apps set last_log_at = now(), last_log_status = $2 where id = $1",

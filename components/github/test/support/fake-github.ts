@@ -124,6 +124,14 @@ export class FakeGitHub {
   logWorks = true
   /** Requests whose path (below the API's base) matches answer 502, as GitHub failing. */
   failing: RegExp | null = null
+  /**
+   * As a hostile host: where redirects point instead of the API's base, and the next page the
+   * installation's repository list names.
+   */
+  redirectBase: string | null = null
+  nextLink: string | null = null
+  /** Bytes of filler in each GraphQL answer, as a hostile host's endless answer. */
+  padding = 0
   /** How webhooks reach the server: over the network unless a test host takes them. */
   send: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init)
   /** How long user tokens live, in seconds. */
@@ -771,7 +779,10 @@ export class FakeGitHub {
         return Response.json({ message: "Bad credentials" }, { status: 401 })
       const installation = this.installations.get(credential.installation)!
       const repositories = [...installation.repos].map((id) => this.restRepo(this.repos.get(id)!))
-      return Response.json({ total_count: repositories.length, repositories })
+      return Response.json(
+        { total_count: repositories.length, repositories },
+        this.nextLink === null ? {} : { headers: { link: `<${this.nextLink}>; rel="next"` } },
+      )
     }
 
     if (segments[0] === "user") {
@@ -816,7 +827,7 @@ export class FakeGitHub {
         return new Response(null, {
           status: 301,
           headers: {
-            location: `${this.apiBase()}/repositories/${moved}${rest === "" ? "" : `/${rest}`}`,
+            location: `${this.redirectBase ?? this.apiBase()}/repositories/${moved}${rest === "" ? "" : `/${rest}`}`,
           },
         })
       }
@@ -879,7 +890,7 @@ export class FakeGitHub {
         return new Response(null, {
           status: 301,
           headers: {
-            location: `${this.apiBase()}/repositories/${moved.repo}/issues/${moved.number}`,
+            location: `${this.redirectBase ?? this.apiBase()}/repositories/${moved.repo}/issues/${moved.number}`,
           },
         })
       }
@@ -994,7 +1005,8 @@ export class FakeGitHub {
       }
       data[alias!] = answer
     }
-    return Response.json(errors.length === 0 ? { data } : { data, errors })
+    const filler = this.padding === 0 ? {} : { filler: "x".repeat(this.padding) }
+    return Response.json(errors.length === 0 ? { data, ...filler } : { data, errors, ...filler })
   }
 
   /** The queries the component sent, for checking batching. */

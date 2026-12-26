@@ -395,6 +395,39 @@ test("addresses keep working after a rename, a transfer of the repository and of
   })
 })
 
+test("GitHub's redirects and next pages are followed only on its own API, and its answers read only up to a size", async () => {
+  // As a hostile host would: redirects and next pages to another scheme, port or path.
+  fake.redirectBase = "http://api.github.com/elsewhere"
+  fake.nextLink = "https://api.github.com:8443/elsewhere/installation/repositories?page=2"
+  const outside = fake.repo("someone", "lib")
+  fake.item(outside, { title: "Elsewhere" })
+  fake.rename(outside, "someone-else", "library")
+  expect(await view(bo, "https://github.com/someone/lib/issues/1")).toMatchObject({
+    state: "connect",
+  })
+  fake.item(api, { title: "Huge" })
+  fake.item(api, { title: "Moving" })
+  const target = fake.repo("octo", "tracker")
+  fake.installations.get(fake.installationOf(api))!.repos.add(target.id)
+  fake.transfer(api, 2, target)
+  expect(await view(bo, "https://github.com/octo/api/issues/2")).toEqual({ state: "hidden" })
+  await fake.deliver("installation_repositories", {
+    action: "added",
+    installation: { id: fake.installationOf(api) },
+  })
+  await host.runJobs()
+  expect(fake.calls.filter((call) => call.path.includes("/elsewhere"))).toEqual([])
+
+  fake.padding = 9 * 1024 * 1024
+  expect(await view(bo, "https://github.com/octo/api/issues/1")).toEqual({ state: "hidden" })
+  // Nothing of it was kept: an answer of a sane size shows it.
+  fake.padding = 0
+  expect(await view(bo, "https://github.com/octo/api/issues/1")).toMatchObject({
+    state: "visible",
+    card: { title: "Huge" },
+  })
+})
+
 test("the picker finds what the person's own token sees, on the installed accounts only", async () => {
   fake.item(api, { title: "Search me public" })
   fake.item(vault, { title: "Search me private" })
