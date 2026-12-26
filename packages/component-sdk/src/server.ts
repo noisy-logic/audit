@@ -585,6 +585,32 @@ export function serviceRef(
   return version === undefined ? { id } : { id, version }
 }
 
+/**
+ * A typed reference to an extension point: a service one component owns (it is in the owner's
+ * `provides`, with its version) and many others implement (`implements` in theirs). `I` is what
+ * each implementation offers.
+ */
+export interface ExtensionRef<I> {
+  /** `<owner id>.<name>`, as in the manifests. */
+  readonly id: string
+  readonly extension: true
+  readonly __type?: (value: I) => I
+}
+
+/** `extensionRef<I>(id)`, for the owner and for every implementation alike. */
+export const extensionRef = <I extends object>(id: string): ExtensionRef<I> => ({
+  id,
+  extension: true,
+})
+
+/** One running implementation of an extension point, as its owner reaches it. */
+export interface Implementation<I> {
+  /** The component that implements it. */
+  readonly componentId: string
+  /** Its functions: each call is time limited and rejects once that component stops. */
+  readonly service: I
+}
+
 /** A typed reference to another component's event, `<component id>:<name>`. */
 export interface EventRef<Data> {
   readonly type: `${string}:${string}`
@@ -618,6 +644,19 @@ export interface ComponentServices {
   readonly require: <T extends object>(ref: ServiceRef<T>) => T
   /** A service the manifest lists as `optional`: `current` is `undefined` while it is missing. */
   readonly optional: <T extends object>(ref: ServiceRef<T>) => { readonly current: T | undefined }
+  /**
+   * Implements another component's extension point, declared in the manifest's `implements`.
+   * Functions only; the owner calls them, each call time limited.
+   */
+  readonly implement: <I extends object>(ref: ExtensionRef<I>, impl: I) => void
+  /**
+   * The running implementations of one of its own extension points (in its `provides`): those of
+   * enabled components whose `implements` range accepts the version it provides, at this moment.
+   * Ask again on every use; a component that stops drops out.
+   */
+  readonly implementations: <I extends object>(
+    ref: ExtensionRef<I>,
+  ) => ReadonlyArray<Implementation<I>>
 }
 
 // --- Hooks -----------------------------------------------------------------------------------

@@ -58,6 +58,7 @@ import type {
   ComponentEventOptions,
   ComponentJobContext,
   EventRef,
+  ExtensionRef,
   ComponentMethod,
   ComponentNotification,
   ComponentQueries,
@@ -322,6 +323,19 @@ export interface TestHost extends ServerHost {
   readonly provideService: <T extends object>(ref: ServiceRef<T>, impl: T) => void
   /** Stops offering it: calls reject with `ServiceUnavailable`. */
   readonly withdrawService: (id: string) => void
+  /**
+   * Implements one of the component's own extension points as another component would: what
+   * `host.services.implementations(ref)` lists, under `componentId`.
+   */
+  readonly provideImplementation: <I extends object>(
+    ref: ExtensionRef<I>,
+    componentId: string,
+    impl: I,
+  ) => void
+  /** That component stops: its implementation leaves the list and its calls reject. */
+  readonly withdrawImplementation: (service: string, componentId: string) => void
+  /** What the component itself implements of another's extension point (`implement`). */
+  readonly implementation: <I extends object>(ref: ExtensionRef<I>) => I
   readonly runCommand: (name: string, args?: ReadonlyArray<string>) => Promise<Array<string>>
   /** Runs its demo data as `ownerId`, the workspace's owner, who must be among `people`. */
   readonly runSeeds: (ownerId: string) => Promise<void>
@@ -594,6 +608,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   const transformers = new Map<string, (value: never, context: never) => Promise<unknown>>()
   const provided = new Map<string, object>()
   const external = new Map<string, object>()
+  const implemented = new Map<string, object>()
+  /** Fake implementations of its own extension points, by service, then by component. */
+  const implementers = new Map<string, Map<string, object>>()
   const itemTypes = new Map<string, ItemTypeImpl>()
   const cli = new Map<
     string,
@@ -762,12 +779,15 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         })
   }
 
-  const serviceProxy = <T extends object>(service: string): T =>
+  const serviceProxy = <T extends object>(
+    service: string,
+    target: () => object | undefined = () => external.get(service),
+  ): T =>
     new Proxy({} as T, {
       get: (_target, property) => {
         if (property === "then" || typeof property !== "string") return undefined
         return async (...args: ReadonlyArray<unknown>) => {
-          const impl = external.get(service) as Record<string, unknown> | undefined
+          const impl = target() as Record<string, unknown> | undefined
           if (impl === undefined) throw new ServiceUnavailable(service)
           const method = impl[property]
           if (typeof method !== "function")
@@ -1183,6 +1203,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       list.map((entry) => ({ type, durable: entry.durable })),
     ),
     services: [...provided.keys()],
+    implementations: [...implemented.keys()],
     cli: [...cli.keys()],
     seed: seeds.length > 0,
     ranker: rankFn !== undefined,
@@ -1621,6 +1642,21 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           },
         }
       },
+      implement: (ref, impl) => {
+        if (manifest.implements?.[ref.id] === undefined) {
+          throw new Error(`Extension point ${ref.id} is not declared in implements`)
+        }
+        implemented.set(ref.id, impl)
+      },
+      implementations: <I extends object>(ref: ExtensionRef<I>) => {
+        if (manifest.provides?.[ref.id] === undefined) {
+          throw new Error(`Extension point ${ref.id} is not declared in provides`)
+        }
+        return [...(implementers.get(ref.id)?.keys() ?? [])].map((componentId) => ({
+          componentId,
+          service: serviceProxy<I>(ref.id, () => implementers.get(ref.id)?.get(componentId)),
+        }))
+      },
     },
     hooks: {
       before: (hookName, handler, hookOptions) => {
@@ -1923,6 +1959,18 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     },
     provideService: (ref, impl) => void external.set(ref.id, impl),
     withdrawService: (service) => void external.delete(service),
+    provideImplementation: (ref, componentId, impl) => {
+      const list = implementers.get(ref.id) ?? new Map<string, object>()
+      list.set(componentId, impl)
+      implementers.set(ref.id, list)
+    },
+    withdrawImplementation: (service, componentId) =>
+      void implementers.get(service)?.delete(componentId),
+    implementation: <I extends object>(ref: ExtensionRef<I>) => {
+      const impl = implemented.get(ref.id)
+      if (impl === undefined) throw new Error(`It does not implement ${ref.id}`)
+      return impl as I
+    },
     runCommand: async (commandName, args = []) => {
       const command = cli.get(commandName)
       if (command === undefined) throw new Error(`No command ${commandName}`)

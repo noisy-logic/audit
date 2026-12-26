@@ -358,6 +358,38 @@ Calls have a time limit of 10 seconds and reject with `code: "service_unavailabl
 provider stops. A consumer whose required provider is missing is _blocked_ and starts when it is
 back; `host.services.optional(ref).current` is `undefined` while an optional one is missing.
 
+### Extension points
+
+Some services go the other way: one component owns a contract and many implement it, such as
+the tools each component offers the assistant. The owner declares it in `provides` with its
+version; each implementer declares `implements` with the range it was written for and registers
+its functions:
+
+```ts
+// In the calendar: the assistant may list events and propose new ones.
+const tools = extensionRef<AssistantToolProvider>("assistant.tools")
+host.services.implement(tools, { list: async () => …, run: async (name, person, input) => … })
+```
+
+The owner asks for the running implementations whenever it needs them:
+
+```ts
+for (const { componentId, service } of host.services.implementations(tools)) {
+  await service.list()
+}
+```
+
+`host.services.implementations(ref)` lists those of running components whose range accepts the
+owner's version; a component that stops drops out, and a call into it rejects with
+`service_unavailable`. Calls have the same time limit as other services.
+
+A person's handle passed in a service call, either way, arrives as the called component's own
+handle for that person, from the same request or delegation: the callee acts as them through its
+own host, which checks their rights at that moment, and the handle ends when the caller's would.
+An assistant's handle (`person.assistant()`) stays the assistant's, with its shorter list, also
+where the callee has no `assistant` permission of its own; a person's handle never becomes the
+assistant's in a component without it. `host.self` and handles of a third component do not cross.
+
 ## Reach other servers
 
 `host.net.fetch(url, init?)` sends a request under the address policy and needs the `network`

@@ -184,6 +184,7 @@ describe("component packages", () => {
       [{ manifestVersion: 1 }, "manifestVersion 1 is no longer supported"],
       [{ engines: { audit: ">=2.0.0" } }, "upper bound"],
       [{ provides: { "other.api": "1.0.0" } }, "not under its own id"],
+      [{ implements: { "probe.tools": "^1.0.0" } }, "implements its own service probe.tools"],
       [
         {
           contributes: {
