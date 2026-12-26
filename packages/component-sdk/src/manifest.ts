@@ -169,6 +169,12 @@ export interface ComponentContributions {
   readonly aliases?: ReadonlyArray<{ readonly path: string }>
   /** Its tables holding a person's data, by the column naming them (deletion and export). */
   readonly personalData?: ReadonlyArray<{ readonly table: string; readonly column: string }>
+  /**
+   * Its tables whose rows let a person in without a session (a feed token), by the column naming
+   * them: the host deletes those rows in the transaction that revokes the person's credentials or
+   * deactivates them, whatever the component's state.
+   */
+  readonly sessionlessAccess?: ReadonlyArray<{ readonly table: string; readonly column: string }>
   /** Columns naming another of its items besides the parent: purged together by retention. */
   readonly itemLinks?: ReadonlyArray<{
     readonly table: string

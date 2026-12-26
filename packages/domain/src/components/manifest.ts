@@ -378,6 +378,15 @@ export const ComponentContributions = Schema.Struct({
     Schema.Array(Schema.Struct({ table: OwnName, column: OwnName })).check(Schema.isMaxLength(30)),
   ),
   /**
+   * Its tables whose rows let a person in without a session (a calendar feed's token), by the
+   * column naming them: the host deletes those rows in the transaction that revokes the person's
+   * credentials or deactivates them (signing out everywhere, a link taken back), also while the
+   * component is stopped, disabled or uninstalled.
+   */
+  sessionlessAccess: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ table: OwnName, column: OwnName })).check(Schema.isMaxLength(10)),
+  ),
+  /**
    * Its tables' columns that name another of its items besides the item's parent (an edited
    * occurrence's series): retention purges such items together, or keeps them all while one is
    * live, also while it is disabled.

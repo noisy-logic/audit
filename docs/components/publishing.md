@@ -51,4 +51,5 @@ the new tables.
   its id to confirm.
 
 A person's data in its `personalData` tables is exported and deleted with them in every state
-until the purge.
+until the purge. The rows of its `sessionlessAccess` tables go whenever the person's access is
+withdrawn, in every state until the purge.

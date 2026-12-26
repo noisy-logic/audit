@@ -16,6 +16,7 @@ import { Context, Effect, Layer, type Scope } from "effect"
 import type { DemoSeed } from "./dev/seed-demo.ts"
 import type { PasswordBreaches } from "./admin/passwords.ts"
 import type { ComponentBundles, ComponentSchemas } from "./components/ports.ts"
+import { withdrawComponentAccess } from "./components/personal.ts"
 import type { AuthCipher, PasswordHasher } from "./identity/ports.ts"
 import type { ApplicationServices } from "./services.ts"
 import type { Sealed } from "./shared/secrets.ts"
@@ -245,10 +246,15 @@ export const followIndexing = (items: ReadonlyArray<IndexedRef>, reason: IndexRe
     }
   })
 
-/** Withdraws, in every contributor, what lets `userId` in without a session (`withdrawAccess`). */
+/**
+ * Withdraws what lets `userId` in without a session: in every feature (`withdrawAccess`) and in
+ * every installed component, from the tables its manifest declares (`sessionlessAccess`), so a
+ * stopped or disabled one is covered too. Runs in the transaction revoking their credentials.
+ */
 export const withdrawAccess = (userId: UserId) =>
   Effect.gen(function* () {
     for (const data of (yield* Contributions).all("personalData")) {
       if (data.withdrawAccess !== undefined) yield* data.withdrawAccess(userId)
     }
+    yield* withdrawComponentAccess(userId)
   })

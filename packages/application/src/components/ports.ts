@@ -398,7 +398,7 @@ export interface ComponentDataShape {
     tables: ReadonlyArray<PersonalTable>,
     userId: UserId,
   ) => Effect.Effect<Readonly<Record<string, ReadonlyArray<Record<string, unknown>>>>>
-  /** Deletes those rows; returns how many went. */
+  /** Deletes those rows (or a `sessionlessAccess` table's); returns how many went. */
   readonly erasePersonalRows: (
     componentId: ComponentId,
     tables: ReadonlyArray<PersonalTable>,
