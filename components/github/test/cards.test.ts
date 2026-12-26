@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { ComponentUser } from "@audit/component-sdk/server"
 import { FakeGitHub, type FakeRepo, type FakeUser } from "./support/fake-github.ts"
-import { parseAddress } from "../src/keys.ts"
+import { parseAddress, parseKey } from "../src/keys.ts"
 import { connect, makeHost, member, setUp, type TestHost } from "./support/host.ts"
 
 let fake: FakeGitHub
@@ -555,5 +555,28 @@ test("only https addresses are GitHub addresses, also where tracking parses them
   }
   expect(
     parseAddress(new URL("https://github.com/octo/api/issues/1"), hosts, () => undefined),
+  ).not.toBeNull()
+})
+
+test("`.` and `..` are never an owner or a repository, in addresses or keys", () => {
+  const hosts = new Set(["github.com"])
+  // `..git` and `...git` name `.` and `..` once `.git` is taken off.
+  for (const address of [
+    "https://github.com/octo/..git/issues/1",
+    "https://github.com/octo/...git/issues/1",
+  ]) {
+    expect(parseAddress(new URL(address), hosts, () => undefined)).toBeNull()
+  }
+  for (const given of [
+    "github.com/octo/./issue/1",
+    "github.com/octo/../issue/1",
+    "github.com/./api/issue/1",
+    "github.com/../api",
+  ]) {
+    expect(parseKey(given)).toBeNull()
+  }
+  expect(parseKey("github.com/octo/.github/issue/1")).not.toBeNull()
+  expect(
+    parseAddress(new URL("https://github.com/octo/.github/issues/1"), hosts, () => undefined),
   ).not.toBeNull()
 })

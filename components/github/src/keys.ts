@@ -65,7 +65,8 @@ const RESERVED = new Set([
 ])
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,38})$/
-const NAME = /^[A-Za-z0-9._-]{1,100}$/
+/** `.` and `..` are path segments, never names: they would name another place in a path. */
+const NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/
 const NUMBER = /^[1-9][0-9]{0,9}$/
 const SHA = /^[0-9a-f]{7,40}$/
 const LINES = /^L([1-9][0-9]{0,6})(?:-L([1-9][0-9]{0,6}))?$/
