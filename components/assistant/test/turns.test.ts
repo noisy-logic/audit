@@ -187,6 +187,23 @@ describe("conversations are their person's", () => {
     expect(world.model.prompts.length).toBe(before)
   })
 
+  test("deleting a conversation deletes its proposals and what they hold", async () => {
+    world.model.script.push({ call: { name: "slow__change", input: {} } }, { text: "Proposed." })
+    const conversationId = await conversation()
+    await eventsOf(await send(ana, conversationId))
+    const listed = async () =>
+      (
+        (await call(world, ana, "GET", `/proposals?conversationId=${conversationId}`))
+          .body as ReadonlyArray<unknown>
+      ).length
+    expect(await listed()).toBe(1)
+    expect((await call(world, ana, "DELETE", `/conversations/${conversationId}`)).status).toBe(204)
+    expect(await listed()).toBe(0)
+    expect(
+      await world.host.sql`select id from ai_proposals where conversation_id = ${conversationId}`,
+    ).toHaveLength(0)
+  })
+
   test("a page the person cannot see is refused as context exactly like a missing one", async () => {
     const secret = await coreItem(world, {
       type: "doc",

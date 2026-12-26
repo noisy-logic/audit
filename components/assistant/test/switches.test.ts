@@ -107,6 +107,44 @@ describe("generated interfaces", () => {
   })
 })
 
+describe("every entry point", () => {
+  const entryPoints = async () => [
+    (await call(world, ana, "POST", "/conversations", {})).body,
+    (
+      await call(world, ana, "POST", "/actions", {
+        surface: "editor",
+        action: "rewrite",
+        docId: crypto.randomUUID(),
+        selection: "Text.",
+      })
+    ).body,
+    (await call(world, ana, "PUT", "/upkeep", { enabled: true })).body,
+    (await call(world, ana, "PUT", `/projects/${crypto.randomUUID()}/digest`, { enabled: true }))
+      .body,
+  ]
+
+  test("refuses with AI off or over the budget, and no model is called", async () => {
+    const { body: settings } = await call(world, world.owner, "GET", "/admin/settings")
+    const before = world.model.prompts.length
+    try {
+      for (const changed of [{ enabled: false }, { monthlyTokenBudget: 0 }]) {
+        await call(world, world.owner, "PUT", "/admin/settings", {
+          ...(settings as object),
+          ...changed,
+        })
+        expect(await entryPoints()).toEqual(
+          Array.from({ length: 4 }, () => ({
+            error: expect.objectContaining({ code: "unavailable" }),
+          })),
+        )
+      }
+    } finally {
+      await call(world, world.owner, "PUT", "/admin/settings", settings)
+    }
+    expect(world.model.prompts.length).toBe(before)
+  })
+})
+
 describe("the call rate limit", () => {
   test("a person calling far too fast is stopped even with no budget set", async () => {
     const statuses: Array<number> = []

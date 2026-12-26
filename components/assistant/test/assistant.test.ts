@@ -296,6 +296,25 @@ describe("provider keys are the component's secrets", () => {
     expect(world.model.authorizations).toContain(`Bearer ${API_KEY}`)
   })
 
+  test("moving a provider to another address needs its key again", async () => {
+    const created = await call(world, world.owner, "POST", "/admin/providers", {
+      kind: "openai_compatible",
+      name: "Movable",
+      baseUrl: "https://a.models.test/v1",
+      apiKey: "sk-test-move-0001",
+      chatModel: "chat",
+    })
+    const path = `/admin/providers/${(created.body as { id: string }).id}`
+    const patch = (body: unknown) => call(world, world.owner, "PATCH", path, body)
+    expect((await patch({ baseUrl: "https://b.models.test/v1" })).status).toBe(400)
+    expect((await patch({ baseUrl: "https://b.models.test/v1", apiKey: "" })).status).toBe(400)
+    expect((await patch({ baseUrl: "https://a.models.test/v1", name: "Still" })).status).toBe(200)
+    expect(
+      (await patch({ baseUrl: "https://b.models.test/v1", apiKey: "sk-test-move-0002" })).status,
+    ).toBe(200)
+    await call(world, world.owner, "DELETE", path)
+  })
+
   test("only those who configure AI see or change providers", async () => {
     expect((await call(world, ana, "GET", "/admin/providers")).status).toBe(403)
     expect((await call(world, ana, "GET", "/admin/settings")).status).toBe(403)

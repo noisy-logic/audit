@@ -431,6 +431,77 @@ describe("the task and doc tools, on core", () => {
     expect(text).toContain(`#${channel!.name}`)
   })
 
+  test("a generated block keeps its links live; read with the switch off, in a tool or in the export it is text", async () => {
+    const answer = [
+      "Here is where the runbook stands.",
+      "",
+      "```openui-lang",
+      "root = Stack([table, chart])",
+      'table = Table(["Doc", "Open"], [["[[Runbook]]", 3]])',
+      'chart = BarChart("Open items", ["Runbook"], [Series("Open", [3])])',
+      "```",
+    ].join("\n")
+    const answerOf = async (conversationId: string) => {
+      const view = await json<{
+        messages: ReadonlyArray<{
+          role: string
+          parts: ReadonlyArray<{ type: string; text?: string }>
+        }>
+      }>(await owner("GET", `${BASE}/conversations/${conversationId}`))
+      return view.messages
+        .filter((message) => message.role === "assistant")
+        .flatMap((message) =>
+          message.parts.flatMap((part) => (part.type === "text" ? [part.text ?? ""] : [])),
+        )
+        .join("\n")
+    }
+    const { conversationId } = await turn(server.ownerCookie, { text: answer })
+    expect(await answerOf(conversationId)).toContain(`[[Runbook]]<!--audit:doc:${notesId}-->`)
+
+    await json(await owner("PATCH", `${BASE}/preferences`, { generativeUi: false }))
+    try {
+      const text = await answerOf(conversationId)
+      expect(text).not.toContain("```")
+      expect(text).toContain("**Open items**")
+      // The next turn replays it as text, without the instructions.
+      const before = model.prompts.length
+      model.script.push({ text: "Fine." })
+      const next = await owner("POST", `${BASE}/conversations/${conversationId}/messages`, {
+        text: "And now?",
+      })
+      await eventsOf(next)
+      expect(model.prompts[before]).not.toContain("openui")
+      expect(model.prompts[before]).toContain("[[Runbook]]")
+    } finally {
+      await json(await owner("PATCH", `${BASE}/preferences`, { generativeUi: true }))
+    }
+
+    // A block never reaches a tool's argument: the task's description gets its text version.
+    const [{ board_id: boardId }] = await server.db.superuser<Array<{ board_id: string }>>`
+      select board_id from tasks where id = ${ship}`
+    const proposed = await turn(
+      server.ownerCookie,
+      {
+        call: {
+          name: "create_task",
+          input: { boardId, title: "From a block", description: `Context:\n\n${answer}` },
+        },
+      },
+      { text: "Proposed." },
+    )
+    proposalOf(proposed.events)
+    const [stored] = await server.db.superuser<Array<{ input: unknown }>>`
+      select input from component_assistant.ai_proposals
+      where conversation_id = ${proposed.conversationId}`
+    expect(JSON.stringify(stored?.input)).toContain("Open items")
+    expect(JSON.stringify(stored?.input)).not.toContain("openui")
+
+    // The person's export holds the text version.
+    const exported = JSON.stringify(await json(await owner("GET", "/api/me/export")))
+    expect(exported).toContain("**Open items**")
+    expect(exported).not.toContain("openui-lang")
+  })
+
   test("a stored answer has its wikilinks resolved for the person it answers", async () => {
     const { conversationId } = await turn(server.ownerCookie, {
       text: "Start with [[OPS-1]] and [[Runbook]].",

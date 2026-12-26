@@ -325,6 +325,10 @@ export const createConfig = (host: ServerHost): Config => {
     if (row === undefined) throw notFound()
     const baseUrl =
       patch.baseUrl === undefined ? row.base_url : checkBaseUrl(row.kind, patch.baseUrl)
+    // The stored key never follows the provider to another address: whoever moves it gives it again.
+    if (baseUrl !== row.base_url && (patch.apiKey?.trim() ?? "") === "") {
+      throw invalid("Changing the base URL needs the API key again")
+    }
     let last4 = row.key_last4
     if (patch.apiKey !== undefined) {
       const apiKey = patch.apiKey.trim()
