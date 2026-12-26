@@ -158,6 +158,7 @@ export const NewTaskDialog = (props: {
                 .map((member) => ({
                   value: member.userId,
                   label: member.displayName,
+                  person: { name: member.displayName },
                 })),
             ]}
           />

@@ -7,3 +7,10 @@
 [data-route-focus]:focus {
   outline: none;
 }
+
+/* On phones the bottom bar (49 px over the safe area) is there: toasts rise above it. */
+@media (max-width: 47.99rem) {
+  html:has([data-phone-bar]) {
+    --toast-bottom: calc(3.0625rem + var(--safe-bottom) + 1rem);
+  }
+}

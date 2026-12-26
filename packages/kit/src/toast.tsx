@@ -98,7 +98,7 @@ export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
         limit={4}
         swipeDirection="right"
       >
-        <Toast.List class="fixed inset-x-4 bottom-4 z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-toast" />
+        <Toast.List class="fixed inset-x-4 bottom-(--toast-bottom) z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:w-toast" />
       </Toast.Region>
     </Portal>
   )

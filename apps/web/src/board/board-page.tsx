@@ -10,7 +10,8 @@ import { Menu, type MenuEntry } from "@audit/kit/menu"
 import { ConfirmDialog, Dialog } from "@audit/kit/dialog"
 import { Field, Input } from "@audit/kit/field"
 import { SegmentedControl } from "@audit/kit/choice"
-import { Breadcrumbs } from "@audit/kit/page"
+import { createMedia, PHONE } from "@audit/kit/media.ts"
+import { Breadcrumbs, PageHeader } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
 import { SidePanel } from "@audit/kit/sheet"
 import { entityActions } from "@audit/web-core/actions/entity"
@@ -91,6 +92,7 @@ import { projectRights, ProjectSkeleton, useProject } from "../projects/project-
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
 import { useTopBar } from "../shell/top-bar.tsx"
+import { useSidebarRail } from "../shell/sidebar-rail.ts"
 import { TaskDetailView } from "../tasks/task-detail.tsx"
 import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
 import { ColumnView } from "./board-column.tsx"
@@ -827,13 +829,8 @@ const BoardScreen = (
 
   // --- Side panel ------------------------------------------------------------------
   // From 1280 px the board makes room for the panel instead of going under it.
-  const wideScreen = window.matchMedia("(min-width: 80rem)")
-  const [wide, setWide] = createSignal(wideScreen.matches)
-  onMount(() => {
-    const follow = () => setWide(wideScreen.matches)
-    wideScreen.addEventListener("change", follow)
-    onCleanup(() => wideScreen.removeEventListener("change", follow))
-  })
+  const phone = createMedia(PHONE)
+  const wide = createMedia("(min-width: 80rem)")
   const [panelWidth, setPanelWidth] = createSignal(
     Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_WIDTH,
   )
@@ -871,7 +868,6 @@ const BoardScreen = (
     scrolled = undefined
     // Only when the board is still where it was moved to: a board scrolled by hand stays.
     if (board === undefined || moved === undefined) return
-    // The board has its full width back already, which may have pulled it short of `to`.
     const reachable = Math.min(moved.to, board.scrollWidth - board.clientWidth)
     if (Math.abs(board.scrollLeft - reachable) > 1) return
     // After the board took its full width back, so the way back is not cut short.
@@ -908,16 +904,19 @@ const BoardScreen = (
           if (props.search().task !== undefined) return
           const focus = document.activeElement
           if (id !== undefined && (focus === null || focus === document.body)) focusCard(id)
-          restoreScroll()
         }),
       ),
     )
   }
+  // Below 1280 px the panel covers the board: the sidebar gives up its width meanwhile.
+  useSidebarRail(() => props.search().task !== undefined)
   createEffect(
     on(
       () => props.search().task !== undefined,
       (open) => {
         if (!open) {
+          // The focus the panel gives back does not scroll, so the board goes back at once.
+          restoreScroll()
           setSettled(false)
           afterClose(panelTitle?.closest<HTMLElement>("[role='dialog']"))
           return
@@ -1017,135 +1016,170 @@ const BoardScreen = (
         "padding-inline-end": panelRoom() === 0 ? undefined : `${panelRoom()}px`,
       }}
     >
-      <h1 class="sr-only" tabIndex={-1} data-route-focus="">
-        {t`${props.project.name} board`}
-      </h1>
-      <div class="flex flex-col gap-3 border-b border-line px-4 py-3 md:px-8 lg:px-10">
-        <FilterBar
-          search={text()}
-          onSearchChange={typeText}
-          searchLabel={t`Search this board`}
-          filters={[
-            {
-              id: "assignee",
-              label: t`Assignee`,
-              single: true,
-              options: [
-                ...(me() === undefined ? [] : [{ value: me() as string, label: t`Me` }]),
-                ...(members.data ?? [])
-                  .filter((member) => member.userId !== me() && member.deactivatedAt === null)
-                  .map((member) => ({ value: member.userId, label: member.displayName })),
-              ],
-            },
-            {
-              id: "priority",
-              label: t`Priority`,
-              single: true,
-              options: PRIORITY_ORDER.map((value) => ({ value, label: priorityNames()[value] })),
-            },
-            {
-              id: "due",
-              label: t`Due`,
-              single: true,
-              options: [
-                { value: "overdue", label: t`Overdue` },
-                { value: "today", label: t`Today` },
-                { value: "week", label: t`Next 7 days` },
-              ],
-            },
-            ...(flatTags().length === 0
-              ? []
-              : [
-                  {
-                    id: "tag",
-                    label: t`Tag`,
-                    single: true,
-                    options: flatTags().map((path) => ({ value: path, label: `#${path}` })),
-                  },
-                ]),
-            ...((labels.data ?? []).length === 0
-              ? []
-              : [
-                  {
-                    id: "label",
-                    label: t`Label`,
-                    single: true,
-                    options: (labels.data ?? []).map((label) => ({
-                      value: label.id,
-                      label: label.name,
-                    })),
-                  },
-                ]),
-          ]}
-          active={activeFilters()}
-          onActiveChange={setFilters}
-          searchWidth="fixed"
-          after={
+      {/* Below 1280 px the open panel covers the board's end: the header keeps clear of it. */}
+      <div
+        class="@container px-4 py-3 md:px-8 lg:px-10"
+        style={{
+          "padding-inline-end":
+            props.search().task !== undefined && !wide() && !phone()
+              ? `${panelWidth() + 16}px`
+              : undefined,
+        }}
+      >
+        <PageHeader
+          size="compact"
+          title={
             <>
-              <span class="text-xs whitespace-nowrap text-fg-subtle tabular-nums">
-                {filtered()
-                  ? t`Showing ${shown()} of ${all()}`
-                  : plural(all(), { one: "# task", other: "# tasks" })}
-              </span>
-              <Show when={(savedViews.data ?? []).length > 0}>
-                <SegmentedControl
-                  label={t`Saved views`}
-                  value={props.search().view ?? ""}
-                  onChange={(value) => {
-                    const saved = savedViews.data?.find((candidate) => candidate.id === value)
-                    props.setSearch(saved === undefined ? {} : { ...saved.filter, view: saved.id })
-                  }}
-                  options={[
-                    { value: "", label: t`All tasks` },
-                    ...(savedViews.data ?? []).map((saved) => ({
-                      value: saved.id,
-                      label: saved.name,
-                    })),
-                  ]}
-                />
-              </Show>
-              <Show when={currentView() !== undefined && online()}>
-                <Menu
-                  placement="bottom-end"
-                  entries={[
-                    { label: t`Rename view…`, icon: Pencil, onSelect: () => setViewEdit("rename") },
-                    {
-                      label: t`Delete view…`,
-                      icon: Trash2,
-                      danger: true,
-                      onSelect: () => setViewEdit("delete"),
-                    },
-                  ]}
-                  trigger={(trigger) => (
-                    <IconButton
-                      {...trigger}
-                      label={t`Options for the view ${currentView()?.name ?? ""}`}
-                      icon={Ellipsis}
-                      size="sm"
-                    />
-                  )}
-                />
-              </Show>
+              <span class="sr-only">{t`${props.project.name} board`}</span>
+              <span aria-hidden="true">{props.project.name}</span>
             </>
           }
-          end={
-            <>
-              <Show when={filtered() && props.search().view === undefined}>
-                <Button size="sm" variant="ghost" onClick={() => setSavingView(true)}>
-                  {t`Save view`}
-                </Button>
-              </Show>
-              <Show when={editable()}>
-                <Button
-                  variant="primary"
-                  icon={Plus}
-                  class="max-md:hidden"
-                  onClick={() => update({ new: "task" })}
-                >
-                  {t`New task`}
-                </Button>
-              </Show>
-            </>
+          count={
+            filtered()
+              ? t`Showing ${shown()} of ${all()}`
+              : plural(all(), { one: "# task", other: "# tasks" })
+          }
+          actions={
+            <Show when={editable() && !phone()}>
+              {/* Short of room (the panel open beside it), the button keeps its icon only. */}
+              <Button
+                variant="primary"
+                icon={Plus}
+                class="@max-header:hidden"
+                onClick={() => update({ new: "task" })}
+              >
+                {t`New task`}
+              </Button>
+              <IconButton
+                variant="primary"
+                icon={Plus}
+                label={t`New task`}
+                class="@header:hidden"
+                onClick={() => update({ new: "task" })}
+              />
+            </Show>
+          }
+          toolbar={
+            <FilterBar
+              search={text()}
+              onSearchChange={typeText}
+              searchLabel={t`Search this board`}
+              filters={[
+                {
+                  id: "assignee",
+                  label: t`Assignee`,
+                  single: true,
+                  options: [
+                    ...(me() === undefined ? [] : [{ value: me() as string, label: t`Me` }]),
+                    ...(members.data ?? [])
+                      .filter((member) => member.userId !== me() && member.deactivatedAt === null)
+                      .map((member) => ({ value: member.userId, label: member.displayName })),
+                  ],
+                },
+                {
+                  id: "priority",
+                  label: t`Priority`,
+                  single: true,
+                  options: PRIORITY_ORDER.map((value) => ({
+                    value,
+                    label: priorityNames()[value],
+                  })),
+                },
+                {
+                  id: "due",
+                  label: t`Due`,
+                  single: true,
+                  options: [
+                    { value: "overdue", label: t`Overdue` },
+                    { value: "today", label: t`Today` },
+                    { value: "week", label: t`Next 7 days` },
+                  ],
+                },
+                ...(flatTags().length === 0
+                  ? []
+                  : [
+                      {
+                        id: "tag",
+                        label: t`Tag`,
+                        single: true,
+                        options: flatTags().map((path) => ({ value: path, label: `#${path}` })),
+                      },
+                    ]),
+                ...((labels.data ?? []).length === 0
+                  ? []
+                  : [
+                      {
+                        id: "label",
+                        label: t`Label`,
+                        single: true,
+                        options: (labels.data ?? []).map((label) => ({
+                          value: label.id,
+                          label: label.name,
+                        })),
+                      },
+                    ]),
+              ]}
+              active={activeFilters()}
+              onActiveChange={setFilters}
+              searchWidth="fixed"
+              size="base"
+              end={
+                <Show when={filtered() && props.search().view === undefined}>
+                  <Button size="sm" variant="ghost" onClick={() => setSavingView(true)}>
+                    {t`Save view`}
+                  </Button>
+                </Show>
+              }
+              after={
+                <>
+                  <Show when={(savedViews.data ?? []).length > 0}>
+                    <SegmentedControl
+                      label={t`Saved views`}
+                      value={props.search().view ?? ""}
+                      onChange={(value) => {
+                        const saved = savedViews.data?.find((candidate) => candidate.id === value)
+                        props.setSearch(
+                          saved === undefined ? {} : { ...saved.filter, view: saved.id },
+                        )
+                      }}
+                      options={[
+                        { value: "", label: t`All tasks` },
+                        ...(savedViews.data ?? []).map((saved) => ({
+                          value: saved.id,
+                          label: saved.name,
+                        })),
+                      ]}
+                    />
+                  </Show>
+                  <Show when={currentView() !== undefined && online()}>
+                    <Menu
+                      placement="bottom-end"
+                      entries={[
+                        {
+                          label: t`Rename view…`,
+                          icon: Pencil,
+                          onSelect: () => setViewEdit("rename"),
+                        },
+                        {
+                          label: t`Delete view…`,
+                          icon: Trash2,
+                          danger: true,
+                          onSelect: () => setViewEdit("delete"),
+                        },
+                      ]}
+                      trigger={(trigger) => (
+                        <IconButton
+                          {...trigger}
+                          label={t`Options for the view ${currentView()?.name ?? ""}`}
+                          icon={Ellipsis}
+                          size="sm"
+                        />
+                      )}
+                    />
+                  </Show>
+                </>
+              }
+            />
           }
         />
       </div>

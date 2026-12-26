@@ -18,7 +18,16 @@ import { SegmentedControl } from "@audit/kit/choice"
 import { DateField } from "@audit/kit/date"
 import { SearchField } from "@audit/kit/field"
 import { Popover } from "@audit/kit/popover"
-import { cx, field, fieldInput, iconButton, item, link, row } from "@audit/kit/recipes.ts"
+import {
+  cx,
+  field,
+  fieldInput,
+  iconButton,
+  item,
+  link,
+  quietField,
+  row,
+} from "@audit/kit/recipes.ts"
 import { MultiSelect, Select } from "@audit/kit/select"
 import { callApi } from "@audit/web-core/api"
 import { moveManyMutation } from "@audit/web-core/board/mutations"
@@ -403,7 +412,10 @@ const TitleField = (props: {
         readOnly={props.readOnly}
         aria-label={t`Title`}
         maxLength={300}
-        class="-mx-2 resize-none overflow-hidden rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-fg-strong outline-none wrap-anywhere field-quiet read-only:hover:bg-transparent"
+        class={cx(
+          quietField,
+          "-mx-2 resize-none overflow-hidden bg-transparent px-2 py-1 text-xl font-semibold text-fg-strong outline-none wrap-anywhere read-only:hover:bg-transparent",
+        )}
         onInput={(event) => setDraft(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(event) => {
@@ -625,7 +637,12 @@ const Checklist = (props: {
           </For>
         </ul>
         <Show when={props.editable}>
-          <div class="flex h-8.5 items-center gap-2 rounded-md px-1 text-fg-subtle field-quiet focus-within:text-fg">
+          <div
+            class={cx(
+              quietField,
+              "flex h-8.5 items-center gap-2 px-1 text-fg-subtle focus-within:text-fg",
+            )}
+          >
             <Plus size={16} aria-hidden="true" class="shrink-0" />
             <input
               value={text()}

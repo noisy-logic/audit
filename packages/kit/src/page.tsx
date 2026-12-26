@@ -25,7 +25,9 @@ export type PageHeaderProps = {
   badge?: JSX.Element
   /**
    * `compact`: one 36 px row with an 18 px title for a page whose content needs the height (a
-   * board), `toolbar` between the title and the actions.
+   * board), `toolbar` between the title and the actions. Short of room (a panel beside it,
+   * narrower than `--container-header`), the title truncates and the count is read, not shown,
+   * before the row wraps; children style themselves for it with `@max-header:`.
    */
   size?: "base" | "compact"
   /** Compact only: the page's own controls (search, filters), given the room the row has left. */
@@ -40,14 +42,22 @@ export type PageHeaderProps = {
 export const PageHeader = (props: PageHeaderProps) => {
   const compact = () => props.size === "compact"
   return (
-    <header class={cx("flex min-w-0 flex-col gap-1.5", props.class)}>
+    <header class={cx("flex min-w-0 flex-col gap-1.5", compact() && "@container", props.class)}>
       <div
         class={cx(
-          "flex min-h-9 min-w-0 flex-wrap items-center",
-          compact() ? "gap-x-3 gap-y-2" : "gap-x-4 gap-y-3",
+          "flex min-h-9 min-w-0 items-center",
+          // One row when compact: the toolbar wraps inside itself, once the title has given way. On
+          // phones the toolbar takes a row of its own.
+          compact() ? "gap-3 max-md:flex-wrap" : "flex-wrap gap-x-4 gap-y-3",
         )}
       >
-        <div class={cx("flex min-w-0 items-baseline", compact() ? "gap-2" : "gap-2.5")}>
+        <div
+          class={cx(
+            "flex min-w-0 items-baseline",
+            // Short of room, the title truncates (to 80 px) before the toolbar gives up anything.
+            compact() ? "min-w-20 shrink-99 gap-2" : "gap-2.5",
+          )}
+        >
           <Show when={props.icon}>
             {(icon) => {
               const Glyph = icon()
@@ -79,7 +89,7 @@ export const PageHeader = (props: PageHeaderProps) => {
           <Show when={props.count ?? props.subtitle}>
             <span
               class={cx(
-                compact() ? "text-base" : "text-lg",
+                compact() ? "text-base @max-header:sr-only" : "text-lg",
                 "min-w-0 truncate text-fg-subtle",
                 props.count !== undefined && "shrink-0 tabular-nums",
               )}
@@ -89,7 +99,7 @@ export const PageHeader = (props: PageHeaderProps) => {
           </Show>
         </div>
         <Show when={compact() && props.toolbar}>
-          <div class="flex min-w-0 flex-1 items-center">{props.toolbar}</div>
+          <div class="flex min-w-0 flex-auto items-center max-md:basis-full">{props.toolbar}</div>
         </Show>
         <Show when={props.actions}>
           <div class="ms-auto flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>

@@ -20,6 +20,7 @@ export const PhoneBar = (props: {
 }) => (
   <nav
     aria-label={t`Primary`}
+    data-phone-bar=""
     class="flex shrink-0 items-stretch gap-1 border-t border-line bg-surface px-2 pt-1 pb-(--safe-bottom) md:hidden"
   >
     <For each={props.entries()}>

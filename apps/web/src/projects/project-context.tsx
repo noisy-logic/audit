@@ -97,11 +97,13 @@ const ProjectNotFound = () => {
 /** The board's frame while the projects load: toolbar and columns where they will be. */
 export const ProjectSkeleton = () => (
   <div aria-busy="true" class="flex min-h-0 flex-1 flex-col">
-    <div class="flex h-14.5 items-center gap-2 border-b border-line px-6 lg:px-10">
-      <Skeleton class="h-6.5 w-64" />
+    {/* The board's header row: title, search and Filter, 36 px high. */}
+    <div class="flex h-9 box-content items-center gap-3 px-4 py-3 md:px-8 lg:px-10">
+      <Skeleton class="h-6.5 w-40" />
+      <Skeleton class="h-9 w-40 max-md:hidden" />
       <Skeleton class="h-6.5 w-20 rounded-full" />
     </div>
-    <div class="flex gap-3 px-6 py-4 lg:px-10">
+    <div class="flex gap-3 px-4 py-4 md:px-8 lg:px-10">
       {[0, 1, 2, 3].map(() => (
         <div class="flex w-72 shrink-0 flex-col gap-2 rounded-lg bg-elevated p-2 ring-1 ring-hairline">
           <Skeleton class="m-1 h-4 w-24" />

@@ -28,6 +28,6 @@ export const createReturnFocus = (open: () => boolean) => {
     opener = null
     if (target === null || !target.isConnected) return
     event.preventDefault()
-    target.focus()
+    target.focus({ preventScroll: true })
   }
 }

@@ -2,7 +2,7 @@ import type { BoardView } from "@audit/domain/tasks/schema"
 import { createAttachedRef } from "@audit/kit/attached.ts"
 import { BoardColumn, DropIndicator } from "@audit/kit/board"
 import type { MenuEntry } from "@audit/kit/menu"
-import { cx, fieldInput } from "@audit/kit/recipes.ts"
+import { cx, fieldInput, quietField } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { useStrings } from "@audit/kit/strings"
 import { t } from "@lingui/core/macro"
@@ -218,7 +218,8 @@ const QuickAdd = (props: {
   return (
     <div
       class={cx(
-        "flex h-9 items-center gap-2 rounded-lg px-2.5 text-fg-subtle field-quiet focus-within:text-fg pointer-coarse:min-h-11",
+        quietField,
+        "flex h-9 items-center gap-2 px-2.5 text-fg-subtle focus-within:text-fg pointer-coarse:min-h-11",
       )}
     >
       <Plus size={16} aria-hidden="true" class="shrink-0" />
