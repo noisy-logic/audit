@@ -263,6 +263,7 @@
       "name": "@audit/editor",
       "version": "2.1.0",
       "dependencies": {
+        "@audit/domain": "workspace:*",
         "@codemirror/state": "6.7.6",
         "@hocuspocus/transformer": "4.8.0",
         "@tiptap/core": "3.34.0",

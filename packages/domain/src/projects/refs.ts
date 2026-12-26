@@ -73,12 +73,60 @@ export const parseTaskRef = (text: string, project?: string | null): TaskRefPart
 
 /**
  * In running text, as on GitHub: a ref starts the text or follows a space, an opening bracket or a
- * quote, and no letter, digit, `-`, `/` or `#` follows its number. So `owner/repo#34` (GitHub's)
- * and `#343434abc` are not refs.
+ * quote, and no letter, digit, `_`, `-`, `/` or `#` follows its number (`#1_` is a tag). So
+ * `owner/repo#34` (GitHub's) and `#343434abc` are not refs.
  */
 const BEFORE = String.raw`(?<=^|[\s(\[{<"'“‘«])`
-const AFTER = String.raw`(?![\p{L}\p{N}\p{M}\-/#])`
+const AFTER = String.raw`(?![\p{L}\p{N}\p{M}_\-/#])`
 const IN_TEXT = new RegExp(String.raw`${BEFORE}(?:(${SLUG_TYPED}))?#(${NUMBER})${AFTER}`, "gu")
+
+const OPENS = /[\s([{<"'“‘«]/u
+const SLUG_CHAR = /[\p{L}\p{N}\p{M}-]/u
+const SLUG_WHOLE = new RegExp(String.raw`^${SLUG_TYPED}$`, "u")
+const NUMBER_AT = new RegExp(NUMBER, "y")
+const CLOSES = /[\p{L}\p{N}\p{M}_\-/#]/u
+/** Longest typed slug `taskRefAt` looks back over: a slug with marks and case, well past `SLUG_MAX`. */
+const TYPED_MAX = 240
+
+/** A ref in running text found at its `#` (`taskRefAt`); `slug` is `null` for `#34`. */
+export interface TaskRefAt {
+  readonly slug: string | null
+  readonly number: number
+  readonly start: number
+  readonly end: number
+}
+
+/**
+ * The ref whose `#` stands at `hash` in running text, by the rules of `findTaskRefs`, for a scanner
+ * that meets the `#` first: `#34` (`slug` `null`, the project is the caller's to know) or
+ * `engineering#34`. Nothing before `from` is part of it (the scanner took that text already);
+ * `opensAt(index)` lets the caller allow a start the character before it would refuse (after
+ * markup of its own).
+ */
+export const taskRefAt = (
+  text: string,
+  hash: number,
+  from = 0,
+  opensAt?: (index: number) => boolean,
+): TaskRefAt | null => {
+  if (text[hash] !== "#") return null
+  NUMBER_AT.lastIndex = hash + 1
+  const digits = NUMBER_AT.exec(text)
+  if (digits === null) return null
+  const end = hash + 1 + digits[0].length
+  if (end < text.length && CLOSES.test(text[end]!)) return null
+  const opens = (index: number) =>
+    index === 0 || OPENS.test(text[index - 1]!) || opensAt?.(index) === true
+  const number = Number(digits[0])
+  if (hash >= from && opens(hash)) return { slug: null, number, start: hash, end }
+  let start = hash
+  while (start > from && hash - start < TYPED_MAX && SLUG_CHAR.test(text[start - 1]!)) start -= 1
+  if (start === hash || !opens(start)) return null
+  const typed = text.slice(start, hash)
+  if (!SLUG_WHOLE.test(typed)) return null
+  const slug = readSlug(typed)
+  return slug === null ? null : { slug, number, start, end }
+}
 
 /** A ref found in text: what it names and where it stands. */
 export interface TaskRefMatch extends TaskRefParts {

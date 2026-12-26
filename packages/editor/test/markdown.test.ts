@@ -348,7 +348,8 @@ describe("wikilinks and embeds", () => {
     ).toEqual([
       wikilink({ title: "Plan", anchor: "Goals", alias: "the plan" }),
       text(" "),
-      wikilink({ targetType: "task", title: "ENG-142" }),
+      // Old task keys name nothing of their own: a note of that name, as in Obsidian.
+      wikilink({ title: "ENG-142" }),
       text(" "),
       wikilink({ targetType: "user", title: "ada" }),
       text(" "),
@@ -445,11 +446,108 @@ describe("wikilinks and embeds", () => {
 
 describe("tags", () => {
   test("#tags and nested tags; not inside words or all digits", () => {
-    expect(inline("#Area/sub-tag C# #123 x")).toEqual([
+    expect(inline("#Area/sub-tag C# #123x #1_ x")).toEqual([
       { type: "tag", attrs: { path: "area/sub-tag" } },
-      text(" C# #123 x"),
+      text(" C# "),
+      { type: "tag", attrs: { path: "123x" } },
+      text(" "),
+      { type: "tag", attrs: { path: "1_" } },
+      text(" x"),
     ])
     roundTrips(doc(para(text("a"), { type: "tag", attrs: { path: "x" } }, text("b"))))
+  })
+})
+
+const task = (title: string, targetId: string | null = null): JsonNode =>
+  wikilink({ targetType: "task", targetId, title })
+
+describe("task refs", () => {
+  test("engineering#34 and #34 in running text are task links, under GitHub's rules", () => {
+    expect(inline("engineering#34, (#7) “Ops#2” **eng#8** x")).toEqual([
+      task("engineering#34"),
+      text(", ("),
+      task("#7"),
+      text(") “"),
+      task("Ops#2"),
+      text("” "),
+      // Atoms carry no marks: the sanitiser drops them.
+      { ...task("eng#8"), marks: [{ type: "bold" }] },
+      text(" x"),
+    ])
+  })
+
+  test("what is not a ref stays text: GitHub's, inside words, followed by a word, code, escaped", () => {
+    for (const source of [
+      "owner/repo#34",
+      "x-y#",
+      "a.b#3",
+      "engineering#34abc",
+      "#034",
+      "#1234567890",
+      "engineering\\#34",
+      "\\#34",
+      "C#",
+    ]) {
+      expect(inline(source)).toEqual([text(source.replaceAll("\\", ""))])
+    }
+    expect(inline("`#343434` #fff")).toEqual([
+      text("#343434", "code"),
+      text(" "),
+      { type: "tag", attrs: { path: "fff" } },
+    ])
+  })
+
+  test("[[X#34]] and ![[X#34]] read as a heading until the server finds a project X", () => {
+    expect(inline("[[engineering#34|the bug]]")).toEqual([
+      wikilink({ title: "engineering", anchor: "34", alias: "the bug" }),
+    ])
+    expect(blocks("![[engineering#34]]")).toEqual([
+      {
+        type: "embed",
+        attrs: { targetType: "doc", targetId: null, anchor: "34", title: "engineering" },
+      },
+    ])
+    expect(inline("[[engineering/Guides/Onboarding]]")).toEqual([
+      wikilink({ title: "engineering/Guides/Onboarding" }),
+    ])
+  })
+
+  test("a task without its own text is written bare; with it, as a wikilink", () => {
+    const json = doc(
+      para(
+        text("x"),
+        task("Fix the login", ID),
+        text("9 "),
+        { type: "mention", attrs: { id: ID, type: "task", label: "Fix the login" } },
+        text(" "),
+        wikilink({ targetType: "task", targetId: ID, title: "Fix the login", alias: "it" }),
+      ),
+    )
+    const markdown = jsonToMarkdown(json, { resolveTitle: () => "engineering#34" })
+    expect(markdown).toBe("x<!---->engineering#34<!---->9 engineering#34 [[engineering#34|it]]\n")
+    expect(inline(markdown)).toEqual([
+      text("x"),
+      task("engineering#34"),
+      text("9 "),
+      task("engineering#34"),
+      text(" "),
+      wikilink({ title: "engineering", anchor: "34", alias: "it" }),
+    ])
+  })
+
+  test("lossless keeps the id after a bare ref and the written ref while unresolved", () => {
+    const json = doc(para(task("Engineering#34", ID), text(" and "), task("#3")))
+    expect(roundTrips(json)).toBe(`Engineering#34<!--audit:task:${ID}--> and #3\n`)
+    roundTrips(doc(para(wikilink({ targetType: "task", targetId: ID, title: "Fix it" }))))
+    roundTrips(
+      doc(para(wikilink({ targetType: "task", targetId: ID, title: "ops#2", alias: "that" }))),
+    )
+  })
+
+  test("text that looks like a ref is escaped", () => {
+    expect(roundTrips(doc(para(text("see engineering#34 and #2"))), "portable")).toBe(
+      "see engineering\\#34 and \\#2\n",
+    )
   })
 })
 
