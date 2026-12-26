@@ -11,6 +11,7 @@
  * link. When the person later holds more than a member (a promotion, a role, a team, ownership),
  * links an admin made and the owner never confirmed end, with the sessions that came through them.
  */
+import { withdrawAccess } from "../contributions.ts"
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { BUILTIN_PROVIDER, type LinkIdentityInput } from "@audit/domain/auth/schema"
 import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
@@ -232,7 +233,10 @@ export const unlinkIdentity = Command.make("auth.identity_unlinked", {
       yield* store.removeLink(link, new Date())
       // The built-in subject is the account: without its link its password, passkeys and second
       // factor are dead weight, and nothing may link it again from them.
-      if (link.provider === BUILTIN_PROVIDER) yield* store.revokeCredentials(link.userId)
+      if (link.provider === BUILTIN_PROVIDER) {
+        yield* store.revokeCredentials(link.userId)
+        yield* withdrawAccess(link.userId)
+      }
       yield* store.revokeUserSessions(link.userId, new Date())
       yield* record({
         action: "auth.identity_unlinked",
@@ -299,7 +303,10 @@ export const removeOwnIdentityLink = Command.make("auth.identity_unlinked", {
       const userId = yield* self("auth.identity_unlinked")
       const link = yield* findOwnLink(userId, linkId)
       yield* store.removeLink(link, new Date())
-      if (link.provider === BUILTIN_PROVIDER) yield* store.revokeCredentials(userId)
+      if (link.provider === BUILTIN_PROVIDER) {
+        yield* store.revokeCredentials(userId)
+        yield* withdrawAccess(userId)
+      }
       const ended = yield* store.revokeLinkSessions(userId, link, new Date())
       yield* record({
         action: "auth.identity_unlinked",

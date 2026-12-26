@@ -228,7 +228,8 @@ export interface AuthStoreShape {
 
   /**
    * After an automatic link, nothing from before may still sign in as the person: their built-in
-   * password, passkeys and second factor, reset tokens, iCal feed token and push subscriptions go.
+   * password, passkeys and second factor, reset tokens and push subscriptions go; what features
+   * let in without a session goes through their `withdrawAccess`.
    */
   readonly revokeCredentials: (userId: UserId) => Effect.Effect<void>
   /**

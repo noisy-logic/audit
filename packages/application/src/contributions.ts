@@ -80,8 +80,11 @@ export interface PersonalData {
     viewer: Actor,
     userId: UserId,
   ) => Effect.Effect<Readonly<Record<string, unknown>>, never, ContributionServices>
-  /** Withdraws what lets the person in without a session (a feed token) when deactivated. */
-  readonly deactivated?: (userId: UserId) => Effect.Effect<void, never, CommandServices>
+  /**
+   * Withdraws what lets the person in without a session (a feed token): when they are deactivated
+   * and when their credentials are revoked.
+   */
+  readonly withdrawAccess?: (userId: UserId) => Effect.Effect<void, never, CommandServices>
 }
 
 export interface NewProject {
@@ -234,5 +237,13 @@ export const followIndexing = (items: ReadonlyArray<IndexedRef>, reason: IndexRe
     if (items.length === 0) return
     for (const follower of (yield* Contributions).all("indexFollowers")) {
       yield* follower.indexed(items, reason)
+    }
+  })
+
+/** Withdraws, in every contributor, what lets `userId` in without a session (`withdrawAccess`). */
+export const withdrawAccess = (userId: UserId) =>
+  Effect.gen(function* () {
+    for (const data of (yield* Contributions).all("personalData")) {
+      if (data.withdrawAccess !== undefined) yield* data.withdrawAccess(userId)
     }
   })

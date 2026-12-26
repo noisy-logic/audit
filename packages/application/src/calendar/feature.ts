@@ -36,7 +36,7 @@ export const calendarFeature = defineFeature<CalendarStore | CalendarReads | Cal
             const rows = yield* (yield* CalendarReads).listExportEvents(viewer, userId)
             return { events: yield* maskRichFields(rows, ["description"]) }
           }),
-        deactivated: (userId) =>
+        withdrawAccess: (userId) =>
           Effect.asVoid(
             Effect.flatMap(Effect.service(CalendarStore), (store) =>
               store.updateIcalTokenHash(userId, null),
