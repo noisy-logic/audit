@@ -4,11 +4,12 @@ import { act, cleanup, fireEvent } from "@testing-library/react"
 import { renderWithProviders } from "../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock.
 const { useNavigationShortcuts } = await import("./shortcuts-keys.ts")
-const { setCommandPaletteOpen, useCommandPaletteOpen } = await import("./palette/palette-store.ts")
+const { commandPaletteOpen, setCommandPaletteOpen } = await import("@audit/web-core/palette/store")
+const { useStore } = await import("../lib/use-store.ts")
 
 function Harness() {
   useNavigationShortcuts()
-  const paletteOpen = useCommandPaletteOpen()
+  const paletteOpen = useStore(commandPaletteOpen)
   return (
     <div>
       <output aria-label="Palette">{paletteOpen ? "open" : "closed"}</output>

@@ -6,7 +6,7 @@ import { Schema } from "effect"
 import { DocNode } from "@audit/domain/docs/schema"
 import type { UnlinkedMention } from "@audit/domain/graph/schema"
 import type { DocId } from "@audit/domain/ids"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.

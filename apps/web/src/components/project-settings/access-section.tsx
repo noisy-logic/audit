@@ -22,10 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from "@audit/ui/table.tsx"
-import { callApi } from "../../lib/api.ts"
-import { membersQuery, projectAccessQuery, teamsQuery } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { membersQuery, projectAccessQuery, teamsQuery } from "@audit/web-core/queries"
 import { ErrorMessage, LoadingRows, SettingsCard } from "../feedback.tsx"
-import { invalidateProject } from "./invalidate.ts"
+import { invalidateProject } from "@audit/web-core/projects/invalidate"
 import { principalTypes, useSettingsLabels, workspaceRoles } from "./options.ts"
 
 export function AccessSection({ project }: { readonly project: ProjectDetail }) {

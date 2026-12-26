@@ -7,7 +7,7 @@ import type { DocId } from "@audit/domain/ids"
 import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { GraphView } from "./graph-view.tsx"
-import { graphQuery } from "./queries.ts"
+import { graphQuery } from "@audit/web-core/graph/queries"
 
 /**
  * The open doc and its neighbours (depth 1 or 2): docs, tasks, events, people and tags it links

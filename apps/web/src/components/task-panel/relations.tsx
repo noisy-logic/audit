@@ -8,11 +8,11 @@ import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { fieldWidth } from "../form.tsx"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
-import { taskListQuery } from "../../lib/queries.ts"
-import { invalidateTask } from "./queries.ts"
+import { taskListQuery } from "@audit/web-core/queries"
+import { invalidateTask } from "@audit/web-core/tasks/queries"
 
 type Kind = Relation["kind"]
 

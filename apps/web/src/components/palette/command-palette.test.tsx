@@ -2,13 +2,13 @@ import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { act, cleanup, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 import { member, seedShell } from "../shell/fixtures.ts"
 // Loaded after dom.ts registers the Lingui macro mock.
 const { SidebarProvider } = await import("@audit/ui/sidebar.tsx")
 const { CommandPalette } = await import("./command-palette.tsx")
-const { openCommandPalette } = await import("./palette-store.ts")
+const { openCommandPalette } = await import("@audit/web-core/palette/store")
 
 const HIT = {
   entityId: "0190a3c4-0000-7000-8000-000000000001",

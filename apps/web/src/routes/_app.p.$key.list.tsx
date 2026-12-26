@@ -7,25 +7,27 @@ import { useMemo, useState } from "react"
 import type { TaskId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { roleAtLeast } from "@audit/domain/roles"
-import type { ListTasksQuery, TaskGroup, TaskListResult } from "@audit/domain/tasks/schema"
+import type { ListTasksQuery } from "@audit/domain/tasks/schema"
+import { mergePages } from "@audit/web-core/tasks/list"
 import { Button } from "@audit/ui/button.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
 import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
-import { CLEARED_FILTERS, TaskFilterBar } from "../components/list/task-filter-bar.tsx"
+import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import {
+  CLEARED_FILTERS,
   countActiveFilters,
   parseCommentId,
   parseOpenTask,
   parseTaskSearch,
   withTaskSearch,
-} from "../components/list/task-search.ts"
+} from "@audit/web-core/tasks/search"
 import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
 import { WithProject } from "../components/list/with-project.tsx"
 import { useAnnounceResults } from "../components/list/announce-results.ts"
-import { taskNumber } from "../components/board/board-model.ts"
+import { taskNumber } from "@audit/web-core/board/model"
 import { LazyTaskSheet } from "../components/task-panel/lazy-task-sheet.tsx"
-import { boardsQuery, labelsQuery, membersQuery, taskListPagesQuery } from "../lib/queries.ts"
+import { boardsQuery, labelsQuery, membersQuery, taskListPagesQuery } from "@audit/web-core/queries"
 
 /**
  * The list query plus `task`, the number of the task open in the side panel, and `comment`, a
@@ -46,21 +48,6 @@ export const Route = createFileRoute("/_app/p/$key/list")({
   },
   component: ListPage,
 })
-
-/** Joins pages into one list: a group continued on a later page keeps its first place. */
-function mergePages(pages: ReadonlyArray<TaskListResult>): TaskGroup[] {
-  const groups = new Map<string, TaskGroup>()
-  for (const page of pages) {
-    for (const group of page.groups) {
-      const merged = groups.get(group.key)
-      groups.set(
-        group.key,
-        merged === undefined ? group : { ...merged, tasks: [...merged.tasks, ...group.tasks] },
-      )
-    }
-  }
-  return [...groups.values()]
-}
 
 function ListPage() {
   const { key } = Route.useParams()

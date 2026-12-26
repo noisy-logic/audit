@@ -1,7 +1,7 @@
 // Lingui's global instance, the one the app activates (see `src/i18n.ts`).
 import { i18n } from "@lingui/core"
-import { knownComponents } from "../../lib/extensions/known.ts"
-import { componentHref, localized, matchPage } from "../../lib/extensions/text.ts"
+import { knownComponents } from "@audit/web-core/extensions/known"
+import { componentHref, localized, matchPage } from "@audit/web-core/extensions/text"
 import type { Crumb } from "../shell/crumbs.ts"
 
 /**

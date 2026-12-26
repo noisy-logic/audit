@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { useMemo } from "react"
-import type { CalendarEntry } from "./calendar-model.ts"
+import type { CalendarEntry } from "@audit/web-core/calendar/model"
 import { DayRow } from "./day-row.tsx"
 import type { GridHandlers } from "./time-grid.tsx"
 

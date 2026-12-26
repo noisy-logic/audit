@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router"
-import { openHref } from "../../lib/entity-links.ts"
+import { openHref } from "@audit/web-core/entity-links"
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import {
   CommandDialog,
@@ -16,19 +16,28 @@ import {
 import { useTheme, type ThemeMode } from "@audit/ui/theme.tsx"
 import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { isWorkspaceAdmin } from "@audit/domain/roles"
-import { modKey } from "../../lib/platform.ts"
+import { modKey } from "@audit/web-core/platform"
 import type { Me } from "@audit/domain/identity/schema"
-import { LOCALE_NAMES, LOCALES, useChangeLocale } from "../../lib/locale.ts"
-import { projectsQuery } from "../../lib/queries.ts"
-import { quickFindQuery } from "../../lib/search.ts"
+import { LOCALE_NAMES, LOCALES } from "@audit/web-core/locale"
+import { useChangeLocale } from "../../lib/locale.ts"
+import { projectsQuery } from "@audit/web-core/queries"
+import { quickFindQuery } from "@audit/web-core/search"
 import {
+  commandPaletteOpen,
+  registerPaletteShortcut,
   setCommandPaletteOpen,
-  toggleCommandPalette,
-  useCommandPaletteOpen,
-} from "./palette-store.ts"
+} from "@audit/web-core/palette/store"
+import { useStore } from "../../lib/use-store.ts"
+import {
+  awaitsResults,
+  matchesQuery,
+  movesHighlight,
+  preferredRow,
+  SEARCH_DELAY_MS,
+} from "@audit/web-core/palette/match"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { useHitTitle } from "../chat/hit-title.ts"
-import { setQuickSwitcherOpen } from "../docs/quick-switcher.tsx"
+import { setQuickSwitcherOpen } from "@audit/web-core/docs/quick-switcher"
 import { useEntityTypeLabel } from "../search/entity-type.tsx"
 import { ComponentPaletteResults } from "../extensions/palette-results.tsx"
 import { todayIn, useOpenDailyNote } from "../docs/daily-note.tsx"
@@ -38,10 +47,9 @@ import {
   navEntriesFor,
   type LiveBadge,
   projectKeyFromPath,
-  useLiveBadge,
-  useNavigationEntries,
   viewOfGroup,
-} from "../shell/navigation.tsx"
+} from "@audit/web-core/navigation"
+import { useLiveBadge, useNavigationEntries } from "../shell/navigation.tsx"
 
 const THEMES: ReadonlyArray<ThemeMode> = ["light", "dark", "system"]
 
@@ -57,9 +65,6 @@ function LiveCount({ badge }: { readonly badge: LiveBadge }) {
   )
 }
 
-/** How long typing must pause before the palette searches. */
-const SEARCH_DELAY_MS = 150
-
 /** `value`, once it has stayed the same for `ms`. */
 const useSettled = (value: string, ms: number): string => {
   const [settled, setSettled] = useState(value)
@@ -68,40 +73,6 @@ const useSettled = (value: string, ms: number): string => {
     return () => clearTimeout(timer)
   }, [value, ms])
   return settled
-}
-
-/** Whether every word of `query` starts a word of `texts` (a label and its keywords). */
-const matchesQuery = (texts: ReadonlyArray<string>, query: string): boolean => {
-  const words = texts.join(" ").toLowerCase().split(/\s+/)
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((part) => part !== "")
-    .every((part) => words.some((word) => word.startsWith(part)))
-}
-
-/** Keys with which the person moves the highlighted row themselves. */
-const MOVE_KEYS: Readonly<Record<string, true>> = {
-  ArrowDown: true,
-  ArrowUp: true,
-  Home: true,
-  End: true,
-  PageDown: true,
-  PageUp: true,
-}
-
-/**
- * Which row is highlighted when the person has not moved it: a command whose name is exactly the
- * query, else the first search result, else cmdk's own pick (`undefined`, the first row).
- */
-export const preferredRow = (
-  query: string,
-  commands: ReadonlyArray<{ readonly value: string; readonly label: string }>,
-  firstHit: string | undefined,
-): string | undefined => {
-  const wanted = query.trim().toLocaleLowerCase()
-  if (wanted === "") return firstHit
-  return commands.find((command) => command.label.toLocaleLowerCase() === wanted)?.value ?? firstHit
 }
 
 /**
@@ -114,7 +85,7 @@ export const preferredRow = (
  */
 export function CommandPalette({ me }: { readonly me: Me }) {
   const { t } = useLingui()
-  const open = useCommandPaletteOpen()
+  const open = useStore(commandPaletteOpen)
   const [query, setQuery] = useState("")
   const navigate = useNavigate()
   const router = useRouter()
@@ -141,16 +112,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   const enterPending = useRef(false)
   const listRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault()
-        toggleCommandPalette()
-      }
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
+  useEffect(registerPaletteShortcut, [])
 
   const onOpenChange = (next: boolean) => {
     setCommandPaletteOpen(next)
@@ -269,14 +231,14 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   )
   const userRow = moved?.query === query ? moved.value : undefined
   const wanted = userRow ?? preferred
-  const exactCommand = preferred !== undefined && !preferred.startsWith("hit-")
-  // Results for this query are on their way: Enter should open the first of them, not whatever
-  // happens to be first before they arrive.
-  const waiting =
-    !emptyQuery &&
-    (searched !== query.trim() || hits.isFetching) &&
-    userRow === undefined &&
-    !exactCommand
+  const waiting = awaitsResults({
+    query,
+    searched,
+    fetching: hits.isFetching,
+    moved: userRow !== undefined,
+    preferred,
+    hitPrefix: "hit-",
+  })
 
   // Runs a deferred Enter on the row highlighted once the results are in.
   const target = wanted ?? pick
@@ -290,7 +252,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   }, [waiting, target])
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (MOVE_KEYS[event.key] === true || (event.ctrlKey && /^[jknp]$/.test(event.key))) {
+    if (movesHighlight(event)) {
       moving.current = true
     } else if (event.key === "Enter" && waiting) {
       event.preventDefault()

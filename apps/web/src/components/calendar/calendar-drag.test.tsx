@@ -2,7 +2,8 @@ import "../../../test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
 import { cleanup, fireEvent, render } from "@testing-library/react"
 import { createPortal } from "react-dom"
-import { useCalendarDrag, type DragState } from "./calendar-drag.ts"
+import type { DragState } from "@audit/web-core/calendar/drag"
+import { useCalendarDrag } from "./calendar-drag.ts"
 
 afterEach(cleanup)
 

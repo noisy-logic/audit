@@ -8,7 +8,7 @@ import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
-import { setupStatusQuery } from "../lib/queries.ts"
+import { setupStatusQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/forgot-password")({
   component: ForgotPasswordPage,

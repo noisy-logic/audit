@@ -13,11 +13,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Input } from "@audit/ui/input.tsx"
 import { Toolbar } from "@audit/ui/toolbar.tsx"
-import { callApi } from "../../lib/api.ts"
-import { errorKind } from "../../lib/errors.ts"
-import { openTab } from "./doc-tabs.ts"
-import { requestPaneCommand } from "./pane-commands.ts"
-import { invalidateDoc } from "./queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { errorKind } from "@audit/web-core/errors"
+import { openTab } from "@audit/web-core/docs/tabs"
+import { requestPaneCommand } from "@audit/web-core/docs/pane-commands"
+import { invalidateDoc } from "@audit/web-core/docs/queries"
+import { createTypeahead, rangeFrom } from "@audit/web-core/list-navigation"
 import { useLingui } from "@lingui/react/macro"
 import {
   DndContext,
@@ -57,7 +58,7 @@ import {
   type MoveTarget,
   type TreeNode,
   type TreeOrder,
-} from "./tree.ts"
+} from "@audit/web-core/docs/tree"
 
 interface DocTreeProps {
   readonly docs: ReadonlyArray<DocNode>
@@ -92,8 +93,6 @@ const ROW_ATTR = "data-doc-row"
 const TOP = "top"
 const BAR_BUTTON =
   "rounded px-1 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
-/** Typed letters within this many milliseconds search together ("ab" finds "About"). */
-const TYPEAHEAD_MS = 600
 
 /**
  * The file tree: docs as an indented tree, like Obsidian's file explorer, and one tab stop with
@@ -173,7 +172,7 @@ export const DocTree = ({
   // Set by Delete: its confirm takes focus away, and when it closes without a trigger to return
   // to, focus falls to the page; the tree takes it back once the row is gone.
   const restoreAfterDelete = useRef(false)
-  const typed = useRef({ text: "", at: 0 })
+  const [typeahead] = useState(createTypeahead)
   // Delete on a row; the count keys a fresh prompt for each press.
   const [deleteRequest, setDeleteRequest] = useState({ id: "", n: 0 })
 
@@ -248,11 +247,14 @@ export const DocTree = ({
   }
 
   const extendTo = (from: number, to: number) => {
-    const start = rows.findIndex((row) => row.doc.id === anchor.current)
-    const origin = start < 0 ? from : start
-    if (start < 0) anchor.current = rows[from]?.doc.id ?? null
-    const [low, high] = origin < to ? [origin, to] : [to, origin]
-    setSelected(new Set(rows.slice(low, high + 1).map((row) => row.doc.id)))
+    const range = rangeFrom(
+      rows.map((row) => row.doc.id),
+      anchor.current,
+      from,
+      to,
+    )
+    anchor.current = range.anchor
+    setSelected(new Set(range.selected))
   }
 
   const onTreeKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
@@ -272,7 +274,7 @@ export const DocTree = ({
     }
     const plain = !event.altKey && !event.ctrlKey && !event.metaKey
     // Any other key ends what was being typed.
-    if (event.key.length !== 1) typed.current = { text: "", at: 0 }
+    if (event.key.length !== 1) typeahead.reset()
     switch (event.key) {
       case "ArrowDown":
         if (!plain) return
@@ -326,22 +328,11 @@ export const DocTree = ({
         // Letters find the next row whose name starts with what was typed.
         if (!plain || event.key.length !== 1 || event.key === " ") return
         const now = event.timeStamp
-        const fresh = now - typed.current.at > TYPEAHEAD_MS
         // `?` opens the shortcut list (`ShortcutsHelp`) unless it continues a name being typed.
-        if (event.key === "?" && fresh) return
-        const typedText = fresh ? event.key : typed.current.text + event.key
-        typed.current = { text: typedText, at: now }
-        // One letter, or the same letter again and again, moves on to the next match; more
-        // letters refine this one.
-        const repeat = [...typedText].every((char) => char === event.key)
-        const text = repeat ? event.key : typedText
-        const needle = text.toLocaleLowerCase()
-        const from = repeat ? index + 1 : index
-        const name = (row: TreeNode) => (row.doc.title || t`Untitled`).toLocaleLowerCase()
-        const match =
-          rows.slice(from).find((row) => name(row).startsWith(needle)) ??
-          rows.slice(0, from).find((row) => name(row).startsWith(needle))
-        if (match !== undefined) focusRow(match.doc.id)
+        if (event.key === "?" && typeahead.fresh(now)) return
+        const names = rows.map((row) => (row.doc.title || t`Untitled`).toLocaleLowerCase())
+        const match = typeahead.find(event.key, now, names, index)
+        if (match !== undefined) focusRow(rows[match]!.doc.id)
       }
     }
     event.preventDefault()

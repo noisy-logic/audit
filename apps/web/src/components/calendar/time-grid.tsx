@@ -3,7 +3,8 @@ import { useLayoutEffect, useMemo, useRef } from "react"
 import { useNow } from "../../lib/use-now.ts"
 import { Temporal } from "temporal-polyfill"
 import type { EntityTarget } from "../actions/types.ts"
-import { useCalendarDrag, type DragState } from "./calendar-drag.ts"
+import type { DragState } from "@audit/web-core/calendar/drag"
+import { useCalendarDrag } from "./calendar-drag.ts"
 import {
   MINUTES_PER_DAY,
   SNAP_MINUTES,
@@ -11,7 +12,7 @@ import {
   onDay,
   snapMinute,
   type CalendarEntry,
-} from "./calendar-model.ts"
+} from "@audit/web-core/calendar/model"
 import { DayRow } from "./day-row.tsx"
 import { EventChip } from "./event-chip.tsx"
 

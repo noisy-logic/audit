@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
-import { openHref } from "../../lib/entity-links.ts"
-import { errorKind } from "../../lib/errors.ts"
+import { openHref } from "@audit/web-core/entity-links"
+import { errorKind } from "@audit/web-core/errors"
 import { toast } from "sonner"
 
 /** Runs one action's request and refreshes caches on success. */

@@ -7,8 +7,8 @@ import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
-import { callApi } from "../lib/api.ts"
-import { aiKeys, aiPreferencesQuery, aiStatusQuery } from "../lib/ai.ts"
+import { callApi } from "@audit/web-core/api"
+import { aiKeys, aiPreferencesQuery, aiStatusQuery } from "@audit/web-core/ai"
 
 export const Route = createFileRoute("/_app/settings/assistant")({
   staticData: { crumb: () => ({ label: tMacro`Assistant` }) },

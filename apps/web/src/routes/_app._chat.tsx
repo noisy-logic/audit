@@ -4,7 +4,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@audit/ui/
 import { ChatNav } from "../components/chat/chat-nav.tsx"
 import { ChatListRail } from "../components/chat/chat-list-rail.tsx"
 import { ChatPresenceProvider } from "../components/chat/chat-presence.tsx"
-import { readPanelLayout, writePanelLayout } from "../components/chat/panel-layout.ts"
+import { readPanelLayout, writePanelLayout } from "@audit/web-core/panel-layout"
 import { useKeyboardInset } from "../components/chat/use-keyboard-inset.ts"
 import { useMediaQuery, useWideScreen } from "../components/chat/use-wide-screen.ts"
 

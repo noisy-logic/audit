@@ -7,7 +7,7 @@ import type { DocId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
-import type { DocTab } from "./doc-tabs.ts"
+import type { DocTab } from "@audit/web-core/docs/tabs"
 
 /** Drag data type of a doc tab, so only tabs (not files or text) can be dropped on tab targets. */
 export const TAB_DRAG_TYPE = "application/x-audit-doc-tab"

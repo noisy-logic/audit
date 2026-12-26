@@ -8,9 +8,9 @@ import { TableCard } from "@audit/ui/table.tsx"
 import type { ComponentSearchGroup } from "@audit/domain/components/schema"
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { useEnabledComponents } from "../../lib/extensions/enabled.ts"
-import { componentHref, localized } from "../../lib/extensions/text.ts"
+import { componentHref, localized } from "@audit/web-core/extensions/text"
 
 const NONE: ReadonlyArray<ComponentSearchGroup> = []
 

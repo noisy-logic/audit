@@ -16,7 +16,7 @@ import { ShortcutsHelp } from "./shortcuts-help.tsx"
 import { useNavigationShortcuts } from "./shortcuts-keys.ts"
 import { QuickSwitcher } from "./docs/quick-switcher.tsx"
 import { DailyNoteShortcut } from "./docs/daily-note.tsx"
-import { useDocFocus } from "./docs/docs-focus.ts"
+import { useDocFocus } from "./docs/workspace-hooks.ts"
 
 // Installed components: loaded after the shell, so the shell stays inside its budget.
 const ComponentBridge = lazy(() => import("./extensions/bridge.tsx"))

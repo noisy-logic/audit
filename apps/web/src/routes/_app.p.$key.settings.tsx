@@ -21,7 +21,7 @@ import { Lock } from "lucide-react"
 import { minimumRole } from "@audit/domain/permissions"
 import { roleAtLeast } from "@audit/domain/roles"
 import { DailyNotesSection } from "../components/docs/daily-note.tsx"
-import { projectQuery, projectsQuery } from "../lib/queries.ts"
+import { projectQuery, projectsQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/p/$key/settings")({
   staticData: { crumb: () => ({ label: tMacro`Settings` }) },

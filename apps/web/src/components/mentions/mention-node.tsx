@@ -1,7 +1,6 @@
 import type { NodeViewProps } from "@tiptap/react"
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
 import type { EntityId } from "@audit/domain/ids"
-import { Mention as MentionNode } from "@audit/editor/extensions"
 import { EntityChip } from "./entity-chip.tsx"
 
 const stringAttr = (props: NodeViewProps, name: string): string => {
@@ -18,9 +17,5 @@ const MentionChip = (props: NodeViewProps) => {
   )
 }
 
-/** The shared mention node with a React chip view. */
-export const mentionNode = MentionNode.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(MentionChip, { as: "span" })
-  },
-})
+/** The mention chip, for `createEditorExtensions`. */
+export const mentionView = ReactNodeViewRenderer(MentionChip, { as: "span" })

@@ -5,8 +5,8 @@ import userEvent from "@testing-library/user-event"
 import type { BoardId, ColumnId, ProjectId, TaskId } from "@audit/domain/ids"
 import type { TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { allDayInstant, localDate } from "../../lib/calendar.ts"
-import { keys } from "../../lib/queries.ts"
+import { allDayInstant, localDate } from "@audit/web-core/calendar/calendar"
+import { keys } from "@audit/web-core/queries"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { SortableTaskCard } = await import("./task-card.tsx")
 

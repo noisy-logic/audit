@@ -4,10 +4,10 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { Backlink } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
-import { backlinkHref, linkTo } from "../../lib/entity-links.ts"
+import { backlinkHref, linkTo } from "@audit/web-core/entity-links"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { backlinksQuery } from "./queries.ts"
+import { backlinksQuery } from "@audit/web-core/docs/queries"
 import { BacklinkKinds } from "./backlink-kinds.tsx"
 
 interface BacklinksPanelProps {

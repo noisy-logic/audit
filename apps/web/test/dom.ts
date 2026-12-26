@@ -1,15 +1,12 @@
 import { mock } from "bun:test"
-import { enterDom } from "./dom-env.ts"
+import "@audit/web-core/test/dom"
+import { installToaster } from "../src/lib/toaster.ts"
 import * as lingui from "./lingui-macro.ts"
 
-// Import this file first in every component test. Its module runs once per `bun test` process,
-// so on its own the DOM would stay installed for every later file; the root preload
-// (scripts/test-dom-scope.ts) installs it again for each file that imports this one and takes it
-// away for every other file, so server tests keep Bun's own globals.
-enterDom()
-
+// Import this file first in every component test: it installs the DOM and the core macro's
+// stand-in (`@audit/web-core/test/dom`), the React macro's, and the toasts the app shows.
 mock.module("@lingui/react/macro", () => lingui)
-mock.module("@lingui/core/macro", () => ({ t: lingui.t, plural: lingui.plural }))
+installToaster()
 // The app keeps the first Mermaid it loads, so the stand-in must be there before any diagram is
-// drawn, whichever test file runs first. After `enterDom`: it patches happy-dom's `Node`.
+// drawn, whichever test file runs first. After the DOM: it patches happy-dom's `Node`.
 await import("./mermaid.ts")

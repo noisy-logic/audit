@@ -39,8 +39,9 @@ import {
   applySearchPatch,
   type SearchPatch,
 } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, membersQuery, teamMembersQuery, teamsQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, membersQuery, teamMembersQuery, teamsQuery } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 const TeamsSearch = Schema.Struct({
   q: Schema.optionalKey(Schema.String),
@@ -349,7 +350,7 @@ function TeamForm({
         name="name"
         label={t`Name`}
         required
-        maxLength={80}
+        maxLength={FIELD_LIMITS.teamName}
         value={name}
         onChange={(event) => {
           setName(event.currentTarget.value)
@@ -360,7 +361,7 @@ function TeamForm({
         name="slug"
         label={t`Slug`}
         required
-        maxLength={60}
+        maxLength={FIELD_LIMITS.teamSlug}
         pattern="[a-z0-9]+(-[a-z0-9]+)*"
         hint={<Trans>Lowercase letters, digits and dashes.</Trans>}
         value={slug}

@@ -29,10 +29,14 @@ import {
 import { TextField } from "../components/form.tsx"
 import { StatusBadge } from "../components/settings/parts.tsx"
 import { useMe } from "../components/use-me.ts"
-import { formatDate } from "../lib/format.ts"
+import { formatDate } from "@audit/web-core/format"
 import { authClient } from "../lib/auth.ts"
-import { relativeTime } from "../lib/inbox.ts"
-import { keys } from "../lib/queries.ts"
+import { relativeTime } from "@audit/web-core/inbox"
+import { keys } from "@audit/web-core/queries"
+import { describeAgent, FIELD_LIMITS } from "@audit/web-core/forms"
+
+/** Named as the translated messages name their placeholder. */
+const MIN_PASSWORD_LENGTH = FIELD_LIMITS.passwordMin
 
 export const Route = createFileRoute("/_app/settings/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },
@@ -40,7 +44,6 @@ export const Route = createFileRoute("/_app/settings/security")({
 })
 
 /** Password policy minimum; mirrors the `Password` schema in `@audit/domain/identity/schema`. */
-const MIN_PASSWORD_LENGTH = 10
 
 type AuthResult = {
   error: { message?: string | undefined; status?: number | undefined } | null
@@ -565,7 +568,7 @@ function PasskeysCard() {
         hint={t`For example "Work laptop", so you can tell them apart.`}
         value={name}
         onChange={(event) => setName(event.currentTarget.value)}
-        maxLength={60}
+        maxLength={FIELD_LIMITS.passkeyName}
       />
       {error !== null && (
         <p role="alert" className="text-sm text-danger">
@@ -584,35 +587,6 @@ function PasskeysCard() {
       />
     </SettingsCard>
   )
-}
-
-/** "Firefox on Linux" from a user agent string; the raw string when nothing is recognised. */
-function describeAgent(agent: string): { readonly label: string; readonly mobile: boolean } {
-  const browser = /Edg\//.test(agent)
-    ? "Edge"
-    : /OPR\//.test(agent)
-      ? "Opera"
-      : /Firefox\//.test(agent)
-        ? "Firefox"
-        : /Chrome\//.test(agent)
-          ? "Chrome"
-          : /Safari\//.test(agent)
-            ? "Safari"
-            : undefined
-  const os = /Android/.test(agent)
-    ? "Android"
-    : /iPhone|iPad|iPod/.test(agent)
-      ? "iOS"
-      : /Mac OS X/.test(agent)
-        ? "macOS"
-        : /Windows/.test(agent)
-          ? "Windows"
-          : /Linux/.test(agent)
-            ? "Linux"
-            : undefined
-  const mobile = /Mobi|Android|iPhone|iPad/.test(agent)
-  if (browser === undefined || os === undefined) return { label: agent, mobile }
-  return { label: `${browser} · ${os}`, mobile }
 }
 
 function SessionsCard() {

@@ -6,13 +6,13 @@ import { createContext, useContext, useMemo, type ReactNode } from "react"
 import type { EmbedContent } from "@audit/domain/docs/schema"
 import { EntityId, type TaskId } from "@audit/domain/ids"
 import { Schema } from "effect"
-import { docAnchorHref, docHref } from "../../lib/entity-links.ts"
-import { formatDateTime } from "../../lib/format.ts"
+import { docAnchorHref, docHref } from "@audit/web-core/entity-links"
+import { formatDateTime } from "@audit/web-core/format"
 import { useTimeZone } from "../use-me.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
 import { EntityChip } from "../mentions/entity-chip.tsx"
 import { FileAttachmentCard, TaskEmbedCard } from "./nodes.tsx"
-import { embedQuery } from "./queries.ts"
+import { embedQuery } from "@audit/web-core/docs/queries"
 
 /** Embeds inside embeds render this deep; a deeper one shows a link instead of its content. */
 export const MAX_EMBED_DEPTH = 3

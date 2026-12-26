@@ -10,7 +10,7 @@ import {
   type RecurrenceFreq,
   type RecurrenceState,
   type Weekday,
-} from "../../lib/calendar.ts"
+} from "@audit/web-core/calendar/calendar"
 import { FormFieldError, type FormCheck } from "../form.tsx"
 
 /** Weekday labels from a fixed UTC week (2024-01-01 is a Monday), in the UI locale. */

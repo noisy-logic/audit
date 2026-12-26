@@ -43,8 +43,9 @@ import {
 } from "@audit/ui/table.tsx"
 import { fieldWidth } from "../components/form.tsx"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
-import { aiKeys as assistantKeys } from "../lib/ai.ts"
-import { callApi } from "../lib/api.ts"
+import { aiKeys as assistantKeys } from "@audit/web-core/ai"
+import { callApi } from "@audit/web-core/api"
+import { FIELD_LIMITS, MONTH_PATTERN } from "@audit/web-core/forms"
 
 /** Query keys for this page. Kept local: nothing outside the AI admin page reads them. */
 const aiKeys = {
@@ -86,8 +87,6 @@ const PROVIDER_KINDS: readonly AiProviderKind[] = [
 
 /** Option value meaning "no provider". */
 const NO_PROVIDER = "none"
-
-const MONTH_PATTERN = /^\d{4}-\d{2}$/
 
 /** Translated labels for the enumerations this page shows. */
 function useAiLabels() {
@@ -805,7 +804,7 @@ function ProviderForm({
           id="aiProviderName"
           className={fieldWidth.md}
           required
-          maxLength={120}
+          maxLength={FIELD_LIMITS.aiProviderName}
           value={name}
           onChange={(event) => setName(event.currentTarget.value)}
         />
@@ -818,7 +817,7 @@ function ProviderForm({
           id="aiProviderBaseUrl"
           className={fieldWidth.lg}
           type="url"
-          maxLength={500}
+          maxLength={FIELD_LIMITS.aiProviderUrl}
           placeholder={t`Provider default`}
           value={baseUrl}
           onChange={(event) => setBaseUrl(event.currentTarget.value)}
@@ -838,7 +837,7 @@ function ProviderForm({
           className={fieldWidth.md}
           type="password"
           autoComplete="off"
-          maxLength={500}
+          maxLength={FIELD_LIMITS.aiProviderKey}
           required={!isEdit || baseUrlChanged}
           placeholder={
             baseUrlChanged
@@ -859,7 +858,7 @@ function ProviderForm({
           id="aiProviderChatModel"
           className={fieldWidth.md}
           required
-          maxLength={200}
+          maxLength={FIELD_LIMITS.aiModel}
           value={chatModel}
           onChange={(event) => setChatModel(event.currentTarget.value)}
         />
@@ -871,7 +870,7 @@ function ProviderForm({
         <Input
           id="aiProviderEmbeddingModel"
           className={fieldWidth.md}
-          maxLength={200}
+          maxLength={FIELD_LIMITS.aiModel}
           value={embeddingModel}
           onChange={(event) => setEmbeddingModel(event.currentTarget.value)}
         />

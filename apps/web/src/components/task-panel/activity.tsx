@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { Activity } from "lucide-react"
 import { EmptyState } from "../feedback.tsx"
-import { formatDateTime } from "../../lib/format.ts"
+import { formatDateTime } from "@audit/web-core/format"
 import { useTimeZone } from "../use-me.ts"
 import type { ActivityEntry } from "@audit/domain/tasks/schema"
 

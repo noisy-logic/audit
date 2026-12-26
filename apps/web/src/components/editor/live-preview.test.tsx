@@ -8,13 +8,13 @@ import { act, cleanup, fireEvent, waitFor } from "@testing-library/react"
 import * as Y from "yjs"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToYdoc, ydocToJson } from "@audit/editor/ydoc"
-import { serveApi } from "../../../test/api.ts"
-import { typeInto } from "../../../test/editor.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
+import { typeInto } from "../../../test/editor.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { baseExtensions } = await import("../docs/editor-extensions.ts")
-const { LivePreview, livePreviewKey } = await import("./live-preview.ts")
+const { LivePreview, livePreviewKey } = await import("@audit/web-core/editor/live-preview")
 
 type Marks = JsonNode["marks"]
 const doc = (...content: JsonNode[]): JsonNode => ({ type: "doc", content })

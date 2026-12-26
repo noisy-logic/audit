@@ -12,7 +12,7 @@ import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import type { ColumnId } from "@audit/domain/ids"
-import type { NewTaskInput } from "./board-mutations.ts"
+import type { NewTaskInput } from "@audit/web-core/board/mutations"
 
 export interface NewTaskColumn {
   readonly id: ColumnId

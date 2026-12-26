@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro"
-import { isMacPlatform, modKey } from "../../lib/platform.ts"
+import { isMacPlatform, modKey } from "@audit/web-core/platform"
 import type { ComponentType, ReactNode } from "react"
 
 /**

@@ -15,8 +15,9 @@ import {
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from "@audit/ui/menu.tsx"
-import { announce } from "../../lib/announce.ts"
-import { useBulkAction, type BulkAction } from "./board-mutations.ts"
+import { announce } from "@audit/web-core/announce"
+import { useBulkAction } from "./board-mutations.ts"
+import type { BulkAction } from "@audit/web-core/board/mutations"
 
 export interface BulkBarProps {
   /** The board the tasks sit on; `null` when they may come from several (My tasks). */

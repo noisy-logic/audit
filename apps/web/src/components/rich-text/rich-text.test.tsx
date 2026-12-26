@@ -4,9 +4,9 @@ import { act, cleanup, fireEvent, within } from "@testing-library/react"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { docKeys } from "../docs/queries.ts"
+import { docKeys } from "@audit/web-core/docs/queries"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { MarkdownText, RichText } = await import("./rich-text.tsx")

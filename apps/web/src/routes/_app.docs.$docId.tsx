@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Navigate } from "@tanstack/react-router"
 import type { DocId } from "@audit/domain/ids"
 import { DocsWorkspace } from "../components/docs/docs-page.tsx"
-import { docSearch } from "../components/docs/doc-search.ts"
-import { docQuery } from "../components/docs/queries.ts"
-import { projectsQuery } from "../lib/queries.ts"
+import { docSearch } from "@audit/web-core/docs/route-search"
+import { docQuery } from "@audit/web-core/docs/queries"
+import { projectsQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/docs/$docId")({
   validateSearch: docSearch,

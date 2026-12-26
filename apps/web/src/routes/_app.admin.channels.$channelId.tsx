@@ -8,9 +8,9 @@ import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
-import { initials } from "../components/shell/path.ts"
-import { formatDateTime } from "../lib/format.ts"
-import { adminChannelQuery, adminMessagesQuery } from "../lib/chat.ts"
+import { initials } from "@audit/web-core/path"
+import { formatDateTime } from "@audit/web-core/format"
+import { adminChannelQuery, adminMessagesQuery } from "@audit/web-core/chat/queries"
 
 export const Route = createFileRoute("/_app/admin/channels/$channelId")({
   component: AdminChannelPage,

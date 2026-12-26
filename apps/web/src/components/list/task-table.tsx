@@ -19,14 +19,15 @@ import {
   TableRow,
 } from "@audit/ui/table.tsx"
 import { Pending } from "../feedback.tsx"
-import { allDayDate } from "../../lib/calendar.ts"
-import { taskHref } from "../../lib/entity-links.ts"
+import { allDayDate } from "@audit/web-core/calendar/calendar"
+import { taskHref } from "@audit/web-core/entity-links"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
-import { taskNumber } from "../board/board-model.ts"
+import { taskNumber } from "@audit/web-core/board/model"
 import { useTaskText } from "./task-labels.ts"
-import { initials } from "../shell/path.ts"
+import { initials } from "@audit/web-core/path"
 import { useToday } from "../use-me.ts"
+import { stepRow } from "@audit/web-core/list-navigation"
 
 const CATEGORY_DOT: Readonly<Record<TaskCard["columnCategory"], string>> = {
   backlog: "border border-fg-muted",
@@ -97,17 +98,8 @@ export function TaskTable({
       ...(event.currentTarget.closest("table")?.querySelectorAll<HTMLElement>("[data-task-link]") ??
         []),
     ]
-    const index = links.indexOf(event.currentTarget)
-    const target =
-      event.key === "ArrowDown"
-        ? links[index + 1]
-        : event.key === "ArrowUp"
-          ? links[index - 1]
-          : event.key === "Home"
-            ? links[0]
-            : event.key === "End"
-              ? links.at(-1)
-              : undefined
+    const next = stepRow(event.key, links.indexOf(event.currentTarget), links.length)
+    const target = next === undefined ? undefined : links[next]
     if (target === undefined) return
     event.preventDefault()
     target.focus()

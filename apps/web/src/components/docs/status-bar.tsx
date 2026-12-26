@@ -23,10 +23,14 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@audit/ui/menu.tsx"
-import { backlinksQuery } from "./queries.ts"
-import { docStats, type TextStats } from "./doc-stats.ts"
-import type { SyncState } from "./sync-state.ts"
-import { otherUnsyncedTitles, subscribeUnsynced, unsyncedSnapshot } from "./unsynced-docs.ts"
+import { backlinksQuery } from "@audit/web-core/docs/queries"
+import { docStats, type TextStats } from "@audit/web-core/docs/stats"
+import type { SyncState } from "@audit/web-core/docs/sync-state"
+import {
+  otherUnsyncedTitles,
+  subscribeUnsynced,
+  unsyncedSnapshot,
+} from "@audit/web-core/docs/unsynced-docs"
 
 export type DocView = "read" | "edit" | "source"
 

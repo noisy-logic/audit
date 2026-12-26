@@ -7,14 +7,8 @@ import { MoreHorizontal } from "lucide-react"
 import { lazy, Suspense, useState } from "react"
 import { useChatUnreadTotal } from "../chat/chat-nav.tsx"
 import { useInboxUnreadCount } from "../inbox/nav-link.tsx"
-import {
-  entryPath,
-  isEntryActive,
-  navEntriesFor,
-  NavIcon,
-  type NavBadge,
-  useNavigationEntries,
-} from "./navigation.tsx"
+import { entryPath, isEntryActive, navEntriesFor, type NavBadge } from "@audit/web-core/navigation"
+import { NavIcon, useNavigationEntries } from "./navigation.tsx"
 
 // The drawer and its gesture code load on the first tap, so wide screens never download them.
 const MoreDrawer = lazy(() => import("./more-drawer.tsx"))

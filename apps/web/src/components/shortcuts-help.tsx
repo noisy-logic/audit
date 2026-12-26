@@ -9,30 +9,22 @@ import {
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
 import { Kbd, KbdGroup } from "@audit/ui/kbd.tsx"
-import { modKey } from "../lib/platform.ts"
-import { useNavigationEntries } from "./shell/navigation.tsx"
-import { isShortcutBlocked } from "./shortcuts-keys.ts"
+import { modKey } from "@audit/web-core/platform"
 import {
+  registerHelpShortcut,
   setShortcutsHelpOpen,
-  toggleShortcutsHelp,
-  useShortcutsHelpOpen,
-} from "./shortcuts-store.ts"
+  shortcutsHelpOpen,
+} from "@audit/web-core/shortcuts/help-store"
+import { useStore } from "../lib/use-store.ts"
+import { useNavigationEntries } from "./shell/navigation.tsx"
 
 /** Global `?` dialog listing shortcuts. Ignored while typing or inside other dialogs/menus. */
 export function ShortcutsHelp() {
   const { t } = useLingui()
-  const open = useShortcutsHelpOpen()
+  const open = useStore(shortcutsHelpOpen)
   const goEntries = useNavigationEntries().filter((entry) => entry.goKey !== undefined)
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "?" || isShortcutBlocked(event)) return
-      event.preventDefault()
-      toggleShortcutsHelp()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
+  useEffect(registerHelpShortcut, [])
 
   return (
     <Dialog open={open} onOpenChange={setShortcutsHelpOpen}>

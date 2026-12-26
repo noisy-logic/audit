@@ -1,6 +1,5 @@
 import type { NodeViewProps } from "@tiptap/react"
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
-import { Embed } from "@audit/editor/extensions"
 import { linkTargetOf } from "@audit/editor/links"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { EmbedBlock } from "./embed.tsx"
@@ -16,8 +15,5 @@ const EmbedView = (props: NodeViewProps) => {
   )
 }
 
-export const embedNode = Embed.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(EmbedView)
-  },
-})
+/** The embed card, for `createEditorExtensions`. */
+export const embedView = ReactNodeViewRenderer(EmbedView)

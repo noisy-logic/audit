@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import type { TextSurface } from "./text-surface.ts"
+import type { TextSurface } from "@audit/web-core/docs/text-surface"
 import type { AiProposalId, DocId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@audit/ui/dialog.tsx"

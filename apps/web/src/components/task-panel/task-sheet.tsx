@@ -6,8 +6,8 @@ import type { ReactNode } from "react"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@audit/ui/sheet.tsx"
-import { boardsQuery } from "../../lib/queries.ts"
-import { taskByNumberQuery } from "./queries.ts"
+import { boardsQuery } from "@audit/web-core/queries"
+import { taskByNumberQuery } from "@audit/web-core/tasks/queries"
 import { TaskLoadError, TaskPanel, TaskSkeleton } from "./task-panel.tsx"
 
 /** The default board's columns, for the status field and "Move to". */

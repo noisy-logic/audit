@@ -2,7 +2,7 @@ import { t as tMacro } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { createFileRoute } from "@tanstack/react-router"
 import { GlobalGraph } from "../components/graph/global-graph.tsx"
-import { parseGraphSearch } from "../components/graph/graph-search.ts"
+import { parseGraphSearch } from "@audit/web-core/graph/search"
 
 export const Route = createFileRoute("/_app/graph")({
   validateSearch: parseGraphSearch,

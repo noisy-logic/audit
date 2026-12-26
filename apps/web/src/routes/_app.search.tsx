@@ -17,10 +17,10 @@ import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/fe
 import { ComponentSearchResults } from "../components/extensions/search-results.tsx"
 import { FilterBar, FilterOptions } from "../components/filter-bar.tsx"
 import { EntityTypeIcon, useEntityTypeLabel } from "../components/search/entity-type.tsx"
-import { linkTo } from "../lib/entity-links.ts"
-import { callApi } from "../lib/api.ts"
-import { membersQuery, projectsQuery } from "../lib/queries.ts"
-import { searchKeys, snippetParts } from "../lib/search.ts"
+import { linkTo } from "@audit/web-core/entity-links"
+import { callApi } from "@audit/web-core/api"
+import { membersQuery, projectsQuery } from "@audit/web-core/queries"
+import { searchKeys, snippetParts } from "@audit/web-core/search"
 
 const PAGE_SIZE = 20
 const TYPING_DELAY = 300

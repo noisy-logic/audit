@@ -8,6 +8,10 @@ import { CircleCheck } from "lucide-react"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
+
+/** Named as the translated messages name their placeholder. */
+const MIN_PASSWORD_LENGTH = FIELD_LIMITS.passwordMin
 
 export const Route = createFileRoute("/reset-password")({
   validateSearch: Schema.toStandardSchemaV1(
@@ -15,8 +19,6 @@ export const Route = createFileRoute("/reset-password")({
   ),
   component: ResetPasswordPage,
 })
-
-const MIN_PASSWORD_LENGTH = 10
 
 /** Better Auth refused the reset; `code` says why, e.g. `INVALID_TOKEN`. */
 class ResetFailed extends Error {

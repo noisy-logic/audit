@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import type { DocId } from "@audit/domain/ids"
-import { docPreviewQuery } from "../docs/queries.ts"
+import { docPreviewQuery } from "@audit/web-core/docs/queries"
 import { RichText } from "../rich-text/rich-text.tsx"
 
 /**

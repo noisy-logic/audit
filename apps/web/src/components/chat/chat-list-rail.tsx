@@ -5,9 +5,9 @@ import { useState } from "react"
 import { Button } from "@audit/ui/button.tsx"
 import { Sheet, SheetContent, SheetTitle } from "@audit/ui/sheet.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { channelsQuery } from "../../lib/chat.ts"
+import { channelsQuery } from "@audit/web-core/chat/queries"
 import { ChatNav } from "./chat-nav.tsx"
-import { chatUnreadTotal } from "./chat-model.ts"
+import { chatUnreadTotal } from "@audit/web-core/chat/model"
 
 /**
  * Stands in for the channel list while a side pane is open on a screen narrower than `xl`.

@@ -2,8 +2,8 @@ import { useLingui } from "@lingui/react/macro"
 import { toast } from "sonner"
 import type { MarkdownMode } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
-import { errorKind } from "../../lib/errors.ts"
-import { responseError } from "../../lib/upload.ts"
+import { errorKind } from "@audit/web-core/errors"
+import { responseError } from "@audit/web-core/upload"
 
 /**
  * Downloads a vault `.zip`: a doc's subtree or a project's docs (`rootId`), or without one the

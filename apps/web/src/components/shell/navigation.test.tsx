@@ -2,7 +2,7 @@ import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { act, cleanup, waitFor, within } from "@testing-library/react"
 import { Puzzle } from "lucide-react"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 import { admin, member, seedShell } from "./fixtures.ts"
 // Loaded after dom.ts registers the Lingui macro mock.
@@ -11,9 +11,10 @@ const { AppSidebar } = await import("./app-sidebar.tsx")
 const { MobileTabBar } = await import("./mobile-tab-bar.tsx")
 const { default: MoreDrawer } = await import("./more-drawer.tsx")
 const { CommandPalette } = await import("../palette/command-palette.tsx")
-const { setCommandPaletteOpen } = await import("../palette/palette-store.ts")
-const { BUILT_IN_ENTRIES, navEntriesFor, navIcon, registerNavigationEntry, sidebarViewFor } =
-  await import("./navigation.tsx")
+const { setCommandPaletteOpen } = await import("@audit/web-core/palette/store")
+const { BUILT_IN_ENTRIES, navEntriesFor, registerNavigationEntry } =
+  await import("@audit/web-core/navigation")
+const { navIcon } = await import("./navigation.tsx")
 
 beforeEach(() => {
   localStorage.clear()
@@ -181,27 +182,7 @@ describe("navigation registry", () => {
     )
   })
 
-  test("runtime entries must stay inside the app and unknown icons fall back", () => {
-    expect(() =>
-      registerNavigationEntry({ id: "bad", label: "Bad", icon: "mail", path: "https://x.test" }),
-    ).toThrow()
-    expect(() =>
-      registerNavigationEntry({ id: "bad", label: "Bad", icon: "mail", path: "//x.test" }),
-    ).toThrow()
+  test("unknown icons fall back to the component icon", () => {
     expect(navIcon("not-an-icon")).toBe(Puzzle)
-  })
-})
-
-describe("sidebarViewFor", () => {
-  test("follows the URL", () => {
-    expect(sidebarViewFor("/")).toBe("workspace")
-    expect(sidebarViewFor("/docs/abc")).toBe("workspace")
-    expect(sidebarViewFor("/projects")).toBe("workspace")
-    expect(sidebarViewFor("/p/OPS/board")).toBe("project")
-    expect(sidebarViewFor("/p/OPS/t/12")).toBe("project")
-    expect(sidebarViewFor("/admin")).toBe("admin")
-    expect(sidebarViewFor("/admin/members")).toBe("admin")
-    expect(sidebarViewFor("/administrators")).toBe("workspace")
-    expect(sidebarViewFor("/settings/profile")).toBe("settings")
   })
 })

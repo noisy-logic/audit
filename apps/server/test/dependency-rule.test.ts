@@ -14,6 +14,9 @@
  * - `packages/editor`, `packages/genui` and `packages/i18n` are libraries shared by the web and the
  *   server: no `@audit/*` package and no runtime (`bun`, `node:*`, `Bun.`). Their own tests are not
  *   scanned.
+ * - `packages/web-core` is the browser logic every interface shares: no interface framework (React,
+ *   Solid, their bindings and the kits built on them), no app or kit package, no runtime. Its own
+ *   tests are not scanned.
  */
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -113,6 +116,33 @@ const sharedLibrary = allowOnly(
 
 const isTestFile = (path: string): boolean => /\.test\.[cm]?[jt]sx?$/.test(path)
 
+/** A package named after an interface framework: `react-dom`, `@tanstack/solid-query`, `lucide-react`… */
+const FRAMEWORK_NAME = /(?:^|[/@-])(?:react|solid)(?:$|[/-])/
+
+/** Interface packages whose names do not say so: kits, toasts, drag and drop, the app's own. */
+const INTERFACE_PACKAGES = [
+  "@audit/ui",
+  "@audit/web",
+  "@base-ui",
+  "@dnd-kit",
+  "@kobalte",
+  "cmdk",
+  "sonner",
+]
+
+/** Browser logic shared by the interfaces: no framework, no interface package, no runtime. */
+const frameworkFree = (specifier: string, target: string | undefined): string | undefined =>
+  target !== undefined ||
+  !(
+    FRAMEWORK_NAME.test(specifier) ||
+    firstMatch(specifier, INTERFACE_PACKAGES) !== undefined ||
+    specifier === "bun" ||
+    specifier.startsWith("bun:") ||
+    specifier.startsWith("node:")
+  )
+    ? undefined
+    : specifier
+
 const scopes: ReadonlyArray<Scope> = [
   {
     name: "domain",
@@ -198,6 +228,14 @@ const scopes: ReadonlyArray<Scope> = [
     forbidBun: true,
     excludes: isTestFile,
     violates: sharedLibrary,
+  },
+  {
+    name: "web-core",
+    dir: "packages/web-core/src",
+    packageDir: "packages/web-core",
+    forbidBun: true,
+    excludes: isTestFile,
+    violates: frameworkFree,
   },
   {
     name: "i18n",
@@ -413,5 +451,41 @@ describe("layer dependency rule", () => {
     expect(
       violationsIn(scopeNamed("db"), join(root, "packages/db/src/probe.ts"), schema.join("\n")),
     ).toEqual(["effect"])
+  })
+
+  test("the shared web logic stays free of every interface framework", () => {
+    const file = join(root, "packages/web-core/src/probe.ts")
+    const source = [
+      `import { useEffect } from "react"`,
+      `import { createRoot } from "react-dom/client"`,
+      `import { createSignal } from "solid-js"`,
+      `import { useQuery } from "@tanstack/react-query"`,
+      `import { createQuery } from "@tanstack/solid-query"`,
+      `import { useLingui } from "@lingui/react/macro"`,
+      `import { Button } from "@audit/ui/button.tsx"`,
+      `import { toast } from "sonner"`,
+      `import { Plus } from "lucide-react"`,
+      `import { DndContext } from "@dnd-kit/core"`,
+      `import { file } from "bun"`,
+      `import { QueryClient } from "@tanstack/query-core"`,
+      `import { t } from "@lingui/core/macro"`,
+      `import { Effect } from "effect"`,
+      `import { AuditApi } from "@audit/contracts/api"`,
+      `import { solidity } from "solidity-parser"`,
+      `import { store } from "./store.ts"`,
+    ].join("\n")
+    expect(violationsIn(scopeNamed("web-core"), file, source)).toEqual([
+      "@audit/ui/button.tsx",
+      "@dnd-kit/core",
+      "@lingui/react/macro",
+      "@tanstack/react-query",
+      "@tanstack/solid-query",
+      "bun",
+      "lucide-react",
+      "react",
+      "react-dom/client",
+      "solid-js",
+      "sonner",
+    ])
   })
 })

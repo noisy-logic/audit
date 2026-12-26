@@ -12,9 +12,9 @@ import {
 } from "workbox-precaching"
 import { registerRoute } from "workbox-routing"
 import { CacheFirst, type StrategyOptions } from "workbox-strategies"
-import { isAppRoute } from "./lib/app-shell.ts"
-import { catalogUrl, precacheEntries } from "./lib/precache-entries.ts"
-import { showInClient } from "./lib/worker-navigation.ts"
+import { isAppRoute } from "@audit/web-core/app-shell"
+import { catalogUrl, precacheEntries } from "@audit/web-core/precache-entries"
+import { showInClient } from "@audit/web-core/worker-navigation"
 
 interface PushPayload {
   readonly title?: string

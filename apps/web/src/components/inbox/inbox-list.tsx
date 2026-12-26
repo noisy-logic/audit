@@ -9,8 +9,8 @@ import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Kbd } from "@audit/ui/kbd.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { addDays, localDate } from "../../lib/calendar.ts"
-import { linkTo } from "../../lib/entity-links.ts"
+import { addDays, localDate } from "@audit/web-core/calendar/calendar"
+import { linkTo } from "@audit/web-core/entity-links"
 import {
   groupByDay,
   groupByItem,
@@ -18,17 +18,20 @@ import {
   relativeTime,
   snippetOf,
   type InboxGroup,
-} from "../../lib/inbox.ts"
+} from "@audit/web-core/inbox"
 import { useInboxActions } from "./actions.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
 import { ErrorMessage } from "../feedback.tsx"
-import { isShortcutBlocked } from "../shortcuts-keys.ts"
+import { registerShortcut } from "@audit/web-core/shortcuts/keys"
 import {
   NotificationAvatar,
   NotificationSentence,
   useNotificationParts,
 } from "./notification-text.tsx"
+
+/** The keys the inbox list answers to. */
+const INBOX_KEYS = ["j", "ArrowDown", "k", "ArrowUp", "x", "r", "e", "Escape"]
 
 /**
  * The inbox: one row per item, under a heading per day. j/k (or arrows) move between rows, Enter
@@ -110,7 +113,6 @@ export function InboxList({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isShortcutBlocked(event)) return
       const group = groups[index]
       if (group === undefined) return
       const targets = chosen.length > 0 ? chosenItems : group.items
@@ -140,8 +142,7 @@ export function InboxList({
           return
       }
     }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    return registerShortcut({ keys: INBOX_KEYS, run: onKeyDown })
     // Handlers close over the current rows; re-register when they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups, index, archived, selected])

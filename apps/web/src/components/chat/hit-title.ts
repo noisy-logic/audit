@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import type { SearchHit } from "@audit/domain/search/schema"
-import { channelsQuery } from "../../lib/chat.ts"
-import { channelTitle } from "./channel-title.ts"
+import { channelsQuery } from "@audit/web-core/chat/queries"
+import { channelTitle } from "@audit/web-core/chat/channel-title"
 
 /**
  * The name to show for a search hit or recent item. A direct message has no name of its own, so

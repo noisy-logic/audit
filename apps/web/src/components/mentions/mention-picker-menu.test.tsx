@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react
 import { Schema } from "effect"
 import type { EntityId } from "@audit/domain/ids"
 import { SearchHit, SearchResults } from "@audit/domain/search/schema"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { RichEditor } = await import("../task-panel/rich-editor.tsx")

@@ -4,7 +4,7 @@
  */
 import { useQuery } from "@tanstack/react-query"
 import type { AiConversationId } from "@audit/domain/ids"
-import { aiConversationQuery } from "../../lib/ai.ts"
+import { aiConversationQuery } from "@audit/web-core/ai"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { LiveTurnView, MessageView, type LiveTurn } from "./assistant-parts.tsx"
 

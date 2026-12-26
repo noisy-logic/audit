@@ -13,14 +13,14 @@ import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
-import { callApi } from "../../lib/api.ts"
-import { messageChangeKeys } from "../../lib/chat.ts"
-import { initials } from "../shell/path.ts"
+import { callApi } from "@audit/web-core/api"
+import { messageChangeKeys } from "@audit/web-core/chat/queries"
+import { initials } from "@audit/web-core/path"
 import { useTimeZone } from "../use-me.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { Composer } from "./composer.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
-import { formatMessageTime } from "./format-time.ts"
+import { formatMessageTime } from "@audit/web-core/chat/format-time"
 
 export const REACTION_EMOJIS = ["👍", "❤️", "🎉", "👀", "😂", "🙏"] as const
 /** The reactions offered right on the action row; the rest are one click further. */

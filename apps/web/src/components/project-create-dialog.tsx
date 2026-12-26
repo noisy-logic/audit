@@ -17,8 +17,9 @@ import { Select } from "@audit/ui/select.tsx"
 import { useState, type FormEvent } from "react"
 import { ErrorMessage } from "./feedback.tsx"
 import { fieldWidth, formValue, TextField } from "./form.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 /** Creates a project and opens its board. The server answers Forbidden without the capability. */
 export function ProjectCreateDialog({
@@ -95,13 +96,19 @@ export function ProjectCreateDialog({
             width="2xs"
             label={t`Key`}
             required
-            minLength={2}
-            maxLength={6}
+            minLength={FIELD_LIMITS.projectKeyMin}
+            maxLength={FIELD_LIMITS.projectKeyMax}
             pattern="[A-Za-z]{2,6}"
             autoCapitalize="characters"
             hint={<Trans>2 to 6 letters. Stored in uppercase.</Trans>}
           />
-          <TextField name="name" width="md" label={t`Name`} required maxLength={120} />
+          <TextField
+            name="name"
+            width="md"
+            label={t`Name`}
+            required
+            maxLength={FIELD_LIMITS.projectName}
+          />
           <div className="space-y-2">
             <Label htmlFor="visibility">
               <Trans>Visibility</Trans>

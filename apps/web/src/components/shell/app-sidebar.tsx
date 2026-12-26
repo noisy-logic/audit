@@ -41,23 +41,19 @@ import {
   User,
   UserPlus,
 } from "lucide-react"
-import { LOCALE_NAMES, LOCALES, useChangeLocale } from "../../lib/locale.ts"
-import { unsentWorkOf, type UnsentWork } from "../../lib/person-storage.ts"
-import { modKey } from "../../lib/platform.ts"
+import { LOCALE_NAMES, LOCALES } from "@audit/web-core/locale"
+import { useChangeLocale } from "../../lib/locale.ts"
+import { unsentWorkOf, type UnsentWork } from "@audit/web-core/person-storage"
+import { modKey } from "@audit/web-core/platform"
 import { ConfirmDialog } from "../actions/confirm-dialog.tsx"
-import { openCommandPalette } from "../palette/palette-store.ts"
-import { openShortcutsHelp } from "../shortcuts-store.ts"
-import {
-  entryPath,
-  isEntryActive,
-  navEntriesFor,
-  NavIcon,
-  useNavigationEntries,
-} from "./navigation.tsx"
-import { initials } from "./path.ts"
-import { signOut } from "./shell-hooks.ts"
-import { unsyncedDocCount } from "../docs/unsynced-docs.ts"
+import { openCommandPalette } from "@audit/web-core/palette/store"
+import { openShortcutsHelp } from "@audit/web-core/shortcuts/help-store"
+import { entryPath, isEntryActive, navEntriesFor } from "@audit/web-core/navigation"
+import { initials } from "@audit/web-core/path"
+import { signOut } from "@audit/web-core/sign-out-flow"
+import { unsyncedDocCount } from "@audit/web-core/docs/unsynced-docs"
 import { SidebarViews } from "./sidebar-views.tsx"
+import { NavIcon, useNavigationEntries } from "./navigation.tsx"
 
 /** Workspace name; its menu holds invites, the admin console, workspace settings and shortcuts. */
 function WorkspaceMenu({ me }: { readonly me: Me }) {

@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react"
 import type { CalendarId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
 import { AiTextDialog, useAiAction } from "../ai/ai-text-dialog.tsx"
-import { aiStatusQuery } from "../../lib/ai.ts"
+import { aiStatusQuery } from "@audit/web-core/ai"
 import { ErrorMessage } from "../feedback.tsx"
 
 /** Suggests an agenda for the calendar's meeting; the result is shown as text only. */

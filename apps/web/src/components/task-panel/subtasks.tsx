@@ -7,10 +7,10 @@ import type { TaskCard, TaskDetail } from "@audit/domain/tasks/schema"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { fieldWidth } from "../form.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { invalidateTask, subtasksQuery } from "./queries.ts"
+import { invalidateTask, subtasksQuery } from "@audit/web-core/tasks/queries"
 
 /** The trailing number of a human key such as `OPS-42`. */
 const numberOf = (key: string): string => key.slice(key.lastIndexOf("-") + 1)

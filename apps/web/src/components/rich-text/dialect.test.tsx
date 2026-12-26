@@ -5,9 +5,9 @@ import { cleanup, waitFor } from "@testing-library/react"
 import { EditorContent, useEditor } from "@tiptap/react"
 import { markdownToJson } from "@audit/editor/markdown"
 import { sanitizeRichDoc } from "@audit/editor/sanitize"
-import { serveApi } from "../../../test/api.ts"
-import { typeInto } from "../../../test/editor.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
+import { typeInto } from "../../../test/editor.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { RichText } = await import("./rich-text.tsx")

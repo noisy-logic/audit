@@ -14,9 +14,15 @@ import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../componen
 import { fieldWidth } from "../components/form.tsx"
 import { NOTIFICATION_KINDS, useKindText } from "../components/inbox/kind.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, notificationSettingsQuery } from "../lib/queries.ts"
-import { urlBase64ToBytes } from "../lib/push.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, notificationSettingsQuery } from "@audit/web-core/queries"
+import {
+  type PushState,
+  PushPermissionRefused,
+  pushStateOf,
+  subscribeToPush,
+  unsubscribeFromPush,
+} from "@audit/web-core/push"
 
 export const Route = createFileRoute("/_app/settings/notifications")({
   staticData: { crumb: () => ({ label: tMacro`Notifications` }) },
@@ -276,51 +282,23 @@ function QuietHoursCard({ settings }: { readonly settings: NotificationSettings 
   )
 }
 
-type PushState = "unsupported" | "denied" | "unconfigured" | "ready"
-
-function pushStateOf(settings: NotificationSettings): PushState {
-  const supported =
-    "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
-  if (!supported) return "unsupported"
-  if (Notification.permission === "denied") return "denied"
-  if (settings.pushPublicKey === null) return "unconfigured"
-  return "ready"
-}
-
 function PushCard({ settings }: { readonly settings: NotificationSettings }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const state = pushStateOf(settings)
+  const state = pushStateOf(settings.pushPublicKey)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.notificationSettings })
 
   const subscribe = useMutation({
-    mutationFn: async (publicKey: string) => {
-      const permission = await Notification.requestPermission()
-      if (permission !== "granted") throw new Error("permission")
-      const registration = await navigator.serviceWorker.ready
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToBytes(publicKey),
-      })
-      const { endpoint, keys: pushKeys } = subscription.toJSON()
-      const p256dh = pushKeys?.p256dh
-      const auth = pushKeys?.auth
-      if (endpoint === undefined || p256dh === undefined || auth === undefined) {
-        throw new Error("subscription")
-      }
-      await callApi((api) =>
-        api.notifications.subscribePush({ payload: { endpoint, p256dh, auth } }),
-      )
-    },
+    mutationFn: subscribeToPush,
     onSuccess: () => {
       setError(null)
       return refresh()
     },
     onError: (caught) => {
       setError(
-        caught instanceof Error && caught.message === "permission"
+        caught instanceof PushPermissionRefused
           ? t`Notifications are blocked for this site. Allow them in your browser settings.`
           : t`Could not turn on push notifications. Try again.`,
       )
@@ -328,14 +306,7 @@ function PushCard({ settings }: { readonly settings: NotificationSettings }) {
   })
 
   const unsubscribe = useMutation({
-    mutationFn: async () => {
-      const registration = await navigator.serviceWorker.ready
-      const subscription = await registration.pushManager.getSubscription()
-      if (subscription === null) return
-      const endpoint = subscription.endpoint
-      await callApi((api) => api.notifications.unsubscribePush({ payload: { endpoint } }))
-      await subscription.unsubscribe()
-    },
+    mutationFn: unsubscribeFromPush,
     onSuccess: () => {
       setError(null)
       return refresh()
