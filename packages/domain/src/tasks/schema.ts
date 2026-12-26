@@ -266,10 +266,13 @@ export const UpdateTaskInput = Schema.Struct({
 })
 export type UpdateTaskInput = typeof UpdateTaskInput.Type
 
-/** `afterTaskId` places the card after that card in the target column; `null` puts it first. */
+/**
+ * `afterTaskId` places the card after that card in the target column; `null` puts it first, and
+ * leaving it out puts it last (a client that has not loaded the column's end can still ask).
+ */
 export const MoveTaskInput = Schema.Struct({
   columnId: ColumnId,
-  afterTaskId: Schema.NullOr(TaskId),
+  afterTaskId: Schema.optionalKey(Schema.NullOr(TaskId)),
   version: Schema.optionalKey(Schema.Int),
 })
 export type MoveTaskInput = typeof MoveTaskInput.Type
@@ -342,8 +345,18 @@ export const BoardPage = Schema.Struct({
 })
 export type BoardPage = typeof BoardPage.Type
 
+const SavedFilterName = Schema.String.check(
+  Schema.isTrimmed(),
+  Schema.isMinLength(1),
+  Schema.isMaxLength(80),
+)
+
 export const CreateSavedFilterInput = Schema.Struct({
-  name: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(80)),
+  name: SavedFilterName,
   filter: ListTasksQuery,
 })
 export type CreateSavedFilterInput = typeof CreateSavedFilterInput.Type
+
+/** A saved view under a new name; its filter stays. */
+export const RenameSavedFilterInput = Schema.Struct({ name: SavedFilterName })
+export type RenameSavedFilterInput = typeof RenameSavedFilterInput.Type

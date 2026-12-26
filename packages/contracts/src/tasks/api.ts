@@ -17,6 +17,7 @@ import {
   Comment,
   CreateCommentInput,
   CreateSavedFilterInput,
+  RenameSavedFilterInput,
   CreateTaskInput,
   DeleteTaskInput,
   LinkInput,
@@ -209,6 +210,14 @@ export const TasksApi = HttpApiGroup.make("tasks")
     HttpApiEndpoint.post("createSavedFilter", "/api/projects/:projectId/saved-filters", {
       ...projectParams,
       payload: CreateSavedFilterInput,
+      success: SavedFilter,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("renameSavedFilter", "/api/saved-filters/:filterId", {
+      params: { filterId: EntityId },
+      payload: RenameSavedFilterInput,
       success: SavedFilter,
       error: CommandErrors,
     }),

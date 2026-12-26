@@ -404,7 +404,11 @@ export interface TaskStoreShape {
   readonly insertComment: (comment: NewComment) => Effect.Effect<void>
   readonly updateComment: (commentId: CommentId, patch: CommentPatch) => Effect.Effect<void>
   readonly insertSavedFilter: (filter: NewSavedFilter) => Effect.Effect<SavedFilterRow>
-  readonly findSavedFilterOwner: (filterId: EntityId) => Effect.Effect<UserId | undefined>
+  /** The saved view and whose it is, `undefined` when there is none. */
+  readonly findSavedFilter: (
+    filterId: EntityId,
+  ) => Effect.Effect<(SavedFilterRow & { readonly userId: UserId }) | undefined>
+  readonly renameSavedFilter: (filterId: EntityId, name: string) => Effect.Effect<SavedFilterRow>
   readonly deleteSavedFilter: (filterId: EntityId) => Effect.Effect<void>
   /**
    * Open, live tasks to remind about: due within a day and not yet reminded (`due_soon`), or past

@@ -113,8 +113,19 @@ export const tasksRealtime: RealtimeFeature = {
       ],
     },
     CommentChanged: { invalidate: (event) => [["task", event.taskId]] },
+    // The person's own saved views, changed in another of their tabs.
+    SavedFiltersChanged: { invalidate: () => [["saved-filters"]] },
   },
   get liveKeys() {
-    return [["boards"], ["board"], ["tasks"], ["task"], ...taskViewKeys(), ["mine"], ["labels"]]
+    return [
+      ["boards"],
+      ["board"],
+      ["tasks"],
+      ["task"],
+      ...taskViewKeys(),
+      ["mine"],
+      ["labels"],
+      ["saved-filters"],
+    ]
   },
 }

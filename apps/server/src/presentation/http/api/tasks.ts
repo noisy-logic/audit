@@ -41,6 +41,8 @@ export const tasksHandlers: GroupHandlers<"tasks", ServerServices> = {
   savedFilters: ({ params }) => taskQueries.savedFiltersOf(params.projectId),
   createSavedFilter: ({ params, payload }) =>
     taskCommands.createSavedFilter.execute({ projectId: params.projectId, ...payload }),
+  renameSavedFilter: ({ params, payload }) =>
+    taskCommands.renameSavedFilter.execute({ filterId: params.filterId, ...payload }),
   deleteSavedFilter: ({ params }) =>
     taskCommands.deleteSavedFilter.execute({ filterId: params.filterId }),
 }
