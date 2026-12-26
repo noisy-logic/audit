@@ -64,4 +64,16 @@ describe("SearchField", () => {
     expect(value()).toBe("")
     expectFocus(input)
   })
+
+  test("the clear button empties the field and puts focus back in it", async () => {
+    const [value, setValue] = createSignal("invoices")
+    const { screen, user } = render(() => (
+      <SearchField value={value()} onValueChange={setValue} placeholder="Search tasks" />
+    ))
+    const clear = screen.getByRole("button", { name: "Clear" })
+    clear.focus()
+    await user.keyboard("{Enter}")
+    expect(value()).toBe("")
+    expectFocus(screen.getByRole("searchbox", { name: "Search tasks" }))
+  })
 })

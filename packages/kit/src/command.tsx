@@ -169,8 +169,9 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                 class="min-h-0 flex-1 overflow-y-auto p-2 scroll-quiet"
               >
                 <For each={groups()}>
-                  {(group) => {
-                    const labelId = `${id}-${group.label}`
+                  {(group, index) => {
+                    // By position: a label with a space ("Go to") would name two ids.
+                    const labelId = `${id}-group-${index()}`
                     return (
                       <div role="group" aria-labelledby={labelId} class="pb-1">
                         <p
@@ -212,7 +213,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                 </Show>
                                 <span class="min-w-0 truncate">{item.label}</span>
                                 <Show when={item.hint}>
-                                  <span class="min-w-0 truncate text-sm text-fg-subtle">
+                                  <span class="max-w-1/2 shrink-0 truncate text-sm text-fg-subtle">
                                     {item.hint}
                                   </span>
                                 </Show>

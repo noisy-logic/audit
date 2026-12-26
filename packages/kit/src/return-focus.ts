@@ -1,4 +1,4 @@
-import { createEffect, on } from "solid-js"
+import { createRenderEffect, on } from "solid-js"
 
 /**
  * Overlays opened by their `open` prop (not by a Kobalte trigger) give focus back to the element
@@ -6,7 +6,8 @@ import { createEffect, on } from "solid-js"
  */
 export const createReturnFocus = (open: () => boolean) => {
   let opener: HTMLElement | null = null
-  createEffect(
+  // A render effect: it runs as `open` turns true, before the overlay mounts and moves focus.
+  createRenderEffect(
     on(open, (isOpen) => {
       if (
         isOpen &&
@@ -18,9 +19,15 @@ export const createReturnFocus = (open: () => boolean) => {
     }),
   )
   return (event: Event) => {
-    if (opener === null || !opener.isConnected) return
-    event.preventDefault()
-    opener.focus()
+    // Redrawn while the overlay was open (a list that renders its rows again): its successor,
+    // known by the same id, takes focus.
+    const target =
+      opener === null || opener.isConnected || opener.id === ""
+        ? opener
+        : document.getElementById(opener.id)
     opener = null
+    if (target === null || !target.isConnected) return
+    event.preventDefault()
+    target.focus()
   }
 }

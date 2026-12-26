@@ -1,4 +1,5 @@
 import type { Icon } from "@audit/kit/button"
+import type { EntityType } from "@audit/domain/entity"
 import { navIconName, type NavIconName } from "@audit/web-core/navigation"
 import type { AnyRouter } from "@tanstack/solid-router"
 import Archive from "lucide-solid/icons/archive"
@@ -78,8 +79,20 @@ declare module "@tanstack/solid-router" {
   interface StaticDataRouteOption {
     /** The route draws a page of its own (not a layout, a redirect or the catch-all). */
     readonly screen?: true
+    /** Search results of these types open on this page; the palette searches only for those. */
+    readonly opens?: ReadonlyArray<EntityType>
   }
 }
+
+/**
+ * The types of search result that have a page here: what the routes registered say they open, so
+ * the list grows by itself as pages and components' pages arrive.
+ */
+export const searchableTypes = (router: AnyRouter): ReadonlyArray<EntityType> => [
+  ...new Set(
+    Object.values(router.routesById).flatMap((route) => route.options.staticData?.opens ?? []),
+  ),
+]
 
 /**
  * Whether the app has a page for `path`. The sidebar, the phone tab bar, the palette and the `g`

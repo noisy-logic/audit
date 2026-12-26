@@ -3,7 +3,7 @@ import { parseCommentId } from "@audit/web-core/tasks/search"
 import { TaskPage } from "../tasks/task-page.tsx"
 
 export const Route = createFileRoute("/_app/p/$key/t/$number")({
-  staticData: { screen: true },
+  staticData: { screen: true, opens: ["task", "comment"] },
   validateSearch: (search: Record<string, unknown>): { comment?: string } => {
     const comment = parseCommentId(search["comment"])
     return comment === undefined ? {} : { comment }

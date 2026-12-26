@@ -217,8 +217,8 @@ test("Enter in the palette opens the first result, even when results come slowly
     })
     .toBe(true)
 
-  // Slow answers: each quick-find response arrives 800 ms late.
-  await page.route("**/api/search/quick*", async (route) => {
+  // Slow answers: each search response arrives 800 ms late.
+  await page.route("**/api/search?*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 800))
     await route.continue()
   })

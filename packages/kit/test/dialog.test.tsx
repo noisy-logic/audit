@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createSignal } from "solid-js"
+import { createSignal, Show } from "solid-js"
 import { Button } from "../src/button.tsx"
 import { ConfirmDialog, Dialog, TypedConfirmDialog } from "../src/dialog.tsx"
 import { Field, Input } from "../src/field.tsx"
@@ -39,6 +39,31 @@ describe("Dialog", () => {
     await settle()
     expect(screen.queryByRole("dialog")).toBeNull()
     expectFocus(opener)
+  })
+
+  test("gives focus back to the opener's successor when the page drew it again meanwhile", async () => {
+    const [open, setOpen] = createSignal(false)
+    const [version, setVersion] = createSignal(0)
+    const { screen, user } = render(() => (
+      <>
+        <Show when={version() + 1} keyed>
+          {(_version) => (
+            <Button id="card-7" onClick={() => setOpen(true)}>
+              Card
+            </Button>
+          )}
+        </Show>
+        <Dialog open={open()} onOpenChange={setOpen} title="Theme">
+          <p>Dark</p>
+        </Dialog>
+      </>
+    ))
+    await user.click(screen.getByRole("button", { name: "Card" }))
+    await settle()
+    setVersion(1)
+    await user.keyboard("{Escape}")
+    await settle()
+    expectFocus(screen.getByRole("button", { name: "Card" }))
   })
 })
 

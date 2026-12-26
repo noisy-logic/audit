@@ -4,7 +4,7 @@
 import { Content as AlertContent } from "@kobalte/core/alert-dialog"
 import * as Base from "@kobalte/core/dialog"
 import X from "lucide-solid/icons/x"
-import { createSignal, createUniqueId, Show, type JSX } from "solid-js"
+import { createSignal, createUniqueId, onCleanup, Show, type JSX } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { Button, IconButton } from "./button.tsx"
 import { Input } from "./field.tsx"
@@ -47,6 +47,16 @@ const Frame = (props: FrameProps) => {
   const returnFocus = createReturnFocus(() => props.open)
   let body: HTMLDivElement | undefined
   let footer: HTMLElement | undefined
+  const titleId = createUniqueId()
+  // A body taller than the dialog takes focus as a region, so it scrolls from the keyboard too.
+  const [scrolls, setScrolls] = createSignal(false)
+  const watchBody = (element: HTMLDivElement) => {
+    body = element
+    const measure = () => setScrolls(element.scrollHeight > element.clientHeight + 1)
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    onCleanup(() => observer.disconnect())
+  }
   // Opening starts on the first field of the body, else on the footer's first button (Cancel in a
   // confirmation), never on the header's close button.
   const focusFirst = (event: Event) => {
@@ -87,7 +97,7 @@ const Frame = (props: FrameProps) => {
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface ring-1 ring-fill short:flex-none short:overflow-visible">
               <header class="flex shrink-0 items-start gap-3 px-4.5 pt-4 pb-2">
                 <div class="min-w-0 flex-1">
-                  <Base.Title class="text-xl font-semibold text-fg-strong">
+                  <Base.Title id={titleId} class="text-xl font-semibold text-fg-strong">
                     {props.title}
                   </Base.Title>
                   <Show when={props.description}>
@@ -113,7 +123,10 @@ const Frame = (props: FrameProps) => {
               </header>
               <Show when={props.children}>
                 <div
-                  ref={(element) => (body = element)}
+                  ref={watchBody}
+                  tabIndex={scrolls() ? 0 : undefined}
+                  role={scrolls() ? "region" : undefined}
+                  aria-labelledby={scrolls() ? titleId : undefined}
                   class="min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-4.5 short:flex-none short:overflow-visible"
                 >
                   {props.children}

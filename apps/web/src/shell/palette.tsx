@@ -2,7 +2,8 @@ import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { CommandPalette, type CommandGroup, type CommandItem } from "@audit/kit/command"
 import { matchesQuery, preferredRow, SEARCH_DELAY_MS } from "@audit/web-core/palette/match"
 import { setCommandPaletteOpen } from "@audit/web-core/palette/store"
-import { quickFindQuery } from "@audit/web-core/search"
+import type { SearchHit } from "@audit/domain/search/schema"
+import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { useNavigate, useRouter } from "@tanstack/solid-router"
@@ -12,7 +13,7 @@ import FolderKanban from "lucide-solid/icons/folder-kanban"
 import History from "lucide-solid/icons/rotate-ccw-clock"
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
 import { usePaletteOpen } from "../lib/reactive.ts"
-import { hasScreen } from "./nav.ts"
+import { hasScreen, searchableTypes } from "./nav.ts"
 
 /** Commands the open page offers in the palette ("Create task" on a board). */
 const [pageSources, setPageSources] = createSignal<
@@ -57,9 +58,33 @@ export const Palette = (props: PaletteProps) => {
   }
   onCleanup(() => window.clearTimeout(timer))
 
-  // With nothing typed the server answers with the recent items.
-  const hits = useQuery(() => ({ ...quickFindQuery(searched()), enabled: open() }))
-  const shownHits = createMemo(() => (hits.data ?? []).filter((hit) => hasScreen(router, hit.url)))
+  // With nothing typed the server answers with the recent items. Typed, it is asked only for the
+  // types this interface has a page for, so its limit is not spent on results that would be
+  // left out (a calendar event, a doc).
+  const types = searchableTypes(router).join(",")
+  const recents = useQuery(() => ({
+    ...quickFindQuery(""),
+    enabled: open() && searched() === "",
+  }))
+  const found = useQuery(() => ({
+    ...searchResultsQuery({ q: searched(), types, limit: 20 }),
+    enabled: open() && searched() !== "",
+    staleTime: 15_000,
+  }))
+  const hits = () => (searched() === "" ? recents : found)
+  const shownHits = createMemo((): ReadonlyArray<SearchHit> =>
+    (searched() === "" ? (recents.data ?? []) : (found.data?.hits ?? [])).filter((hit) =>
+      hasScreen(router, hit.url),
+    ),
+  )
+  const projectName = (hit: SearchHit) =>
+    props.projects().find((project) => project.id === hit.projectId)?.name
+  /** A task reads as its key and project ("ENG-24 · Engineering"), anything else as its project. */
+  const hintOf = (hit: SearchHit) => {
+    const task = /^\/p\/([^/]+)\/t\/(\d+)/.exec(hit.url)
+    const key = task === null ? undefined : `${task[1]}-${task[2]}`
+    return [key, projectName(hit)].filter(Boolean).join(" · ") || undefined
+  }
 
   const local = createMemo(() => {
     const words = query()
@@ -85,6 +110,7 @@ export const Palette = (props: PaletteProps) => {
     shownHits().map((hit) => ({
       id: `${HIT}${hit.entityId}`,
       label: hit.title,
+      hint: hintOf(hit),
       icon:
         query().trim() === ""
           ? History
@@ -136,11 +162,15 @@ export const Palette = (props: PaletteProps) => {
       onQueryChange={type}
       groups={groups()}
       filter={false}
-      busy={query().trim() !== "" && (searched() !== query().trim() || hits.isFetching)}
+      busy={query().trim() !== "" && (searched() !== query().trim() || hits().isFetching)}
+      // A command named exactly, else the first row: what Enter runs is the row on top.
       preferred={preferredRow(
         query(),
-        local().commands.map((item) => ({ value: item.id, label: item.label })),
-        hitItems()[0]?.id,
+        [...local().page, ...local().commands, ...local().places].map((item) => ({
+          value: item.id,
+          label: item.label,
+        })),
+        groups().find((group) => group.items.length > 0)?.items[0]?.id,
       )}
     />
   )

@@ -261,7 +261,13 @@ export const SearchField = (props: SearchFieldProps) => {
             type="button"
             class={cx(iconButton("ghost", "xs"), "-me-1.5")}
             aria-label={strings.clear}
-            onClick={() => local.onValueChange("")}
+            onClick={(event) => {
+              // Focus stays in the field, where the person goes on typing; found first, since the
+              // button leaves once the field is empty.
+              const input = event.currentTarget.closest("[data-slot=field]")?.querySelector("input")
+              local.onValueChange("")
+              input?.focus()
+            }}
           >
             <X size={12} aria-hidden="true" />
           </button>
