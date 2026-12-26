@@ -128,9 +128,7 @@ test.describe("the fake provider", () => {
 
     await field.fill("000000")
     await page.getByRole("button", { name: "Verify", exact: true }).click()
-    await expect(
-      page.getByText("Those details did not work. Check them and try again."),
-    ).toBeVisible()
+    await expect(page.getByText("That code did not work. Check it and try again.")).toBeVisible()
     await expect(field).toBeFocused()
 
     await page.getByRole("button", { name: "Back to sign in", exact: true }).click()
@@ -219,7 +217,7 @@ test.describe("a company password service", () => {
     const { origin, people } = lab.passwordService
     await page.goto(`${origin}/sign-in`)
     await expect(
-      page.getByRole("link", { name: /^Forgot your password\? Reset it at / }),
+      page.getByRole("link", { name: "Forgot your password?", exact: true }),
     ).toHaveAttribute("href", "https://accounts.example.test/reset")
     await submitCredentials(page, people.twoStep, lab.password)
     const field = page.getByLabel("Authentication code", { exact: true })
@@ -275,7 +273,7 @@ test.describe("Better Auth", () => {
     ])
     await page.goto(`${origin}/sign-in`)
     await expect(
-      page.getByRole("link", { name: /^Forgot your password\? Reset it at / }),
+      page.getByRole("link", { name: "Forgot your password?", exact: true }),
     ).toHaveAttribute("href", "https://acme.example.test/forgot-password")
     const theirs = page.getByRole("button", {
       name: "Continue with your Acme session",
