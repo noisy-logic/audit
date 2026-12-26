@@ -106,7 +106,7 @@ export const setUp = async (
     await host.call(
       admin,
       "GET",
-      `/oauth/callback?code=${installed.code}&state=${installed.state}&installation_id=${installed.installation}&setup_action=install`,
+      `/oauth/callback/${appId}?code=${installed.code}&state=${installed.state}&installation_id=${installed.installation}&setup_action=install`,
       {
         headers: { cookie: adminCookie },
       },
@@ -129,7 +129,7 @@ export const connect = async (
   const { url } = await json<{ url: string }>(started)
   const { code, state } = fake.authorize(github, url)
   return landing(
-    await host.call(person, "GET", `/oauth/callback?code=${code}&state=${state}`, {
+    await host.call(person, "GET", `/oauth/callback/${appId}?code=${code}&state=${state}`, {
       headers: { cookie },
     }),
   )

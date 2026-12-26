@@ -88,7 +88,11 @@ const connect = async (person: { cookie: string }, github: FakeUser) => {
   const { url } = (await started.json()) as { url: string }
   const { code, state } = fake.authorize(github, url)
   return landing(
-    await call("GET", `/api/components/github/oauth/callback?code=${code}&state=${state}`, cookie),
+    await call(
+      "GET",
+      `/api/components/github/oauth/callback/${appId}?code=${code}&state=${state}`,
+      cookie,
+    ),
   )
 }
 
@@ -151,7 +155,7 @@ beforeAll(async () => {
     landing(
       await call(
         "GET",
-        `/api/components/github/oauth/callback?code=${installed.code}&state=${installed.state}&installation_id=${installed.installation}`,
+        `/api/components/github/oauth/callback/${appId}?code=${installed.code}&state=${installed.state}&installation_id=${installed.installation}`,
         withFlow(ownerFlow, install),
       ),
     ),

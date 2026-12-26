@@ -88,7 +88,12 @@ const body = async (request: Request): Promise<Record<string, unknown>> => {
 export const registerRoutes = (deps: RouteDeps): void => {
   const { host, apps, accounts, installations, policy, states } = deps
   const base = host.url.replace(/\/+$/, "")
-  const callback = `${base}/api/components/github/oauth/callback`
+  /**
+   * Each app has its own callback: a code GitHub sends there goes only to that app's token
+   * endpoint, and a state started for another app is refused before the code goes anywhere. With one
+   * callback for all, a hostile host could relay a code from github.com to its own token endpoint.
+   */
+  const callbackOf = (app: string) => `${base}/api/components/github/oauth/callback/${app}`
 
   const manager = async (request: ComponentUserRequest) =>
     host.people.holds(request.user.id, "manage")
@@ -126,7 +131,7 @@ export const registerRoutes = (deps: RouteDeps): void => {
     url.searchParams.set("state", created.state)
     if (purpose === "connect") {
       url.searchParams.set("client_id", app.clientId)
-      url.searchParams.set("redirect_uri", callback)
+      url.searchParams.set("redirect_uri", callbackOf(app.id))
       url.searchParams.set("code_challenge", challengeOf(created.verifier!))
       url.searchParams.set("code_challenge_method", "S256")
     }
@@ -197,7 +202,7 @@ export const registerRoutes = (deps: RouteDeps): void => {
         url: base,
         hook_attributes: { url: `${base}/hooks/github/webhook/${app}`, active: true },
         redirect_url: `${base}/api/components/github/apps/created`,
-        callback_urls: [callback],
+        callback_urls: [callbackOf(app)],
         request_oauth_on_install: true,
         public: isPublic,
         default_permissions: PERMISSIONS,
@@ -421,7 +426,7 @@ export const registerRoutes = (deps: RouteDeps): void => {
    * asks for authorization during installation). The state must be this person's, from this
    * browser; the installation id GitHub's redirect names is checked with the person's own token.
    */
-  host.http.route("GET", "/oauth/callback", async (request) => {
+  host.http.route("GET", "/oauth/callback/:app", async (request) => {
     const state = await states.consume(
       request.request,
       request.query.get("state"),
@@ -432,14 +437,14 @@ export const registerRoutes = (deps: RouteDeps): void => {
     const code = request.query.get("code") ?? ""
     if (
       state === null ||
-      state.app === null ||
+      state.app !== request.params.app ||
       (state.purpose === "connect" && state.verifier === null)
     ) {
       return toPage(host, page, { error: "state" })
     }
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(code))
       return toPage(host, page, { error: request.query.get("error") ?? "code" })
-    const app = await apps.get(state.app)
+    const app = await apps.get(state.app ?? "")
     if (app === null) return toPage(host, page, { error: "app" })
     if (!(await policy.mayConnect(request.user)) && state.purpose === "connect")
       return toPage(host, page, { error: "forbidden" })
@@ -450,7 +455,7 @@ export const registerRoutes = (deps: RouteDeps): void => {
         app,
         code,
         state.verifier,
-        callback,
+        callbackOf(app.id),
       ))
     } catch (error) {
       if (error instanceof AccountTaken) return toPage(host, page, { error: "taken" })

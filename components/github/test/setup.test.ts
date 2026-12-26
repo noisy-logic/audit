@@ -143,6 +143,36 @@ test("the state is bound to the admin and their browser, and used once", async (
   expect(await host.sql.unsafe("select 1 from apps")).toHaveLength(0)
 })
 
+test("a state started for one app is refused at another app's callback, before the code goes anywhere", async () => {
+  await start("github.com")
+  const octo = fake.user("octo")
+  const setup = await setUp(host, fake, octo, [fake.repo("octo", "api")])
+  const mia = member("Mia")
+  host.people.add(mia)
+  const started = await host.call(mia, "POST", "/connect", { body: { app: setup.appId } })
+  const cookie = cookieOf(started)
+  const { url } = await json<{ url: string }>(started)
+  expect(new URL(url).searchParams.get("redirect_uri")).toBe(
+    `https://app.example.test/api/components/github/oauth/callback/${setup.appId}`,
+  )
+  const { code, state } = fake.authorize(fake.user("mia-gh"), url)
+  const exchanges = () =>
+    fake.calls.filter((call) => call.path.endsWith("/login/oauth/access_token")).length
+  const before = exchanges()
+  const elsewhere = landing(
+    await host.call(
+      mia,
+      "GET",
+      `/oauth/callback/${crypto.randomUUID()}?code=${code}&state=${state}`,
+      {
+        headers: { cookie },
+      },
+    ),
+  )
+  expect(elsewhere.query).toEqual({ error: "state" })
+  expect(exchanges()).toBe(before)
+})
+
 test("members cannot set GitHub up", async () => {
   await start("github.com")
   const mia = member("Mia")
@@ -169,7 +199,7 @@ test("a forged installation id is refused; an installation GitHub announced coun
     await host.call(
       setup.admin,
       "GET",
-      `/oauth/callback?code=${forged.code}&state=${forged.state}&installation_id=${theirs}`,
+      `/oauth/callback/${setup.appId}?code=${forged.code}&state=${forged.state}&installation_id=${theirs}`,
       {
         headers: { cookie: setup.adminCookie },
       },
