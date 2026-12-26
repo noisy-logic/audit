@@ -175,19 +175,22 @@ const COUNTS: ReadonlyArray<{ readonly kind: string; readonly sql: string }> = [
   { kind: "event_reminders", sql: "select count(*) as n from component_calendar.event_reminders" },
   // The feed addresses, which moved from `user_profiles.ical_token_hash` with the calendar.
   { kind: "ical_tokens", sql: "select count(*) as n from component_calendar.feed_tokens" },
-  { kind: "ai_settings", sql: "select count(*) as n from ai_settings" },
-  { kind: "ai_providers", sql: "select count(*) as n from ai_providers" },
-  { kind: "ai_conversations", sql: "select count(*) as n from ai_conversations" },
-  { kind: "ai_messages", sql: "select count(*) as n from ai_messages" },
-  { kind: "ai_proposals", sql: "select count(*) as n from ai_proposals" },
-  { kind: "ai_user_preferences", sql: "select count(*) as n from ai_user_preferences" },
+  { kind: "ai_settings", sql: "select count(*) as n from component_assistant.ai_settings" },
+  { kind: "ai_providers", sql: "select count(*) as n from component_assistant.ai_providers" },
   {
-    kind: "embedded_entities",
-    sql: "select count(distinct entity_id) as n from embeddings where vector is not null",
+    kind: "ai_conversations",
+    sql: "select count(*) as n from component_assistant.ai_conversations",
+  },
+  { kind: "ai_messages", sql: "select count(*) as n from component_assistant.ai_messages" },
+  { kind: "ai_proposals", sql: "select count(*) as n from component_assistant.ai_proposals" },
+  {
+    kind: "ai_user_preferences",
+    sql: "select count(*) as n from component_assistant.ai_user_preferences",
   },
   {
     kind: "notifications",
-    sql: "select kind as g, count(*) as n from notifications where created_at <= $1 group by kind",
+    // A proposal's notification counts under v2.1.0's kind; the assistant's move renamed it.
+    sql: "select case when kind = 'assistant:proposal' then 'ai_proposal' else kind end as g, count(*) as n from notifications where created_at <= $1 group by 1",
   },
   {
     kind: "notification_prefs",
@@ -504,7 +507,10 @@ export const compareSnapshots = (expected: Snapshot, actual: Snapshot): Array<st
  */
 export const checkSealedKey = async (owner: Session, providerId: string, mock: MockOpenAi) => {
   const served = mock.served()
-  const result = await owner.call<unknown>("POST", `/api/admin/ai/providers/${providerId}/test`)
+  const result = await owner.call<unknown>(
+    "POST",
+    `/api/components/assistant/admin/providers/${providerId}/test`,
+  )
   if (mock.served() === served || mock.refused() > 0) {
     throw new Error(`the sealed AI key no longer opens: ${JSON.stringify(result)}`)
   }

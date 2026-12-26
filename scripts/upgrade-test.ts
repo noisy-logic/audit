@@ -10,6 +10,9 @@
  *    of a workspace holding every kind of data) with this build, starts the server, and checks
  *    with `scripts/upgrade-fixture/assertions.ts` that counts, who sees what, links, backlinks and
  *    doc order are what v2.1.0 answered, the sealed AI key still opens, and the audit log verifies.
+ *    The calendar's and the assistant's data are compared row by row with the restored dump
+ *    (`calendar.ts`, `assistant.ts`); no provider is asked anything until someone uses the
+ *    assistant; digests, upkeep and a workspace that never used AI are moved from raw restores.
  *
  * See docs/operations/restore-drill.md.
  */
@@ -44,6 +47,20 @@ import {
   readSnapshot,
 } from "./upgrade-fixture/assertions.ts"
 import {
+  checkMovedKeys,
+  checkScenario,
+  compareAssistantData,
+  compareBaseline,
+  comparePassages,
+  emptyAssistantTables,
+  eraseAiUse,
+  readAssistantColumns,
+  readAssistantData,
+  readAssistantState,
+  waitForAssistantIdle,
+  writeScenario,
+} from "./upgrade-fixture/assistant.ts"
+import {
   compareCalendarData,
   compareSchemas,
   readCalendarData,
@@ -64,6 +81,10 @@ const released = databaseName("upgrade_fixture")
 const unmigrated = databaseName("upgrade_raw")
 const fresh = databaseName("upgrade_fresh")
 const lapsed = databaseName("upgrade_lapsed")
+// The fixture with digests, an upkeep comment and a digest message written in; and as a workspace
+// that never used AI.
+const scenario = databaseName("upgrade_digests")
+const unused = databaseName("upgrade_no_ai")
 /** The fixture's events with reminders: a series queued for 2099, and one reminded before the backup. */
 const QUEUED_SERIES = "01a2b297-93c1-77a7-a2f5-200ff3da82c3"
 const REMINDED_EVENT = "01a2b297-941c-772f-82f9-7e6a0ab3d3e3"
@@ -114,6 +135,39 @@ const checkReminders = async (
   if (JSON.stringify(found) !== wanted) {
     throw new Error(`reminders: expected ${wanted}, found ${JSON.stringify(found)}`)
   }
+}
+
+/** Fails when the mock was asked anything since it counted `served`, or refused anything. */
+const checkNoProviderCall = (mock: MockOpenAi, served: number, when: string) => {
+  if (mock.served() !== served || mock.refused() > 0) {
+    throw new Error(
+      `a provider was asked ${mock.served() - served + mock.refused()} time(s) ${when}`,
+    )
+  }
+}
+
+/**
+ * Migrates `url` as it is (a raw v2.1.0 restore, changed or not) with this build and starts the
+ * server on it, then waits until the first start's reindex is done; the caller stops it.
+ */
+const upgradeAndStart = async (url: string, env: Record<string, string>, label: string) => {
+  const port = freePort()
+  const dataDir = await tempDir(label)
+  dirs.push(dataDir)
+  const upgradeEnv = {
+    ...appEnv({ database: url, dataDir, port, componentsDir: env.COMPONENTS_DIR ?? "" }),
+    COMPONENT_PRIVATE_HOSTS: env.COMPONENT_PRIVATE_HOSTS ?? "",
+  }
+  await runCli(["migrate"], upgradeEnv)
+  const origin = `http://127.0.0.1:${port}`
+  const running = await startServer(upgradeEnv, origin)
+  try {
+    await waitForAssistantIdle(url)
+  } catch (error) {
+    await running.stop()
+    throw error
+  }
+  return { running, origin }
 }
 
 const migrateOnly = async (env: Record<string, string>) => {
@@ -202,7 +256,15 @@ try {
   step("restore the v2.1.0 fixture with this build")
   // Waits here while another checkout's run holds the mock's port.
   mock = await startMockOpenAi()
-  const expected = (await Bun.file(join(fixtureDir, "expected.json")).json()) as Expected
+  const answered = (await Bun.file(join(fixtureDir, "expected.json")).json()) as Expected
+  // The passages are compared one by one instead (`comparePassages`): one whose text the first
+  // start's rebuild changed waits for its vector, so v2.1.0's count of items with one no longer holds.
+  const expected: Expected = {
+    ...answered,
+    counts: Object.fromEntries(
+      Object.entries(answered.counts).filter(([kind]) => kind !== "embedded_entities"),
+    ),
+  }
   await createDatabase(released)
   const releasedUrl = databaseUrl(released)
   const releasedData = await tempDir("upgrade-fixture")
@@ -216,16 +278,45 @@ try {
       port: releasedPort,
       componentsDir: components,
     }),
-    AI_ALLOW_PRIVATE_BASE_URL: "true",
+    // The fixture's provider is the mock on loopback, which the assistant may reach only so.
+    COMPONENT_PRIVATE_HOSTS: `assistant=${new URL(mock.baseUrl).host}`,
     AUTH_SIGNIN_PER_IP_PER_MINUTE: "1000",
     // The credential checks act as several browsers, each from its own forwarded address.
     TRUST_PROXY: "true",
   }
   await runCli(["restore", fixtureDir], releasedEnv)
   await runCli(["trail", "verify"], releasedEnv)
+  await createDatabase(unmigrated)
+  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(unmigrated))
+
+  step("the assistant's data moved into its component unchanged")
+  const assistantColumns = await readAssistantColumns(databaseUrl(unmigrated))
+  const v210Assistant = await readAssistantData(databaseUrl(unmigrated), "v2.1.0", assistantColumns)
+  const unproven = emptyAssistantTables(v210Assistant)
+  if (unproven.length > 0) throw new Error(unproven.join("\n  "))
+  const restored = compareAssistantData(
+    v210Assistant,
+    await readAssistantData(releasedUrl, "component", assistantColumns),
+  )
+  if (restored.length > 0) {
+    throw new Error(`the assistant's data changed:\n  ${restored.join("\n  ")}`)
+  }
 
   step("compare with what v2.1.0 answered")
   server = await startServer(releasedEnv, origin)
+  await waitForAssistantIdle(releasedUrl)
+
+  step("the first start asked no provider; keys are the component's; passages follow the reindex")
+  checkNoProviderCall(mock, 0, "through restore, migration and first start")
+  await checkMovedKeys(databaseUrl(unmigrated), releasedUrl)
+  const started = await readAssistantData(releasedUrl, "component", assistantColumns)
+  const afterStart = [
+    ...compareAssistantData(v210Assistant, started, { skip: ["embeddings"] }),
+    ...comparePassages(v210Assistant.embeddings ?? [], started.embeddings ?? []),
+  ]
+  if (afterStart.length > 0) {
+    throw new Error(`the first start changed the assistant's data:\n  ${afterStart.join("\n  ")}`)
+  }
   const cutoff = new Date(expected.cutoff)
   // Counted before anyone signs in: sign-ins write sessions and audit entries.
   const counts = await readCounts(releasedUrl, cutoff)
@@ -250,8 +341,6 @@ try {
   await checkTrail(owner)
 
   step("the calendar's data moved into its component unchanged")
-  await createDatabase(unmigrated)
-  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(unmigrated))
   const moved = compareCalendarData(
     await readCalendarData(databaseUrl(unmigrated), "v2.1.0"),
     await readCalendarData(releasedUrl, "component"),
@@ -271,6 +360,58 @@ try {
   await runCli(["migrate"], freshEnv)
   const schema = compareSchemas(await readSchema(databaseUrl(fresh)), await readSchema(releasedUrl))
   if (schema.length > 0) throw new Error(`the schemas differ:\n  ${schema.join("\n  ")}`)
+
+  step("the assistant's first migration makes the schema its move left")
+  const baseline = await compareBaseline(
+    releasedUrl,
+    await Bun.file(join(root, "components/assistant/migrations/0001_assistant.sql")).text(),
+  )
+  if (baseline.length > 0) {
+    throw new Error(`0001_assistant.sql differs from the moved tables:\n  ${baseline.join("\n  ")}`)
+  }
+
+  step("digests move with their channel and a delegation; one without a channel stops and says so")
+  await createDatabase(scenario)
+  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(scenario))
+  const written = await writeScenario(databaseUrl(scenario))
+  const servedBefore = mock.served()
+  const digests = await upgradeAndStart(databaseUrl(scenario), releasedEnv, "upgrade-digests")
+  try {
+    checkNoProviderCall(mock, servedBefore, "while the digests' workspace upgraded and started")
+    const scenarioProblems = await checkScenario(databaseUrl(scenario), written)
+    if (scenarioProblems.length > 0) {
+      throw new Error(`digests and upkeep:\n  ${scenarioProblems.join("\n  ")}`)
+    }
+  } finally {
+    await digests.running.stop()
+  }
+
+  step("a workspace that never used AI keeps the assistant off and loses nothing")
+  await createDatabase(unused)
+  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(unused))
+  await eraseAiUse(databaseUrl(unused))
+  const unusedBefore = await readAssistantData(databaseUrl(unused), "v2.1.0", assistantColumns)
+  const noAi = await upgradeAndStart(databaseUrl(unused), releasedEnv, "upgrade-no-ai")
+  try {
+    checkNoProviderCall(mock, servedBefore, "while a workspace without AI upgraded and started")
+    const state = await readAssistantState(databaseUrl(unused))
+    if (state.status !== "disabled" || state.keys !== 0) {
+      throw new Error(`the assistant of a workspace without AI: ${JSON.stringify(state)}`)
+    }
+    const unusedOwner = new Session(noAi.origin, ownerEmail)
+    if ((await unusedOwner.signIn(PASSWORD)) !== 200) throw new Error("the owner cannot sign in")
+    const availability = await unusedOwner.send("GET", "/api/components/assistant/availability")
+    if (availability.status !== 404) {
+      throw new Error(`the disabled assistant answered ${availability.status}`)
+    }
+    const lost = compareAssistantData(
+      unusedBefore,
+      await readAssistantData(databaseUrl(unused), "component", assistantColumns),
+    )
+    if (lost.length > 0) throw new Error(`a workspace without AI changed:\n  ${lost.join("\n  ")}`)
+  } finally {
+    await noAi.running.stop()
+  }
 
   step("reminders sent before the upgrade are not sent again; those queued stay queued once")
   await checkReminders(releasedUrl, {
@@ -350,6 +491,8 @@ try {
   await dropDatabase(unmigrated)
   await dropDatabase(fresh)
   await dropDatabase(lapsed)
+  await dropDatabase(scenario)
+  await dropDatabase(unused)
   for (const dir of dirs) await removeDir(dir)
 }
 
