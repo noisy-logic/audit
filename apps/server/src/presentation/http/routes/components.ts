@@ -29,7 +29,6 @@ import {
 } from "../middleware/compression.ts"
 import type { ServerServices } from "../services.ts"
 import type { RequestAccess } from "../../realtime/socket-tracker.ts"
-import type { MemberRequestAccess } from "@audit/infrastructure/components/runtime"
 import { json, route, stageForm, stagedFile } from "./files.ts"
 
 export interface ComponentAsset {
@@ -48,7 +47,7 @@ export interface ComponentHttp {
     path: string,
     request: Request,
     userId: string,
-    access: MemberRequestAccess,
+    access: RequestAccess,
   ) => Promise<Response | undefined>
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
   /** A stable public path a running component declared as an alias; `undefined` when none. */
