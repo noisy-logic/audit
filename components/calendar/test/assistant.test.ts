@@ -155,7 +155,6 @@ describe("proposeEvent, then createProposedEvent", () => {
 })
 
 describe("calendarAssistantTools, as assistant.tools reaches them", () => {
-
   test("the calendar implements assistant.tools with three tools", async () => {
     expect((await tools().tools()).map((tool) => [tool.name, tool.mode])).toEqual([
       ["list_calendars", "read"],
