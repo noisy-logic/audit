@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Sparkles } from "lucide-react"
 import type { CalendarId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { AiTextDialog, useAiAction } from "../ai/ai-text-dialog.tsx"
 import { aiStatusQuery } from "../../lib/ai.ts"
 import { ErrorMessage } from "../feedback.tsx"
@@ -47,7 +47,7 @@ export function MeetingPrep({ calendarId }: { readonly calendarId: CalendarId })
           <Trans>Meeting prep</Trans>
         </Button>
         {block === null ? null : (
-          <p id="meeting-prep-reason" className="text-xs text-muted-foreground">
+          <p id="meeting-prep-reason" className="text-xs text-fg-muted">
             {block}
           </p>
         )}

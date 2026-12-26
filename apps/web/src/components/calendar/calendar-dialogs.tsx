@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRef, useState, type FormEvent } from "react"
 import type { CalendarSummary } from "@audit/domain/calendar/schema"
 import type { ProjectId, TeamId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
@@ -11,16 +11,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
 import { fieldWidth, formValue, TextField } from "../form.tsx"
 import { ErrorMessage } from "../feedback.tsx"
@@ -146,19 +140,16 @@ function CalendarForm({
             <Label htmlFor="calendar-team">
               <span>{t`Owner`}</span>
             </Label>
-            <Select value={teamId} onValueChange={setTeamId}>
-              <SelectTrigger id="calendar-team" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_TEAM}>{t`Only me`}</SelectItem>
-                {(teams.data ?? []).map((team) => (
-                  <SelectItem key={team.id} value={team.id}>
-                    {team.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={teamId}
+              onValueChange={setTeamId}
+              id="calendar-team"
+              className={fieldWidth.sm}
+              options={[
+                { value: NO_TEAM, label: t`Only me` },
+                ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name })),
+              ]}
+            />
           </div>
         )}
         {save.error !== null && <ErrorMessage error={save.error} />}
@@ -272,7 +263,7 @@ export function ImportDialog({
             </Button>
             <span
               id="ics-file-name"
-              className="min-w-0 truncate text-sm text-muted-foreground"
+              className="min-w-0 truncate text-sm text-fg-muted"
               title={file?.name}
             >
               {file?.name ?? t`No file chosen`}

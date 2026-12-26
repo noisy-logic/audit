@@ -64,13 +64,13 @@ export const ImportIssueList = ({ issues, more = 0 }: ImportIssueListProps) => {
           <li key={`${index}:${issue.code}:${issue.path}:${issue.subject}`} className="space-y-0.5">
             <p>{text(issue.code, issue.subject)}</p>
             {issue.path !== "" && (
-              <p className="break-all font-mono text-xs text-muted-foreground">{issue.path}</p>
+              <p className="break-all font-mono text-xs text-fg-muted">{issue.path}</p>
             )}
           </li>
         ))}
       </ul>
       {more > 0 && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Plural value={more} one="And # more issue." other="And # more issues." />
         </p>
       )}

@@ -83,5 +83,5 @@ export const useKindText = (): ((kind: string) => string) => {
 /** Decorative: the kind's text label sits next to it. */
 export function KindIcon({ kind }: { readonly kind: string }) {
   const Icon = isKind(kind) ? ICONS[kind] : Bell
-  return <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+  return <Icon aria-hidden="true" className="size-4 shrink-0 text-fg-muted" />
 }

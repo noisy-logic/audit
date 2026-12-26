@@ -1,10 +1,10 @@
 import { tint } from "../../lib/calendar.ts"
 
 /** Text colour for every event: the app foreground, so it follows the theme. */
-export const EVENT_FOREGROUND = "var(--foreground)"
+export const EVENT_FOREGROUND = "var(--fg)"
 
 /** Colour of the task due-date pseudo calendar: the app's muted text colour. */
-export const TASKS_COLOR = "var(--muted-foreground)"
+export const TASKS_COLOR = "var(--fg-muted)"
 
 interface CalendarColorSet {
   readonly main: string

@@ -4,17 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
-import { Textarea } from "@audit/ui/components/ui/textarea.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
+import { Textarea } from "@audit/ui/textarea.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { callApi } from "../lib/api.ts"
 import { keys, workspaceQuery } from "../lib/queries.ts"
@@ -173,7 +167,7 @@ function SecurityForm({
               placeholder={t`example.com`}
               onChange={(event) => setDomainsText(event.currentTarget.value)}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-muted">
               <Trans>One domain per line or comma separated.</Trans>
             </p>
           </div>
@@ -183,7 +177,7 @@ function SecurityForm({
               <Label htmlFor="breachedCheck">
                 <Trans>Check passwords against breach lists</Trans>
               </Label>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-fg-muted">
                 <Trans>
                   Rejects passwords found in known breaches. Minimum length is {MIN_PASSWORD_LENGTH}{" "}
                   characters.

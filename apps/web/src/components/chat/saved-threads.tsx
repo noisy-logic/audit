@@ -2,14 +2,14 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { Message, ThreadSummary } from "@audit/domain/chat/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
 import { savedQuery, threadsQuery } from "../../lib/chat.ts"
 import { ErrorMessage, LoadingRows, PageHeader } from "../feedback.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
 import { messageHref } from "../../lib/entity-links.ts"
 import { formatMessageTime } from "./format-time.ts"
 
-const rowClass = "block rounded-md border p-3 hover:bg-accent"
+const rowClass = "block rounded-md border p-3 hover:bg-tint"
 
 /** Threads you follow, with unread reply counts. */
 export function ThreadsView() {
@@ -21,7 +21,7 @@ export function ThreadsView() {
       {threads.isPending ? <LoadingRows /> : null}
       {threads.isError ? <ErrorMessage error={threads.error} /> : null}
       {threads.data?.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>You are not following any threads yet.</Trans>
         </p>
       ) : null}
@@ -29,7 +29,7 @@ export function ThreadsView() {
         {threads.data?.map((thread: ThreadSummary) => (
           <li key={thread.root.id}>
             <Link to={messageHref(thread.root.channelId, thread.root.id)} className={rowClass}>
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2 text-xs text-fg-muted">
                 <span className="min-w-0 truncate">#{thread.channelName}</span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span>{t`${thread.root.replyCount} replies`}</span>
@@ -62,7 +62,7 @@ export function SavedView() {
       {saved.isPending ? <LoadingRows /> : null}
       {saved.isError ? <ErrorMessage error={saved.error} /> : null}
       {saved.data?.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>Save a message to find it here later.</Trans>
         </p>
       ) : null}
@@ -70,7 +70,7 @@ export function SavedView() {
         {saved.data?.map((message: Message) => (
           <li key={message.id}>
             <div className={rowClass}>
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2 text-xs text-fg-muted">
                 <Link
                   to="/c/$channelId"
                   params={{ channelId: message.channelId }}

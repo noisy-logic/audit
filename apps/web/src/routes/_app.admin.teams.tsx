@@ -5,22 +5,10 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import type { TeamId, UserId } from "@audit/domain/ids"
 import type { Team } from "@audit/domain/identity/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { EmptyState, ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { Users } from "lucide-react"
 import { fieldWidth, formValue, TextField } from "../components/form.tsx"
@@ -162,7 +150,7 @@ function TeamList({
                 type="button"
                 aria-pressed={selected === team.id}
                 onClick={() => onSelect(team.id)}
-                className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent"
+                className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-tint aria-pressed:bg-tint"
               >
                 <span className="font-medium">{team.name}</span>
                 <Badge variant="outline">{team.memberCount}</Badge>
@@ -238,27 +226,27 @@ function TeamMembers({ teamId }: { readonly teamId: TeamId }) {
           setMember.mutate()
         }}
       >
-        <Select value={userId ?? ""} onValueChange={(value) => setUserId(value as UserId)}>
-          <SelectTrigger aria-label={t`Person`} className={fieldWidth.md}>
-            <SelectValue placeholder={t`Choose a person`} />
-          </SelectTrigger>
-          <SelectContent>
-            {(workspaceMembers.data ?? []).map((member) => (
-              <SelectItem key={member.userId} value={member.userId}>
-                {member.displayName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={role} onValueChange={(value) => setRole(value as "member" | "lead")}>
-          <SelectTrigger aria-label={t`Team role`} className="w-32">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="member">{t`Member`}</SelectItem>
-            <SelectItem value="lead">{t`Lead`}</SelectItem>
-          </SelectContent>
-        </Select>
+        <Select
+          value={userId ?? null}
+          onValueChange={(value) => setUserId(value as UserId)}
+          aria-label={t`Person`}
+          className={fieldWidth.md}
+          placeholder={t`Choose a person`}
+          options={(workspaceMembers.data ?? []).map((member) => ({
+            value: member.userId,
+            label: member.displayName,
+          }))}
+        />
+        <Select
+          value={role}
+          onValueChange={(value) => setRole(value as "member" | "lead")}
+          aria-label={t`Team role`}
+          className="w-32"
+          options={[
+            { value: "member", label: t`Member` },
+            { value: "lead", label: t`Lead` },
+          ]}
+        />
         <Button type="submit" variant="outline" disabled={userId === null || setMember.isPending}>
           <Trans>Add</Trans>
         </Button>

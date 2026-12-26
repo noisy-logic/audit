@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { Waypoints } from "lucide-react"
 import { useState } from "react"
 import type { DocId } from "@audit/domain/ids"
-import { ToggleGroup, ToggleGroupItem } from "@audit/ui/components/ui/toggle-group.tsx"
+import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { GraphView } from "./graph-view.tsx"
 import { graphQuery } from "./queries.ts"
@@ -29,9 +29,7 @@ export function LocalGraphPane({
   return (
     <div className="space-y-3 pt-3 text-sm">
       <div className="flex items-center justify-between gap-2">
-        <ToggleGroup
-          type="single"
-          variant="outline"
+        <SegmentedControl
           size="sm"
           value={String(depth)}
           aria-label={t`Graph depth`}
@@ -39,22 +37,22 @@ export function LocalGraphPane({
             if (value === "1" || value === "2") setDepth(value === "1" ? 1 : 2)
           }}
         >
-          <ToggleGroupItem value="1" aria-label={t`Direct links`}>
+          <SegmentedControlItem value="1" aria-label={t`Direct links`}>
             <Trans>1 step</Trans>
-          </ToggleGroupItem>
-          <ToggleGroupItem value="2" aria-label={t`Links of links`}>
+          </SegmentedControlItem>
+          <SegmentedControlItem value="2" aria-label={t`Links of links`}>
             <Trans>2 steps</Trans>
-          </ToggleGroupItem>
-        </ToggleGroup>
+          </SegmentedControlItem>
+        </SegmentedControl>
         {projectKey === null ? (
-          <Link to="/graph" className="text-xs text-primary underline-offset-4 hover:underline">
+          <Link to="/graph" className="text-xs text-accent underline-offset-4 hover:underline">
             <Trans>Open graph</Trans>
           </Link>
         ) : (
           <Link
             to="/p/$key/graph"
             params={{ key: projectKey }}
-            className="text-xs text-primary underline-offset-4 hover:underline"
+            className="text-xs text-accent underline-offset-4 hover:underline"
           >
             <Trans>Open graph</Trans>
           </Link>

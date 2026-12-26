@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useMemo, useState } from "react"
 import { Inbox } from "lucide-react"
 import { t as tMacro } from "@lingui/core/macro"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { useInboxActions } from "../components/inbox/actions.ts"
 import { InboxList } from "../components/inbox/inbox-list.tsx"
 import {

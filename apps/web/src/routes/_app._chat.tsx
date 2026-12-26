@@ -2,12 +2,8 @@ import { useEffect, useRef, useState, type ComponentProps } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router"
 import { ArrowLeft } from "lucide-react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@audit/ui/components/ui/resizable.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@audit/ui/resizable.tsx"
 import { ChatNav } from "../components/chat/chat-nav.tsx"
 import { ChatListRail } from "../components/chat/chat-list-rail.tsx"
 import { useMediaQuery, useWideScreen } from "../components/chat/use-wide-screen.ts"
@@ -121,18 +117,20 @@ function ChatLayout() {
   return (
     <PageBody width="full" className="flex min-h-0 flex-1 flex-col p-0">
       <div className="flex items-center border-b px-2 py-1">
-        <Button variant="ghost" size="sm" asChild className="min-h-11">
-          {threadChannelId === undefined ? (
-            <Link to="/chat">
-              <ArrowLeft className="size-4" aria-hidden />
-              {t`Back to chat`}
-            </Link>
-          ) : (
-            <Link to="/c/$channelId" params={{ channelId: threadChannelId }}>
-              <ArrowLeft className="size-4" aria-hidden />
-              {t`Back to channel`}
-            </Link>
-          )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-h-11"
+          render={
+            threadChannelId === undefined ? (
+              <Link to="/chat" />
+            ) : (
+              <Link to="/c/$channelId" params={{ channelId: threadChannelId }} />
+            )
+          }
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          {threadChannelId === undefined ? t`Back to chat` : t`Back to channel`}
         </Button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col">

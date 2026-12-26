@@ -2,14 +2,8 @@ import { t as tMacro } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { callApi } from "../lib/api.ts"
 import { formatBytes } from "../lib/format.ts"
@@ -48,7 +42,7 @@ function OverviewPage() {
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             <p>{data.version}</p>
-            <p className="text-muted-foreground">{data.gitSha ?? t`Unknown build`}</p>
+            <p className="text-fg-muted">{data.gitSha ?? t`Unknown build`}</p>
           </CardContent>
         </Card>
         <Card>
@@ -59,7 +53,7 @@ function OverviewPage() {
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             <p>{data.members}</p>
-            <p className="text-muted-foreground">
+            <p className="text-fg-muted">
               <Trans>
                 {data.owners} owners, {data.admins} admins, {data.pendingInvites} pending invites
               </Trans>
@@ -77,7 +71,7 @@ function OverviewPage() {
               {formatBytes(i18n.locale, data.storage.usedBytes)} /{" "}
               {formatBytes(i18n.locale, data.storage.quotaBytes)}
             </p>
-            <p className="text-muted-foreground">
+            <p className="text-fg-muted">
               <Trans>Upload limit {formatBytes(i18n.locale, data.storage.uploadLimitBytes)}</Trans>
             </p>
           </CardContent>
@@ -100,7 +94,7 @@ function OverviewPage() {
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             <p>{signupLabel}</p>
-            <p className="text-muted-foreground">
+            <p className="text-fg-muted">
               {data.breachedPasswordCheck
                 ? t`Breached-password check on`
                 : t`Breached-password check off`}

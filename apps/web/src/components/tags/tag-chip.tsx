@@ -14,7 +14,7 @@ export function TagChip({ path }: { readonly path: string }) {
       data-tag=""
       data-path={path}
       aria-label={t`Tag ${path}`}
-      className="rounded-full bg-primary/10 px-1.5 text-link no-underline hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="rounded-full bg-accent/10 px-1.5 text-link no-underline hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
     >
       #{path}
     </Link>

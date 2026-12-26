@@ -5,15 +5,9 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { FolderKanban, Plus } from "lucide-react"
 import { useState } from "react"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import {
   Empty,
   EmptyContent,
@@ -21,7 +15,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@audit/ui/components/ui/empty.tsx"
+} from "@audit/ui/empty.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../components/actions/entity-menu.tsx"
 import { ErrorMessage, LoadingRows, PageBody, PageHeader } from "../components/feedback.tsx"
 import { ProjectCreateDialog } from "../components/project-create-dialog.tsx"
@@ -110,7 +104,7 @@ function ProjectCard({ project }: { readonly project: ProjectSummary }) {
   return (
     <EntityContextMenu target={{ kind: "project", project }}>
       <div className="group relative">
-        <Card className="h-full transition-colors group-hover:bg-accent/40">
+        <Card className="h-full transition-colors group-hover:bg-tint/40">
           <CardHeader>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="font-mono">
@@ -126,14 +120,14 @@ function ProjectCard({ project }: { readonly project: ProjectSummary }) {
               <Link
                 to="/p/$key/board"
                 params={{ key: project.key }}
-                className="rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-focus"
               >
                 {project.name}
               </Link>
             </CardTitle>
             <CardDescription>
               {detail.data === undefined ? (
-                <span className="text-muted-foreground">
+                <span className="text-fg-muted">
                   <Trans>Loading…</Trans>
                 </span>
               ) : (

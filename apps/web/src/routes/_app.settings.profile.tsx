@@ -5,22 +5,10 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useMemo, useState, type FormEvent } from "react"
 import { toast } from "sonner"
 import type { Locale } from "@audit/domain/identity/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import { ToggleGroup, ToggleGroupItem } from "@audit/ui/components/ui/toggle-group.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { useTheme, type Density, type ThemeMode } from "@audit/ui/theme.tsx"
 import { ErrorMessage, PageHeader } from "../components/feedback.tsx"
 import { fieldWidth, formValue, TextField } from "../components/form.tsx"
@@ -109,36 +97,31 @@ function ProfilePage() {
                 <label className="text-sm font-medium" htmlFor="timezone">
                   <Trans>Time zone</Trans>
                 </label>
-                <Select value={timezone} onValueChange={setTimezone}>
-                  <SelectTrigger id="timezone" className={fieldWidth.md}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {timezones.map((zone) => (
-                      <SelectItem key={zone} value={zone}>
-                        {zone}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Select
+                  value={timezone}
+                  onValueChange={setTimezone}
+                  id="timezone"
+                  className={fieldWidth.md}
+                  options={timezones.map((zone) => ({ value: zone, label: zone }))}
+                />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="locale">
                   <Trans>Language</Trans>
                 </label>
-                <Select value={locale} onValueChange={(value) => setLocale(value as LocaleChoice)}>
-                  <SelectTrigger id="locale" className={fieldWidth.sm}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={WORKSPACE_LOCALE}>{t`Workspace default`}</SelectItem>
-                    {(Object.keys(LOCALE_NAMES) as Locale[]).map((code) => (
-                      <SelectItem key={code} value={code}>
-                        {LOCALE_NAMES[code]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Select
+                  value={locale}
+                  onValueChange={(value) => setLocale(value as LocaleChoice)}
+                  id="locale"
+                  className={fieldWidth.sm}
+                  options={[
+                    { value: WORKSPACE_LOCALE, label: t`Workspace default` },
+                    ...(Object.keys(LOCALE_NAMES) as Locale[]).map((code) => ({
+                      value: code,
+                      label: LOCALE_NAMES[code],
+                    })),
+                  ]}
+                />
               </div>
               {save.error !== null && (
                 <div className="sm:col-span-2">
@@ -164,12 +147,10 @@ function ProfilePage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <ToggleGroup
-              type="single"
-              variant="outline"
+            <SegmentedControl
               value={theme}
               onValueChange={(value) => {
-                if (value !== "") setTheme(value as ThemeMode)
+                setTheme(value as ThemeMode)
               }}
               aria-label={t`Theme`}
             >
@@ -180,17 +161,15 @@ function ProfilePage() {
                   ["system", t`System`],
                 ] as const
               ).map(([value, label]) => (
-                <ToggleGroupItem key={value} value={value}>
+                <SegmentedControlItem key={value} value={value}>
                   {label}
-                </ToggleGroupItem>
+                </SegmentedControlItem>
               ))}
-            </ToggleGroup>
-            <ToggleGroup
-              type="single"
-              variant="outline"
+            </SegmentedControl>
+            <SegmentedControl
               value={density}
               onValueChange={(value) => {
-                if (value !== "") setDensity(value as Density)
+                setDensity(value as Density)
               }}
               aria-label={t`Density`}
             >
@@ -200,11 +179,11 @@ function ProfilePage() {
                   ["compact", t`Compact`],
                 ] as const
               ).map(([value, label]) => (
-                <ToggleGroupItem key={value} value={value}>
+                <SegmentedControlItem key={value} value={value}>
                   {label}
-                </ToggleGroupItem>
+                </SegmentedControlItem>
               ))}
-            </ToggleGroup>
+            </SegmentedControl>
           </CardContent>
         </Card>
       </div>

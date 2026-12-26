@@ -2,7 +2,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router"
 import type { ProjectId } from "@audit/domain/ids"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
 import { EntityActionsButton } from "../components/actions/entity-menu.tsx"
 import { ErrorMessage, LoadingRows, PageBody } from "../components/feedback.tsx"
 import { projectQuery, projectsQuery } from "../lib/queries.ts"
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_app/p/$key")({
 
 /** GitHub-style underline tab. The active tab is marked with `aria-current` and a primary underline. */
 const tabClass =
-  "flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm text-muted-foreground whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:font-medium aria-[current=page]:text-foreground md:min-h-9"
+  "flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm text-fg-muted whitespace-nowrap outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-focus aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-fg md:min-h-9"
 
 /** Resolves the key in the URL to a project id via the caller's visible projects. */
 function ProjectLayout() {
@@ -42,7 +42,7 @@ function ProjectLayout() {
 
 function ProjectNotFound() {
   return (
-    <p role="alert" className="text-sm text-muted-foreground">
+    <p role="alert" className="text-sm text-fg-muted">
       <Trans>This project does not exist or you cannot see it.</Trans>
     </p>
   )
@@ -81,7 +81,7 @@ function ProjectHeader({ projectId }: { readonly projectId: ProjectId }) {
               </Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-fg-muted">
             <Plural value={project.openTaskCount} one="# open task" other="# open tasks" />
           </p>
         </div>

@@ -3,7 +3,7 @@ import { useRouterState } from "@tanstack/react-router"
 
 /** Link style inside a section nav: underline below `md`, a filled row beside the page from `md`. */
 export const SECTION_LINK_CLASS =
-  "flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:rounded-md md:border-b-0 md:px-2 aria-[current=page]:border-primary aria-[current=page]:font-medium aria-[current=page]:text-foreground md:aria-[current=page]:bg-accent"
+  "flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm whitespace-nowrap outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-focus md:min-h-8 md:rounded-md md:border-b-0 md:px-2 aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-fg md:aria-[current=page]:bg-tint"
 
 /** One titled group in a section nav. Titles show only beside the page (`md+`). */
 export function SectionGroup({
@@ -15,7 +15,7 @@ export function SectionGroup({
 }) {
   return (
     <div className="flex gap-1 md:flex-col md:gap-0.5">
-      <p className="hidden px-2 pb-1 text-xs font-medium text-muted-foreground md:block">{title}</p>
+      <p className="hidden px-2 pb-1 text-xs font-medium text-fg-muted md:block">{title}</p>
       {children}
     </div>
   )

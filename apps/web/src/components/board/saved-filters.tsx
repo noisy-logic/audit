@@ -4,27 +4,21 @@ import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
 import type { ProjectId } from "@audit/domain/ids"
 import type { ListTasksQuery, SavedFilter } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { keys, savedFiltersQuery } from "../../lib/queries.ts"
 import { formValue, TextField } from "../form.tsx"
 
-/** Sentinel for "no saved view selected"; Radix Select forbids empty item values. */
+/** Option value standing for "no saved view selected". */
 const NONE = "none"
 
 export interface SavedFiltersProps {
@@ -92,19 +86,13 @@ export function SavedFilters({ projectId, query, onApply }: SavedFiltersProps) {
           const filter = saved.data?.find((candidate) => candidate.id === id)
           if (filter !== undefined) onApply(filter.filter)
         }}
-      >
-        <SelectTrigger aria-label={t`Saved views`} className="min-w-48 max-w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NONE}>{t`No saved view`}</SelectItem>
-          {(saved.data ?? []).map((filter) => (
-            <SelectItem key={filter.id} value={filter.id}>
-              {filter.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-label={t`Saved views`}
+        className="min-w-48 max-w-full"
+        options={[
+          { value: NONE, label: t`No saved view` },
+          ...(saved.data ?? []).map((filter) => ({ value: filter.id, label: filter.name })),
+        ]}
+      />
       <Button variant="outline" size="sm" onClick={() => setDialogOpen(true)}>
         {t`Save view`}
       </Button>

@@ -15,7 +15,7 @@ import { UnlinkedMentions } from "./unlinked-mentions.tsx"
 import { BacklinkKinds } from "./backlink-kinds.tsx"
 
 const SectionTitle = ({ children }: { readonly children: ReactNode }) => (
-  <h3 className="text-xs font-medium uppercase text-muted-foreground">{children}</h3>
+  <h3 className="text-xs font-medium uppercase text-fg-muted">{children}</h3>
 )
 
 /** A mention, or a wikilink or embed: resolved to an entity, or unresolved with only a title. */
@@ -54,7 +54,7 @@ const OutgoingChip = ({ item }: { readonly item: Outgoing }) => {
     return <EntityChip id={link.targetId} type={link.targetType} label={link.title} />
   }
   return (
-    <span className="inline-flex max-w-full items-center gap-1 text-muted-foreground">
+    <span className="inline-flex max-w-full items-center gap-1 text-fg-muted">
       <span className="truncate opacity-70">{link.title}</span>
       <span className="shrink-0 text-xs">{t`not created yet`}</span>
     </span>

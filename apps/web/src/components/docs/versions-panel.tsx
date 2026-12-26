@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { History } from "lucide-react"
 import type { DocVersion } from "@audit/domain/docs/schema"
 import type { DocId, DocVersionId } from "@audit/domain/ids"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { callApi } from "../../lib/api.ts"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { diffLines, contentLines } from "./diff.ts"
@@ -94,7 +94,7 @@ export const VersionsPanel = ({ docId, canWrite }: VersionsPanelProps) => {
             </Button>
           </form>
           {label.trim() === "" && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-muted">
               <Trans>Enter a name to enable Save version.</Trans>
             </p>
           )}
@@ -113,7 +113,7 @@ export const VersionsPanel = ({ docId, canWrite }: VersionsPanelProps) => {
             <button
               type="button"
               aria-pressed={selected?.id === version.id}
-              className="flex w-full items-center justify-between gap-2 rounded-md border p-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent"
+              className="flex w-full items-center justify-between gap-2 rounded-md border p-2 text-left text-sm hover:bg-tint aria-pressed:bg-tint"
               onClick={() => setSelected(selected?.id === version.id ? null : version)}
             >
               <span className="min-w-0 truncate">
@@ -132,7 +132,7 @@ export const VersionsPanel = ({ docId, canWrite }: VersionsPanelProps) => {
             <ErrorMessage error={selectedContent.error} />
           ) : (
             <>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-fg-muted">
                 <Trans>Changes since the previous version</Trans>
               </p>
               <ul className="space-y-1 font-mono text-xs">
@@ -144,7 +144,7 @@ export const VersionsPanel = ({ docId, canWrite }: VersionsPanelProps) => {
                         ? "bg-emerald-500/10 px-1"
                         : line.kind === "removed"
                           ? "bg-red-500/10 px-1 line-through"
-                          : "px-1 text-muted-foreground"
+                          : "px-1 text-fg-muted"
                     }
                   >
                     {line.text || " "}

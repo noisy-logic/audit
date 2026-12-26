@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useId, useState } from "react"
 import { normalizeTag } from "@audit/domain/tags/schema"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { fieldWidth } from "../form.tsx"
 import { tagSuggestQuery } from "./queries.ts"
 

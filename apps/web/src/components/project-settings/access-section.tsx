@@ -8,31 +8,12 @@ import {
   type ResourceRole,
   type WorkspaceRole,
 } from "@audit/domain/roles"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import { Switch } from "@audit/ui/components/ui/switch.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Switch } from "@audit/ui/switch.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { callApi } from "../../lib/api.ts"
 import { membersQuery, projectAccessQuery, teamsQuery } from "../../lib/queries.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
@@ -140,7 +121,7 @@ export function AccessSection({ project }: { readonly project: ProjectDetail }) 
             <Label htmlFor="project-restricted">
               <Trans>Restricted</Trans>
             </Label>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-fg-muted">
               <Trans>Only the people and teams listed below can see a restricted project.</Trans>
             </p>
           </div>
@@ -177,7 +158,7 @@ export function AccessSection({ project }: { readonly project: ProjectDetail }) 
             <TableBody className="max-sm:block">
               {access.data.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground">
+                  <TableCell colSpan={4} className="text-fg-muted">
                     <Trans>No explicit grants.</Trans>
                   </TableCell>
                 </TableRow>
@@ -191,7 +172,7 @@ export function AccessSection({ project }: { readonly project: ProjectDetail }) 
                   >
                     <TableCell className="max-sm:block max-sm:whitespace-normal max-sm:px-3 max-sm:pt-1">
                       {name}
-                      <span className="block text-xs text-muted-foreground sm:hidden">
+                      <span className="block text-xs text-fg-muted sm:hidden">
                         {labels.principalType[entry.principalType]} ·{" "}
                         {labels.resourceRole[entry.role]}
                       </span>
@@ -235,52 +216,41 @@ export function AccessSection({ project }: { readonly project: ProjectDetail }) 
                 setPrincipalType(value as PrincipalType)
                 setPrincipalId("")
               }}
-            >
-              <SelectTrigger id="grant-type" className={fieldWidth.xs}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {principalTypes.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {labels.principalType[type]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="grant-type"
+              className={fieldWidth.xs}
+              options={principalTypes.map((type) => ({
+                value: type,
+                label: labels.principalType[type],
+              }))}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="grant-principal">
               <Trans>Principal</Trans>
             </Label>
-            <Select value={principalId} onValueChange={setPrincipalId}>
-              <SelectTrigger id="grant-principal" className={fieldWidth.md}>
-                <SelectValue placeholder={t`Choose`} />
-              </SelectTrigger>
-              <SelectContent>
-                {options.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={principalId}
+              onValueChange={setPrincipalId}
+              id="grant-principal"
+              className={fieldWidth.md}
+              placeholder={t`Choose`}
+              options={options.map((option) => ({ value: option.value, label: option.label }))}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="grant-role">
               <Trans>Role</Trans>
             </Label>
-            <Select value={role} onValueChange={(value) => setRole(value as ResourceRole)}>
-              <SelectTrigger id="grant-role" className={fieldWidth.xs}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ResourceRoles.map((resourceRole) => (
-                  <SelectItem key={resourceRole} value={resourceRole}>
-                    {labels.resourceRole[resourceRole]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={role}
+              onValueChange={(value) => setRole(value as ResourceRole)}
+              id="grant-role"
+              className={fieldWidth.xs}
+              options={ResourceRoles.map((resourceRole) => ({
+                value: resourceRole,
+                label: labels.resourceRole[resourceRole],
+              }))}
+            />
           </div>
           <Button type="submit" variant="outline" disabled={principalId === "" || grant.isPending}>
             <Trans>Grant access</Trans>

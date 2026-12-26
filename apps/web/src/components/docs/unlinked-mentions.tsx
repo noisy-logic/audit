@@ -5,7 +5,7 @@ import { Unlink } from "lucide-react"
 import { useState } from "react"
 import type { DocId } from "@audit/domain/ids"
 import type { UnlinkedMention } from "@audit/domain/graph/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { callApi } from "../../lib/api.ts"
 import { docHref } from "../../lib/entity-links.ts"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
@@ -37,7 +37,7 @@ export function UnlinkedMentions({ docId }: { readonly docId: DocId }) {
 
   return (
     <section className="space-y-2" aria-label={t`Unlinked mentions`}>
-      <h3 className="text-xs font-medium uppercase text-muted-foreground">
+      <h3 className="text-xs font-medium uppercase text-fg-muted">
         <Trans>Unlinked mentions</Trans>
       </h3>
       {error !== null && <ErrorMessage error={error} />}
@@ -75,7 +75,7 @@ export function UnlinkedMentions({ docId }: { readonly docId: DocId }) {
                   </Button>
                 )}
               </div>
-              <p className="line-clamp-3 text-xs text-muted-foreground">
+              <p className="line-clamp-3 text-xs text-fg-muted">
                 <Snippet snippet={mention.snippet} text={mention.text} />
               </p>
             </li>
@@ -93,7 +93,7 @@ function Snippet({ snippet, text }: { readonly snippet: string; readonly text: s
   return (
     <>
       {snippet.slice(0, at)}
-      <mark className="rounded-sm bg-primary/15 text-foreground">{text}</mark>
+      <mark className="rounded-sm bg-accent/15 text-fg">{text}</mark>
       {snippet.slice(at + text.length)}
     </>
   )

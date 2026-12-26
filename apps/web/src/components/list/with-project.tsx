@@ -19,7 +19,7 @@ export function WithProject({
   const project = projects.data.find((summary) => summary.key === projectKey)
   if (project === undefined) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-fg-muted">
         <Trans>Project not found.</Trans>
       </p>
     )

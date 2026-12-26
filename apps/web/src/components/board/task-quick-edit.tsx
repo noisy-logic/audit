@@ -4,23 +4,17 @@ import type { BoardId, LabelId, UserId } from "@audit/domain/ids"
 import type { Label } from "@audit/domain/projects/schema"
 import type { Member } from "@audit/domain/identity/schema"
 import type { BoardView, TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Label as FieldLabel } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Label as FieldLabel } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { lanesOf, moveInLanes, planMove } from "./board-model.ts"
 import { useMoveTask, useUpdateCard } from "./board-mutations.ts"
 
@@ -81,18 +75,12 @@ export function TaskQuickEdit(props: TaskQuickEditProps) {
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {mode === "move" ? (
-          <Select value={card.columnId} onValueChange={moveTo}>
-            <SelectTrigger aria-label={t`Target column`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {props.view.columns.map((column) => (
-                <SelectItem key={column.id} value={column.id}>
-                  {column.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Select
+            value={card.columnId}
+            onValueChange={moveTo}
+            aria-label={t`Target column`}
+            options={props.view.columns.map((column) => ({ value: column.id, label: column.name }))}
+          />
         ) : mode === "assign" ? (
           <ul className="max-h-72 space-y-2 overflow-y-auto">
             {props.members.map((member) => (

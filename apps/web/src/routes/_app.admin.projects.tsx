@@ -3,22 +3,9 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { EntityActionsButton } from "../components/actions/entity-menu.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { adminProjectsQuery } from "../lib/queries.ts"
@@ -111,7 +98,7 @@ function ProjectsTable({ projects }: { readonly projects: ReadonlyArray<ProjectS
                   </Badge>
                 )}
               </span>
-              <div className="text-xs text-muted-foreground sm:hidden">
+              <div className="text-xs text-fg-muted sm:hidden">
                 {statusLabel(project.status)} ·{" "}
                 {project.visibility === "workspace" ? t`Workspace` : t`Restricted`}
               </div>

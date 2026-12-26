@@ -6,9 +6,9 @@ interface ProjectDetail {
   readonly key: string
 }
 
-/** The inner sidebar element; its width is the rail width when collapsed to icons. */
+/** The sidebar column; its width is the rail width when collapsed to icons. */
 const sidebarWidth = async (page: import("@playwright/test").Page) => {
-  const box = await page.locator('[data-sidebar="sidebar"]').first().boundingBox()
+  const box = await page.locator("[data-sidebar]").first().boundingBox()
   if (box === null) throw new Error("sidebar is not laid out")
   return box.width
 }
@@ -36,7 +36,7 @@ test("the breadcrumb on a project board names the project and Board", async ({ p
   })
   await page.goto(`/p/${key}/board`)
 
-  const crumbs = page.getByRole("navigation", { name: "breadcrumb", exact: true })
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
   await expect(crumbs).toContainText(key)
   await expect(crumbs).toContainText("Board")
 })

@@ -13,7 +13,7 @@ import {
   type VaultImportReport,
 } from "@audit/domain/docs/vault"
 import type { DocId, EntityId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
@@ -21,8 +21,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Progress } from "@audit/ui/components/ui/progress.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Progress } from "@audit/ui/progress.tsx"
 import { callApi } from "../../lib/api.ts"
 import { errorKind } from "../../lib/errors.ts"
 import { uploadVault } from "../../lib/upload.ts"
@@ -142,7 +142,7 @@ export const VaultImportDialog = ({
               </Button>
               <span
                 id="vault-file-name"
-                className="min-w-0 truncate text-sm text-muted-foreground"
+                className="min-w-0 truncate text-sm text-fg-muted"
                 title={file?.name}
               >
                 {file?.name ?? t`No file chosen`}
@@ -163,13 +163,13 @@ export const VaultImportDialog = ({
               />
             </div>
             {tooLarge && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-danger">
                 {t`The .zip is larger than 1 GiB.`}
               </p>
             )}
             {upload.error !== null &&
               (errorKind(upload.error) === "validation" ? (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="text-sm text-danger">
                   {t`The file is not a vault .zip, or it is too large.`}
                 </p>
               ) : (
@@ -226,9 +226,9 @@ const VaultImportStatus = ({ job }: { readonly job: VaultImport }) => {
   if (job.status === "failed") {
     return (
       <div role="alert" className="space-y-1 text-sm">
-        <p className="font-medium text-destructive">{t`Import of “${name}” failed.`}</p>
+        <p className="font-medium text-danger">{t`Import of “${name}” failed.`}</p>
         <p>{failureText[job.failure ?? "failed"]}</p>
-        <p className="text-muted-foreground">{t`Nothing was imported.`}</p>
+        <p className="text-fg-muted">{t`Nothing was imported.`}</p>
       </div>
     )
   }
@@ -244,7 +244,7 @@ const VaultImportStatus = ({ job }: { readonly job: VaultImport }) => {
     <div className="space-y-2" aria-busy="true">
       <p className="text-sm font-medium">{t`Importing “${name}”…`}</p>
       <Progress value={percent} aria-label={t`Import progress`} />
-      <output aria-live="polite" className="block text-sm text-muted-foreground">
+      <output aria-live="polite" className="block text-sm text-fg-muted">
         {total > 0 ? t`${phase}: ${done} of ${total}` : phase}
       </output>
     </div>
@@ -272,7 +272,7 @@ const VaultImportReportView = ({
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
         {counts.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-muted-foreground">{label}</dt>
+            <dt className="text-fg-muted">{label}</dt>
             <dd className="text-end tabular-nums" aria-label={`${label}: ${value}`}>
               {value}
             </dd>
@@ -282,7 +282,7 @@ const VaultImportReportView = ({
       {report.issues.length > 0 || report.moreIssues > 0 ? (
         <ImportIssueList issues={report.issues} more={report.moreIssues} />
       ) : (
-        <p className="text-sm text-muted-foreground">{t`No issues.`}</p>
+        <p className="text-sm text-fg-muted">{t`No issues.`}</p>
       )}
     </div>
   )

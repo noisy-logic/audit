@@ -39,7 +39,7 @@ function EventBody({
       role={focusable ? "button" : undefined}
       tabIndex={focusable ? 0 : undefined}
       aria-label={focusable ? event.title : undefined}
-      className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-sm px-1.5 py-0.5 text-xs leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-sm px-1.5 py-0.5 text-xs leading-tight outline-none focus-visible:ring-2 focus-visible:ring-focus"
       style={{
         backgroundColor: `var(--sx-color-${cid}-container)`,
         color: `var(--sx-color-on-${cid}-container)`,

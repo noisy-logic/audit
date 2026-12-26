@@ -1,17 +1,11 @@
 import { useLingui, Trans } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useId, useState } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { fieldWidth } from "../form.tsx"
 import { TagFilterInput } from "../tags/tag-filter.tsx"
 import type { ProjectId } from "@audit/domain/ids"
@@ -88,35 +82,29 @@ export function TaskFilterBar({
       <Select
         value={query.priority ?? ALL}
         onValueChange={(value) => onChange({ priority: value === ALL ? undefined : value })}
-      >
-        <SelectTrigger aria-label={t`Priority`} className={fieldWidth.xs}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t`Any priority`}</SelectItem>
-          {(["urgent", "high", "medium", "low", "none"] as const).map((priority) => (
-            <SelectItem key={priority} value={priority}>
-              {priorities[priority]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-label={t`Priority`}
+        className={fieldWidth.xs}
+        options={[
+          { value: ALL, label: t`Any priority` },
+          ...(["urgent", "high", "medium", "low", "none"] as const).map((priority) => ({
+            value: priority,
+            label: priorities[priority],
+          })),
+        ]}
+      />
       <Select
         value={query.category ?? ALL}
         onValueChange={(value) => onChange({ category: value === ALL ? undefined : value })}
-      >
-        <SelectTrigger aria-label={t`Status`} className={fieldWidth.xs}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t`Any status`}</SelectItem>
-          {(["backlog", "todo", "in_progress", "done", "canceled"] as const).map((category) => (
-            <SelectItem key={category} value={category}>
-              {categories[category]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-label={t`Status`}
+        className={fieldWidth.xs}
+        options={[
+          { value: ALL, label: t`Any status` },
+          ...(["backlog", "todo", "in_progress", "done", "canceled"] as const).map((category) => ({
+            value: category,
+            label: categories[category],
+          })),
+        ]}
+      />
       {projectId !== null && (
         <ProjectFilters
           projectId={projectId}
@@ -146,18 +134,16 @@ export function TaskFilterBar({
           <Select
             value={query.sort ?? "position"}
             onValueChange={(value) => onChange({ sort: value })}
-          >
-            <SelectTrigger aria-label={t`Sort by`} className={fieldWidth.sm}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="position">{t`Manual order`}</SelectItem>
-              <SelectItem value="priority">{t`Priority`}</SelectItem>
-              <SelectItem value="dueAt">{t`Due date`}</SelectItem>
-              <SelectItem value="updatedAt">{t`Last updated`}</SelectItem>
-              <SelectItem value="number">{t`Task number`}</SelectItem>
-            </SelectContent>
-          </Select>
+            aria-label={t`Sort by`}
+            className={fieldWidth.sm}
+            options={[
+              { value: "position", label: t`Manual order` },
+              { value: "priority", label: t`Priority` },
+              { value: "dueAt", label: t`Due date` },
+              { value: "updatedAt", label: t`Last updated` },
+              { value: "number", label: t`Task number` },
+            ]}
+          />
           <Button
             type="button"
             variant="outline"
@@ -174,18 +160,16 @@ export function TaskFilterBar({
         <Select
           value={query.groupBy ?? "none"}
           onValueChange={(value) => onChange({ groupBy: value === "none" ? undefined : value })}
-        >
-          <SelectTrigger aria-label={t`Group by`} className={fieldWidth.xs}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">{t`No grouping`}</SelectItem>
-            <SelectItem value="column">{t`Status`}</SelectItem>
-            <SelectItem value="assignee">{t`Assignee`}</SelectItem>
-            <SelectItem value="priority">{t`Priority`}</SelectItem>
-            <SelectItem value="label">{t`Label`}</SelectItem>
-          </SelectContent>
-        </Select>
+          aria-label={t`Group by`}
+          className={fieldWidth.xs}
+          options={[
+            { value: "none", label: t`No grouping` },
+            { value: "column", label: t`Status` },
+            { value: "assignee", label: t`Assignee` },
+            { value: "priority", label: t`Priority` },
+            { value: "label", label: t`Label` },
+          ]}
+        />
       )}
       {activeCount > 0 && (
         <Button type="button" variant="ghost" size="sm" onClick={clear}>
@@ -215,35 +199,26 @@ function ProjectFilters({
       <Select
         value={labelId ?? ALL}
         onValueChange={(value) => onChange({ labelId: value === ALL ? undefined : value })}
-      >
-        <SelectTrigger aria-label={t`Label`} className={fieldWidth.sm}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t`Any label`}</SelectItem>
-          {(labels.data ?? []).map((label) => (
-            <SelectItem key={label.id} value={label.id}>
-              {label.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-label={t`Label`}
+        className={fieldWidth.sm}
+        options={[
+          { value: ALL, label: t`Any label` },
+          ...(labels.data ?? []).map((label) => ({ value: label.id, label: label.name })),
+        ]}
+      />
       <Select
         value={assigneeId ?? ALL}
         onValueChange={(value) => onChange({ assigneeId: value === ALL ? undefined : value })}
-      >
-        <SelectTrigger aria-label={t`Assignee`} className={fieldWidth.sm}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t`Anyone`}</SelectItem>
-          {(members.data ?? []).map((member) => (
-            <SelectItem key={member.userId} value={member.userId}>
-              {member.displayName}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-label={t`Assignee`}
+        className={fieldWidth.sm}
+        options={[
+          { value: ALL, label: t`Anyone` },
+          ...(members.data ?? []).map((member) => ({
+            value: member.userId,
+            label: member.displayName,
+          })),
+        ]}
+      />
     </>
   )
 }
@@ -260,7 +235,7 @@ function DueDateInput({
   const id = useId()
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
+      <Label htmlFor={id} className="text-xs text-fg-muted">
         {label}
       </Label>
       <Input
@@ -291,16 +266,14 @@ export function CompletionSelect({
       onValueChange={(choice) =>
         onChange(choice === "open" || choice === "completed" ? COMPLETION[choice] : undefined)
       }
-    >
-      <SelectTrigger aria-label={t`Completion`} className={fieldWidth.xs}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{t`Open and completed`}</SelectItem>
-        <SelectItem value="open">{t`Open tasks`}</SelectItem>
-        <SelectItem value="completed">{t`Completed tasks`}</SelectItem>
-      </SelectContent>
-    </Select>
+      aria-label={t`Completion`}
+      className={fieldWidth.xs}
+      options={[
+        { value: ALL, label: t`Open and completed` },
+        { value: "open", label: t`Open tasks` },
+        { value: "completed", label: t`Completed tasks` },
+      ]}
+    />
   )
 }
 

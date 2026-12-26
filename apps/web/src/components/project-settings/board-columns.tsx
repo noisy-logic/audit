@@ -3,24 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState, type FormEvent } from "react"
 import type { ColumnId } from "@audit/domain/ids"
 import type { Board, BoardColumn, ColumnCategory } from "@audit/domain/projects/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { callApi } from "../../lib/api.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { fieldWidth, TextField } from "../form.tsx"
@@ -115,18 +102,16 @@ export function BoardColumns({ board }: { readonly board: Board }) {
           <Label htmlFor={`column-category-${board.id}`}>
             <Trans>Category</Trans>
           </Label>
-          <Select value={category} onValueChange={(value) => setCategory(value as ColumnCategory)}>
-            <SelectTrigger id={`column-category-${board.id}`} className={fieldWidth.xs}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {columnCategories.map((columnCategory) => (
-                <SelectItem key={columnCategory} value={columnCategory}>
-                  {labels.category[columnCategory]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Select
+            value={category}
+            onValueChange={(value) => setCategory(value as ColumnCategory)}
+            id={`column-category-${board.id}`}
+            className={fieldWidth.xs}
+            options={columnCategories.map((columnCategory) => ({
+              value: columnCategory,
+              label: labels.category[columnCategory],
+            }))}
+          />
         </div>
         <TextField
           name={`column-wip-${board.id}`}
@@ -211,23 +196,21 @@ function ColumnRow({
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-          <span className="block text-xs text-muted-foreground sm:hidden">
+          <span className="block text-xs text-fg-muted sm:hidden">
             {t`${column.taskCount} tasks`}
           </span>
         </TableCell>
         <TableCell className="max-sm:block max-sm:px-3 max-sm:py-1">
-          <Select value={category} onValueChange={(value) => setCategory(value as ColumnCategory)}>
-            <SelectTrigger aria-label={t`Category`} className={`${fieldWidth.xs} max-sm:h-11`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {columnCategories.map((columnCategory) => (
-                <SelectItem key={columnCategory} value={columnCategory}>
-                  {labels.category[columnCategory]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Select
+            value={category}
+            onValueChange={(value) => setCategory(value as ColumnCategory)}
+            aria-label={t`Category`}
+            className={`${fieldWidth.xs} max-sm:h-11`}
+            options={columnCategories.map((columnCategory) => ({
+              value: columnCategory,
+              label: labels.category[columnCategory],
+            }))}
+          />
         </TableCell>
         <TableCell className="max-sm:block max-sm:px-3 max-sm:py-1">
           <Input
@@ -278,23 +261,13 @@ function ColumnRow({
             </Button>
             {column.taskCount > 0 && (
               <Select
-                value={moveTasksTo ?? ""}
+                value={moveTasksTo ?? null}
                 onValueChange={(value) => setMoveTasksTo(value as ColumnId)}
-              >
-                <SelectTrigger
-                  aria-label={t`Move tasks to`}
-                  className={`${fieldWidth.xs} max-sm:h-11`}
-                >
-                  <SelectValue placeholder={t`Move tasks to`} />
-                </SelectTrigger>
-                <SelectContent>
-                  {others.map((other) => (
-                    <SelectItem key={other.id} value={other.id}>
-                      {other.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                aria-label={t`Move tasks to`}
+                className={`${fieldWidth.xs} max-sm:h-11`}
+                placeholder={t`Move tasks to`}
+                options={others.map((other) => ({ value: other.id, label: other.name }))}
+              />
             )}
             <Button
               variant="destructive"

@@ -2,7 +2,7 @@ import { useLingui, Trans } from "@lingui/react/macro"
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import type { FormEvent } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { AuthLayout } from "../components/auth-layout.tsx"
 import { ErrorMessage, LoadingRows } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
@@ -59,10 +59,7 @@ function JoinPage() {
   if (preview.isError) {
     return (
       <AuthLayout title={t`Invite unavailable`}>
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
-        >
+        <div role="alert" className="rounded-md border border-danger/40 bg-danger/5 p-3 text-sm">
           <Trans>
             This invite has expired or was already used. Ask the person who invited you for a new
             one.

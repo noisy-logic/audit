@@ -2,6 +2,11 @@
 @source "../../../packages/ui/src";
 @source "../../../packages/i18n/src";
 
+/* Popups (Base UI portals) stack above the app without z-index contests. */
+#root {
+  isolation: isolate;
+}
+
 /* Remote caret from @tiptap/extension-collaboration-caret: a thin bar with a small name tag. */
 .collaboration-carets__caret {
   position: relative;
@@ -36,27 +41,27 @@
   line-height: 1.2;
 }
 
-/* Schedule-X colours come from the shadcn tokens, so light and dark follow the app theme. The
+/* Schedule-X colours come from the design tokens, so light and dark follow the app theme. The
    theme sets its own values on `.is-dark` (same element), so the dark block repeats the mapping
    with higher specificity. */
 .sx__calendar-wrapper,
 .sx__calendar-wrapper.is-dark {
-  --sx-color-primary: var(--primary);
-  --sx-color-on-primary: var(--primary-foreground);
-  --sx-color-background: var(--background);
-  --sx-color-on-background: var(--foreground);
-  --sx-color-surface: var(--background);
-  --sx-color-surface-dim: var(--card);
-  --sx-color-surface-container-low: var(--card);
-  --sx-color-surface-container: var(--card);
-  --sx-color-surface-container-high: var(--muted);
-  --sx-color-on-surface: var(--foreground);
-  --sx-color-outline: var(--muted-foreground);
-  --sx-color-outline-variant: var(--border);
-  --sx-color-neutral: var(--muted-foreground);
-  --sx-internal-color-text: var(--foreground);
-  --sx-border: 1px solid var(--border);
-  color: var(--foreground);
+  --sx-color-primary: var(--accent);
+  --sx-color-on-primary: var(--accent-fg);
+  --sx-color-background: var(--surface);
+  --sx-color-on-background: var(--fg);
+  --sx-color-surface: var(--surface);
+  --sx-color-surface-dim: var(--surface);
+  --sx-color-surface-container-low: var(--surface);
+  --sx-color-surface-container: var(--surface);
+  --sx-color-surface-container-high: var(--recessed);
+  --sx-color-on-surface: var(--fg);
+  --sx-color-outline: var(--fg-muted);
+  --sx-color-outline-variant: var(--line);
+  --sx-color-neutral: var(--fg-muted);
+  --sx-internal-color-text: var(--fg);
+  --sx-border: 1px solid var(--line);
+  color: var(--fg);
 }
 
 /* Seven week columns need room: below that width the board scrolls sideways (wrapper in calendar-board) instead of squeezing the Sunday column out of view. */
@@ -131,14 +136,14 @@
 
 /* The today column header uses the primary colour as text, which fails contrast on dark surfaces. */
 .sx__calendar-wrapper .sx__week-grid__date--is-today > .sx__week-grid__day-name {
-  color: var(--foreground);
+  color: var(--fg);
   font-weight: 600;
 }
 
 /* Schedule-X sets outline: none on its controls, which beats the layered default below. Restore a
    visible keyboard focus ring inside the calendar regardless of stylesheet order. */
 .sx__calendar-wrapper :is(button, input, select, a, [tabindex]):focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -153,7 +158,7 @@
    (for example outline-hidden on the palette input) can override it. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 }

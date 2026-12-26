@@ -5,7 +5,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import type { ImportIssue } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import { TEMPLATES } from "@audit/editor/templates"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
@@ -13,9 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
 import { callApi } from "../../lib/api.ts"
 import { ErrorMessage } from "../feedback.tsx"
 import { ImportIssueList } from "./import-issues.tsx"
@@ -107,10 +107,8 @@ export const NewDocDialog = ({ parentId, hrefFor, requestId }: NewDocDialogProps
         if (!next) setImported(null)
       }}
     >
-      <DialogTrigger asChild>
-        <Button type="button" size="sm" className="w-full">
-          <Trans>New document</Trans>
-        </Button>
+      <DialogTrigger render={<Button type="button" size="sm" className="w-full" />}>
+        <Trans>New document</Trans>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

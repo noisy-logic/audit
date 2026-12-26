@@ -4,16 +4,10 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useNavigate } from "@tanstack/react-router"
 import type { Message } from "@audit/domain/chat/schema"
 import type { BoardId, ChannelId, ProjectId, UserId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import {
   Dialog,
   DialogContent,
@@ -21,7 +15,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
+} from "@audit/ui/dialog.tsx"
 import { useChannelActions } from "../actions/channel-actions.ts"
 import { ConfirmDialog } from "../actions/confirm-dialog.tsx"
 import { callApi } from "../../lib/api.ts"
@@ -173,16 +167,14 @@ function ChannelSettingsForm({ open, channelId, meId }: ChannelSettingsDialogPro
             <Select
               value={channel.notifyLevel ?? "all"}
               onValueChange={(value) => requestAction(`notify-${value}`)}
-            >
-              <SelectTrigger id="chat-notify" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t`All messages`}</SelectItem>
-                <SelectItem value="mentions">{t`Mentions only`}</SelectItem>
-                <SelectItem value="none">{t`Nothing`}</SelectItem>
-              </SelectContent>
-            </Select>
+              id="chat-notify"
+              className={fieldWidth.sm}
+              options={[
+                { value: "all", label: t`All messages` },
+                { value: "mentions", label: t`Mentions only` },
+                { value: "none", label: t`Nothing` },
+              ]}
+            />
           </section>
 
           <section className="space-y-2">
@@ -195,7 +187,7 @@ function ChannelSettingsForm({ open, channelId, meId }: ChannelSettingsDialogPro
                   <span>
                     {member.name}
                     {member.role === "manager" ? (
-                      <span className="ml-2 text-xs text-muted-foreground">
+                      <span className="ml-2 text-xs text-fg-muted">
                         <Trans>Manager</Trans>
                       </span>
                     ) : null}
@@ -226,7 +218,7 @@ function ChannelSettingsForm({ open, channelId, meId }: ChannelSettingsDialogPro
               <div className="flex gap-2">
                 <select
                   aria-label={t`Add member`}
-                  className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm sm:max-w-sm"
+                  className="h-9 min-w-0 flex-1 rounded-md border bg-surface px-2 text-sm sm:max-w-sm"
                   value={addId}
                   onChange={(event) => setAddId(event.target.value)}
                 >
@@ -365,7 +357,7 @@ function PinsForm({ open, channelId }: PinsDialogProps) {
       <ul className="space-y-3">
         {pins.data?.map((message) => (
           <li key={message.id} className="rounded-md border p-3">
-            <p className="text-xs text-muted-foreground">{message.author.name}</p>
+            <p className="text-xs text-fg-muted">{message.author.name}</p>
             <RichText doc={message.body} variant="compact" className="text-sm" />
             <Button
               size="sm"
@@ -458,7 +450,7 @@ function TaskFromMessageForm({
           </Label>
           <select
             id="task-project"
-            className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+            className="h-9 w-full rounded-md border bg-surface px-2 text-sm"
             value={projectId}
             onChange={(event) => {
               setProjectId(event.target.value as ProjectId | "")
@@ -479,7 +471,7 @@ function TaskFromMessageForm({
           </Label>
           <select
             id="task-board"
-            className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+            className="h-9 w-full rounded-md border bg-surface px-2 text-sm"
             value={boardId}
             disabled={projectId === ""}
             onChange={(event) => setBoardId(event.target.value)}
@@ -607,15 +599,16 @@ function CreateChannelForm({ onOpenChange }: CreateChannelDialogProps) {
           <Label htmlFor="new-channel-kind">
             <Trans>Visibility</Trans>
           </Label>
-          <Select value={kind} onValueChange={(value) => setKind(value as "public" | "private")}>
-            <SelectTrigger id="new-channel-kind" className={fieldWidth.sm}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="public">{t`Public`}</SelectItem>
-              <SelectItem value="private">{t`Private`}</SelectItem>
-            </SelectContent>
-          </Select>
+          <Select
+            value={kind}
+            onValueChange={(value) => setKind(value as "public" | "private")}
+            id="new-channel-kind"
+            className={fieldWidth.sm}
+            options={[
+              { value: "public", label: t`Public` },
+              { value: "private", label: t`Private` },
+            ]}
+          />
         </div>
         <Button type="submit" disabled={name.trim() === "" || create.isPending}>
           <Trans>Create channel</Trans>
@@ -676,7 +669,7 @@ function BrowseChannelsForm({ open, onOpenChange }: BrowseChannelsDialogProps) {
             <div className="min-w-0">
               <p className="truncate font-medium">#{channel.name}</p>
               {channel.topic === null || channel.topic === "" ? null : (
-                <p className="truncate text-xs text-muted-foreground">{channel.topic}</p>
+                <p className="truncate text-xs text-fg-muted">{channel.topic}</p>
               )}
             </div>
             {channel.isMember ? (
@@ -767,7 +760,7 @@ function NewDmForm({ open, onOpenChange, meId }: NewDmDialogProps) {
       <ul className="space-y-1">
         {others.map((person) => (
           <li key={person.userId}>
-            <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-accent">
+            <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-tint">
               <input
                 type="checkbox"
                 checked={picked.includes(person.userId)}

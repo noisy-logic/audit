@@ -5,17 +5,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { EntityContextMenu } from "../components/actions/entity-menu.tsx"
 import type { ProjectId, UserId } from "@audit/domain/ids"
 import type { SearchHit, SearchQuery } from "@audit/domain/search/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { Search } from "lucide-react"
 import {
   EmptyState,
@@ -174,38 +168,32 @@ function SearchPage() {
             <Select
               value={params.projectId ?? ALL}
               onValueChange={(value) => update({ projectId: value === ALL ? undefined : value })}
-            >
-              <SelectTrigger id="search-project" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>{t`All projects`}</SelectItem>
-                {(projects.data ?? []).map((project) => (
-                  <SelectItem key={project.id} value={project.id}>
-                    {project.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="search-project"
+              className="w-full"
+              options={[
+                { value: ALL, label: t`All projects` },
+                ...(projects.data ?? []).map((project) => ({
+                  value: project.id,
+                  label: project.name,
+                })),
+              ]}
+            />
           </div>
           <div className="space-y-1">
             <Label htmlFor="search-author">{t`Author`}</Label>
             <Select
               value={params.authorId ?? ALL}
               onValueChange={(value) => update({ authorId: value === ALL ? undefined : value })}
-            >
-              <SelectTrigger id="search-author" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>{t`Anyone`}</SelectItem>
-                {(members.data ?? []).map((member) => (
-                  <SelectItem key={member.userId} value={member.userId}>
-                    {member.displayName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="search-author"
+              className="w-full"
+              options={[
+                { value: ALL, label: t`Anyone` },
+                ...(members.data ?? []).map((member) => ({
+                  value: member.userId,
+                  label: member.displayName,
+                })),
+              ]}
+            />
           </div>
           <fieldset className="space-y-2">
             <legend className="mb-1.5 font-medium">{t`Updated`}</legend>
@@ -268,19 +256,19 @@ function SearchPage() {
                   }}
                 >
                   <li className="space-y-1 p-3">
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="flex items-center justify-between gap-2 text-xs text-fg-muted">
                       <span>{hitTypeLabels[hit.type] ?? hit.type}</span>
                       <span>{dateFormat.format(hit.updatedAt)}</span>
                     </div>
                     <Link to={hit.url} className="font-medium hover:underline">
                       {hit.title}
                     </Link>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-fg-muted">
                       {snippetParts(hit.snippet).map((part, index) =>
                         part.mark ? (
                           <mark
                             key={index}
-                            className="rounded-sm bg-yellow-200 px-0.5 text-foreground dark:bg-yellow-700"
+                            className="rounded-sm bg-yellow-200 px-0.5 text-fg dark:bg-yellow-700"
                           >
                             {part.text}
                           </mark>

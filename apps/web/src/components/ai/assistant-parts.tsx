@@ -4,16 +4,11 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { AiMessage, AiPart } from "@audit/domain/ai/schema"
 import type { AiProposalId } from "@audit/domain/ids"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@audit/ui/dialog.tsx"
+import { Label } from "@audit/ui/label.tsx"
 import { callApi } from "../../lib/api.ts"
 import { aiKeys, aiPreferencesQuery, aiProposalsQuery } from "../../lib/ai.ts"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
@@ -79,7 +74,7 @@ export function CitationChips({ output }: { readonly output: unknown }) {
           ) : (
             <a
               href={citation.href}
-              className="inline-flex rounded-full border px-2 py-0.5 text-xs text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex rounded-full border px-2 py-0.5 text-xs text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
             >
               {citation.title}
             </a>
@@ -101,7 +96,7 @@ export function ToolCard({
 }) {
   const { t } = useLingui()
   return (
-    <details className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+    <details className="rounded-md border bg-recessed/40 px-3 py-2 text-sm">
       <summary className="cursor-pointer font-medium">
         {kind === "call" ? t`Tool: ${name}` : t`Tool result: ${name}`}
       </summary>
@@ -138,8 +133,8 @@ const readPreview = (preview: unknown): Preview | null => {
 function DiffBlock({ label, text }: { readonly label: string; readonly text: string }) {
   return (
     <div>
-      <p className="mb-1 text-xs text-muted-foreground">{label}</p>
-      <pre className="max-h-40 overflow-auto rounded bg-muted p-2 text-xs break-words whitespace-pre-wrap">
+      <p className="mb-1 text-xs text-fg-muted">{label}</p>
+      <pre className="max-h-40 overflow-auto rounded bg-recessed p-2 text-xs break-words whitespace-pre-wrap">
         {text}
       </pre>
     </div>
@@ -185,7 +180,7 @@ export function ProposalCard({ proposalId }: { readonly proposalId: AiProposalId
   const preview = readPreview(proposal.preview)
 
   return (
-    <section aria-label={command} className="space-y-2 rounded-md border bg-card p-3 text-sm">
+    <section aria-label={command} className="space-y-2 rounded-md border bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium">{command}</h3>
         <Badge variant="secondary">{statusLabels[proposal.status]}</Badge>
@@ -201,7 +196,7 @@ export function ProposalCard({ proposalId }: { readonly proposalId: AiProposalId
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
               {preview.fields.map((field, index) => (
                 <Fragment key={index}>
-                  <dt className="text-muted-foreground">{field.label}</dt>
+                  <dt className="text-fg-muted">{field.label}</dt>
                   <dd className="break-words">{field.value}</dd>
                 </Fragment>
               ))}
@@ -270,7 +265,7 @@ export function MessageView({ message }: { readonly message: AiMessage }) {
     <div
       className={
         mine
-          ? "ml-auto max-w-[85%] space-y-2 rounded-lg bg-primary px-3 py-2 text-primary-foreground"
+          ? "ml-auto max-w-[85%] space-y-2 rounded-lg bg-accent px-3 py-2 text-accent-fg"
           : "max-w-full space-y-2"
       }
     >
@@ -310,7 +305,7 @@ export function LiveTurnView({
           <ProposalCard key={proposalId} proposalId={proposalId} />
         ))}
       {live.text === "" && live.tools.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>Thinking…</Trans>
         </p>
       ) : null}

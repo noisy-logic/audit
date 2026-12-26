@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { FileText } from "lucide-react"
 import { useState } from "react"
 import type { RichDoc, TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { EmptyState } from "../feedback.tsx"
 import { RichEditor } from "./rich-editor.tsx"
 import { RichText } from "../rich-text/rich-text.tsx"
@@ -93,7 +93,7 @@ export function Description({ task, canEdit, disabled, onSave }: DescriptionProp
         <RichText
           key={task.version}
           doc={task.description}
-          className="rounded-md border bg-background px-3 py-2 text-sm"
+          className="rounded-md border bg-surface px-3 py-2 text-sm"
         />
       )}
     </section>

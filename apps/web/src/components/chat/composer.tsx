@@ -5,7 +5,7 @@ import { EditorContent, useEditor, type JSONContent } from "@tiptap/react"
 import { Paperclip, Send, type LucideIcon } from "lucide-react"
 import type { ChannelId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { chatExtensions, CHAT_INPUT_RULES } from "../docs/editor-extensions.ts"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
 import { emptyDoc } from "../task-panel/rich-text.ts"
@@ -156,13 +156,13 @@ export function Composer({
   return (
     <div className="space-y-1">
       <MentionPickerMenu picker={picker} />
-      <div className="rounded-md border bg-background focus-within:ring-2 focus-within:ring-ring">
+      <div className="rounded-md border bg-surface focus-within:ring-2 focus-within:ring-focus">
         <div className="relative">
           <EditorContent editor={editor} />
           {empty ? (
             <span
               aria-hidden
-              className="pointer-events-none absolute start-3 top-2 text-sm text-muted-foreground"
+              className="pointer-events-none absolute start-3 top-2 text-sm text-fg-muted"
             >
               {placeholder}
             </span>

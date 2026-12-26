@@ -1,5 +1,5 @@
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
 import type { ComponentProps, ReactNode } from "react"
 
 /**
@@ -48,7 +48,7 @@ export function TextField({
         }
         {...props}
       />
-      {hint !== undefined && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint !== undefined && <p className="text-xs text-fg-muted">{hint}</p>}
     </div>
   )
 }

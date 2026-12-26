@@ -1,22 +1,16 @@
 import { useLingui } from "@lingui/react/macro"
 import { useState, type FormEvent } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 
 export interface NewTaskColumn {
   readonly id: string
@@ -93,18 +87,13 @@ function NewTaskForm({
         <Label htmlFor="new-task-column">
           <span>{t`Column`}</span>
         </Label>
-        <Select value={columnId} onValueChange={(value) => value !== null && setColumnId(value)}>
-          <SelectTrigger id="new-task-column" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {columns.map((column) => (
-              <SelectItem key={column.id} value={column.id}>
-                {column.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Select
+          value={columnId}
+          onValueChange={(value) => value !== null && setColumnId(value)}
+          id="new-task-column"
+          className="w-full"
+          options={columns.map((column) => ({ value: column.id, label: column.name }))}
+        />
       </div>
 
       <DialogFooter>

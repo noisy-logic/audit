@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Kbd } from "@audit/ui/components/ui/kbd.tsx"
-import { SidebarTrigger } from "@audit/ui/components/ui/sidebar.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Kbd } from "@audit/ui/kbd.tsx"
+import { SidebarTrigger } from "@audit/ui/sidebar.tsx"
 import { Search, Sparkles } from "lucide-react"
 import { setAssistantOpen, useAssistantState } from "../ai/ai-store.ts"
 import { openCommandPalette } from "../palette/palette-store.ts"
@@ -14,7 +14,7 @@ export function AppHeader() {
   const assistantOpen = useAssistantState().open
   const shortcut = modKey() === "⌘" ? "⌘K" : "Ctrl K"
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-background/80 px-3 backdrop-blur md:px-4">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-surface/80 px-3 backdrop-blur md:px-4">
       <SidebarTrigger className="size-11 md:size-7" />
       <div className="flex min-w-0 flex-1 items-center">
         <Breadcrumbs />
@@ -27,7 +27,7 @@ export function AppHeader() {
         onClick={() => openCommandPalette()}
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />
-        <span className="hidden min-w-0 truncate text-muted-foreground md:inline">
+        <span className="hidden min-w-0 truncate text-fg-muted md:inline">
           {t`Search or jump to…`}
         </span>
         <Kbd className="hidden ms-auto md:inline-flex" aria-hidden="true">

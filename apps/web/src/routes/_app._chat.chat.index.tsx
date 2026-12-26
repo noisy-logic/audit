@@ -3,7 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { MessagesSquare } from "lucide-react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Empty,
   EmptyContent,
@@ -11,7 +11,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@audit/ui/components/ui/empty.tsx"
+} from "@audit/ui/empty.tsx"
 import { CreateChannelDialog } from "../components/chat/dialogs.tsx"
 import { chatLandingChannelId, readLastChannel } from "../components/chat/chat-model.ts"
 import { useWideScreen } from "../components/chat/use-wide-screen.ts"

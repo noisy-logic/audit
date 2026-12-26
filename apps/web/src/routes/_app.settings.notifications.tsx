@@ -5,23 +5,10 @@ import { createFileRoute } from "@tanstack/react-router"
 import type { FormEvent } from "react"
 import { useState } from "react"
 import type { NotificationChannel, NotificationSettings } from "@audit/domain/notifications/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { NOTIFICATION_KINDS, useKindText } from "../components/inbox/kind.tsx"
@@ -102,7 +89,7 @@ function DeliveryCard({ settings }: { readonly settings: NotificationSettings })
       </CardHeader>
       <CardContent className="space-y-4">
         {!settings.emailEnabled && (
-          <p className="text-sm text-muted-foreground" id="email-disabled">
+          <p className="text-sm text-fg-muted" id="email-disabled">
             <Trans>
               Email notifications are unavailable because this server has no mail delivery
               configured.
@@ -228,7 +215,7 @@ function QuietHoursCard({ settings }: { readonly settings: NotificationSettings 
           </div>
         </form>
         {problem !== null && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
+          <p role="alert" className="mt-3 text-sm text-danger">
             {problem}
           </p>
         )}
@@ -328,7 +315,7 @@ function PushCard({ settings }: { readonly settings: NotificationSettings }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {state !== "ready" && <p className="text-sm text-muted-foreground">{message[state]}</p>}
+        {state !== "ready" && <p className="text-sm text-fg-muted">{message[state]}</p>}
         {state === "ready" && settings.pushSubscribed && (
           <Button variant="outline" disabled={busy} onClick={() => unsubscribe.mutate()}>
             <Trans>Turn off push on this device</Trans>
@@ -345,7 +332,7 @@ function PushCard({ settings }: { readonly settings: NotificationSettings }) {
           </Button>
         )}
         {error !== null && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}

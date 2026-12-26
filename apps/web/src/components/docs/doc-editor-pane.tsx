@@ -6,9 +6,9 @@ import type { Editor } from "@tiptap/core"
 import type { DocDetail } from "@audit/domain/docs/schema"
 import type { DocId, ProjectId } from "@audit/domain/ids"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { ToggleGroup, ToggleGroupItem } from "@audit/ui/components/ui/toggle-group.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { callApi } from "../../lib/api.ts"
 import { clockVars } from "@audit/editor/template-vars"
 import { projectsQuery, sessionQuery } from "../../lib/queries.ts"
@@ -24,7 +24,7 @@ import { toMarkdown } from "../editor/markdown-clipboard.ts"
 import { editorSurface, type TextSurface } from "./text-surface.ts"
 import { clearTabSources, openTab, setTabSource, useDocTabs } from "./doc-tabs.ts"
 import { sourceModeAvailable, vimKeysEnabled } from "../../lib/source-mode.ts"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/components/ui/tooltip.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { PropertiesPanel } from "./properties-panel.tsx"
 import { DailyNotePanel } from "./daily-note.tsx"
 import { TypedProperties } from "./typed-properties.tsx"
@@ -235,13 +235,10 @@ const DocPaneBody = ({
         </div>
         <div className="flex flex-wrap items-center gap-1 print:hidden">
           {canWrite && (
-            <ToggleGroup
-              type="single"
-              variant="outline"
+            <SegmentedControl
               value={source ? "source" : editing ? "edit" : "read"}
               aria-label={t`Editing mode`}
               onValueChange={(value) => {
-                if (value === "") return
                 if (value === "source") {
                   // The editor keeps a version before its first write (see SourceEditor).
                   setTabSource(docId, true)
@@ -251,27 +248,27 @@ const DocPaneBody = ({
                 onReadingChange(value === "read")
               }}
             >
-              <ToggleGroupItem value="edit" aria-label={t`Edit`}>
+              <SegmentedControlItem value="edit" aria-label={t`Edit`}>
                 <Pencil aria-hidden="true" />
                 <span>
                   <Trans>Edit</Trans>
                 </span>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="read" aria-label={t`Read`}>
+              </SegmentedControlItem>
+              <SegmentedControlItem value="read" aria-label={t`Read`}>
                 <BookOpen aria-hidden="true" />
                 <span>
                   <Trans>Read</Trans>
                 </span>
-              </ToggleGroupItem>
+              </SegmentedControlItem>
               {me.sourceMode && (
-                <ToggleGroupItem value="source" aria-label={t`Source`}>
+                <SegmentedControlItem value="source" aria-label={t`Source`}>
                   <FileCode aria-hidden="true" />
                   <span>
                     <Trans>Source</Trans>
                   </span>
-                </ToggleGroupItem>
+                </SegmentedControlItem>
               )}
-            </ToggleGroup>
+            </SegmentedControl>
           )}
           {primary && onToggleFocus !== undefined && (
             <Button
@@ -292,30 +289,34 @@ const DocPaneBody = ({
           {onSplit !== undefined && (
             <>
               <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t`Swap panes`}
-                    onClick={onSplit.onSwap}
-                  >
-                    <ArrowLeftRight aria-hidden="true" />
-                  </Button>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t`Swap panes`}
+                      onClick={onSplit.onSwap}
+                    />
+                  }
+                >
+                  <ArrowLeftRight aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>{t`Swap panes`}</TooltipContent>
               </Tooltip>
               <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t`Close split`}
-                    onClick={onSplit.onClose}
-                  >
-                    <X aria-hidden="true" />
-                  </Button>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t`Close split`}
+                      onClick={onSplit.onClose}
+                    />
+                  }
+                >
+                  <X aria-hidden="true" />
                 </TooltipTrigger>
                 <TooltipContent>{t`Close split`}</TooltipContent>
               </Tooltip>
@@ -354,7 +355,7 @@ const DocPaneBody = ({
                 <li
                   key={`${user.name}-${index}`}
                   title={user.name}
-                  className="inline-flex size-6 items-center justify-center rounded-full border border-background text-[11px] font-medium text-white"
+                  className="inline-flex size-6 items-center justify-center rounded-full border border-surface text-[11px] font-medium text-white"
                   style={{ backgroundColor: user.color }}
                 >
                   {user.name.slice(0, 1).toUpperCase()}

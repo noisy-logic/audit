@@ -4,18 +4,11 @@ import { useInfiniteQuery, useMutation } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import type { TrailEvent } from "@audit/domain/trail/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Card, CardDescription, CardHeader, CardTitle } from "@audit/ui/components/ui/card.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { fieldWidth } from "../components/form.tsx"
 import { callApi } from "../lib/api.ts"
@@ -151,19 +144,17 @@ function AuditPage() {
                     </TableCell>
                     <TableCell className="hidden text-sm xl:table-cell">
                       {event.actorName}
-                      <span className="block text-xs text-muted-foreground">{event.actorType}</span>
+                      <span className="block text-xs text-fg-muted">{event.actorType}</span>
                     </TableCell>
                     <TableCell className="font-mono text-xs max-sm:block max-sm:break-all max-sm:px-3 max-sm:pt-1">
                       {event.action}
-                      <span className="block font-sans text-muted-foreground xl:hidden">
+                      <span className="block font-sans text-fg-muted xl:hidden">
                         {event.actorName} · {event.at.toLocaleString()} · {event.entityType}
                       </span>
                     </TableCell>
                     <TableCell className="hidden text-xs xl:table-cell">
                       {event.entityType}
-                      <span className="block font-mono text-muted-foreground">
-                        {event.entityId}
-                      </span>
+                      <span className="block font-mono text-fg-muted">{event.entityId}</span>
                     </TableCell>
                     <TableCell className="max-sm:block max-sm:px-3 max-sm:pb-2 md:max-w-[14rem]">
                       {event.diff !== null && (
@@ -177,7 +168,7 @@ function AuditPage() {
               </TableBody>
             </Table>
             {events.length === 0 && (
-              <p className="p-4 text-sm text-muted-foreground">
+              <p className="p-4 text-sm text-fg-muted">
                 <Trans>No events match.</Trans>
               </p>
             )}

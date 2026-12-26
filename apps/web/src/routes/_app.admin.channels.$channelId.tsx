@@ -2,8 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import type { ChannelId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Card, CardContent } from "@audit/ui/components/ui/card.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent } from "@audit/ui/card.tsx"
 import { MessageSquare } from "lucide-react"
 import { EmptyState, ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { adminChannelQuery, adminMessagesQuery } from "../lib/chat.ts"
@@ -54,8 +54,8 @@ function AdminChannelPage() {
               <li key={message.id}>
                 <Card>
                   <CardContent className="space-y-1 pt-6">
-                    <div className="flex flex-wrap items-baseline gap-2 text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground">{message.author.name}</span>
+                    <div className="flex flex-wrap items-baseline gap-2 text-xs text-fg-muted">
+                      <span className="font-medium text-fg">{message.author.name}</span>
                       <time dateTime={message.createdAt.toISOString()}>
                         {stamp.format(message.createdAt)}
                       </time>
@@ -63,7 +63,7 @@ function AdminChannelPage() {
                     {message.deletedAt === null ? (
                       <p className="whitespace-pre-wrap text-sm">{message.bodyText}</p>
                     ) : (
-                      <p className="text-sm italic text-muted-foreground">
+                      <p className="text-sm italic text-fg-muted">
                         <Trans>Message deleted</Trans>
                       </p>
                     )}

@@ -149,7 +149,7 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
   return (
     <div
       ref={ref}
-      className="fixed z-50 flex w-80 flex-col overflow-hidden rounded-md border bg-popover text-sm shadow-md"
+      className="fixed z-50 flex w-80 flex-col overflow-hidden rounded-md border bg-surface text-sm shadow-md"
       style={
         placement === null
           ? undefined
@@ -167,7 +167,7 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
             type="button"
             role="tab"
             aria-selected={tab === id}
-            className={`rounded px-2 py-0.5 text-xs focus-visible:ring-2 focus-visible:ring-ring ${tab === id ? "bg-accent font-medium" : "text-muted-foreground"}`}
+            className={`rounded px-2 py-0.5 text-xs focus-visible:ring-2 focus-visible:ring-focus ${tab === id ? "bg-tint font-medium" : "text-fg-muted"}`}
             onMouseDown={(event) => {
               event.preventDefault()
               selectTab(id)
@@ -185,24 +185,20 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
               <button
                 type="button"
                 aria-current={current}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-ring ${current ? "bg-accent" : ""}`}
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-focus ${current ? "bg-tint" : ""}`}
                 onMouseDown={(event) => {
                   event.preventDefault()
                   select(row)
                 }}
               >
                 <span className="truncate">{row.label}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {typeLabel[row.type]}
-                </span>
+                <span className="shrink-0 text-xs text-fg-muted">{typeLabel[row.type]}</span>
               </button>
             </li>
           )
         })}
         {rows.length === 0 ? (
-          <li className="px-2 py-1 text-muted-foreground">
-            {loading ? t`Searching…` : t`No matches`}
-          </li>
+          <li className="px-2 py-1 text-fg-muted">{loading ? t`Searching…` : t`No matches`}</li>
         ) : null}
       </ul>
     </div>

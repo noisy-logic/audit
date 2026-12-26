@@ -16,16 +16,16 @@ import type { Editor, JSONContent, Range } from "@tiptap/core"
 import { CHANGES_NOT_SAVED } from "@audit/contracts/collab"
 import type { DocId, EntityId, TaskId } from "@audit/domain/ids"
 import type { ResourceRole } from "@audit/domain/roles"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
+} from "@audit/ui/dialog.tsx"
 import { callApi } from "../../lib/api.ts"
 import { projectsQuery } from "../../lib/queries.ts"
 import { uploadFile } from "../../lib/upload.ts"
@@ -156,21 +156,21 @@ export const DocEditor = (props: DocEditorProps) => {
   )
   if (failed)
     return (
-      <p role="alert" className="text-destructive text-sm">
+      <p role="alert" className="text-danger text-sm">
         <Trans>You cannot open this document.</Trans>
       </p>
     )
-  if (live === null) return <div className="text-muted-foreground p-4 text-sm">…</div>
+  if (live === null) return <div className="text-fg-muted p-4 text-sm">…</div>
   return (
     <>
       {unsaved && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-danger text-sm">
           <Trans>Your latest changes were not saved.</Trans>
         </p>
       )}
       {props.source === undefined && <UnsavedSourceNotice docId={props.docId} ydoc={live.ydoc} />}
       {props.source !== undefined ? (
-        <Suspense fallback={<div className="text-muted-foreground p-4 text-sm">…</div>}>
+        <Suspense fallback={<div className="text-fg-muted p-4 text-sm">…</div>}>
           <SourceEditor
             docId={props.docId}
             docTitle={props.source.docTitle}
@@ -200,7 +200,7 @@ export const ReadOnlyNotice = ({
   readonly role: ResourceRole
   readonly canEdit: boolean
 }) => (
-  <output className="bg-muted mb-3 block rounded-md p-2 text-sm">
+  <output className="bg-recessed mb-3 block rounded-md p-2 text-sm">
     {canEdit ? (
       <Trans>Reading mode. Choose Edit to change this document.</Trans>
     ) : role === "commenter" ? (
@@ -460,7 +460,7 @@ const LiveEditor = (
     <div className="relative">
       {!writable && <ReadOnlyNotice role={role} canEdit={editable} />}
       {error !== null && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-danger text-sm">
           {error}
         </p>
       )}
@@ -599,7 +599,7 @@ const TaskEmbedDialog = ({
           }}
         />
         {error !== null && (
-          <p role="alert" className="text-destructive text-sm">
+          <p role="alert" className="text-danger text-sm">
             {error}
           </p>
         )}

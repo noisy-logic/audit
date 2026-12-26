@@ -19,7 +19,7 @@ export function AuthLayout({
       <div className="flex max-w-full items-center gap-2 text-sm font-medium">
         <span
           aria-hidden="true"
-          className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-semibold text-accent-fg"
         >
           {brand.charAt(0).toUpperCase()}
         </span>
@@ -27,12 +27,13 @@ export function AuthLayout({
           {brand}
         </span>
       </div>
-      <main id="main" className="w-full max-w-md space-y-6 rounded-lg border bg-card p-6 shadow-sm">
+      <main
+        id="main"
+        className="w-full max-w-md space-y-6 rounded-lg border bg-surface p-6 shadow-sm"
+      >
         <header className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-          {description !== undefined && (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          )}
+          {description !== undefined && <p className="text-sm text-fg-muted">{description}</p>}
         </header>
         {children}
       </main>

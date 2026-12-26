@@ -7,9 +7,9 @@ import { MessagesSquare, Pin, Settings } from "lucide-react"
 import type { Message } from "@audit/domain/chat/schema"
 import type { ChannelId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/components/ui/tooltip.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { callApi } from "../../lib/api.ts"
 import { channelQuery, chatKeys, messageChangeKeys, messagesQuery } from "../../lib/chat.ts"
 import { sendTyping, usePresence, useRealtimeScopes } from "../../lib/realtime.ts"
@@ -253,7 +253,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold">{channelTitle(data.channel)}</h1>
           {data.channel.topic === null || data.channel.topic === "" ? null : (
-            <p className="truncate text-sm text-muted-foreground">{data.channel.topic}</p>
+            <p className="truncate text-sm text-fg-muted">{data.channel.topic}</p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -264,32 +264,36 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
             }
           />
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="max-xl:px-2"
-                onClick={() => setDialog("pins")}
-              >
-                <Pin className="size-4" aria-hidden />
-                <span className="max-xl:sr-only">
-                  <Trans>Pinned</Trans>
-                </span>
-                {data.pinCount > 0 ? <Badge variant="secondary">{data.pinCount}</Badge> : null}
-              </Button>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="max-xl:px-2"
+                  onClick={() => setDialog("pins")}
+                />
+              }
+            >
+              <Pin className="size-4" aria-hidden />
+              <span className="max-xl:sr-only">
+                <Trans>Pinned</Trans>
+              </span>
+              {data.pinCount > 0 ? <Badge variant="secondary">{data.pinCount}</Badge> : null}
             </TooltipTrigger>
             <TooltipContent>{t`Pinned messages`}</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t`Channel settings`}
-                onClick={() => setDialog("settings")}
-              >
-                <Settings className="size-4" aria-hidden />
-              </Button>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t`Channel settings`}
+                  onClick={() => setDialog("settings")}
+                />
+              }
+            >
+              <Settings className="size-4" aria-hidden />
             </TooltipTrigger>
             <TooltipContent>{t`Channel settings`}</TooltipContent>
           </Tooltip>
@@ -297,7 +301,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
       </header>
 
       {isMember || data.channel.kind !== "public" ? null : (
-        <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2 text-sm">
+        <div className="flex items-center justify-between gap-2 border-b bg-recessed/40 px-4 py-2 text-sm">
           <span>
             <Trans>You are viewing this channel without joining it.</Trans>
           </span>
@@ -318,7 +322,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
         {messages.isPending ? <LoadingRows /> : null}
         {messages.isError ? <ErrorMessage error={messages.error} /> : null}
         {messages.isFetchingPreviousPage ? (
-          <p className="py-2 text-center text-xs text-muted-foreground">
+          <p className="py-2 text-center text-xs text-fg-muted">
             <Trans>Loading older messages…</Trans>
           </p>
         ) : null}
@@ -335,16 +339,16 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
                 style={{ transform: `translateY(${item.start}px)` }}
               >
                 {row.kind === "day" ? (
-                  <div className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-muted-foreground">
-                    <span className="h-px flex-1 bg-border" />
+                  <div className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-fg-muted">
+                    <span className="h-px flex-1 bg-line" />
                     {row.label}
-                    <span className="h-px flex-1 bg-border" />
+                    <span className="h-px flex-1 bg-line" />
                   </div>
                 ) : row.kind === "divider" ? (
                   <div className="flex items-center gap-2 px-4 py-1 text-xs font-medium text-link">
-                    <span className="h-px flex-1 bg-primary/40" />
+                    <span className="h-px flex-1 bg-accent/40" />
                     <Trans>New messages</Trans>
-                    <span className="h-px flex-1 bg-primary/40" />
+                    <span className="h-px flex-1 bg-accent/40" />
                   </div>
                 ) : (
                   <MessageItem
@@ -372,7 +376,7 @@ export function ChannelView({ channelId, meId }: ChannelViewProps) {
       </div>
 
       <div className="shrink-0 space-y-1 border-t p-3">
-        <p className="h-4 text-xs text-muted-foreground" aria-live="polite">
+        <p className="h-4 text-xs text-fg-muted" aria-live="polite">
           {typing.length === 0 ? null : typingLabel(typing.map((viewer) => viewer.name))}
         </p>
         {isMember ? (

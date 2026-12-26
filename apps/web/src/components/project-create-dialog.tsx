@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import type { ResourceRole } from "@audit/domain/roles"
 import type { ProjectVisibility } from "@audit/domain/projects/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Dialog,
   DialogContent,
@@ -11,15 +11,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { useState, type FormEvent } from "react"
 import { ErrorMessage } from "./feedback.tsx"
 import { fieldWidth, formValue, TextField } from "./form.tsx"
@@ -115,18 +109,13 @@ export function ProjectCreateDialog({
             <Select
               value={visibility}
               onValueChange={(value) => setVisibility(value as ProjectVisibility)}
-            >
-              <SelectTrigger id="visibility" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["workspace", "restricted"] as const).map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {value === "workspace" ? t`Whole workspace` : t`Restricted to members`}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="visibility"
+              className={fieldWidth.sm}
+              options={(["workspace", "restricted"] as const).map((value) => ({
+                value: value,
+                label: value === "workspace" ? t`Whole workspace` : t`Restricted to members`,
+              }))}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="memberRole">
@@ -135,18 +124,13 @@ export function ProjectCreateDialog({
             <Select
               value={memberRole}
               onValueChange={(value) => setMemberRole(value as ResourceRole)}
-            >
-              <SelectTrigger id="memberRole" className={fieldWidth.sm}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["viewer", "commenter", "editor", "manager"] as const).map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {roleLabel(value)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="memberRole"
+              className={fieldWidth.sm}
+              options={(["viewer", "commenter", "editor", "manager"] as const).map((value) => ({
+                value: value,
+                label: roleLabel(value),
+              }))}
+            />
           </div>
           {create.error !== null && <ErrorMessage error={create.error} />}
         </form>

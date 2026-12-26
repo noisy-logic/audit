@@ -296,7 +296,7 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
   return (
     <div
       ref={ref}
-      className="fixed z-50 flex w-80 flex-col overflow-hidden rounded-md border bg-popover text-sm shadow-md"
+      className="fixed z-50 flex w-80 flex-col overflow-hidden rounded-md border bg-surface text-sm shadow-md"
       style={
         placement === null
           ? undefined
@@ -315,7 +315,7 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
               <button
                 type="button"
                 aria-current={current}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-ring ${current ? "bg-accent" : ""}`}
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-start focus-visible:ring-2 focus-visible:ring-focus ${current ? "bg-tint" : ""}`}
                 onMouseDown={(event) => {
                   event.preventDefault()
                   select(row)
@@ -324,9 +324,7 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
                 {row.kind === "target" ? (
                   <>
                     <span className="truncate">{row.label}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {typeLabel[row.type]}
-                    </span>
+                    <span className="shrink-0 text-xs text-fg-muted">{typeLabel[row.type]}</span>
                   </>
                 ) : (
                   <span className="truncate">{t`Create doc “${row.title}”`}</span>
@@ -336,9 +334,7 @@ export function WikilinkPickerMenu({ picker }: { readonly picker: WikilinkPicker
           )
         })}
         {rows.length === 0 ? (
-          <li className="px-2 py-1 text-muted-foreground">
-            {loading ? t`Searching…` : t`No matches`}
-          </li>
+          <li className="px-2 py-1 text-fg-muted">{loading ? t`Searching…` : t`No matches`}</li>
         ) : null}
       </ul>
     </div>

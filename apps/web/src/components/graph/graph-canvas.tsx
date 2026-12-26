@@ -366,7 +366,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
   if (unsupported) {
     return (
       <div className="h-full overflow-auto p-3 text-sm">
-        <p className="mb-2 text-muted-foreground">
+        <p className="mb-2 text-fg-muted">
           {t`This browser cannot draw the graph (no WebGL 2), so it is listed instead.`}
         </p>
         <ul aria-label={label} className="space-y-1">
@@ -402,7 +402,7 @@ export default function GraphCanvas({ data, rootId, label, onOpen }: GraphCanvas
         data-layout={settledFor === data ? "done" : "running"}
         data-focused={focused ?? ""}
         onKeyDown={onKeyDown}
-        className="focus-visible:ring-ring relative h-full w-full rounded-md focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-focus relative h-full w-full rounded-md focus-visible:ring-2 focus-visible:outline-none"
       />
       <p id={helpId} className="sr-only">
         {t`Arrow keys move between nodes, Enter opens the selected one, Home returns to the start, plus and minus zoom.`}

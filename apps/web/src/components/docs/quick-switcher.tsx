@@ -15,7 +15,7 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-} from "@audit/ui/components/ui/command.tsx"
+} from "@audit/ui/command.tsx"
 import { callApi } from "../../lib/api.ts"
 import { docHref, docLocation } from "../../lib/entity-links.ts"
 import { modKey } from "../../lib/platform.ts"
@@ -247,15 +247,13 @@ export const QuickSwitcher = () => {
                       {hit.title || t`Untitled`}
                     </span>
                     {hit.match !== "title" && (
-                      <span className="truncate text-xs text-muted-foreground">
+                      <span className="truncate text-xs text-fg-muted">
                         {hit.match === "alias" ? t`Alias: ${hit.text}` : t`Heading: ${hit.text}`}
                       </span>
                     )}
                   </span>
                   {hit.projectKey !== null && (
-                    <span className="ms-auto shrink-0 text-xs text-muted-foreground">
-                      {hit.projectKey}
-                    </span>
+                    <span className="ms-auto shrink-0 text-xs text-fg-muted">{hit.projectKey}</span>
                   )}
                 </CommandItem>
               ))}
@@ -271,7 +269,7 @@ export const QuickSwitcher = () => {
             </CommandGroup>
           )}
         </CommandList>
-        <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+        <p className="border-t px-3 py-2 text-xs text-fg-muted">
           {t`↵ open · ${modKey()}+↵ open in a new tab · Esc close`}
         </p>
       </Command>

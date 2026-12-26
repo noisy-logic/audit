@@ -3,8 +3,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import { useId, useState } from "react"
 import { MAX_ENTITY_TAGS, normalizeTag } from "@audit/domain/tags/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { TagChip } from "./tag-chip.tsx"
 import { tagSuggestQuery } from "./queries.ts"
 
@@ -46,7 +46,7 @@ export function TagField({ tags, canEdit, disabled, onChange }: TagFieldProps) {
     <fieldset className="space-y-2" disabled={!canEdit || disabled}>
       <legend className="mb-2 text-sm font-medium">{t`Tags`}</legend>
       {tags.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t`No tags yet.`}</p>
+        <p className="text-sm text-fg-muted">{t`No tags yet.`}</p>
       ) : (
         <ul aria-label={t`Task tags`} className="flex flex-wrap gap-1.5 text-sm">
           {tags.map((tag) => (
@@ -102,7 +102,7 @@ export function TagField({ tags, canEdit, disabled, onChange }: TagFieldProps) {
               ))}
           </datalist>
           {invalid && (
-            <p className="text-xs text-destructive">{t`Use letters, digits, _ and -, with / between levels.`}</p>
+            <p className="text-xs text-danger">{t`Use letters, digits, _ and -, with / between levels.`}</p>
           )}
         </form>
       )}

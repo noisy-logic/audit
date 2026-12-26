@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { PanelLeft } from "lucide-react"
 import { useState } from "react"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/components/ui/sheet.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/components/ui/tooltip.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/sheet.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { ChatNav } from "./chat-nav.tsx"
 
 /**
@@ -17,16 +17,18 @@ export function ChatListRail({ meId }: { meId: string }) {
   return (
     <div className="flex h-full flex-col items-center border-e py-2">
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t`Show channel list`}
-            aria-haspopup="dialog"
-            onClick={() => setOpen(true)}
-          >
-            <PanelLeft className="size-4" aria-hidden />
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t`Show channel list`}
+              aria-haspopup="dialog"
+              onClick={() => setOpen(true)}
+            />
+          }
+        >
+          <PanelLeft className="size-4" aria-hidden />
         </TooltipTrigger>
         <TooltipContent side="right">{t`Show channel list`}</TooltipContent>
       </Tooltip>

@@ -1,15 +1,15 @@
 import type { ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
+import { Button } from "@audit/ui/button.tsx"
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@audit/ui/components/ui/alert-dialog.tsx"
+} from "@audit/ui/alert-dialog.tsx"
 
 export interface ConfirmDialogProps {
   readonly open: boolean
@@ -47,16 +47,13 @@ export const ConfirmDialog = ({
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel>{t`Cancel`}</AlertDialogCancel>
-          <AlertDialogAction
+          <Button
             variant="destructive-solid"
             disabled={pending || confirmDisabled}
-            onClick={(event) => {
-              event.preventDefault()
-              onConfirm()
-            }}
+            onClick={onConfirm}
           >
             {confirmLabel}
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

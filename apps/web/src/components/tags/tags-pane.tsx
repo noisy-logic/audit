@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { CircleCheck, FileText, Hash } from "lucide-react"
 import { useMemo, useState } from "react"
 import type { TagCount, TaggedItem } from "@audit/domain/tags/schema"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { docHref, taskHref } from "../../lib/entity-links.ts"
 import { tagItemsQuery, tagTreeQuery } from "./queries.ts"
@@ -98,10 +98,10 @@ function TagList({
             to="/tags"
             search={{ tag: node.path }}
             aria-current={node.path === selected ? "page" : undefined}
-            className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${node.path === selected ? "bg-accent font-medium" : ""}`}
+            className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-sm hover:bg-tint focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none ${node.path === selected ? "bg-tint font-medium" : ""}`}
           >
             <span className="truncate">#{node.name}</span>
-            <span className="flex shrink-0 gap-2 text-xs text-muted-foreground">
+            <span className="flex shrink-0 gap-2 text-xs text-fg-muted">
               <span aria-label={t`${node.docs} docs`}>
                 <FileText aria-hidden className="me-0.5 inline size-3" />
                 {node.docs}
@@ -155,7 +155,7 @@ export function TagItems({ path }: { readonly path: string }) {
         group.items.length === 0 ? null : (
           <section key={group.id} aria-labelledby={`tag-items-${group.id}`} className="space-y-2">
             <h2 id={`tag-items-${group.id}`} className="text-sm font-semibold">
-              {group.label} <span className="text-muted-foreground">{group.items.length}</span>
+              {group.label} <span className="text-fg-muted">{group.items.length}</span>
             </h2>
             <ul className="divide-y rounded-md border">
               {group.items.map((item) => {
@@ -166,25 +166,23 @@ export function TagItems({ path }: { readonly path: string }) {
                     : null
                 return (
                   <li key={item.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                    <group.icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    <group.icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
                     {key !== null && (
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                        {key}
-                      </span>
+                      <span className="shrink-0 font-mono text-xs text-fg-muted">{key}</span>
                     )}
                     {href === undefined ? (
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
                     ) : (
                       <Link
                         to={href}
-                        className="min-w-0 flex-1 truncate font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="min-w-0 flex-1 truncate font-medium hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
                       >
                         {item.title}
                       </Link>
                     )}
                     <span className="flex shrink-0 flex-wrap gap-1">
                       {item.tags.map((tag) => (
-                        <span key={tag} className="text-xs text-muted-foreground">
+                        <span key={tag} className="text-xs text-fg-muted">
                           #{tag}
                         </span>
                       ))}

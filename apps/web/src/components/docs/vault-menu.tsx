@@ -1,15 +1,16 @@
 import { useLingui } from "@lingui/react/macro"
 import { FolderArchive } from "lucide-react"
 import type { EntityId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@audit/ui/components/ui/dropdown-menu.tsx"
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  MenuTrigger,
+} from "@audit/ui/menu.tsx"
 import { useVaultExport } from "./vault-export.ts"
 
 interface VaultMenuProps {
@@ -23,30 +24,34 @@ export const VaultMenu = ({ projectId, onImport }: VaultMenuProps) => {
   const { t } = useLingui()
   const exportVault = useVaultExport()
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="outline"
-          aria-label={t`Vault import and export`}
-        >
-          <FolderArchive aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem onSelect={onImport}>{t`Import vault…`}</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>
-          {projectId === null ? t`Export the workspace as a vault` : t`Export project vault`}
-        </DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => exportVault(projectId, "portable")}>
-          {t`Obsidian vault (.zip)`}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => exportVault(projectId, "lossless")}>
-          {t`Lossless vault for re-import (.zip)`}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            aria-label={t`Vault import and export`}
+          />
+        }
+      >
+        <FolderArchive aria-hidden="true" />
+      </MenuTrigger>
+      <MenuContent align="end" className="w-64">
+        <MenuItem onClick={onImport}>{t`Import vault…`}</MenuItem>
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuLabel>
+            {projectId === null ? t`Export the workspace as a vault` : t`Export project vault`}
+          </MenuLabel>
+          <MenuItem onClick={() => exportVault(projectId, "portable")}>
+            {t`Obsidian vault (.zip)`}
+          </MenuItem>
+          <MenuItem onClick={() => exportVault(projectId, "lossless")}>
+            {t`Lossless vault for re-import (.zip)`}
+          </MenuItem>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   )
 }

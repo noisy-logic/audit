@@ -2,19 +2,9 @@ import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { TextSurface } from "./text-surface.ts"
 import type { AiProposalId, DocId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@audit/ui/components/ui/dropdown-menu.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@audit/ui/dialog.tsx"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@audit/ui/menu.tsx"
 import { Sparkles } from "lucide-react"
 import { ErrorMessage } from "../feedback.tsx"
 import { AiTextDialog, useAiAction } from "../ai/ai-text-dialog.tsx"
@@ -103,47 +93,45 @@ export function DocAiMenu({
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" disabled={action.isPending}>
-            <Sparkles aria-hidden="true" className="size-4" />
-            <Trans>AI</Trans>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => run("summarize", t`Summary`, false)}>
+      <Menu>
+        <MenuTrigger render={<Button variant="outline" size="sm" disabled={action.isPending} />}>
+          <Sparkles aria-hidden="true" className="size-4" />
+          <Trans>AI</Trans>
+        </MenuTrigger>
+        <MenuContent align="end">
+          <MenuItem onClick={() => run("summarize", t`Summary`, false)}>
             <Trans>Summarise document</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => run("rewrite", t`Rewritten text`, true)}>
+          </MenuItem>
+          <MenuItem onClick={() => run("rewrite", t`Rewritten text`, true)}>
             <Trans>Rewrite selection</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => run("fix_grammar", t`Corrected text`, true)}>
+          </MenuItem>
+          <MenuItem onClick={() => run("fix_grammar", t`Corrected text`, true)}>
             <Trans>Fix grammar in selection</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() =>
+          </MenuItem>
+          <MenuItem
+            onClick={() =>
               openAssistantWith(
                 t`Continue the document "${title}" (id ${docId}) from where it ends. Propose the addition as a document edit.`,
               )
             }
           >
             <Trans>Continue writing in assistant</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() =>
+          </MenuItem>
+          <MenuItem
+            onClick={() =>
               openAssistantWith(
                 t`Extract the action items from the document "${title}" (id ${docId}) and propose each as a task.`,
               )
             }
           >
             <Trans>Extract tasks in assistant</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={linkMentions}>
+          </MenuItem>
+          <MenuItem onClick={linkMentions}>
             <Trans>Link unlinked mentions</Trans>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {notice === null ? null : <output className="text-sm text-muted-foreground">{notice}</output>}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      {notice === null ? null : <output className="text-sm text-fg-muted">{notice}</output>}
       {action.isError ? <ErrorMessage error={action.error} /> : null}
       {result === null ? null : (
         <AiTextDialog
@@ -192,7 +180,7 @@ function LinkMentionsDialog({
         <div className="max-h-[60vh] space-y-3 overflow-y-auto">
           {result.text === "" ? null : <MarkdownText markdown={result.text} className="text-sm" />}
           {result.proposals.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-fg-muted">
               <Trans>No unlinked mentions to link.</Trans>
             </p>
           ) : (

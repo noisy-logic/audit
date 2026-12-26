@@ -7,7 +7,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useRouter } from "@tanstack/react-router"
 import { lazy, Suspense } from "react"
 import type { Graph, GraphNode, GraphNodeType } from "@audit/domain/graph/schema"
-import { Skeleton } from "@audit/ui/components/ui/skeleton.tsx"
+import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { entityHref } from "../../lib/entity-links.ts"
 import { NODE_COLORS } from "./node-colors.ts"
 
@@ -50,7 +50,7 @@ export function GraphView({ data, rootId, label, className = "h-96" }: GraphView
 
   return (
     <div className="space-y-2">
-      <div className={`${className} overflow-hidden rounded-md border bg-background`}>
+      <div className={`${className} overflow-hidden rounded-md border bg-surface`}>
         <Suspense fallback={<Skeleton className="h-full w-full" />}>
           <GraphCanvas
             data={data}
@@ -60,10 +60,7 @@ export function GraphView({ data, rootId, label, className = "h-96" }: GraphView
           />
         </Suspense>
       </div>
-      <ul
-        aria-label={t`Legend`}
-        className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
-      >
+      <ul aria-label={t`Legend`} className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
         {[...counts].map(([type, count]) => (
           <li key={type} className="flex items-center gap-1">
             <span
@@ -76,7 +73,7 @@ export function GraphView({ data, rootId, label, className = "h-96" }: GraphView
         ))}
       </ul>
       {data.truncated && (
-        <output className="block text-xs text-muted-foreground">
+        <output className="block text-xs text-fg-muted">
           <Trans>
             Showing the first {data.nodes.length} nodes. Narrow the filters to see the rest.
           </Trans>

@@ -14,11 +14,7 @@ import {
 } from "lucide-react"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@audit/ui/components/ui/hover-card.tsx"
+import { PreviewCard, PreviewCardContent, PreviewCardTrigger } from "@audit/ui/preview-card.tsx"
 import { entityRefQuery } from "../docs/queries.ts"
 import { entityHref } from "../../lib/entity-links.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
@@ -51,22 +47,22 @@ export function EntityChip({ id, type, label }: EntityChipProps) {
   const { t } = useLingui()
   const ref = useQuery(entityRefQuery(id))
 
-  if (ref.isPending) return <span className="text-muted-foreground">@{label}</span>
+  if (ref.isPending) return <span className="text-fg-muted">@{label}</span>
   if (ref.data === null || ref.data === undefined) {
-    return <span className="text-muted-foreground">@{label}</span>
+    return <span className="text-fg-muted">@{label}</span>
   }
   const data: EntityRef = ref.data
 
   if (data.restricted) {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 text-muted-foreground">
+      <span className="inline-flex items-center gap-1 rounded bg-recessed px-1.5 text-fg-muted">
         <Lock aria-hidden className="size-3" />
         {t`Restricted item`}
       </span>
     )
   }
   if (data.deleted) {
-    return <span className="text-muted-foreground line-through">@{label}</span>
+    return <span className="text-fg-muted line-through">@{label}</span>
   }
 
   const Icon = ICON_BY_TYPE[data.type ?? type] ?? FileText
@@ -80,7 +76,7 @@ export function EntityChip({ id, type, label }: EntityChipProps) {
   )
   if (href === undefined) {
     return (
-      <span className="inline-flex max-w-full items-center gap-1 rounded bg-primary/10 px-1.5 font-medium text-link">
+      <span className="inline-flex max-w-full items-center gap-1 rounded bg-accent/10 px-1.5 font-medium text-link">
         {content}
       </span>
     )
@@ -89,26 +85,28 @@ export function EntityChip({ id, type, label }: EntityChipProps) {
   return (
     <EntityContextMenu target={{ kind: "entity", ref: data }}>
       <span className="inline-flex max-w-full" onContextMenu={(event) => event.stopPropagation()}>
-        <HoverCard openDelay={400}>
-          <HoverCardTrigger asChild>
-            <Link
-              to={href}
-              className="inline-flex max-w-full items-center gap-1 rounded bg-primary/10 px-1.5 font-medium text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              {content}
-            </Link>
-          </HoverCardTrigger>
-          <HoverCardContent className="w-72 text-sm">
-            <p className="text-xs text-muted-foreground">{data.type ?? type}</p>
+        <PreviewCard>
+          <PreviewCardTrigger
+            render={
+              <Link
+                to={href}
+                className="inline-flex max-w-full items-center gap-1 rounded bg-accent/10 px-1.5 font-medium text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+              />
+            }
+          >
+            {content}
+          </PreviewCardTrigger>
+          <PreviewCardContent className="w-72 text-sm">
+            <p className="text-xs text-fg-muted">{data.type ?? type}</p>
             <p className="font-medium">{title}</p>
             {data.key !== undefined ? (
-              <p className="font-mono text-xs text-muted-foreground">{data.key}</p>
+              <p className="font-mono text-xs text-fg-muted">{data.key}</p>
             ) : null}
             {data.projectKey !== undefined ? (
-              <p className="text-xs text-muted-foreground">{data.projectKey}</p>
+              <p className="text-xs text-fg-muted">{data.projectKey}</p>
             ) : null}
-          </HoverCardContent>
-        </HoverCard>
+          </PreviewCardContent>
+        </PreviewCard>
       </span>
     </EntityContextMenu>
   )

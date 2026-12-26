@@ -4,9 +4,9 @@ import { useDroppable } from "@dnd-kit/core"
 import type { Member } from "@audit/domain/identity/schema"
 import type { Label } from "@audit/domain/projects/schema"
 import type { BoardView, TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { columnDropId } from "./board-model.ts"
 import { SortableTaskCard, type CardHandlers } from "./task-card.tsx"
@@ -53,11 +53,11 @@ export function BoardColumn({
   return (
     <section
       aria-label={column.name}
-      className="bg-muted/40 flex min-h-0 w-72 shrink-0 flex-col gap-2 rounded-xl p-2"
+      className="bg-recessed/40 flex min-h-0 w-72 shrink-0 flex-col gap-2 rounded-xl p-2"
     >
       <header className="flex items-center gap-2 px-1">
         <h2 className="truncate text-sm font-semibold">{column.name}</h2>
-        <span className="text-muted-foreground text-xs">
+        <span className="text-fg-muted text-xs">
           {column.wipLimit === null ? count : `${count}/${column.wipLimit}`}
         </span>
         {column.overWipLimit ? (
@@ -70,7 +70,7 @@ export function BoardColumn({
         ref={setNodeRef}
         className={
           isOver
-            ? "ring-ring -m-1 flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto rounded-lg p-1 ring-2"
+            ? "ring-focus -m-1 flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto rounded-lg p-1 ring-2"
             : "-m-1 flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto rounded-lg p-1"
         }
       >

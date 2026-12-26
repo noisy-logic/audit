@@ -6,9 +6,9 @@ import { CSS } from "@dnd-kit/utilities"
 import type { Member } from "@audit/domain/identity/schema"
 import type { Label } from "@audit/domain/projects/schema"
 import type { TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
-import { Avatar, AvatarFallback } from "@audit/ui/components/ui/avatar.tsx"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Checkbox } from "@audit/ui/components/ui/checkbox.tsx"
+import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { cardDomId } from "./board-model.ts"
@@ -60,7 +60,7 @@ export function TaskCardBody({
     card.columnCategory !== "canceled"
 
   return (
-    <div className="group bg-card text-card-foreground relative flex flex-col gap-2 rounded-lg border p-3 text-sm shadow-xs">
+    <div className="group bg-surface text-fg relative flex flex-col gap-2 rounded-lg border p-3 text-sm shadow-xs">
       <div className="flex items-center gap-2">
         {dragHandle}
         <span
@@ -75,7 +75,7 @@ export function TaskCardBody({
             aria-label={t`Select ${card.key}`}
           />
         </span>
-        <span className="text-muted-foreground font-mono text-xs">{card.key}</span>
+        <span className="text-fg-muted font-mono text-xs">{card.key}</span>
         <span className="ms-auto flex items-center gap-1">
           {card.priority === "none" ? null : (
             <Badge variant="outline">{priorityLabels[card.priority]}</Badge>
@@ -99,7 +99,7 @@ export function TaskCardBody({
         type="button"
         onClick={() => onOpen(card)}
         data-card-title=""
-        className="rounded-sm text-left font-medium break-words after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring"
+        className="rounded-sm text-left font-medium break-words after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-focus"
       >
         {card.title}
       </button>
@@ -120,9 +120,9 @@ export function TaskCardBody({
           })}
         </div>
       )}
-      <div className="text-muted-foreground flex items-center gap-3 text-xs">
+      <div className="text-fg-muted flex items-center gap-3 text-xs">
         {card.dueAt === null ? null : (
-          <span className={overdue ? "text-destructive font-medium" : undefined}>
+          <span className={overdue ? "text-danger font-medium" : undefined}>
             {new Intl.DateTimeFormat(i18n.locale, { month: "short", day: "numeric" }).format(
               card.dueAt,
             )}
@@ -178,7 +178,7 @@ export function SortableTaskCard({ columnId, reduced, onFocus, ...body }: Sortab
       {...attributes}
       {...listeners}
       aria-label={t`Drag ${body.card.key}`}
-      className="text-muted-foreground hover:text-foreground focus-visible:outline-ring relative z-10 -ms-1 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm focus-visible:outline-2 active:cursor-grabbing [@media(pointer:coarse)]:size-11"
+      className="text-fg-muted hover:text-fg focus-visible:outline-focus relative z-10 -ms-1 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm focus-visible:outline-2 active:cursor-grabbing [@media(pointer:coarse)]:size-11"
     >
       <GripVertical aria-hidden="true" className="size-4" />
     </button>

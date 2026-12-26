@@ -20,7 +20,7 @@ export const SlashMenu = ({ state }: { readonly state: SlashState }) => {
     <div
       ref={ref}
       aria-label={t`Insert block`}
-      className="bg-popover text-popover-foreground fixed z-50 max-h-72 w-64 overflow-auto rounded-md border p-1 shadow-md"
+      className="bg-surface text-fg fixed z-50 max-h-72 w-64 overflow-auto rounded-md border p-1 shadow-md"
       style={
         placement === null
           ? { top: rect.bottom + 6, left: rect.left }
@@ -28,7 +28,7 @@ export const SlashMenu = ({ state }: { readonly state: SlashState }) => {
       }
     >
       {state.items.length === 0 ? (
-        <p className="text-muted-foreground p-2 text-sm">{t`No matches`}</p>
+        <p className="text-fg-muted p-2 text-sm">{t`No matches`}</p>
       ) : (
         <ul>
           {state.items.map((item, index) => (
@@ -38,7 +38,7 @@ export const SlashMenu = ({ state }: { readonly state: SlashState }) => {
                 type="button"
                 aria-current={index === state.index ? "true" : undefined}
                 className={`block w-full rounded-sm px-2 py-1.5 text-left text-sm ${
-                  index === state.index ? "bg-accent text-accent-foreground" : ""
+                  index === state.index ? "bg-tint text-fg" : ""
                 }`}
                 onMouseDown={(event) => {
                   event.preventDefault()

@@ -18,15 +18,15 @@ export function LinkPreview({
 }) {
   const { t } = useLingui()
   const preview = useQuery(docPreviewQuery(docId, anchor))
-  if (preview.isPending) return <p className="text-muted-foreground text-xs">{t`Loading…`}</p>
+  if (preview.isPending) return <p className="text-fg-muted text-xs">{t`Loading…`}</p>
   if (preview.data === undefined) {
-    return <p className="text-muted-foreground text-xs">{t`Restricted item`}</p>
+    return <p className="text-fg-muted text-xs">{t`Restricted item`}</p>
   }
   return (
     <div className="flex max-h-72 flex-col gap-1 overflow-hidden">
       <p className="font-medium">{preview.data.title}</p>
       {preview.data.content === null ? (
-        <p className="text-muted-foreground text-xs">{t`This section no longer exists.`}</p>
+        <p className="text-fg-muted text-xs">{t`This section no longer exists.`}</p>
       ) : (
         <RichText doc={preview.data.content} className="text-sm" />
       )}

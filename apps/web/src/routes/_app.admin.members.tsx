@@ -5,31 +5,18 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
 import type { Member } from "@audit/domain/identity/schema"
 import type { WorkspaceRole } from "@audit/domain/roles"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Card, CardContent } from "@audit/ui/components/ui/card.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent } from "@audit/ui/card.tsx"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@audit/ui/components/ui/dialog.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@audit/ui/components/ui/table.tsx"
+} from "@audit/ui/dialog.tsx"
+import { Select } from "@audit/ui/select.tsx"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { EntityActionsButton, EntityContextMenu } from "../components/actions/entity-menu.tsx"
 import { useChangeMemberRole } from "../components/actions/member-actions.ts"
 import { FileText, Hash } from "lucide-react"
@@ -102,7 +89,7 @@ function MembersPage() {
                 <TableHead className="hidden sm:table-cell">
                   <Trans>Status</Trans>
                 </TableHead>
-                <TableHead className="sticky end-0 bg-background text-right">
+                <TableHead className="sticky end-0 bg-surface text-right">
                   <span className="sr-only">
                     <Trans>Actions</Trans>
                   </span>
@@ -126,14 +113,14 @@ function MembersPage() {
                     <TableRow className="max-sm:block max-sm:border-b max-sm:py-2">
                       <TableCell className="max-sm:block max-sm:whitespace-normal max-sm:px-3 max-sm:pt-1">
                         <div className="font-medium">{member.displayName}</div>
-                        <div className="text-xs text-muted-foreground">{member.email}</div>
+                        <div className="text-xs text-fg-muted">{member.email}</div>
                         <Badge
                           variant={member.twoFactorEnabled ? "default" : "outline"}
                           className="mt-1 xl:hidden"
                         >
                           {member.twoFactorEnabled ? t`2FA on` : t`2FA off`}
                         </Badge>
-                        <div className="text-xs text-muted-foreground sm:hidden">
+                        <div className="text-xs text-fg-muted sm:hidden">
                           {member.deactivatedAt === null ? t`Active` : t`Deactivated`}
                         </div>
                       </TableCell>
@@ -147,19 +134,14 @@ function MembersPage() {
                               const role = assignableRoles.find((candidate) => candidate === value)
                               if (role !== undefined) changeRole(member.userId, role)
                             }}
-                          >
-                            <SelectTrigger
-                              aria-label={t`Role for ${member.displayName}`}
-                              className={`${fieldWidth.xs} max-sm:h-11`}
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="admin">{roleLabel("admin")}</SelectItem>
-                              <SelectItem value="member">{roleLabel("member")}</SelectItem>
-                              <SelectItem value="guest">{roleLabel("guest")}</SelectItem>
-                            </SelectContent>
-                          </Select>
+                            aria-label={t`Role for ${member.displayName}`}
+                            className={`${fieldWidth.xs} max-sm:h-11`}
+                            options={[
+                              { value: "admin", label: roleLabel("admin") },
+                              { value: "member", label: roleLabel("member") },
+                              { value: "guest", label: roleLabel("guest") },
+                            ]}
+                          />
                         )}
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">
@@ -176,7 +158,7 @@ function MembersPage() {
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="sticky end-0 bg-background text-right max-sm:block max-sm:px-3 max-sm:py-1">
+                      <TableCell className="sticky end-0 bg-surface text-right max-sm:block max-sm:px-3 max-sm:py-1">
                         {!owner && (
                           <div className="max-sm:[&_button]:size-11">
                             <EntityActionsButton
@@ -355,7 +337,7 @@ function ChannelPicker({
                   to="/admin/channels/$channelId"
                   params={{ channelId: channel.id }}
                   onClick={onClose}
-                  className="block rounded-md px-3 py-2 text-sm hover:bg-accent"
+                  className="block rounded-md px-3 py-2 text-sm hover:bg-tint"
                 >
                   {channel.name}
                 </Link>
@@ -409,7 +391,7 @@ function NotesPicker({
                   to="/admin/docs/$docId"
                   params={{ docId: note.id }}
                   onClick={onClose}
-                  className="block rounded-md px-3 py-2 text-sm hover:bg-accent"
+                  className="block rounded-md px-3 py-2 text-sm hover:bg-tint"
                 >
                   {note.title || t`Untitled`}
                 </Link>

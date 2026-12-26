@@ -4,10 +4,10 @@ import { useState } from "react"
 import { Link2, SearchX } from "lucide-react"
 import type { EventOccurrence } from "@audit/domain/calendar/schema"
 import type { ProjectId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import { Label } from "@audit/ui/components/ui/label.tsx"
-import { ToggleGroup, ToggleGroupItem } from "@audit/ui/components/ui/toggle-group.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Label } from "@audit/ui/label.tsx"
+import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
 import { callApi } from "../../lib/api.ts"
 import { projectsQuery, taskListQuery } from "../../lib/queries.ts"
 import { docTreeQuery } from "../docs/queries.ts"
@@ -134,7 +134,7 @@ export function LinkedItems({
                 className="flex items-center justify-between gap-3 px-3 py-2"
               >
                 <span className="min-w-0 text-sm">
-                  <span className="mr-2 text-xs text-muted-foreground">{kindLabel(item.kind)}</span>
+                  <span className="mr-2 text-xs text-fg-muted">{kindLabel(item.kind)}</span>
                   {title}
                 </span>
                 <Button
@@ -159,9 +159,7 @@ export function LinkedItems({
             <span id="event-link-kind-label" className="text-sm font-medium">
               <Trans>Item type</Trans>
             </span>
-            <ToggleGroup
-              type="single"
-              variant="outline"
+            <SegmentedControl
               size="sm"
               value={kind}
               aria-labelledby="event-link-kind-label"
@@ -169,13 +167,13 @@ export function LinkedItems({
                 if (value === "task" || value === "doc") setKind(value)
               }}
             >
-              <ToggleGroupItem value="task">
+              <SegmentedControlItem value="task">
                 <Trans>Tasks</Trans>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="doc">
+              </SegmentedControlItem>
+              <SegmentedControlItem value="doc">
                 <Trans>Docs</Trans>
-              </ToggleGroupItem>
-            </ToggleGroup>
+              </SegmentedControlItem>
+            </SegmentedControl>
           </div>
           <div className="space-y-2">
             <Label htmlFor="event-link-search">
@@ -200,9 +198,7 @@ export function LinkedItems({
               <li key={candidate.id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <span className="min-w-0 truncate text-sm">
                   {candidate.key !== null && (
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">
-                      {candidate.key}
-                    </span>
+                    <span className="mr-2 font-mono text-xs text-fg-muted">{candidate.key}</span>
                   )}
                   {candidate.title}
                 </span>

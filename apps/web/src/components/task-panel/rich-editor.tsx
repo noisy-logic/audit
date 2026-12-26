@@ -54,7 +54,7 @@ export function RichEditor({ value, label, onChange, tags = false }: RichEditorP
   if (editor === null) return null
 
   return (
-    <div className="rounded-md border bg-background focus-within:ring-2 focus-within:ring-ring">
+    <div className="rounded-md border bg-surface focus-within:ring-2 focus-within:ring-focus">
       <MentionPickerMenu picker={picker} />
       {tags ? <TagPickerMenu picker={tagPicker} /> : null}
       <RichToolbar editor={editor} label={label} />

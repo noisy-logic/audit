@@ -2,14 +2,8 @@ import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import type { TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@audit/ui/components/ui/card.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { labelsQuery, membersQuery } from "../../lib/queries.ts"
 import { toDayString } from "./dates.ts"
 import { richText } from "./rich-text.ts"
@@ -98,7 +92,7 @@ export function ConflictDialog({ conflict, onResolve, onDismiss }: ConflictDialo
   }
 
   return (
-    <Card role="alert" className="border-destructive">
+    <Card role="alert" className="border-danger">
       <CardHeader>
         <CardTitle>{t`This task changed while you were editing`}</CardTitle>
         <CardDescription>
@@ -120,7 +114,7 @@ export function ConflictDialog({ conflict, onResolve, onDismiss }: ConflictDialo
               <legend className="text-sm font-medium">{fieldLabels[field]}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 <label
-                  className="flex cursor-pointer gap-2 rounded-md border p-3 has-[:checked]:border-primary"
+                  className="flex cursor-pointer gap-2 rounded-md border p-3 has-[:checked]:border-accent"
                   aria-label={`${fieldLabels[field]}: ${mine}`}
                 >
                   <input
@@ -132,12 +126,12 @@ export function ConflictDialog({ conflict, onResolve, onDismiss }: ConflictDialo
                     className="mt-1"
                   />
                   <span className="space-y-1">
-                    <span className="block text-xs text-muted-foreground">{t`Your version`}</span>
+                    <span className="block text-xs text-fg-muted">{t`Your version`}</span>
                     <span className="block break-words">{mine}</span>
                   </span>
                 </label>
                 <label
-                  className="flex cursor-pointer gap-2 rounded-md border p-3 has-[:checked]:border-primary"
+                  className="flex cursor-pointer gap-2 rounded-md border p-3 has-[:checked]:border-accent"
                   aria-label={`${fieldLabels[field]}: ${theirs}`}
                 >
                   <input
@@ -149,7 +143,7 @@ export function ConflictDialog({ conflict, onResolve, onDismiss }: ConflictDialo
                     className="mt-1"
                   />
                   <span className="space-y-1">
-                    <span className="block text-xs text-muted-foreground">{t`Current version`}</span>
+                    <span className="block text-xs text-fg-muted">{t`Current version`}</span>
                     <span className="block break-words">{theirs}</span>
                   </span>
                 </label>

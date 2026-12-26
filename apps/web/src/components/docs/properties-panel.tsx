@@ -5,28 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown } from "lucide-react"
 import type { DocDetail, DocNode } from "@audit/domain/docs/schema"
 import type { UserId } from "@audit/domain/ids"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@audit/ui/components/ui/collapsible.tsx"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@audit/ui/components/ui/field.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@audit/ui/components/ui/select.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@audit/ui/collapsible.tsx"
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@audit/ui/field.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import { Select } from "@audit/ui/select.tsx"
 import { callApi } from "../../lib/api.ts"
 import { membersQuery } from "../../lib/queries.ts"
 import { relativeTime } from "../../lib/inbox.ts"
@@ -111,7 +95,7 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="flex w-full items-center gap-2 py-1 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring rounded-sm outline-none min-h-11 md:min-h-0">
+      <CollapsibleTrigger className="flex w-full items-center gap-2 py-1 text-sm font-medium focus-visible:ring-2 focus-visible:ring-focus rounded-sm outline-none min-h-11 md:min-h-0">
         <ChevronDown
           aria-hidden="true"
           className={`size-4 transition-transform motion-reduce:transition-none ${open ? "" : "-rotate-90"}`}
@@ -136,25 +120,21 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
                   })
                 }
                 disabled={save.isPending}
-              >
-                <SelectTrigger id={ownerFieldId} className="w-full min-w-0 max-w-full">
-                  <SelectValue placeholder={t`Unassigned`} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">
-                    <Trans>Unassigned</Trans>
-                  </SelectItem>
-                  {members.data.map((member) => (
-                    <SelectItem key={member.userId} value={member.userId}>
-                      {member.displayName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id={ownerFieldId}
+                className="w-full min-w-0 max-w-full"
+                placeholder={t`Unassigned`}
+                options={[
+                  { value: "none", label: <Trans>Unassigned</Trans> },
+                  ...members.data.map((member) => ({
+                    value: member.userId,
+                    label: member.displayName,
+                  })),
+                ]}
+              />
             </Field>
           ) : (
             <Field orientation="responsive" className="justify-between gap-2">
-              <span className="text-muted-foreground">
+              <span className="text-fg-muted">
                 <Trans>Owner</Trans>
               </span>
               <span className="min-w-0 truncate" title={ownerLabel}>
@@ -188,7 +168,7 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
             </Field>
           ) : (
             <Field orientation="responsive" className="justify-between gap-2">
-              <span className="text-muted-foreground">
+              <span className="text-fg-muted">
                 <Trans>Review every (days)</Trans>
               </span>
               <span>{doc.reviewEveryDays ?? t`Off`}</span>
@@ -196,7 +176,7 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
           )}
 
           <Field orientation="responsive" className="flex-wrap justify-between gap-2">
-            <span className="text-muted-foreground">
+            <span className="text-fg-muted">
               <Trans>Verified</Trans>
             </span>
             <FieldContent className="items-end">
@@ -212,7 +192,7 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
                   </Badge>
                 )}
                 {doc.verifiedAt !== null && doc.verifiedAt !== undefined && (
-                  <span className="text-muted-foreground">
+                  <span className="text-fg-muted">
                     {new Date(doc.verifiedAt).toLocaleDateString()}
                   </span>
                 )}
@@ -232,7 +212,7 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
           </Field>
 
           <Field orientation="responsive" className="justify-between gap-2">
-            <span className="text-muted-foreground">
+            <span className="text-fg-muted">
               <Trans>Restricted</Trans>
             </span>
             {doc.restricted ? (
@@ -244,21 +224,21 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
                   <Link
                     to="/p/$key/settings"
                     params={{ key: projectKey }}
-                    className="text-link underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                    className="text-link underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-focus rounded-sm"
                   >
                     <Trans>Manage access</Trans>
                   </Link>
                 )}
               </span>
             ) : (
-              <span className="text-muted-foreground">
+              <span className="text-fg-muted">
                 <Trans>Not restricted</Trans>
               </span>
             )}
           </Field>
 
           <Field orientation="responsive" className="justify-between gap-2">
-            <span className="text-muted-foreground">
+            <span className="text-fg-muted">
               <Trans>Last edited</Trans>
             </span>
             <span title={doc.lastEditedAt === null ? undefined : doc.lastEditedAt.toLocaleString()}>
@@ -267,7 +247,7 @@ export const PropertiesPanel = ({ doc, projectKey, canWrite, isManager }: Proper
           </Field>
 
           <Field orientation="responsive" className="justify-between gap-2">
-            <span className="text-muted-foreground">
+            <span className="text-fg-muted">
               <Trans>Created by</Trans>
             </span>
             <span className="min-w-0 truncate" title={authorLabel}>

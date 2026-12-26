@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Sparkles } from "lucide-react"
 import type { AiProposalId, BoardId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import { ProposalCard } from "../ai/assistant-parts.tsx"
 import { useAiAction } from "../ai/ai-text-dialog.tsx"
 import { ErrorMessage } from "../feedback.tsx"
@@ -64,7 +64,7 @@ export function TriageResultPanel({ triage }: { readonly triage: TriageState }) 
         <section aria-label={t`Backlog triage`} className="space-y-3 rounded-lg border p-4">
           {result.text === "" ? null : <MarkdownText markdown={result.text} className="text-sm" />}
           {result.proposals.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-fg-muted">
               <Trans>No changes suggested.</Trans>
             </p>
           ) : (

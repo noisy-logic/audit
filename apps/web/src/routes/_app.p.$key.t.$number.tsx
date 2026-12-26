@@ -19,14 +19,14 @@ function TaskPage() {
   const taskNumber = Number(number)
 
   if (!Number.isInteger(taskNumber) || taskNumber <= 0) {
-    return <p className="text-sm text-muted-foreground">{t`Task not found.`}</p>
+    return <p className="text-sm text-fg-muted">{t`Task not found.`}</p>
   }
   if (projects.isError) return <ErrorMessage error={projects.error} />
   if (projects.data === undefined) return <LoadingRows />
 
   const project = projects.data.find((candidate) => candidate.key === key)
   if (project === undefined) {
-    return <p className="text-sm text-muted-foreground">{t`Project not found.`}</p>
+    return <p className="text-sm text-fg-muted">{t`Project not found.`}</p>
   }
 
   return (

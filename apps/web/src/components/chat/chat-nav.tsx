@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Bookmark, Compass, MessageSquare, Plus } from "lucide-react"
 import type { ChannelSummary } from "@audit/domain/chat/schema"
-import { Badge } from "@audit/ui/components/ui/badge.tsx"
-import { Button } from "@audit/ui/components/ui/button.tsx"
-import { Input } from "@audit/ui/components/ui/input.tsx"
+import { Badge } from "@audit/ui/badge.tsx"
+import { Button } from "@audit/ui/button.tsx"
+import { Input } from "@audit/ui/input.tsx"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { channelsQuery } from "../../lib/chat.ts"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
@@ -16,9 +16,9 @@ import { channelTitle } from "./channel-title.ts"
 import { chatUnreadTotal, filterChannels, isRoom } from "./chat-model.ts"
 
 const rowClass =
-  "flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+  "flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-sm text-fg-muted outline-none hover:bg-tint hover:text-fg focus-visible:ring-2 focus-visible:ring-focus md:min-h-9"
 
-const groupLabelClass = "text-xs font-medium uppercase text-muted-foreground"
+const groupLabelClass = "text-xs font-medium uppercase text-fg-muted"
 
 /** Subscribes to every channel's realtime scope and sums the unread counts. */
 export function useChatUnreadTotal(): number {
@@ -37,8 +37,8 @@ function ChannelRow({ channel }: { readonly channel: ChannelSummary }) {
       <Link
         to="/c/$channelId"
         params={{ channelId: channel.id }}
-        className={unread ? `${rowClass} font-semibold text-foreground` : rowClass}
-        activeProps={{ className: "bg-accent text-accent-foreground" }}
+        className={unread ? `${rowClass} font-semibold text-fg` : rowClass}
+        activeProps={{ className: "bg-tint text-fg" }}
       >
         <span className="min-w-0 truncate" title={title}>
           {title}
@@ -92,7 +92,7 @@ export function ChatNav({ meId }: { readonly meId: string }) {
         <Link
           to="/threads"
           className={rowClass}
-          activeProps={{ className: `${rowClass} bg-accent text-accent-foreground` }}
+          activeProps={{ className: `${rowClass} bg-tint text-fg` }}
         >
           <span className="flex min-w-0 items-center gap-2">
             <MessageSquare className="size-4 shrink-0" aria-hidden />
@@ -104,7 +104,7 @@ export function ChatNav({ meId }: { readonly meId: string }) {
         <Link
           to="/saved"
           className={rowClass}
-          activeProps={{ className: `${rowClass} bg-accent text-accent-foreground` }}
+          activeProps={{ className: `${rowClass} bg-tint text-fg` }}
         >
           <span className="flex min-w-0 items-center gap-2">
             <Bookmark className="size-4 shrink-0" aria-hidden />

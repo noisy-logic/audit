@@ -14,21 +14,18 @@ import type { Editor } from "@tiptap/core"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
-import { Button } from "@audit/ui/components/ui/button.tsx"
+import { Button } from "@audit/ui/button.tsx"
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
-} from "@audit/ui/components/ui/drawer.tsx"
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@audit/ui/components/ui/resizable.tsx"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@audit/ui/components/ui/tabs.tsx"
-import { useSidebar } from "@audit/ui/components/ui/sidebar.tsx"
+} from "@audit/ui/drawer.tsx"
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@audit/ui/resizable.tsx"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@audit/ui/sheet.tsx"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
+import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { docHref } from "../../lib/entity-links.ts"
@@ -481,7 +478,7 @@ export const DocsWorkspace = ({
         event.preventDefault()
         openSide(id as DocId)
       }}
-      className="absolute inset-y-0 end-0 z-20 flex w-1/3 items-center justify-center rounded-md border-2 border-dashed border-primary bg-primary/10 text-sm font-medium text-primary"
+      className="absolute inset-y-0 end-0 z-20 flex w-1/3 items-center justify-center rounded-md border-2 border-dashed border-accent bg-accent/10 text-sm font-medium text-accent"
     >
       <Trans>Drop to open to the side</Trans>
     </div>
@@ -491,7 +488,7 @@ export const DocsWorkspace = ({
     <div className={`flex min-w-0 flex-col gap-3 ${focused ? "mx-auto w-full max-w-3xl" : ""}`}>
       {tabBar}
       {docId === null ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-fg-muted">
           <Trans>Select a document to read or edit it.</Trans>
         </p>
       ) : split !== undefined && wide ? (
@@ -580,28 +577,24 @@ export const DocsWorkspace = ({
         <div className="space-y-3">
           {!focused && (
             <div className="flex items-center gap-2 print:hidden">
-              <Drawer direction="left">
-                <DrawerTrigger asChild>
-                  <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-8">
-                    <ListTree aria-hidden="true" />
-                    <Trans>Documents</Trans>
-                  </Button>
-                </DrawerTrigger>
-                <DrawerContent>
-                  <DrawerHeader>
-                    <DrawerTitle>
+              <Sheet>
+                <SheetTrigger render={<Button type="button" variant="outline" size="sm" />}>
+                  <ListTree aria-hidden="true" />
+                  <Trans>Documents</Trans>
+                </SheetTrigger>
+                <SheetContent side="left" className="gap-0">
+                  <SheetHeader className="border-b border-hairline">
+                    <SheetTitle>
                       <Trans>Documents</Trans>
-                    </DrawerTitle>
-                  </DrawerHeader>
-                  <div className="max-h-[75vh] overflow-y-auto p-4">{treeBody}</div>
-                </DrawerContent>
-              </Drawer>
+                    </SheetTitle>
+                  </SheetHeader>
+                  <div className="min-h-0 flex-1 overflow-y-auto p-4">{treeBody}</div>
+                </SheetContent>
+              </Sheet>
               <Drawer>
-                <DrawerTrigger asChild>
-                  <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-8">
-                    <PanelRight aria-hidden="true" />
-                    <Trans>Panel</Trans>
-                  </Button>
+                <DrawerTrigger render={<Button type="button" variant="outline" size="sm" />}>
+                  <PanelRight aria-hidden="true" />
+                  <Trans>Panel</Trans>
                 </DrawerTrigger>
                 <DrawerContent>
                   <DrawerHeader>
@@ -691,7 +684,7 @@ const DocTabBar = ({
                 event.preventDefault()
                 moveTab(id as DocId, index)
               }}
-              className="focus-visible:ring-ring min-w-0 flex-1 truncate px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none"
+              className="focus-visible:ring-focus min-w-0 flex-1 truncate px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none"
             >
               {title}
             </Link>
@@ -706,10 +699,10 @@ const DocTabBar = ({
               }}
               className={`group flex max-w-56 min-w-0 shrink-0 items-center border-b-2 ${
                 active
-                  ? "border-primary bg-accent/60"
+                  ? "border-accent bg-tint/60"
                   : beside
-                    ? "border-primary/50 bg-accent/30"
-                    : "border-transparent hover:bg-accent/40"
+                    ? "border-accent/50 bg-tint/30"
+                    : "border-transparent hover:bg-tint/40"
               }`}
             >
               {node === undefined ? (
@@ -730,7 +723,7 @@ const DocTabBar = ({
                 type="button"
                 aria-label={t`Close ${title}`}
                 onClick={() => onClose(tab.id)}
-                className={`focus-visible:ring-ring me-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11 pointer-coarse:opacity-100 ${active ? "opacity-100" : "max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"}`}
+                className={`focus-visible:ring-focus me-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-fg-muted focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11 pointer-coarse:opacity-100 ${active ? "opacity-100" : "max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"}`}
               >
                 <X aria-hidden="true" className="size-3.5" />
               </button>
@@ -774,7 +767,11 @@ const DocRightPane = ({
   const canComment = canWrite || role === "commenter"
   return (
     <Tabs value={tab} onValueChange={onTabChange} className="@container min-w-0">
-      <TabsList className="grid w-full grid-cols-5" aria-label={t`Document panel`}>
+      <TabsList
+        variant="segmented"
+        className="grid w-full grid-cols-5"
+        aria-label={t`Document panel`}
+      >
         <TabsTrigger
           value="outline"
           aria-label={t`Outline`}
