@@ -95,6 +95,12 @@ export interface ComponentPeople {
   /** Whether the person may do `action` (such as `doc.read`) on an item. */
   readonly can: (userId: string, action: string, itemId: string) => Promise<boolean>
   /**
+   * Whether an active member holds one of the component's own permissions, by its declared name
+   * (`book` for `rooms:book`): from their built-in role's defaults or a role assigned to them or
+   * their team. With `projectId`, a role assigned on that project counts too.
+   */
+  readonly holds: (userId: string, permission: string, projectId?: string) => Promise<boolean>
+  /**
    * Active members as the app's member directory shows them to `viewerId`, emails only where the
    * viewer may see them. Matches `query` in names and visible emails; at most `limit` (1 to 50).
    */

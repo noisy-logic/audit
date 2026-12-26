@@ -772,6 +772,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => (isUserId(userId) ? (users.get(userId) ?? null) : null)),
       can: async (userId, _action, itemId) =>
         io(async () => (await items.readable(userId, [itemId])).length > 0),
+      // Built-in roles' defaults only: a test that needs an assigned role adds the member as admin.
+      holds: async (userId, permission) => {
+        const declared = (contributes.permissions ?? []).find((item) => item.name === permission)
+        if (declared === undefined) {
+          throw new Error(`Permission ${permission} is not declared in contributes.permissions`)
+        }
+        return io(async () => {
+          const user = users.get(userId)
+          return user !== undefined && declared.defaultRoles.includes(user.role)
+        })
+      },
       search: async (viewerId, query, limit) => {
         refuse(userSearchProblem(query, limit))
         return io(async () => {

@@ -10,6 +10,7 @@ import {
   componentScheduleKey,
   findMember,
   memberCan,
+  memberHolds,
   publishComponentRealtime,
   readSecret,
   recordComponentTrail,
@@ -81,6 +82,7 @@ import {
 import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId } from "@audit/domain/ids"
+import type { Permission } from "@audit/domain/permissions"
 import { type Context, Effect } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
@@ -557,6 +559,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     people: {
       get: (userId) => run(findMember(userId)),
       can: (userId, action, itemId) => run(memberCan(userId, action, itemId)),
+      holds: (userId, permission, projectId) =>
+        (contributes.permissions ?? []).some((declared) => declared.name === permission)
+          ? run(memberHolds(userId, `${id}:${permission}` as Permission, projectId ?? null))
+          : Promise.reject(
+              new Error(`Permission ${permission} is not declared in contributes.permissions`),
+            ),
       search: (viewerId, text, limit) => run(searchMembers(viewerId, text, limit)),
     },
     http: {

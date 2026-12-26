@@ -20,7 +20,7 @@ import {
 import { Locale } from "@audit/domain/identity/schema"
 import { ComponentNotificationKind } from "@audit/domain/notifications/schema"
 import { EntityId, UserId } from "@audit/domain/ids"
-import { isResourceAction } from "@audit/domain/permissions"
+import { isResourceAction, type Permission } from "@audit/domain/permissions"
 import type { WorkspaceRole } from "@audit/domain/roles"
 import { Effect, Redacted, Schema } from "effect"
 import { Authz } from "../authz.ts"
@@ -163,6 +163,23 @@ export const memberCan = (userId: string, action: string, entityId: string) =>
     return yield* authz
       .can(action, entityId)
       .pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role }))
+  })
+
+/**
+ * Whether an active member holds `permission`: workspace-wide, or with `projectId` also through a
+ * role assigned on that project.
+ */
+export const memberHolds = (userId: string, permission: Permission, projectId: string | null) =>
+  Effect.gen(function* () {
+    if (!Schema.is(UserId)(userId)) return false
+    const authz = yield* Authz
+    const role = yield* authz.workspaceRole(userId)
+    if (role === null) return false
+    return yield* authz.requirePermission(permission, projectId ?? undefined).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+      Effect.provideService(CurrentActor, { _tag: "user", userId, role }),
+    )
   })
 
 const componentActor = (id: ComponentId): Actor => ({ _tag: "system", reason: `component:${id}` })
