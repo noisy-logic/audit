@@ -41,7 +41,8 @@ calls with an error, as on the server they would hold a database connection whil
 
 `startTestServer({ components: [dir] })` starts the whole app on a fresh database, builds the
 component folders you name and installs them as the owner. `server.addMember(name, role)` adds a
-person and signs them in; `server.fetch(method, path, cookie, body)` calls the app as them;
+person and signs them in; `server.fetch(method, path, cookie, body)` calls the app as them; `server.proof(cookie, action)`
+gives the headers for a request that asks to confirm it is really you;
 `server.install(dir)` installs or updates a component; `server.restart()` restarts on the same
 database; `server.stop()` ends it. Pass `limits` to shorten time limits.
 

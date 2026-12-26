@@ -5,7 +5,6 @@
  * report runs or is blocked and says why, and what a member still sees of Rooms' items.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { PASSWORD } from "@audit/testkit/fixtures"
 import {
   as,
   componentOf,
@@ -18,6 +17,7 @@ import {
   startTestServer,
   type TestServer,
   variant,
+  assignRole,
 } from "./rooms-world.ts"
 
 let server: TestServer
@@ -88,7 +88,7 @@ test("disabling Rooms blocks the report, saying why; enabling it brings the repo
   expect((await owner().get("/api/components/rooms-report/today?day=2027-01-01")).status).toBe(404)
   expect(await sightOfAtlas()).toEqual({ list: 0, link: null, search: false })
 
-  expect((await lifecycle(server, "rooms", "enable", { password: PASSWORD })).status).toBe(200)
+  expect((await lifecycle(server, "rooms", "enable")).status).toBe(200)
   expect(await reportStatus()).toEqual(running)
   expect(
     await (await owner().get("/api/components/rooms-report/today?day=2027-01-01")).json(),
@@ -97,7 +97,7 @@ test("disabling Rooms blocks the report, saying why; enabling it brings the repo
 }, 60_000)
 
 test("an update that adds a permission to an assigned role waits for the owner", async () => {
-  await owner().post("/api/role-assignments", { roleId: "rooms:booker", userId: mia.id, projectId })
+  await assignRole(server, { roleId: "rooms:booker", userId: mia.id, projectId })
   const held = async () =>
     JSON.stringify(await json(await owner().get(`/api/members/${mia.id}/permissions`)))
   expect(await held()).toContain("rooms:book")
@@ -137,9 +137,17 @@ test("an update that adds a permission to an assigned role waits for the owner",
     "rooms:cancel",
   ])
   expect(await held()).not.toContain("rooms:cancel")
-  expect((await owner().post("/api/roles/rooms:booker/confirm", { password: PASSWORD })).ok).toBe(
-    true,
-  )
+  expect(
+    (
+      await server.fetch(
+        "POST",
+        "/api/roles/rooms:booker/confirm",
+        server.ownerCookie,
+        undefined,
+        await server.proof(server.ownerCookie, "roles.manage"),
+      )
+    ).ok,
+  ).toBe(true)
   expect(await held()).toContain("rooms:cancel")
 }, 60_000)
 

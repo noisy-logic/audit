@@ -25,6 +25,7 @@ import {
   startTestServer,
   type TestServer,
   variant,
+  assignRole,
 } from "./rooms-world.ts"
 
 let server: TestServer
@@ -295,7 +296,7 @@ describe("what the scenario found", () => {
   })
 
   test("a booking a component made for a person is in that person's export", async () => {
-    await owner().post("/api/role-assignments", {
+    await assignRole(server, {
       roleId: "rooms:booker",
       userId: mia.id,
       projectId,
@@ -326,7 +327,7 @@ describe("what the scenario found", () => {
     const elsewhere = await json<{ id: string }>(
       await owner().post("/api/projects", { key: "ELS", name: "Elsewhere" }),
     )
-    await owner().post("/api/role-assignments", {
+    await assignRole(server, {
       roleId: "rooms:booker",
       userId: other.person.userId,
       projectId: elsewhere.id,

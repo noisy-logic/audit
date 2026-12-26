@@ -16,7 +16,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import * as calendar from "@audit/application/calendar/commands"
 import * as projects from "@audit/application/projects/commands"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, PASSWORD, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
+import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir } from "node:fs/promises"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildCustom, client, eventually, freePort, signIn } from "./component-helpers.ts"
@@ -300,10 +300,7 @@ beforeAll(async () => {
       reminders: [],
     }),
   )
-  const installed = await api.post("/api/admin/components/install", ownerCookie, {
-    file,
-    password: PASSWORD,
-  })
+  const installed = await api.confirmed("/api/admin/components/install", ownerCookie, { file })
   expect(installed.status).toBe(200)
   // Cards are answered only for keys written where the person reads: these are, for everyone.
   await json(

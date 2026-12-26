@@ -33,7 +33,13 @@ export interface TestServer {
     path: string,
     cookie: string | null,
     body?: unknown,
+    headers?: Readonly<Record<string, string>>,
   ) => Promise<Response>
+  /**
+   * Headers proving it is really the person of `cookie`, for one request that asks for it, such as
+   * `components.manage` to enable a component or `roles.manage` to assign a role.
+   */
+  readonly proof: (cookie: string, action: string) => Promise<Readonly<Record<string, string>>>
   /** Builds the component in `dir` into the bundled folder and installs (or updates) it. */
   readonly install: (dir: string) => Promise<Response>
   /** Stops and starts the server on the same database, as a restart does. */
@@ -66,13 +72,20 @@ export const startTestServer = async (
   }
   let running = await startServer(config, serverOptions)
 
-  const fetchAs = (method: string, path: string, cookie: string | null, body?: unknown) =>
+  const fetchAs = (
+    method: string,
+    path: string,
+    cookie: string | null,
+    body?: unknown,
+    headers: Readonly<Record<string, string>> = {},
+  ) =>
     fetch(`${origin}${path}`, {
       method,
       headers: {
         origin,
         ...(cookie === null ? {} : { cookie }),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...headers,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
@@ -89,16 +102,28 @@ export const startTestServer = async (
       .join("; ")
   }
 
+  const proof = async (cookie: string, action: string) => {
+    const response = await fetchAs("POST", "/api/auth/reauthenticate", cookie, {
+      action,
+      password: PASSWORD,
+    })
+    if (response.status !== 200) throw new Error(`Confirming ${action} failed: ${response.status}`)
+    return { "reauth-proof": ((await response.json()) as { proof: string }).proof }
+  }
+
   const owner = await setupWorkspace(db)
   const ownerCookie = await signIn(owner.email)
 
   const install = async (dir: string) => {
     const built = await buildComponent({ dir, outDir: db.config.componentsDir })
     const file = built.file.slice(built.file.lastIndexOf("/") + 1)
-    return fetchAs("POST", "/api/admin/components/install", ownerCookie, {
-      file,
-      password: PASSWORD,
-    })
+    return fetchAs(
+      "POST",
+      "/api/admin/components/install",
+      ownerCookie,
+      { file },
+      await proof(ownerCookie, "components.manage"),
+    )
   }
 
   for (const dir of options.components ?? []) {
@@ -121,6 +146,7 @@ export const startTestServer = async (
       return { person, cookie: await signIn(person.email) }
     },
     signIn,
+    proof,
     fetch: fetchAs,
     install,
     restart: async () => {

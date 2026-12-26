@@ -127,9 +127,31 @@ export const installOk = async (server: TestServer, dir: string) => {
   return JSON.parse(body) as Installed
 }
 
-/** An owner's lifecycle step that needs their password again. */
-export const lifecycle = (server: TestServer, id: string, step: string, body?: unknown) =>
-  server.fetch("POST", `/api/admin/components/${id}/${step}`, server.ownerCookie, body)
+/** An owner's lifecycle step, confirmed with a fresh proof. */
+export const lifecycle = async (server: TestServer, id: string, step: string, body?: unknown) =>
+  server.fetch(
+    "POST",
+    `/api/admin/components/${id}/${step}`,
+    server.ownerCookie,
+    body,
+    await server.proof(server.ownerCookie, "components.manage"),
+  )
+
+/** The owner gives someone a role, confirmed with a fresh proof. */
+export const assignRole = async (
+  server: TestServer,
+  assignment: { readonly roleId: string; readonly userId: string; readonly projectId?: string },
+) => {
+  const response = await server.fetch(
+    "POST",
+    "/api/role-assignments",
+    server.ownerCookie,
+    assignment,
+    await server.proof(server.ownerCookie, "roles.manage"),
+  )
+  expect(response.ok).toBe(true)
+  return json<{ id: string }>(response)
+}
 
 /** Subscribes `cookie` to its realtime events over `/rpc` and collects them. */
 export const subscribe = async (

@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
+import { setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir } from "node:fs/promises"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildCustom, client, freePort, signIn } from "./component-helpers.ts"
@@ -46,9 +46,7 @@ beforeAll(async () => {
   const owner = await setupWorkspace(db)
   const cookie = await signIn(origin, owner.email)
   const api = client(origin)
-  expect(
-    (await api.post("/api/admin/components/install", cookie, { file, password: PASSWORD })).status,
-  ).toBe(200)
+  expect((await api.confirmed("/api/admin/components/install", cookie, { file })).status).toBe(200)
   Object.assign(globalThis, { api, cookie })
 }, 120_000)
 
