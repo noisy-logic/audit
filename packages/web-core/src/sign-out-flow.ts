@@ -1,26 +1,7 @@
-import { callApi } from "./api.ts"
 import { endSession } from "./sign-out.ts"
 import { forgetPersonContent } from "./person-storage.ts"
 import { discardUnsynced } from "./docs/unsynced-docs.ts"
-
-/**
- * Stops push notifications to this browser: the next person to use it must not see the previous
- * one's messages in notifications. Signing out goes ahead when this fails.
- */
-const leavePush = async () => {
-  if (!("serviceWorker" in navigator)) return
-  const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined)
-  const subscription = await registration?.pushManager.getSubscription().catch(() => null)
-  if (subscription === null || subscription === undefined) return
-  try {
-    const endpoint = subscription.endpoint
-    await callApi((api) => api.notifications.unsubscribePush({ payload: { endpoint } }))
-  } catch {
-    // The server drops the endpoint once the push service reports it gone.
-  } finally {
-    await subscription.unsubscribe().catch(() => false)
-  }
-}
+import { leavePush } from "./push.ts"
 
 /**
  * Ends the session and leaves nothing of the person in this browser: their push subscription,
