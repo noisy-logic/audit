@@ -289,6 +289,7 @@ describe("jobs", () => {
           return new Response(null, { status: 202 })
         })
       } }`,
+      { contributes: { jobs: [{ name: "work" }, { name: "later" }] } },
     )
 
   test("a slow job of one component does not hold up another's", async () => {
@@ -411,6 +412,7 @@ describe("jobs", () => {
           return new Response(null, { status: 202 })
         })
       } }`,
+      { contributes: { jobs: [{ name: "stubborn" }, { name: "endless" }, { name: "next" }] } },
     )
 
   const logged = (name: string) =>
