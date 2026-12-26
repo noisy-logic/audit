@@ -16,6 +16,9 @@ const manifest: ComponentManifest = {
   permissions: [],
 }
 
+/** As another test file may have kept it from before any test host existed. */
+const plainFetch = globalThis.fetch
+
 let host: TestHost
 let server: ReturnType<typeof Bun.serve>
 const call = () => fetch(server.url).then((response) => response.text())
@@ -40,6 +43,20 @@ test("fetch and host.net inside either transaction are refused, pointing to the 
     await expect(open(() => host.net.resolvePublic("api.example"))).rejects.toThrow(
       /host\.net\.resolvePublic inside/,
     )
+  }
+})
+
+test("a test that puts another fetch in place, or the first one back, does not lift the refusal", async () => {
+  const before = globalThis.fetch
+  const own = Object.assign(async () => new Response("own"), { preconnect: before.preconnect })
+  try {
+    for (const replacement of [own, plainFetch]) {
+      globalThis.fetch = replacement
+      await expect(host.transaction(call)).rejects.toThrow(/fetch inside host\.transaction/)
+      expect(await call()).toBe(replacement === own ? "own" : "ok")
+    }
+  } finally {
+    globalThis.fetch = before
   }
 })
 

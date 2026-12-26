@@ -410,14 +410,16 @@ const refuseInTransaction = (call: string) => {
   )
 }
 
-let fetchGuarded = false
+let guardedFetch: typeof fetch | undefined
 
-/** `fetch` refuses inside a test host's transaction and behaves as before everywhere else. */
+/**
+ * `fetch` refuses inside a test host's transaction and behaves as before everywhere else. Each
+ * transaction asks for it: a test may have put its own `fetch` in place, or the original back.
+ */
 const guardFetch = () => {
-  if (fetchGuarded) return
-  fetchGuarded = true
+  if (globalThis.fetch === guardedFetch) return
   const original = globalThis.fetch
-  globalThis.fetch = Object.assign((...args: Parameters<typeof fetch>) => {
+  guardedFetch = Object.assign((...args: Parameters<typeof fetch>) => {
     try {
       refuseInTransaction("fetch")
     } catch (error) {
@@ -425,11 +427,17 @@ const guardFetch = () => {
     }
     return original(...args)
   }, original)
+  globalThis.fetch = guardedFetch
+}
+
+/** Runs a transaction's body, with network calls refused for it and the work it starts. */
+const insideTransaction = <A>(name: string, body: () => A): A => {
+  guardFetch()
+  return inTransaction.run(name, body)
 }
 
 /** A test host for the component `manifest` describes, with a database of its own. */
 export const createTestHost = async (options: TestHostOptions): Promise<TestHost> => {
-  guardFetch()
   const manifest = options.manifest
   const id = manifest.id
   const contributes = manifest.contributes ?? {}
@@ -920,11 +928,11 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           () =>
             (withDatabase
               ? sql.begin((tx) =>
-                  inTransaction.run("host.db.transaction", () =>
+                  insideTransaction("host.db.transaction", () =>
                     run(queries(tx as unknown as SQL)),
                   ),
                 )
-              : inTransaction.run("host.db.transaction", () => run(queries(sql)))) as never,
+              : insideTransaction("host.db.transaction", () => run(queries(sql)))) as never,
         ),
     },
     transaction: <A>(run: (tx: ComponentTransaction) => Promise<A>) =>
@@ -944,12 +952,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
               pending.push({ type: `${id}:${eventName}`, data })
             },
           }
-          return inTransaction
-            .run("host.transaction", () => run(tx))
-            .then((value) => {
-              emitted.push(...pending)
-              return value
-            })
+          return insideTransaction("host.transaction", () => run(tx)).then((value) => {
+            emitted.push(...pending)
+            return value
+          })
         }
         return withDatabase
           ? (sql.begin((tx) => body(tx as unknown as SQL)) as Promise<A>)
