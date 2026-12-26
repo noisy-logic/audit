@@ -17,11 +17,11 @@ import { SegmentedControl } from "@audit/kit/choice"
 import { DateField } from "@audit/kit/date"
 import { SearchField } from "@audit/kit/field"
 import { Popover } from "@audit/kit/popover"
-import { cx, fieldInput, iconButton, item, link } from "@audit/kit/recipes.ts"
+import { cx, fieldInput, iconButton, item, link, row } from "@audit/kit/recipes.ts"
 import { MultiSelect, Select } from "@audit/kit/select"
 import { callApi } from "@audit/web-core/api"
 import { taskHref } from "@audit/web-core/entity-links"
-import { formatDateTime } from "@audit/web-core/format"
+import { formatDateTime, formatLongDay } from "@audit/web-core/format"
 import { i18n } from "@audit/web-core/i18n"
 import { keys, taskListQuery } from "@audit/web-core/queries"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
@@ -53,12 +53,26 @@ export interface TaskDetailProps {
   readonly comment?: string
 }
 
-const Section = (props: { title: string; end?: JSX.Element; children: JSX.Element }) => (
-  <section class="flex flex-col gap-2 border-t border-hairline pt-4">
-    <div class="flex min-h-6.5 items-center justify-between gap-2">
-      <h3 class="text-sm font-medium text-fg-subtle">{props.title}</h3>
-      {props.end}
-    </div>
+/**
+ * A part of the task under a hairline. `bare`: nothing in it yet, so no heading; its one line
+ * invites to add the first.
+ */
+const Section = (props: {
+  title: string
+  end?: JSX.Element
+  bare?: boolean
+  children: JSX.Element
+}) => (
+  <section
+    aria-label={props.bare ? props.title : undefined}
+    class="flex flex-col gap-2 border-t border-hairline pt-4"
+  >
+    <Show when={!props.bare}>
+      <div class="flex min-h-6.5 items-center justify-between gap-2">
+        <h3 class="text-sm font-medium text-fg-subtle">{props.title}</h3>
+        {props.end}
+      </div>
+    </Show>
     {props.children}
   </section>
 )
@@ -103,10 +117,10 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         readOnly={!editable()}
         onSave={(title) => save({ title })}
       />
-      <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-px">
         <Select
           label={t`Status`}
-          size="sm"
+          size="row"
           readOnly={!editable()}
           value={props.task.columnId}
           onChange={(value) => {
@@ -116,7 +130,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         />
         <Select
           label={t`Priority`}
-          size="sm"
+          size="row"
           readOnly={!editable()}
           value={props.task.priority}
           onChange={(value) => save({ priority: value as Priority })}
@@ -124,8 +138,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         />
         <MultiSelect
           label={t`Assignees`}
-          size="sm"
-          class="sm:col-span-2"
+          size="row"
           readOnly={!editable()}
           placeholder={t`Nobody`}
           value={props.task.assignees}
@@ -137,6 +150,9 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         />
         <DateField
           label={t`Due date`}
+          size="row"
+          placeholder={t`No due date`}
+          display={(day) => formatLongDay(fromDayString(day))}
           readOnly={!editable()}
           value={props.task.dueAt === null ? "" : toDayString(props.task.dueAt)}
           onChange={(day) => {
@@ -148,7 +164,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         <Show when={props.labels.length > 0}>
           <MultiSelect
             label={t`Labels`}
-            size="sm"
+            size="row"
             readOnly={!editable()}
             placeholder={t`None`}
             value={props.task.labels}
@@ -164,14 +180,18 @@ export const TaskDetailView = (props: TaskDetailProps) => {
       </div>
       <Checklist task={props.task} columns={props.columns} editable={editable()} />
       <Links task={props.task} editable={editable()} />
-      <Section title={t`Description`}>
-        <Show
-          when={props.task.description}
-          fallback={<p class="text-base text-fg-subtle">{t`No description.`}</p>}
-        >
-          {(doc) => <RichTextView doc={doc()} />}
-        </Show>
-      </Section>
+      <Show
+        when={props.task.description}
+        fallback={
+          <p class="border-t border-hairline pt-4 text-base text-fg-subtle">{t`No description yet.`}</p>
+        }
+      >
+        {(doc) => (
+          <Section title={t`Description`}>
+            <RichTextView doc={doc()} />
+          </Section>
+        )}
+      </Show>
       <Comments task={props.task} members={props.members} highlight={props.comment} />
     </div>
   )
@@ -248,11 +268,11 @@ const TagsField = (props: {
     if (!props.tags.includes(path)) props.onChange([...props.tags, path])
   }
   return (
-    <div class="flex flex-col gap-1.5 sm:col-span-2">
-      <label class="text-base font-medium text-fg" for={`${listId}-input`}>
+    <div class={row.root}>
+      <label class={row.label} for={`${listId}-input`}>
         {t`Tags`}
       </label>
-      <div class="flex min-h-6.5 flex-wrap items-center gap-1">
+      <div class="flex min-h-8.5 min-w-0 flex-1 flex-wrap items-center gap-1 rounded-lg px-2.5 py-1 hover:bg-tint has-focus-visible:bg-surface">
         <For each={props.tags}>
           {(tag) => (
             <Badge class="gap-0.5 pe-1">
@@ -356,71 +376,75 @@ const Checklist = (props: {
     await refresh()
   }
 
+  const empty = () => (subtasks.data?.length ?? 0) === 0
   return (
-    <Section
-      title={t`Checklist`}
-      end={
-        <Show when={(subtasks.data?.length ?? 0) > 0}>
-          <span class="text-xs text-fg-subtle tabular-nums">
-            {t`${done()} of ${subtasks.data?.length ?? 0}`}
-          </span>
+    <Show when={props.editable || !empty()}>
+      <Section
+        title={t`Checklist`}
+        bare={empty()}
+        end={
+          <Show when={(subtasks.data?.length ?? 0) > 0}>
+            <span class="text-xs text-fg-subtle tabular-nums">
+              {t`${done()} of ${subtasks.data?.length ?? 0}`}
+            </span>
+          </Show>
+        }
+      >
+        <ul class="flex flex-col">
+          <For each={subtasks.data ?? []}>
+            {(card) => (
+              <li class="group/check flex min-h-8.5 items-center gap-2 rounded-md px-1 hover:bg-tint">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={finished(card)}
+                  aria-label={card.title}
+                  disabled={!props.editable}
+                  class={cx(
+                    "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-6",
+                    finished(card) && "bg-checked text-checked-fg ring-checked",
+                  )}
+                  onClick={() => void toggle(card)}
+                >
+                  <Show when={finished(card)}>
+                    <Check size={12} stroke-width={3} aria-hidden="true" />
+                  </Show>
+                </button>
+                <a
+                  href={taskHref(card.projectKey, card.key.slice(card.key.lastIndexOf("-") + 1))}
+                  class={cx(
+                    "min-w-0 flex-1 truncate rounded-sm text-base hover:underline",
+                    finished(card) ? "text-fg-subtle line-through" : "text-fg",
+                  )}
+                >
+                  {card.title}
+                </a>
+                <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.key}</span>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={props.editable}>
+          <div class="flex h-8.5 items-center gap-2 rounded-md px-1 text-fg-subtle focus-within:bg-surface focus-within:text-fg focus-within:shadow-[inset_0_0_0_1.5px_var(--focus)] hover:bg-tint">
+            <Plus size={16} aria-hidden="true" class="shrink-0" />
+            <input
+              value={text()}
+              aria-label={t`Add a checklist item`}
+              placeholder={empty() ? t`Add a checklist item` : t`Add an item`}
+              maxLength={300}
+              class={cx(fieldInput, "text-base")}
+              onInput={(event) => setText(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.isComposing) {
+                  event.preventDefault()
+                  void add()
+                }
+              }}
+            />
+          </div>
         </Show>
-      }
-    >
-      <ul class="flex flex-col">
-        <For each={subtasks.data ?? []}>
-          {(card) => (
-            <li class="group/check flex min-h-8.5 items-center gap-2 rounded-md px-1 hover:bg-tint">
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={finished(card)}
-                aria-label={card.title}
-                disabled={!props.editable}
-                class={cx(
-                  "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-6",
-                  finished(card) && "bg-checked text-checked-fg ring-checked",
-                )}
-                onClick={() => void toggle(card)}
-              >
-                <Show when={finished(card)}>
-                  <Check size={12} stroke-width={3} aria-hidden="true" />
-                </Show>
-              </button>
-              <a
-                href={taskHref(card.projectKey, card.key.slice(card.key.lastIndexOf("-") + 1))}
-                class={cx(
-                  "min-w-0 flex-1 truncate rounded-sm text-base hover:underline",
-                  finished(card) ? "text-fg-subtle line-through" : "text-fg",
-                )}
-              >
-                {card.title}
-              </a>
-              <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.key}</span>
-            </li>
-          )}
-        </For>
-      </ul>
-      <Show when={props.editable}>
-        <div class="flex h-8.5 items-center gap-2 rounded-md px-1 text-fg-subtle focus-within:bg-surface focus-within:text-fg focus-within:shadow-[inset_0_0_0_1.5px_var(--focus)] hover:bg-tint">
-          <Plus size={16} aria-hidden="true" class="shrink-0" />
-          <input
-            value={text()}
-            aria-label={t`Add a checklist item`}
-            placeholder={t`Add an item`}
-            maxLength={300}
-            class={cx(fieldInput, "text-base")}
-            onInput={(event) => setText(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.isComposing) {
-                event.preventDefault()
-                void add()
-              }
-            }}
-          />
-        </div>
-      </Show>
-    </Section>
+      </Section>
+    </Show>
   )
 }
 
@@ -487,103 +511,110 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
     await refresh()
   }
 
-  return (
-    <Section
-      title={t`Links`}
-      end={
-        <Show when={props.editable}>
-          <Popover
-            open={open()}
-            onOpenChange={setOpen}
-            placement="bottom-end"
-            label={t`Link a task`}
-            class="w-80"
-            trigger={(trigger) => (
-              <Button {...trigger} size="sm" variant="ghost" icon={Link2}>
-                {t`Link a task`}
-              </Button>
-            )}
+  const adder = () => (
+    <Show when={props.editable}>
+      <Popover
+        open={open()}
+        onOpenChange={setOpen}
+        placement="bottom-end"
+        label={t`Link a task`}
+        class="w-80"
+        trigger={(trigger) => (
+          <Button
+            {...trigger}
+            variant="ghost"
+            icon={Link2}
+            class={
+              empty()
+                ? "h-8.5 w-full justify-start px-1 font-normal text-fg-subtle"
+                : "h-6.5 px-2 text-sm"
+            }
           >
-            <div class="flex flex-col gap-2">
-              <SegmentedControl
-                label={t`Kind of link`}
-                fill
-                value={kind()}
-                onChange={(value) => setKind(value as RelationKind)}
-                options={[
-                  { value: "relates", label: t`Relates` },
-                  { value: "blocks", label: t`Blocks` },
-                  { value: "duplicates", label: t`Duplicates` },
-                ]}
-              />
-              <SearchField
-                size="sm"
-                value={query()}
-                onValueChange={setQuery}
-                aria-label={t`Find a task by title or key`}
-                placeholder={t`Find a task by title or key`}
-              />
-              <ul class="flex max-h-60 flex-col overflow-y-auto">
-                <For
-                  each={candidates()}
-                  fallback={
-                    <li class="px-2 py-3 text-center text-sm text-fg-subtle">
-                      {query().trim() === "" ? t`Type to find a task.` : t`No tasks found.`}
-                    </li>
-                  }
-                >
-                  {(card) => (
-                    <li>
-                      <button type="button" class={item} onClick={() => void add(card)}>
-                        <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.key}</span>
-                        <span class="min-w-0 truncate">{card.title}</span>
-                      </button>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </div>
-          </Popover>
-        </Show>
-      }
-    >
-      <Show
-        when={props.task.relations.length > 0}
-        fallback={<p class="text-base text-fg-subtle">{t`No links.`}</p>}
+            {t`Link a task`}
+          </Button>
+        )}
       >
-        <ul class="flex flex-col">
-          <For each={props.task.relations}>
-            {(relation) => (
-              <li class="flex min-h-8.5 items-center gap-2 rounded-md px-1 hover:bg-tint">
-                <span class="w-24 shrink-0 text-sm text-fg-subtle">
-                  {relationName(relation.kind, relation.direction)}
-                </span>
-                <a
-                  href={taskHref(
-                    relation.key.slice(0, relation.key.lastIndexOf("-")),
-                    relation.key.slice(relation.key.lastIndexOf("-") + 1),
-                  )}
-                  class={cx(link, "min-w-0 flex-1 truncate font-normal text-fg")}
-                >
-                  <span class="me-1.5 font-mono text-xs text-fg-subtle">{relation.key}</span>
-                  {relation.title}
-                </a>
-                <Show when={props.editable}>
-                  <button
-                    type="button"
-                    class={iconButton("ghost", "xs")}
-                    aria-label={t`Remove the link to ${relation.key}`}
-                    onClick={() => void remove(relation)}
-                  >
-                    <X size={12} aria-hidden="true" />
+        <div class="flex flex-col gap-2">
+          <SegmentedControl
+            label={t`Kind of link`}
+            fill
+            value={kind()}
+            onChange={(value) => setKind(value as RelationKind)}
+            options={[
+              { value: "relates", label: t`Relates` },
+              { value: "blocks", label: t`Blocks` },
+              { value: "duplicates", label: t`Duplicates` },
+            ]}
+          />
+          <SearchField
+            size="sm"
+            value={query()}
+            onValueChange={setQuery}
+            aria-label={t`Find a task by title or key`}
+            placeholder={t`Find a task by title or key`}
+          />
+          <ul class="flex max-h-60 flex-col overflow-y-auto">
+            <For
+              each={candidates()}
+              fallback={
+                <li class="px-2 py-3 text-center text-sm text-fg-subtle">
+                  {query().trim() === "" ? t`Type to find a task.` : t`No tasks found.`}
+                </li>
+              }
+            >
+              {(card) => (
+                <li>
+                  <button type="button" class={item} onClick={() => void add(card)}>
+                    <span class="shrink-0 font-mono text-xs text-fg-subtle">{card.key}</span>
+                    <span class="min-w-0 truncate">{card.title}</span>
                   </button>
-                </Show>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
-    </Section>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      </Popover>
+    </Show>
+  )
+  const empty = () => props.task.relations.length === 0
+  return (
+    <Show when={props.editable || !empty()}>
+      <Section title={t`Links`} bare={empty()} end={empty() ? undefined : adder()}>
+        <Show when={!empty()} fallback={<div class="-ms-2">{adder()}</div>}>
+          <ul class="flex flex-col">
+            <For each={props.task.relations}>
+              {(relation) => (
+                <li class="flex min-h-8.5 items-center gap-2 rounded-md px-1 hover:bg-tint">
+                  <span class="w-24 shrink-0 text-sm text-fg-subtle">
+                    {relationName(relation.kind, relation.direction)}
+                  </span>
+                  <a
+                    href={taskHref(
+                      relation.key.slice(0, relation.key.lastIndexOf("-")),
+                      relation.key.slice(relation.key.lastIndexOf("-") + 1),
+                    )}
+                    class={cx(link, "min-w-0 flex-1 truncate font-normal text-fg")}
+                  >
+                    <span class="me-1.5 font-mono text-xs text-fg-subtle">{relation.key}</span>
+                    {relation.title}
+                  </a>
+                  <Show when={props.editable}>
+                    <button
+                      type="button"
+                      class={iconButton("ghost", "xs")}
+                      aria-label={t`Remove the link to ${relation.key}`}
+                      onClick={() => void remove(relation)}
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </Section>
+    </Show>
   )
 }
 
@@ -596,7 +627,7 @@ const Comments = (props: {
   const author = (id: string) =>
     props.members.find((member) => member.userId === id)?.displayName ?? t`Someone`
   return (
-    <Section title={t`Comments`}>
+    <Section title={t`Comments`} bare={props.task.comments.length === 0}>
       <Show
         when={props.task.comments.length > 0}
         fallback={<p class="text-base text-fg-subtle">{t`No comments yet.`}</p>}

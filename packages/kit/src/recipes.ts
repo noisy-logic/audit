@@ -67,12 +67,16 @@ export const link =
   "rounded-sm text-link font-medium underline-offset-2 hover:underline decoration-1"
 
 /** Field shell: 36 px (26 px inside cards), 8 px radius, white, the 3:1 ring. */
-export const field = (size: "sm" | "base" = "base") =>
+export const field = (size: "sm" | "base" | "row" = "base") =>
   cx(
-    "flex w-full min-w-0 items-center bg-surface text-fg field-ring",
+    "flex w-full min-w-0 items-center text-fg",
+    // A property row's value: 34 px, the edge only under the pointer or with focus.
+    size === "row" ? "field-quiet" : "bg-surface field-ring",
     size === "base"
       ? "h-9 gap-2 rounded-lg px-3 text-base"
-      : "h-6.5 gap-1.5 rounded-md px-2 text-sm",
+      : size === "row"
+        ? "h-8.5 gap-2 rounded-lg px-2.5 text-base"
+        : "h-6.5 gap-1.5 rounded-md px-2 text-sm",
     // Disabled: half opacity (also Kobalte triggers, which carry `data-disabled`). Read only: the
     // `elevated` fill, so it reads as a value, not an input.
     "has-disabled:opacity-50 aria-disabled:opacity-50 data-disabled:opacity-50 disabled:opacity-50 has-[[readonly]]:bg-elevated data-readonly:bg-elevated",
@@ -86,6 +90,12 @@ export const fieldInput =
 export const label = "text-base font-medium text-fg"
 export const help = "text-sm text-fg-subtle"
 export const errorText = "text-sm text-danger"
+
+/** A property row: its label on the left (13 px, muted), the value on the right, 34 px high. */
+export const row = {
+  root: "flex min-w-0 flex-row items-center gap-3",
+  label: "w-28 shrink-0 text-sm text-fg-subtle",
+}
 
 /** Popups: menus, selects, popovers, the switcher. */
 export const popup =

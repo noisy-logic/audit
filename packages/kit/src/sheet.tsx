@@ -20,6 +20,8 @@ export type SidePanelProps = {
   footer?: JSX.Element
   /** Width in px, 320 to 480, resizable from its left edge. */
   width?: number
+  /** Called while it is resized, so the page can keep room for it and remember the width. */
+  onWidthChange?: (width: number) => void
 }
 
 /**
@@ -67,7 +69,10 @@ export const SidePanel = (props: SidePanelProps) => {
               size={width()}
               min={320}
               max={480}
-              onResize={setWidth}
+              onResize={(next) => {
+                setWidth(next)
+                props.onWidthChange?.(next)
+              }}
               edge="start"
               label={strings.resize}
               controls={id}

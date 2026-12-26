@@ -13,7 +13,7 @@ import {
 } from "solid-js"
 import { FieldError, FieldHelp, FieldLabel, Input } from "./field.tsx"
 import { Popover } from "./popover.tsx"
-import { cx, iconButton } from "./recipes.ts"
+import { cx, iconButton, row } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
 
 const pad = (value: number) => String(value).padStart(2, "0")
@@ -36,14 +36,51 @@ export const parseTime = (text: string): string | null => {
   return `${pad(hours)}:${pad(minutes)}`
 }
 
-/** Reads a typed date: ISO "2026-03-14", or day, month and year in the locale's order. */
+/** The month (1–12) a word names in `locale` or English, long or short ("Jan", "janeiro"). */
+const monthOf = (word: string, locale?: string): number | undefined => {
+  const wanted = word.toLowerCase().replace(/\.$/, "")
+  for (const tag of [locale, "en"]) {
+    for (const style of ["long", "short"] as const) {
+      const format = new Intl.DateTimeFormat(tag, { month: style, timeZone: "UTC" })
+      for (let month = 0; month < 12; month++) {
+        const name = format
+          .format(new Date(Date.UTC(2000, month, 1)))
+          .toLowerCase()
+          .replace(/\.$/, "")
+        if (name === wanted || (wanted.length >= 3 && name.startsWith(wanted))) return month + 1
+      }
+    }
+  }
+  return undefined
+}
+
+/** A day written with its month's name ("30 January", "Jan 30, 2027", "30 de jan."). */
+const parseNamedDate = (text: string, locale?: string): string | null => {
+  const match =
+    /^(\d{1,2})\.?\s+(?:de\s+)?([\p{L}.]+)\.?(?:\s+(?:de\s+)?(\d{4}))?$/u.exec(text) ??
+    /^([\p{L}.]+)\s+(\d{1,2}),?(?:\s+(\d{4}))?$/u.exec(text)
+  if (match === null) return null
+  const [day, word] = /^\d/.test(match[1] ?? "") ? [match[1], match[2]] : [match[2], match[1]]
+  const month = monthOf(word ?? "", locale)
+  if (month === undefined) return null
+  const year = match[3] === undefined ? new Date().getFullYear() : Number(match[3])
+  return `${year}-${pad(month)}-${pad(Number(day))}`
+}
+
+/**
+ * Reads a typed date: ISO "2026-03-14", day, month and year in the locale's order, or the month by
+ * its name ("30 January", "Jan 30").
+ */
 export const parseDate = (text: string, locale?: string): string | null => {
   const trimmed = text.trim()
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed)
   const parts = iso
     ? [iso[1], iso[2], iso[3]]
     : /^(\d{1,4})[./ -](\d{1,2})[./ -](\d{1,4})$/.exec(trimmed)?.slice(1)
-  if (parts === undefined) return null
+  if (parts === undefined) {
+    const named = parseNamedDate(trimmed, locale)
+    return named === null ? null : parseDate(named)
+  }
   let year: number
   let month: number
   let day: number
@@ -330,6 +367,11 @@ export type DateFieldProps = TextFieldBase & {
   value: string
   onChange: (value: string) => void
   locale?: string
+  /** `row`: a property row, label beside a quiet value (see `row` in recipes). */
+  size?: "base" | "row"
+  /** How the date reads while the field is not being edited ("30 January"); ISO otherwise. */
+  display?: (iso: string) => string
+  placeholder?: string
 }
 
 /** A date typed (ISO or the locale's order) or picked from a calendar. */
@@ -339,7 +381,17 @@ export const DateField = (props: DateFieldProps) => {
   const [text, setText] = createSignal(props.value)
   const [invalid, setInvalid] = createSignal(false)
   const [open, setOpen] = createSignal(false)
+  const [editing, setEditing] = createSignal(false)
   createEffect(() => setText(props.value))
+  /** Read in words while untouched, typed in any form while edited. */
+  const shown = () =>
+    !editing() &&
+    !invalid() &&
+    props.display !== undefined &&
+    text() === props.value &&
+    text() !== ""
+      ? props.display(text())
+      : text()
   const commit = () => {
     if (text().trim() === "") {
       setInvalid(false)
@@ -355,21 +407,35 @@ export const DateField = (props: DateFieldProps) => {
   }
   const error = () => props.error ?? (invalid() ? strings.invalidDate : undefined)
   return (
-    <div class={cx("flex min-w-0 flex-col gap-1.5", props.class)}>
-      <FieldLabel for={id}>{props.label}</FieldLabel>
+    <div
+      class={cx(
+        props.size === "row" ? cx(row.root, "flex-wrap") : "flex min-w-0 flex-col gap-1.5",
+        props.class,
+      )}
+    >
+      <Show when={props.size === "row"} fallback={<FieldLabel for={id}>{props.label}</FieldLabel>}>
+        <label for={id} class={row.label}>
+          {props.label}
+        </label>
+      </Show>
       <Input
         id={id}
+        size={props.size === "row" ? "row" : "base"}
         autocomplete="off"
-        placeholder="2026-03-14"
-        value={text()}
+        placeholder={props.placeholder ?? "2026-03-14"}
+        value={shown()}
         disabled={props.disabled}
         readOnly={props.readOnly}
         invalid={error() !== undefined}
         aria-describedby={error() ? `${id}-error` : props.help ? `${id}-help` : undefined}
         onInput={(event) => setText(event.currentTarget.value)}
-        onBlur={commit}
+        onFocus={() => setEditing(true)}
+        onBlur={() => {
+          setEditing(false)
+          commit()
+        }}
         onKeyDown={(event) => event.key === "Enter" && commit()}
-        class="w-44 pe-1"
+        class={props.size === "row" ? "min-w-0 flex-1 pe-1" : "w-44 pe-1"}
         end={
           <Popover
             open={open()}

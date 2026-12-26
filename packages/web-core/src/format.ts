@@ -62,3 +62,35 @@ export const formatLocalDay = (locale: string, day: string): string => {
   if (year === undefined || month === undefined || date === undefined) return day
   return formatterFor(locale, false, undefined).format(new Date(year, month - 1, date))
 }
+
+/** About six months: a day nearer than this is named without its year. */
+const NEAR_MS = 183 * 86_400_000
+
+const dayFormats = new Map<string, Intl.DateTimeFormat>()
+
+const dayFormat = (locale: string, month: "short" | "long", year: boolean) => {
+  const key = `${locale}|${month}|${year}`
+  let format = dayFormats.get(key)
+  if (format === undefined) {
+    // Day-only dates are stored at UTC midnight: they are read in UTC, wherever the reader is.
+    format = new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month,
+      ...(year ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    })
+    dayFormats.set(key, format)
+  }
+  return format
+}
+
+/**
+ * A calendar day as lists and cards name it: "Jan 15" / "15 Jan", with the year only when the day
+ * is more than about six months away.
+ */
+export const formatShortDay = (date: Date, now: Date = new Date()): string =>
+  dayFormat(i18n.locale, "short", Math.abs(date.getTime() - now.getTime()) > NEAR_MS).format(date)
+
+/** A calendar day in words, as a task's field reads: "30 January", the year when far away. */
+export const formatLongDay = (date: Date, now: Date = new Date()): string =>
+  dayFormat(i18n.locale, "long", Math.abs(date.getTime() - now.getTime()) > NEAR_MS).format(date)

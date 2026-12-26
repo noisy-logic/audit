@@ -217,6 +217,8 @@
   --container-sidebar: 16.25rem;
   /* The signed-out pages (sign in, setup, join): one narrow column. */
   --container-auth: 25rem;
+  /* A board column on a phone: the screen less a glimpse of the next column. */
+  --container-column-phone: calc(100vw - 2.5rem);
 
   /* Motion: popups 150 ms, dialogs 200 ms, the sidebar and drawers 250 ms, phone sheets 450 ms. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

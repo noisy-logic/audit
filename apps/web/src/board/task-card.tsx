@@ -5,8 +5,7 @@ import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import GripVertical from "lucide-solid/icons/grip-vertical"
-import Square from "lucide-solid/icons/square"
-import SquareCheck from "lucide-solid/icons/square-check"
+import Check from "lucide-solid/icons/check"
 import { Show } from "solid-js"
 import { dueLabel } from "./dates.ts"
 
@@ -19,6 +18,8 @@ export interface TaskCardViewProps {
   /** The card is the board's tab stop (one card is). */
   readonly active: boolean
   readonly selected: boolean
+  /** Some card of the board is selected: every card shows its select box. */
+  readonly selecting: boolean
   /** Open in the side panel. */
   readonly open: boolean
   /** Carried in a drag: it stays in place, faded. */
@@ -30,7 +31,7 @@ export interface TaskCardViewProps {
   readonly onFocus: () => void
   readonly onTitleKey: (event: KeyboardEvent) => void
   readonly onSelectedChange: (selected: boolean) => void
-  readonly onPress: (event: PointerEvent, item: HTMLElement, fromGrip: boolean) => void
+  readonly onPress: (event: PointerEvent, item: HTMLElement) => void
   readonly onGripKey: (event: KeyboardEvent) => void
   readonly onGripBlur: () => void
 }
@@ -53,7 +54,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
     ]
   }
   const tabIndex = () => (props.active ? 0 : -1)
-  const control = cx(iconButton("ghost", "xs"), "pointer-coarse:size-8")
+  const control = cx(iconButton("ghost", "xs"), "pointer-coarse:size-11")
   return (
     <ContextMenu entries={props.menu()} class="block">
       <div
@@ -65,7 +66,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             (event.target instanceof Element && event.target.closest("[data-control]") !== null)
           )
             return
-          props.onPress(event, item as HTMLElement, false)
+          props.onPress(event, item as HTMLElement)
         }}
         onContextMenu={() => props.onMenuOpen()}
       >
@@ -92,66 +93,65 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             onKeyDown: (event) => props.onTitleKey(event),
             onClick: () => props.onOpen(),
           }}
-          controls={
-            <>
-              <Show when={props.editable}>
-                <button
-                  type="button"
-                  data-control=""
-                  data-grip=""
-                  data-grip-for={props.task.id}
-                  tabIndex={tabIndex()}
-                  aria-label={t`Drag ${props.task.key}`}
-                  aria-roledescription={t`draggable card`}
-                  class={cx(control, "cursor-grab touch-none")}
-                  onPointerDown={(event) => {
-                    event.stopPropagation()
-                    props.onPress(event, item as HTMLElement, true)
-                  }}
-                  onKeyDown={(event) => {
-                    props.onGripKey(event)
-                  }}
-                  onBlur={() => props.onGripBlur()}
-                >
-                  <GripVertical size={14} aria-hidden="true" />
-                </button>
-              </Show>
+          selecting={props.selecting}
+          grip={
+            <Show when={props.editable}>
+              {/* Mouse and touch drag the whole card; the grip is the keyboard's and screen readers' handle. */}
               <button
                 type="button"
-                role="checkbox"
                 data-control=""
+                data-grip=""
+                data-grip-for={props.task.id}
                 tabIndex={tabIndex()}
-                aria-checked={props.selected}
-                aria-label={t`Select ${props.task.key}`}
-                class={control}
-                onClick={() => props.onSelectedChange(!props.selected)}
+                aria-label={t`Drag ${props.task.key}`}
+                aria-roledescription={t`draggable card`}
+                class={cx(control, "sr-only focus-visible:not-sr-only")}
+                onKeyDown={(event) => props.onGripKey(event)}
+                onBlur={() => props.onGripBlur()}
               >
-                {props.selected ? (
-                  <SquareCheck size={14} aria-hidden="true" class="text-accent" />
-                ) : (
-                  <Square size={14} aria-hidden="true" />
-                )}
+                <GripVertical size={14} aria-hidden="true" />
               </button>
-              <Menu
-                placement="bottom-end"
-                entries={props.menu()}
-                onOpenChange={(open) => {
-                  if (open) props.onMenuOpen()
-                }}
-                trigger={(trigger) => (
-                  <button
-                    {...trigger}
-                    type="button"
-                    data-control=""
-                    tabIndex={tabIndex()}
-                    aria-label={t`Actions for ${props.task.key}`}
-                    class={control}
-                  >
-                    <Ellipsis size={14} aria-hidden="true" />
-                  </button>
-                )}
-              />
-            </>
+            </Show>
+          }
+          select={
+            <button
+              type="button"
+              role="checkbox"
+              data-control=""
+              tabIndex={tabIndex()}
+              aria-checked={props.selected}
+              aria-label={t`Select ${props.task.key}`}
+              class={cx(
+                "flex size-5 items-center justify-center rounded-sm bg-surface text-checked-fg ring-1 ring-control focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-6",
+                props.selected && "bg-checked ring-checked",
+              )}
+              onClick={() => props.onSelectedChange(!props.selected)}
+            >
+              <Show when={props.selected}>
+                <Check size={12} stroke-width={3} aria-hidden="true" />
+              </Show>
+            </button>
+          }
+          menu={
+            <Menu
+              placement="bottom-end"
+              entries={props.menu()}
+              onOpenChange={(open) => {
+                if (open) props.onMenuOpen()
+              }}
+              trigger={(trigger) => (
+                <button
+                  {...trigger}
+                  type="button"
+                  data-control=""
+                  tabIndex={tabIndex()}
+                  aria-label={t`Actions for ${props.task.key}`}
+                  class={control}
+                >
+                  <Ellipsis size={14} aria-hidden="true" />
+                </button>
+              )}
+            />
           }
         />
       </div>

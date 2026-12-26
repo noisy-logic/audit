@@ -9,6 +9,7 @@ import { FilterBar, type ActiveFilters } from "@audit/kit/filter-bar"
 import { Menu, type MenuEntry } from "@audit/kit/menu"
 import { Dialog } from "@audit/kit/dialog"
 import { Field, Input } from "@audit/kit/field"
+import { SegmentedControl } from "@audit/kit/choice"
 import { Breadcrumbs } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
 import { SidePanel } from "@audit/kit/sheet"
@@ -32,6 +33,7 @@ import {
   moveTaskMutation,
 } from "@audit/web-core/board/mutations"
 import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
+import { registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { taskHref } from "@audit/web-core/entity-links"
 import {
   boardViewQuery,
@@ -118,6 +120,10 @@ export const BoardPage = (props: BoardPageProps) => {
     </Show>
   )
 }
+
+/** The task panel's width on this device. */
+const PANEL_WIDTH_KEY = "audit.taskPanel.width"
+const PANEL_WIDTH = 440
 
 /** The address with `patch` merged; `undefined` removes a key. */
 const patched = (search: BoardSearch, patch: Partial<Record<keyof BoardSearch, unknown>>) => {
@@ -252,9 +258,9 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
   const setColumnCollapsed = (columnId: string, value: boolean) => {
     setCollapsed(writeCollapsedColumn(props.boardId, columnId, value))
     // Focus stays on the toggle, which is redrawn in the column's other shape.
-    const name = columns().find((column) => column.id === columnId)?.name ?? ""
+    const column = columns().find((candidate) => candidate.id === columnId)?.name ?? ""
     requestAnimationFrame(() => {
-      const label = value ? t`Expand ${name}` : t`Collapse ${name}`
+      const label = value ? t`Expand ${column}` : t`${column} options`
       document
         .querySelector<HTMLElement>(`[data-column-id="${columnId}"] button[aria-label="${label}"]`)
         ?.focus()
@@ -553,9 +559,76 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
     phone: { title: props.project.name, back: { label: t`Projects`, href: "/projects" } },
   })
 
+  // --- Side panel ------------------------------------------------------------------
+  // From 1280 px the board makes room for the panel instead of going under it.
+  const wideScreen = window.matchMedia("(min-width: 80rem)")
+  const [wide, setWide] = createSignal(wideScreen.matches)
+  onMount(() => {
+    const follow = () => setWide(wideScreen.matches)
+    wideScreen.addEventListener("change", follow)
+    onCleanup(() => wideScreen.removeEventListener("change", follow))
+  })
+  const [panelWidth, setPanelWidth] = createSignal(
+    Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_WIDTH,
+  )
+  const openKey = () => {
+    const number = props.search().task
+    return number === undefined ? undefined : `${props.project.key}-${number}`
+  }
+  const openId = () => {
+    const key = openKey()
+    return [...tasks().values()].find((task) => task.key === key)?.id
+  }
+  // The open card scrolls into view beside the panel, sideways too.
+  createEffect(
+    on(openId, (id) => {
+      if (id === undefined) return
+      const column = locate(lanes(), id)
+      if (column !== undefined) reveals.get(column)?.(id)
+      requestAnimationFrame(() =>
+        document
+          .getElementById(`board-card-${id}`)
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+      )
+    }),
+  )
+  // Up and down in the panel open the card above or below in its column.
+  onMount(() => {
+    const stop = registerShortcut({
+      keys: ["ArrowUp", "ArrowDown"],
+      blocked: (event) =>
+        props.search().task === undefined ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        !(event.target instanceof Element) ||
+        event.target.closest(
+          "input, textarea, select, [contenteditable], [role=listbox], [role=menu], [role=combobox]",
+        ) !== null ||
+        event.target.closest("[role=dialog]") === null,
+      run: (event) => {
+        const id = openId()
+        if (id === undefined) return
+        const next = cardStep(lanes(), collapsed(), id, event.key)
+        const task = next === undefined ? undefined : tasks().get(next)
+        if (task === undefined) return
+        event.preventDefault()
+        update({ task: Number(taskNumber(task.key)), comment: undefined }, true)
+      },
+    })
+    onCleanup(stop)
+  })
+
   // --- Render ------------------------------------------------------------------------
   return (
-    <div class="flex min-h-0 flex-1 flex-col">
+    <div
+      class="flex min-h-0 flex-1 flex-col"
+      style={{
+        "padding-inline-end":
+          wide() && props.search().task !== undefined ? `${panelWidth()}px` : undefined,
+      }}
+    >
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
         {t`${props.project.name} board`}
       </h1>
@@ -618,32 +691,35 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
           ]}
           active={activeFilters()}
           onActiveChange={setFilters}
-          views={
-            (savedViews.data ?? []).length === 0
-              ? undefined
-              : {
-                  label: t`Saved views`,
-                  value: props.search().view ?? "",
-                  onChange: (value) => {
-                    const saved = savedViews.data?.find((candidate) => candidate.id === value)
-                    props.setSearch(saved === undefined ? {} : { ...saved.filter, view: saved.id })
-                  },
-                  options: [
-                    { value: "", label: t`All tasks` },
-                    ...(savedViews.data ?? []).map((saved) => ({
-                      value: saved.id,
-                      label: saved.name,
-                    })),
-                  ],
-                }
-          }
-          end={
+          searchWidth="fixed"
+          after={
             <>
               <span class="text-xs whitespace-nowrap text-fg-subtle tabular-nums">
                 {filtered()
                   ? t`Showing ${shown()} of ${all()}`
                   : plural(all(), { one: "# task", other: "# tasks" })}
               </span>
+              <Show when={(savedViews.data ?? []).length > 0}>
+                <SegmentedControl
+                  label={t`Saved views`}
+                  value={props.search().view ?? ""}
+                  onChange={(value) => {
+                    const saved = savedViews.data?.find((candidate) => candidate.id === value)
+                    props.setSearch(saved === undefined ? {} : { ...saved.filter, view: saved.id })
+                  }}
+                  options={[
+                    { value: "", label: t`All tasks` },
+                    ...(savedViews.data ?? []).map((saved) => ({
+                      value: saved.id,
+                      label: saved.name,
+                    })),
+                  ]}
+                />
+              </Show>
+            </>
+          }
+          end={
+            <>
               <Show when={filtered() && props.search().view === undefined}>
                 <Button size="sm" variant="ghost" onClick={() => setSavingView(true)}>
                   {t`Save view`}
@@ -723,7 +799,15 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
                     ids={lanes()[column().id] ?? []}
                     collapsed={collapsed().has(column().id)}
                     onCollapsedChange={(value) => setColumnCollapsed(column().id, value)}
-                    entries={manageable() ? columnMenu(column(), index()) : undefined}
+                    entries={[
+                      ...(manageable()
+                        ? [...columnMenu(column(), index()), { type: "separator" as const }]
+                        : []),
+                      {
+                        label: t`Collapse`,
+                        onSelect: () => setColumnCollapsed(columnId, true),
+                      },
+                    ]}
                     editable={editable()}
                     drag={drag}
                     exposeReveal={(reveal) => reveals.set(column().id, reveal)}
@@ -764,6 +848,7 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
                               }
                               active={tabStop() === id}
                               selected={selected().has(id)}
+                              selecting={selected().size > 0}
                               open={props.search().task === Number(taskNumber(card().key))}
                               carried={drag.state()?.ids.includes(id) === true}
                               editable={editable()}
@@ -775,9 +860,7 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
                               onFocus={() => setActive(id)}
                               onTitleKey={(event) => titleKey(event, id)}
                               onSelectedChange={(on) => toggleSelected(id, on)}
-                              onPress={(event, item, fromGrip) =>
-                                drag.press(event, id, item, fromGrip)
-                              }
+                              onPress={(event, item) => drag.press(event, id, item, false)}
                               onGripKey={(event) => {
                                 if (drag.gripKey(event, id)) {
                                   event.preventDefault()
@@ -843,7 +926,11 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
         onOpenChange={(open) => {
           if (!open) update({ task: undefined, comment: undefined })
         }}
-        width={440}
+        width={panelWidth()}
+        onWidthChange={(width) => {
+          setPanelWidth(width)
+          localStorage.setItem(PANEL_WIDTH_KEY, String(width))
+        }}
         title={`${props.project.key}-${props.search().task ?? ""}`}
         actions={
           <LinkButton

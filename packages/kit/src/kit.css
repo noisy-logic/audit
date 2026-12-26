@@ -97,6 +97,26 @@
   }
 }
 
+/* A field that reads as a value until it is pointed at or focused (property rows of an object). */
+@utility field-quiet {
+  box-shadow: none;
+  &:hover {
+    background: var(--tint);
+  }
+  &:focus-within {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1.5px var(--focus);
+  }
+  &:has(:focus-visible),
+  &:focus-visible {
+    outline: none;
+  }
+  &[data-invalid],
+  &:has([aria-invalid="true"]) {
+    box-shadow: inset 0 0 0 1.5px var(--danger);
+  }
+}
+
 /* Items inside lists and menus: a 2 px inset ring, so scroll containers never clip it. */
 @utility focus-inset {
   &:focus-visible {

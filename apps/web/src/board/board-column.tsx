@@ -48,6 +48,7 @@ export const ColumnView = (props: ColumnViewProps) => {
   const strings = useStrings()
   let scroller: HTMLDivElement | undefined
   let section: HTMLDivElement | undefined
+  let quickAdd: HTMLInputElement | undefined
   const virtualizer = createVirtualizer({
     get count() {
       return props.ids.length
@@ -109,7 +110,7 @@ export const ColumnView = (props: ColumnViewProps) => {
       ref={section}
       data-column-id={props.column.id}
       class={cx(
-        "flex max-h-full min-h-0 shrink-0 rounded-lg",
+        "flex max-h-full min-h-0 shrink-0 self-stretch rounded-lg",
         over() !== undefined && over()?.ids.length !== 1 && "ring-2 ring-focus",
       )}
     >
@@ -120,21 +121,24 @@ export const ColumnView = (props: ColumnViewProps) => {
         collapsed={props.collapsed}
         onCollapsedChange={props.onCollapsedChange}
         entries={props.entries}
-        class="max-h-full"
+        class="h-full max-h-full"
         scrollRef={(element) => (scroller = element)}
+        // An empty column that can be written to is just its "Add a task" line; else one quiet line.
         empty={
-          <Show when={over() === undefined} fallback={<DropIndicator class="mx-1 my-3" />}>
-            <p class="rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-fg-subtle">
-              {props.editable ? t`No tasks. Drop one here or add one below.` : strings.noTasks}
-            </p>
-          </Show>
+          over() !== undefined ? (
+            <DropIndicator class="mx-1 my-2" />
+          ) : props.editable ? null : undefined
         }
+        onAdd={props.editable ? () => quickAdd?.focus() : undefined}
         footer={
           <Show when={props.editable}>
             <QuickAdd
               column={props.column.name}
               onAdd={props.onQuickAdd}
-              ref={props.quickAddRef}
+              ref={(element) => {
+                quickAdd = element
+                props.quickAddRef(element)
+              }}
               onEscape={props.onQuickAddEscape}
             />
           </Show>

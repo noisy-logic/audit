@@ -99,7 +99,7 @@ export const FieldError = (props: { id?: string; children: JSX.Element }) => (
 )
 
 export type InputProps = JSX.InputHTMLAttributes<HTMLInputElement> & {
-  size?: "sm" | "base"
+  size?: "sm" | "base" | "row"
   /** Glyph at the start of the field. */
   icon?: Icon
   /** Text or a control at the end (a unit, a clear button). */

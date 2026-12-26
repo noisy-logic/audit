@@ -34,8 +34,12 @@ export type FilterBarProps = {
   }
   /** 26 px inside cards, 36 px at page level. */
   size?: "sm" | "base"
+  /** Right after the filters (a count, saved views). */
+  after?: JSX.Element
   /** Content at the end (a view switch, "New"). */
   end?: JSX.Element
+  /** `fixed`: a 280 px search beside the filters (a board), instead of one that grows (a table). */
+  searchWidth?: "grow" | "fixed"
   class?: string
 }
 
@@ -88,7 +92,9 @@ export const FilterBar = (props: FilterBarProps) => {
         onValueChange={props.onSearchChange}
         aria-label={props.searchLabel}
         placeholder={props.searchLabel}
-        class="min-w-40 flex-1 basis-48"
+        class={
+          props.searchWidth === "fixed" ? "w-70 max-w-full flex-none" : "min-w-40 flex-1 basis-48"
+        }
       />
       <For each={applied()}>
         {(filter) => {
@@ -150,6 +156,7 @@ export const FilterBar = (props: FilterBarProps) => {
           {strings.clearFilters}
         </button>
       </Show>
+      {props.after}
       <Show when={props.end}>
         <div class="ms-auto flex items-center gap-2">{props.end}</div>
       </Show>

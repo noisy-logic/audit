@@ -16,6 +16,7 @@ import {
   item,
   label,
   popup,
+  row,
 } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
 
@@ -37,7 +38,8 @@ type Common = {
   help?: JSX.Element
   error?: JSX.Element
   disabled?: boolean
-  size?: "sm" | "base"
+  /** `row`: a property row, label beside a quiet value (see `row` in recipes). */
+  size?: "sm" | "base" | "row"
   /** Shown and focusable, but not changeable. */
   readOnly?: boolean
   class?: string
@@ -71,7 +73,7 @@ export const Select = (props: SelectProps) => {
   const selected = () => props.options.find((option) => option.value === props.value) ?? null
   return (
     <SelectBase<Option>
-      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       options={[...props.options]}
       optionValue="value"
       optionTextValue="label"
@@ -96,7 +98,9 @@ export const Select = (props: SelectProps) => {
         </SelectBase.Item>
       )}
     >
-      <SelectBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+      <SelectBase.Label
+        class={cx(props.size === "row" ? row.label : label, props.hideLabel && "sr-only")}
+      >
         {props.label}
       </SelectBase.Label>
       {/* The native select only matters inside forms; elsewhere it is a focusable element hidden from screen readers. */}
@@ -153,7 +157,7 @@ export const Combobox = (props: ComboboxProps) => {
   const selected = () => props.options.find((option) => option.value === props.value) ?? null
   return (
     <ComboBase<Option>
-      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       options={[...props.options]}
       optionValue="value"
       optionTextValue="label"
@@ -182,7 +186,9 @@ export const Combobox = (props: ComboboxProps) => {
         </ComboBase.Item>
       )}
     >
-      <ComboBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+      <ComboBase.Label
+        class={cx(props.size === "row" ? row.label : label, props.hideLabel && "sr-only")}
+      >
         {props.label}
       </ComboBase.Label>
       <ComboBase.Control
@@ -239,7 +245,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
   const selected = () => props.options.filter((option) => props.value.includes(option.value))
   return (
     <ComboBase<Option>
-      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       multiple
       options={[...props.options]}
       optionValue="value"
@@ -266,12 +272,18 @@ export const MultiSelect = (props: MultiSelectProps) => {
         </ComboBase.Item>
       )}
     >
-      <ComboBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+      <ComboBase.Label
+        class={cx(props.size === "row" ? row.label : label, props.hideLabel && "sr-only")}
+      >
         {props.label}
       </ComboBase.Label>
       <ComboBase.Control<Option>
         data-slot="field"
-        class={cx(field(props.size), "h-auto min-h-9 items-center gap-1 py-1 pe-1")}
+        class={cx(
+          field(props.size),
+          "h-auto items-center gap-1 py-1 pe-1",
+          props.size === "row" ? "min-h-8.5" : "min-h-9",
+        )}
         data-invalid={props.error ? "" : undefined}
       >
         {(state) => (

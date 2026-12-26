@@ -1,6 +1,5 @@
 import CalendarDays from "lucide-solid/icons/calendar-days"
 import ChevronsLeftRight from "lucide-solid/icons/chevrons-left-right"
-import ChevronsRightLeft from "lucide-solid/icons/chevrons-right-left"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import ListChecks from "lucide-solid/icons/list-checks"
 import MessageSquare from "lucide-solid/icons/message-square"
@@ -80,26 +79,25 @@ export const BoardColumn = (props: BoardColumnProps) => {
       <section
         aria-label={props.title}
         class={cx(
-          "relative flex w-72 shrink-0 snap-start flex-col rounded-lg bg-elevated ring-1 ring-hairline",
+          "group/column relative flex w-72 shrink-0 snap-start flex-col rounded-lg bg-elevated ring-1 ring-hairline max-md:w-column-phone",
           props.class,
         )}
       >
-        <header class="flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5">
+        {/* A double click on the header folds the column (the menu has it too). */}
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+        <header
+          class="flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5"
+          onDblClick={(event) => {
+            if (!(event.target instanceof Element) || event.target.closest("button") === null)
+              props.onCollapsedChange?.(true)
+          }}
+        >
           <h2 class="min-w-0 truncate text-sm font-medium text-fg-subtle">{props.title}</h2>
           <span class={cx("rounded-full px-1.5 text-xs", over() ? "bg-danger-tint" : "bg-tint")}>
             {count()}
           </span>
-          <div class="ms-auto flex items-center">
-            <Show when={props.onCollapsedChange}>
-              <IconButton
-                label={strings.collapseColumn(props.title)}
-                icon={ChevronsRightLeft}
-                size="sm"
-                tooltip={false}
-                aria-expanded="true"
-                onClick={() => props.onCollapsedChange?.(true)}
-              />
-            </Show>
+          {/* Add and the menu show under the pointer and with focus, always on touch screens. */}
+          <div class="ms-auto flex items-center opacity-0 group-hover/column:opacity-100 group-focus-within/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100">
             <Show when={props.onAdd}>
               <IconButton
                 label={strings.addTo(props.title)}
@@ -130,15 +128,15 @@ export const BoardColumn = (props: BoardColumnProps) => {
         </header>
         <div
           ref={(element) => props.scrollRef?.(element)}
-          class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2"
+          class="flex min-h-0 flex-initial flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2"
         >
           <Show
             when={props.count > 0}
             fallback={
-              props.empty ?? (
-                <p class="rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-fg-subtle">
-                  {strings.noTasks}
-                </p>
+              props.empty === undefined ? (
+                <p class="px-1.5 py-1.5 text-sm text-fg-subtle">{strings.noTasks}</p>
+              ) : (
+                props.empty
               )
             }
           >
@@ -148,6 +146,8 @@ export const BoardColumn = (props: BoardColumnProps) => {
         <Show when={props.footer}>
           <div class="shrink-0 px-2 pb-2">{props.footer}</div>
         </Show>
+        {/* The rest of the column's height: an empty column is a place to drop as tall as the others. */}
+        <div class="min-h-0 flex-1" />
       </section>
     </Show>
   )
@@ -195,8 +195,14 @@ export type BoardCardProps = {
    * attributes carry its handlers, focus order and data hooks.
    */
   titleButton?: JSX.ButtonHTMLAttributes<HTMLButtonElement> & Record<`data-${string}`, string>
-  /** Small controls at the top end (grip, select, menu), shown on hover and focus. */
-  controls?: JSX.Element
+  /** The card's "…" menu, at the end of its facts line; shown under the pointer and with focus. */
+  menu?: JSX.Element
+  /** A select box on the card's start edge: shown while `selecting`, or under the pointer there. */
+  select?: JSX.Element
+  /** Some card of the board is selected: every select box shows. */
+  selecting?: boolean
+  /** A control only keyboards and screen readers reach (a drag grip); it shows while focused. */
+  grip?: JSX.Element
   tags?: ReadonlyArray<{ label: string; tone?: Tone }>
   due?: { text: string; overdue?: boolean }
   priority?: Priority
@@ -244,9 +250,20 @@ export const BoardCard = (props: BoardCardProps) => {
           )}
         </Show>
       </h3>
-      <Show when={props.controls}>
-        <div class="absolute end-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-md bg-surface opacity-0 group-hover/card:bg-tint group-hover/card:opacity-100 group-focus-within/card:opacity-100 group-data-selected/card:bg-tint group-data-selected/card:opacity-100 pointer-coarse:opacity-100">
-          {props.controls}
+      <Show when={props.grip}>
+        <div class="absolute end-1.5 top-1.5 z-10 has-focus-visible:rounded-md has-focus-visible:bg-surface has-focus-visible:shadow-lg has-focus-visible:ring-1 has-focus-visible:ring-line">
+          {props.grip}
+        </div>
+      </Show>
+      <Show when={props.select}>
+        <div
+          class={cx(
+            "group/edge absolute inset-y-0 -start-2.5 z-10 flex w-5 items-start pt-3",
+            "[&>*]:opacity-0 hover:[&>*]:opacity-100 has-focus-visible:[&>*]:opacity-100 pointer-coarse:[&>*]:opacity-100",
+            (props.selecting || props.selected) && "[&>*]:opacity-100",
+          )}
+        >
+          {props.select}
         </div>
       </Show>
       <Show when={props.tags?.length}>
@@ -293,11 +310,16 @@ export const BoardCard = (props: BoardCardProps) => {
             </span>
           )}
         </Show>
-        <Show when={props.people?.length}>
-          <span class="ms-auto">
+        <span class="ms-auto flex items-center gap-1">
+          <Show when={props.people?.length}>
             <AvatarGroup people={props.people ?? []} max={3} size="xs" />
-          </span>
-        </Show>
+          </Show>
+          <Show when={props.menu}>
+            <span class="flex opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100">
+              {props.menu}
+            </span>
+          </Show>
+        </span>
       </div>
     </article>
   )
@@ -329,7 +351,7 @@ export const Board = (props: {
     ref={(element) => props.ref?.(element)}
     aria-label={props.label}
     class={cx(
-      "relative flex min-h-0 snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-2 md:snap-none",
+      "relative flex min-h-0 snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto pb-2 md:snap-none",
       props.class,
     )}
   >
