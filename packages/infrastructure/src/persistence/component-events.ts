@@ -25,6 +25,15 @@ export const eventType = (event: DomainEvent): string =>
 /** Components a durable subscriber may be in: all but uninstalled ones. */
 const SUBSCRIBED = sql`c.status in ('enabled', 'failed', 'blocked', 'disabled')`
 
+/**
+ * Orders queueing against a subscription starting with its catch-up. Under READ COMMITTED each
+ * would miss the other's uncommitted rows: a change queued for the subscribers it can see, and a
+ * catch-up of the projects it can see. Every change that queues holds this lock shared from its
+ * read of the subscriptions to its commit; a catch-up takes it alone, so it runs before such a
+ * change reads (which then sees the subscription) or after it commits (and sees its project).
+ */
+const SUBSCRIPTIONS_LOCK = sql`hashtext('component_events.subscriptions')`
+
 export const ComponentEventsLive = Layer.mergeAll(
   Layer.effect(
     DurableOutbox,
@@ -35,6 +44,7 @@ export const ComponentEventsLive = Layer.mergeAll(
           Effect.gen(function* () {
             if (events.length === 0) return
             const types = [...new Set(events.map(eventType))]
+            yield* db.execute(sql`select pg_advisory_xact_lock_shared(${SUBSCRIPTIONS_LOCK})`)
             const subscriptions = (yield* db.execute<{ component: string; type: string }>(sql`
               select c.id as component, s->>'type' as type
               from components c,
@@ -70,9 +80,9 @@ export const ComponentEventsLive = Layer.mergeAll(
       return ComponentEvents.of({
         catchUp: (componentId, types) =>
           types.includes("ProjectChanged")
-            ? db
-                .execute(
-                  sql`
+            ? db.execute(sql`select pg_advisory_xact_lock(${SUBSCRIPTIONS_LOCK})`).pipe(
+                Effect.andThen(
+                  db.execute(sql`
                     insert into component_events (event_id, component_id, type, item_id, event)
                     select uuidv7(), ${componentId}, 'ProjectChanged', p.id, jsonb_build_object(
                       '_tag', 'ProjectChanged', 'kind', 'created', 'key', p.key,
@@ -80,9 +90,11 @@ export const ComponentEventsLive = Layer.mergeAll(
                       'actorId', null, 'version', e.version)
                     from projects p join entities e on e.id = p.id
                     where e.deleted_at is null
-                    order by e.created_at, p.id`,
-                )
-                .pipe(Effect.asVoid, Effect.orDie)
+                    order by e.created_at, p.id`),
+                ),
+                Effect.asVoid,
+                Effect.orDie,
+              )
             : Effect.void,
         backlog: (componentId) =>
           Effect.gen(function* () {
