@@ -382,6 +382,11 @@ export const DocComment = Schema.Struct({
   editedAt: Schema.NullOr(Schema.Date),
   createdAt: Schema.Date,
   version: Schema.Int,
+  /**
+   * The assistant that wrote it for its author (a component's id), or `null`: a suggestion the
+   * assistant left in the doc shows as one.
+   */
+  assistedBy: Schema.NullOr(Schema.String),
 })
 export type DocComment = typeof DocComment.Type
 

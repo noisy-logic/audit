@@ -343,6 +343,7 @@ export const DocsStoreLive = Layer.effect(
             body: comment.body,
             bodyText: comment.bodyText,
             parentCommentId: comment.parentCommentId,
+            assistedBy: comment.assistedBy,
           })
           .pipe(Effect.asVoid, Effect.orDie),
 
@@ -783,6 +784,7 @@ export const DocsReadsLive = Layer.effect(
             editedAt: comments.editedAt,
             createdAt: entities.createdAt,
             version: entities.version,
+            assistedBy: comments.assistedBy,
           })
           .from(comments)
           .innerJoin(entities, eq(entities.id, comments.id))
@@ -803,6 +805,7 @@ export const DocsReadsLive = Layer.effect(
                     editedAt: row.editedAt,
                     createdAt: row.createdAt,
                     version: row.version,
+                    assistedBy: row.assistedBy,
                   } satisfies DocComment),
             ),
             Effect.orDie,

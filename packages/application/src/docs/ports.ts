@@ -216,6 +216,8 @@ export interface NewDocComment {
   readonly body: Record<string, unknown>
   readonly bodyText: string
   readonly parentCommentId: CommentId | null
+  /** The assistant writing it for its author (`assistedBy`), or `null`. */
+  readonly assistedBy: string | null
 }
 
 export interface DocCommentPatch {

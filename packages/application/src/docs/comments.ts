@@ -2,6 +2,7 @@
  * Anchored comment threads on a doc. Comments reuse the `comments` table with the doc as target.
  * Each comment is an entity so it gets versions, trail and soft delete like everything else.
  */
+import { assistedBy, CurrentActor } from "@audit/domain/actor"
 import { CreateDocCommentInput, DocComment, UpdateDocCommentInput } from "@audit/domain/docs/schema"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import { CommentId, DocId, type EntityId, type ProjectId, type UserId } from "@audit/domain/ids"
@@ -133,6 +134,7 @@ export const createDocComment = Command.make("doc.comment.create", {
         body,
         bodyText: plainText(body),
         parentCommentId: input.parentCommentId ?? null,
+        assistedBy: assistedBy(yield* CurrentActor),
       })
       yield* syncCommentReferences(id, doc, body, userId)
       yield* record({
