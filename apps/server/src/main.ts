@@ -43,6 +43,7 @@ import { sessionsLayer } from "@audit/application/identity/sessions"
 import { SetupToken } from "@audit/application/identity/setup-token"
 import {
   createSocketTracker,
+  rightsSnapshot,
   trackAccess,
   recheckSession,
   sessionAccessChange,
@@ -237,16 +238,28 @@ export const startServer = async (
     features: featureHttp,
   })
 
-  /** Tracks an RPC socket for the access sweep once its session resolves. */
+  /**
+   * Tracks an RPC socket for the access sweep once its session resolves. Its presence scopes were
+   * authorised once, at join, so it also keeps the rights it started under: a role change whose
+   * notice was lost closes it at the reconnect of the instance signals or at the next sweep, and
+   * the client joins again under its new rights.
+   */
   const trackRpc = async (ws: ServerWebSocket<RpcSocketData>) => {
     const session = await resolveSession(collabRuntime, ws.data.headers)
     if (session._tag === "None" || ws.data.closed === true) return
+    const userId = session.value.actor.userId
+    const sameRights = rightsSnapshot(collabRuntime, userId)
     ws.data.untrack = tracker.track({
-      userId: session.value.actor.userId,
+      userId,
       close: (code, reason) => ws.close(code, reason),
       stillAllowed: async () => {
         const current = await recheckSession(collabRuntime, ws.data.headers)
-        return current._tag === "Some" && !current.value.twoFactorRequired
+        return (
+          current._tag === "Some" &&
+          current.value.actor.userId === userId &&
+          !current.value.twoFactorRequired &&
+          (await sameRights())
+        )
       },
       recheckOn: sessionAccessChange,
     })

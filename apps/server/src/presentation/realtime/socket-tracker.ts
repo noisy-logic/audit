@@ -201,6 +201,20 @@ const currentRights = (
   )
 
 /**
+ * Reads the person's rights now; the answer tells whether they are still the same: their role,
+ * workspace permissions and project permissions. A failed read counts as changed.
+ */
+export const rightsSnapshot = (
+  runtime: ManagedRuntime.ManagedRuntime<CollabServices, unknown>,
+  userId: UserId,
+): (() => Promise<boolean>) => {
+  const startedWith = currentRights(runtime, userId)
+  // Compared later, where a failure counts as changed; it is never unhandled.
+  startedWith.catch(() => undefined)
+  return async () => (await currentRights(runtime, userId)) === (await startedWith)
+}
+
+/**
  * A person's hold on a component request, tracked like a socket from before the handler runs:
  * a deactivation, a role change or an ended session ends it at once. Every access change, the
  * reconnect of the instance signals and the sweep compare the person's rights with those the
@@ -219,9 +233,7 @@ export const trackAccess = (
   const controller = new AbortController()
   const ends: Array<() => void> = []
   const items = new Set<string>()
-  const startedWith = currentRights(runtime, userId)
-  // A failed read counts as changed rights when it is compared; it is never unhandled.
-  startedWith.catch(() => undefined)
+  const sameRights = rightsSnapshot(runtime, userId)
   const itemsReadable = async () =>
     items.size === 0 ||
     (await runtime.runPromise(readableItems(userId, [...items]))).length === items.size
@@ -241,7 +253,7 @@ export const trackAccess = (
         current._tag === "Some" &&
         current.value.actor.userId === userId &&
         !current.value.twoFactorRequired &&
-        (await currentRights(runtime, userId)) === (await startedWith) &&
+        (await sameRights()) &&
         (await itemsReadable())
       )
     },
