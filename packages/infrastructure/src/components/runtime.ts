@@ -1265,8 +1265,12 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         )
 
         // Events committed on other instances, retries come due, and leases of crashed instances.
+        // Jobs whose instance died are put back here as well, rather than after pg-boss's expiry.
         const poll = setInterval(() => {
           for (const entry of running.values()) drain(entry)
+          void runEffect(jobs.reclaim(componentJob)).catch((error: unknown) =>
+            log("jobs", "error", "Reclaiming component jobs failed", messageOf(error)),
+          )
         }, delivery.pollMs)
         yield* Effect.addFinalizer(() => Effect.sync(() => clearInterval(poll)))
       }

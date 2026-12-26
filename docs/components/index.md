@@ -158,6 +158,10 @@ one job at a time, and other components' jobs never wait for it. While a compone
 enqueued jobs wait and run once it is enabled again, keeping their `startAfter` and
 `singletonKey`; scheduled runs are skipped.
 
+A run cut off by a crash goes on, on another instance or on the same one once it is back, within
+about 10 seconds of the server's last sign of life. While the instance running a job is alive, no
+other one starts it.
+
 A handler gets the job's data and `{ signal }`, an `AbortSignal` aborted when the run passes its time
 limit or the component stops. Stop the work then, for example by closing the connection it uses:
 

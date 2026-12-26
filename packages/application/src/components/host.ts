@@ -50,6 +50,8 @@ export const componentJob = defineJob(
   }),
   // Components talk to other servers: a short outage should not cost a job.
   { retryLimit: 5, retryDelaySeconds: 30, retryDelayMaxSeconds: 600 },
+  // A job whose server died goes on elsewhere within seconds (the runtime reclaims it).
+  10,
 )
 
 /** The schedule key of a component's job: schedules are per component and job. */
