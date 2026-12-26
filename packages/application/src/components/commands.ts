@@ -22,6 +22,7 @@ import type {
   InstalledComponent,
   ReauthProof,
 } from "@audit/domain/components/schema"
+import { missingRequirement } from "@audit/domain/components/requirements"
 import { compareVersions, parseVersion } from "@audit/domain/components/semver"
 import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import type { UserId } from "@audit/domain/ids"
@@ -54,9 +55,10 @@ const lifecycle = Semaphore.makeUnsafe(1)
  * Runs a lifecycle change holding the lifecycle lock. Waiting for the lock can be interrupted (a
  * client going away); once held, the change runs to the end, so a disconnect never leaves a
  * component half-enabled, an update with migrations but its old code, or a purge unrecorded.
+ * Whatever the change did, the components whose required services stopped are blocked after it.
  */
 const exclusively = <A, E, R>(change: Effect.Effect<A, E, R>) =>
-  lifecycle.withPermit(Effect.uninterruptible(change))
+  lifecycle.withPermit(Effect.uninterruptible(Effect.ensuring(change, blockDependants)))
 
 /** Refused confirmations allowed per person; past them, no credential is even checked. */
 const REAUTH_BUCKET = "reauth"
@@ -178,6 +180,29 @@ const markBlocked = (id: ComponentId, message: string) =>
     { error: message },
     Effect.flatMap(ComponentStore, (store) => store.setStatus(id, "blocked", message)),
   )
+
+/**
+ * Stops each running component whose required services no longer all run (their provider was
+ * disabled, uninstalled, or failed to start or update) and marks it blocked with the reason; it
+ * starts again once they are back. One stopped may be another's provider, so it repeats.
+ */
+const blockDependants = Effect.gen(function* () {
+  const store = yield* ComponentStore
+  const runtime = yield* ComponentRuntime
+  for (;;) {
+    const active = (yield* runtime.active()).map((component) => component.manifest)
+    const ids = new Set(active.map((manifest) => manifest.id))
+    const waiting = (yield* store.list())
+      .filter((row) => row.status !== "uninstalled" && !ids.has(row.id))
+      .map((row) => row.manifest)
+    const stranded = active
+      .map((manifest) => ({ manifest, reason: missingRequirement(manifest, active, waiting) }))
+      .find((candidate) => candidate.reason !== null)
+    if (stranded === undefined) return
+    yield* runtime.deactivate(stranded.manifest.id)
+    yield* markBlocked(stranded.manifest.id, stranded.reason!)
+  }
+}).pipe(Effect.catchCause((cause) => Effect.logError("Blocking dependants failed", cause)))
 
 /**
  * Starts the components blocked on a service that may now be there, oldest first; one that

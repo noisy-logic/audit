@@ -51,10 +51,10 @@ import type {
 } from "@audit/component-sdk/server"
 import { CurrentActor } from "@audit/domain/actor"
 import { contributionProblems } from "@audit/domain/components/contributions"
+import { missingRequirement } from "@audit/domain/components/requirements"
 import { hookFailurePolicy } from "@audit/domain/components/hooks"
 import {
   type ComponentId,
-  type ComponentManifest,
   isPackagePath,
   type LocalizedText,
 } from "@audit/domain/components/manifest"
@@ -234,25 +234,6 @@ const localized = (text: LocalizedText): { readonly en: string } & Record<string
   typeof text === "string"
     ? { en: text }
     : (text as { readonly en: string } & Record<string, string>)
-
-/** Why `manifest` cannot start beside `running` (a required service missing), or `null`. */
-const missingRequirement = (
-  manifest: ComponentManifest,
-  providers: ReadonlyArray<ComponentManifest>,
-): string | null => {
-  for (const [service, range] of Object.entries(manifest.requires ?? {})) {
-    const wanted = parseRange(range)
-    const provider = providers.find((candidate) => candidate.provides?.[service] !== undefined)
-    const version = parseVersion(provider?.provides?.[service] ?? "")
-    if (provider === undefined || version === null || wanted === null) {
-      return `It requires ${service} ${range}, which no running component provides`
-    }
-    if (!satisfies(version, wanted)) {
-      return `It requires ${service} ${range}; ${provider.id} provides ${provider.provides?.[service]}`
-    }
-  }
-  return null
-}
 
 /** Which editable fields each before-hook may answer, and the value kind of each. */
 const HOOK_FIELDS: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -673,6 +654,12 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         )
       }
 
+      /** The manifests of the components installed but not running here, for blocked reasons. */
+      const waiting = async () =>
+        (await runEffect(store.list()))
+          .filter((row) => row.status !== "uninstalled" && !running.has(row.id))
+          .map((row) => row.manifest)
+
       /** Loads, registers and starts one component, or leaves nothing of it running. */
       const startOne = async (
         component: ComponentToRun,
@@ -680,9 +667,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       ): Promise<ActivationOutcome> => {
         const blocked = missingRequirement(
           component.manifest,
-          [...running.values()]
-            .filter((entry) => entry.id !== component.id)
-            .map((entry) => entry.manifest),
+          [...running.values()].map((entry) => entry.manifest),
+          await waiting(),
         )
         if (blocked !== null) {
           if (loaded !== undefined) await close(loaded.entry)
@@ -767,6 +753,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           }
           pending = pending.filter((component) => !ready.includes(component))
         }
+        const notRunning = pending.length === 0 ? [] : await waiting()
         for (const component of pending) {
           const entry = loaded.get(component.id)
           if (entry !== undefined) await close(entry.entry)
@@ -777,6 +764,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               missingRequirement(
                 component.manifest,
                 [...running.values()].map((e) => e.manifest),
+                notRunning,
               ) ?? "It requires a service that did not start",
           })
         }
