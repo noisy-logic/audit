@@ -33,6 +33,7 @@ export default defineConfig({
           { text: "Components", link: "/admin/components" },
           { text: "Sign-in", link: "/admin/sign-in" },
           { text: "Calendar", link: "/admin/calendar" },
+          { text: "GitHub", link: "/admin/github" },
         ],
       },
       {
@@ -47,6 +48,7 @@ export default defineConfig({
           { text: "Search and palette", link: "/user/search" },
           { text: "AI assistant", link: "/user/assistant" },
           { text: "Mail", link: "/user/mail" },
+          { text: "GitHub", link: "/user/github" },
         ],
       },
       {
