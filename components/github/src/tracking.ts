@@ -89,7 +89,7 @@ interface RestIssue {
   readonly repository_url: string
   readonly updated_at: string
   readonly closed_at?: string | null
-  readonly assignees?: ReadonlyArray<{ readonly login: string }>
+  readonly assignees?: ReadonlyArray<{ readonly id: number; readonly login: string }>
   readonly pull_request?: { readonly merged_at?: string | null }
 }
 
@@ -161,9 +161,8 @@ export class Tracking {
           state === "open" ? issue.updated_at : (issue.closed_at ?? issue.updated_at),
         ),
         title: issue.title,
-        assignees: (issue.assignees ?? [])
-          .map((assignee) => assignee.login.toLowerCase())
-          .toSorted(),
+        // By GitHub's numeric id: a login can be renamed and then taken by someone else.
+        assignees: (issue.assignees ?? []).map((assignee) => String(assignee.id)).toSorted(),
         repository: now,
         number: issue.number,
       }
@@ -593,9 +592,9 @@ export class Tracking {
       (await settings.get<boolean>("follow_assignees")) === true &&
       (row.assignees === null || !sameSet(row.assignees, seen.assignees))
     ) {
-      const linked = await this.host.db.query<{ user_id: string; login: string }>(
-        `select user_id, lower(login) as login from accounts
-         where app in (select id from apps where host = $1) and lower(login) = any($2::text[])`,
+      const linked = await this.host.db.query<{ user_id: string }>(
+        `select user_id from accounts
+         where app in (select id from apps where host = $1) and github_id = any($2::bigint[])`,
         [row.host, seen.assignees],
       )
       const everyLinked = await this.host.db.query<{ user_id: string }>(

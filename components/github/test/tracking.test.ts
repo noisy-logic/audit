@@ -287,6 +287,26 @@ test("a private item's title follows only once its tracker agreed, shown who see
   await setProject({ follow_title: false })
 })
 
+test("assignees are matched by GitHub id: a login taken over by someone else assigns nobody", async () => {
+  await setProject({ follow_assignees: true })
+  const dee = await github.addMember("Dee")
+  const deeGitHub = fake.user("dee-gh")
+  await github.connect(dee, deeGitHub)
+  // Dee renames their GitHub account; someone else takes the old login and is assigned.
+  deeGitHub.login = "dee-renamed"
+  fake.user("dee-gh")
+  const item = fake.item(api, { title: "Taken login", assignees: ["dee-gh"] })
+  const task = await newTask("Taken login")
+  expect((await track(task.id, issue(api, item))).status).toBe(201)
+  const assigned = await github.json<{ assignees: Array<string> }>(
+    "GET",
+    `/api/tasks/${task.id}`,
+    github.owner.cookie,
+  )
+  expect(assigned.assignees).toEqual([])
+  await setProject({ follow_assignees: false })
+})
+
 test("a task tracks at most 20 items", async () => {
   const task = await newTask("Many")
   for (let index = 0; index < 20; index++) {

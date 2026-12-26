@@ -23,7 +23,7 @@ import {
 
 export interface FakeUser {
   readonly id: number
-  readonly login: string
+  login: string
   /** Organizations they belong to. */
   readonly orgs: Set<string>
 }
@@ -299,6 +299,11 @@ export class FakeGitHub {
     Object.assign(item, change, { updatedAt })
     if (closing) item.closedAt = updatedAt
     if (item.state === "OPEN") item.closedAt = null
+  }
+
+  /** The id of whoever holds a login now; one never seen gets its own. */
+  userId(login: string): number {
+    return [...this.users.values()].find((user) => user.login === login)?.id ?? this.user(login).id
   }
 
   rename(repo: FakeRepo, owner: string, name: string) {
@@ -915,7 +920,7 @@ export class FakeGitHub {
         repository_url: `${this.apiBase()}/repos/${repo.owner}/${repo.name}`,
         updated_at: item.updatedAt,
         closed_at: item.closedAt,
-        assignees: item.assignees.map((login) => ({ login })),
+        assignees: item.assignees.map((login) => ({ id: this.userId(login), login })),
         ...(item.pull ? { pull_request: { merged_at: item.merged ? item.closedAt : null } } : {}),
       })
     }
