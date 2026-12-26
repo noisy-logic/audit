@@ -1,4 +1,4 @@
-import { sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
+import { mayBeSignedIn, sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
 import { createFileRoute, redirect } from "@tanstack/solid-router"
 import { strictSearch } from "../lib/search.ts"
 import { SignInPage } from "../sign-in.tsx"
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/sign-in")({
   validateSearch: strictSearch<SignInSearch>(validateSignInSearch),
   beforeLoad: async ({ context }) => {
     const [me, setup] = await Promise.all([
-      context.queryClient.fetchQuery(sessionQuery).catch(() => null),
+      mayBeSignedIn() ? context.queryClient.fetchQuery(sessionQuery).catch(() => null) : null,
       context.queryClient.fetchQuery(setupStatusQuery).catch(() => null),
     ])
     if (me !== null) throw redirect({ to: "/" })

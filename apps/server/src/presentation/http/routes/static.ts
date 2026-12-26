@@ -13,6 +13,14 @@ const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "content-type": "text/plain;charset=utf-8" } })
 
 const IMMUTABLE = "public, max-age=31536000, immutable"
+/** The page and the service worker: asked for again on every load (a 304 when unchanged). */
+const CHECKED = "no-cache"
+/**
+ * Files that keep their name across builds (`theme-init.js`, the icons, the manifest,
+ * `robots.txt`): used for an hour without asking, then used while the browser checks for a new
+ * one, so the theme script that blocks the page's first paint rarely waits on the network.
+ */
+const NAMED = "public, max-age=3600, stale-while-revalidate=604800"
 
 /** Whether `If-None-Match` names `etag` (weak comparison, as for a GET). */
 const matchesEtag = (ifNoneMatch: string, etag: string) =>
@@ -52,6 +60,7 @@ const serveFile = async (
   // Size and modification time, as most servers do; each encoding is its own representation.
   const etag = `"${body.lastModified.toString(36)}-${body.size.toString(36)}${encoding === undefined ? "" : `-${encoding}`}"`
   headers.set("etag", etag)
+  headers.set("last-modified", new Date(plain.lastModified).toUTCString())
   if (encoding !== undefined) headers.set("content-encoding", encoding)
   const ifNoneMatch = request.headers.get("if-none-match")
   if (ifNoneMatch !== null && matchesEtag(ifNoneMatch, etag)) {
@@ -64,7 +73,8 @@ const serveFile = async (
 }
 
 /**
- * The built SPA: an existing file is served as it is (hashed `/assets/*` cached for a year), any
+ * The built SPA: an existing file is served as it is (hashed `/assets/*` cached for a year, the
+ * page and the service worker checked on every load, other named files for an hour), any
  * other path gets `index.html` so the client router can handle it. A missing `/assets/*` file is a
  * 404: a tab still running an older build asks for its chunks by name, and `index.html` under a
  * script's name would be cached as that script. Every file carries an ETag, so the page and the
@@ -79,7 +89,8 @@ export const staticRoutes = (app: Hono<AppEnv>, webDist: string): void => {
     if (resolved.kind === "malformed") return text("Bad request", 400)
     const asset = pathname.startsWith("/assets/")
     if (resolved.kind === "file" && pathname !== "/") {
-      const file = await serveFile(c.req.raw, resolved.path, asset ? IMMUTABLE : undefined)
+      const cache = asset ? IMMUTABLE : pathname === "/sw.js" ? CHECKED : NAMED
+      const file = await serveFile(c.req.raw, resolved.path, cache)
       if (file !== undefined) return file
     }
     if (asset) {
@@ -89,7 +100,7 @@ export const staticRoutes = (app: Hono<AppEnv>, webDist: string): void => {
       })
     }
     return (
-      (await serveFile(c.req.raw, join(webRoot, "index.html"), "no-cache")) ??
+      (await serveFile(c.req.raw, join(webRoot, "index.html"), CHECKED)) ??
       text("The web app is not built. Run `bun run build:web`.", 404)
     )
   })
