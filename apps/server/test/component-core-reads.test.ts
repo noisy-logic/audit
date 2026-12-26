@@ -67,6 +67,20 @@ export default {
       attempt(() => host.projects.channel(person.userId, params.projectId)))
     host.http.route("GET", "/recent/:channelId", async ({ params, person }) =>
       attempt(() => host.chat.recent(person.userId, params.channelId, 10)))
+    host.http.route("POST", "/docs/:id/comment", async ({ params, request, person }) => {
+      const body = await request.json()
+      return attempt(() =>
+        host.docs.comment(as(person, body.assistant), params.id, { markdown: body.markdown, quote: body.quote }),
+      )
+    })
+    host.http.route("GET", "/docs/:id/paragraph", async ({ params, query, person }) =>
+      attempt(() => host.docs.paragraph(person.userId, params.id, query.get("quote"))))
+    host.http.route("POST", "/docs/:id/paragraph", async ({ params, request, person }) => {
+      const body = await request.json()
+      return attempt(() => host.docs.editParagraph(as(person, body.assistant), params.id, body.edit))
+    })
+    host.http.route("GET", "/columns/:boardId", async ({ params, person }) =>
+      attempt(() => host.tasks.columns(person.userId, params.boardId)))
     host.http.route("POST", "/shared", async ({ request }) => {
       const body = await request.json()
       return attempt(() => host.items.sharedWithReadersOf(body.itemId, body.itemIds))
@@ -90,6 +104,8 @@ let hiddenTaskId: string
 let notesId: string
 let secretId: string
 let channelId: ChannelId
+let planId: string
+let boardId: string
 
 const as = (person: Person) => runAs(db, person.actor)
 
@@ -132,6 +148,16 @@ beforeAll(async () => {
     await as(owner)(createProject.execute({ key: "HID", name: "Hidden", visibility: "restricted" }))
   ).id
   const board = (await as(owner)(defaultBoardId(openProject)))!
+  boardId = board
+  planId = (
+    await as(owner)(
+      importDoc.execute({
+        parentId: WORKSPACE_SPACE_ID as EntityId,
+        title: "Plan",
+        markdown: "Ship on Monday.\n\nReview on Friday.",
+      }),
+    )
+  ).id
   const hiddenBoard = (await as(owner)(defaultBoardId(hiddenProject)))!
   shipId = await newTask(board, "Ship it", [member.userId])
   otherId = await newTask(board, "Someone else's")
@@ -301,6 +327,61 @@ test("projects.channel and chat.recent answer only what the person may read", as
   expect(recent.map((message) => message.text)).toEqual(["First", "Second"])
   const hiddenChannel = (await call(ownerCookie, "GET", `/channel/${hiddenProject}`)).ok as string
   expect((await call(memberCookie, "GET", `/recent/${hiddenChannel}`)).ok).toBeNull()
+})
+
+test("docs.paragraph pins one paragraph; docs.editParagraph lands there only while it is unchanged", async () => {
+  type Paragraph = { blockId: string; blockHash: string; text: string }
+  const at = async (quote: string) =>
+    (
+      await call(
+        memberCookie,
+        "GET",
+        `/docs/${planId}/paragraph?quote=${encodeURIComponent(quote)}`,
+      )
+    ).ok as Paragraph | null
+  const monday = (await at("Monday"))!
+  const friday = (await at("Friday"))!
+  expect(monday.text).toBe("Ship on Monday.")
+  expect(monday.blockId).not.toBe(friday.blockId)
+  expect(await at("Sunday")).toBeNull()
+  const edit = (paragraph: Paragraph, quote: string, replacement: string, assistant = false) =>
+    call(memberCookie, "POST", `/docs/${planId}/paragraph`, {
+      assistant,
+      edit: { blockId: paragraph.blockId, blockHash: paragraph.blockHash, quote, replacement },
+    })
+  // The assistant may not rewrite a paragraph on its own.
+  expect((await edit(friday, "Friday", "Thursday", true)).error).toBeDefined()
+  expect(await edit(friday, "Friday", "Thursday")).toEqual({ ok: null })
+  // A change in another paragraph does not matter.
+  expect(await edit(monday, "Monday", "Tuesday")).toEqual({ ok: null })
+  const content = (await call(memberCookie, "GET", `/docs/${planId}`)).ok as { text: string }
+  expect(content.text).toContain("Ship on Tuesday.")
+  expect(content.text).toContain("Review on Thursday.")
+  // Its own paragraph changed since: refused.
+  expect((await edit(monday, "Tuesday", "Wednesday")).error).toContain("Conflict")
+})
+
+test("docs.comment comments for the person or the assistant, links resolved for them", async () => {
+  const comment = (assistant: boolean) =>
+    call(memberCookie, "POST", `/docs/${planId}/comment`, {
+      markdown: "See [[WIK-1]].",
+      quote: "Ship on",
+      assistant,
+    })
+  expect((await comment(false)).ok).toMatchObject({ id: expect.any(String) })
+  expect((await comment(true)).ok).toMatchObject({ id: expect.any(String) })
+  expect(
+    (await call(memberCookie, "POST", `/docs/${secretId}/comment`, { markdown: "x" })).error,
+  ).toMatch(/NotFound|Forbidden/)
+})
+
+test("tasks.columns names each column's work-in-progress limit and count", async () => {
+  const columns = (await call(memberCookie, "GET", `/columns/${boardId}`)).ok as ReadonlyArray<{
+    wipLimit: number | null
+    taskCount: number
+  }>
+  expect(columns.reduce((sum, column) => sum + column.taskCount, 0)).toBe(2)
+  expect(columns.every((column) => column.wipLimit === null)).toBe(true)
 })
 
 test("items.sharedWithReadersOf keeps what every reader of the item may read", async () => {

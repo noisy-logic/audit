@@ -200,7 +200,8 @@ that existed before it was installed, so the handler must be idempotent.
 
 Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`, `list`,
 `columns`, `create`, `update`, `move`, `comment`, `link`), `host.docs` (`get`, `content`,
-`create`, `rename`, `edit`), `host.chat` (`get`, `recent`, `post`, `edit`), `host.projects`
+`paragraph`, `create`, `rename`, `edit`, `editParagraph`, `comment`), `host.chat` (`get`,
+`recent`, `post`, `edit`), `host.projects`
 (`get`, `list`, `channel`) and `host.files` (`get`). `host.chat.get` answers a message's channel
 and the root of the thread it replies in (`threadRootId`, `null` for a message that is not a
 reply).
@@ -217,6 +218,13 @@ reply).
   `null` when they may not read it. `host.docs.edit(as, docId, { markdown, baseContentHash? })`
   replaces its content, kept as a version in its history; with the hash it read, an edit of a doc
   changed since fails with `_tag: "Conflict"`.
+- `host.docs.paragraph(userId, docId, quote)` finds the paragraph (heading, list item…) holding a
+  passage: its `blockId`, a `blockHash` and its text; `null` when the doc does not hold it.
+  `host.docs.editParagraph(as, docId, { blockId, blockHash, quote, replacement })` replaces the
+  passage inside that paragraph only, while the paragraph is unchanged: changes elsewhere in the
+  doc do not matter, and a changed or removed paragraph fails with `_tag: "Conflict"`.
+- `host.docs.comment(as, docId, { markdown, quote? })` comments on a doc, on a passage when
+  `quote` is given.
 - `host.chat.recent(userId, channelId, limit)` reads the latest messages with text of a channel
   (1 to 100) as the channel shows them, each with its author's name and plain text; `null` when
   the person may not read it.
@@ -231,8 +239,8 @@ reply).
   whose link comments carry the targets, or the text unchanged when nothing resolved.
 
 `host.tasks.columns(userId, boardId)` lists a board's columns in order, each with its `id`, `name`
-and `category` (`backlog`, `todo`, `in_progress`, `done`, `canceled`), or `null` when the person
-may not read the board. Columns are renamed, moved and deleted: keep a column's id only as a
+and `category` (`backlog`, `todo`, `in_progress`, `done`, `canceled`), its `wipLimit` (`null`
+without one) and `taskCount`, or `null` when the person may not read the board. Columns are renamed, moved and deleted: keep a column's id only as a
 preference, and look for a column of the category you want when it is gone.
 
 `host.tasks.update` and `move` take an optional `{ reason }` that the task's history shows with

@@ -12,7 +12,8 @@ import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import { type Priority, RelationKind } from "@audit/domain/tasks/schema"
 import { jsonToMarkdown, markdownToJson } from "@audit/editor/markdown"
-import { jsonToText } from "@audit/editor/text"
+import { isJsonNode } from "@audit/editor/json"
+import { jsonToSharedText, jsonToText } from "@audit/editor/text"
 import type { RichDocKind } from "@audit/editor/sanitize"
 import {
   BoardId,
@@ -34,6 +35,8 @@ import { editMessage, postMessage } from "../chat/commands.ts"
 import { messagePage, visibleMessageRow } from "../chat/queries.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
+import { applyUpkeepEdit, blockFingerprint, locateQuote } from "../docs/block-edit.ts"
+import { createDocComment } from "../docs/comments.ts"
 import { applyDocEdit, createDoc, importDoc, renameDoc } from "../docs/commands.ts"
 import { contentFingerprint } from "../docs/content.ts"
 import { type Placement, resolveLinks, vetLinkTargets } from "../docs/links.ts"
@@ -362,6 +365,8 @@ export const boardColumnsFor = (boardId: string) =>
           id: column.id as string,
           name: column.name,
           category: column.category,
+          wipLimit: column.wipLimit,
+          taskCount: column.taskCount,
         }))
   })
 
@@ -556,6 +561,76 @@ export const editDocFor = (
     })
     const doc = yield* getDoc(id)
     return docSummary(doc)
+  })
+
+/** A comment on a doc, on the passage `quote` when given; links resolved for the actor. */
+export const commentOnDocFor = (
+  docId: string,
+  input: { readonly markdown: string; readonly quote?: string | undefined },
+) =>
+  Effect.gen(function* () {
+    const id = yield* idOf(DocId, docId, "docId")
+    const comment = yield* createDocComment.execute({
+      docId: id,
+      body: (yield* writtenMarkdown(
+        input.markdown,
+        "markdown",
+        "doc",
+        yield* loadDoc(id),
+      )) as never,
+      ...(input.quote === undefined
+        ? {}
+        : {
+            anchor: {
+              type: "doc",
+              content: [{ type: "paragraph", content: [{ type: "text", text: input.quote }] }],
+            } as never,
+          }),
+    })
+    return { id: comment.id as string }
+  })
+
+/**
+ * The paragraph (heading, list item…) of a doc the actor may read that holds `quote`, with a
+ * fingerprint `editParagraphFor` pins to; `null` when the quote is not in a block with an id.
+ */
+export const paragraphFor = (docId: string, quote: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(DocId)(docId) || quote.length === 0) return null
+    if ((yield* orNull(getDoc(docId))) === null) return null
+    const stored = yield* (yield* DocsReads).findDocContent(docId)
+    if (stored === undefined || !isJsonNode(stored.content)) return null
+    const located = locateQuote(stored.content, quote)
+    if (located === null) return null
+    const masked = (yield* maskRichText(located.block)) as Parameters<typeof jsonToSharedText>[0]
+    return {
+      blockId: located.blockId,
+      blockHash: blockFingerprint(located.block),
+      text: jsonToSharedText(masked),
+    }
+  })
+
+/**
+ * Replaces the first `quote` with `replacement` inside exactly that paragraph, while it is
+ * unchanged since `paragraphFor` read it; a `Conflict` otherwise, so the edit lands nowhere else.
+ */
+export const editParagraphFor = (
+  docId: string,
+  input: {
+    readonly blockId: string
+    readonly blockHash: string
+    readonly quote: string
+    readonly replacement: string
+  },
+) =>
+  Effect.gen(function* () {
+    yield* applyUpkeepEdit.execute({
+      docId: yield* idOf(DocId, docId, "docId"),
+      blockId: input.blockId,
+      blockHash: input.blockHash,
+      quote: input.quote,
+      replacement: input.replacement,
+    })
   })
 
 export const renameDocFor = (docId: string, title: string) =>

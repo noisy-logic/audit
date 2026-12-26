@@ -33,12 +33,14 @@ import { ComponentData } from "@audit/application/components/ports"
 import {
   commentOnTask,
   componentActor,
+  commentOnDocFor,
   createDocFor,
   createTaskFor,
   docContentFor,
   dueTasksFor,
   editDocFor,
   editMessageFor,
+  editParagraphFor,
   fileFor,
   findTaskByKey,
   boardColumnsFor,
@@ -59,6 +61,7 @@ import {
   listProjectsFor,
   maskedTexts,
   moveTaskFor,
+  paragraphFor,
   postMessageFor,
   projectChannelFor,
   readableItems,
@@ -713,6 +716,18 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     rename: (acting: Acting, docId: string, title: string) =>
       exec(as(acting, renameDocFor(docId, title))),
     content: (userId: string, docId: string) => exec(viewing(userId, docContentFor(docId))),
+    comment: (
+      acting: Acting,
+      docId: string,
+      input: { readonly markdown: string; readonly quote?: string },
+    ) => exec(as(acting, commentOnDocFor(docId, input))),
+    paragraph: (userId: string, docId: string, quote: string) =>
+      exec(viewing(userId, paragraphFor(docId, quote))),
+    editParagraph: (
+      acting: Acting,
+      docId: string,
+      input: Parameters<ServerHost["docs"]["editParagraph"]>[2],
+    ) => exec(as(acting, editParagraphFor(docId, input))),
     edit: (
       acting: Acting,
       docId: string,

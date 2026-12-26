@@ -10,7 +10,7 @@ import { applyDocEdit, createDoc } from "../docs/commands.ts"
 import { postMessage } from "../chat/commands.ts"
 import { createTask, linkTask, moveTask, updateTask } from "../tasks/commands.ts"
 import { linkUnlinkedMention } from "../graph/unlinked.ts"
-import { applyUpkeepEdit } from "./block-edit.ts"
+import { applyUpkeepEdit } from "../docs/block-edit.ts"
 import type { ToolRequirements } from "./requirements.ts"
 
 /** The domain errors a command may fail with; anything else is a defect. */

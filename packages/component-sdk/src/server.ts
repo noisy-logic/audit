@@ -1039,6 +1039,10 @@ export interface ColumnSummary {
   readonly id: string
   readonly name: string
   readonly category: "backlog" | "todo" | "in_progress" | "done" | "canceled"
+  /** How many tasks it should hold at most; `null` without a limit. Over it is a warning only. */
+  readonly wipLimit: number | null
+  /** How many tasks it holds. */
+  readonly taskCount: number
 }
 
 export interface TasksService {
@@ -1147,6 +1151,42 @@ export interface DocsService {
     docId: string,
     input: { readonly markdown: string; readonly baseContentHash?: string },
   ) => Promise<DocSummary>
+  /** A comment on the doc (Markdown, links resolved for `as`), on the passage `quote` if given. */
+  readonly comment: (
+    as: Acting,
+    docId: string,
+    input: { readonly markdown: string; readonly quote?: string },
+  ) => Promise<{ readonly id: string }>
+  /**
+   * The paragraph holding `quote` in a doc the person may read; `null` when the doc does not hold
+   * it, or holds it outside a paragraph with an id.
+   */
+  readonly paragraph: (userId: string, docId: string, quote: string) => Promise<DocParagraph | null>
+  /**
+   * Replaces the first `quote` with `replacement` inside that one paragraph, kept as a version in
+   * the doc's history, while the paragraph is unchanged (`blockHash`); a change elsewhere in the
+   * doc does not matter. Fails with `_tag: "Conflict"` once the paragraph changed or is gone. It
+   * rewrites what people wrote: not the assistant's to do on its own.
+   */
+  readonly editParagraph: (
+    as: Acting,
+    docId: string,
+    input: {
+      readonly blockId: string
+      readonly blockHash: string
+      readonly quote: string
+      readonly replacement: string
+    },
+  ) => Promise<void>
+}
+
+/** The paragraph (heading, list item…) holding a passage, as `docs.paragraph` finds it. */
+export interface DocParagraph {
+  readonly blockId: string
+  /** Changes whenever the paragraph does: `docs.editParagraph` refuses an edit from another. */
+  readonly blockHash: string
+  /** Its text as the person may read it. */
+  readonly text: string
 }
 
 /** A chat message as `chat.recent` reads it. */

@@ -1187,6 +1187,21 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         record("docs", "edit", actingAs(acting, "doc.edit.apply"), [docId, input])
         return { id: docId, title: "", parentId: "", projectId: null } satisfies DocSummary
       }),
+    comment: async (acting, docId, input) =>
+      io(async () => {
+        record("docs", "comment", actingAs(acting, "doc.comment.create"), [docId, input])
+        return { id: crypto.randomUUID() }
+      }),
+    paragraph: async (userId, docId, quote) =>
+      io(async () => (record("docs", "paragraph", userId, [docId, quote]), null)),
+    editParagraph: async (acting, docId, input) =>
+      io(
+        async () =>
+          void record("docs", "editParagraph", actingAs(acting, "doc.upkeep.apply"), [
+            docId,
+            input,
+          ]),
+      ),
   }
 
   const chat: ServerHost["chat"] = {
