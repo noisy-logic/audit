@@ -10,6 +10,8 @@ import { dueLabel } from "./dates.ts"
 
 export interface TaskCardViewProps {
   readonly task: TaskCard
+  /** The card's outer element. */
+  readonly ref?: (element: HTMLDivElement) => void
   /** Names of the assignees, by user id. */
   readonly people: (userIds: ReadonlyArray<string>) => ReadonlyArray<{ name: string }>
   /** Names of the labels, by label id. */
@@ -64,7 +66,10 @@ export const TaskCardView = (props: TaskCardViewProps) => {
   )
   return (
     <div
-      ref={(element) => (item = element)}
+      ref={(element) => {
+        item = element
+        props.ref?.(element)
+      }}
       data-task-id={props.task.id}
       class={cx("rounded-lg", props.carried && "opacity-40")}
       onPointerDown={(event) => {
@@ -85,7 +90,8 @@ export const TaskCardView = (props: TaskCardViewProps) => {
         due={dueLabel(props.task)}
         people={props.people(props.task.assignees)}
         comments={props.task.commentCount}
-        checklist={
+        parent={props.task.parentKey === null ? undefined : t`Subtask of ${props.task.parentKey}`}
+        subtasks={
           props.task.subtaskCount > 0
             ? { done: props.task.subtasksDone, total: props.task.subtaskCount }
             : undefined
@@ -100,7 +106,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
           onKeyDown: (event) => props.onTitleKey(event),
           onClick: (event: MouseEvent) => props.onOpen(event),
         }}
-        selecting={props.selecting}
+        selecting={props.selecting && props.editable}
         grip={
           <Show when={props.editable}>
             {/* Mouse and touch drag the whole card; the grip is the keyboard's and screen readers' handle. */}

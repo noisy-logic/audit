@@ -21,6 +21,8 @@ export interface BoardReorder {
   readonly menu: (id: string) => MenuEntry
   /** Moves the selected cards to the end of a column, says so, and focuses the first one. */
   readonly moveSelected: (columnId: string) => void
+  /** The same for any cards: the card menu's "Move to". */
+  readonly moveTo: (ids: ReadonlyArray<string>, columnId: string) => void
 }
 
 export const createBoardReorder = (data: BoardData, selection: BoardSelection): BoardReorder => {
@@ -141,15 +143,13 @@ export const createBoardReorder = (data: BoardData, selection: BoardSelection): 
 
   // The bulk bar goes with the selection: focus follows the first moved card, and the move is
   // said, since nothing else on screen tells a screen reader.
-  const moveSelected = (columnId: string) => {
-    const ids = [...selection.selected()]
+  const moveTo = (ids: ReadonlyArray<string>, columnId: string) => {
     const name = data.column(columnId)?.name ?? ""
     for (const id of ids) moving.add(id)
     void data
       .moveMany({ taskIds: ids as Array<TaskId>, columnId: columnId as ColumnId })
       .catch(() => undefined)
       .finally(() => ids.forEach((id) => moving.delete(id)))
-    selection.clear()
     announce(
       ids.length === 1
         ? t`Moved ${data.taskKey(ids[0] ?? "")} to ${name}.`
@@ -158,5 +158,11 @@ export const createBoardReorder = (data: BoardData, selection: BoardSelection): 
     selection.focusCard(ids[0], "title", columnId)
   }
 
-  return { drag, moving, menu, moveSelected }
+  const moveSelected = (columnId: string) => {
+    const ids = [...selection.selected()]
+    selection.clear()
+    moveTo(ids, columnId)
+  }
+
+  return { drag, moving, menu, moveSelected, moveTo }
 }

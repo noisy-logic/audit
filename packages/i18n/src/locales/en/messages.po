@@ -191,6 +191,11 @@ msgstr "{0, plural, one {Moved to the trash} other {# items moved to the trash}}
 #~ msgstr "{0, plural, one {Removed # file.} other {Removed # files.}}"
 
 #. placeholder {0}: taskIds.length
+#: ../web-core/src/board/delete-later.ts
+msgid "{0, plural, one {Restored # task} other {Restored # tasks}}"
+msgstr "{0, plural, one {Restored # task} other {Restored # tasks}}"
+
+#. placeholder {0}: taskIds.length
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #~ msgid "{0, plural, one {This deletes # task. This cannot be undone.} other {This deletes # tasks. This cannot be undone.}}"
 #~ msgstr "{0, plural, one {This deletes # task. This cannot be undone.} other {This deletes # tasks. This cannot be undone.}}"
@@ -659,8 +664,12 @@ msgstr "{count} tasks were dropped in {column}."
 #~ msgstr "{done} of {0} done"
 
 #: ../../apps/web/src/kit-strings.ts
-msgid "{done} of {total} checklist items done"
-msgstr "{done} of {total} checklist items done"
+#~ msgid "{done} of {total} checklist items done"
+#~ msgstr "{done} of {total} checklist items done"
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "{done} of {total} subtasks done"
+msgstr "{done} of {total} subtasks done"
 
 #: ../web-core/src/chat/typing.ts
 msgid "{first} and {second} are typing…"
@@ -1062,7 +1071,9 @@ msgstr "Act as the assistant"
 msgid "Actions"
 msgstr "Actions"
 
+#. placeholder {0}: data().taskKey(menuFor() ?? "")
 #. placeholder {0}: props.task.key
+#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
@@ -1127,8 +1138,8 @@ msgid "Add a card to the selection"
 msgstr "Add a card to the selection"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
-msgid "Add a checklist item"
-msgstr "Add a checklist item"
+#~ msgid "Add a checklist item"
+#~ msgstr "Add a checklist item"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
 #~ msgid "Add a comment"
@@ -1146,9 +1157,9 @@ msgstr "Add a checklist item"
 #~ msgid "Add a property"
 #~ msgstr "Add a property"
 
-#: ../../apps/web/src/components/task-panel/subtasks.tsx
-#~ msgid "Add a subtask"
-#~ msgstr "Add a subtask"
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Add a subtask"
+msgstr "Add a subtask"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Add a tag"
@@ -1176,8 +1187,12 @@ msgid "Add a task to the column"
 msgstr "Add a task to the column"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
-msgid "Add an item"
-msgstr "Add an item"
+#~ msgid "Add an item"
+#~ msgstr "Add an item"
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Add another"
+msgstr "Add another"
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 #~ msgid "Add at least one domain, or close sign-up."
@@ -1895,9 +1910,9 @@ msgstr "Back to {label}"
 msgid "Back to sign in"
 msgstr "Back to sign in"
 
-#: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
-#~ msgid "Back to the board"
-#~ msgstr "Back to the board"
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Back to the board"
+msgstr "Back to the board"
 
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 #~ msgid "Back to workspace"
@@ -2363,7 +2378,6 @@ msgstr "Checking the invite…"
 #~ msgid "Checking your invite…"
 #~ msgstr "Checking your invite…"
 
-#: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/chat/composer.ts
 #: ../web-core/src/editor/slash-items.ts
 msgid "Checklist"
@@ -2940,12 +2954,16 @@ msgstr "Copy text"
 #~ msgstr "Corrected text"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
-msgid "Could not add the item."
-msgstr "Could not add the item."
+#~ msgid "Could not add the item."
+#~ msgstr "Could not add the item."
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Could not add the link."
 msgstr "Could not add the link."
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Could not add the subtask."
+msgstr "Could not add the subtask."
 
 #: ../web-core/src/locale.ts
 msgid "Could not change language"
@@ -3053,8 +3071,12 @@ msgstr "Could not save the view. Try again."
 #~ msgstr "Could not turn on push notifications. Try again."
 
 #: ../../apps/web/src/tasks/task-detail.tsx
-msgid "Could not update the checklist."
-msgstr "Could not update the checklist."
+#~ msgid "Could not update the checklist."
+#~ msgstr "Could not update the checklist."
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Could not update the subtask."
+msgstr "Could not update the subtask."
 
 #: ../web-core/src/board/mutations.ts
 msgid "Could not update the task."
@@ -6238,6 +6260,7 @@ msgstr "Move right"
 #~ msgid "Move the line or list item up or down"
 #~ msgstr "Move the line or list item up or down"
 
+#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/bulk-bar.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Move to"
@@ -7150,6 +7173,10 @@ msgstr "Not found"
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Not restricted"
 #~ msgstr "Not restricted"
+
+#: ../web-core/src/tasks/update.ts
+msgid "Not saved: no connection. It is kept here."
+msgstr "Not saved: no connection. It is kept here."
 
 #: ../../apps/web/src/components/settings/parts.tsx
 #~ msgid "Not saved. Check the message above."
@@ -8830,6 +8857,10 @@ msgstr "Restore"
 #~ msgid "Restore this version"
 #~ msgstr "Restore this version"
 
+#: ../web-core/src/board/delete-later.ts
+msgid "Restored {label}"
+msgstr "Restored {label}"
+
 #: ../../apps/web/src/components/task-panel/activity.tsx
 #~ msgid "Restored the task"
 #~ msgstr "Restored the task"
@@ -9065,6 +9096,10 @@ msgstr "Saved"
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "Saved messages"
 #~ msgstr "Saved messages"
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Saved once the connection is back."
+msgstr "Saved once the connection is back."
 
 #: ../../apps/web/src/board/board-header.tsx
 msgid "Saved views"
@@ -9936,9 +9971,16 @@ msgstr "Stores passwords or tokens for other services, encrypted."
 #~ msgid "Subscribe in another app"
 #~ msgstr "Subscribe in another app"
 
-#: ../../apps/web/src/components/task-panel/task-panel.tsx
-#~ msgid "Subtasks"
-#~ msgstr "Subtasks"
+#. placeholder {0}: parent()
+#. placeholder {0}: props.task.parentKey
+#: ../../apps/web/src/board/task-card.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Subtask of {0}"
+msgstr "Subtask of {0}"
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Subtasks"
+msgstr "Subtasks"
 
 #: ../ui/src/command.tsx
 #~ msgid "Suggestions"
@@ -10928,6 +10970,11 @@ msgstr "This task changed elsewhere. The board was refreshed."
 #~ msgid "This task changed while you were editing"
 #~ msgstr "This task changed while you were editing"
 
+#: ../../apps/web/src/tasks/task-loader.tsx
+#: ../web-core/src/tasks/update.ts
+msgid "This task was deleted."
+msgstr "This task was deleted."
+
 #: ../../apps/web/src/routes/forgot-password.tsx
 #~ msgid "This workspace cannot send email. Ask an administrator to reset your password."
 #~ msgstr "This workspace cannot send email. Ask an administrator to reset your password."
@@ -11757,6 +11804,10 @@ msgstr "Watching task"
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "What owners and admins can see of your conversations."
 #~ msgstr "What owners and admins can see of your conversations."
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "What you typed is kept; press Enter to try again."
+msgstr "What you typed is kept; press Enter to try again."
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "When"

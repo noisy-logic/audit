@@ -52,6 +52,8 @@ export const TaskCard = Schema.Struct({
   /** Tags: the description's `#tags` and the tag field, one set. */
   tags: Schema.Array(TagPath),
   parentId: Schema.NullOr(TaskId),
+  /** The parent's key (`OPS-40`) for a subtask whose parent the caller can see. */
+  parentKey: Schema.NullOr(Schema.String),
   startAt: Schema.NullOr(Schema.Date),
   dueAt: Schema.NullOr(Schema.Date),
   estimate: Schema.NullOr(Schema.Int),
@@ -61,6 +63,8 @@ export const TaskCard = Schema.Struct({
   commentCount: Schema.Int,
   version: Schema.Int,
   updatedAt: Schema.Date,
+  /** Whether the caller may delete the task: its creator with the editor role, or a manager. */
+  canDelete: Schema.Boolean,
 })
 export type TaskCard = typeof TaskCard.Type
 
@@ -91,6 +95,33 @@ export const BoardView = Schema.Struct({
 })
 export type BoardView = typeof BoardView.Type
 
+/** A due-date window relative to today: past due, due today, due in the next seven days. */
+export const DuePreset = Schema.Literals(["overdue", "today", "week"])
+export type DuePreset = typeof DuePreset.Type
+
+/** `YYYY-MM-DD` of `date` in UTC, the calendar day due dates are stored on. */
+const utcDay = (date: Date) => date.toISOString().slice(0, 10)
+
+/**
+ * The due-date bounds of a preset on the UTC day of `now`, as `dueAfter` (inclusive) and
+ * `dueBefore` (exclusive) days.
+ */
+export const dueWindow = (
+  preset: DuePreset,
+  now: Date = new Date(),
+): { readonly dueAfter?: string; readonly dueBefore: string } => {
+  const today = Date.parse(`${utcDay(now)}T00:00:00Z`)
+  const day = (offset: number) => utcDay(new Date(today + offset * 86_400_000))
+  switch (preset) {
+    case "overdue":
+      return { dueBefore: day(0) }
+    case "today":
+      return { dueAfter: day(0), dueBefore: day(1) }
+    case "week":
+      return { dueAfter: day(0), dueBefore: day(7) }
+  }
+}
+
 /** Filters shared by board, list and saved filters. Empty fields match everything. */
 export const TaskFilter = Schema.Struct({
   assigneeId: Schema.optionalKey(UserId),
@@ -102,6 +133,11 @@ export const TaskFilter = Schema.Struct({
   /** ISO date strings; `dueBefore` is exclusive and `dueAfter` inclusive. */
   dueAfter: Schema.optionalKey(Schema.String),
   dueBefore: Schema.optionalKey(Schema.String),
+  /**
+   * A window of due dates counted from the day the filter is read (`dueWindow`), so a saved view
+   * of "Next 7 days" means the next seven days whenever it opens. Applies with the bounds above.
+   */
+  due: Schema.optionalKey(DuePreset),
   text: Schema.optionalKey(Schema.String),
   /** Tasks where the caller is an assignee or was @mentioned. */
   mentionsMe: Schema.optionalKey(Schema.Boolean),

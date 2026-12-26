@@ -30,6 +30,7 @@ const card = (id: string, columnId: ColumnId, position: string): TaskCard => ({
   labels: [],
   tags: [],
   parentId: null,
+  parentKey: null,
   startAt: null,
   dueAt: null,
   estimate: null,
@@ -39,6 +40,7 @@ const card = (id: string, columnId: ColumnId, position: string): TaskCard => ({
   commentCount: 0,
   version: 1,
   updatedAt: new Date(0),
+  canDelete: true,
 })
 
 /** "To do" shows a and b of its four cards; "Doing" shows c, its only card. */

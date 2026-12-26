@@ -1,4 +1,4 @@
-import type { ListTasksQuery } from "@audit/domain/tasks/schema"
+import { DuePreset, dueWindow, type ListTasksQuery } from "@audit/domain/tasks/schema"
 import { validateBoardSearch } from "@audit/web-core/board/model"
 import { parseCommentId, parseOpenTask } from "@audit/web-core/tasks/search"
 
@@ -55,32 +55,13 @@ export const filtersOf = ({
   ...filters
 }: BoardSearch): ListTasksQuery => filters
 
-/** `YYYY-MM-DD` of `date` in UTC, the calendar day due dates are stored on. */
-const day = (date: Date) => date.toISOString().slice(0, 10)
-
-const addDays = (date: Date, days: number) => new Date(date.getTime() + days * 86_400_000)
-
-export type DuePreset = "overdue" | "today" | "week"
-
-/** The due-date range of a preset, as the server's `dueAfter` (inclusive) and `dueBefore`. */
-export const dueRange = (
-  preset: DuePreset,
-  now: Date = new Date(),
-): Pick<ListTasksQuery, "dueAfter" | "dueBefore"> => {
-  const today = new Date(`${day(now)}T00:00:00Z`)
-  switch (preset) {
-    case "overdue":
-      return { dueBefore: day(today) }
-    case "today":
-      return { dueAfter: day(today), dueBefore: day(addDays(today, 1)) }
-    case "week":
-      return { dueAfter: day(today), dueBefore: day(addDays(today, 7)) }
-  }
-}
-
-/** The preset a query's due range is, if it is one. */
+/**
+ * The due preset the filters ask for: `due`, or (an address or view from before presets were
+ * kept) bounds that are exactly today's preset.
+ */
 export const duePresetOf = (query: ListTasksQuery, now: Date = new Date()): DuePreset | undefined =>
-  (["overdue", "today", "week"] as const).find((preset) => {
-    const range = dueRange(preset, now)
+  query.due ??
+  DuePreset.literals.find((preset) => {
+    const range = dueWindow(preset, now)
     return range.dueAfter === query.dueAfter && range.dueBefore === query.dueBefore
   })

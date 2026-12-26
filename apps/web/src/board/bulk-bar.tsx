@@ -38,6 +38,8 @@ export const BulkBar = (props: {
       () => undefined,
     )
   }
+  const deletable = () =>
+    [...props.selection.selected()].every((id) => props.data.tasks().get(id)?.canDelete === true)
   const remove = () => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const first = props.data.tasks().get(ids[0] ?? "")
@@ -85,9 +87,12 @@ export const BulkBar = (props: {
               </Button>
             )}
           />
-          <Button size="sm" variant="ghost" icon={Trash2} class="text-danger" onClick={remove}>
-            {t`Delete`}
-          </Button>
+          {/* Only when the server lets this person delete every selected task. */}
+          <Show when={deletable()}>
+            <Button size="sm" variant="ghost" icon={Trash2} class="text-danger" onClick={remove}>
+              {t`Delete`}
+            </Button>
+          </Show>
         </Show>
         <IconButton
           label={t`Clear the selection`}

@@ -3,6 +3,7 @@ import type { Me, Member } from "@audit/domain/identity/schema"
 import type { Label, ProjectSummary } from "@audit/domain/projects/schema"
 import type { TagCount } from "@audit/domain/tags/schema"
 import type { BoardView, ListTasksQuery, SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
+import { waitingDeletes, withoutTasks } from "@audit/web-core/board/delete-later"
 import { lanesOf, type MoveRequest } from "@audit/web-core/board/model"
 import {
   type BulkAction,
@@ -24,6 +25,7 @@ import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { countActiveFilters } from "@audit/web-core/tasks/search"
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/solid-query"
 import { createMemo, createSignal, type Accessor } from "solid-js"
+import { fromStore } from "../lib/reactive.ts"
 import { filtersOf, type BoardSearch } from "./board-search.ts"
 import { boardColumnsQuery } from "./columns-query.ts"
 
@@ -98,14 +100,20 @@ export const useBoardData = (props: BoardScope): BoardData => {
   const savedViews = useQuery(() => savedFiltersQuery(props.project.id))
   const tags = useQuery(() => tagTreeQuery)
 
-  const columns = () => view.data?.columns ?? []
+  // Cards whose delete waits on Undo are left out of every view, also one loaded meanwhile.
+  const waiting = fromStore(waitingDeletes)
+  const shownView = createMemo(() =>
+    view.data === undefined ? undefined : withoutTasks(view.data, waiting()),
+  )
+  const columns = () => shownView()?.columns ?? []
   const column = (id: string | undefined): BoardColumn | undefined =>
     columns().find((candidate) => candidate.id === id)
   // A column whose cards did not change keeps its array, so only the columns a change touched
   // lay their rows out again.
   const lanes = createMemo<Lanes>((previous) => {
-    if (view.data === undefined) return {}
-    const next: Record<string, ReadonlyArray<string>> = { ...lanesOf(view.data) }
+    const current = shownView()
+    if (current === undefined) return {}
+    const next: Record<string, ReadonlyArray<string>> = { ...lanesOf(current) }
     for (const [id, ids] of Object.entries(next)) {
       const before = previous[id]
       if (

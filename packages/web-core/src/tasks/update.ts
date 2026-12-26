@@ -81,16 +81,29 @@ export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: keys.mine })
     },
-    onError: (error, _patch, context) => {
+    onError: (error, patch, context) => {
       if (context?.before !== undefined) queryClient.setQueryData(keys.task(taskId), context.before)
-      toast({
-        tone: "error",
-        title:
-          errorKind(error) === "forbidden"
-            ? t`You cannot edit this task.`
-            : errorKind(error) === "validation"
-              ? t`That value was not accepted.`
-              : t`Could not save the change.`,
-      })
+      // Deleted meanwhile: the task's view asks again, learns it is gone, and says so.
+      if (errorKind(error) === "notFound")
+        void queryClient.invalidateQueries({ queryKey: keys.task(taskId) })
+      // A title keeps what was typed in its field, with this reason beside it.
+      if (patch.title !== undefined) return
+      toast({ tone: "error", title: saveErrorMessage(error) })
     },
   })
+
+/** Why a change to a task was not saved, in words. */
+export const saveErrorMessage = (error: unknown): string => {
+  switch (errorKind(error)) {
+    case "forbidden":
+      return t`You cannot edit this task.`
+    case "validation":
+      return t`That value was not accepted.`
+    case "notFound":
+      return t`This task was deleted.`
+    case "network":
+      return t`Not saved: no connection. It is kept here.`
+    default:
+      return t`Could not save the change.`
+  }
+}

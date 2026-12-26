@@ -98,7 +98,8 @@ const BoardScreen = (
     update,
     data,
     selection,
-    editable,
+    writable: () => rights().write,
+    online,
   })
   const panel = createBoardPanel({
     scope: props,
@@ -267,6 +268,8 @@ const BoardScreen = (
               keyboard={keyboard}
               dialogs={dialogs}
               editable={editable()}
+              writable={rights().write}
+              online={online()}
               manageable={manageable()}
             />
           </div>

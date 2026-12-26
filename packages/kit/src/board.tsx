@@ -232,7 +232,10 @@ export type BoardCardProps = {
   priority?: Priority
   people?: ReadonlyArray<{ name: string; src?: string }>
   comments?: number
-  checklist?: { done: number; total: number }
+  /** Done and all subtasks of the task. */
+  subtasks?: { done: number; total: number }
+  /** The task this one is a subtask of, named (`Subtask of OPS-40`). */
+  parent?: string
   /** Chosen (opened in the side panel, or part of a selection): a tint and an accent edge. */
   selected?: boolean
   /** Lifted while it is being dragged. */
@@ -261,6 +264,11 @@ export const BoardCard = (props: BoardCardProps) => {
         props.class,
       )}
     >
+      <Show when={props.parent}>
+        <p dir="auto" class="-mb-1 min-w-0 truncate text-xs text-fg-subtle">
+          {props.parent}
+        </p>
+      </Show>
       <h3 class="min-w-0 text-base font-medium text-fg-strong">
         {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
         <Show
@@ -287,8 +295,11 @@ export const BoardCard = (props: BoardCardProps) => {
         <div class="flex flex-wrap gap-1">
           <For each={props.tags}>
             {(tag) => (
-              <Badge tone={tag.tone}>
-                <span dir="auto">{tag.label}</span>
+              // A long tag stops at the card's edge; its whole name is in the title.
+              <Badge tone={tag.tone} title={tag.label}>
+                <span dir="auto" class="min-w-0 truncate">
+                  {tag.label}
+                </span>
               </Badge>
             )}
           </For>
@@ -321,14 +332,14 @@ export const BoardCard = (props: BoardCardProps) => {
             </span>
           )}
         </Show>
-        <Show when={props.checklist}>
-          {(checklist) => (
+        <Show when={props.subtasks}>
+          {(subtasks) => (
             <span class="inline-flex items-center gap-1 tabular-nums">
               <ListChecks size={12} aria-hidden="true" />
               <span aria-hidden="true">
-                {checklist().done}/{checklist().total}
+                {subtasks().done}/{subtasks().total}
               </span>
-              <span class="sr-only">{strings.checklist(checklist().done, checklist().total)}</span>
+              <span class="sr-only">{strings.subtasks(subtasks().done, subtasks().total)}</span>
             </span>
           )}
         </Show>

@@ -33,6 +33,8 @@ export const NewTaskDialog = (props: {
   columnId?: string
   /** The task was created (the board shows it). */
   onCreated?: (task: TaskCard) => void
+  /** Offline, Create waits: everything else stays usable. */
+  online: boolean
 }) => {
   const queryClient = useQueryClient()
   const formId = createUniqueId()
@@ -48,20 +50,23 @@ export const NewTaskDialog = (props: {
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal<string>()
 
-  // Each opening starts empty, in the column it was opened for; a refetch of the board while it is
-  // open (new columns, someone's change) leaves what is typed alone.
+  // What was typed stays until the task is created: closing (Escape, Cancel, a dropped connection)
+  // and opening again finds it as it was. An empty dialog opens in the column it is opened for;
+  // a refetch of the board while it is open (new columns, someone's change) leaves it alone.
+  const clear = () => {
+    setTitle("")
+    setAssignee("")
+    setPriority("none")
+    setDue("")
+    setDueValid(true)
+  }
   createEffect(
     on(
       () => props.open,
       (open) => {
         if (!open) return
-        setTitle("")
-        setColumn(props.columnId ?? props.columns[0]?.id ?? "")
-        setAssignee("")
-        setPriority("none")
-        setDue("")
-        setDueValid(true)
         setError(undefined)
+        if (title() === "") setColumn(props.columnId ?? props.columns[0]?.id ?? "")
       },
     ),
   )
@@ -79,6 +84,8 @@ export const NewTaskDialog = (props: {
       dueField?.querySelector("input")?.focus()
       return
     }
+    // Offline nothing is sent; the dialog and what is in it stay.
+    if (!props.online) return
     setPending(true)
     setError(undefined)
     try {
@@ -95,6 +102,7 @@ export const NewTaskDialog = (props: {
         }),
       )
       announce(t`Added ${task.key}: ${task.title}`)
+      clear()
       await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
       props.onOpenChange(false)
       props.onCreated?.(task)
@@ -114,7 +122,13 @@ export const NewTaskDialog = (props: {
       footer={
         <>
           <Button onClick={() => props.onOpenChange(false)}>{t`Cancel`}</Button>
-          <Button type="submit" form={formId} variant="primary" loading={pending()}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            loading={pending()}
+            disabled={!props.online}
+          >
             {t`Create task`}
           </Button>
         </>

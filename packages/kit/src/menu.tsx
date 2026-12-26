@@ -7,6 +7,7 @@ import type { Icon } from "./button.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 import { cx, groupLabel, item, popup, separator, shortcut } from "./recipes.ts"
+import { focusMovedOn } from "./return-focus.ts"
 
 /**
  * Every menu (dropdown, context menu, row menu, split button) is described by the same entries
@@ -204,6 +205,7 @@ export const Menu = (props: MenuProps) => (
     <DropdownMenu.Portal>
       <DropdownMenu.Content
         {...passEscapeWhenClosed()}
+        onCloseAutoFocus={leaveMovedFocus}
         class={cx(popup, props.matchTriggerWidth && "w-(--kb-popper-anchor-width)")}
       >
         <Entries parts={DropdownMenu} entries={props.entries} />
@@ -213,6 +215,8 @@ export const Menu = (props: MenuProps) => (
 )
 
 export type ContextMenuProps = {
+  /** The menu's name (`Actions for ENG-11`): one menu serves many items. */
+  label?: string
   /** Read only while the menu is open, so a menu shared by many items builds one item's entries. */
   entries: ReadonlyArray<MenuEntry>
   /** The area that opens the menu on right click, long press or Shift+F10. */
@@ -246,7 +250,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
       props.accepts !== undefined &&
         !(event.target instanceof Element && props.accepts(event.target)),
     )
-  props.opener?.((anchor, keyboard) => {
+  const openAt = (anchor: HTMLElement, keyboard: boolean) => {
     // Kobalte opens a context menu at the point of a `contextmenu` event: under the anchor here.
     const box = anchor.getBoundingClientRect()
     fromKeyboard = keyboard
@@ -258,14 +262,20 @@ export const ContextMenu = (props: ContextMenuProps) => {
         clientY: box.bottom + 4,
       }),
     )
-  })
+  }
+  props.opener?.(openAt)
   return (
     <ContextBase onOpenChange={(open) => props.onOpenChange?.(open)}>
       <ContextBase.Trigger
         class={props.class}
         disabled={refused()}
         onKeyDown={(event: KeyboardEvent) => {
-          fromKeyboard = (event.shiftKey && event.key === "F10") || event.key === "ContextMenu"
+          // Opened here, not left to the browser: macOS and some engines fire no `contextmenu`.
+          if ((event.shiftKey && event.key === "F10") || event.key === "ContextMenu") {
+            if (!(event.target instanceof HTMLElement)) return
+            event.preventDefault()
+            openAt(event.target, true)
+          }
         }}
         onContextMenu={ask}
         onPointerDown={(event: PointerEvent) => {
@@ -284,6 +294,8 @@ export const ContextMenu = (props: ContextMenuProps) => {
             closed.ref(element)
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
+          onCloseAutoFocus={leaveMovedFocus}
+          aria-label={props.label}
           class={popup}
           onFocusIn={(event: FocusEvent) => {
             if (fromKeyboard && event.target === content)
@@ -298,4 +310,9 @@ export const ContextMenu = (props: ContextMenuProps) => {
       </ContextBase.Portal>
     </ContextBase>
   )
+}
+
+/** A menu whose item moved focus on (opened a panel, a dialog) leaves it there on closing. */
+const leaveMovedFocus = (event: Event) => {
+  if (focusMovedOn(event)) event.preventDefault()
 }

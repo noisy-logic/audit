@@ -4,8 +4,11 @@
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { ValidationError } from "@audit/domain/errors"
+import type { TaskId } from "@audit/domain/ids"
+import { minimumRole } from "@audit/domain/permissions"
+import { type ResourceRole, roleAtLeast } from "@audit/domain/roles"
 import { parseTagQuery } from "@audit/domain/tags/schema"
-import type { TaskCard, TaskFilter } from "@audit/domain/tasks/schema"
+import { dueWindow, type TaskCard, type TaskFilter } from "@audit/domain/tasks/schema"
 import { Effect } from "effect"
 import { type TaskRow, type TaskRowFilter, TaskReads } from "./ports.ts"
 import { TagStore } from "../tags/ports.ts"
@@ -25,18 +28,18 @@ export const filterConditions = (filter: TaskFilter) =>
     const me = actorUserId(actor)
     const { text, tags: named } = parseTagQuery(filter.text ?? "")
     const tags = [...new Set([...(filter.tag === undefined ? [] : [filter.tag]), ...named])]
+    // A preset is read on the day of the request; with explicit bounds too, both hold.
+    const window = filter.due === undefined ? undefined : dueWindow(filter.due)
+    const after = [filter.dueAfter, window?.dueAfter].filter((day) => day !== undefined)
+    const before = [filter.dueBefore, window?.dueBefore].filter((day) => day !== undefined)
     const conditions: TaskRowFilter = {
       ...(filter.assigneeId === undefined ? {} : { assigneeId: filter.assigneeId }),
       ...(filter.labelId === undefined ? {} : { labelId: filter.labelId }),
       ...(tags.length === 0 ? {} : { tags }),
       ...(filter.priority === undefined ? {} : { priority: filter.priority }),
       ...(filter.category === undefined ? {} : { category: filter.category }),
-      ...(filter.dueAfter === undefined
-        ? {}
-        : { dueAfter: yield* parseDate("dueAfter", filter.dueAfter) }),
-      ...(filter.dueBefore === undefined
-        ? {}
-        : { dueBefore: yield* parseDate("dueBefore", filter.dueBefore) }),
+      ...(after.length === 0 ? {} : { dueAfter: yield* latest("dueAfter", after) }),
+      ...(before.length === 0 ? {} : { dueBefore: yield* earliest("dueBefore", before) }),
       ...(text === "" ? {} : { titleContains: text }),
       ...(filter.mentionsMe === true && me !== null ? { mentioning: me } : {}),
       ...(filter.completed === undefined ? {} : { completed: filter.completed }),
@@ -44,14 +47,22 @@ export const filterConditions = (filter: TaskFilter) =>
     return conditions
   })
 
-const parseDate = (field: string, value: string) =>
-  Effect.gen(function* () {
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) {
-      return yield* new ValidationError({ message: `${field} must be a date`, field })
-    }
-    return date
-  })
+const parseDates = (field: string, values: ReadonlyArray<string>) =>
+  Effect.forEach(values, (value) =>
+    Effect.gen(function* () {
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) {
+        return yield* new ValidationError({ message: `${field} must be a date`, field })
+      }
+      return date.getTime()
+    }),
+  )
+
+/** The latest of the lower bounds and the earliest of the upper ones: every bound holds. */
+const latest = (field: string, values: ReadonlyArray<string>) =>
+  Effect.map(parseDates(field, values), (times) => new Date(Math.max(...times)))
+const earliest = (field: string, values: ReadonlyArray<string>) =>
+  Effect.map(parseDates(field, values), (times) => new Date(Math.min(...times)))
 
 /** Builds cards for rows with batched lookups for assignees, labels, subtasks and comments. */
 export const toCards = (rows: ReadonlyArray<TaskRow>) =>
@@ -62,8 +73,29 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
     const assigneeRows = yield* reads.listAssigneesOf(ids)
     const labelRows = yield* reads.listLabelsOf(ids)
     const tagRows = yield* (yield* TagStore).listTagsOf(ids)
-    const subtaskRows = yield* reads.countSubtasks(yield* CurrentActor, ids)
+    const actor = yield* CurrentActor
+    const subtaskRows = yield* reads.countSubtasks(actor, ids)
     const commentRows = yield* reads.countComments(ids)
+    // Who may delete, as `canDeleteTask` decides it: the creator as an editor, else a manager.
+    const me = actorUserId(actor)
+    const roles = me === null ? new Map<TaskId, ResourceRole>() : yield* reads.rolesOn(me, ids)
+    // Subtasks name their parent, when it is one the caller may see.
+    const parentIds = [
+      ...new Set(rows.flatMap((row) => (row.parentId === null ? [] : [row.parentId]))),
+    ]
+    const parents = new Map(
+      (parentIds.length === 0 ? [] : yield* reads.listTasks(actor, { ids: parentIds })).map(
+        (parent) => [parent.id, `${parent.projectKey}-${parent.number}`] as const,
+      ),
+    )
+    const canDelete = (row: TaskRow) => {
+      const role = roles.get(row.id)
+      return (
+        role !== undefined &&
+        (roleAtLeast(role, minimumRole("task.delete")) ||
+          (row.creatorId === me && roleAtLeast(role, minimumRole("task.delete_own"))))
+      )
+    }
 
     const assignees = groupBy(assigneeRows, (row) => row.taskId)
     const labelIds = groupBy(labelRows, (row) => row.taskId)
@@ -86,6 +118,7 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
       labels: (labelIds.get(row.id) ?? []).map((item) => item.labelId),
       tags: (tagPaths.get(row.id) ?? []).map((item) => item.path),
       parentId: row.parentId,
+      parentKey: row.parentId === null ? null : (parents.get(row.parentId) ?? null),
       startAt: row.startAt,
       dueAt: row.dueAt,
       estimate: row.estimate,
@@ -95,6 +128,7 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
       commentCount: commentCounts.get(row.id) ?? 0,
       version: row.version,
       updatedAt: row.updatedAt,
+      canDelete: canDelete(row),
     }))
   })
 

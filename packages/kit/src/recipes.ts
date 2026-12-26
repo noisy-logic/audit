@@ -143,7 +143,7 @@ const tones: Record<Tone, string> = {
 
 export const badge = (tone: Tone = "neutral") =>
   cx(
-    "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium",
+    "inline-flex h-5 max-w-full min-w-0 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium",
     tones[tone],
   )
 

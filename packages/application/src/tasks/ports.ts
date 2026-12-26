@@ -3,6 +3,7 @@
  * visibility-filtered task lists, cards and detail views.
  */
 import type { Actor } from "@audit/domain/actor"
+import type { ResourceRole } from "@audit/domain/roles"
 import type {
   BoardId,
   ColumnId,
@@ -199,6 +200,11 @@ export interface TaskReadsShape {
     viewer: Actor,
     parentIds: ReadonlyArray<TaskId>,
   ) => Effect.Effect<ReadonlyArray<SubtaskCount>>
+  /** `userId`'s effective role on each of these tasks that they hold one on. */
+  readonly rolesOn: (
+    userId: UserId,
+    taskIds: ReadonlyArray<TaskId>,
+  ) => Effect.Effect<ReadonlyMap<TaskId, ResourceRole>>
   /** Live comment counts per task. */
   readonly countComments: (
     taskIds: ReadonlyArray<TaskId>,

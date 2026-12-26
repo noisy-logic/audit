@@ -42,7 +42,9 @@ export const createBoardDialogs = (options: {
   readonly update: UpdateSearch
   readonly data: BoardData
   readonly selection: BoardSelection
-  readonly editable: Accessor<boolean>
+  /** May write; offline too, so New task keeps what is typed. */
+  readonly writable: Accessor<boolean>
+  readonly online: Accessor<boolean>
 }): BoardDialogs => {
   const { scope, data } = options
   const queryClient = useQueryClient()
@@ -168,7 +170,8 @@ export const createBoardDialogs = (options: {
   const element = (
     <>
       <NewTaskDialog
-        open={scope.search().new === "task" && options.editable()}
+        open={scope.search().new === "task" && options.writable()}
+        online={options.online()}
         onOpenChange={(open) => {
           if (!open) options.update({ new: undefined }, true)
         }}

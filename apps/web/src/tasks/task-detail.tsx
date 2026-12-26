@@ -40,7 +40,8 @@ import { fromDayString, toDayString } from "@audit/web-core/tasks/dates"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { subtasksQuery } from "@audit/web-core/tasks/queries"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
-import { updateTaskMutation, type TaskPatch } from "@audit/web-core/tasks/update"
+import { saveErrorMessage, updateTaskMutation, type TaskPatch } from "@audit/web-core/tasks/update"
+import { watchUnsentWrites } from "@audit/web-core/writes"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -49,7 +50,16 @@ import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Link2 from "lucide-solid/icons/link-horizontal"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
-import { createEffect, createSignal, createUniqueId, For, onMount, Show, type JSX } from "solid-js"
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js"
 import { useOnline } from "../lib/reactive.ts"
 import { RichTextView } from "./rich-text-view.tsx"
 
@@ -95,7 +105,7 @@ const priorityOptions = () =>
 
 /**
  * A task with every field it has, editable in place: title, status, assignees, priority, due date
- * (typed or picked), labels, tags, then the description, checklist, links and comments. In the
+ * (typed or picked), labels, tags, then the description, subtasks, links and comments. In the
  * board's side panel the properties sit above the body, one hairline between them; on the task's
  * page they move beside it from 1024 px.
  */
@@ -104,8 +114,9 @@ export const TaskDetailView = (props: TaskDetailProps) => {
   const online = useOnline()
   const update = useMutation(() => updateTaskMutation(queryClient, props.task.id))
   const move = useMutation(() => moveManyMutation(queryClient, props.task.boardId))
-  const editable = () =>
-    props.projectWritable && online() && roleAtLeast(props.task.myRole, "editor")
+  // Offline the fields stay as they are: a change waits for the connection (the mutation pauses
+  // and the page warns before closing), it is never refused by turning the field off.
+  const editable = () => props.projectWritable && roleAtLeast(props.task.myRole, "editor")
   const save = (patch: TaskPatch) => update.mutate(patch)
   const page = () => props.layout === "page"
 
@@ -127,11 +138,22 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           "lg:grid lg:grid-cols-[minmax(0,1fr)_--spacing(72)] lg:items-start lg:gap-x-10 lg:gap-y-5",
       )}
     >
-      <div class={cx(page() && "lg:col-span-2")}>
+      <div class={cx("flex flex-col gap-1", page() && "lg:col-span-2")}>
+        <Show when={props.task.parentKey}>
+          {(parent) => (
+            <a
+              href={taskHref(props.task.projectKey, parent().slice(parent().lastIndexOf("-") + 1))}
+              class={cx(link, "self-start text-sm font-normal text-fg-subtle")}
+            >
+              {t`Subtask of ${parent()}`}
+            </a>
+          )}
+        </Show>
         <TitleField
           value={props.task.title}
           readOnly={!editable()}
-          onSave={(title) => save({ title })}
+          online={online()}
+          onSave={(title) => update.mutateAsync({ title })}
         />
       </div>
       <div class={cx("flex flex-col gap-px", page() && "lg:col-start-2 lg:row-start-2")}>
@@ -206,8 +228,13 @@ export const TaskDetailView = (props: TaskDetailProps) => {
             </Section>
           )}
         </Show>
-        <Checklist task={props.task} columns={props.columns} editable={editable()} />
-        <Links task={props.task} editable={editable()} />
+        <Subtasks
+          task={props.task}
+          columns={props.columns}
+          editable={editable()}
+          online={online()}
+        />
+        <Links task={props.task} editable={editable() && online()} />
         <Comments task={props.task} members={props.members} highlight={props.comment} />
       </div>
     </div>
@@ -356,25 +383,35 @@ const AssigneesField = (props: {
 }
 
 /**
- * The title as a large field; Enter or leaving it saves, Escape puts the old title back. A change
- * from elsewhere (another person, another tab, a refetch) never touches what is being typed: the
- * draft follows the task only while it is the title the typing started from. When the title
- * changed elsewhere meanwhile, the draft stays and the other version is offered beside it.
+ * The title as a large field; Enter or leaving it saves, Escape puts the old title back. What is
+ * typed stays until the server has it or the person throws it away: a save that fails leaves it
+ * in the field with the reason beside it, offline it waits for the connection, and a panel
+ * closed or a page left meanwhile sends it on the way out. A change from elsewhere (another
+ * person, another tab, a refetch) never touches what is being typed: the draft follows the task
+ * only while it is the title the typing started from; when the title changed elsewhere meanwhile,
+ * the draft stays and the other version is offered beside it.
  */
 const TitleField = (props: {
   value: string
   readOnly: boolean
-  onSave: (title: string) => void
+  online: boolean
+  onSave: (title: string) => Promise<unknown>
 }) => {
   let textarea: HTMLTextAreaElement | undefined
   const [draft, setDraft] = createSignal(props.value)
-  /** The task's title when the typing began. */
+  /** The task's title when the typing began; it moves only once the server has the new one. */
   let base = props.value
   /** A title saved elsewhere while this one was being typed. */
   const [theirs, setTheirs] = createSignal<string>()
+  /** Why the last save of the draft failed. */
+  const [failed, setFailed] = createSignal<string>()
+  const titleId = createUniqueId()
+  /** The title on its way to the server (waiting for the connection, too). */
+  const [sending, setSending] = createSignal<string>()
   createEffect(() => {
     const value = props.value
-    if (value === base) return
+    // The draft's own save shows in the task before the server answers: not someone else's.
+    if (value === base || value === sending()) return
     if (draft() === base) {
       base = value
       setDraft(value)
@@ -390,18 +427,63 @@ const TitleField = (props: {
     draft()
     queueMicrotask(fit)
   })
+  // The width changes too (a resized panel, a turned phone): the height follows it.
+  onMount(() => {
+    if (textarea === undefined) return
+    let width = textarea.offsetWidth
+    const resized = new ResizeObserver(([entry]) => {
+      const next = entry?.contentBoxSize[0]?.inlineSize
+      if (next === undefined || next === width) return
+      width = next
+      fit()
+    })
+    resized.observe(textarea)
+    onCleanup(() => resized.disconnect())
+  })
   /** Puts `title` in the field as the task's own, nothing typed over it. */
   const reset = (title: string) => {
     base = title
     setDraft(title)
     setTheirs(undefined)
+    setFailed(undefined)
+  }
+  const unsaved = () => {
+    const title = draft().trim()
+    return title !== "" && title !== base && title !== sending()
   }
   const commit = () => {
     const title = draft().trim()
     if (title === "") return reset(props.value)
-    reset(title)
-    if (title !== props.value) props.onSave(title)
+    if (title === base || title === sending()) return
+    setSending(title)
+    setFailed(undefined)
+    props.onSave(title).then(
+      () => {
+        if (sending() === title) setSending(undefined)
+        // Typed on meanwhile: the newer draft stays; the saved title is the base it grew from.
+        if (draft().trim() === title) reset(title)
+        else base = title
+      },
+      (error: unknown) => {
+        if (sending() === title) setSending(undefined)
+        setFailed(saveErrorMessage(error))
+      },
+    )
   }
+  // Leaving with a draft sends it: closing the panel, another task, the browser's Back, a reload
+  // (`keepalive` lets that request outlive the page). Offline it cannot leave, so the browser
+  // asks before the page closes.
+  onCleanup(() => {
+    if (unsaved() && !props.readOnly) commit()
+  })
+  onMount(() => {
+    const leave = () => {
+      if (unsaved() && !props.readOnly && props.online) commit()
+    }
+    window.addEventListener("pagehide", leave)
+    onCleanup(() => window.removeEventListener("pagehide", leave))
+    onCleanup(watchUnsentWrites(() => unsaved() && !props.online))
+  })
   return (
     <div class="flex flex-col gap-1">
       <textarea
@@ -411,6 +493,8 @@ const TitleField = (props: {
         value={draft()}
         readOnly={props.readOnly}
         aria-label={t`Title`}
+        aria-invalid={failed() === undefined ? undefined : true}
+        aria-describedby={failed() === undefined ? undefined : `${titleId}-error`}
         maxLength={300}
         class={cx(
           quietField,
@@ -430,6 +514,20 @@ const TitleField = (props: {
           }
         }}
       />
+      <Show when={failed()}>
+        {(reason) => (
+          <p id={`${titleId}-error`} role="alert" class="text-sm text-danger">
+            {reason()} {t`What you typed is kept; press Enter to try again.`}
+          </p>
+        )}
+      </Show>
+      <Show
+        when={!props.online && (unsaved() || sending() !== undefined) && failed() === undefined}
+      >
+        <p role="status" class="text-sm text-fg-subtle">
+          {t`Saved once the connection is back.`}
+        </p>
+      </Show>
       <Show when={theirs()}>
         {(other) => (
           <p role="status" class="flex flex-wrap items-baseline gap-x-2 text-sm text-fg-subtle">
@@ -476,8 +574,9 @@ const TagsField = (props: {
     if (!props.tags.includes(path)) props.onChange([...props.tags, path])
   }
   return (
-    <div class={row.root}>
-      <label class={row.label} for={`${listId}-input`}>
+    // Wrapped onto more lines, the tags keep their label beside the first one.
+    <div class={cx(row.root, "items-start")}>
+      <label class={cx(row.label, "flex h-8.5 items-center")} for={`${listId}-input`}>
         {t`Tags`}
       </label>
       <div
@@ -487,8 +586,10 @@ const TagsField = (props: {
       >
         <For each={props.tags}>
           {(tag) => (
-            <Badge class="gap-0.5 pe-1">
-              #{tag}
+            <Badge class="gap-0.5 pe-1" title={`#${tag}`}>
+              <span dir="auto" class="min-w-0 truncate">
+                #{tag}
+              </span>
               <Show when={!props.readOnly}>
                 <button
                   type="button"
@@ -532,11 +633,15 @@ const TagsField = (props: {
   )
 }
 
-/** The task's checklist: its subtasks, ticked when they are done, and a field for the next. */
-const Checklist = (props: {
+/**
+ * The task's subtasks: tasks of their own (each a card on the board), ticked when they are done,
+ * and a field for the next. Offline the field keeps what is typed; Enter adds it once back.
+ */
+const Subtasks = (props: {
   task: TaskDetail
   columns: BoardView["columns"]
   editable: boolean
+  online: boolean
 }) => {
   const queryClient = useQueryClient()
   const subtasks = useQuery(() => subtasksQuery(props.task.id))
@@ -565,14 +670,14 @@ const Checklist = (props: {
         }),
       )
     } catch {
-      toast({ tone: "error", title: t`Could not update the checklist.` })
+      toast({ tone: "error", title: t`Could not update the subtask.` })
     }
     await refresh()
   }
 
   const add = async () => {
     const title = text().trim()
-    if (title === "") return
+    if (title === "" || !props.online) return
     setText("")
     try {
       await callApi((api) =>
@@ -583,7 +688,7 @@ const Checklist = (props: {
       )
     } catch {
       setText(title)
-      toast({ tone: "error", title: t`Could not add the item.` })
+      toast({ tone: "error", title: t`Could not add the subtask.` })
     }
     await refresh()
   }
@@ -592,7 +697,7 @@ const Checklist = (props: {
   return (
     <Show when={props.editable || !empty()}>
       <Section
-        title={t`Checklist`}
+        title={t`Subtasks`}
         bare={empty()}
         end={
           <Show when={(subtasks.data?.length ?? 0) > 0}>
@@ -611,7 +716,7 @@ const Checklist = (props: {
                   role="checkbox"
                   aria-checked={finished(card)}
                   aria-label={card.title}
-                  disabled={!props.editable}
+                  disabled={!props.editable || !props.online}
                   class={cx(
                     "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-6",
                     finished(card) && "bg-checked text-checked-fg ring-checked",
@@ -646,8 +751,8 @@ const Checklist = (props: {
             <Plus size={16} aria-hidden="true" class="shrink-0" />
             <input
               value={text()}
-              aria-label={t`Add a checklist item`}
-              placeholder={empty() ? t`Add a checklist item` : t`Add an item`}
+              aria-label={t`Add a subtask`}
+              placeholder={empty() ? t`Add a subtask` : t`Add another`}
               dir="auto"
               maxLength={300}
               class={cx(fieldInput, "text-base")}

@@ -57,7 +57,7 @@ describe("BoardCard", () => {
         href="#web-128"
         priority="urgent"
         comments={4}
-        checklist={{ done: 3, total: 5 }}
+        subtasks={{ done: 3, total: 5 }}
         due={{ text: "12 Mar", overdue: true }}
       />
     ))
@@ -66,7 +66,7 @@ describe("BoardCard", () => {
     )
     expect(screen.getByRole("img", { name: "Priority: urgent" })).toBeTruthy()
     expect(screen.getByText("4 comments")).toBeTruthy()
-    expect(screen.getByText("3 of 5 checklist items done")).toBeTruthy()
+    expect(screen.getByText("3 of 5 subtasks done")).toBeTruthy()
     expect(screen.getByText(", overdue")).toBeTruthy()
   })
 

@@ -1,8 +1,10 @@
 import { announce } from "@audit/web-core/announce"
+import { waitingDeletes } from "@audit/web-core/board/delete-later"
 import { cardStep, locate } from "@audit/web-core/board/model"
 import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
 import { t } from "@lingui/core/macro"
 import { createEffect, on, onCleanup, onMount, type Accessor } from "solid-js"
+import { fromStore } from "../lib/reactive.ts"
 import type { BoardData } from "./board-data.ts"
 import type { BoardReorder } from "./board-reorder.ts"
 import type { BoardSelection } from "./board-selection.ts"
@@ -15,6 +17,12 @@ export interface BoardKeyboard {
   readonly quickAddEscape: () => void
   readonly onFocusIn: (event: FocusEvent) => void
   readonly onFocusOut: (event: FocusEvent) => void
+  /**
+   * A card's element is going (drawn again elsewhere, or its card left the board) or the menu
+   * opened on it closed: when focus was on it and ends up nowhere, it goes back to the card,
+   * else to the card now at its place in the column.
+   */
+  readonly keep: (id: string) => void
 }
 
 export const createBoardKeyboard = (options: {
@@ -39,7 +47,7 @@ export const createBoardKeyboard = (options: {
       addedFrom = id
       const column = locate(data.lanes(), id)
       if (column !== undefined) selection.quickAdds.get(column)?.focus()
-    } else if (event.key === "x") {
+    } else if (event.key === "x" && options.editable()) {
       event.preventDefault()
       selection.toggle(id, !selection.selected().has(id))
     } else if (event.key === "Escape" && selection.selected().size > 0) {
@@ -61,12 +69,15 @@ export const createBoardKeyboard = (options: {
   // the card now at its place in the column, else the board's tab stop, and the move is said.
   /** The card holding focus, where it was. */
   let focused: { id: string; column: string; index: number } | undefined
+  /** The card that last held focus, where it was; kept when focus leaves, for `keep`. */
+  let last: typeof focused
   const notePlace = (id: string) => {
     const column = locate(data.lanes(), id)
     focused =
       column === undefined
         ? undefined
         : { id, column, index: (data.lanes()[column] ?? []).indexOf(id) }
+    if (focused !== undefined) last = focused
   }
   const onFocusIn = (event: FocusEvent) => {
     const card =
@@ -119,6 +130,40 @@ export const createBoardKeyboard = (options: {
     for (const [id, task] of data.tasks()) cardKeys.set(id, task.key)
   })
 
+  const keep = (id: string) => {
+    const place = last?.id === id ? last : undefined
+    let frames = 0
+    // After the redraw, and after a menu or notice that is closing handed focus back to what is
+    // gone: while focus is still in one of those, it is not settled yet.
+    const settle = () => {
+      const active = document.activeElement
+      if (active !== null && active !== document.body) {
+        if (active.closest("[role=menu], [role=region]") !== null && frames++ < 60)
+          requestAnimationFrame(settle)
+        return
+      }
+      const column = locate(data.lanes(), id)
+      // Moved to another column by someone else: focus stays in its column (the effect above).
+      if (column !== undefined && place !== undefined && column !== place.column) {
+        if (!options.reorder.moving.has(id)) return
+      }
+      if (column !== undefined) return selection.focusCard(id)
+      if (place === undefined) return
+      const lane = data.lanes()[place.column] ?? []
+      selection.focusCard(lane[Math.min(place.index, lane.length - 1)] ?? selection.tabStop())
+    }
+    requestAnimationFrame(settle)
+  }
+  // Undo of a delete: its cards come back, and focus, left on nothing by the notice, goes to the
+  // first of them.
+  const waiting = fromStore(waitingDeletes)
+  createEffect(
+    on(waiting, (now, before) => {
+      const back = [...(before ?? [])].find((id) => !now.has(id) && data.tasks().has(id))
+      if (back !== undefined) keep(back)
+    }),
+  )
+
   return {
     titleKey,
     quickAddEscape: () => {
@@ -128,5 +173,6 @@ export const createBoardKeyboard = (options: {
     },
     onFocusIn,
     onFocusOut,
+    keep,
   }
 }

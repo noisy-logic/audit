@@ -1,4 +1,5 @@
 import type { ProjectSummary } from "@audit/domain/projects/schema"
+import type { DuePreset } from "@audit/domain/tasks/schema"
 import { Button, IconButton } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { FilterBar, type ActiveFilters } from "@audit/kit/filter-bar"
@@ -15,13 +16,7 @@ import Trash2 from "lucide-solid/icons/trash"
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
 import type { BoardData } from "./board-data.ts"
 import type { BoardDialogs } from "./board-dialogs.tsx"
-import {
-  duePresetOf,
-  dueRange,
-  type BoardSearch,
-  type DuePreset,
-  type UpdateSearch,
-} from "./board-search.ts"
+import { duePresetOf, type BoardSearch, type UpdateSearch } from "./board-search.ts"
 
 /**
  * The board's one header row: its name and count, the search and filter pills, the saved views,
@@ -94,7 +89,10 @@ export const BoardHeader = (props: {
       priority: next["priority"]?.[0],
       tag: next["tag"]?.[0],
       labelId: next["label"]?.[0],
-      ...(due === undefined ? { dueAfter: undefined, dueBefore: undefined } : dueRange(due)),
+      // The preset itself, read on the day the board or a saved view opens; never fixed dates.
+      due,
+      dueAfter: undefined,
+      dueBefore: undefined,
       view: undefined,
     })
   }

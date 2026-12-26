@@ -360,11 +360,12 @@ test("a board of 2,000 tasks opens at once and draws only the cards on screen", 
   // Virtualised: a screenful of cards, not two thousand.
   expect(await page.locator("[data-card-title]").count()).toBeLessThan(80)
 
-  // The column keeps up with scrolling: the next cards are drawn as it moves.
-  const first = await backlog.locator("[data-card-title]").first().textContent()
+  // The column keeps up with scrolling: the next cards are drawn as it moves (the first card,
+  // the board's tab stop, stays drawn too).
+  const second = await backlog.locator("[data-card-title]").nth(1).textContent()
   await backlog.locator("[data-card-title]").first().hover()
   for (let turn = 0; turn < 10; turn++) await page.mouse.wheel(0, 2_000)
-  await expect(backlog.locator("[data-card-title]").first()).not.toHaveText(first ?? "")
+  await expect(backlog.locator("[data-card-title]").nth(1)).not.toHaveText(second ?? "")
   expect(await page.locator("[data-card-title]").count()).toBeLessThan(80)
 })
 
@@ -419,7 +420,7 @@ test("someone else's move during a keyboard drag shows at once, and the drag sti
   }
 })
 
-test("offline, the board says so and offers no changes until the connection is back", async ({
+test("offline, the board says so and sends no changes until the connection is back", async ({
   page,
   context,
 }) => {
@@ -431,7 +432,11 @@ test("offline, the board says so and offers no changes until the connection is b
 
   await context.setOffline(true)
   await expect(page.getByText(/You are offline/).first()).toBeVisible()
-  await expect(add).toHaveCount(0)
+  // The field stays and keeps what is typed; Enter adds nothing until the connection is back.
+  await add.fill("Typed offline")
+  await add.press("Enter")
+  await expect(add).toHaveValue("Typed offline")
+  await expect(add).toBeFocused()
   await expect(page.getByRole("button", { name: /^Drag / })).toHaveCount(0)
   await expect(page.locator("[data-card-title]")).toHaveCount(1)
 
@@ -887,4 +892,50 @@ test("renaming a saved view keeps the view and gives it its new name", async ({ 
     `/api/projects/${board.projectId}/saved-filters`,
   )
   expect(views.map((saved) => [saved.id, saved.name])).toEqual([[view.id, "On fire"]])
+})
+
+test("rows keep their own heights after a filter is cleared, and the card menu keeps focus", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Rows project")
+  const key = board.key
+  // Short and tagged (taller) cards alternate; only the tagged ones match the search.
+  for (let index = 0; index < 12; index += 1) {
+    await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+      title: index % 2 === 0 ? `Plain ${index}` : `Tall ${index}`,
+      ...(index % 2 === 0 ? {} : { tags: ["area/one", "area/two", "area/three"] }),
+    })
+  }
+  await page.goto(`/p/${key}/board`)
+  const [first] = [...board.columns.keys()]
+  const last = [...board.columns.keys()].at(-1)!
+  const lane = page.getByRole("list", { name: first, exact: true })
+  await expect(lane.getByRole("listitem")).toHaveCount(12)
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  await search.fill("Tall")
+  await expect(lane.getByRole("listitem")).toHaveCount(6)
+  await search.fill("")
+  await expect(lane.getByRole("listitem")).toHaveCount(12)
+  await expect
+    .poll(() =>
+      lane.evaluate((list) => {
+        const boxes = [...list.querySelectorAll(":scope > li[data-row-for]")]
+          .map((row) => row.firstElementChild!.getBoundingClientRect())
+          .toSorted((a, b) => a.top - b.top)
+        return boxes.slice(1).every((box, at) => box.top - boxes[at]!.bottom >= 0)
+      }),
+    )
+    .toBe(true)
+
+  // "Move to" from the card's menu: said, and focus stays on the card in its new column.
+  const card = page.getByRole("button", { name: "Plain 0", exact: true })
+  await card.focus()
+  await page.getByRole("button", { name: `Actions for ${key}-1`, exact: true }).focus()
+  await page.keyboard.press("Enter")
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).press("ArrowRight")
+  await page.getByRole("menuitem", { name: last, exact: true }).press("Enter")
+  const done = page.getByRole("region", { name: last, exact: true })
+  await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
+  await page.waitForTimeout(1000)
+  await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
 })

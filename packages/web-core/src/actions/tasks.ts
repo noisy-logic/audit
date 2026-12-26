@@ -159,15 +159,18 @@ export const taskActions = (
         run: () => copyText(task.key, t`Key copied`),
       },
     ],
-    [
-      {
-        // No confirmation: the task leaves the board at once and Undo brings it back.
-        id: "delete",
-        label: t`Delete`,
-        icon: "trash-2",
-        variant: "destructive",
-        run: () => deleteTasksLater(queryClient, task.boardId, [task.id], task.key),
-      },
-    ],
+    // Only to whoever the server lets delete it: its creator as an editor, or a manager.
+    task.canDelete
+      ? [
+          {
+            // No confirmation: the task leaves the board at once and Undo brings it back.
+            id: "delete",
+            label: t`Delete`,
+            icon: "trash-2",
+            variant: "destructive",
+            run: () => deleteTasksLater(queryClient, task.boardId, [task.id], task.key),
+          },
+        ]
+      : [],
   ]
 }

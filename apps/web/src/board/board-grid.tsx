@@ -10,10 +10,11 @@ import { keys, taskDetailQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
+import ArrowRightLeft from "lucide-solid/icons/arrow-right-left"
 import Plus from "lucide-solid/icons/plus"
 import SquareCheck from "lucide-solid/icons/square-check"
 import SquareX from "lucide-solid/icons/square-x"
-import { createMemo, createSelector, createSignal, For, Show } from "solid-js"
+import { createMemo, createSelector, createSignal, For, onCleanup, Show } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
 import { ColumnView } from "./board-column.tsx"
 import type { BoardColumn, BoardData } from "./board-data.ts"
@@ -37,6 +38,9 @@ export const BoardGrid = (props: {
   keyboard: BoardKeyboard
   dialogs: BoardDialogs
   editable: boolean
+  /** May write, online or not: the quick add fields stay, holding what is typed offline. */
+  writable: boolean
+  online: boolean
   manageable: boolean
 }) => {
   const queryClient = useQueryClient()
@@ -60,17 +64,16 @@ export const BoardGrid = (props: {
         {
           queryClient,
           navigate: (href) => {
-            if (href === taskHref(task.projectKey, taskNumber(task.key))) openTask(task.key)
+            // Once the menu let go: while it is open it holds focus, and would take it back from
+            // the panel.
+            if (href === taskHref(task.projectKey, taskNumber(task.key)))
+              afterMenu = () => openTask(task.key)
             else void navigate({ href })
           },
         },
-        {
-          kind: "task",
-          task,
-          columns: data()
-            .columns()
-            .map((column) => ({ id: column.id, name: column.name })),
-        },
+        // No `columns`: "Move to" is the board's own (below), which moves at once, says so and
+        // keeps focus on the card.
+        { kind: "task", task },
         {
           me: data().session.data ?? undefined,
           task: {
@@ -82,27 +85,45 @@ export const BoardGrid = (props: {
       (action) => editable || ["open", "watch", "copy-link", "copy-key"].includes(action.id),
     )
   }
+  const moveEntry = (task: TaskCard): MenuEntry => ({
+    type: "submenu",
+    label: t`Move to`,
+    icon: ArrowRightLeft,
+    entries: data()
+      .columns()
+      .filter((column) => column.id !== task.columnId)
+      .map((column) => ({
+        label: column.name,
+        onSelect: () => props.reorder.moveTo([task.id], column.id),
+      })),
+  })
 
   // One menu for the whole board, built for the card it opens on and only while it is open:
   // a card carries a plain "…" button instead of menus of its own.
   const [menuFor, setMenuFor] = createSignal<string>()
   const [menuOpen, setMenuOpen] = createSignal(false)
+  /** What a menu entry does once the menu has closed. */
+  let afterMenu: (() => void) | undefined
   let openMenuAt: ((anchor: HTMLElement, fromKeyboard: boolean) => void) | undefined
   const menuEntries = (): ReadonlyArray<MenuEntry> => {
     const id = menuFor()
     const task = id === undefined ? undefined : data().tasks().get(id)
     if (id === undefined || task === undefined) return []
     const selected = selection().selected().has(id)
-    return [
-      {
-        label: selected ? t`Deselect` : t`Select`,
-        icon: selected ? SquareX : SquareCheck,
-        onSelect: () => selection().toggle(id, !selected),
-      },
-      { type: "separator" as const },
-      ...(props.editable ? [props.reorder.menu(id)] : []),
-      ...taskMenu(task),
-    ]
+    // A selection only leads to writes: who cannot write is not offered one.
+    return props.editable
+      ? [
+          {
+            label: selected ? t`Deselect` : t`Select`,
+            icon: selected ? SquareX : SquareCheck,
+            onSelect: () => selection().toggle(id, !selected),
+          },
+          { type: "separator" as const },
+          moveEntry(task),
+          props.reorder.menu(id),
+          ...taskMenu(task),
+        ]
+      : taskMenu(task)
   }
 
   // Each card listens to its own answer: a change of the tab stop, the selection, the open task
@@ -124,41 +145,50 @@ export const BoardGrid = (props: {
     const task = () => data().tasks().get(id)
     return (
       <Show when={task()}>
-        {(shown) => (
-          <TaskCardView
-            task={shown()}
-            people={(ids) => ids.map((user) => ({ name: data().memberNames().get(user) ?? "?" }))}
-            labelNames={(ids) => ids.flatMap((label) => data().labelNames().get(label) ?? [])}
-            active={isTabStop(id)}
-            selected={isSelected(id)}
-            selecting={selecting()}
-            open={isOpen(Number(taskNumber(shown().key)))}
-            carried={isCarried(id)}
-            editable={props.editable}
-            menuOpen={hasMenu(id)}
-            onMenu={(anchor, fromKeyboard) => openMenuAt?.(anchor, fromKeyboard)}
-            onMenuOpen={() => prefetchMenu(id)}
-            onOpen={(event) => {
-              if (drag().consumedClick()) return
-              // Ctrl/⌘+click adds a card to the selection, Shift+click the run from the last one
-              // picked; a plain click opens the task.
-              if (event.ctrlKey || event.metaKey) selection().toggle(id, !isSelected(id))
-              else if (event.shiftKey) selection().selectRun(id)
-              else openTask(shown().key)
-            }}
-            onFocus={() => selection().setActive(id)}
-            onTitleKey={(event) => props.keyboard.titleKey(event, id)}
-            onSelectedChange={(on) => selection().toggle(id, on)}
-            onPress={(event, item) => drag().press(event, id, item, false)}
-            onGripKey={(event) => {
-              if (drag().gripKey(event, id)) {
-                event.preventDefault()
-                event.stopPropagation()
-              }
-            }}
-            onGripBlur={() => drag().blur()}
-          />
-        )}
+        {(shown) => {
+          // The one place a card's element goes: focus in it is kept (see `keep`).
+          let element: HTMLElement | undefined
+          onCleanup(() => {
+            if (element?.contains(document.activeElement) === true) props.keyboard.keep(id)
+          })
+          return (
+            <TaskCardView
+              ref={(node) => (element = node)}
+              task={shown()}
+              people={(ids) => ids.map((user) => ({ name: data().memberNames().get(user) ?? "?" }))}
+              labelNames={(ids) => ids.flatMap((label) => data().labelNames().get(label) ?? [])}
+              active={isTabStop(id)}
+              selected={isSelected(id)}
+              selecting={selecting()}
+              open={isOpen(Number(taskNumber(shown().key)))}
+              carried={isCarried(id)}
+              editable={props.editable}
+              menuOpen={hasMenu(id)}
+              onMenu={(anchor, fromKeyboard) => openMenuAt?.(anchor, fromKeyboard)}
+              onMenuOpen={() => prefetchMenu(id)}
+              onOpen={(event) => {
+                if (drag().consumedClick()) return
+                // Ctrl/⌘+click adds a card to the selection, Shift+click the run from the last one
+                // picked; a plain click opens the task.
+                if (props.editable && (event.ctrlKey || event.metaKey))
+                  selection().toggle(id, !isSelected(id))
+                else if (props.editable && event.shiftKey) selection().selectRun(id)
+                else openTask(shown().key)
+              }}
+              onFocus={() => selection().setActive(id)}
+              onTitleKey={(event) => props.keyboard.titleKey(event, id)}
+              onSelectedChange={(on) => selection().toggle(id, on)}
+              onPress={(event, item) => drag().press(event, id, item, false)}
+              onGripKey={(event) => {
+                if (drag().gripKey(event, id)) {
+                  event.preventDefault()
+                  event.stopPropagation()
+                }
+              }}
+              onGripBlur={() => drag().blur()}
+            />
+          )
+        }}
       </Show>
     )
   }
@@ -174,7 +204,17 @@ export const BoardGrid = (props: {
         if (!menuOpen()) setMenuFor(id)
         return true
       }}
-      onOpenChange={setMenuOpen}
+      label={t`Actions for ${data().taskKey(menuFor() ?? "")}`}
+      onOpenChange={(open) => {
+        setMenuOpen(open)
+        // The menu hands focus back to the "…" it opened from, which may have been drawn again.
+        if (open) return
+        const then = afterMenu
+        afterMenu = undefined
+        if (then !== undefined) return then()
+        const id = menuFor()
+        if (id !== undefined) props.keyboard.keep(id)
+      }}
       opener={(openAt) => (openMenuAt = openAt)}
     >
       <Board
@@ -197,6 +237,7 @@ export const BoardGrid = (props: {
               <ColumnView
                 column={column()}
                 ids={data().lanes()[columnId] ?? []}
+                keep={selection().tabStop()}
                 collapsed={selection().collapsed().has(columnId)}
                 onCollapsedChange={(value) => selection().setCollapsed(columnId, value)}
                 entries={[
@@ -208,7 +249,8 @@ export const BoardGrid = (props: {
                     : []),
                   { label: t`Collapse`, onSelect: () => selection().setCollapsed(columnId, true) },
                 ]}
-                editable={props.editable}
+                editable={props.writable}
+                online={props.online}
                 filtered={data().filtered()}
                 drag={drag()}
                 exposeReveal={(reveal) => selection().reveals.set(columnId, reveal)}

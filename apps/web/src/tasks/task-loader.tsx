@@ -1,12 +1,14 @@
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { TaskDetail } from "@audit/domain/tasks/schema"
+import { link } from "@audit/kit/recipes.ts"
 import { SkeletonText, Skeleton } from "@audit/kit/skeleton"
 import { errorKind } from "@audit/web-core/errors"
 import { keys, taskDetailQuery } from "@audit/web-core/queries"
 import { taskByNumberQuery } from "@audit/web-core/tasks/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
-import { createEffect, For, Match, Switch, type Accessor, type JSX } from "solid-js"
+import { Link } from "@tanstack/solid-router"
+import { createEffect, For, Match, Show, Switch, type Accessor, type JSX } from "solid-js"
 
 /**
  * Loads the task numbered `number` in the project and keeps it current: the number finds it
@@ -46,15 +48,43 @@ export const TaskLoader = (props: {
     enabled: found.data !== undefined,
   }))
   const task = () => live.data ?? found.data
+  /** The task was open and is gone now: deleted, or no longer visible to this person. */
+  const gone = () => {
+    const kind = errorKind(live.error)
+    return live.isError && (kind === "notFound" || kind === "forbidden")
+  }
+  const missing = () => {
+    const kind = errorKind(found.error)
+    return kind === "notFound" || kind === "forbidden"
+  }
+  const Back = () => (
+    <Link to="/p/$key/board" params={{ key: props.project.key }} class={link}>
+      {t`Back to the board`}
+    </Link>
+  )
   return (
     <Switch>
+      {/* In place of its fields, so nothing is edited that can no longer be saved. */}
+      <Match when={gone()}>
+        <div role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-base">
+          <p class="text-fg-strong">{t`This task was deleted.`}</p>
+          <p class="text-fg-subtle">
+            <Back />
+          </p>
+        </div>
+      </Match>
       <Match when={task()}>{(current) => props.children(current)}</Match>
       <Match when={found.isError}>
-        <p role="alert" class="py-8 text-center text-base text-fg-subtle">
-          {errorKind(found.error) === "notFound" || errorKind(found.error) === "forbidden"
-            ? t`Task not found.`
-            : t`The task could not load. Check your connection.`}
-        </p>
+        <div role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-base">
+          <p class="text-fg-subtle">
+            {missing() ? t`Task not found.` : t`The task could not load. Check your connection.`}
+          </p>
+          <Show when={missing()}>
+            <p>
+              <Back />
+            </p>
+          </Show>
+        </div>
       </Match>
       <Match when={true}>
         <TaskSkeleton />

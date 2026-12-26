@@ -69,7 +69,7 @@ export const defaultStrings = {
   noTasks: "No tasks",
   priority: (priority: string) => `Priority: ${priority}`,
   overdue: "overdue",
-  checklist: (done: number, total: number) => `${done} of ${total} checklist items done`,
+  subtasks: (done: number, total: number) => `${done} of ${total} subtasks done`,
   comments: (count: number) => `${count} comment${count === 1 ? "" : "s"}`,
 }
 

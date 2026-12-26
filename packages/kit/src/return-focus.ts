@@ -19,6 +19,11 @@ export const createReturnFocus = (open: () => boolean) => {
     }),
   )
   return (event: Event) => {
+    if (focusMovedOn(event)) {
+      opener = null
+      event.preventDefault()
+      return
+    }
     // Redrawn while the overlay was open (a list that renders its rows again): its successor,
     // known by the same id, takes focus.
     const target =
@@ -30,4 +35,19 @@ export const createReturnFocus = (open: () => boolean) => {
     event.preventDefault()
     target.focus({ preventScroll: true })
   }
+}
+
+/**
+ * Whether focus already went on from the overlay closing (`event` is its close auto-focus,
+ * dispatched on the overlay): to the page, or to what one of its items opened. Then the overlay
+ * leaves it there instead of taking it back to its opener.
+ */
+export const focusMovedOn = (event: Event): boolean => {
+  const active = document.activeElement
+  const overlay = event.currentTarget instanceof Node ? event.currentTarget : event.target
+  return (
+    active !== null &&
+    active !== document.body &&
+    !(overlay instanceof Node && overlay.contains(active))
+  )
 }

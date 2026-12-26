@@ -71,6 +71,6 @@ export const kitStrings = (): KitStrings => ({
     return t`Priority: ${name}`
   },
   overdue: t`overdue`,
-  checklist: (done, total) => t`${done} of ${total} checklist items done`,
+  subtasks: (done, total) => t`${done} of ${total} subtasks done`,
   comments: (count) => plural(count, { one: "# comment", other: "# comments" }),
 })

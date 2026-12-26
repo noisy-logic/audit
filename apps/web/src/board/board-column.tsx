@@ -6,7 +6,7 @@ import { cx, fieldInput, quietField } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { useStrings } from "@audit/kit/strings"
 import { t } from "@lingui/core/macro"
-import { createVirtualizer } from "@tanstack/solid-virtual"
+import { createVirtualizer, defaultRangeExtractor, type Range } from "@tanstack/solid-virtual"
 import Plus from "lucide-solid/icons/plus"
 import {
   createEffect,
@@ -33,10 +33,17 @@ export interface ColumnViewProps {
   readonly column: Column
   /** The column's card ids in order. */
   readonly ids: ReadonlyArray<string>
+  /**
+   * The board's tab stop: its row stays drawn while it is out of view, so focus in it is never
+   * dropped by a scroll or a new order.
+   */
+  readonly keep: string | undefined
   readonly collapsed: boolean
   readonly onCollapsedChange: (collapsed: boolean) => void
   readonly entries?: ReadonlyArray<MenuEntry>
   readonly editable: boolean
+  /** Offline the quick add keeps what is typed and adds nothing. */
+  readonly online: boolean
   /** Filters are on: an empty column only means nothing matched, so it offers no quick add. */
   readonly filtered: boolean
   readonly drag: BoardDrag
@@ -69,6 +76,14 @@ export const ColumnView = (props: ColumnViewProps) => {
     const order = ids()
     return (index: number) => order[index] ?? index
   })
+  const kept = createMemo(() => (props.keep === undefined ? -1 : ids().indexOf(props.keep)))
+  const rangeExtractor = createMemo(() => {
+    const index = kept()
+    return (range: Range) => {
+      const shown = defaultRangeExtractor(range)
+      return index < 0 || shown.includes(index) ? shown : [...shown, index].sort((a, b) => a - b)
+    }
+  })
   const virtualizer = createVirtualizer({
     get count() {
       return ids().length
@@ -78,8 +93,24 @@ export const ColumnView = (props: ColumnViewProps) => {
     get getItemKey() {
       return keyOf()
     },
+    get rangeExtractor() {
+      return rangeExtractor()
+    },
     overscan: 6,
   })
+  // Rows are measured by the card they draw, from the observer's own entry. The virtualizer's
+  // way reads a row's index from the DOM, which still holds the last order while a new one
+  // comes in: a height then went to the card that took that place. Until its first entry, a row
+  // has its cached or estimated height; nothing is read from the layout on the way.
+  const rows = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const id = (entry.target as HTMLElement).dataset["rowFor"]
+      const index = id === undefined ? -1 : ids().indexOf(id)
+      const size = entry.borderBoxSize[0]?.blockSize
+      if (index >= 0 && size !== undefined) virtualizer.resizeItem(index, Math.round(size))
+    }
+  })
+  onCleanup(() => rows.disconnect())
 
   onMount(() => {
     if (section === undefined || scroller === undefined) return
@@ -164,6 +195,7 @@ export const ColumnView = (props: ColumnViewProps) => {
           adding() ? (
             <QuickAdd
               column={props.column.name}
+              online={props.online}
               onAdd={props.onQuickAdd}
               ref={(element) => {
                 quickAdd = element
@@ -186,8 +218,12 @@ export const ColumnView = (props: ColumnViewProps) => {
               const row = () => virtualizer.getVirtualItems().find((item) => item.key === id)
               return (
                 <li
+                  data-row-for={id}
                   data-index={row()?.index}
-                  ref={(element) => queueMicrotask(() => virtualizer.measureElement(element))}
+                  ref={(element) => {
+                    rows.observe(element)
+                    onCleanup(() => rows.unobserve(element))
+                  }}
                   aria-setsize={props.column.taskCount}
                   aria-posinset={(row()?.index ?? 0) + 1}
                   class="absolute inset-x-0 top-0"
@@ -223,6 +259,7 @@ export const ColumnView = (props: ColumnViewProps) => {
 /** "Add a task" at the bottom of a column: Enter adds, the field stays for the next one. */
 const QuickAdd = (props: {
   column: string
+  online: boolean
   onAdd: (title: string) => Promise<unknown>
   ref: (element: HTMLInputElement) => void
   onEscape: () => void
@@ -258,7 +295,7 @@ const QuickAdd = (props: {
           if (event.key !== "Enter" || event.isComposing) return
           event.preventDefault()
           const title = value().trim()
-          if (title === "" || busy()) return
+          if (title === "" || busy() || !props.online) return
           setBusy(true)
           setValue("")
           void props.onAdd(title).then(

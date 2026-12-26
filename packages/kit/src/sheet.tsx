@@ -40,7 +40,7 @@ export const SidePanel = (props: SidePanelProps) => {
   const id = createUniqueId()
   const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
-  let panel: HTMLElement | undefined
+  let heading: HTMLElement | undefined
   const returnFocus = createReturnFocus(() => props.open)
   return (
     <Base.Root
@@ -59,14 +59,14 @@ export const SidePanel = (props: SidePanelProps) => {
           ref={(element) => {
             drag.surface(element)
             closed.ref(element)
-            panel = element
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
-          // The panel itself takes focus, so its name is read and its first control (the resize
-          // handle) does not light up; a page that focuses a part of it opts out.
+          // Its heading takes focus, so its name is read and its first control (the resize handle)
+          // does not light up. Inside the trap, not on its edge: Shift+Tab from there wraps within
+          // the sheet instead of leaving for the page under it. A page that focuses a part opts out.
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            if (props.focusOnOpen !== false) panel?.focus({ preventScroll: true })
+            if (props.focusOnOpen !== false) heading?.focus({ preventScroll: true })
           }}
           onCloseAutoFocus={returnFocus}
           aria-modal={phone() || undefined}
@@ -107,7 +107,11 @@ export const SidePanel = (props: SidePanelProps) => {
             />
           </div>
           <div class="flex min-h-14.5 shrink-0 items-center gap-2 border-b border-line px-4 max-md:min-h-12">
-            <Base.Title class="min-w-0 flex-1 truncate text-lg font-semibold text-fg-strong">
+            <Base.Title
+              ref={(element: HTMLElement) => (heading = element)}
+              tabIndex={-1}
+              class="min-w-0 flex-1 truncate text-lg font-semibold text-fg-strong outline-none"
+            >
               {props.title}
             </Base.Title>
             {props.actions}
