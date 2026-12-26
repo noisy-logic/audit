@@ -39,7 +39,7 @@ import {
   type MoveRequest,
 } from "@audit/web-core/board/model"
 import type { MoveColumn } from "../actions/types.ts"
-import type { NewTaskInput } from "./board-mutations.ts"
+import type { NewTaskInput } from "@audit/web-core/board/mutations"
 import { BoardColumn } from "./board-column.tsx"
 import { TaskCardBody, focusCardTitle } from "./task-card.tsx"
 import { useCollapsedColumns } from "./hooks.ts"

@@ -10,6 +10,7 @@ import type {
   DefaultError,
   InfiniteData,
   InfiniteQueryObserverOptions,
+  MutationOptions,
   QueryFunction,
   QueryKey,
   QueryObserverOptions,
@@ -62,3 +63,13 @@ export const infiniteQueryOptions = <
   options as typeof options & {
     readonly queryKey: DataTag<TQueryKey, InfiniteData<TQueryFnData, TPageParam>, TError>
   }
+
+/** Mutation options typed against `@tanstack/query-core`, for every adapter's mutation hook. */
+export const mutationOptions = <
+  TData = unknown,
+  TError = DefaultError,
+  TVariables = void,
+  TOnMutateResult = unknown,
+>(
+  options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
+): MutationOptions<TData, TError, TVariables, TOnMutateResult> => options

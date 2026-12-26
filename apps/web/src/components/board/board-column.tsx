@@ -10,7 +10,7 @@ import type { BoardView, TaskCard as TaskCardModel } from "@audit/domain/tasks/s
 import { Button } from "@audit/ui/button.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { columnDropId } from "@audit/web-core/board/model"
-import type { NewTaskInput } from "./board-mutations.ts"
+import type { NewTaskInput } from "@audit/web-core/board/mutations"
 import { focusCardTitle, SortableTaskCard, type CardHandlers } from "./task-card.tsx"
 
 type BoardColumnModel = BoardView["columns"][number]
