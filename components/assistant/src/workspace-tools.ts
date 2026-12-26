@@ -43,7 +43,7 @@ const RELATIONS: ReadonlyArray<TaskRelation> = ["blocks", "relates", "duplicates
 
 /** How every text a proposing tool takes is written; the host resolves the links. */
 const MARKDOWN_NOTE =
-  "Text is Markdown; link workspace items as [[Doc title]], [[Doc title#Heading]], [[engineering#142]], [[@Person]] or [[~channel]]."
+  "Text is Markdown; link workspace items as [[Doc title]], [[Doc title#Heading]], [[project/Doc title]], engineering#142 for a task, [[@Person]] or [[~channel]]."
 
 const object = (
   properties: Readonly<Record<string, unknown>>,

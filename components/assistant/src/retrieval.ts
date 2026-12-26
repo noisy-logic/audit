@@ -397,7 +397,9 @@ export const createRetrieval = (
       // Asked again as the person: the item and its title as they may see them now.
       const item = await host.items.get(userId, row.entity_id)
       if (item === null) continue
-      // A task is linked by its ref; one whose project the person may not see by its title.
+      // A task is cited by its ref, written plain: it links for whoever may see the task, as
+      // `[[ref]]` would only for who holds a role on its project. One whose project the person may
+      // not see is cited by its title.
       const ref = item.type === "task" ? (await host.tasks.get(userId, item.id))?.ref : null
       hits.push({
         itemId: item.id,
@@ -411,7 +413,7 @@ export const createRetrieval = (
                 item.type === "doc" ? row.heading : null,
                 item.type === "doc" ? row.anchor : null,
               )
-            : `[[${ref}]]`,
+            : ref,
       })
     }
     return hits

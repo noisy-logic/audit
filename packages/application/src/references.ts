@@ -86,13 +86,13 @@ export interface BacklinkSource {
 }
 
 /**
- * An entity a written `[[ENG-142]]`, `[[@name]]`, `[[~channel]]` or an item's title may point at,
+ * An entity a written `[[@name]]`, `[[~channel]]` or an item's title may point at,
  * besides docs: whatever type's resolver answers to names (`ItemResolver.named`).
  */
 export interface NamedTarget {
   readonly id: EntityId
   readonly type: EntityType
-  /** What the link names it by: the task key, or the person's, channel's or item's name. */
+  /** What the link names it by: the person's, channel's or item's name. */
   readonly name: string
   /** The entity's title, which the link stores as its last known title. */
   readonly title: string
