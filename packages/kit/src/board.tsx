@@ -1,10 +1,11 @@
 import CalendarDays from "lucide-solid/icons/calendar-days"
+import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import ChevronsLeftRight from "lucide-solid/icons/chevrons-left-right"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import ListChecks from "lucide-solid/icons/list-checks"
 import MessageSquare from "lucide-solid/icons/message-square"
 import Plus from "lucide-solid/icons/plus"
-import { For, Show, type JSX } from "solid-js"
+import { createSignal, For, Show, type JSX } from "solid-js"
 import { AvatarGroup } from "./avatar.tsx"
 import { Badge } from "./badge.tsx"
 import { IconButton } from "./button.tsx"
@@ -35,8 +36,10 @@ export type BoardColumnProps = {
 }
 
 /**
- * A board column: an `elevated` tray with a `hairline` ring, a 40 px header (13 px medium muted
- * name, count, limit, add and menu) and its cards below, 8 px apart.
+ * A board column: an `elevated` tray without an edge, 256 to 288 px wide (it takes what the row
+ * leaves), a 40 px header (13 px medium muted name, count, limit, add and menu) and its cards
+ * below, 6 px apart. The footer shows in an empty column, under the pointer and with focus in the
+ * column (always on touch); elsewhere it is hidden but still reachable, so the `c` key finds it.
  */
 export const BoardColumn = (props: BoardColumnProps) => {
   const strings = useStrings()
@@ -56,7 +59,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
         <section
           aria-label={props.title}
           class={cx(
-            "relative flex w-10 shrink-0 flex-col items-center rounded-lg bg-elevated py-1.5 ring-1 ring-hairline",
+            "relative flex w-10 shrink-0 flex-col items-center rounded-lg bg-elevated py-1.5 forced-colors:outline-1 forced-colors:outline-solid",
             props.class,
           )}
         >
@@ -79,7 +82,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
       <section
         aria-label={props.title}
         class={cx(
-          "group/column relative flex w-72 shrink-0 snap-start flex-col rounded-lg bg-elevated ring-1 ring-hairline max-md:w-column-phone",
+          "group/column relative flex w-64 max-w-72 shrink-0 grow snap-start flex-col rounded-lg bg-elevated forced-colors:outline-1 forced-colors:outline-solid max-md:w-column-phone max-md:max-w-none max-md:grow-0",
           props.class,
         )}
       >
@@ -93,7 +96,12 @@ export const BoardColumn = (props: BoardColumnProps) => {
           }}
         >
           <h2 class="min-w-0 truncate text-sm font-medium text-fg-subtle">{props.title}</h2>
-          <span class={cx("rounded-full px-1.5 text-xs", over() ? "bg-danger-tint" : "bg-tint")}>
+          <span
+            class={cx(
+              "rounded-full px-1.5 text-xs leading-5",
+              over() ? "bg-danger-tint" : "bg-tint",
+            )}
+          >
             {count()}
           </span>
           {/* Add and the menu show under the pointer and with focus, always on touch screens. */}
@@ -128,7 +136,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
         </header>
         <div
           ref={(element) => props.scrollRef?.(element)}
-          class="flex min-h-0 flex-initial flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2"
+          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-y-auto px-2 pt-0.5 pb-2"
         >
           <Show
             when={props.count > 0}
@@ -144,7 +152,15 @@ export const BoardColumn = (props: BoardColumnProps) => {
           </Show>
         </div>
         <Show when={props.footer}>
-          <div class="shrink-0 px-2 pb-2">{props.footer}</div>
+          <div
+            class={cx(
+              "shrink-0 px-2 pb-2",
+              props.count > 0 &&
+                "pointer-fine:not-group-hover/column:not-group-focus-within/column:sr-only",
+            )}
+          >
+            {props.footer}
+          </div>
         </Show>
         {/* The rest of the column's height: an empty column is a place to drop as tall as the others. */}
         <div class="min-h-0 flex-1" />
@@ -157,30 +173,36 @@ export type Priority = "urgent" | "high" | "medium" | "low"
 
 const priorityBars: Record<Priority, number> = { urgent: 4, high: 3, medium: 2, low: 1 }
 
-/** Priority as signal bars, named for screen readers; urgent is red. */
-export const PriorityMark = (props: { priority: Priority }) => {
+/**
+ * Priority as signal bars, named for screen readers; urgent is red. The bars are drawn in
+ * `currentColor`, so they stay in forced colours. `decorative`: beside its name (a list option).
+ */
+export const PriorityMark = (props: { priority: Priority; decorative?: boolean }) => {
   const strings = useStrings()
   return (
-    <span
-      role="img"
-      aria-label={strings.priority(props.priority)}
-      class={cx(
-        "inline-flex h-3 items-end gap-px",
-        props.priority === "urgent" ? "text-danger" : "text-fg-subtle",
-      )}
+    <svg
+      role={props.decorative ? undefined : "img"}
+      aria-label={props.decorative ? undefined : strings.priority(props.priority)}
+      aria-hidden={props.decorative ? "true" : undefined}
+      viewBox="0 0 11 12"
+      width="11"
+      height="12"
+      class={cx("shrink-0", props.priority === "urgent" ? "text-danger" : "text-fg-subtle")}
     >
       <For each={[1, 2, 3, 4]}>
         {(bar) => (
-          <span
-            class={cx(
-              "w-0.5 rounded-full bg-current",
-              ["h-1", "h-1.5", "h-2", "h-3"][bar - 1],
-              bar > priorityBars[props.priority] && "opacity-25",
-            )}
+          <rect
+            x={(bar - 1) * 3}
+            y={12 - bar * 3}
+            width="2"
+            height={bar * 3}
+            rx="1"
+            fill="currentColor"
+            opacity={bar > priorityBars[props.priority] ? 0.3 : 1}
           />
         )}
       </For>
-    </span>
+    </svg>
   )
 }
 
@@ -195,9 +217,9 @@ export type BoardCardProps = {
    * attributes carry its handlers, focus order and data hooks.
    */
   titleButton?: JSX.ButtonHTMLAttributes<HTMLButtonElement> & Record<`data-${string}`, string>
-  /** The card's "…" menu, at the end of its facts line; shown under the pointer and with focus. */
+  /** The card's "…" menu, just before the people; shown under the pointer and with focus. */
   menu?: JSX.Element
-  /** A select box on the card's start edge: shown while `selecting`, or under the pointer there. */
+  /** A select box at the start of the facts line, shown while `selecting`. */
   select?: JSX.Element
   /** Some card of the board is selected: every select box shows. */
   selecting?: boolean
@@ -209,7 +231,7 @@ export type BoardCardProps = {
   people?: ReadonlyArray<{ name: string; src?: string }>
   comments?: number
   checklist?: { done: number; total: number }
-  /** Chosen (opened in the side panel, or part of a selection). */
+  /** Chosen (opened in the side panel, or part of a selection): a tint and an accent edge. */
   selected?: boolean
   /** Lifted while it is being dragged. */
   dragging?: boolean
@@ -217,8 +239,9 @@ export type BoardCardProps = {
 }
 
 /**
- * A task card: white, `line` ring, the smallest shadow, 12 px padding, 14 px title first. The title
- * is the card's link and covers the whole card; key, priority and facts share one 20 px line below.
+ * A task card: white, `line` ring, the smallest shadow, 10 px padding, the 14 px title first (at
+ * most three lines; long words break). The title is the card's link and covers the whole card;
+ * key, priority and facts share one 20 px line below, the people flush at its end.
  */
 export const BoardCard = (props: BoardCardProps) => {
   const strings = useStrings()
@@ -228,35 +251,31 @@ export const BoardCard = (props: BoardCardProps) => {
       data-dragging={props.dragging || undefined}
       class={cx(
         card,
-        "group/card relative flex flex-col gap-2 p-3 hover:bg-tint data-selected:bg-tint data-selected:ring-2 data-selected:ring-focus",
+        "group/card relative flex flex-col gap-1.5 p-2.5 hover:bg-tint",
+        // Selection is a tint and a 1 px accent edge; focus is the title's 2 px ring outside it.
+        "data-selected:bg-tint data-selected:ring-accent",
+        "forced-colors:outline-1 forced-colors:outline-solid forced-colors:data-selected:outline-2",
         "data-dragging:rotate-1 data-dragging:shadow-lg",
         props.class,
       )}
     >
-      <div class="flex items-start gap-2">
-        <h3 class="min-w-0 flex-1 text-base font-medium text-fg-strong">
-          {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
-          <Show
-            when={props.titleButton}
-            fallback={
-              <a href={props.href} class={cardTitle}>
-                {props.title}
-              </a>
-            }
-          >
-            {(attributes) => (
-              <button type="button" {...attributes()} class={cx(cardTitle, "text-start")}>
-                {props.title}
-              </button>
-            )}
-          </Show>
-        </h3>
-        {/* While a selection is being made every card shows its box, before the title (after it
-            in the tab order: the title stays the card's first stop). */}
-        <Show when={props.selecting && props.select}>
-          <div class="relative z-10 order-first flex h-5 shrink-0 items-center">{props.select}</div>
+      <h3 class="min-w-0 text-base font-medium text-fg-strong">
+        {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
+        <Show
+          when={props.titleButton}
+          fallback={
+            <a href={props.href} dir="auto" class={cardTitle}>
+              <span class="line-clamp-3">{props.title}</span>
+            </a>
+          }
+        >
+          {(attributes) => (
+            <button type="button" dir="auto" {...attributes()} class={cx(cardTitle, "text-start")}>
+              <span class="line-clamp-3">{props.title}</span>
+            </button>
+          )}
         </Show>
-      </div>
+      </h3>
       <Show when={props.grip}>
         <div class="absolute end-1.5 top-1.5 z-10 has-focus-visible:rounded-md has-focus-visible:bg-surface has-focus-visible:shadow-lg has-focus-visible:ring-1 has-focus-visible:ring-line">
           {props.grip}
@@ -264,10 +283,21 @@ export const BoardCard = (props: BoardCardProps) => {
       </Show>
       <Show when={props.tags?.length}>
         <div class="flex flex-wrap gap-1">
-          <For each={props.tags}>{(tag) => <Badge tone={tag.tone}>{tag.label}</Badge>}</For>
+          <For each={props.tags}>
+            {(tag) => (
+              <Badge tone={tag.tone}>
+                <span dir="auto">{tag.label}</span>
+              </Badge>
+            )}
+          </For>
         </div>
       </Show>
       <div class="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-xs whitespace-nowrap text-fg-subtle">
+        {/* While a selection is being made every card shows its box here, before the key: the
+            title keeps its width. In the tab order it comes after the title, the card's first stop. */}
+        <Show when={props.selecting && props.select}>
+          <span class="relative z-10 -me-1 flex h-5 items-center">{props.select}</span>
+        </Show>
         <span class="font-mono tabular-nums">{props.taskKey}</span>
         <Show when={props.priority}>{(priority) => <PriorityMark priority={priority()} />}</Show>
         <Show when={props.due}>
@@ -278,7 +308,10 @@ export const BoardCard = (props: BoardCardProps) => {
                 due().overdue && "font-medium text-danger",
               )}
             >
-              <CalendarDays size={12} aria-hidden="true" />
+              {/* Overdue is an alert sign as well as red, for those who do not see the red. */}
+              <Show when={due().overdue} fallback={<CalendarDays size={12} aria-hidden="true" />}>
+                <CircleAlert size={12} aria-hidden="true" />
+              </Show>
               {due().text}
               <Show when={due().overdue}>
                 <span class="sr-only">, {strings.overdue}</span>
@@ -306,24 +339,23 @@ export const BoardCard = (props: BoardCardProps) => {
             </span>
           )}
         </Show>
-        {/* The people sit flush at the end; under the pointer or with focus the "…" takes their
-            place, so nothing on the line moves. Touch has no hover: there the menu sits beside them. */}
+        {/* The people sit flush at the end and always show. The "…" appears just before them,
+            under the pointer or with focus, over space the line leaves empty: it takes no room,
+            so nothing moves or wraps. Touch has no hover: there it always shows, in the line. */}
         <span class="relative ms-auto flex items-center gap-1">
-          <Show when={props.people?.length}>
+          <Show when={props.menu}>
             <span
               class={cx(
-                "flex transition-opacity duration-150",
-                props.menu !== undefined &&
-                  "group-hover/card:opacity-0 group-focus-within/card:opacity-0 group-has-[[aria-expanded=true]]/card:opacity-0 pointer-coarse:opacity-100!",
+                "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                (props.people?.length ?? 0) > 0 &&
+                  "absolute end-full top-1/2 me-1 -translate-y-1/2 pointer-coarse:static pointer-coarse:translate-y-0",
               )}
             >
-              <AvatarGroup people={props.people ?? []} max={3} size="xs" />
-            </span>
-          </Show>
-          <Show when={props.menu}>
-            <span class="absolute end-0 top-1/2 flex -translate-y-1/2 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:static pointer-coarse:translate-y-0 pointer-coarse:opacity-100">
               {props.menu}
             </span>
+          </Show>
+          <Show when={props.people?.length}>
+            <AvatarGroup people={props.people ?? []} max={3} size="xs" />
           </Show>
         </span>
       </div>
@@ -332,7 +364,7 @@ export const BoardCard = (props: BoardCardProps) => {
 }
 
 const cardTitle =
-  "rounded-sm outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
+  "rounded-sm wrap-anywhere outline-none after:absolute after:-inset-0.5 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
 
 /** Where a dragged card will land: a 2 px accent line with a dot at its start. */
 export const DropIndicator = (props: { class?: string }) => (
@@ -345,22 +377,36 @@ export const DropIndicator = (props: { class?: string }) => (
   />
 )
 
-/** A row of columns that scrolls sideways; on phones each column snaps into place. */
+/**
+ * A row of columns that scrolls sideways; on phones each column snaps into place. Once scrolled,
+ * its start edge fades out, so a column passing under it is not read as cut off mid-word.
+ */
 export const Board = (props: {
   label: string
   children: JSX.Element
   class?: string
   /** The scroll area, for autoscroll while dragging. */
   ref?: (element: HTMLElement) => void
-}) => (
-  <section
-    ref={(element) => props.ref?.(element)}
-    aria-label={props.label}
-    class={cx(
-      "relative flex min-h-0 snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto pb-2 md:snap-none",
-      props.class,
-    )}
-  >
-    {props.children}
-  </section>
-)
+}) => {
+  const [scrolled, setScrolled] = createSignal(false)
+  return (
+    <section
+      ref={(element) => props.ref?.(element)}
+      aria-label={props.label}
+      onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
+      class={cx(
+        "relative flex min-h-0 snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto pb-2 md:snap-none",
+        // The fade spans the start padding: 16, 32 or 40 px as the page grows.
+        "[--board-fade:--spacing(4)] md:[--board-fade:--spacing(8)] lg:[--board-fade:--spacing(10)]",
+        props.class,
+      )}
+      style={{
+        "mask-image": scrolled()
+          ? "linear-gradient(to right, transparent, currentcolor var(--board-fade))"
+          : undefined,
+      }}
+    >
+      {props.children}
+    </section>
+  )
+}
