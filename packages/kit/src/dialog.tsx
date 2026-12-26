@@ -127,7 +127,11 @@ const Frame = (props: FrameProps) => {
                   tabIndex={scrolls() ? 0 : undefined}
                   role={scrolls() ? "region" : undefined}
                   aria-labelledby={scrolls() ? titleId : undefined}
-                  class="min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-4.5 short:flex-none short:overflow-visible"
+                  class={cx(
+                    "min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-4.5 short:flex-none short:overflow-visible",
+                    // A list that goes on below the edge fades out there instead of being cut.
+                    scrolls() && "fade-b",
+                  )}
                 >
                   {props.children}
                 </div>

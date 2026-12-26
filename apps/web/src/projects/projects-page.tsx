@@ -31,7 +31,6 @@ import { actionEntries } from "../actions/entity-menu.tsx"
 import { fromStore } from "../lib/reactive.ts"
 import { hasScreen } from "../shell/nav.ts"
 import { usePageTitle } from "../shell/page-title.ts"
-import { useTopBar } from "../shell/top-bar.tsx"
 import { NewProjectDialog } from "./new-project-dialog.tsx"
 
 /**
@@ -55,7 +54,7 @@ export const ProjectsPage = (props: {
   const canCreate = () => session.data?.permissions.workspace.includes("projects.create") === true
 
   usePageTitle(() => t`Projects`)
-  useTopBar({ phone: { title: t`Projects` } })
+  // No phone title in the top bar: the page's own heading is right under it.
 
   const visible = () => (projects.data ?? []).filter((project) => !project.metadataOnly)
   const rows = createMemo(() => {

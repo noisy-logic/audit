@@ -4,6 +4,7 @@ import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import X from "lucide-solid/icons/x"
 import { For, Show, type JSX } from "solid-js"
+import { Avatar } from "./avatar.tsx"
 import type { Icon } from "./button.tsx"
 import {
   badge,
@@ -26,6 +27,8 @@ export type Option = {
   /** Second line, muted. */
   description?: string
   icon?: Icon
+  /** A person: their avatar leads the option and its pill, as on cards. */
+  person?: { name: string; src?: string }
   disabled?: boolean
 }
 
@@ -50,6 +53,9 @@ const popupWidth = "w-(--kb-popper-anchor-width) min-w-menu"
 
 const OptionRow = (props: { option: Option }) => (
   <>
+    <Show when={props.option.person}>
+      {(person) => <Avatar name={person().name} src={person().src} size="xs" decorative />}
+    </Show>
     {props.option.icon && (
       <props.option.icon size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
     )}
@@ -303,10 +309,15 @@ export const MultiSelect = (props: MultiSelectProps) => {
       >
         {(state) => (
           <>
-            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5">
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
               <For each={state.selectedOptions()}>
                 {(option) => (
-                  <span class={cx(badge("neutral"), "pe-0.5")}>
+                  <span class={cx(badge("neutral"), "pe-0.5", option.person && "ps-0")}>
+                    <Show when={option.person}>
+                      {(person) => (
+                        <Avatar name={person().name} src={person().src} size="xs" decorative />
+                      )}
+                    </Show>
                     {option.label}
                     <button
                       type="button"
@@ -321,7 +332,12 @@ export const MultiSelect = (props: MultiSelectProps) => {
                 )}
               </For>
               <ComboBase.Input
-                class={cx(fieldInput, "h-6 min-w-20 basis-20")}
+                class={cx(
+                  fieldInput,
+                  // Beside chips the input takes what the line has left and grows only while typing, so
+                  // it never puts an empty line under them.
+                  "h-6 min-w-4 basis-4 focus:min-w-20 focus:basis-20",
+                )}
                 onKeyDown={enterTakesFirst}
               />
             </div>

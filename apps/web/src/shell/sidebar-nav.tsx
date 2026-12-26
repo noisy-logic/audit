@@ -42,6 +42,7 @@ export const WorkspaceMenu = (props: { name: string; entries: ReadonlyArray<Menu
   return (
     <Menu
       entries={props.entries}
+      matchTriggerWidth
       trigger={(trigger) => (
         <button
           {...trigger}

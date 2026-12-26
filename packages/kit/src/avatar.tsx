@@ -5,7 +5,7 @@ import { useStrings } from "./strings.tsx"
 
 export type AvatarSize = "xs" | "sm" | "base" | "lg"
 
-// 20, 24, 32 and 40 px; the letters fit the circle: one at 20 px, two from 24 px.
+// 20, 24, 32 and 40 px.
 const sizes: Record<AvatarSize, string> = {
   xs: "size-5 text-xs",
   sm: "size-6 text-xs",
@@ -37,14 +37,11 @@ const tintOf = (name: string) => {
   return tints[hash % tints.length]
 }
 
-/** The first letters of the first and last words; one at the smallest size. */
-const initials = (name: string, size: AvatarSize) => {
-  const words = name.split(/\s+/).filter(Boolean)
-  const letters = [words[0], words.length > 1 ? words.at(-1) : undefined].map((word) =>
-    word ? [...word][0]?.toUpperCase() : "",
-  )
-  return (size === "xs" ? letters.slice(0, 1) : letters).join("")
-}
+/**
+ * The name's first letter, at every size: one rule, so a person reads the same in the top bar, a
+ * list and on a card, and the letter fits the 20 px circle as well as the 40 px one.
+ */
+const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? ""
 
 export type AvatarProps = {
   name: string
@@ -83,7 +80,7 @@ export const Avatar = (props: AvatarProps) => {
           aria-label={props.decorative ? undefined : props.name}
           aria-hidden={props.decorative || undefined}
         >
-          {initials(props.name, size())}
+          {initial(props.name)}
         </span>
       </Image.Fallback>
     </Image>

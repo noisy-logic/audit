@@ -185,6 +185,8 @@ export type MenuProps = {
   entries: ReadonlyArray<MenuEntry>
   trigger: TriggerRender
   placement?: "bottom-start" | "bottom-end" | "top-start" | "top-end" | "right-start"
+  /** At least as wide as its trigger (a switcher in a header), instead of as wide as its items. */
+  matchTriggerWidth?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
@@ -199,7 +201,9 @@ export const Menu = (props: MenuProps) => (
   >
     <DropdownMenu.Trigger as={(trigger: object) => props.trigger(trigger)} />
     <DropdownMenu.Portal>
-      <DropdownMenu.Content class={popup}>
+      <DropdownMenu.Content
+        class={cx(popup, props.matchTriggerWidth && "w-(--kb-popper-anchor-width)")}
+      >
         <Entries parts={DropdownMenu} entries={props.entries} />
       </DropdownMenu.Content>
     </DropdownMenu.Portal>

@@ -247,7 +247,7 @@ export const SearchField = (props: SearchFieldProps) => {
           local.onValueChange("")
         }
       }}
-      class={cx("[&_input::-webkit-search-cancel-button]:hidden", rest.class)}
+      class={cx("field-soft [&_input::-webkit-search-cancel-button]:hidden", rest.class)}
       end={
         <Show
           when={local.value !== ""}

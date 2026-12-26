@@ -104,6 +104,24 @@
   }
 }
 
+/*
+ * A search field: its edge at rest is the quiet `line`, the 3:1 `control` under the pointer; the
+ * magnifier and the placeholder say what it is. Focus and errors keep `field-ring`'s rings.
+ */
+@utility field-soft {
+  &:not(:focus-within):not([data-invalid]):not(:has([aria-invalid="true"])) {
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  &:not(:focus-within):not([data-invalid]):not(:has([aria-invalid="true"])):hover {
+    box-shadow: inset 0 0 0 1px var(--control);
+  }
+}
+
+/* A scroll area whose end fades over 16 px, inside its bottom padding once scrolled to the end. */
+@utility fade-b {
+  mask-image: linear-gradient(var(--fg-strong) calc(100% - 1rem), transparent);
+}
+
 /* A field that reads as a value until it is pointed at or focused (property rows of an object). */
 @utility field-quiet {
   box-shadow: none;

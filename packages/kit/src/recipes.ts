@@ -66,16 +66,23 @@ export const iconButton = (variant: ButtonVariant = "ghost", size: Size = "base"
 export const link =
   "rounded-sm text-link font-medium underline-offset-2 hover:underline decoration-1"
 
+/**
+ * A value edited in place (a title, a tag input, a column name, a property row): no edge at rest,
+ * `tint` under the pointer, white with the 1.5 px focus ring while edited, the danger ring while
+ * invalid. Add the size and padding; `field("row")` is built on it.
+ */
+export const quietField = "field-quiet rounded-lg"
+
 /** Field shell: 36 px (26 px inside cards), 8 px radius, white, the 3:1 ring. */
 export const field = (size: "sm" | "base" | "row" = "base") =>
   cx(
     "flex w-full min-w-0 items-center text-fg",
     // A property row's value: 34 px, the edge only under the pointer or with focus.
-    size === "row" ? "field-quiet" : "bg-surface field-ring",
+    size === "row" ? quietField : "bg-surface field-ring",
     size === "base"
       ? "h-9 gap-2 rounded-lg px-3 text-base"
       : size === "row"
-        ? "h-8.5 gap-2 rounded-lg px-2.5 text-base"
+        ? "h-8.5 gap-2 px-2.5 text-base"
         : "h-6.5 gap-1.5 rounded-md px-2 text-sm",
     // Disabled: half opacity (also Kobalte triggers, which carry `data-disabled`). Read only: the
     // `elevated` fill, so it reads as a value, not an input.
@@ -101,9 +108,9 @@ export const row = {
 export const popup =
   "z-50 min-w-menu overflow-hidden rounded-lg bg-surface p-1.5 text-base text-fg ring-1 ring-line shadow-lg outline-none popup-motion"
 
-/** An item in a menu, listbox or palette. */
+/** An item in a menu, listbox or palette: 34 px like a sidebar or property row, taller with a second line. */
 export const item = cx(
-  "relative flex w-full cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-start text-base outline-none",
+  "relative flex w-full cursor-default select-none items-center gap-2 rounded-md px-2 py-1 min-h-8.5 text-start text-base outline-none",
   "hover:bg-tint data-highlighted:bg-tint focus-inset data-disabled:pointer-events-none data-disabled:opacity-50",
   coarse,
 )

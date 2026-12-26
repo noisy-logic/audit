@@ -57,7 +57,7 @@ describe("BoardCard", () => {
 })
 
 describe("Avatar", () => {
-  test("one letter at 20 px, first and last initials above; the same name always gets the same tint", () => {
+  test("one letter at every size, so a person reads the same everywhere; the same name, the same tint", () => {
     const { screen } = render(() => (
       <>
         <Avatar name="Ana Maria Ribeiro" size="xs" />
@@ -66,7 +66,7 @@ describe("Avatar", () => {
       </>
     ))
     const [xs, sm, base] = screen.getAllByRole("img", { name: "Ana Maria Ribeiro" })
-    expect([xs?.textContent, sm?.textContent]).toEqual(["A", "AR"])
+    expect([xs?.textContent, sm?.textContent]).toEqual(["A", "A"])
     const tint = (element: Element | undefined) =>
       [...(element?.closest("span.rounded-full")?.classList ?? [])].find((name) =>
         name.startsWith("bg-avatar"),
