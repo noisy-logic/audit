@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test"
-import { anotherMember, api, paragraph, randomProjectKey, taskNumber, unique } from "./helpers.ts"
+import {
+  anotherMember,
+  api,
+  BASE_URL,
+  paragraph,
+  randomProjectKey,
+  taskNumber,
+  unique,
+} from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -529,6 +537,122 @@ test("a title being typed survives changes from elsewhere, and a new title from 
   } finally {
     await someone.context.close()
   }
+})
+
+test("a title the server refuses stays in the field with the reason, and Enter sends it again", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Failed save")
+  const task = await createTask(page.request, board, unique("Before"))
+  await page.goto(`/p/${board.key}/board?task=${taskNumber(task.key)}`)
+  const panel = page.getByRole("dialog", { name: new RegExp(`^${task.key}`) })
+  const title = panel.getByRole("textbox", { name: "Title", exact: true })
+  await expect(title).toBeVisible()
+
+  // The server fails every change to the task for now.
+  const failing = `**/api/tasks/${task.id}`
+  await page.route(failing, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+      : route.fallback(),
+  )
+  const typed = unique("Typed and kept")
+  await title.fill(typed)
+  await title.press("Enter")
+  await expect(panel.getByRole("alert").filter({ hasText: "What you typed is kept" })).toBeVisible()
+  await expect(title).toHaveValue(typed)
+  await expect(title).toHaveAttribute("aria-invalid", "true")
+  await expect(title).toBeFocused()
+
+  // The server takes it again: Enter saves the same text, and the reason goes.
+  await page.unroute(failing)
+  await title.press("Enter")
+  await expect(panel.getByRole("alert").filter({ hasText: "What you typed is kept" })).toHaveCount(
+    0,
+  )
+  await expect
+    .poll(
+      async () =>
+        (await api<{ title: string }>(page.request, "GET", `/api/tasks/${task.id}`)).title,
+    )
+    .toBe(typed)
+})
+
+test("a task deleted by someone else says so in the panel and on its page, with no field left to edit", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Deleted elsewhere")
+  const someone = await anotherMember(page, browser)
+  try {
+    // Theirs to delete: they created both.
+    const inPanel = await createTask(someone.page.request, board, unique("Gone from the panel"))
+    const onPage = await createTask(someone.page.request, board, unique("Gone from the page"))
+    const remove = async (id: string) => {
+      const response = await someone.page.request.post(`/api/tasks/${id}/delete`, {
+        data: {},
+        headers: { origin: BASE_URL },
+      })
+      expect(response.ok()).toBe(true)
+    }
+
+    await page.goto(`/p/${board.key}/board?task=${taskNumber(inPanel.key)}`)
+    const panel = page.getByRole("dialog", { name: new RegExp(`^${inPanel.key}`) })
+    await expect(panel.getByRole("textbox", { name: "Title", exact: true })).toBeVisible()
+    await remove(inPanel.id)
+    await expect(panel.getByText("This task was deleted.", { exact: true })).toBeVisible()
+    await expect(panel.getByRole("textbox")).toHaveCount(0)
+    await expect(panel.getByRole("link", { name: "Back to the board", exact: true })).toBeVisible()
+
+    await page.goto(`/p/${board.key}/t/${taskNumber(onPage.key)}`)
+    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toBeVisible()
+    await remove(onPage.id)
+    await expect(page.getByText("This task was deleted.", { exact: true })).toBeVisible()
+    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveCount(0)
+    await page.getByRole("link", { name: "Back to the board", exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/p/${board.key}/board`))
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("a title typed and not yet saved is saved when the page reloads or the browser goes back", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Leave with a draft")
+  const task = await createTask(page.request, board, unique("Start"))
+  const saved = () =>
+    expect.poll(
+      async () =>
+        (await api<{ title: string }>(page.request, "GET", `/api/tasks/${task.id}`)).title,
+    )
+  const title = page.getByRole("dialog").getByRole("textbox", { name: "Title", exact: true })
+
+  // Reload with the draft in the field, no Enter and no blur.
+  await page.goto(`/p/${board.key}/board?task=${taskNumber(task.key)}`)
+  const beforeReload = unique("Typed before the reload")
+  await title.fill(beforeReload)
+  await page.reload()
+  await saved().toBe(beforeReload)
+  await expect(title).toHaveValue(beforeReload)
+
+  // The browser's Back closes the panel; the draft goes with it to the server.
+  await page.goto(`/p/${board.key}/board`)
+  await page.goto(`/p/${board.key}/board?task=${taskNumber(task.key)}`)
+  const beforeBack = unique("Typed before Back")
+  await title.fill(beforeBack)
+  await page.goBack()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await saved().toBe(beforeBack)
+  await expect(page.locator("[data-card-title]").filter({ hasText: beforeBack })).toBeVisible()
+
+  // The same on the task's own page.
+  await page.goto(`/p/${board.key}/t/${taskNumber(task.key)}`)
+  const onPage = page.getByRole("textbox", { name: "Title", exact: true })
+  const typedOnPage = unique("Typed on the page")
+  await onPage.fill(typedOnPage)
+  await page.goBack()
+  await saved().toBe(typedOnPage)
 })
 
 test("moving selected cards says where they went and keeps focus on the first of them", async ({

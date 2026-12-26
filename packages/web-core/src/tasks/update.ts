@@ -14,6 +14,7 @@ import { errorKind } from "../errors.ts"
 import { keys, taskDetailQuery } from "../queries.ts"
 import { mutationOptions } from "../query.ts"
 import { toast } from "../toast.ts"
+import { sendRequest } from "../writes.ts"
 
 /** The fields of a patch, without the version it was made on. */
 export type TaskPatch = Omit<UpdateTaskInput, "version">
@@ -45,6 +46,21 @@ export const saveTaskPatch = async (
     return send(taskId, patch, latest.version)
   }
 }
+
+/**
+ * Sends `patch` while the page closes (`pagehide`): the request leaves the browser before this
+ * returns, `keepalive` so it outlives the page. The API client and the mutation start theirs a
+ * few turns of the event loop later, which a closing page does not wait for. No version: only
+ * the fields changed go, on top of whatever the server has, as a crossed save ends up anyway.
+ */
+export const sendTaskPatchNow = (taskId: TaskId, patch: TaskPatch): Promise<unknown> =>
+  sendRequest(globalThis.fetch, `/api/tasks/${taskId}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(patch),
+  }).then((response) => {
+    if (!response.ok) throw new Error(`Not saved: ${response.status}`)
+  })
 
 /** Puts a card the server returned on every cached view of its board. */
 export const placeOnBoards = (queryClient: QueryClient, card: TaskCard): void => {

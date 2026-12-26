@@ -40,7 +40,12 @@ import { fromDayString, toDayString } from "@audit/web-core/tasks/dates"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { subtasksQuery } from "@audit/web-core/tasks/queries"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
-import { saveErrorMessage, updateTaskMutation, type TaskPatch } from "@audit/web-core/tasks/update"
+import {
+  saveErrorMessage,
+  sendTaskPatchNow,
+  updateTaskMutation,
+  type TaskPatch,
+} from "@audit/web-core/tasks/update"
 import { watchUnsentWrites } from "@audit/web-core/writes"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
@@ -154,6 +159,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           readOnly={!editable()}
           online={online()}
           onSave={(title) => update.mutateAsync({ title })}
+          onLeave={(title) => sendTaskPatchNow(props.task.id, { title })}
         />
       </div>
       <div class={cx("flex flex-col gap-px", page() && "lg:col-start-2 lg:row-start-2")}>
@@ -396,6 +402,8 @@ const TitleField = (props: {
   readOnly: boolean
   online: boolean
   onSave: (title: string) => Promise<unknown>
+  /** Sends the title while the page closes: the request is on its way when this returns. */
+  onLeave: (title: string) => Promise<unknown>
 }) => {
   let textarea: HTMLTextAreaElement | undefined
   const [draft, setDraft] = createSignal(props.value)
@@ -451,13 +459,13 @@ const TitleField = (props: {
     const title = draft().trim()
     return title !== "" && title !== base && title !== sending()
   }
-  const commit = () => {
+  const commit = (send = props.onSave) => {
     const title = draft().trim()
     if (title === "") return reset(props.value)
     if (title === base || title === sending()) return
     setSending(title)
     setFailed(undefined)
-    props.onSave(title).then(
+    send(title).then(
       () => {
         if (sending() === title) setSending(undefined)
         // Typed on meanwhile: the newer draft stays; the saved title is the base it grew from.
@@ -478,7 +486,7 @@ const TitleField = (props: {
   })
   onMount(() => {
     const leave = () => {
-      if (unsaved() && !props.readOnly && props.online) commit()
+      if (unsaved() && !props.readOnly && props.online) commit(props.onLeave)
     }
     window.addEventListener("pagehide", leave)
     onCleanup(() => window.removeEventListener("pagehide", leave))
@@ -501,7 +509,7 @@ const TitleField = (props: {
           "-mx-2 resize-none overflow-hidden bg-transparent px-2 py-1 text-xl font-semibold text-fg-strong outline-none wrap-anywhere read-only:hover:bg-transparent",
         )}
         onInput={(event) => setDraft(event.currentTarget.value)}
-        onBlur={commit}
+        onBlur={() => commit()}
         onKeyDown={(event) => {
           // Enter saves and stays in the field; Escape puts the task's title back.
           if (event.key === "Enter" && !event.isComposing) {
