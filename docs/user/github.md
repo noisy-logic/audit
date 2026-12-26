@@ -68,5 +68,5 @@ is deactivated. It resumes once they can again, and then acts on what changed me
 Everyone who can see the task sees it move. An automatic move therefore tells them that the item
 was closed or reopened, even when they cannot see the item itself.
 
-An issue or pull request that names the task's key (such as `ENG-142`) is offered on the task as a
+An issue or pull request that names the task (such as `engineering#142`) is offered on the task as a
 suggestion, to people who can see it. It is never tracked unless someone adds it.

@@ -14,8 +14,8 @@ Lists every project with its status. Actions:
 
 - **Archive** and **unarchive**: archived projects are read-only.
 - **Restore**: returns a soft-deleted project.
-- **Delete**: permanent after the soft-delete retention window. You must type the project key to
-  confirm.
+- **Delete**: permanent after the soft-delete retention window. You must type the project's name
+  to confirm.
 
 ## Members
 

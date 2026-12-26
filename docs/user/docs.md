@@ -205,7 +205,7 @@ holds anything. Folders and notes share one order inside their folder.
 - A folder's menu: **New note**, **New folder**, **Rename**, **Make a copy** (the folder and what
   you can see inside it, named "Title 1"), **Move to…**, **Who can see it**, **Import vault here…**,
   **Export** as a vault, **Copy link** and **Delete**. A folder link opens the explorer on that
-  folder (`/docs?folder=<id>`, or `/p/<key>/docs?folder=<id>` in a project).
+  folder (`/docs?folder=<id>`, or `/p/<address>/docs?folder=<id>` in a project).
 - **Delete** moves the note, or the folder with everything inside it, to the trash, and the notice
   offers **Undo**, which brings it all back where it was. Deleting a folder takes only what you can
   see; anything inside it you cannot see moves up to the nearest folder that stays, so a delete

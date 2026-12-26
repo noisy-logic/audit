@@ -17,7 +17,7 @@ Results are limited to what you can see.
 Open **Search** for full results. Filter by type (task, doc, message, channel, event, person, team,
 project), project, author, updated date range, and "mentions me". Results load in pages of up to 50.
 
-Searchable content: task keys and descriptions, project keys and names, channel names and topics,
+Searchable content: task numbers and descriptions, project names, channel names and topics,
 event descriptions and locations, messages, comments, document text, people, teams, and file names.
 
 A result opens the item: an event opens its details on its day, a person the conversation with them,

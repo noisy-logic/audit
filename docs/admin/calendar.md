@@ -75,7 +75,7 @@ without changing any data:
 Afterwards:
 
 - feed addresses keep working, at the same address;
-- the old pages `/calendar` and `/p/<key>/calendar`, in bookmarks, emails and notifications, lead to
+- the old pages `/calendar` and `/p/<address>/calendar`, in bookmarks, emails and notifications, lead to
   the calendar's page while it is on;
 - the calendar's API moves from `/api/calendars`, `/api/events` and `/api/me/ical-feed` to
   `/api/components/calendar/…`, and `/api/projects/<id>/calendar` is gone: the calendar answers
