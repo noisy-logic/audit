@@ -26,9 +26,11 @@ on GitHub.
   access on GitHub, the card turns back into a plain address.
 - Other people see what their own access allows. Someone who cannot read the repository sees only
   the address that was written, never the title or the state.
-- Your token is encrypted for you alone. Disconnecting revokes it at GitHub.
+- Your token is encrypted for you alone. Disconnecting revokes it at GitHub; if GitHub cannot be
+  reached then, Audit tries again until it can.
 
-Your workspace decides who may connect an account; guests cannot by default.
+Your workspace decides who may connect an account; guests cannot by default. If the workspace no
+longer lets you connect one, your linked account stays but is not used until it does again.
 
 ## Finding an issue to link
 

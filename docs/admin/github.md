@@ -12,8 +12,8 @@ with the **Set up GitHub** permission (owners and admins by default) set it up o
 Audit talks to GitHub as a GitHub App that you register from Audit, without copying keys by hand.
 
 1. On the GitHub page, choose **Register an app**: the host (github.com or one of your Enterprise
-   hosts) and, optionally, the organization that should own the app. Without an organization the
-   app belongs to your personal GitHub account.
+   hosts) and the organization that should own the app (recommended, see below). Without an
+   organization the app belongs to your personal GitHub account.
 2. Your browser goes to GitHub with the app's settings filled in, through a page of Audit that
    posts them there. Audit's pages may only send forms to Audit itself; that one page, which only
    the admin who started the flow can open in the browser they started it in, may send its form to
@@ -27,6 +27,16 @@ Audit talks to GitHub as a GitHub App that you register from Audit, without copy
 
 The flow only works for the admin who started it, in the browser they started it in, within 10
 minutes. A link someone else started, or one opened twice, is refused.
+
+Let an organization own the app. Whoever owns it on GitHub can create new private keys and client
+secrets for it, and so act as Audit towards GitHub. An app owned by your personal account stays
+under your control after you leave; an organization's owners can hand it on and take it back. To
+move an app to an organization later, transfer it on GitHub under the app's **Advanced** settings.
+
+Each app has its own callback address, `/api/components/github/oauth/callback/<app>` on your Audit
+server, filled in by the registration. A sign-in that started for one app is refused at another
+app's callback before its code goes anywhere. If you edit the app's settings on GitHub, keep that
+address.
 
 The app asks for these permissions, all **read-only**: metadata, contents, issues, pull requests,
 checks, commit statuses, and organization members. Members is there so that GitHub tells Audit at
@@ -47,8 +57,11 @@ after installing can be forged, so it is never trusted on its own.
 - Installations made on GitHub directly (for example by an organization owner) appear as
   **pending**; confirm them on the GitHub page.
 - Installations on accounts outside **Organizations and accounts allowed** are refused.
-- **Remove** forgets an installation in Audit: its private repositories stop showing cards. To
-  uninstall the app, do it on GitHub as well.
+- **Remove** forgets an installation in Audit and deletes the cards it fetched at once; cards of
+  public repositories are fetched again through another installation, if there is one. To
+  uninstall the app, do it on GitHub as well. Uninstalling it on GitHub does the same in Audit.
+- Narrowing **Organizations and accounts allowed** later stops using installations on accounts it
+  no longer allows, without removing them.
 - Removing an app forgets its keys, its installations and everyone's linked accounts; delete it on
   GitHub too.
 
@@ -59,13 +72,20 @@ to it only at public addresses, so that nobody can make it reach machines inside
 your Enterprise Server is on your own network, the operator lists it in `GITHUB_PRIVATE_HOSTS` (see
 the [configuration reference](../configuration.md)).
 
+Audit follows a redirect or the next page of an answer only on that host's own API, with the same
+scheme and port, and reads an answer only up to 8 MB (26 MB for a delivery read back from the
+delivery log). Removing a host from the list stops its apps at once: its addresses stay plain
+links, and Audit reads nothing more from it.
+
 ## How events arrive
 
 GitHub tells Audit when something changes, and cards are fetched again. The GitHub page shows which
 way is in use for each app, and whether it works:
 
 - **Webhooks**: GitHub reaches the server. Each delivery is checked against the webhook secret over
-  its exact bytes, handled once even when GitHub sends it again, and handled in the background.
+  its exact bytes, handled once even when GitHub sends it again, and handled in the background. A
+  delivery without a well-formed signature is refused before its body is read. Each server reads
+  at most four deliveries at a time; one beyond that is refused, and the delivery log brings it in.
 - **Delivery log**: GitHub cannot reach the server (an intranet, a firewall). Every minute Audit
   reads the app's delivery log from GitHub and takes the deliveries it missed. Nothing needs to be
   opened to the internet. This also makes up for a delivery lost on the way when webhooks work.
@@ -90,15 +110,20 @@ hour, so one made private without an event reaching Audit stops showing then.
 | Organizations and accounts allowed | Installations and new apps only on these accounts. Empty allows any.    |
 | Who may connect a GitHub account   | Everyone (guests too), members (the default) or owners and admins only. |
 
+Settings apply to what exists, not only to what comes next. A person who may no longer connect (the
+setting changed, or they became a guest) keeps the link, but Audit no longer uses it: they see
+private cards again only if the setting allows them once more. Only people who may connect see the
+apps' ids, which are part of their webhook addresses.
+
 ## Who sees what
 
 A card is shown to a person only when they may see both the place it is written in (the message,
 doc or task) and the GitHub thing:
 
 - **Public repository**: everyone who can read the place, with or without a GitHub account.
-- **Private or internal repository**: only people who linked their own GitHub account and whose
-  account can read that repository. Others see the plain address; people without a linked account
-  are offered to connect one.
+- **Private or internal repository**: only people who linked their own GitHub account, may still
+  connect one, and whose account can read that repository. Others see the plain address; people
+  without a linked account who may connect one are offered to.
 
 Whether a person may see a card is decided before anything of it is fetched: from what Audit knows
 to be public, and otherwise with the person's own token alone. Only then is the content fetched,
@@ -107,7 +132,13 @@ with the installation's token, and cached once for everyone. A person's answer i
 repository arrive: in polling mode, for an app whose events fail while another's work, and for a
 repository outside every installation. Membership, repository and installation events drop those
 answers at once, also ones GitHub was giving at that moment. When anything fails, the card is
-hidden.
+hidden, and nothing of that answer is kept: only GitHub saying that something does not exist is
+remembered.
+
+GitHub limits how much each installation and each person may ask, separately for its REST API, its
+GraphQL API and search. When one is spent, Audit asks nothing that counts against it until
+the time GitHub gave, and cards it fetched before keep showing; cards never fetched show once the
+limit resets. A person who spent their search limit can still see cards.
 
 A private item and one that does not exist look the same to someone who cannot see them: the same
 answer (the plain address, or the offer to connect an account), at the same cost. People without a
@@ -132,10 +163,12 @@ once it is known to be public; others keep the name that was written.
 
 Each person links their own GitHub account. Their token is encrypted for them alone and renewed
 automatically. It is revoked at GitHub when they disconnect, when they are deactivated or deleted,
-and Audit forgets it when they revoke the app on GitHub. One GitHub account links to one person.
+and Audit forgets it when they revoke the app on GitHub. A revocation GitHub cannot take at that
+moment is tried again every minute until it succeeds. One GitHub account links to one person.
 
 Each token is kept twice, both encrypted with the server's key. The person's own copy is the one
 Audit uses; it is sealed for that person alone and cannot be read while they are deactivated, and
 it is deleted with them. A second copy, sealed for the component, exists only so that Audit can
-still revoke the grant at GitHub after the person was deactivated or deleted; it is deleted as
-soon as the grant is revoked, and on disconnect. `audit rotate-secret` re-encrypts both.
+still revoke the grant at GitHub after the person was deactivated or deleted, or when GitHub could
+not be reached on disconnect; it is deleted as soon as the grant is revoked. `audit rotate-secret`
+re-encrypts both.
