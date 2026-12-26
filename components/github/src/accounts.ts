@@ -262,6 +262,19 @@ export class Accounts {
     ) {
       return "gone"
     }
+    const renewed = await this.exchange(app, tokens.refresh)
+    if (renewed === null || renewed === "gone") return renewed
+    if (await this.storeIfUnchanged(userId, app.id, lease, version, renewed)) return renewed
+    // Reconnected or disconnected meanwhile: what is stored now wins.
+    const now = await this.read(userId, app.id)
+    return now !== null && this.fresh(now) ? now : null
+  }
+
+  /**
+   * New tokens for a refresh token; `gone` when GitHub no longer knows the grant, `null` when the
+   * app's secret is missing. Throws when GitHub cannot answer.
+   */
+  private async exchange(app: App, refresh: string): Promise<Tokens | "gone" | null> {
     const secret = await this.apps.secret(app.id, "client_secret")
     if (secret === null) return null
     const reply = await this.apps.client.request(
@@ -273,26 +286,20 @@ export class Accounts {
           client_id: app.clientId,
           client_secret: secret,
           grant_type: "refresh_token",
-          refresh_token: tokens.refresh,
+          refresh_token: refresh,
         },
       },
     )
     const answer = (reply.body ?? {}) as TokenReply
     const renewed = reply.status === 200 ? this.tokensOf(answer) : null
-    if (renewed === null) {
-      if (answer.error === "bad_refresh_token" || answer.error === "unauthorized_client") {
-        // GitHub no longer knows the grant: the person connects again.
-        return "gone"
-      }
-      throw new GitHubError(
-        reply.status,
-        `Refreshing a token failed: ${answer.error ?? reply.status}`,
-      )
-    }
-    if (await this.storeIfUnchanged(userId, app.id, lease, version, renewed)) return renewed
-    // Reconnected or disconnected meanwhile: what is stored now wins.
-    const now = await this.read(userId, app.id)
-    return now !== null && this.fresh(now) ? now : null
+    if (renewed !== null) return renewed
+    // GitHub no longer knows the grant: the person connects again.
+    if (answer.error === "bad_refresh_token" || answer.error === "unauthorized_client")
+      return "gone"
+    throw new GitHubError(
+      reply.status,
+      `Refreshing a token failed: ${answer.error ?? reply.status}`,
+    )
   }
 
   /** Trades the code from GitHub's redirect for the person's tokens and links their account. */
@@ -363,11 +370,40 @@ export class Accounts {
     }
   }
 
-  /** Revokes the grant at GitHub (best effort) and forgets the account here. */
+  /**
+   * Revokes the grant at GitHub and forgets the account here. When GitHub cannot be reached, the
+   * component's copy stays until a later sync revokes it.
+   */
   async disconnect(userId: string, app: App): Promise<void> {
     const tokens = (await this.read(userId, app.id)) ?? (await this.copy(userId, app.id))
-    if (tokens !== null) await this.revokeGrant(app, tokens)
-    await this.drop(userId, app.id)
+    await this.revokeOrKeep(userId, app, tokens)
+  }
+
+  private async revokeOrKeep(userId: string, app: App, tokens: Tokens | null) {
+    const revoked = tokens === null || (await this.revokeGrant(app, tokens))
+    await this.drop(userId, app.id, !revoked)
+    if (!revoked)
+      await this.host.db.query(
+        "insert into revocations (app, user_id) values ($1, $2) on conflict do nothing",
+        [app.id, userId],
+      )
+  }
+
+  /** Grants whose revocation failed, tried again with the component's copy (the sync job). */
+  async retryRevocations(): Promise<void> {
+    const due = await this.host.db.query<{ app: string; user_id: string }>(
+      "select app, user_id from revocations",
+    )
+    for (const row of due) {
+      const app = await this.apps.get(row.app)
+      const tokens = await this.copy(row.user_id, row.app)
+      if (app !== null && tokens !== null && !(await this.revokeGrant(app, tokens))) continue
+      await this.host.secrets.delete(copyName(row.app, row.user_id))
+      await this.host.db.query("delete from revocations where app = $1 and user_id = $2", [
+        row.app,
+        row.user_id,
+      ])
+    }
   }
 
   /** The person revoked the app on GitHub: their tokens are dead already. */
@@ -380,11 +416,21 @@ export class Accounts {
     return sealed === null ? null : (JSON.parse(sealed) as Tokens)
   }
 
-  /** `DELETE /applications/{client_id}/grant`: every token of the grant stops working. */
-  private async revokeGrant(app: App, tokens: Tokens) {
+  /**
+   * `DELETE /applications/{client_id}/grant`: every token of the grant stops working. GitHub wants
+   * a valid token there, so an expired one is renewed first. `false` when it could not be done.
+   */
+  private async revokeGrant(app: App, tokens: Tokens): Promise<boolean> {
     const secret = await this.apps.secret(app.id, "client_secret")
-    if (secret === null) return
+    if (secret === null) return true
     try {
+      let access = tokens.access
+      if (tokens.expiresAt !== null && tokens.expiresAt <= this.now() && tokens.refresh !== null) {
+        const renewed = await this.exchange(app, tokens.refresh)
+        // GitHub no longer knows the grant: nothing is left to revoke.
+        if (renewed === "gone") return true
+        if (renewed !== null) access = renewed.access
+      }
       const reply = await this.apps.client.request(
         `${endpoints(app.host).api}/applications/${app.clientId}/grant`,
         {
@@ -395,20 +441,20 @@ export class Accounts {
             bucket: `app:${app.id}:oauth`,
           },
           method: "DELETE",
-          json: { access_token: tokens.access },
+          json: { access_token: access },
         },
       )
-      if (reply.status !== 204 && reply.status !== 404 && reply.status !== 422) {
-        this.host.log.warn("Revoking a GitHub grant failed", { status: reply.status })
-      }
+      if (reply.status === 204 || reply.status === 404 || reply.status === 422) return true
+      this.host.log.warn("Revoking a GitHub grant failed", { status: reply.status })
     } catch (error) {
       this.host.log.warn("Revoking a GitHub grant failed", { error: String(error) })
     }
+    return false
   }
 
-  private async drop(userId: string, app: string) {
+  private async drop(userId: string, app: string, keepCopy = false) {
     await this.host.secrets.forUser(userId).delete(tokenName(app))
-    await this.host.secrets.delete(copyName(app, userId))
+    if (!keepCopy) await this.host.secrets.delete(copyName(app, userId))
     await this.host.db.query("delete from accounts where user_id = $1 and app = $2", [userId, app])
     await this.host.db.query("delete from visibility where user_id = $1", [userId])
     await this.changed(userId)
@@ -425,8 +471,7 @@ export class Accounts {
       const tokens = await this.copy(userId, app.id)
       const linked = await this.get(userId, app.id)
       if (tokens === null && linked === null) continue
-      if (tokens !== null) await this.revokeGrant(app, tokens)
-      await this.drop(userId, app.id)
+      await this.revokeOrKeep(userId, app, tokens)
     }
     await this.host.db.query("delete from visibility where user_id = $1", [userId])
   }

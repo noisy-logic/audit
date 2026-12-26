@@ -151,6 +151,30 @@ test("disconnecting revokes the grant at GitHub", async () => {
   expect(host.invalidations).toContainEqual({ link: "item", viewer: mia.id, keys: null })
 })
 
+test("disconnecting after the token expired still revokes the grant: it is renewed first", async () => {
+  await connect(host, fake, mia, miaGitHub, appId)
+  expire(mia)
+  for (const token of fake.userTokens.values()) token.expiresAt = Date.now() - 1000
+  expect((await host.call(mia, "DELETE", `/accounts/${appId}`)).status).toBe(204)
+  expect(tokensOf(miaGitHub)).toHaveLength(0)
+  expect(
+    [...fake.refreshTokens.values()].filter((token) => token.user === miaGitHub.id && !token.used),
+  ).toHaveLength(0)
+})
+
+test("a revocation GitHub could not take is kept and done by a later sync", async () => {
+  await connect(host, fake, mia, miaGitHub, appId)
+  fake.failing = /^\/applications\//
+  expect((await host.call(mia, "DELETE", `/accounts/${appId}`)).status).toBe(204)
+  expect(tokensOf(miaGitHub)).toHaveLength(1)
+  expect(host.secretValues.has(`revoke.${appId}.${mia.id}`)).toBe(true)
+  fake.failing = null
+  await host.jobs.enqueue("sync", {})
+  await host.runJobs()
+  expect(tokensOf(miaGitHub)).toHaveLength(0)
+  expect(host.secretValues.has(`revoke.${appId}.${mia.id}`)).toBe(false)
+})
+
 test.each(["deactivated", "deleted"])(
   "a person %s loses the grant at GitHub and everything linked here",
   async () => {

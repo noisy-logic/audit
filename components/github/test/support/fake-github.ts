@@ -690,8 +690,10 @@ export class FakeGitHub {
         return Response.json({ message: "Requires authentication" }, { status: 401 })
       }
       const { access_token } = (await request.json()) as { access_token: string }
-      const owner = this.userTokens.get(access_token)?.user
-      if (owner === undefined) return notFound()
+      // GitHub wants a valid token here: an expired one revokes nothing.
+      const given = this.userTokens.get(access_token)
+      if (given === undefined || given.expiresAt <= Date.now()) return notFound()
+      const owner = given.user
       for (const [token, value] of this.userTokens)
         if (value.user === owner) this.userTokens.delete(token)
       for (const [token, value] of this.refreshTokens)

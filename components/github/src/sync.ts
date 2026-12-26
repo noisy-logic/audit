@@ -9,6 +9,7 @@
  * without an event reaching us (outside every installation, or while events failed) closes then.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
+import type { Accounts } from "./accounts.ts"
 import type { App, Apps } from "./apps.ts"
 import { endpoints, nextPage } from "./client.ts"
 import type { Deliveries } from "./deliveries.ts"
@@ -90,6 +91,7 @@ export class Sync {
   constructor(
     private readonly host: ServerHost,
     private readonly apps: Apps,
+    private readonly accounts: Accounts,
     private readonly deliveries: Deliveries,
     private readonly events: Events,
     private readonly timings: GitHubTimings,
@@ -135,6 +137,7 @@ export class Sync {
     }
     await this.deliveries.drain((delivery) => this.events.handle(delivery), signal)
     await this.recheckPublic(signal)
+    await this.accounts.retryRevocations()
     await this.deliveries.prune(this.timings.deliveryKeepMs)
     await this.host.db.query("delete from states where expires_at < now()")
   }

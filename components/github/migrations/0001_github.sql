@@ -120,6 +120,14 @@ create table accounts (
   unique (app, github_id)
 );
 
+-- Grants whose revocation at GitHub failed (GitHub unreachable): the component's sealed copy of
+-- the tokens stays until the sync job revokes them.
+create table revocations (
+  app uuid not null references apps (id) on delete cascade,
+  user_id text not null,
+  primary key (app, user_id)
+);
+
 -- What one person's own token said of a repository that is not known to be public: by id
 -- (`@123`) or, for one not known here, by its lower-case name (`owner/name`). Kept whatever the
 -- answer, so a repository they may not see and one that does not exist cost the same.
