@@ -13,7 +13,7 @@ import {
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import { escapeRaw, parseTarget } from "@audit/editor/markdown-inline"
 import { extractAnchors } from "@audit/editor/links"
-import { isSafeHref } from "@audit/editor/sanitize"
+import { isSafeHref } from "@audit/editor/href"
 import type { DocAnchor } from "@audit/domain/docs/schema"
 
 /** The Markdown written around each mark (the `link` closing also carries its destination). */

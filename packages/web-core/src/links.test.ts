@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { isSafeHref } from "@audit/editor/sanitize"
+import { isSafeHref } from "@audit/editor/href"
 import { linkTarget } from "./links.ts"
 
 const base = "https://audit.example.com/p/ENG/docs/1"

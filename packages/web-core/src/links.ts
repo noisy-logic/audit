@@ -1,4 +1,4 @@
-import { isSafeHref } from "@audit/editor/sanitize"
+import { isSafeHref } from "@audit/editor/href"
 
 /**
  * Where a link in rich text goes, and how to follow it. Shared by the editors' `link` mark and the

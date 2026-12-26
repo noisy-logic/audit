@@ -3,7 +3,7 @@
  * `renderHTML` output so exported files look like the editor shows them.
  */
 import { type JsonNode, attr, childrenOf, stringAttr } from "./json.ts"
-import { isSafeHref } from "./sanitize.ts"
+import { isSafeHref } from "./href.ts"
 
 const escape = (value: string): string =>
   value

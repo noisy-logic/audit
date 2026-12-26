@@ -12,6 +12,7 @@ import {
   STORED_FILE_SRC,
   WIKILINK_TARGETS,
 } from "./extensions.ts"
+import { HREF_MAX, isSafeHref } from "./href.ts"
 import { schema } from "./schema.ts"
 import { type JsonNode, isJsonNode } from "./json.ts"
 
@@ -36,7 +37,7 @@ export const RICH_DOC_LIMITS = {
   /** Maximum length of a mention label, and of a wikilink's title, alias and anchor. */
   mentionLabel: 300,
   /** Longer link destinations lose their link mark. */
-  href: 2_048,
+  href: HREF_MAX,
   /** TeX source of inline and block math. */
   latexInline: 1_000,
   latex: 10_000,
@@ -58,11 +59,6 @@ export const MENTION_TYPES = [
 const BROADCAST_MENTIONS: ReadonlyArray<unknown> = ["channel", "here"]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const SCHEME = /^[a-z][a-z0-9+.-]*:/i
-/** Schemes a link may navigate to. Everything else, including `javascript:`, is dropped. */
-const LINK_SCHEME = /^(https?|mailto|tel):/i
-/** Protocol-relative and backslash forms ("//host", "/\host") name another host in browsers. */
-const HOST_RELATIVE = /^[/\\]{2}/
 const isControl = (char: string) => {
   const code = char.codePointAt(0) ?? 0
   return code < 0x20 || code === 0x7f
@@ -88,17 +84,6 @@ export const isTagPath = (path: unknown): path is string =>
   TAG_PATH.test(path) &&
   path === path.toLowerCase() &&
   /[^\d/]/.test(path)
-
-/**
- * Whether a link destination is safe to navigate to: `http(s)`, `mailto`, `tel` or a same-host
- * relative path, at most `RICH_DOC_LIMITS.href` long. Browsers ignore control characters and
- * spaces inside a URL, so the check strips them first.
- */
-export const isSafeHref = (href: string): boolean => {
-  if (href.length > RICH_DOC_LIMITS.href) return false
-  const effective = [...href].filter((char) => char.charCodeAt(0) > 0x20).join("")
-  return SCHEME.test(effective) ? LINK_SCHEME.test(effective) : !HOST_RELATIVE.test(effective)
-}
 
 /** Whether a `$` at `index` is escaped by an odd run of backslashes before it. */
 const isEscaped = (source: string, index: number): boolean => {
