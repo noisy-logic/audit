@@ -36,6 +36,12 @@ export interface Misbehaviour {
   acceptReplayedCodes?: boolean
   /** The way back carries no `iss` (RFC 9207 is optional; many issuers send none). */
   omitIss?: boolean
+  /** Neither its keys nor its tokens carry a key id. */
+  omitKid?: boolean
+  /** Tokens are signed with the key it withdrew at the last rotation. */
+  signWithWithdrawn?: boolean
+  /** Its JWKS answers 503. */
+  jwksDown?: boolean
 }
 
 interface Key {
@@ -60,11 +66,15 @@ const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString
 
 const now = () => Math.floor(Date.now() / 1000)
 
-const signWith = (claims: JWTPayload, signer: Key) =>
-  new SignJWT(claims).setProtectedHeader({ alg: "RS256", kid: signer.kid }).sign(signer.privateKey)
+const signWith = (claims: JWTPayload, signer: Key, withKid = true) =>
+  new SignJWT(claims)
+    .setProtectedHeader(withKid ? { alg: "RS256", kid: signer.kid } : { alg: "RS256" })
+    .sign(signer.privateKey)
 
 export const startTheirIssuer = async (clientId: string, clientSecret: string) => {
   let key = await newKey()
+  /** The key the last rotation withdrew. */
+  let withdrawn = key
   const accounts = new Map<string, TheirAccount>()
   const codes = new Map<
     string,
@@ -104,7 +114,11 @@ export const startTheirIssuer = async (clientId: string, clientSecret: string) =
         return signWith(claims, { ...other, kid: key.kid })
       }
       default:
-        return signWith(claims, key)
+        return signWith(
+          claims,
+          misbehave.signWithWithdrawn === true ? withdrawn : key,
+          misbehave.omitKid !== true,
+        )
     }
   }
 
@@ -128,8 +142,11 @@ export const startTheirIssuer = async (clientId: string, clientSecret: string) =
             id_token_signing_alg_values_supported: ["RS256"],
             token_endpoint_auth_methods_supported: ["client_secret_basic"],
           })
-        case "/jwks":
-          return Response.json({ keys: [key.jwk] })
+        case "/jwks": {
+          if (misbehave.jwksDown === true) return new Response(null, { status: 503 })
+          const { kid: _, ...withoutKid } = key.jwk
+          return Response.json({ keys: [misbehave.omitKid === true ? withoutKid : key.jwk] })
+        }
         case "/authorize": {
           const query = url.searchParams
           authorizations.push(query)
@@ -253,6 +270,7 @@ export const startTheirIssuer = async (clientId: string, clientSecret: string) =
     },
     /** A new signing key; the old one is no longer published. */
     rotate: async () => {
+      withdrawn = key
       key = await newKey()
     },
     stop: () => server.stop(true),

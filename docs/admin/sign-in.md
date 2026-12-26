@@ -250,8 +250,11 @@ tenant, so the issuer cannot be checked exactly. Use your tenant's own issuer.
 
 What the app checks on every sign-in: the state it made (single use, this browser, 10 minutes),
 PKCE, the nonce, the issuer (also the `iss` the provider sends back with the code), the audience,
-the signature with a listed algorithm and a key the issuer publishes (a new key is fetched when
-one appears), the token's times, and `email_verified`. Confirming it is you sends people to sign in
+the signature with a listed algorithm and a key the issuer publishes (its keys are asked for again
+every 10 minutes, so a withdrawn key stops counting within that time, and at once when a token's
+key is not among them or does not check out, so a rotation needs no restart, with or without key
+ids; keys that cannot be had make sign-in unavailable), the token's times, and `email_verified`.
+Confirming it is you sends people to sign in
 there again (`prompt=login`, `max_age=0`) and needs an `auth_time` newer than the request, for the
 same subject. For Google, the address also needs `hd` or Gmail, as above.
 

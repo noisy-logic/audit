@@ -4,7 +4,15 @@
  * every token that must be refused, key rotation, the allow-list, a second factor, confirming it is
  * you, signing out there and the issuer going down, all through the app's HTTP API.
  */
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+  setSystemTime,
+  test,
+} from "bun:test"
 import { buildComponent } from "@audit/component-sdk/build"
 import { Browser, callbackPath, freePort } from "@audit/server/test/auth-helpers.ts"
 import { type RunningServer, startServer } from "@audit/server/src/main.ts"
@@ -328,6 +336,38 @@ describe("keys, second factors and confirming", () => {
     expect((await signInWhile({})).me).toBe(200)
     await issuer.rotate()
     expect((await signInWhile({})).me).toBe(200)
+  })
+
+  test("an issuer without key ids: a rotation is picked up", async () => {
+    expect((await signInWhile({ omitKid: true })).me).toBe(200)
+    await issuer.rotate()
+    expect((await signInWhile({ omitKid: true })).me).toBe(200)
+  })
+
+  test("keys that cannot be fetched make sign-in unavailable, never refused", async () => {
+    expect((await signInWhile({})).me).toBe(200)
+    await issuer.rotate()
+    for (let i = 0; i < 2; i++) {
+      expect((await signInWhile({ jwksDown: true })).location).toBe("/sign-in?error=unavailable")
+    }
+    // Sign-ins at once after a rotation share one fetch of the keys.
+    const browsers = [new Browser(origin), new Browser(origin)]
+    const both = await Promise.all(browsers.map((browser) => signIn(browser, member.email)))
+    expect(both.map(({ location }) => location)).toEqual(["/", "/"])
+  })
+
+  test("a key the issuer withdrew is trusted for ten minutes at most", async () => {
+    expect((await signInWhile({})).me).toBe(200)
+    await issuer.rotate()
+    setSystemTime(new Date(Date.now() + 11 * 60_000))
+    try {
+      expect((await signInWhile({ signWithWithdrawn: true })).location).toBe(
+        "/sign-in?error=refused",
+      )
+      expect((await signInWhile({})).location).toBe("/")
+    } finally {
+      setSystemTime()
+    }
   })
 
   test("amr with a second factor is recorded on the session", async () => {

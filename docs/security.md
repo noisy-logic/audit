@@ -328,7 +328,9 @@ relayed. Each call is limited to 20 seconds; one that fails or times out is a 50
   state core makes. The issuer must match exactly in discovery, in the `iss` sent back with the
   code (RFC 9207) and in the ID token; multi-tenant issuers are refused. ID tokens must be signed
   with an asymmetric algorithm the owner listed (`none` and HMAC never pass), with a key from the
-  issuer's JWKS, fetched again once when a token names a new key. Audience, `azp`, nonce and times
+  issuer's JWKS, kept for 10 minutes at most (a withdrawn key stops counting within that time)
+  and fetched again, by one shared request, when a token's key is missing from it or does not
+  check out; a fetch that fails is unavailable, never a refusal. Audience, `azp`, nonce and times
   are checked; the address counts as verified only when `email_verified` is true, and for Google
   only for Gmail or a Workspace account (`hd`), since Google also verifies company addresses on
   personal accounts; an optional allow-list by mail domain (for Google, `hd`) or group decides

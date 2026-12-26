@@ -6,8 +6,10 @@
  *   multi-tenant issuer (Entra ID's `common`, `organizations`, `consumers`, or `{tenantid}`) is
  *   refused, since its tokens name each person's own tenant and no exact check is possible.
  * - Only the asymmetric algorithms the owner lists are accepted; `none` and HMAC never are.
- * - Keys come from the issuer's JWKS through the host's pinned client, and are fetched again once
- *   when a token names a key not yet seen (rotation).
+ * - Keys come from the issuer's JWKS through the host's pinned client, are kept 10 minutes at most
+ *   (a withdrawn key stops counting), and are fetched again when a token's key is not among them
+ *   or its signature does not check out with them (a rotation, with or without key ids). Sign-ins
+ *   at the same time share one fetch; one that fails is unavailable, never a refusal.
  * - The address counts as verified only with `email_verified: true`, and for Google only where
  *   Google hosts it (Gmail, or a Workspace account's `hd`), which is also the domain an allow-list
  *   checks there.
@@ -28,7 +30,6 @@ import type {
 } from "@audit/component-sdk/server"
 import {
   createLocalJWKSet,
-  decodeProtectedHeader,
   errors,
   type JSONWebKeySet,
   jwtVerify,
@@ -58,8 +59,8 @@ const KEY_TYPES: Record<string, string> = { RS: "RSA", PS: "RSA", ES: "EC", Ed: 
 /** Clock difference allowed between this server and the issuer. */
 const SKEW_SECONDS = 60
 const DISCOVERY_MS = 60 * 60_000
-/** A key id not in the JWKS makes it fetched again, once a minute per id at most. */
-const REFETCH_MS = 60_000
+/** How long the issuer's keys are trusted without asking again: a withdrawn key stops at most. */
+const KEYS_MS = 10 * 60_000
 
 const MULTI_TENANT_SEGMENTS: Record<string, true> = {
   common: true,
@@ -93,6 +94,13 @@ interface Discovery {
   readonly signingAlgorithms: ReadonlyArray<string> | null
   readonly tokenAuthMethods: ReadonlyArray<string> | null
   readonly issParameter: boolean
+}
+
+/** An issuer's JWKS as fetched, and when. */
+interface KeySet {
+  readonly at: number
+  readonly keys: JSONWebKeySet
+  readonly set: JWTVerifyGetKey
 }
 
 interface SessionRef {
@@ -277,9 +285,9 @@ const check = (name: LocalizedText, ok: boolean, message: LocalizedText): AuthCh
 
 export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
   const discoveries = new Map<string, { readonly at: number; readonly discovery: Discovery }>()
-  const keySets = new Map<string, { readonly keys: JSONWebKeySet; readonly set: JWTVerifyGetKey }>()
-  /** When a key id unknown to the cached JWKS last made it fetched again. */
-  const refetched = new Map<string, number>()
+  const keySets = new Map<string, KeySet>()
+  /** The fetch of a JWKS under way, which every sign-in needing it waits for. */
+  const fetching = new Map<string, Promise<KeySet>>()
 
   const getJson = async (url: string, headers: Record<string, string> = {}) => {
     const response = await auth.fetch(url, { headers: { accept: "application/json", ...headers } })
@@ -322,13 +330,21 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
     return discovery
   }
 
-  const fetchKeys = async (jwksUri: string) => {
-    const body = await getJson(jwksUri)
-    if (!Array.isArray(field(body, "keys"))) throw new Error(`${jwksUri} lists no keys`)
-    const keys = body as JSONWebKeySet
-    const entry = { keys, set: createLocalJWKSet(keys) }
-    keySets.set(jwksUri, entry)
-    return entry
+  /** The issuer's keys, fetched now; a fetch already under way is shared. */
+  const fetchKeys = (jwksUri: string): Promise<KeySet> => {
+    const running = fetching.get(jwksUri)
+    if (running !== undefined) return running
+    const started = getJson(jwksUri)
+      .then((body) => {
+        if (!Array.isArray(field(body, "keys"))) throw new Error(`${jwksUri} lists no keys`)
+        const keys = body as JSONWebKeySet
+        const entry: KeySet = { at: Date.now(), keys, set: createLocalJWKSet(keys) }
+        keySets.set(jwksUri, entry)
+        return entry
+      })
+      .finally(() => fetching.delete(jwksUri))
+    fetching.set(jwksUri, started)
+    return started
   }
 
   /**
@@ -343,33 +359,34 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       clockTolerance: SKEW_SECONDS,
       requiredClaims: ["sub", "iat", "exp"],
     }
-    const keys = keySets.get(discovery.jwksUri) ?? (await fetchKeys(discovery.jwksUri))
-    try {
-      return (await jwtVerify(idToken, keys.set, options)).payload
-    } catch (error) {
-      if (!(error instanceof errors.JWKSNoMatchingKey)) {
+    /** The claims, null for a token that does not check out, "stale" when newer keys might. */
+    const verifyWith = async (keys: KeySet) => {
+      try {
+        return (await jwtVerify(idToken, keys.set, options)).payload
+      } catch (error) {
+        if (
+          error instanceof errors.JWKSNoMatchingKey ||
+          error instanceof errors.JWSSignatureVerificationFailed
+        ) {
+          return "stale" as const
+        }
         if (error instanceof errors.JOSEError) return null
         throw error
       }
     }
-    // A key not seen yet: the issuer may have rotated its keys.
-    let kid: string
-    try {
-      kid = decodeProtectedHeader(idToken).kid ?? ""
-    } catch {
-      return null
-    }
-    const last = refetched.get(kid)
-    if (last !== undefined && Date.now() - last < REFETCH_MS) return null
-    refetched.set(kid, Date.now())
-    if (refetched.size > 100) refetched.clear()
-    const fresh = await fetchKeys(discovery.jwksUri)
-    try {
-      return (await jwtVerify(idToken, fresh.set, options)).payload
-    } catch (error) {
-      if (error instanceof errors.JOSEError) return null
-      throw error
-    }
+    const kept = keySets.get(discovery.jwksUri)
+    const keys =
+      kept !== undefined && Date.now() - kept.at < KEYS_MS
+        ? kept
+        : await fetchKeys(discovery.jwksUri)
+    const claims = await verifyWith(keys)
+    if (claims !== "stale") return claims
+    // Keys fetched for this very token have nothing newer to say.
+    if (keys !== kept) return null
+    // The issuer may have rotated its keys, with or without key ids. Tokens come only from its
+    // token endpoint, so nobody else can make this fetch happen.
+    const again = await verifyWith(await fetchKeys(discovery.jwksUri))
+    return again === "stale" ? null : again
   }
 
   /** Exchanges the code. Null when the issuer refused it (used, expired, another verifier). */
