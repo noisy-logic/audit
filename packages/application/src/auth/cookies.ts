@@ -42,6 +42,10 @@ export const flowCookieName = (url: URL): string =>
 export const stepCookieName = (url: URL): string =>
   secure(url) ? "__Host-audit_auth_step" : "audit_auth_step"
 
+/** The pre-login cookie an identity waits in until the person confirms they continue as it. */
+export const continueCookieName = (url: URL): string =>
+  secure(url) ? "__Host-audit_continue" : "audit_continue"
+
 /** At most this many cookies of one name are tried, so a flood of them costs nothing. */
 const MAX_CANDIDATES = 4
 

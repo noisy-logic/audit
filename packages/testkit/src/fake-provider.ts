@@ -198,6 +198,7 @@ export const makeFakeProvider = (options: FakeOptions = {}): FakeProvider => {
     ...(options.redirect === true
       ? {
           redirect: {
+            confirmSignIn: false,
             authorizationUrl: (start) =>
               call(() => {
                 control.issuer = issuerOf(start.settings)

@@ -300,6 +300,12 @@ relayed. Each call is limited to 20 seconds; one that fails or times out is a 50
   ever read or forwarded. Every session is checked with `get-session?disableCookieCache=true`
   every 5 minutes, so a ban or a deletion there ends it here. Requests made for a browser carry its
   user agent, `Sec-CH-UA-Platform` and address, which their better-auth-scjwt binding checks.
+  Their site's session is a cookie on the parent domain, which any host of that domain can set,
+  for a longer path too. When it comes more than once it is refused, and when it comes once the
+  person sees whom it signs in as and confirms ("Continue as …") before a session begins; the
+  identity waits sealed in a cookie of core's for 5 minutes. What remains: someone who controls
+  a sibling host can still offer a browser without a session of its own their account, which the
+  person has to notice on that page.
 - **Password service** (`auth-password-api`): every request is signed with a shared secret
   (HMAC-SHA256 over the time, a request id, the route and the body); the service refuses old,
   wrongly signed or repeated requests. Every `200` answer is signed back over the request id and

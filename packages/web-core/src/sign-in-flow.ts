@@ -7,6 +7,7 @@
  * page offers to try again rather than to fix the input.
  */
 import type {
+  RedirectContinue,
   SecondFactorMethod,
   SignInDescription,
   SignInMethod,
@@ -41,6 +42,17 @@ export type SignInState =
       readonly busy: boolean
       readonly problem: SignInProblem | null
     }
+  /**
+   * A session the browser already held came back: whom it signs in as, which the person confirms
+   * ("Continue as …") or declines. Someone else may have set it, so nothing happens without a yes.
+   */
+  | {
+      readonly _tag: "Continue"
+      readonly email: string | null
+      readonly name: string | null
+      readonly busy: boolean
+      readonly problem: SignInProblem | null
+    }
   /** The browser is on its way to the provider. */
   | { readonly _tag: "Redirecting" }
   /** The provider is not loaded or not answering: try again later. */
@@ -67,13 +79,19 @@ export interface SignInDeps {
   readonly assert: (options: unknown) => Promise<unknown | null>
   readonly passkey: (response: unknown) => Promise<SignInResult>
   readonly redirectStart: (returnTo: string | undefined) => Promise<{ url: string }>
+  readonly continueShow: () => Promise<RedirectContinue>
+  readonly continueConfirm: () => Promise<SignInResult>
+  readonly continueDecline: () => Promise<void>
   readonly navigate: (url: string) => void
 }
 
 export interface SignInFlow {
   readonly state: () => SignInState
-  /** Loads the description; `redirectError` is the `error` query of a redirect that came back. */
-  readonly start: (redirectError?: string | null) => Promise<void>
+  /**
+   * Loads the description; `redirectError` is the `error` query of a redirect that came back, and
+   * `continuing` its `continue` query (a session the browser held, waiting for a yes).
+   */
+  readonly start: (redirectError?: string | null, continuing?: boolean) => Promise<void>
   readonly credentials: (email: string, password: string) => Promise<void>
   readonly secondFactor: (
     method: SecondFactorMethod,
@@ -82,6 +100,10 @@ export interface SignInFlow {
   ) => Promise<void>
   readonly passkey: () => Promise<void>
   readonly redirect: (returnTo?: string) => Promise<void>
+  /** Yes to "Continue as …": signs in and goes where the redirect was to end. */
+  readonly continueAs: () => Promise<void>
+  /** No to "Continue as …": back to the ways to sign in. */
+  readonly decline: () => Promise<void>
   /** Back to the ways to sign in, from the second step. */
   readonly back: () => void
 }
@@ -116,8 +138,12 @@ export const createSignInFlow = (
     set({ _tag: "Choose", label: description.label, methods: description.methods, busy, problem })
   }
   const busy = () => {
-    if (state._tag === "Choose" || state._tag === "SecondStep") set({ ...state, busy: true })
+    if (state._tag === "Choose" || state._tag === "SecondStep" || state._tag === "Continue") {
+      set({ ...state, busy: true })
+    }
   }
+  /** Where a confirmed "Continue as …" goes once signed in. */
+  let continueTo = "/"
   /** Where an answer leads, and where a refusal leaves the person. */
   const settle = async (attempt: Promise<SignInResult>, from: "Choose" | "SecondStep") => {
     try {
@@ -143,7 +169,7 @@ export const createSignInFlow = (
 
   return {
     state: () => state,
-    start: async (redirectError) => {
+    start: async (redirectError, continuing) => {
       set({ _tag: "Loading" })
       try {
         description = await deps.describe()
@@ -154,6 +180,22 @@ export const createSignInFlow = (
       if (description.status === "recovery") return set({ _tag: "Recovery" })
       if (description.status === "unavailable") return set({ _tag: "Unavailable" })
       if (redirectError === "unavailable") return set({ _tag: "Unavailable" })
+      if (continuing === true) {
+        try {
+          const pending = await deps.continueShow()
+          continueTo = pending.returnTo
+          return set({
+            _tag: "Continue",
+            email: pending.email,
+            name: pending.name,
+            busy: false,
+            problem: null,
+          })
+        } catch (error) {
+          const problem = problemOf(error)
+          return problem === "unavailable" ? set({ _tag: "Unavailable" }) : choose(problem)
+        }
+      }
       choose(
         redirectError === undefined || redirectError === null
           ? null
@@ -192,6 +234,16 @@ export const createSignInFlow = (
         return problem === "unavailable" ? set({ _tag: "Unavailable" }) : choose(problem)
       }
     },
+    continueAs: async () => {
+      busy()
+      await settle(deps.continueConfirm(), "Choose")
+      if (state._tag === "SignedIn") deps.navigate(continueTo)
+    },
+    decline: async () => {
+      busy()
+      await deps.continueDecline().catch(() => undefined)
+      choose(null)
+    },
     back: () => choose(null),
   }
 }
@@ -220,5 +272,8 @@ export const liveSignInDeps = (): SignInDeps => ({
         payload: { purpose: "sign_in", ...(returnTo === undefined ? {} : { returnTo }) },
       }),
     ),
+  continueShow: () => callApi((api) => api.auth.redirectContinueShow()),
+  continueConfirm: () => callApi((api) => api.auth.redirectContinue()),
+  continueDecline: () => callApi((api) => api.auth.redirectContinueDecline()),
   navigate: (url) => window.location.assign(url),
 })

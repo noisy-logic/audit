@@ -89,7 +89,13 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
     ip: request.headers.get(CLIENT_IP_HEADER),
     userAgent: request.headers.get("user-agent"),
     platform: request.headers.get(CLIENT_PLATFORM_HEADER),
-    cookie: (name) => (ownCookies.has(name) ? undefined : cookieValues(request.headers, name)[0]),
+    // A cookie sent more than once was set again by someone else (another host of the parent
+    // domain, for a longer path): which one is the browser's own is unknowable, so neither counts.
+    cookie: (name) => {
+      if (ownCookies.has(name)) return undefined
+      const values = cookieValues(request.headers, name)
+      return values.length === 1 ? values[0] : undefined
+    },
   })
 
   const identityOf = (identity: AuthIdentity) =>
@@ -247,6 +253,7 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
       ? {}
       : {
           redirect: {
+            confirmSignIn: redirect.confirmSignIn === true,
             authorizationUrl: (start) =>
               call("authorization URL", () =>
                 redirect.authorizationUrl({ ...start, settings: asSettings(start.settings) }),

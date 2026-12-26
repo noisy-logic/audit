@@ -55,7 +55,9 @@ For a company that runs [Better Auth](https://www.better-auth.com) for its own s
      backup codes) is asked here as the second step.
    - **Their site's session** (`sharedSession`): offers "Continue with your <site> session" when
      both run under one parent domain and their cookie is set for it (`crossSubDomainCookies`).
-     Name the button (`siteName`). For confirming it is you, give their **sign-in page**.
+     Name the button (`siteName`). For confirming it is you, give their **sign-in page**. People
+     see whom their session signs in as and confirm it: any host of the parent domain can set that
+     cookie, so only give other teams' hosts under it to people you trust.
    - **Header tokens** when their tokens travel in a header rather than a cookie.
    - **Second-factor field**: for their site's session, the field of their session that records a
      second factor, if they keep one.

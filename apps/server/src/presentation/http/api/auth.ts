@@ -17,7 +17,12 @@ import {
   unlinkIdentity,
 } from "@audit/application/auth/links"
 import { reauthenticate } from "@audit/application/auth/reauth"
-import { startRedirect } from "@audit/application/auth/redirect"
+import {
+  confirmContinue,
+  declineContinue,
+  showContinue,
+  startRedirect,
+} from "@audit/application/auth/redirect"
 import {
   describeSignIn,
   passkeyOptions,
@@ -80,6 +85,10 @@ export const authHandlers: GroupHandlers<"auth", HandlerServices> = {
             }
       return yield* withCookies(yield* startRedirect(payload, request, owner))
     }),
+  redirectContinueShow: () => Effect.flatMap(providerRequest, showContinue),
+  redirectContinue: () =>
+    providerRequest.pipe(Effect.flatMap(confirmContinue), Effect.flatMap(withCookies)),
+  redirectContinueDecline: () => Effect.flatMap(declineContinue, withCookies),
   signOut: () =>
     providerRequest.pipe(
       Effect.flatMap((request) => signOut(request.headers)),

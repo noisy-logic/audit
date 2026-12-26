@@ -149,6 +149,14 @@ const continueWithTheirSession = async (browser: Browser, extra: Record<string, 
   })
 }
 
+/** The page after their session came back: whom it continues as, then the person's yes. */
+const confirmContinue = async (browser: Browser, email: string) => {
+  const shown = await browser.json("GET", "/api/auth/redirect/continue")
+  expect(shown.body).toMatchObject({ email, returnTo: "/" })
+  const continued = await browser.json("POST", "/api/auth/redirect/continue")
+  expect(continued.body).toMatchObject({ _tag: "SignedIn" })
+}
+
 describe("without better-auth-scjwt", () => {
   let their: TheirServer
 
@@ -296,14 +304,39 @@ describe("without better-auth-scjwt", () => {
   test("continues with the session their own site set; only that cookie is read", async () => {
     const browser = new Browser(origin)
     const token = await signInAtTheirSite(their, browser, member.email)
+
+    // A second cookie of that name, planted for a longer path by a sibling host, is sent first:
+    // with two, the app trusts neither.
+    const planted = new Browser(origin)
+    const attackers = await signInAtTheirSite(their, planted, owner.email)
+    // The planted value first, the browser's own after it, under one name.
+    planted.cookies.set(
+      "better-auth.session_token",
+      `${attackers}; better-auth.session_token=${token}`,
+    )
+    expect((await continueWithTheirSession(planted)).headers.get("location")).toBe(
+      "/sign-in?error=refused",
+    )
+
     browser.cookies.set("better-auth.session_token", token)
     const back = await continueWithTheirSession(browser)
     expect(back.status).toBe(302)
-    expect(back.headers.get("location")).toBe("/")
+    // Their cookie may have been set by any host of the parent domain: nobody is signed in until
+    // the person saw whom it continues as and said yes.
+    expect(back.headers.get("location")).toBe("/sign-in?continue=1")
+    expect(await browser.me()).toBe(401)
+    await confirmContinue(browser, member.email)
     expect(await browser.me()).toBe(200)
     const names = back.headers.getSetCookie().map((header) => header.split("=", 1)[0])
     expect(names.every((name) => name?.startsWith("audit_"))).toBe(true)
     expect(browser.cookies.get("better-auth.session_token")).toBe(token)
+    // Said no: nothing is left to continue with.
+    const declined = new Browser(origin)
+    declined.cookies.set("better-auth.session_token", token)
+    await continueWithTheirSession(declined)
+    expect((await declined.send("DELETE", "/api/auth/redirect/continue")).status).toBe(204)
+    expect((await declined.send("POST", "/api/auth/redirect/continue")).status).toBe(401)
+    expect(await declined.me()).toBe(401)
 
     // Without their session there is nothing to continue with.
     const stranger = new Browser(origin)
@@ -327,7 +360,10 @@ describe("with better-auth-scjwt, tokens in a cookie", () => {
       "better-auth.session_token",
       await signInAtTheirSite(their, atTheirSite, member.email),
     )
-    expect((await continueWithTheirSession(atTheirSite)).headers.get("location")).toBe("/")
+    expect((await continueWithTheirSession(atTheirSite)).headers.get("location")).toBe(
+      "/sign-in?continue=1",
+    )
+    await confirmContinue(atTheirSite, member.email)
     await dueForRevalidation()
     expect(await atTheirSite.me()).toBe(200)
 
@@ -353,7 +389,10 @@ describe("with better-auth-scjwt, tokens in a cookie", () => {
     const atTheirSite = new Browser(origin)
     const token = await signInAtTheirSite(their, atTheirSite, member.email)
     atTheirSite.cookies.set("better-auth.session_token", token)
-    expect((await continueWithTheirSession(atTheirSite)).headers.get("location")).toBe("/")
+    expect((await continueWithTheirSession(atTheirSite)).headers.get("location")).toBe(
+      "/sign-in?continue=1",
+    )
+    await confirmContinue(atTheirSite, member.email)
 
     // The platform is part of the binding: a request without it is another browser there.
     const noPlatform = new Browser(origin)

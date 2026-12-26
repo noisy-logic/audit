@@ -127,6 +127,15 @@ export type RedirectStartInput = typeof RedirectStartInput.Type
 export const RedirectStarted = Schema.Struct({ url: Schema.String })
 export type RedirectStarted = typeof RedirectStarted.Type
 
+/** Whom a session the browser already held would sign in as, for the person to confirm. */
+export const RedirectContinue = Schema.Struct({
+  email: Schema.NullOr(Schema.String),
+  name: Schema.NullOr(Schema.String),
+  /** Where the browser goes once signed in. */
+  returnTo: Schema.String,
+})
+export type RedirectContinue = typeof RedirectContinue.Type
+
 export const SessionScope = Schema.Literals(["full", "recovery"])
 export type SessionScope = typeof SessionScope.Type
 

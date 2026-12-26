@@ -924,7 +924,10 @@ export interface AuthRequest {
   readonly userAgent: string | null
   /** `Sec-CH-UA-Platform` as the browser sent it, quotes included; `null` when it sent none. */
   readonly platform: string | null
-  /** A cookie the browser sent, by name. The app's own cookies are never given out. */
+  /**
+   * A cookie the browser sent, by name; `undefined` when it sent none or more than one of that
+   * name (another host of the parent domain can add one). The app's own are never given out.
+   */
   readonly cookie: (name: string) => string | undefined
 }
 
@@ -1038,6 +1041,12 @@ export interface AuthProviderDefinition {
     request: AuthRequest,
   ) => Promise<AuthStep>
   readonly redirect?: {
+    /**
+     * The identity comes from a session the browser already held (a cookie of a site under the
+     * same parent domain, say), which any host of that domain could have set: the person then
+     * sees whom they continue as and confirms before a session begins.
+     */
+    readonly confirmSignIn?: boolean
     readonly authorizationUrl: (start: AuthRedirectStart) => Promise<string>
     /** The identity, or `null` when the provider refused or the answer does not check out. */
     readonly callback: (callback: AuthRedirectCallback) => Promise<AuthIdentity | null>

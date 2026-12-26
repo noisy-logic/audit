@@ -615,6 +615,8 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
       verifyCode(configOf(settings), input.state, input.method, input.code, signalsOf(request)),
 
     redirect: {
+      // Their session cookie lives on the parent domain, where any sibling host can set one.
+      confirmSignIn: true,
       authorizationUrl: async (start) => {
         const config = configOf(start.settings)
         const back = new URL(start.redirectUri)

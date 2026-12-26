@@ -5,6 +5,10 @@
  * person (component changes, auth settings, role management, linking a privileged account) carry
  * it in the `Reauth-Proof` header, from `POST /api/auth/reauthenticate`.
  *
+ * A redirect provider whose identity comes from a session the browser already held sends the
+ * browser to `/sign-in?continue=1`: `GET /api/auth/redirect/continue` says whom it continues as,
+ * `POST` signs in after the person's yes, `DELETE` forgets it.
+ *
  * Three routes are not part of this contract, being browser navigations or the provider's own:
  * `GET /api/auth/redirect/callback` (a redirect provider sends the browser back here),
  * `GET /api/auth/recover/<token>` (the owner's recovery link from `audit auth recover`), and
@@ -28,6 +32,7 @@ import {
   ProviderSettingsSaved,
   ReauthenticateInput,
   ReauthProofIssued,
+  RedirectContinue,
   RedirectStarted,
   RedirectStartInput,
   SecondFactorInput,
@@ -91,6 +96,19 @@ export const AuthApi = HttpApiGroup.make("auth")
       error: [Forbidden, AuthUnavailable, ValidationError, Unauthorized, RateLimited],
     }),
   )
+  .add(
+    HttpApiEndpoint.get("redirectContinueShow", "/api/auth/redirect/continue", {
+      success: RedirectContinue,
+      error: [Unauthorized],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("redirectContinue", "/api/auth/redirect/continue", {
+      success: SignInResult,
+      error: SignInErrors,
+    }),
+  )
+  .add(HttpApiEndpoint.delete("redirectContinueDecline", "/api/auth/redirect/continue"))
   .add(
     HttpApiEndpoint.post("signOut", "/api/auth/sign-out", {
       success: SignedOut,

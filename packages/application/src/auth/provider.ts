@@ -94,6 +94,11 @@ export interface RedirectCallback {
 }
 
 export interface RedirectSignIn {
+  /**
+   * The identity comes from a session the browser already held, not a sign-in it just made at the
+   * provider: someone else may have set it. The person sees whom it continues as and confirms.
+   */
+  readonly confirmSignIn: boolean
   readonly authorizationUrl: (start: RedirectStart) => Effect.Effect<string, AuthUnavailable>
   readonly callback: (
     callback: RedirectCallback,

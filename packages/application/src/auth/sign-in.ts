@@ -16,7 +16,7 @@ import { AuthUnavailable, RateLimited, Unauthorized, ValidationError } from "@au
 import type { UserId } from "@audit/domain/ids"
 import { defaultWorkspaceSettings, policyRequiresTwoFactor } from "@audit/domain/identity/schema"
 import { isPrivileged } from "@audit/domain/permissions"
-import { Context, Effect, Layer, Redacted, Schema } from "effect"
+import { Context, Effect, Layer, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { normalizeEmail } from "../identity/accounts.ts"
@@ -26,9 +26,8 @@ import { issueSession } from "../identity/sessions.ts"
 import { makeSignInLockout, type SignInLockout } from "../identity/signin-lockout.ts"
 import { AppConfig } from "../shared/config.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
-import { Secrets } from "../shared/secrets.ts"
 import { record } from "../trail.ts"
-import { CLIENT_IP_HEADER, cookieValues, serializeCookie, stepCookieName } from "./cookies.ts"
+import { CLIENT_IP_HEADER, serializeCookie, stepCookieName } from "./cookies.ts"
 import { type Refusal, resolveIdentity } from "./linking.ts"
 import { AuthStore, type AuthStateRecord } from "./ports.ts"
 import {
@@ -39,6 +38,7 @@ import {
   type SignInStep,
 } from "./provider.ts"
 import { openSettings } from "./provider-settings.ts"
+import { openSealedCookies, sealedCookie } from "./sealed-cookie.ts"
 import { activeProvider } from "./state.ts"
 
 /** The failure limits shared by every sign-in of this process. */
@@ -265,21 +265,13 @@ interface PendingStep {
 /** The second step this browser is in, from core's sealed cookie; null when none is open. */
 const pendingStep = (request: SignInRequest, provider: string) =>
   Effect.gen(function* () {
-    const secrets = yield* Secrets
     const url = (yield* AppConfig).url
-    for (const value of cookieValues(request.headers, stepCookieName(url))) {
-      const [nonce, ciphertext] = value.split(".")
-      if (nonce === undefined || ciphertext === undefined) continue
-      const opened = yield* secrets.open(STEP_PURPOSE, { nonce, ciphertext }).pipe(
-        Effect.map((plain) => JSON.parse(Redacted.value(plain)) as PendingStep),
-        // Not sealed by this server (or under another secret): not a step.
-        Effect.catchDefect(() => Effect.succeed(null)),
-      )
-      if (opened !== null && opened.provider === provider && opened.until > Date.now()) {
-        return opened
-      }
-    }
-    return null
+    const steps = yield* openSealedCookies<PendingStep>(
+      request.headers,
+      stepCookieName(url),
+      STEP_PURPOSE,
+    )
+    return steps.find((step) => step.provider === provider && step.until > Date.now()) ?? null
   })
 
 /**
@@ -310,17 +302,9 @@ const completeStep = (
         email: normalizeEmail(attempt.email),
         until: Date.now() + STEP_SECONDS * 1000,
       }
-      const sealed = yield* (yield* Secrets).seal(STEP_PURPOSE, JSON.stringify(pending))
       const issued: Issued<SignInResult> = {
         value: { _tag: "SecondFactor", methods: step.methods },
-        setCookies: [
-          serializeCookie(
-            url,
-            stepCookieName(url),
-            `${sealed.nonce}.${sealed.ciphertext}`,
-            STEP_SECONDS,
-          ),
-        ],
+        setCookies: [yield* sealedCookie(stepCookieName(url), STEP_PURPOSE, pending, STEP_SECONDS)],
       }
       return issued
     }
@@ -337,23 +321,40 @@ const completeStep = (
     }
     const stepCookies =
       attempt?.by === "code" ? [serializeCookie(url, stepCookieName(url), "", 0)] : []
-    const finished = yield* finishSignIn(provider, state, step.identity, request, [
+    const issued = yield* signInAs(provider, state, step.identity, request, [
       ...step.setCookies,
       ...stepCookies,
     ])
+    if (issued === null) {
+      if (attempt !== null) guard.lockout.recordFailure(attempt.email, ip)
+      return yield* new Unauthorized({ message: CREDENTIALS_REFUSED })
+    }
+    if (attempt !== null) guard.lockout.recordSuccess(attempt.email, ip)
+    return issued
+  })
+
+/**
+ * A session for `identity`, as the sign-in answer; null when it is refused (answered like a wrong
+ * password by the caller). A switch meanwhile is unavailable.
+ */
+export const signInAs = (
+  provider: AuthProvider,
+  state: AuthStateRecord,
+  identity: ProvenIdentity,
+  request: SignInRequest,
+  setCookies: SetCookies,
+) =>
+  Effect.gen(function* () {
+    const finished = yield* finishSignIn(provider, state, identity, request, setCookies)
     if (finished._tag === "Refused" && finished.reason === "switched") {
       return yield* new AuthUnavailable({
         message: "The sign-in provider changed while signing in; sign in again",
       })
     }
-    if (finished._tag === "Refused") {
-      if (attempt !== null) guard.lockout.recordFailure(attempt.email, ip)
-      return yield* new Unauthorized({ message: CREDENTIALS_REFUSED })
-    }
-    if (attempt !== null) guard.lockout.recordSuccess(attempt.email, ip)
+    if (finished._tag === "Refused") return null
     // What the new session may open; `Sessions` decides the same way on every request.
     const satisfied =
-      step.identity.mfaAt !== null ||
+      identity.mfaAt !== null ||
       (yield* (yield* AuthStore).providerSettings(provider.id)).mfaByProvider
     const issued: Issued<SignInResult> = {
       value: {
