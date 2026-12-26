@@ -390,7 +390,14 @@ test("a room's share address is a card for who may read the room, at the address
     state: "visible",
     card: { title: "Cosmos", url: address },
   })
-  expect(await card(gus)).toMatchObject({ state: "visible", card: { title: "Cosmos" } })
+  // Gus, a guest, cannot read the public channel the address is written in: there the key is
+  // hidden for him, while the address he writes himself shows the room he may read.
+  expect(await card(gus)).toEqual({ state: "hidden" })
+  expect(
+    await json<ReadonlyArray<unknown>>(
+      await gus.api().post("/api/links/preview", { addresses: [address] }),
+    ),
+  ).toMatchObject([{ key, view: { state: "visible", card: { title: "Cosmos" } } }])
   expect(await card(sam)).toEqual({ state: "hidden" })
   // Backlinks name the message to everyone who may read it, whether or not they see the room.
   const named = async (person: Someone) =>
