@@ -17,6 +17,7 @@ import {
   AiConversation,
   AiConversationDetail,
   AiPreferences,
+  AiPreferencesInput,
   AiProposal,
   AiProvider,
   AiProviderInput,
@@ -166,7 +167,7 @@ export const AiApi = HttpApiGroup.make("ai")
   )
   .add(
     HttpApiEndpoint.patch("updatePreferences", "/api/ai/preferences", {
-      payload: AiPreferences,
+      payload: AiPreferencesInput,
       success: AiPreferences,
       error: [Forbidden, ValidationError, Conflict],
     }),

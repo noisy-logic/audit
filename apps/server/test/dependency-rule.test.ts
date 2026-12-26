@@ -10,8 +10,9 @@
  *   only through its entry modules (the app, socket and job wiring), never its internals, and do
  *   no HTTP routing themselves (no `hono`).
  * - `packages/db` (schema and migrations) is a leaf: Drizzle only.
- * - `packages/editor` and `packages/i18n` are libraries shared by the web and the server: no
- *   `@audit/*` package and no runtime (`bun`, `node:*`, `Bun.`). Their own tests are not scanned.
+ * - `packages/editor`, `packages/genui` and `packages/i18n` are libraries shared by the web and the
+ *   server: no `@audit/*` package and no runtime (`bun`, `node:*`, `Bun.`). Their own tests are not
+ *   scanned.
  */
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -62,7 +63,13 @@ const allowOnly =
   (specifier: string, target: string | undefined): string | undefined =>
     target !== undefined || allowed(specifier) ? undefined : specifier
 
-const APPLICATION_ALLOWED = ["@audit/domain", "@audit/editor", "@audit/i18n", "rrule-temporal"]
+const APPLICATION_ALLOWED = [
+  "@audit/domain",
+  "@audit/editor",
+  "@audit/genui",
+  "@audit/i18n",
+  "rrule-temporal",
+]
 
 const INFRASTRUCTURE_FORBIDDEN = ["@audit/contracts", "@audit/server", "@audit/web", "hono"]
 
@@ -176,6 +183,14 @@ const scopes: ReadonlyArray<Scope> = [
     name: "editor",
     dir: "packages/editor/src",
     packageDir: "packages/editor",
+    forbidBun: true,
+    excludes: isTestFile,
+    violates: sharedLibrary,
+  },
+  {
+    name: "genui",
+    dir: "packages/genui/src",
+    packageDir: "packages/genui",
     forbidBun: true,
     excludes: isTestFile,
     violates: sharedLibrary,

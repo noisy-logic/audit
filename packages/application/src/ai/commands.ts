@@ -111,6 +111,7 @@ export const updateSettings = Command.make("ai.updateSettings", {
           conversationRetentionDays: input.conversationRetentionDays,
           defaultProviderId: input.defaultProviderId,
           embeddingProviderId: input.embeddingProviderId,
+          generativeUi: input.generativeUi,
         },
       })
       return input

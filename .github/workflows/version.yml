@@ -27,6 +27,11 @@ permissions:
   pull-requests: write
   actions: write
 
+# No dependency reports installs or use to a third party (OpenUI's lang-core, for one).
+env:
+  OPENUI_TELEMETRY_DISABLED: "1"
+  DO_NOT_TRACK: "1"
+
 jobs:
   version:
     runs-on: ubuntu-latest

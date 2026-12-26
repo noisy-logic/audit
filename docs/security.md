@@ -158,6 +158,30 @@ approve; they run with that user's permissions. See the [AI assistant guide](/us
 **Known gap:** outbound requests to an AI provider `baseUrl` and to `SMTP_URL` are not restricted by
 host or address. Only trusted administrators should set them.
 
+### Generated answers
+
+Generated blocks are model output and may repeat text other people wrote, so they are treated as
+hostile:
+
+- The program is parsed, never evaluated as code. Only the components of the shared library render;
+  queries, mutations, variables, expressions, `@Run`, `@Set`, `@Reset` and stored-message markers
+  make the block fall back to its text version. Size, nesting, reference cycles and the number of
+  rows, points and items are bounded.
+- Buttons can only send a visible message as the person (on click, never on their own), open an
+  `https`, `http` or workspace link (no `javascript:`, `data:`, protocol-relative or credentialed
+  URLs; other sites open in a new tab with `noopener noreferrer` and show their host), or copy
+  text. There are no images, and the content security policy already limits the page to requests
+  to its own origin.
+- Markdown in blocks goes through the same renderer and link checks as every other AI reply; links
+  to items load with the reader's own access.
+- Text that leaves an answer (tool arguments for proposals, copies, inserts, exports, history sent
+  to the model with the feature off) is the plain-Markdown text version.
+- No request goes to OpenUI or any other third party: only `@openuidev/react-lang` and
+  `@openuidev/lang-core` are used, their install script is not run (they are not trusted
+  dependencies), `OPENUI_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1` are set in the image, CI and the
+  dev shell and forced by the server at start, and the devtools widget is replaced by an empty
+  module in every build.
+
 ## Reporting
 
 Report vulnerabilities to the repository maintainers privately before public disclosure.

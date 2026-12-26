@@ -55,6 +55,15 @@ export interface StoredAiSettings {
   readonly monthlyTokenBudget: number | null
   readonly conversationRetentionDays: number
   readonly features: Partial<AiFeatureFlags>
+  readonly generativeUi: boolean
+}
+
+/** One person's stored AI preferences. */
+export interface StoredAiPreferences {
+  /** Tools that run without a proposal. */
+  readonly autoApproveTools: ReadonlyArray<string>
+  /** Their own switch for generated blocks in answers. */
+  readonly generativeUi: boolean
 }
 
 export type AiProviderStatus = "untested" | "ok" | "failed"
@@ -237,13 +246,12 @@ export interface AiConversationStoreShape {
   ) => Effect.Effect<ReadonlyArray<StoredMessage>>
   /** Inserts the message and marks the conversation active now. */
   readonly insertMessage: (message: NewMessage) => Effect.Effect<void>
-  /** The tools `userId` lets run without a proposal, or `undefined` when never saved. */
-  readonly findAutoApproveTools: (
+  /** `userId`'s AI preferences, or `undefined` when they never saved any. */
+  readonly findPreferences: (userId: UserId) => Effect.Effect<StoredAiPreferences | undefined>
+  /** Upserts `userId`'s AI preferences. */
+  readonly savePreferences: (
     userId: UserId,
-  ) => Effect.Effect<ReadonlyArray<string> | undefined>
-  readonly saveAutoApproveTools: (
-    userId: UserId,
-    tools: ReadonlyArray<string>,
+    preferences: StoredAiPreferences,
   ) => Effect.Effect<void>
 }
 

@@ -32,6 +32,10 @@ msgstr ""
 msgid "(edited)"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "(opens in a new tab)"
+msgstr ""
+
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 msgid "(unread)"
 msgstr ""
@@ -177,11 +181,6 @@ msgstr ""
 msgid "{0} comments"
 msgstr ""
 
-#. placeholder {0}: grants.length
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-#~ msgid "{0} containers"
-#~ msgstr ""
-
 #. placeholder {0}: node.docs
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 msgid "{0} docs"
@@ -190,11 +189,6 @@ msgstr ""
 #. placeholder {0}: data.trailEvents
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "{0} events recorded."
-#~ msgstr ""
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-#~ msgid "{0} invites"
 #~ msgstr ""
 
 #. placeholder {0}: keyOf(active)
@@ -212,11 +206,6 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 msgid "{0} is viewing"
 msgstr ""
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "{0} members"
-#~ msgstr ""
 
 #. placeholder {0}: channel.mentions
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -269,35 +258,11 @@ msgstr ""
 msgid "{0} of {1, plural, one {# team} other {# teams}}"
 msgstr ""
 
-#. placeholder {0}: grants.length
-#. placeholder {1}: person.data.grants.length
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-#~ msgid "{0} of {1} containers"
-#~ msgstr ""
-
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 msgid "{0} of {1} done"
 msgstr ""
-
-#. placeholder {0}: filtered.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.invites.tsx
-#~ msgid "{0} of {1} invites"
-#~ msgstr ""
-
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "{0} of {1} members"
-#~ msgstr ""
-
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-#~ msgid "{0} of {1} projects"
-#~ msgstr ""
 
 #. placeholder {0}: card.subtasksDone
 #. placeholder {0}: task.subtasksDone
@@ -308,27 +273,10 @@ msgstr ""
 msgid "{0} of {1} subtasks done"
 msgstr ""
 
-#. placeholder {0}: shown.length
-#. placeholder {1}: all.length
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#~ msgid "{0} of {1} teams"
-#~ msgstr ""
-
 #. placeholder {0}: formatBytes(i18n.locale, data.usedBytes)
 #. placeholder {1}: formatBytes(i18n.locale, data.quotaBytes)
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 #~ msgid "{0} of {1} used"
-#~ msgstr ""
-
-#. placeholder {0}: data.storage.orphanedFiles
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{0} orphaned files can be removed"
-#~ msgstr ""
-
-#. placeholder {0}: data.owners
-#. placeholder {1}: data.admins
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{0} owners, {1} admins"
 #~ msgstr ""
 
 #. placeholder {0}: data.owners
@@ -336,11 +284,6 @@ msgstr ""
 #. placeholder {2}: data.pendingInvites
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "{0} owners, {1} admins, {2} pending invites"
-#~ msgstr ""
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.projects.tsx
-#~ msgid "{0} projects"
 #~ msgstr ""
 
 #. placeholder {0}: message.replyCount
@@ -357,22 +300,12 @@ msgstr ""
 msgid "{0} restricted children need their own grant"
 msgstr ""
 
-#. placeholder {0}: signups.data?.length ?? 0
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{0} sign-up requests are waiting"
-#~ msgstr ""
-
 #. placeholder {0}: column.taskCount
 #. placeholder {0}: node.tasks
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 msgid "{0} tasks"
 msgstr ""
-
-#. placeholder {0}: all.length
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#~ msgid "{0} teams"
-#~ msgstr ""
 
 #. placeholder {0}: channel.unread
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -493,6 +426,10 @@ msgstr ""
 msgid "{hidden, plural, one {+# more} other {+# more}}"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "{hidden} more rows not shown."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 msgid "{idleDays} days"
 msgstr ""
@@ -562,13 +499,13 @@ msgstr ""
 msgid "{used} of {quota} used"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.index.tsx
-msgid "{withoutTwoFactor, plural, one {# active member has no two-factor} other {# active members have no two-factor}}"
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "{used} of this month's AI budget used"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
-#~ msgid "{withoutTwoFactor} active members have no two-factor"
-#~ msgstr ""
+msgid "{withoutTwoFactor, plural, one {# active member has no two-factor} other {# active members have no two-factor}}"
+msgstr ""
 
 #: ../../apps/web/src/components/tags/tag-filter.tsx
 msgid "#tag"
@@ -701,6 +638,7 @@ msgid "Accepted"
 msgstr ""
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Access"
 msgstr ""
 
@@ -863,6 +801,10 @@ msgstr ""
 msgid "Add member"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Add one below, then choose it as the default provider."
+msgstr ""
+
 #: ../../apps/web/src/components/chat/channel-details.tsx
 msgid "Add or remove people"
 msgstr ""
@@ -950,6 +892,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 msgid "AI actions"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "AI budget used"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
@@ -1084,6 +1030,18 @@ msgstr ""
 msgid "and {hidden} more"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Answers"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Answers can include tables, charts, key figures and buttons that ask a follow-up question. Turn this off to get every answer as text; earlier answers are shown as text too."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
+msgstr ""
+
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Any label"
 #~ msgstr ""
@@ -1097,6 +1055,7 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
+#: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "Anyone"
 #~ msgstr ""
 
@@ -1215,6 +1174,10 @@ msgstr ""
 msgid "Ascending"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "Ask"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.p.$key.tsx
 msgid "Ask a project manager for access, or pick another project."
 msgstr ""
@@ -1281,12 +1244,13 @@ msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #: ../../apps/web/src/components/shell/app-header.tsx
+#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Assistant"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
 msgid "Assistant settings"
 msgstr ""
 
@@ -1358,7 +1322,7 @@ msgstr ""
 msgid "Author"
 msgstr ""
 
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Auto-approve these actions"
 msgstr ""
 
@@ -1700,6 +1664,10 @@ msgstr ""
 msgid "Changes since the previous version"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Changes without review"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Changing the base URL requires re-entering the API key."
 msgstr ""
@@ -1826,8 +1794,8 @@ msgid "Choose a board"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
-msgid "Choose a conversation"
-msgstr ""
+#~ msgid "Choose a conversation"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/reset-password.tsx
 msgid "Choose a new password for your account."
@@ -1947,6 +1915,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Close the active tab"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Close the assistant"
 msgstr ""
 
 #: ../../apps/web/src/components/chat/thread-panel.tsx
@@ -2147,6 +2119,10 @@ msgstr ""
 msgid "Conversation"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Conversation deleted."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 msgid "Conversations unused for longer than this are deleted, with their messages."
 msgstr ""
@@ -2162,6 +2138,8 @@ msgid "Copied as Markdown"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "Copied."
 msgstr ""
 
@@ -2172,6 +2150,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Copy"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+msgid "Copy answer"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
@@ -2189,6 +2171,8 @@ msgid "Copy email"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/components/ai/generated/library.tsx
 msgid "Copy failed. Select the text and copy it manually."
 msgstr ""
 
@@ -2937,6 +2921,10 @@ msgstr ""
 msgid "Duplicates"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Each one can be turned off on its own."
+msgstr ""
+
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
@@ -3534,6 +3522,19 @@ msgstr ""
 msgid "Generate new backup codes"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Generated answers"
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "Generated answers are off for this workspace. An admin must turn them on first."
+msgstr ""
+
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "Generated content"
+msgstr ""
+
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 msgid "Get notified of new replies"
 msgstr ""
@@ -3712,8 +3713,16 @@ msgstr ""
 msgid "How long people stay signed in, and who must use two-factor authentication. Changes apply to new sessions."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "How the AI assistant answers you."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 msgid "How the app looks on this device. Other devices keep their own."
+msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "How the assistant and summaries present what they find."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
@@ -4172,6 +4181,10 @@ msgstr ""
 msgid "Light theme"
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Limits"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/linked-items.tsx
 #: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
@@ -4221,7 +4234,7 @@ msgstr ""
 msgid "Link items"
 msgstr ""
 
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Link items without review"
 msgstr ""
 
@@ -4860,8 +4873,8 @@ msgid "Never ends"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
-msgid "New"
-msgstr ""
+#~ msgid "New"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 msgid "New activity"
@@ -4899,6 +4912,10 @@ msgstr ""
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
 msgid "notify.comment_added"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "New conversation"
 msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
@@ -5020,6 +5037,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Next tab"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "no"
 msgstr ""
 
 #: ../../apps/web/src/components/feedback.tsx
@@ -5320,8 +5341,12 @@ msgid "No projects yet"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
-msgid "No providers yet. Add one below."
+msgid "No providers yet"
 msgstr ""
+
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+#~ msgid "No providers yet. Add one below."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/task-panel/relations.tsx
 msgid "No relations yet."
@@ -5969,6 +5994,10 @@ msgstr ""
 msgid "Part of a repeating series."
 msgstr ""
 
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "Part of this answer is shown as text."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Passkey added"
 msgstr ""
@@ -6373,6 +6402,10 @@ msgstr ""
 msgid "QR code for your authenticator app"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "Questions"
+msgstr ""
+
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 msgid "Quick search"
 msgstr ""
@@ -6614,11 +6647,6 @@ msgstr ""
 msgid "Remove the passkey {0}?"
 msgstr ""
 
-#. placeholder {0}: cleanup.data?.purged ?? 0
-#: ../../apps/web/src/routes/_app.admin.storage.tsx
-#~ msgid "Removed {0} files."
-#~ msgstr ""
-
 #: ../../apps/web/src/components/actions/message-actions.ts
 msgid "Removed from saved"
 msgstr ""
@@ -6729,6 +6757,10 @@ msgstr ""
 
 #: ../ui/src/sidebar.tsx
 msgid "Resize sidebar"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Resize the assistant"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
@@ -7185,7 +7217,7 @@ msgstr ""
 msgid "Send a test email"
 msgstr ""
 
-#: ../../apps/web/src/components/ai/assistant-parts.tsx
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
 msgid "Send drafted messages without review"
 msgstr ""
 
@@ -7206,6 +7238,10 @@ msgstr ""
 #: ../../apps/web/src/routes/forgot-password.tsx
 #: ../../apps/web/src/routes/signup.tsx
 msgid "Sending…"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "Sends: “{message}”"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
@@ -7357,6 +7393,10 @@ msgstr ""
 msgid "Show task due dates"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/generated/charts.tsx
+msgid "Show the data"
+msgstr ""
+
 #: ../../apps/web/src/components/shortcuts-help.tsx
 msgid "Show this list"
 msgstr ""
@@ -7394,10 +7434,6 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out"
 msgstr ""
-
-#: ../../apps/web/src/routes/_app.settings.security.tsx
-#~ msgid "Sign out {others} other sessions?"
-#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 msgid "Sign out all other sessions?"
@@ -7947,6 +7983,10 @@ msgstr ""
 msgid "The assistant is turned off for this workspace."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.settings.assistant.tsx
+msgid "The assistant proposes every change for your approval. These low-risk ones can run at once instead."
+msgstr ""
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 msgid "The assistant replied."
 msgstr ""
@@ -8132,6 +8172,10 @@ msgstr ""
 msgid "The provider and its stored key are removed. Features that use it stop working until another provider is chosen."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "The provider that answers, and the one that indexes for semantic search."
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 msgid "The repeat end date is before the start."
 msgstr ""
@@ -8224,6 +8268,10 @@ msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 msgid "This browser does not support push notifications."
+msgstr ""
+
+#: ../../apps/web/src/components/ai/generated/library.tsx
+msgid "This button's action is not allowed."
 msgstr ""
 
 #: ../../apps/web/src/components/actions/shared.ts
@@ -8701,6 +8749,10 @@ msgstr ""
 msgid "Untitled"
 msgstr ""
 
+#: ../../apps/web/src/components/ai/assistant-panel.tsx
+msgid "Untitled conversation"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/outline-pane.tsx
 msgid "Untitled heading"
 msgstr ""
@@ -8984,6 +9036,10 @@ msgstr ""
 msgid "Who may invite people. How long audit records are kept is under <0>retention</0>."
 msgstr ""
 
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+msgid "Who may use AI in this workspace."
+msgstr ""
+
 #: ../../apps/web/src/components/project-create-dialog.tsx
 msgid "Whole workspace"
 msgstr ""
@@ -9071,6 +9127,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
 msgid "Yearly"
+msgstr ""
+
+#: ../../apps/web/src/components/ai/generated/block.tsx
+msgid "yes"
 msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
@@ -9172,6 +9232,10 @@ msgstr ""
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
 msgid "You will stop receiving messages from this channel."
+msgstr ""
+
+#: ../../apps/web/src/components/ai/assistant-parts.tsx
+msgid "You:"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.index.tsx

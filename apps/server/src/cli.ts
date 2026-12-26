@@ -2,6 +2,7 @@
 /**
  * `audit <command>`: the server binary's entry point.
  */
+import "./composition/no-telemetry.ts"
 import { CurrentActor } from "@audit/domain/actor"
 import { chainTrail } from "@audit/application/trail-chain"
 import { verifyTrail } from "@audit/application/trail-queries"

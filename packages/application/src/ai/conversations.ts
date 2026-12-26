@@ -10,6 +10,7 @@ import {
   AiConversationDetail,
   AiMessage,
   AiPreferences,
+  AiPreferencesInput,
   AiStatus,
   CreateConversationInput,
 } from "@audit/domain/ai/schema"
@@ -25,6 +26,7 @@ import { AiConversationStore, AiUsageStore } from "./ports.ts"
 import { findTool } from "./tools.ts"
 import { visibleHistory } from "./history.ts"
 import { type AiPartRow, chatTurn } from "./assistant.ts"
+import { generativeUiFor, plainParts } from "./generative.ts"
 
 const LIST_LIMIT = 50
 
@@ -138,11 +140,17 @@ export const conversationDetail = (conversationId: AiConversationId) =>
     const conversation = yield* ownConversation(userId, conversationId)
     const store = yield* AiConversationStore
     const rows = yield* visibleHistory(yield* store.listMessages(conversationId))
+    // Without generated answers, answers that have blocks read back as their text version.
+    const generativeUi = yield* generativeUiFor(userId, yield* readAiSettings)
     // Parts are stored with a `type` key; the domain schema tags them with `_tag`.
     const messages = rows.map((row) =>
       Schema.decodeUnknownSync(AiMessage)({
         ...row,
-        parts: (row.parts as ReadonlyArray<AiPartRow>).map(({ type, ...part }) => ({
+        parts: (
+          (generativeUi || row.role !== "assistant"
+            ? row.parts
+            : plainParts(row.parts)) as ReadonlyArray<AiPartRow>
+        ).map(({ type, ...part }) => ({
           ...part,
           _tag: type,
         })),
@@ -167,25 +175,38 @@ export const aiStatus = Effect.gen(function* () {
     monthlyTokenBudget: settings.monthlyTokenBudget,
     usedTokens,
     hasProvider: settings.defaultProviderId !== null,
+    generativeUi: yield* generativeUiFor(userId, settings),
+    generativeUiWorkspace: settings.generativeUi,
   })
 })
 
-export const aiPreferences = Effect.gen(function* () {
-  const userId = yield* currentUserId
-  const store = yield* AiConversationStore
-  const tools = yield* store.findAutoApproveTools(userId)
-  return { autoApproveTools: [...(tools ?? [])] }
-})
+/** Preferences a person who never saved any has: nothing auto-approved, generated answers on. */
+const DEFAULT_PREFERENCES: AiPreferences = { autoApproveTools: [], generativeUi: true }
 
-/** Only tools marked auto-approvable can be switched on; the rest always need approval. */
+const storedPreferences = (userId: UserId) =>
+  Effect.gen(function* () {
+    const store = yield* AiConversationStore
+    const stored = yield* store.findPreferences(userId)
+    return stored === undefined
+      ? DEFAULT_PREFERENCES
+      : { autoApproveTools: [...stored.autoApproveTools], generativeUi: stored.generativeUi }
+  })
+
+export const aiPreferences = currentUserId.pipe(Effect.flatMap(storedPreferences))
+
+/**
+ * Changes the given preferences, keeping the rest. Only tools marked auto-approvable can be
+ * switched on; the rest always need approval. Generated answers cannot be turned on while the
+ * workspace has them off: the person's switch would promise something nobody gets.
+ */
 export const updatePreferences = Command.make("ai.preferences.update", {
-  input: AiPreferences,
+  input: AiPreferencesInput,
   output: AiPreferences,
   authorize: () => Effect.void,
   run: (input) =>
     Effect.gen(function* () {
       const userId = yield* currentUserId
-      for (const name of input.autoApproveTools) {
+      for (const name of input.autoApproveTools ?? []) {
         const tool = findTool(name)
         if (tool === undefined || tool.kind !== "write" || !tool.autoApprovable) {
           return yield* new ValidationError({
@@ -194,10 +215,23 @@ export const updatePreferences = Command.make("ai.preferences.update", {
           })
         }
       }
+      if (input.generativeUi === true && !(yield* readAiSettings).generativeUi) {
+        return yield* new Forbidden({
+          action: "ai.preferences.update",
+          message: "Generated answers are turned off for this workspace",
+        })
+      }
+      const current = yield* storedPreferences(userId)
+      const next: AiPreferences = {
+        autoApproveTools:
+          input.autoApproveTools === undefined
+            ? current.autoApproveTools
+            : [...new Set(input.autoApproveTools)],
+        generativeUi: input.generativeUi ?? current.generativeUi,
+      }
       const store = yield* AiConversationStore
-      const autoApproveTools = [...new Set(input.autoApproveTools)]
-      yield* store.saveAutoApproveTools(userId, autoApproveTools)
-      return { autoApproveTools }
+      yield* store.savePreferences(userId, next)
+      return next
     }),
 })
 

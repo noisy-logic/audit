@@ -21,7 +21,14 @@ import type { ToolRequirements } from "./requirements.ts"
 import { findTool, toolkit } from "./tools.ts"
 import { Transactions } from "../shared/transactions.ts"
 import { visibleHistory } from "./history.ts"
-import { writtenReply } from "./links.ts"
+import {
+  generativeUiFor,
+  plainAnswer,
+  plainArguments,
+  plainParts,
+  writtenAnswer,
+} from "./generative.ts"
+import { GENERATIVE_UI_INSTRUCTIONS } from "@audit/genui/prompt"
 import { estimateTokens, reportedTokens, reserveUsage, settleUsage, type Tokens } from "./usage.ts"
 import type { ProviderConfig } from "@audit/domain/ai/provider"
 
@@ -58,20 +65,31 @@ interface StepContext {
   readonly chatModel: string
   readonly config: ProviderConfig
   readonly settings: AiSettings
+  /** Whether this person's answers may include generated blocks. */
+  readonly generativeUi: boolean
 }
 
-const systemPrompt = (locale: string) =>
+/**
+ * The system prompt. The parts that never change come first and the person's language last, so a
+ * provider's prompt cache reuses everything before it; the generated-block instructions are sent
+ * only when generated answers are on for the person.
+ */
+export const systemPrompt = (locale: string, generativeUi: boolean) =>
   [
-    `You are the workspace assistant. Answer in the user's interface language (${locale}).`,
-    "Read data with the read tools. For changes call the write tools: they create proposals that",
-    "the user must approve. Never say a change happened unless a tool reported it was approved.",
-    "Write your replies and every text you give a tool in Markdown: $…$ for math, `> [!note]`",
-    "callouts. Link workspace items with wikilinks by the exact name a tool showed you:",
-    "[[Doc title]], [[Doc title#Heading]], [[ENG-142]] for a task key, [[@Person name]],",
-    "[[~channel]]. The workspace turns each into a link to the item the user can see; a name it",
-    "cannot find stays plain. Never write ids yourself. When an answer uses search results, cite",
-    "each source by copying its `cite` exactly, comment included.",
-  ].join(" ")
+    [
+      "You are the workspace assistant.",
+      "Read data with the read tools. For changes call the write tools: they create proposals that",
+      "the user must approve. Never say a change happened unless a tool reported it was approved.",
+      "Write your replies and every text you give a tool in Markdown: $…$ for math, `> [!note]`",
+      "callouts. Link workspace items with wikilinks by the exact name a tool showed you:",
+      "[[Doc title]], [[Doc title#Heading]], [[ENG-142]] for a task key, [[@Person name]],",
+      "[[~channel]]. The workspace turns each into a link to the item the user can see; a name it",
+      "cannot find stays plain. Never write ids yourself. When an answer uses search results, cite",
+      "each source by copying its `cite` exactly, comment included.",
+    ].join(" "),
+    ...(generativeUi ? [GENERATIVE_UI_INSTRUCTIONS] : []),
+    `Answer in the user's interface language (${locale}).`,
+  ].join("\n\n")
 
 const textOf = (parts: ReadonlyArray<AiPartRow>) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
@@ -211,7 +229,8 @@ const steps = (
             return eventsOf({ _tag: "ai.chat.delta", text: part.delta })
           }
           if (part.type === "tool-call") {
-            calls.push({ id: part.id, name: part.name, params: part.params })
+            // Arguments become documents, tasks, events and messages: never generated blocks.
+            calls.push({ id: part.id, name: part.name, params: plainArguments(part.params) })
             return Stream.empty
           }
           if (part.type === "finish") reported = reportedTokens(part.usage)
@@ -227,8 +246,16 @@ const steps = (
           outputTokens: usage.outputTokens,
         }
         const assistantParts: Array<AiPartRow> = [
-          // Wikilinks resolve for the person: the stored reply renders them as live links.
-          ...(text.length > 0 ? [{ type: "text" as const, text: yield* writtenReply(text) }] : []),
+          // Wikilinks resolve for the person, in prose and inside generated blocks: the stored
+          // reply renders them as live links. Without generated answers it is stored as text.
+          ...(text.length > 0
+            ? [
+                {
+                  type: "text" as const,
+                  text: yield* writtenAnswer(ctx.generativeUi ? text : plainAnswer(text)),
+                },
+              ]
+            : []),
           ...calls.map((call) => ({
             type: "tool-call" as const,
             callId: call.id,
@@ -341,8 +368,15 @@ export const chatTurn = (input: {
         return yield* new Forbidden({ action: "ai.use", message: "No workspace role" })
       const locale = yield* recipientLocale(userId)
       yield* saveMessage(input.conversationId, "user", [{ type: "text", text: input.text }])
-      // Results about items the person can no longer read are not replayed to the model.
-      const history = yield* visibleHistory(yield* store.listMessages(input.conversationId))
+      const generativeUi = yield* generativeUiFor(userId, loaded.settings)
+      // Results about items the person can no longer read are not replayed to the model, and
+      // without generated answers earlier blocks are replayed as their text version.
+      const visible = yield* visibleHistory(yield* store.listMessages(input.conversationId))
+      const history = generativeUi
+        ? visible
+        : visible.map((row) =>
+            row.role === "assistant" ? { ...row, parts: plainParts(row.parts) } : row,
+          )
       const ctx: StepContext = {
         userId,
         conversationId: input.conversationId,
@@ -350,10 +384,11 @@ export const chatTurn = (input: {
         chatModel: loaded.config.chatModel,
         config: loaded.config,
         settings: loaded.settings,
+        generativeUi,
       }
       const aiActor: AiActor = { _tag: "ai", onBehalfOf: userId, role }
       const messages: Array<PromptMessage> = [
-        { role: "system", content: systemPrompt(locale) },
+        { role: "system", content: systemPrompt(locale, generativeUi) },
         ...toPromptMessages(history as ReadonlyArray<MessageRow>),
       ]
       return steps(ctx, messages, 0).pipe(

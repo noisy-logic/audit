@@ -37,7 +37,8 @@ export function AppHeader() {
           variant="ghost"
           size="sm"
           className="max-md:size-11 max-md:px-0"
-          aria-haspopup="dialog"
+          data-assistant-toggle=""
+          aria-controls="assistant-panel"
           aria-expanded={assistantOpen}
           onClick={() => setAssistantOpen(!assistantOpen)}
         >

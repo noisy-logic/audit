@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@audit/editor": "workspace:*",
+    "@audit/genui": "workspace:*",
     "@audit/testkit": "workspace:*"
   }
 }

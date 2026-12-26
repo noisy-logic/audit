@@ -71,6 +71,9 @@ export const LAZY_LIBRARIES: ReadonlyArray<{ readonly name: string; readonly mar
   { name: "KaTeX", marker: "KaTeX parse error" },
   { name: "Mermaid", marker: "Syntax error in text" },
   { name: "DOMPurify", marker: "uponSanitizeElement" },
+  // Generated answers: the renderer and the parser load with the first answer that has a block.
+  { name: "OpenUI renderer", marker: "Invalid scripts bundle" },
+  { name: "OpenUI parser", marker: "lang_core_parser_parse_used" },
 ]
 
 /** `library in path` for every lazy-only library whose code is in a shell file. */

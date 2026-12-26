@@ -20,6 +20,7 @@ const unlimited: AiSettings = {
   allowedRoles: ["owner", "admin", "member", "guest"],
   monthlyTokenBudget: null,
   conversationRetentionDays: 30,
+  generativeUi: true,
   features: {
     assistant: true,
     semantic_search: true,

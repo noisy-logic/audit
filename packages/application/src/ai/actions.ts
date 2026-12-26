@@ -30,6 +30,8 @@ import { loadDoc } from "../docs/read.ts"
 import { unlinkedMentions } from "../graph/unlinked.ts"
 import type { AiSettings } from "@audit/domain/ai/schema"
 import { meteredCall, reportedTokens } from "./usage.ts"
+import { generativeUiFor, plainAnswer } from "./generative.ts"
+import { GENERATIVE_UI_INSTRUCTIONS } from "@audit/genui/prompt"
 
 type ActionFeature = "editor" | "chat" | "board" | "calendar"
 
@@ -53,6 +55,8 @@ interface ModelCall {
   readonly settings: AiSettings
   readonly feature: ActionFeature
   readonly locale: string
+  /** Whether this person's answers may include generated blocks. */
+  readonly generativeUi: boolean
 }
 
 const LOCALE_NAMES: Record<"en" | "pt-BR" | "es", string> = {
@@ -68,9 +72,17 @@ const BOARD_CARD_LIMIT = 200
 const system = (locale: string, task: string) =>
   `You are a workspace assistant. ${task} Answer in the user's interface language (${locale}) unless the task says otherwise. Return only the result, with no preface.`
 
-/** One model call. Returns null when the model produced no text. */
-const complete = (call: ModelCall, systemPrompt: string, user: string) =>
+/**
+ * One model call. Returns null when the model produced no text. `blocks`: the result is only read
+ * (a summary or an agenda), so it may include generated blocks when they are on for the person.
+ * Any other result is inserted, posted or parsed, so it is always plain Markdown.
+ */
+const complete = (call: ModelCall, instructions: string, user: string, blocks = false) =>
   Effect.gen(function* () {
+    const withBlocks = blocks && call.generativeUi
+    const systemPrompt = withBlocks
+      ? `${instructions}\n\n${GENERATIVE_UI_INSTRUCTIONS}`
+      : instructions
     const models = yield* AiModels
     const response = yield* meteredCall(
       {
@@ -93,7 +105,8 @@ const complete = (call: ModelCall, systemPrompt: string, user: string) =>
       (result) => reportedTokens(result.usage),
     )
     const text = response.text.trim()
-    return text.length > 0 ? text : null
+    if (text.length === 0) return null
+    return withBlocks ? text : plainAnswer(text)
   })
 
 const editorAction = (input: TextEditorInput, call: ModelCall) =>
@@ -117,7 +130,12 @@ const editorAction = (input: TextEditorInput, call: ModelCall) =>
           return "Fix grammar, spelling and punctuation. Keep the wording and language otherwise unchanged."
       }
     })()
-    const text = yield* complete(call, system(call.locale, task), selection)
+    const text = yield* complete(
+      call,
+      system(call.locale, task),
+      selection,
+      input.action === "summarize",
+    )
     const result: AiActionResult = { text, proposals: [] }
     return result
   })
@@ -139,7 +157,12 @@ const chatAction = (input: ChatInput, call: ModelCall) =>
       input.action === "summarize_channel"
         ? "Summarize this channel conversation: main points, decisions, open questions and action items."
         : "Draft a short reply to the latest messages, for the signed-in user to post. Match the channel's tone. Return only the draft."
-    const text = yield* complete(call, system(call.locale, task), lines.join("\n"))
+    const text = yield* complete(
+      call,
+      system(call.locale, task),
+      lines.join("\n"),
+      input.action === "summarize_channel",
+    )
     const result: AiActionResult = { text, proposals: [] }
     return result
   })
@@ -325,6 +348,7 @@ const boardAction = (input: BoardInput, call: ModelCall) =>
         "Summarize each column: what it holds, what is blocked or overdue, and any WIP-limit problem.",
       ),
       boardTranscript(view),
+      true,
     )
     const result: AiActionResult = { text, proposals: [] }
     return result
@@ -364,7 +388,7 @@ const calendarAction = (input: CalendarInput, call: ModelCall) =>
         ? "Suggest an agenda for the upcoming events in this calendar: items, time for each, and what to prepare. Flag overlaps."
         : "Summarize this week's calendar: key events, busy days, conflicts and what to prepare."
     const body = lines.length === 0 ? "No events in this range." : lines.join("\n")
-    const text = yield* complete(call, system(call.locale, task), body)
+    const text = yield* complete(call, system(call.locale, task), body, true)
     const result: AiActionResult = { text, proposals: [] }
     return result
   })
@@ -419,6 +443,7 @@ export const runAiAction = (input: AiActionInput) =>
       settings: loaded.settings,
       feature,
       locale,
+      generativeUi: yield* generativeUiFor(userId, loaded.settings),
     }
     const aiActor: AiActor = { _tag: "ai", onBehalfOf: userId, role: actor.role }
     return yield* Effect.provideService(dispatch(input, call), CurrentActor, aiActor)

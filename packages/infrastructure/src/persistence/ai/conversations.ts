@@ -100,24 +100,30 @@ export const AiConversationStoreLive = Layer.effect(
             .set({ updatedAt: new Date() })
             .where(eq(aiConversations.id, message.conversationId))
         }).pipe(Effect.orDie),
-      findAutoApproveTools: (userId) =>
+      findPreferences: (userId) =>
         db
-          .select({ autoApproveTools: aiUserPreferences.autoApproveTools })
+          .select({
+            autoApproveTools: aiUserPreferences.autoApproveTools,
+            generativeUi: aiUserPreferences.generativeUi,
+          })
           .from(aiUserPreferences)
           .where(eq(aiUserPreferences.userId, userId))
           .limit(1)
           .pipe(
-            Effect.map(([row]) => row?.autoApproveTools),
+            Effect.map(([row]) => row),
             Effect.orDie,
           ),
-      saveAutoApproveTools: (userId, tools) => {
-        const autoApproveTools = [...tools]
+      savePreferences: (userId, preferences) => {
+        const values = {
+          autoApproveTools: [...preferences.autoApproveTools],
+          generativeUi: preferences.generativeUi,
+        }
         return db
           .insert(aiUserPreferences)
-          .values({ userId, autoApproveTools })
+          .values({ userId, ...values })
           .onConflictDoUpdate({
             target: aiUserPreferences.userId,
-            set: { autoApproveTools, updatedAt: new Date() },
+            set: { ...values, updatedAt: new Date() },
           })
           .pipe(Effect.asVoid, Effect.orDie)
       },

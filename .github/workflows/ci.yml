@@ -14,6 +14,11 @@ concurrency:
 permissions:
   contents: read
 
+# No dependency reports installs or use to a third party (OpenUI's lang-core, for one).
+env:
+  OPENUI_TELEMETRY_DISABLED: "1"
+  DO_NOT_TRACK: "1"
+
 jobs:
   checks:
     name: Typecheck, lint, format, translations

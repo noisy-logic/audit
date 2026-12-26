@@ -16,6 +16,9 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
+  # No dependency reports installs or use to a third party (OpenUI's lang-core, for one).
+  OPENUI_TELEMETRY_DISABLED: "1"
+  DO_NOT_TRACK: "1"
 
 jobs:
   verify:
