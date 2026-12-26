@@ -528,11 +528,14 @@ const insideTransaction = <A>(name: string, body: () => A): A => {
 }
 
 /**
- * Core's tables a component's migration may reference (calendar's keys to people, items, projects
- * and teams), with only their ids: the people this host knows and the items it made. Projects and
- * teams are never in memory, so theirs stay empty.
+ * Core's extensions (pgvector's `halfvec`, `pg_trgm`) and the tables a component's migration may
+ * reference (calendar's keys to people, items, projects and teams), with only their ids: the
+ * people this host knows and the items it made. Projects and teams are never in memory, so theirs
+ * stay empty.
  */
 const CORE_TABLES = `
+  create extension if not exists vector schema public;
+  create extension if not exists pg_trgm schema public;
   create table public."user" (id uuid primary key);
   create table public.entities (id uuid primary key);
   create table public.projects (id uuid primary key);

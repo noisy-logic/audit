@@ -1,0 +1,196 @@
+/**
+ * The assistant's routes under `/api/components/assistant`, for signed-in members. A person's own:
+ * whether there is AI for them (`/availability`), their preferences, conversations, a streamed
+ * turn and their proposals. The workspace's, for those holding `assistant:configure`: settings,
+ * providers and their connection test, usage, and embedding everything again.
+ */
+import type { ComponentUserRequest, ServerHost } from "@audit/component-sdk/server"
+import { Schema } from "effect"
+import type { Access } from "./access.ts"
+import type { Chat } from "./chat.ts"
+import {
+  type Config,
+  PreferencesInput,
+  ProviderInput,
+  ProviderPatch,
+  SettingsInput,
+} from "./config.ts"
+import type { Conversations } from "./conversations.ts"
+import { body, forbidden, guarded, json, messageOf } from "./http.ts"
+import type { Models } from "./models.ts"
+import type { Proposals, ProposalStatus } from "./proposals.ts"
+
+const ConversationInput = Schema.Struct({
+  title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
+  contextEntityId: Schema.optionalKey(Schema.String),
+})
+
+const ChatInput = Schema.Struct({
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(8000)),
+})
+
+const STATUSES: ReadonlyArray<string> = ["pending", "approved", "rejected", "expired", "failed"]
+
+export interface RouteDeps {
+  readonly host: ServerHost
+  readonly config: Config
+  readonly access: Access
+  readonly models: Models
+  readonly conversations: Conversations
+  readonly proposals: Proposals
+  readonly chat: Chat
+  /** Tells open tabs that whether AI is there changed: for everyone, or one person. */
+  readonly announce: (userId?: string) => Promise<void>
+  readonly reembed: () => Promise<number>
+}
+
+export const assistantRoutes = (deps: RouteDeps) => {
+  const { host, config, access, models, conversations, proposals, chat, announce } = deps
+  const route = (
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    path: string,
+    handler: (request: ComponentUserRequest) => Promise<Response>,
+  ) => host.http.route(method, path, guarded(host.log, handler))
+
+  /** Routes of the workspace's configuration: `assistant:configure` only. */
+  const configure = (
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    path: string,
+    handler: (request: ComponentUserRequest) => Promise<Response>,
+  ) =>
+    route(method, path, async (request) => {
+      if (!(await host.people.holds(request.user.id, "configure"))) {
+        throw forbidden("Configuring AI needs the Configure AI permission")
+      }
+      return handler(request)
+    })
+
+  route("GET", "/availability", async ({ user }) => json(await access.availability(user.id)))
+
+  route("GET", "/preferences", async ({ user }) => json(await config.preferences(user.id)))
+  route("PATCH", "/preferences", async ({ request, user }) => {
+    const saved = await config.savePreferences(user.id, await body(request, PreferencesInput))
+    await announce(user.id)
+    return json(saved)
+  })
+
+  route("GET", "/conversations", async ({ user }) => json(await conversations.list(user.id)))
+  route("POST", "/conversations", async ({ request, user }) => {
+    await access.allow(user.id, "assistant")
+    return json(await conversations.create(user.id, await body(request, ConversationInput)), 201)
+  })
+  route("GET", "/conversations/:conversationId", async ({ params, user }) => {
+    const conversation = await conversations.own(user.id, params.conversationId ?? "")
+    const plain = !(await access.availability(user.id)).generativeUi
+    return json({
+      conversation,
+      messages: await conversations.visible(
+        user.id,
+        await conversations.messages(conversation.id),
+        plain,
+      ),
+    })
+  })
+  route("DELETE", "/conversations/:conversationId", async ({ params, user }) => {
+    await conversations.remove(user.id, params.conversationId ?? "")
+    return new Response(null, { status: 204 })
+  })
+  route("POST", "/conversations/:conversationId/messages", async (request) => {
+    const { text } = await body(request.request, ChatInput)
+    const stream = await chat.turn(request, request.params.conversationId ?? "", text)
+    return new Response(stream, {
+      headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
+    })
+  })
+
+  route("GET", "/proposals", async ({ query, user }) => {
+    const status = query.get("status")
+    return json(
+      await proposals.list(
+        user.id,
+        status !== null && STATUSES.includes(status) ? (status as ProposalStatus) : null,
+      ),
+    )
+  })
+  route("POST", "/proposals/:proposalId/accept", async ({ params, person }) =>
+    json(await proposals.accept(person, params.proposalId ?? "")),
+  )
+  route("POST", "/proposals/:proposalId/reject", async ({ params, user }) =>
+    json(await proposals.reject(user.id, params.proposalId ?? "")),
+  )
+
+  configure("GET", "/admin/settings", async () => json(await config.settings()))
+  configure("PUT", "/admin/settings", async ({ request }) => {
+    const saved = await config.saveSettings(await body(request, SettingsInput))
+    await announce()
+    return json(saved)
+  })
+  configure("GET", "/admin/providers", async () => json(await config.providers()))
+  configure("POST", "/admin/providers", async ({ request }) => {
+    const created = await config.createProvider(await body(request, ProviderInput))
+    await announce()
+    return json(created, 201)
+  })
+  configure("PATCH", "/admin/providers/:providerId", async ({ params, request }) => {
+    const updated = await config.updateProvider(
+      params.providerId ?? "",
+      await body(request, ProviderPatch),
+    )
+    await announce()
+    return json(updated)
+  })
+  configure("DELETE", "/admin/providers/:providerId", async ({ params }) => {
+    await config.deleteProvider(params.providerId ?? "")
+    await announce()
+    return new Response(null, { status: 204 })
+  })
+  configure("POST", "/admin/providers/:providerId/test", async ({ params, user }) => {
+    const provider = await config.providerConfig(params.providerId ?? "")
+    if (provider === null) return json({ error: { code: "not_found", message: "Not found" } }, 404)
+    const started = performance.now()
+    const usage = await access.reserve({
+      userId: user.id,
+      providerId: provider.id,
+      feature: "connection_test",
+      model: provider.chatModel,
+      estimate: 8,
+    })
+    try {
+      const answer = await models.generate(provider, "Reply with the single word OK.")
+      await usage.settle(answer)
+      await config.recordTest(provider.id, true, null)
+      return json({
+        ok: true,
+        message: answer.text.trim().slice(0, 200) || "Connected",
+        latencyMs: Math.round(performance.now() - started),
+      })
+    } catch (error) {
+      await usage.settle({ inputTokens: 0, outputTokens: 0 })
+      const message = messageOf(error)
+      await config.recordTest(provider.id, false, message)
+      return json({ ok: false, message, latencyMs: 0 })
+    }
+  })
+  configure("GET", "/admin/usage", async ({ query }) => {
+    const month = query.get("month") ?? new Date().toISOString().slice(0, 7)
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return json({ error: { code: "invalid", message: "month is YYYY-MM" } }, 400)
+    }
+    const from = new Date(`${month}-01T00:00:00Z`)
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1))
+    const group = (column: string) =>
+      host.db.query<{ key: string | null; calls: number; input: number; output: number }>(
+        `select ${column}::text as key, count(*)::int as calls,
+           coalesce(sum(input_tokens), 0)::int as input, coalesce(sum(output_tokens), 0)::int as output
+         from ai_usage where created_at >= $1 and created_at < $2 group by 1 order by 1`,
+        [from, to],
+      )
+    return json({
+      month,
+      byFeature: await group("feature"),
+      byPerson: await group("user_id"),
+      byProvider: await group("provider_id"),
+    })
+  })
+  configure("POST", "/admin/reembed", async () => json({ queued: await deps.reembed() }))
+}

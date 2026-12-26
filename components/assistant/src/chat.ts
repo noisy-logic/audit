@@ -1,0 +1,334 @@
+/**
+ * One assistant turn, streamed to the browser as server-sent events. Each model step streams its
+ * text; its tool calls then run one by one as the person, each only after the assistant checked
+ * again that AI is there for them, and the next step starts with their results. A read tool's
+ * result is kept only when the person may read every item it was drawn from; a proposing tool
+ * leaves a proposal. The stream ends with the request's hold on the person, and with their access
+ * to any item an answer was drawn from.
+ */
+import type { ComponentUserRequest, ServerHost } from "@audit/component-sdk/server"
+import { GENERATIVE_UI_INSTRUCTIONS } from "@audit/genui/prompt"
+import { type Access, type Allowed, estimateTokens } from "./access.ts"
+import { type Conversations, type Message, type Part, plainAnswer } from "./conversations.ts"
+import { messageOf } from "./http.ts"
+import type * as Prompt from "effect/ai/Prompt"
+import type { ModelMessage, Models, ModelTool } from "./models.ts"
+import type { Proposals } from "./proposals.ts"
+import type { Toolbox, ToolEntry } from "./toolbox.ts"
+
+/** Model steps in one turn, tool calls in between. */
+const MAX_STEPS = 6
+
+/** What the browser receives, one event per line. */
+export type ChatEvent =
+  | { readonly type: "delta"; readonly text: string }
+  | {
+      readonly type: "tool_call"
+      readonly callId: string
+      readonly name: string
+      readonly input: unknown
+    }
+  | {
+      readonly type: "tool_result"
+      readonly callId: string
+      readonly name: string
+      readonly output: unknown
+    }
+  | { readonly type: "proposal"; readonly proposalId: string }
+  | { readonly type: "usage"; readonly inputTokens: number; readonly outputTokens: number }
+  | { readonly type: "done" }
+  | { readonly type: "error"; readonly message: string }
+
+/**
+ * The system prompt: what never changes first and the person's language last, so a provider's
+ * prompt cache keeps the rest; the generated-block instructions only for people who get blocks.
+ */
+export const systemPrompt = (locale: string, generativeUi: boolean): string =>
+  [
+    [
+      "You are the workspace assistant.",
+      "Read data with the read tools. For changes call the proposing tools: they create proposals",
+      "the user must accept. Never say a change happened unless the user accepted it.",
+      "Write your replies and every text you give a tool in Markdown. Link workspace items with",
+      "wikilinks by the exact name a tool showed you: [[Doc title]], [[ENG-142]] for a task key.",
+      "Never write ids yourself unless a tool asks for one. When an answer uses search results,",
+      "cite each source by copying its `cite` exactly.",
+    ].join(" "),
+    ...(generativeUi ? [GENERATIVE_UI_INSTRUCTIONS] : []),
+    `Answer in the user's interface language (${locale}).`,
+  ].join("\n\n")
+
+/** A tool call's arguments with every generated block as its text: they become items' text. */
+const plainArguments = (value: unknown): unknown => {
+  if (typeof value === "string") return plainAnswer(value)
+  if (Array.isArray(value)) return value.map(plainArguments)
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, plainArguments(entry)]),
+    )
+  }
+  return value
+}
+
+const textOf = (parts: ReadonlyArray<Part>) =>
+  parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
+
+/** Stored history as prompt messages, without calls of tools that are not offered now. */
+export const toPromptMessages = (
+  rows: ReadonlyArray<Message>,
+  offered: ReadonlySet<string>,
+): Array<ModelMessage> =>
+  rows.flatMap((row): Array<ModelMessage> => {
+    if (row.role === "user") return [{ role: "user", content: textOf(row.parts) }]
+    if (row.role === "assistant") {
+      const content = row.parts.flatMap((part): Array<Prompt.AssistantMessagePartEncoded> => {
+        if (part.type === "text") return [{ type: "text", text: part.text }]
+        if (part.type === "tool-call" && offered.has(part.name)) {
+          return [{ type: "tool-call", id: part.callId, name: part.name, params: part.input }]
+        }
+        return []
+      })
+      return content.length === 0 ? [] : [{ role: "assistant", content }]
+    }
+    const results = row.parts.flatMap((part) =>
+      part.type === "tool-result" && offered.has(part.name)
+        ? [
+            {
+              type: "tool-result" as const,
+              id: part.callId,
+              name: part.name,
+              result: part.output,
+              isFailure: false,
+            },
+          ]
+        : [],
+    )
+    return results.length === 0 ? [] : [{ role: "tool", content: results }]
+  })
+
+export interface Chat {
+  /** Starts a turn: refusals come before the stream; failures during it as an `error` event. */
+  readonly turn: (
+    request: Pick<ComponentUserRequest, "person" | "user" | "signal" | "endWhenUnreadable">,
+    conversationId: string,
+    text: string,
+  ) => Promise<ReadableStream<Uint8Array>>
+}
+
+export const createChat = (deps: {
+  readonly host: ServerHost
+  readonly access: Access
+  readonly models: Models
+  readonly conversations: Conversations
+  readonly proposals: Proposals
+  readonly toolbox: Toolbox
+}): Chat => {
+  const { host, access, models, conversations, proposals, toolbox } = deps
+
+  const turn: Chat["turn"] = async (request, conversationId, text) => {
+    const { person, user, signal } = request
+    const allowed = await access.allow(user.id, "assistant")
+    const conversation = await conversations.own(user.id, conversationId)
+    if (conversation.contextEntityId !== null)
+      request.endWhenUnreadable([conversation.contextEntityId])
+    await conversations.append(conversationId, [{ role: "user", parts: [{ type: "text", text }] }])
+    const tools = await toolbox.list()
+    const offered = new Set(tools.map((tool) => tool.fullName))
+    const history = await conversations.visible(
+      user.id,
+      await conversations.messages(conversationId),
+      !allowed.generativeUi,
+    )
+    const messages: Array<ModelMessage> = [
+      { role: "system", content: systemPrompt(user.locale, allowed.generativeUi) },
+      ...toPromptMessages(history, offered),
+    ]
+    const encoder = new TextEncoder()
+
+    /** Runs one call as the person, checked again first; failures are the call's output. */
+    const call = async (
+      entry: ToolEntry | undefined,
+      callId: string,
+      name: string,
+      input: unknown,
+      emit: (event: ChatEvent) => void,
+    ): Promise<{ readonly part: Part; readonly proposalId: string | null }> => {
+      const failed = (message: string) => ({
+        part: {
+          type: "tool-result",
+          callId,
+          name,
+          output: { error: message },
+          itemIds: [],
+        } as Part,
+        proposalId: null,
+      })
+      if (entry === undefined) return failed(`There is no tool ${name}`)
+      try {
+        await access.allow(user.id, "assistant")
+        const answer = await entry.provider.run(entry.name, person, input)
+        const itemIds = [...new Set(answer.itemIds)]
+        const readable = itemIds.length === 0 ? [] : await host.items.readable(user.id, itemIds)
+        if (readable.length !== itemIds.length) {
+          host.log.warn(`${name} answered with an item the person may not read; dropped`)
+          return failed("The tool's answer named an item you may not read")
+        }
+        if (answer.kind === "result") {
+          request.endWhenUnreadable(itemIds)
+          return {
+            part: { type: "tool-result", callId, name, output: answer.output ?? null, itemIds },
+            proposalId: null,
+          }
+        }
+        const proposalId = await proposals.create({
+          userId: user.id,
+          conversationId,
+          command: entry.fullName,
+          input: answer.input,
+          preview: { summary: answer.summary, fields: answer.fields },
+          subjects: itemIds,
+        })
+        emit({ type: "proposal", proposalId })
+        return {
+          part: {
+            type: "tool-result",
+            callId,
+            name,
+            output: { proposalId, status: "pending", summary: answer.summary },
+            itemIds,
+          },
+          proposalId,
+        }
+      } catch (error) {
+        return failed(messageOf(error))
+      }
+    }
+
+    const step = async (
+      current: Array<ModelMessage>,
+      depth: number,
+      emit: (event: ChatEvent) => void,
+      session: Allowed,
+    ): Promise<void> => {
+      if (depth >= MAX_STEPS) {
+        emit({ type: "error", message: "The assistant stopped after too many steps" })
+        return
+      }
+      const estimate = estimateTokens(JSON.stringify(current))
+      const usage = await access.reserve({
+        userId: user.id,
+        providerId: session.provider.id,
+        feature: "assistant",
+        model: session.provider.chatModel,
+        estimate,
+      })
+      const calls: Array<{ id: string; name: string; params: unknown }> = []
+      let answer = ""
+      let reported: { inputTokens: number; outputTokens: number } | undefined
+      const modelTools: ReadonlyArray<ModelTool> = tools.map((tool) => ({
+        name: tool.fullName,
+        description: tool.description,
+        input: tool.input,
+      }))
+      try {
+        for await (const part of models.stream(session.provider, {
+          messages: current,
+          tools: modelTools,
+          signal,
+        })) {
+          if (part.type === "text") {
+            answer += part.delta
+            emit({ type: "delta", text: part.delta })
+          } else if (part.type === "tool-call") {
+            calls.push({ id: part.id, name: part.name, params: plainArguments(part.params) })
+          } else {
+            reported = { inputTokens: part.inputTokens, outputTokens: part.outputTokens }
+          }
+        }
+      } finally {
+        // A stopped or failed step counts its estimate and what it streamed so far.
+        await usage.settle(
+          reported ?? {
+            inputTokens: estimate,
+            outputTokens: estimateTokens(answer + JSON.stringify(calls)),
+          },
+        )
+      }
+      if (reported !== undefined) emit({ type: "usage", ...reported })
+      const said: Array<Part> = [
+        ...(answer.length > 0
+          ? [{ type: "text" as const, text: session.generativeUi ? answer : plainAnswer(answer) }]
+          : []),
+        ...calls.map((one): Part => ({
+          type: "tool-call",
+          callId: one.id,
+          name: one.name,
+          input: one.params,
+        })),
+      ]
+      if (calls.length === 0) {
+        await conversations.append(conversationId, [{ role: "assistant", parts: said }])
+        emit({ type: "done" })
+        return
+      }
+      const results: Array<Part> = []
+      for (const one of calls) {
+        if (signal.aborted) return
+        emit({ type: "tool_call", callId: one.id, name: one.name, input: one.params })
+        const done = await call(
+          tools.find((tool) => tool.fullName === one.name),
+          one.id,
+          one.name,
+          one.params,
+          emit,
+        )
+        results.push(done.part)
+        if (done.proposalId !== null) said.push({ type: "proposal", proposalId: done.proposalId })
+        if (done.part.type === "tool-result") {
+          emit({ type: "tool_result", callId: one.id, name: one.name, output: done.part.output })
+        }
+      }
+      // Calls and their results are stored together: a call without its result breaks the replay.
+      await conversations.append(conversationId, [
+        { role: "assistant", parts: said },
+        { role: "tool", parts: results },
+      ])
+      await step(
+        [
+          ...current,
+          ...toPromptMessages(
+            [
+              { id: "", role: "assistant", parts: said, createdAt: new Date() },
+              { id: "", role: "tool", parts: results, createdAt: new Date() },
+            ],
+            offered,
+          ),
+        ],
+        depth + 1,
+        emit,
+        session,
+      )
+    }
+
+    return new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        let open = true
+        const emit = (event: ChatEvent) => {
+          if (open) controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+        }
+        step(messages, 0, emit, allowed)
+          .catch((error: unknown) => emit({ type: "error", message: messageOf(error) }))
+          .finally(() => {
+            if (!open) return
+            open = false
+            controller.close()
+          })
+        signal.addEventListener("abort", () => {
+          open = false
+        })
+      },
+    })
+  }
+
+  return { turn }
+}

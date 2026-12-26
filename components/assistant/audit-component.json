@@ -1,0 +1,112 @@
+{
+  "manifestVersion": 2,
+  "id": "assistant",
+  "name": "Assistant",
+  "version": "1.0.0",
+  "description": {
+    "en": "An AI assistant over the workspace's providers: answers from what each person may read, tools other components offer, changes the person accepts first, semantic search and weekly digests.",
+    "es": "Un asistente de IA sobre los proveedores del espacio de trabajo: responde con lo que cada persona puede leer, usa herramientas de otros componentes, propone cambios que la persona acepta antes, búsqueda semántica y resúmenes semanales.",
+    "pt-BR": "Um assistente de IA sobre os provedores do espaço de trabalho: responde com o que cada pessoa pode ler, usa ferramentas de outros componentes, propõe mudanças que a pessoa aceita antes, busca semântica e resumos semanais."
+  },
+  "author": "audit",
+  "license": "Apache-2.0",
+  "icon": "sparkles",
+  "engines": {
+    "audit": ">=2.1.0 <4"
+  },
+  "server": "dist/server.js",
+  "migrations": "migrations",
+  "permissions": [
+    "members.read",
+    "content.read",
+    "content.write",
+    "content.read_all",
+    "assistant",
+    "network",
+    "notifications"
+  ],
+  "provides": {
+    "assistant.tools": "1.0.0"
+  },
+  "contributes": {
+    "permissions": [
+      {
+        "name": "configure",
+        "scope": "workspace",
+        "grantable": false,
+        "defaultRoles": ["owner", "admin"],
+        "title": {
+          "en": "Configure AI",
+          "es": "Configurar la IA",
+          "pt-BR": "Configurar a IA"
+        },
+        "description": {
+          "en": "Set up AI providers, models and who may use the assistant.",
+          "es": "Configurar proveedores y modelos de IA y quién puede usar el asistente.",
+          "pt-BR": "Configurar provedores e modelos de IA e quem pode usar o assistente."
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "kind": "proposal",
+        "title": {
+          "en": "Changes the assistant proposes",
+          "es": "Cambios que propone el asistente",
+          "pt-BR": "Mudanças que o assistente propõe"
+        }
+      }
+    ],
+    "ranker": true,
+    "events": {
+      "subscribe": [
+        {
+          "type": "ItemsIndexed",
+          "durable": true
+        },
+        {
+          "type": "MembersChanged"
+        },
+        {
+          "type": "RolesChanged"
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "name": "embed"
+      },
+      {
+        "name": "reembed"
+      },
+      {
+        "name": "retention",
+        "schedule": "0 5 * * *"
+      },
+      {
+        "name": "proposal_expire",
+        "schedule": "0 * * * *"
+      }
+    ],
+    "cli": [
+      {
+        "name": "reembed",
+        "description": "Drop the embeddings and queue every item for embedding again"
+      }
+    ],
+    "personalData": [
+      {
+        "table": "ai_conversations",
+        "column": "user_id"
+      },
+      {
+        "table": "ai_proposals",
+        "column": "user_id"
+      },
+      {
+        "table": "ai_user_preferences",
+        "column": "user_id"
+      }
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+/**
+ * Every tool the model may call on this turn: the assistant's own, then those of each running
+ * component that implements `assistant.tools`, as `<component>__<name>`. A tool is looked up again
+ * by its name when a proposal is accepted, so a component that stopped since then refuses it.
+ */
+import type { ServerHost } from "@audit/component-sdk/server"
+import { messageOf } from "./http.ts"
+import { assistantTools, type AssistantToolInfo, type AssistantToolProvider } from "./tools.ts"
+
+/** Separates a component's id from its tool's name in what the model sees. */
+const SEPARATOR = "__"
+const TOOL_NAME = /^[a-z][a-z0-9_]{0,39}$/
+
+export interface ToolEntry extends AssistantToolInfo {
+  /** The name the model sees. */
+  readonly fullName: string
+  /** The component that offers it; `null` for the assistant's own. */
+  readonly componentId: string | null
+  readonly provider: AssistantToolProvider
+}
+
+export interface Toolbox {
+  /** The tools on offer now; a component whose list fails is left out and logged. */
+  readonly list: () => Promise<ReadonlyArray<ToolEntry>>
+  readonly find: (fullName: string) => Promise<ToolEntry | undefined>
+}
+
+export const createToolbox = (host: ServerHost, own: AssistantToolProvider): Toolbox => {
+  const entries = (componentId: string | null, provider: AssistantToolProvider) =>
+    provider.tools().then((tools) =>
+      tools
+        .filter(
+          (tool) => TOOL_NAME.test(tool.name) && (tool.mode === "read" || tool.mode === "propose"),
+        )
+        .map((tool): ToolEntry => ({
+          ...tool,
+          description: tool.description.slice(0, 1000),
+          fullName: componentId === null ? tool.name : `${componentId}${SEPARATOR}${tool.name}`,
+          componentId,
+          provider,
+        })),
+    )
+
+  const list = async () => {
+    const offered = await Promise.all(
+      host.services.implementations(assistantTools).map(({ componentId, service }) =>
+        entries(componentId.replaceAll("-", "_"), service).catch((error: unknown) => {
+          host.log.warn(`The tools of ${componentId} could not be listed`, {
+            error: messageOf(error),
+          })
+          return []
+        }),
+      ),
+    )
+    return [...(await entries(null, own)), ...offered.flat()]
+  }
+
+  return {
+    list,
+    find: async (fullName) => (await list()).find((entry) => entry.fullName === fullName),
+  }
+}
