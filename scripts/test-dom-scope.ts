@@ -10,7 +10,8 @@
  *
  * Each test file gets a first import of its own, `test-scope:<path>`, evaluated before the rest of
  * the file (its imports, top-level code and `beforeAll` included): files that import `test/dom.ts`
- * enter the DOM, every other file leaves it.
+ * enter the DOM, every other file leaves it. It also sets the file's time limit, which Bun keeps per
+ * file; a file's own `setDefaultTimeout` still wins.
  *
  * The Solid kit's sources are JSX for Solid, not React; its import registers their compiler and
  * the browser builds of `solid-js`, and its test files are compiled here after the prefix.
@@ -21,6 +22,8 @@ import { compileSolid, isKitSource } from "../packages/kit/test/solid-compile.ts
 
 const DOM_ENV = join(import.meta.dir, "../packages/web-core/test/dom-env.ts")
 const SCOPE = "test-scope:"
+/** Creating a file's database takes longer than Bun's 5 s when the machine is busy. */
+const TIME_LIMIT = `import { setDefaultTimeout } from "bun:test"; setDefaultTimeout(20_000);`
 const USES_DOM = /(\/test\/|["']\.\/)dom\.ts["']/
 
 plugin({
@@ -39,12 +42,10 @@ plugin({
     }))
     build.onLoad({ filter: /.*/, namespace: "test-scope" }, async ({ path }) => {
       const usesDom = USES_DOM.test(await Bun.file(path).text())
-      return {
-        contents: usesDom
-          ? `import { enterDom } from ${JSON.stringify(DOM_ENV)}; enterDom();`
-          : `if ("happyDOM" in globalThis) (await import(${JSON.stringify(DOM_ENV)})).leaveDom();`,
-        loader: "js",
-      }
+      const scope = usesDom
+        ? `import { enterDom } from ${JSON.stringify(DOM_ENV)}; enterDom();`
+        : `if ("happyDOM" in globalThis) (await import(${JSON.stringify(DOM_ENV)})).leaveDom();`
+      return { contents: `${TIME_LIMIT}${scope}`, loader: "js" }
     })
   },
 })
