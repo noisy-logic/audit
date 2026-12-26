@@ -56,15 +56,17 @@ export interface CalendarDrag {
   readonly pointerMove: (event: GridPointerEvent) => void
   readonly pointerUp: (event: GridPointerEvent) => void
   readonly pointerCancel: (event: GridPointerEvent) => void
+  /** Replaces the options, for the events after this. */
+  readonly update: (next: CalendarDragOptions) => void
 }
 
 /**
  * Pointer handling shared by the calendar grids. A press on empty space starts a create drag, on an
  * entry (`data-entry`) a move, on its handle (`data-resize`) a resize. Mouse and pen drag; touch
- * keeps scrolling, so a tap only clicks and a long press is left to the context menu. `options`
- * is read on every event, so it may change between them.
+ * keeps scrolling, so a tap only clicks and a long press is left to the context menu.
  */
-export const createCalendarDrag = (options: CalendarDragOptions): CalendarDrag => {
+export const createCalendarDrag = (initial: CalendarDragOptions): CalendarDrag => {
+  let options = initial
   const drag = createStore<DragState | null>(null)
   let start: { x: number; y: number; at: number; element: HTMLElement | null } | null = null
 
@@ -128,5 +130,8 @@ export const createCalendarDrag = (options: CalendarDragOptions): CalendarDrag =
     },
     pointerUp: (event) => finish(event, false),
     pointerCancel: (event) => finish(event, true),
+    update: (next) => {
+      options = next
+    },
   }
 }

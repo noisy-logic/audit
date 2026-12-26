@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react"
 import {
   type CalendarDragOptions,
   createCalendarDrag,
@@ -8,16 +8,9 @@ import { useStore } from "../../lib/use-store.ts"
 
 /** The calendar grids' pointer handling (`createCalendarDrag`) for a React grid. */
 export function useCalendarDrag(options: CalendarDragOptions) {
-  // Read on every event: the grid passes new callbacks each render.
-  const latest = useRef(options)
-  latest.current = options
-  const [controller] = useState(() =>
-    createCalendarDrag({
-      locate: (x, y) => latest.current.locate(x, y),
-      onDone: (state, element) => latest.current.onDone(state, element),
-      canMove: (entryId) => latest.current.canMove(entryId),
-    }),
-  )
+  const [controller] = useState(() => createCalendarDrag(options))
+  // The grid passes new callbacks each render; the next event uses them.
+  useEffect(() => controller.update(options))
   const drag: DragState | null = useStore(controller.state)
   return {
     drag,
