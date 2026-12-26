@@ -27,7 +27,7 @@ const bundle = Object.fromEntries(
       [split("_app"), "/repo/apps/web/src/components/app-shell.tsx"],
       ["assets/index.js", "assets/kit.js"],
     ),
-    chunk("assets/kit.js", ["/repo/packages/ui/src/menu.tsx"], ["assets/index.js"]),
+    chunk("assets/kit.js", ["/repo/packages/kit/src/menu.tsx"], ["assets/index.js"]),
     chunk("assets/home.js", [split("_app.index")], ["assets/app.js"]),
     chunk("assets/board.js", [split("_app.p.$key.board")], ["assets/kit.js", "assets/dnd.js"]),
     chunk("assets/dnd.js", ["/repo/node_modules/dnd/index.js"]),

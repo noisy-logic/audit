@@ -17,13 +17,8 @@
   "exclude": [
     "**/node_modules",
     "**/dist",
-    "packages/ui",
-    // Browser code: checked with apps/web, like the kit.
+    // Browser code: checked with apps/web.
     "packages/web-core",
-    // Browser code: checked with apps/web, because React's types redefine DOM globals here.
-    "packages/component-sdk/src/web.ts",
-    // The probe fixture's web module: browser code its builder bundles against the app's modules.
-    "apps/server/test/fixtures/components/probe/src/*.tsx",
     // Mail's browser modules: checked with apps/web.
     "components/mail/src/web",
     "components/mail/test/web",
