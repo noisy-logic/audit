@@ -2123,6 +2123,16 @@
                               }
                             ]
                           },
+                          "redirectUri": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "linkByEmail": {
                             "type": "boolean"
                           },
@@ -2140,6 +2150,7 @@
                           "secretsSet",
                           "issuer",
                           "digest",
+                          "redirectUri",
                           "linkByEmail",
                           "mfaByProvider"
                         ],

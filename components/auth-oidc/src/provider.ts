@@ -474,9 +474,9 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
         "text",
         t("Client id", "Id de cliente", "Id do cliente"),
         t(
-          "From the application you registered at the provider, with this app's /api/auth/redirect/callback as its redirect address.",
-          "De la aplicación que registraste en el proveedor, con /api/auth/redirect/callback de esta app como dirección de redirección.",
-          "Do aplicativo que você registrou no provedor, com /api/auth/redirect/callback deste app como endereço de redirecionamento.",
+          "From the application you registered at the provider, with the redirect address these settings show for this issuer.",
+          "De la aplicación que registraste en el proveedor, con la dirección de redirección que estos ajustes muestran para este emisor.",
+          "Do aplicativo que você registrou no provedor, com o endereço de redirecionamento que estas configurações mostram para este emissor.",
         ),
         true,
       ),

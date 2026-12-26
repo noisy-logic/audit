@@ -277,7 +277,10 @@ For providers that send the browser away and back: the flow starts with a same-o
 answers the URL; `state` is random, stored hashed, used once, valid 10 minutes, and bound to a
 pre-login cookie of this browser, the provider, the epoch and the purpose (sign in, confirm, test).
 PKCE (S256) and a nonce go along. The callback is a query-mode GET that answers `no-store` and
-`Referrer-Policy: no-referrer`; it only returns to a path inside the app.
+`Referrer-Policy: no-referrer`; it only returns to a path inside the app. Each provider and issuer
+comes back to a path of its own (`/api/auth/redirect/callback/<hash of both>`), checked against
+the flow, so a code of the active issuer that arrives with the state of a draft under test is
+refused before any token endpoint sees it, whether or not the issuer sends `iss`.
 
 ### Requests to configured URLs
 

@@ -216,3 +216,7 @@ export const switchProvider = async (
   )
   return { saved, tested, activated }
 }
+
+/** The app's callback path a redirect flow comes back to, from its authorization URL. */
+export const callbackPath = (authorizationUrl: string) =>
+  new URL(new URL(authorizationUrl).searchParams.get("redirect_uri") ?? "").pathname

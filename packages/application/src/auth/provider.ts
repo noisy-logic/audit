@@ -24,6 +24,7 @@ import type {
 import type { LocalizedText } from "@audit/domain/components/manifest"
 import { type AuthUnavailable, ValidationError } from "@audit/domain/errors"
 import { Context, Effect, Layer } from "effect"
+import { createHash } from "node:crypto"
 
 /** What a provider proved. `subject` is the provider's stable id for the person, never the email. */
 export interface ProvenIdentity {
@@ -68,6 +69,19 @@ export type SignInStep =
   | { readonly _tag: "Limited"; readonly retryAfterSeconds: number }
 
 export type ProviderSettings = Readonly<Record<string, unknown>>
+
+/** Below it, each provider and issuer has its own path (`redirectCallbackPath`). */
+export const REDIRECT_CALLBACK_PATH = "/api/auth/redirect/callback"
+
+/**
+ * Where a redirect comes back for `provider` at `issuer`, the redirect address to register there:
+ * a path of its own for each, so a code one issuer sends back is never handed to another.
+ */
+export const redirectCallbackPath = (provider: string, issuer: string) =>
+  `${REDIRECT_CALLBACK_PATH}/${createHash("sha256")
+    .update(`${provider}\n${issuer}`)
+    .digest("base64url")
+    .slice(0, 22)}`
 
 export interface RedirectStart {
   readonly settings: ProviderSettings

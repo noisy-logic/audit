@@ -34,6 +34,8 @@ export interface Misbehaviour {
   authTimeAgo?: number
   /** Codes work more than once and without the PKCE verifier. */
   acceptReplayedCodes?: boolean
+  /** The way back carries no `iss` (RFC 9207 is optional; many issuers send none). */
+  omitIss?: boolean
 }
 
 interface Key {
@@ -78,6 +80,8 @@ export const startTheirIssuer = async (clientId: string, clientSecret: string) =
   const accessTokens = new Map<string, string>()
   const endSessions: Array<URLSearchParams> = []
   const authorizations: Array<URLSearchParams> = []
+  /** Token requests as they arrived. */
+  const tokenRequests: Array<URLSearchParams> = []
   let misbehave: Misbehaviour = {}
   /** Who is signed in at the issuer, and since when (seconds). */
   let current: { email: string; authTime: number } | null = null
@@ -149,7 +153,7 @@ export const startTheirIssuer = async (clientId: string, clientSecret: string) =
           const back = new URL(query.get("redirect_uri") ?? "")
           back.searchParams.set("code", code)
           back.searchParams.set("state", query.get("state") ?? "")
-          back.searchParams.set("iss", issuer)
+          if (misbehave.omitIss !== true) back.searchParams.set("iss", issuer)
           return new Response(null, { status: 302, headers: { location: back.toString() } })
         }
         case "/token": {
@@ -158,6 +162,7 @@ export const startTheirIssuer = async (clientId: string, clientSecret: string) =
             return Response.json({ error: "invalid_client" }, { status: 401 })
           }
           const form = new URLSearchParams(await request.text())
+          tokenRequests.push(form)
           const issued = codes.get(form.get("code") ?? "")
           const verifier = form.get("code_verifier") ?? ""
           const replays = misbehave.acceptReplayedCodes === true
@@ -223,6 +228,7 @@ export const startTheirIssuer = async (clientId: string, clientSecret: string) =
     issuer,
     /** Authorization requests as they arrived. */
     authorizations,
+    tokenRequests,
     /** End-session requests as they arrived. */
     endSessions,
     add: (account: Partial<TheirAccount> & { email: string }) => {

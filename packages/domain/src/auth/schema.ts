@@ -272,6 +272,11 @@ export const ProviderInfo = Schema.Struct({
   /** The issuer and digest of the draft, or null when it is not valid. */
   issuer: Schema.NullOr(Schema.String),
   digest: Schema.NullOr(Schema.String),
+  /**
+   * For a redirect provider with a valid draft: the redirect address to register at its issuer.
+   * Each issuer has its own; it changes with the issuer.
+   */
+  redirectUri: Schema.NullOr(Schema.String),
   linkByEmail: Schema.Boolean,
   mfaByProvider: Schema.Boolean,
 })

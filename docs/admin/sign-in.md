@@ -163,7 +163,10 @@ unavailable, never "wrong password", and nobody is signed out for it.
 
 1. At your identity provider, register an application (a "client"):
    - type: web application, authorization code flow, PKCE with S256;
-   - redirect address: `<AUDIT_URL>/api/auth/redirect/callback`;
+   - redirect address: the one the sign-in settings show once the issuer is saved (`redirectUri`
+     in `GET /api/auth/providers`), `<AUDIT_URL>/api/auth/redirect/callback/<22 characters>`.
+     Each issuer has its own, so a code one issuer sends back is never taken for another's
+     sign-in; it changes when the issuer changes;
    - with "sign out there too": post-logout redirect address `<AUDIT_URL>/sign-in`;
    - ID tokens signed with an asymmetric algorithm (RS256 or ES256 are the usual ones).
 2. Install **Sign-in with OpenID Connect** and fill in:

@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createHmac } from "node:crypto"
 import { issueRecoveryLink } from "@audit/application/auth/account"
+import { redirectCallbackPath } from "@audit/application/auth/provider"
 import { configDigest } from "@audit/application/auth/state"
 import { createOwner, resetPassword } from "@audit/application/admin/operator"
 import { createDoc } from "@audit/application/docs/commands"
@@ -278,7 +279,7 @@ describe("redirect sign-in", () => {
   ) => browser.json<{ url: string }>("POST", "/api/auth/redirect/start", body)
 
   const callback = (browser: Browser, query: URLSearchParams) =>
-    browser.send("GET", `/api/auth/redirect/callback?${query.toString()}`)
+    browser.send("GET", `${redirectCallbackPath("fake", ISSUER)}?${query.toString()}`)
 
   test("signs in once; a replayed or foreign state is refused", async () => {
     const browser = new Browser(origin)

@@ -7,7 +7,9 @@
  *   of this browser, the provider, the auth epoch and the purpose (sign in, reauthenticate, test).
  *   A callback from another browser, a replayed one or one from before a switch is refused.
  * - PKCE (S256) and a nonce go to the provider, which checks the token it gets back against them.
- * - The callback is a query-mode GET; `returnTo` is a path inside the app.
+ * - The callback is a query-mode GET; `returnTo` is a path inside the app. Each provider and
+ *   issuer has a callback path of its own, checked against the flow: a code one issuer sends back
+ *   is never handed to another (a mix-up through a draft under test, say), `iss` or not.
  * - A provider whose identity comes from a session the browser already held (`confirmSignIn`)
  *   signs nobody in at the callback: the identity waits, sealed in a cookie for 5 minutes, until
  *   the person saw whom it continues as and confirmed.
@@ -36,7 +38,12 @@ import {
   serializeCookie,
 } from "./cookies.ts"
 import { AuthStore } from "./ports.ts"
-import { type AuthProvider, AuthProviders, type ProvenIdentity } from "./provider.ts"
+import {
+  type AuthProvider,
+  AuthProviders,
+  type ProvenIdentity,
+  redirectCallbackPath,
+} from "./provider.ts"
 import { issueProof } from "./reauth.ts"
 import {
   addressKey,
@@ -65,8 +72,6 @@ interface PendingContinue {
   readonly returnTo: string
   readonly until: number
 }
-
-export const REDIRECT_CALLBACK_PATH = "/api/auth/redirect/callback"
 
 /** The signed-in person a reauthentication or test flow belongs to. */
 export interface FlowOwner {
@@ -178,7 +183,7 @@ export const startRedirect = (
     })
     const url = yield* provider.redirect.authorizationUrl({
       settings,
-      redirectUri: new URL(REDIRECT_CALLBACK_PATH, config.url).toString(),
+      redirectUri: new URL(redirectCallbackPath(provider.id, issuer), config.url).toString(),
       state,
       nonce,
       codeChallenge: pkceChallenge(codeVerifier),
@@ -204,6 +209,7 @@ const withFragment = (path: string, fragment: Record<string, string>) =>
  * reauthentication or test must come back to the session that started it.
  */
 export const finishRedirect = (
+  path: string,
   query: URLSearchParams,
   request: SignInRequest,
   current: FlowOwner | null,
@@ -228,6 +234,8 @@ export const finishRedirect = (
     const failBack = (error: string) => fail(data.purpose === "sign_in" ? "/sign-in" : back, error)
     const browsers = cookieValues(request.headers, flowCookieName(config.url)).map(sha256Hex)
     if (!browsers.includes(data.browser)) return failBack("browser")
+    const callbackPath = redirectCallbackPath(data.provider, data.issuer)
+    if (path !== callbackPath) return failBack("refused")
     const auth = yield* store.state()
     if (flow.authEpoch !== auth.epoch) return failBack("expired")
     if (
@@ -242,7 +250,7 @@ export const finishRedirect = (
     if (digest !== data.digest) return failBack("changed")
     const identity: ProvenIdentity | null = yield* provider.redirect.callback({
       settings,
-      redirectUri: new URL(REDIRECT_CALLBACK_PATH, config.url).toString(),
+      redirectUri: new URL(callbackPath, config.url).toString(),
       query,
       nonce: data.nonce,
       codeVerifier: data.codeVerifier,

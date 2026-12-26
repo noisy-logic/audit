@@ -34,6 +34,7 @@ import * as Command from "../command.ts"
 import { normalizeEmail } from "../identity/accounts.ts"
 import { IdentityReads, PasswordHasher } from "../identity/ports.ts"
 import { CurrentSession } from "../identity/sessions.ts"
+import { AppConfig } from "../shared/config.ts"
 import { generateToken, sha256Hex } from "../shared/tokens.ts"
 import { emit, record } from "../trail.ts"
 import { emailLinkProblem } from "./linking.ts"
@@ -45,6 +46,7 @@ import {
   type ProvenIdentity,
   type ProviderRequest,
   type ProviderSettings,
+  redirectCallbackPath,
 } from "./provider.ts"
 import { consumeProof, countRefusedPassword, passwordGuessesLeft } from "./reauth.ts"
 import {
@@ -101,6 +103,7 @@ export const authOverview = Effect.gen(function* () {
   yield* requireOwner("auth.settings")
   const store = yield* AuthStore
   const providers = yield* AuthProviders
+  const config = yield* AppConfig
   const state = yield* store.state()
   const infos: Array<ProviderInfo> = []
   for (const provider of providers.list()) {
@@ -115,6 +118,10 @@ export const authOverview = Effect.gen(function* () {
       ...visibleSettings(provider, stored.settings),
       issuer: draft._tag === "Some" ? draft.value.issuer : null,
       digest: draft._tag === "Some" ? draft.value.digest : null,
+      redirectUri:
+        draft._tag === "Some" && provider.redirect !== undefined
+          ? new URL(redirectCallbackPath(provider.id, draft.value.issuer), config.url).toString()
+          : null,
       linkByEmail: stored.linkByEmail,
       mfaByProvider: stored.mfaByProvider,
     })

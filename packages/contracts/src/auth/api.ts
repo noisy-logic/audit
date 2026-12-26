@@ -10,7 +10,8 @@
  * `POST` signs in after the person's yes, `DELETE` forgets it.
  *
  * Three routes are not part of this contract, being browser navigations or the provider's own:
- * `GET /api/auth/redirect/callback` (a redirect provider sends the browser back here),
+ * `GET /api/auth/redirect/callback/<tag>` (a redirect provider sends the browser back here, to a
+ * path of its own per provider and issuer: `ProviderInfo.redirectUri`),
  * `GET /api/auth/recover/<token>` (the owner's recovery link from `audit auth recover`), and
  * `/api/auth/builtin/*` (the built-in provider's pages for the person: password, second factor,
  * passkeys; `OwnSecurity.selfServicePath`).

@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { buildComponent } from "@audit/component-sdk/build"
-import { Browser, freePort } from "@audit/server/test/auth-helpers.ts"
+import { Browser, callbackPath, freePort } from "@audit/server/test/auth-helpers.ts"
 import { type RunningServer, startServer } from "@audit/server/src/main.ts"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
@@ -246,6 +246,40 @@ describe("what is refused", () => {
     expect((await signInWhile({})).location).toBe("/")
   })
 
+  test("a hostile draft issuer gets no code of the active one (mix-up)", async () => {
+    const hostile = await startTheirIssuer(CLIENT_ID, CLIENT_SECRET)
+    try {
+      // The owner tests a draft with a hostile issuer while the honest one signs people in.
+      expect((await save(settings({ issuer: hostile.issuer }))).status).toBe(200)
+      const tested = await ownerBrowser.json<{ url: string }>("POST", "/api/auth/redirect/start", {
+        purpose: "test",
+        provider: "auth-oidc",
+        returnTo: "/settings",
+      })
+      const ownersState = new URL(tested.body.url).searchParams.get("state")!
+      // The attacker's own sign-in: its nonce and PKCE challenge, for the honest issuer.
+      const attacker = new Browser(origin)
+      const theirs = await attacker.json<{ url: string }>("POST", "/api/auth/redirect/start", {
+        purpose: "sign_in",
+      })
+      // The hostile issuer sends the owner's browser on to the honest one with the owner's state;
+      // the honest one sends no `iss` back.
+      const forwarded = new URL(theirs.body.url)
+      forwarded.searchParams.set("state", ownersState)
+      issuer.signIn(owner.email)
+      issuer.misbehave({ omitIss: true })
+      const authorized = await fetch(forwarded, { redirect: "manual" })
+      const back = new URL(authorized.headers.get("location")!)
+      const done = await ownerBrowser.send("GET", `${back.pathname}${back.search}`)
+      expect(done.headers.get("location")).toBe("/settings#error=refused")
+      expect(hostile.tokenRequests).toEqual([])
+    } finally {
+      issuer.misbehave({})
+      await hostile.stop()
+      expect((await save(settings())).status).toBe(200)
+    }
+  })
+
   test("a replayed callback, and a code replayed into another flow, are refused", async () => {
     const browser = new Browser(origin)
     issuer.misbehave({ acceptReplayedCodes: true })
@@ -265,7 +299,7 @@ describe("what is refused", () => {
       const code = new URLSearchParams(first.callback.split("?")[1]).get("code")!
       const injected = await attacker.send(
         "GET",
-        `/api/auth/redirect/callback?${new URLSearchParams({ code, state, iss: issuer.issuer })}`,
+        `${callbackPath(started.body.url)}?${new URLSearchParams({ code, state, iss: issuer.issuer })}`,
       )
       expect(injected.headers.get("location")).toBe("/sign-in?error=refused")
       expect(await attacker.me()).toBe(401)
@@ -387,7 +421,7 @@ describe("allow-list and signing out", () => {
     const state = new URL(flowStart.body.url).searchParams.get("state")!
     const back = await late.send(
       "GET",
-      `/api/auth/redirect/callback?${new URLSearchParams({ code: "x", state, iss: issuer.issuer })}`,
+      `${callbackPath(flowStart.body.url)}?${new URLSearchParams({ code: "x", state, iss: issuer.issuer })}`,
     )
     expect(back.headers.get("location")).toBe("/sign-in?error=unavailable")
     expect(started.status).toBe(200)

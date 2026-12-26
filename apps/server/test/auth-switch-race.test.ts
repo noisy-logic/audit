@@ -16,7 +16,7 @@ import {
   system,
 } from "@audit/testkit/fixtures"
 import { type RunningServer, startServer } from "../src/main.ts"
-import { Browser, freePort, switchProvider, within } from "./auth-helpers.ts"
+import { Browser, callbackPath, freePort, switchProvider, within } from "./auth-helpers.ts"
 
 const old = makeFakeProvider({ id: "fake", redirect: true, reauthenticate: true })
 const next = makeFakeProvider({ id: "next" })
@@ -106,7 +106,7 @@ test("a switch on one instance while the old provider answers on the other leave
       action: "auth.settings",
       password: "owner at old",
     }),
-    redirecting.send("GET", `/api/auth/redirect/callback?${query.toString()}`),
+    redirecting.send("GET", `${callbackPath(started.body.url)}?${query.toString()}`),
   ])
   expect(await within(arrived.promise, 5_000)).not.toBe("pending")
 
@@ -196,7 +196,7 @@ test("an issuer change while the old issuer answers a redirect gives it no sessi
     arrived.resolve()
     await release.promise
   }
-  const callback = redirecting.send("GET", `/api/auth/redirect/callback?${query.toString()}`)
+  const callback = redirecting.send("GET", `${callbackPath(started.body.url)}?${query.toString()}`)
   expect(await within(arrived.promise, 5_000)).not.toBe("pending")
   const changed = await switchProvider(owner2, "fake", {
     settings: { issuer: "https://changed.example" },
