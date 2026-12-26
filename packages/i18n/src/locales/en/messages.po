@@ -1081,7 +1081,7 @@ msgid "Actions"
 msgstr "Actions"
 
 #. placeholder {0}: data().taskKey(menuFor() ?? "")
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Actions for {0}"
@@ -1282,12 +1282,12 @@ msgstr "Add column"
 #~ msgid "Added : "
 #~ msgstr "Added : "
 
-#. placeholder {0}: task.ref
+#. placeholder {0}: taskName(task)
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"
 msgstr "Added {0}"
 
-#. placeholder {0}: task.ref
+#. placeholder {0}: taskName(task)
 #. placeholder {1}: task.title
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../web-core/src/board/mutations.ts
@@ -3787,7 +3787,7 @@ msgstr "Done"
 #~ msgid "Drafted reply"
 #~ msgstr "Drafted reply"
 
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Drag {0}"
 msgstr "Drag {0}"
@@ -8683,7 +8683,7 @@ msgstr "Remove bookmark"
 #~ msgid "Remove tag {tag}"
 #~ msgstr "Remove tag {tag}"
 
-#. placeholder {0}: relation.ref
+#. placeholder {0}: taskName(relation)
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Remove the link to {0}"
 msgstr "Remove the link to {0}"
@@ -9347,7 +9347,7 @@ msgstr "Sees only what is shared with them; never holds workspace-wide roles."
 msgid "Select"
 msgstr "Select"
 
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Select {0}"
 msgstr "Select {0}"

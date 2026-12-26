@@ -1081,7 +1081,7 @@ msgid "Actions"
 msgstr "Acciones"
 
 #. placeholder {0}: data().taskKey(menuFor() ?? "")
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Actions for {0}"
@@ -1282,12 +1282,12 @@ msgstr "Añadir columna"
 #~ msgid "Added : "
 #~ msgstr ""
 
-#. placeholder {0}: task.ref
+#. placeholder {0}: taskName(task)
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"
 msgstr "Añadida el {0}"
 
-#. placeholder {0}: task.ref
+#. placeholder {0}: taskName(task)
 #. placeholder {1}: task.title
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../web-core/src/board/mutations.ts
@@ -3783,7 +3783,7 @@ msgstr "Completada"
 #~ msgid "Drafted reply"
 #~ msgstr "Respuesta redactada"
 
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Drag {0}"
 msgstr "Arrastrar {0}"
@@ -8675,7 +8675,7 @@ msgstr "Quitar de marcadores"
 #~ msgid "Remove tag {tag}"
 #~ msgstr "Quitar la etiqueta {tag}"
 
-#. placeholder {0}: relation.ref
+#. placeholder {0}: taskName(relation)
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Remove the link to {0}"
 msgstr "Quitar el vínculo con {0}"
@@ -9339,7 +9339,7 @@ msgstr "Solo ve lo que se comparte con él; nunca tiene roles en todo el espacio
 msgid "Select"
 msgstr "Seleccionar"
 
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Select {0}"
 msgstr "Seleccionar {0}"

@@ -1055,7 +1055,7 @@ msgid "Actions"
 msgstr ""
 
 #. placeholder {0}: data().taskKey(menuFor() ?? "")
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Actions for {0}"
@@ -1256,12 +1256,12 @@ msgstr ""
 #~ msgid "Added : "
 #~ msgstr ""
 
-#. placeholder {0}: task.ref
+#. placeholder {0}: taskName(task)
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"
 msgstr ""
 
-#. placeholder {0}: task.ref
+#. placeholder {0}: taskName(task)
 #. placeholder {1}: task.title
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../web-core/src/board/mutations.ts
@@ -3714,7 +3714,7 @@ msgstr ""
 #~ msgid "Drafted reply"
 #~ msgstr ""
 
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Drag {0}"
 msgstr ""
@@ -8525,7 +8525,7 @@ msgstr ""
 #~ msgid "Remove tag {tag}"
 #~ msgstr ""
 
-#. placeholder {0}: relation.ref
+#. placeholder {0}: taskName(relation)
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Remove the link to {0}"
 msgstr ""
@@ -9184,7 +9184,7 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
-#. placeholder {0}: props.task.ref
+#. placeholder {0}: taskName(props.task)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Select {0}"
 msgstr ""

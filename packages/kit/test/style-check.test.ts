@@ -43,6 +43,7 @@ describe("style check", () => {
       const b = cx("absolute", open ? "ring-1 shadow-lg" : "border-e")
       const c = { color: "#ff0000" }
       const d = "Every transition and animation off"
+      const e = "Moved web#131 and été#123 to Done"
     `
     const problems = checkScript("x.tsx", script)
     expect(problems.map((problem) => [problem.line, problem.message])).toEqual([
