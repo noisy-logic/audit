@@ -18,7 +18,12 @@ import { join } from "node:path"
 import { type Registered, contributionProblems } from "@audit/domain/components/contributions"
 import { BEFORE_HOOK_MS, hookFailurePolicy } from "@audit/domain/components/hooks"
 import { type ComponentManifest, componentSchemaName } from "@audit/domain/components/manifest"
-import { type LinkCard, type LinkView, normalizeCard } from "@audit/domain/components/links"
+import {
+  type LinkCard,
+  type LinkView,
+  linkText,
+  normalizeCard,
+} from "@audit/domain/components/links"
 import { settingValueProblem } from "@audit/domain/components/settings"
 import { UserId } from "@audit/domain/ids"
 import { isPublicAddress } from "@audit/infrastructure/address"
@@ -999,7 +1004,11 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
             const card = normalizeCard(one.card, (address) => address)
             if (card !== null) views[key] = { state: "visible", card }
           } else if (one?.state === "connect" && one.path.startsWith("/")) {
-            views[key] = { state: "connect", label: one.label, path: `/x/${id}${one.path}` }
+            views[key] = {
+              state: "connect",
+              label: linkText(one.label, 100) ?? "",
+              path: `/x/${id}${one.path}`,
+            }
           }
         }
       }

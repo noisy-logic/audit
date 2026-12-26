@@ -108,8 +108,26 @@ export const LINK_LIMITS = {
   queryLength: 200,
 } as const
 
-const clip = (value: unknown, max: number): string | undefined =>
-  typeof value === "string" && value.trim().length > 0 ? value.slice(0, max) : undefined
+/**
+ * Characters a card never shows: controls, and the marks that reorder text (an address that reads
+ * backwards) or hide it (zero-width spaces). Joiners that build emoji stay.
+ */
+const UNSHOWN =
+  // oxlint-disable-next-line no-control-regex -- stripping control characters is the point
+  /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g
+
+/** A text a component wrote, without unshown characters and cut to `max`; `undefined` when blank. */
+export const linkText = (value: unknown, max: number): string | undefined => {
+  if (typeof value !== "string") return undefined
+  const text = value
+    .slice(0, max * 2)
+    .replace(UNSHOWN, "")
+    .slice(0, max)
+  return text.trim().length > 0 ? text : undefined
+}
+
+/** The most a card may weigh as JSON, whatever its parts: what the host caches per key. */
+export const LINK_CARD_MAX_CHARS = 16_384
 
 /** The objects among the first `max` entries of a list a provider sent. */
 const list = (value: unknown, max: number) =>
@@ -135,20 +153,21 @@ const isWebAddress = (value: string) => {
 export const normalizeCard = (raw: unknown, image: (url: string) => string): LinkCard | null => {
   if (typeof raw !== "object" || raw === null) return null
   const card = raw as Record<string, unknown>
-  const title = clip(card.title, 300)
-  const url = clip(card.url, 2000)
+  const title = linkText(card.title, 300)
+  const url = linkText(card.url, 2000)
   if (title === undefined || url === undefined || !isWebAddress(url)) return null
-  const subtitle = clip(card.subtitle, 300)
-  const icon = clip(card.icon, 64)
-  const updatedAt = clip(card.updatedAt, 40)
+  const subtitle = linkText(card.subtitle, 300)
+  const icon =
+    typeof card.icon === "string" && /^[a-z0-9-]{1,64}$/.test(card.icon) ? card.icon : undefined
+  const updatedAt = linkText(card.updatedAt, 40)
   const status = card.status as Record<string, unknown> | undefined
-  const statusLabel = clip(status?.label, 60)
+  const statusLabel = linkText(status?.label, 60)
   const tone = LINK_TONES.find((known) => known === status?.tone) ?? "neutral"
   const people = list(card.people, 10).flatMap((person) => {
-    const name = clip(person.name, 100)
+    const name = linkText(person.name, 100)
     if (name === undefined) return []
-    const avatar = clip(person.avatarUrl, 2000)
-    const role = clip(person.role, 60)
+    const avatar = linkText(person.avatarUrl, 2000)
+    const role = linkText(person.role, 60)
     return [
       {
         name,
@@ -160,28 +179,40 @@ export const normalizeCard = (raw: unknown, image: (url: string) => string): Lin
     ]
   })
   const labels = list(card.labels, 20).flatMap((label) => {
-    const name = clip(label.name, 60)
-    const color = clip(label.color, 7)
+    const name = linkText(label.name, 60)
+    const color = linkText(label.color, 7)
     if (name === undefined) return []
     return [{ name, ...(color !== undefined && /^#?[0-9a-fA-F]{6}$/.test(color) ? { color } : {}) }]
   })
   const fields = list(card.fields, 10).flatMap((field) => {
-    const label = clip(field.label, 60)
-    const value = clip(field.value, 300)
+    const label = linkText(field.label, 60)
+    const value = linkText(field.value, 300)
     return label === undefined || value === undefined ? [] : [{ label, value }]
   })
-  return {
-    kind: clip(card.kind, 40) ?? "link",
+  // Each part is cut, yet all of them at their longest weigh more than a card should: the lists
+  // lose their last entries, the longest list first, until it fits.
+  const lists = { people, labels, fields }
+  const shaped = () => ({
+    kind: linkText(card.kind, 40) ?? "link",
     title,
     url,
     ...(subtitle === undefined ? {} : { subtitle }),
     ...(icon === undefined ? {} : { icon }),
     ...(statusLabel === undefined ? {} : { status: { label: statusLabel, tone } }),
-    ...(people.length === 0 ? {} : { people }),
-    ...(labels.length === 0 ? {} : { labels }),
-    ...(fields.length === 0 ? {} : { fields }),
+    ...(lists.people.length === 0 ? {} : { people: lists.people }),
+    ...(lists.labels.length === 0 ? {} : { labels: lists.labels }),
+    ...(lists.fields.length === 0 ? {} : { fields: lists.fields }),
     ...(updatedAt === undefined || Number.isNaN(Date.parse(updatedAt)) ? {} : { updatedAt }),
+  })
+  let result: LinkCard = shaped()
+  while (JSON.stringify(result).length > LINK_CARD_MAX_CHARS) {
+    const longest = (["people", "labels", "fields"] as const).reduce((a, b) =>
+      JSON.stringify(lists[b]).length > JSON.stringify(lists[a]).length ? b : a,
+    )
+    lists[longest] = lists[longest].slice(0, -1) as never
+    result = shaped()
   }
+  return result
 }
 
 /**

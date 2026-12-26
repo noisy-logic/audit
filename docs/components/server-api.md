@@ -188,6 +188,8 @@ host.links.provide("issue", {
   (`"*"` for everyone). Only the tabs of people who resolved those keys in the last 30 minutes are
   told which keys to reload: for a changed thing, those who were shown its card; for a change of
   what someone may see, that person. Nobody else learns a key, an address or when it changed.
+- Before a card is kept, its texts are cut and lose control characters and the marks that hide or
+  reorder text; it never weighs more than 16 KB, the last people, labels or fields going first.
 - `search` (optional) feeds the link picker.
 - Avatars on cards load through the server, never from the outside host.
 - A notification may name an outside thing: `link: { id, key }` with `{link}` in its title. Each

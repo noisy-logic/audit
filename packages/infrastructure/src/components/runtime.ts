@@ -34,7 +34,7 @@ import { SETTINGS_SIGNAL, type SettingsSignal } from "@audit/application/compone
 import { DELEGATION_REVOKED_SIGNAL } from "@audit/application/components/services"
 import { InstanceSignals } from "@audit/application/shared/signals"
 import { Secrets } from "@audit/application/shared/secrets"
-import { type LinkCard, normalizeCard } from "@audit/domain/components/links"
+import { type LinkCard, linkText, normalizeCard } from "@audit/domain/components/links"
 import {
   type ItemResolver,
   ItemResolvers,
@@ -796,7 +796,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               ) {
                 return {
                   state: "connect" as const,
-                  label: String(raw.label).slice(0, 100),
+                  label: linkText(raw.label, 100) ?? "",
                   path: `/x/${entry.id}${raw.path.slice(0, 500)}`,
                 }
               }

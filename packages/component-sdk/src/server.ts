@@ -359,8 +359,10 @@ export interface ComponentNetError extends Error {
 export type LinkTone = "open" | "progress" | "done" | "closed" | "draft" | "danger" | "neutral"
 
 /**
- * What a viewer sees of an outside thing. The host renders it, cuts long texts, drops addresses
- * that are not `http(s)` and loads avatars through its own proxy.
+ * What a viewer sees of an outside thing. Before it keeps a card, the host cuts long texts, drops
+ * control characters and the marks that hide or reorder text, addresses that are not `http(s)` and
+ * icon names that are not lowercase letters, digits and dashes, and keeps the whole card under
+ * 16 KB of JSON by dropping the last people, labels or fields. Avatars load through its own proxy.
  */
 export interface LinkCard {
   /** What sort of thing: `issue`, `pull`, `repo`. */
