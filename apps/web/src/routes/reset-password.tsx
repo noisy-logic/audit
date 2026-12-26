@@ -10,6 +10,9 @@ import { TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
 import { FIELD_LIMITS } from "@audit/web-core/forms"
 
+/** Named as the translated messages name their placeholder. */
+const MIN_PASSWORD_LENGTH = FIELD_LIMITS.passwordMin
+
 export const Route = createFileRoute("/reset-password")({
   validateSearch: Schema.toStandardSchemaV1(
     Schema.Struct({ token: Schema.optionalKey(Schema.String) }),
@@ -95,7 +98,7 @@ function ResetPasswordPage() {
           label={t`New password`}
           autoComplete="new-password"
           required
-          minLength={FIELD_LIMITS.passwordMin}
+          minLength={MIN_PASSWORD_LENGTH}
           value={password}
           onChange={(event) => setPassword(event.currentTarget.value)}
           hint={<Trans>At least 10 characters.</Trans>}

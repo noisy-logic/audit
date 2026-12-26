@@ -1124,7 +1124,7 @@ msgstr "Añadida el {0}"
 
 #. placeholder {0}: task.key
 #. placeholder {1}: task.title
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "Added {0}: {1}"
 msgstr "{0} añadida: {1}"
 
@@ -1592,7 +1592,7 @@ msgstr "Al menos 10 caracteres."
 msgid "At start"
 msgstr "Al inicio"
 
-#: ../../apps/web/src/components/chat/composer.tsx
+#: ../web-core/src/chat/composer.ts
 msgid "Attach a file"
 msgstr "Adjuntar un archivo"
 
@@ -1880,8 +1880,9 @@ msgid "Bullet list"
 msgstr "Lista con viñetas"
 
 #: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/docs/slash-items.ts
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
+#: ../web-core/src/chat/composer.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Bulleted list"
 msgstr "Lista con viñetas"
 
@@ -1927,7 +1928,7 @@ msgstr "Ajustes del calendario"
 msgid "Calendars"
 msgstr "Calendarios"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Callout"
 msgstr "Destacado"
 
@@ -2175,9 +2176,9 @@ msgstr "Casilla"
 msgid "Checking your invite…"
 msgstr "Comprobando tu invitación…"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/docs/slash-items.ts
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
+#: ../web-core/src/chat/composer.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Checklist"
 msgstr "Lista de verificación"
 
@@ -2386,7 +2387,8 @@ msgid "Code"
 msgstr "Código"
 
 #: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/chat/composer.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Code block"
 msgstr "Bloque de código"
 
@@ -2633,7 +2635,7 @@ msgstr "Las conversaciones sin uso durante más tiempo que esto se eliminan, jun
 msgid "Copied"
 msgstr "Copiado"
 
-#: ../../apps/web/src/components/editor/restricted-clipboard.ts
+#: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
 msgstr "Copiado como Markdown"
 
@@ -2717,9 +2719,9 @@ msgid "Could not change language"
 msgstr "No se pudo cambiar el idioma"
 
 #: ../../apps/web/src/components/actions/shared.ts
-#: ../../apps/web/src/components/editor/restricted-clipboard.ts
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
+#: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Could not copy"
 msgstr "No se pudo copiar"
 
@@ -2733,7 +2735,7 @@ msgstr "No se pudo copiar el enlace"
 msgid "Could not create the doc"
 msgstr "No se pudo crear el documento"
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "Could not create the task."
 msgstr "No se pudo crear la tarea."
 
@@ -2745,7 +2747,7 @@ msgstr "No se pudo eliminar la vista."
 msgid "Could not export the vault."
 msgstr "No se pudo exportar la bóveda."
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "Could not load more tasks."
 msgstr "No se pudieron cargar más tareas."
 
@@ -2757,7 +2759,7 @@ msgstr "No se pudieron cargar más tareas."
 msgid "Could not move the documents; none were moved."
 msgstr "No se pudieron mover los documentos; no se movió ninguno."
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "Could not move the task."
 msgstr "No se pudo mover la tarea."
 
@@ -2777,7 +2779,7 @@ msgstr "No se pudieron desactivar las notificaciones push. Inténtalo de nuevo."
 msgid "Could not turn on push notifications. Try again."
 msgstr "No se pudieron activar las notificaciones push. Inténtalo de nuevo."
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "Could not update the task."
 msgstr "No se pudo actualizar la tarea."
 
@@ -3311,7 +3313,7 @@ msgstr "Descartar"
 msgid "Display name"
 msgstr "Nombre para mostrar"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Divider"
 msgstr "Separador"
 
@@ -3564,7 +3566,7 @@ msgstr "Editar comentario"
 msgid "Edit description"
 msgstr "Editar descripción"
 
-#: ../../apps/web/src/components/blocks/mermaid-preview.ts
+#: ../web-core/src/editor/mermaid-preview.ts
 msgid "Edit diagram source"
 msgstr "Editar el código del diagrama"
 
@@ -3588,11 +3590,11 @@ msgstr "Editar proveedor"
 msgid "Edit recurring event"
 msgstr "Editar evento recurrente"
 
-#: ../../apps/web/src/components/editor/live-preview.ts
+#: ../web-core/src/editor/live-preview.ts
 msgid "Edit the link address"
 msgstr "Editar la dirección del enlace"
 
-#: ../../apps/web/src/components/editor/live-preview.ts
+#: ../web-core/src/editor/live-preview.ts
 msgid "Edit the link source"
 msgstr "Editar el origen del enlace"
 
@@ -3671,11 +3673,11 @@ msgstr "Insertar un documento, sección, bloque o archivo"
 msgid "Embed a task"
 msgstr "Incrustar una tarea"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Embed doc or section"
 msgstr "Incrustar documento o sección"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Embed task"
 msgstr "Incrustar tarea"
 
@@ -4037,7 +4039,7 @@ msgstr "Campo"
 msgid "File"
 msgstr "Archivo"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "File attachment"
 msgstr "Adjunto de archivo"
 
@@ -4167,7 +4169,7 @@ msgstr "Corregir gramática de la selección"
 msgid "Focus mode"
 msgstr "Modo enfoque"
 
-#: ../../apps/web/src/components/blocks/folding.ts
+#: ../web-core/src/editor/folding.ts
 msgid "Fold {label}"
 msgstr "Plegar {label}"
 
@@ -4414,15 +4416,15 @@ msgstr "Entregar el espacio de trabajo a otro miembro."
 msgid "Heading"
 msgstr "Encabezado"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Heading 1"
 msgstr "Título 1"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Heading 2"
 msgstr "Título 2"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Heading 3"
 msgstr "Título 3"
 
@@ -4543,8 +4545,8 @@ msgstr "Si existe una cuenta para {0}, va en camino un enlace para restablecer l
 msgid "If this address can sign up, we sent it an invite link. Open it to choose your password."
 msgstr "Si esta dirección puede registrarse, le enviamos un enlace de invitación. Ábralo para elegir su contraseña."
 
-#: ../../apps/web/src/components/docs/slash-items.ts
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
+#: ../web-core/src/editor/slash-items.ts
 msgid "Image"
 msgstr "Imagen"
 
@@ -5166,12 +5168,12 @@ msgstr "El enlace “{subject}” apunta a un encabezado o bloque que no existe.
 msgid "Link {0}"
 msgstr "Vincular {0}"
 
-#: ../../apps/web/src/components/chat/composer.tsx
+#: ../web-core/src/chat/composer.ts
 msgid "Link a doc, task or person"
 msgstr "Enlazar un documento, tarea o persona"
 
 #: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/editor/live-preview.ts
+#: ../web-core/src/editor/live-preview.ts
 msgid "Link address"
 msgstr "Dirección del enlace"
 
@@ -5195,7 +5197,7 @@ msgstr "Vincular elementos"
 msgid "Link items without review"
 msgstr "Vincular elementos sin revisión"
 
-#: ../../apps/web/src/components/editor/live-preview.ts
+#: ../web-core/src/editor/live-preview.ts
 msgid "Link source"
 msgstr "Origen del enlace"
 
@@ -5574,6 +5576,7 @@ msgid "Mention a person"
 msgstr "Mencionar a una persona"
 
 #: ../../apps/web/src/components/chat/composer.tsx
+#: ../web-core/src/chat/composer.ts
 msgid "Mention someone"
 msgstr "Mencionar a alguien"
 
@@ -6792,8 +6795,9 @@ msgid "Number of occurrences"
 msgstr "Número de ocurrencias"
 
 #: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/docs/slash-items.ts
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
+#: ../web-core/src/chat/composer.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Numbered list"
 msgstr "Lista numerada"
 
@@ -7733,7 +7737,8 @@ msgid "Quiet hours"
 msgstr "Horas de silencio"
 
 #: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/chat/composer.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Quote"
 msgstr "Cita"
 
@@ -8206,10 +8211,10 @@ msgstr "Límite restringido"
 
 #: ../../apps/web/src/components/docs/embed.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
-#: ../../apps/web/src/components/editor/restricted-clipboard.ts
 #: ../../apps/web/src/components/mentions/entity-chip.tsx
 #: ../../apps/web/src/components/mentions/link-preview.tsx
 #: ../../apps/web/src/components/mentions/wikilink-chip.tsx
+#: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Restricted item"
 msgstr "Elemento restringido"
 
@@ -8876,7 +8881,7 @@ msgstr "Mostrar lista de canales"
 msgid "Show channel list, unread messages"
 msgstr "Mostrar lista de canales, hay mensajes sin leer"
 
-#: ../../apps/web/src/components/blocks/mermaid-preview.ts
+#: ../web-core/src/editor/mermaid-preview.ts
 msgid "Show diagram"
 msgstr "Mostrar diagrama"
 
@@ -9304,7 +9309,7 @@ msgstr "Sistema sigue el modo claro u oscuro de tu dispositivo."
 msgid "System theme"
 msgstr "Tema del sistema"
 
-#: ../../apps/web/src/components/docs/slash-items.ts
+#: ../web-core/src/editor/slash-items.ts
 msgid "Table"
 msgstr "Tabla"
 
@@ -9584,7 +9589,7 @@ msgstr "El asistente se detuvo antes de terminar."
 msgid "The assistant stopped."
 msgstr "El asistente se detuvo."
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "The bulk action failed. Nothing was changed."
 msgstr "La acción masiva falló. No se cambió nada."
 
@@ -9934,8 +9939,8 @@ msgid "This device"
 msgstr "Este dispositivo"
 
 #. placeholder {0}: result.error
-#: ../../apps/web/src/components/blocks/mermaid-preview.ts
 #: ../../apps/web/src/components/blocks/mermaid.tsx
+#: ../web-core/src/editor/mermaid-preview.ts
 msgid "This diagram could not be drawn: {0}"
 msgstr "No se pudo dibujar este diagrama: {0}"
 
@@ -10034,11 +10039,11 @@ msgstr "Esta sección ya no está en el documento."
 msgid "This section no longer exists."
 msgstr "Esta sección ya no existe."
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "This task changed elsewhere. Reload and try again."
 msgstr "Esta tarea cambió en otro lugar. Recarga e inténtalo de nuevo."
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "This task changed elsewhere. The board was refreshed."
 msgstr "Esta tarea cambió en otro lugar. El tablero se actualizó."
 
@@ -10394,7 +10399,7 @@ msgstr "te quitó de"
 msgid "Undo"
 msgstr "Deshacer"
 
-#: ../../apps/web/src/components/blocks/folding.ts
+#: ../web-core/src/editor/folding.ts
 msgid "Unfold {label}"
 msgstr "Desplegar {label}"
 
@@ -11050,7 +11055,7 @@ msgstr "No puedes abrir esta conversación"
 msgid "You can’t open this document"
 msgstr "No puedes abrir este documento"
 
-#: ../../apps/web/src/components/board/board-mutations.ts
+#: ../web-core/src/board/mutations.ts
 msgid "You cannot move this task."
 msgstr "No puedes mover esta tarea."
 

@@ -13,6 +13,9 @@ import { callApi } from "@audit/web-core/api"
 import { keys, workspaceQuery } from "@audit/web-core/queries"
 import { FIELD_LIMITS } from "@audit/web-core/forms"
 
+/** Named as the translated messages name their placeholder. */
+const MIN_PASSWORD_LENGTH = FIELD_LIMITS.passwordMin
+
 export const Route = createFileRoute("/_app/admin/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },
   component: SecurityPage,
@@ -104,7 +107,7 @@ function SecurityCards({
           <SummaryRow label={t`Session length`}>{t`${sessionDays} days`}</SummaryRow>
           <SummaryRow label={t`Idle timeout`}>{t`${idleDays} days`}</SummaryRow>
           <SummaryRow label={t`Minimum password length`}>
-            {t`${FIELD_LIMITS.passwordMin} characters`}
+            {t`${MIN_PASSWORD_LENGTH} characters`}
           </SummaryRow>
         </dl>
       </SettingsCard>
@@ -224,8 +227,8 @@ function PasswordsCard({ policy }: { readonly policy: Policy }) {
           </Label>
           <p id="breachedCheckHelp" className="text-fg-muted">
             <Trans>
-              Rejects passwords found in known breaches. Minimum length is{" "}
-              {FIELD_LIMITS.passwordMin} characters.
+              Rejects passwords found in known breaches. Minimum length is {MIN_PASSWORD_LENGTH}{" "}
+              characters.
             </Trans>
           </p>
         </div>

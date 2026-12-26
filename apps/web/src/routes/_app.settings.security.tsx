@@ -35,6 +35,9 @@ import { relativeTime } from "@audit/web-core/inbox"
 import { keys } from "@audit/web-core/queries"
 import { describeAgent, FIELD_LIMITS } from "@audit/web-core/forms"
 
+/** Named as the translated messages name their placeholder. */
+const MIN_PASSWORD_LENGTH = FIELD_LIMITS.passwordMin
+
 export const Route = createFileRoute("/_app/settings/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },
   component: SecurityPage,
@@ -98,9 +101,9 @@ function PasswordCard({ email }: { readonly email: string }) {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
 
-  const tooShort = next.length > 0 && next.length < FIELD_LIMITS.passwordMin
+  const tooShort = next.length > 0 && next.length < MIN_PASSWORD_LENGTH
   const mismatch = repeat.length > 0 && repeat !== next
-  const ready = current !== "" && next.length >= FIELD_LIMITS.passwordMin && repeat === next
+  const ready = current !== "" && next.length >= MIN_PASSWORD_LENGTH && repeat === next
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -173,13 +176,11 @@ function PasswordCard({ email }: { readonly email: string }) {
         width="md"
         label={t`New password`}
         autoComplete="new-password"
-        minLength={FIELD_LIMITS.passwordMin}
+        minLength={MIN_PASSWORD_LENGTH}
         value={next}
-        hint={t`At least ${FIELD_LIMITS.passwordMin} characters.`}
+        hint={t`At least ${MIN_PASSWORD_LENGTH} characters.`}
         error={
-          tooShort && submitted
-            ? t`Use at least ${FIELD_LIMITS.passwordMin} characters.`
-            : undefined
+          tooShort && submitted ? t`Use at least ${MIN_PASSWORD_LENGTH} characters.` : undefined
         }
         onChange={(event) => {
           setNext(event.currentTarget.value)
