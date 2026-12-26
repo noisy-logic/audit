@@ -18,6 +18,10 @@ test.each([
   "2002:a00:1::",
   "2002:7f00:1::1",
   "2002:a9fe:a9fe::",
+  "fec0::1",
+  "feff:ffff::1",
+  "::ffff:0:5db8:d822",
+  "::ffff:0:a00:1",
 ])("%s is not public", (address) => {
   expect(isPublicAddress(address)).toBe(false)
 })

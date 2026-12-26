@@ -100,6 +100,16 @@ export const isPublicAddress = (address: string): boolean => {
     return !privateIPv4(bytes.slice(12))
   }
   if (leadingZeros(12)) return !privateIPv4(bytes.slice(12))
+  // IPv4-translated (::ffff:0:a.b.c.d, SIIT): never a public destination of its own.
+  if (
+    leadingZeros(8) &&
+    bytes[8] === 0xff &&
+    bytes[9] === 0xff &&
+    bytes[10] === 0 &&
+    bytes[11] === 0
+  ) {
+    return false
+  }
   const [b0 = 0, b1 = 0, b2 = 0, b3 = 0] = bytes
   // NAT64 (64:ff9b::/96) and 6to4 (2002::/16) reach the IPv4 address they embed; the rest of
   // 64:ff9b::/32, such as local-use NAT64 (64:ff9b:1::/48), is not public.
@@ -107,8 +117,9 @@ export const isPublicAddress = (address: string): boolean => {
     return bytes.slice(4, 12).every((byte) => byte === 0) && !privateIPv4(bytes.slice(12))
   }
   if (b0 === 0x20 && b1 === 0x02) return !privateIPv4(bytes.slice(2, 6))
-  // Multicast ff00::/8, link-local fe80::/10 and unique-local fc00::/7.
-  return !(b0 === 0xff || (b0 === 0xfe && (b1 & 0xc0) === 0x80) || (b0 & 0xfe) === 0xfc)
+  // Multicast ff00::/8, link-local fe80::/10, the deprecated site-local fec0::/10 and
+  // unique-local fc00::/7.
+  return !(b0 === 0xff || (b0 === 0xfe && (b1 & 0x80) === 0x80) || (b0 & 0xfe) === 0xfc)
 }
 
 /**
