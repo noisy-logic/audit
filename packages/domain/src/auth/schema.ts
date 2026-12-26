@@ -89,6 +89,13 @@ export const SignInResult = Schema.Union([
 ])
 export type SignInResult = typeof SignInResult.Type
 
+/**
+ * The answer to signing out. `location`: where the browser goes next to end the provider's own
+ * session as well (such as OpenID Connect's end-session page); `null` for the app's sign-in page.
+ */
+export const SignedOut = Schema.Struct({ location: Schema.NullOr(Schema.String) })
+export type SignedOut = typeof SignedOut.Type
+
 /** A path inside the app (`/…`, never `//host` or a backslash), where a redirect ends. */
 export const LocalPath = Schema.String.check(
   Schema.isMaxLength(2048),

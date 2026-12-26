@@ -34,6 +34,7 @@ import {
   SessionInfo,
   SignInDescription,
   SignInResult,
+  SignedOut,
   TestSignInInput,
   TestSignInResult,
   UpdateProviderSettingsInput,
@@ -90,7 +91,12 @@ export const AuthApi = HttpApiGroup.make("auth")
       error: [Forbidden, AuthUnavailable, ValidationError, Unauthorized, RateLimited],
     }),
   )
-  .add(HttpApiEndpoint.post("signOut", "/api/auth/sign-out", { error: [AuthUnavailable] }))
+  .add(
+    HttpApiEndpoint.post("signOut", "/api/auth/sign-out", {
+      success: SignedOut,
+      error: [AuthUnavailable],
+    }),
+  )
   .add(
     HttpApiEndpoint.post("requestPasswordReset", "/api/auth/password-reset/request", {
       payload: PasswordResetRequestInput,

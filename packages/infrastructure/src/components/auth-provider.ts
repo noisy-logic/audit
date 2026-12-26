@@ -175,6 +175,7 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
   const redirect = definition.redirect
   const reauthenticate = definition.reauthenticate
   const endSession = definition.endSession
+  const signOutUrl = definition.signOutUrl
   const revalidate = definition.revalidate
   const listSubjects = definition.listSubjects
   const checkConnection = definition.checkConnection
@@ -312,6 +313,16 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
                 : call("sign-out", () =>
                     endSession(ref, settings === null ? null : asSettings(settings)),
                   ),
+            ),
+        }),
+    ...(signOutUrl === undefined
+      ? {}
+      : {
+          signOutUrl: (sessionRef, settings, returnTo) =>
+            Effect.flatMap(open(refPurpose, sessionRef), (ref) =>
+              ref === null
+                ? Effect.succeed(null)
+                : call("sign-out page", () => signOutUrl(ref, asSettings(settings), returnTo)),
             ),
         }),
     ...(revalidate === undefined

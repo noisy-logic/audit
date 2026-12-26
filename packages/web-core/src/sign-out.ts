@@ -27,16 +27,19 @@ export const clearPendingSignOut = (): void => {
 /**
  * Ends `userId`'s session on the server. Until the server confirms, the sign-out stays pending in
  * this browser: `sessionQuery` ends the session as soon as the server answers and treats the
- * browser as signed out until then. Returns whether the server ended it.
+ * browser as signed out until then. Returns `false` when the server did not end it, else where the
+ * browser goes next to sign out at the provider too (`null`: nowhere).
  */
-export const endSession = async (userId: string): Promise<boolean> => {
+export const endSession = async (
+  userId: string,
+): Promise<false | { readonly location: string | null }> => {
   try {
     localStorage.setItem(PENDING_SIGN_OUT_KEY, userId)
   } catch {
     // Without storage the sign-out can only finish now.
   }
   try {
-    // Better Auth's sign-out endpoint, as its client calls it; 401: the session had already ended.
+    // 401: the session had already ended.
     const response = await fetch("/api/auth/sign-out", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -44,9 +47,17 @@ export const endSession = async (userId: string): Promise<boolean> => {
       credentials: "same-origin",
     })
     if (!response.ok && response.status !== 401) return false
+    const answer: unknown = response.ok ? await response.json().catch(() => null) : null
+    const location =
+      typeof answer === "object" &&
+      answer !== null &&
+      "location" in answer &&
+      typeof answer.location === "string"
+        ? answer.location
+        : null
+    clearPendingSignOut()
+    return { location }
   } catch {
     return false
   }
-  clearPendingSignOut()
-  return true
 }

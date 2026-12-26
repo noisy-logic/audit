@@ -225,6 +225,15 @@ export interface AuthProvider {
     settings: ProviderSettings | null,
   ) => Effect.Effect<void, AuthUnavailable>
   /**
+   * Where the browser goes after its own sign-out, to end the provider's session there too; null
+   * for nowhere. `returnTo` is the app's page the provider may send it back to.
+   */
+  readonly signOutUrl?: (
+    sessionRef: string,
+    settings: ProviderSettings,
+    returnTo: string,
+  ) => Effect.Effect<string | null, AuthUnavailable>
+  /**
    * Whether a session the provider just made still exists: a password reset or a revocation that
    * committed meanwhile ends it, and then the sign-in must not become a core session either.
    */

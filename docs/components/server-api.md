@@ -285,6 +285,11 @@ In `register`, `host.auth.provider(definition)` registers it once, under the com
   `sessionRef` before it is stored, so a token of another server can go in either.
 - `reauthenticate`, `revalidate` (with `revalidateEverySeconds`), `endSession`, `listSubjects`
   and `checkConnection` (the owner's connection test: `{ name, ok, message }` steps) are optional.
+- `signOutUrl(sessionRef, settings, returnTo)` is optional too: a page of the provider the browser
+  goes to after signing out here, to end its session there as well (OpenID Connect's end-session
+  page), or `null`. It is asked only when a browser signs itself out of a session of the active
+  provider; `POST /api/auth/sign-out` answers it as `{ location }`. `returnTo` is the app's
+  `/sign-in`.
 
 Every call is time limited (20 seconds). One that throws or passes the limit means the provider
 is unavailable: sign-in answers 503 and sessions keep working until they must be confirmed again.

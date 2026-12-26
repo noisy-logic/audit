@@ -1056,6 +1056,17 @@ export interface AuthProviderDefinition {
    * are those it signs people in with now, or `null` once it no longer is the active provider.
    */
   readonly endSession?: (sessionRef: string, settings: AuthSettings | null) => Promise<void>
+  /**
+   * Where the browser goes after the person signs out here, to end their session at the provider
+   * as well (OpenID Connect's end-session page); `null` for nowhere. Asked only for a sign-out of
+   * the active provider's session in this browser, after it ended here and after `endSession`.
+   * `returnTo` is the app's sign-in page, where the provider may send the browser back.
+   */
+  readonly signOutUrl?: (
+    sessionRef: string,
+    settings: AuthSettings,
+    returnTo: string,
+  ) => Promise<string | null>
   /** Whether the provider's session still holds. */
   readonly revalidate?: (sessionRef: string, settings: AuthSettings) => Promise<"valid" | "revoked">
   /** Everyone the provider knows, for the dry run before a switch. */
