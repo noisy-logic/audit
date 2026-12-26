@@ -586,7 +586,7 @@ test("items.get answers what the person may see; a revoked delegation reaches th
   expect(
     await eventually(async () => {
       const rows = await sql("select keys from component_git.changes where scope = 'revoked'")
-      return rows.length > 1 ? rows.map((row) => row.keys) : undefined
+      return rows.length > 1 ? rows.map((row: { keys: string }) => row.keys) : undefined
     }),
   ).toContain(`${theirs.id}:${member.userId}`)
 })
