@@ -2,6 +2,8 @@
  * Every tool the model may call on this turn: the assistant's own, then those of each running
  * component that implements `assistant.tools`, as `<component>__<name>`. A tool is looked up again
  * by its name when a proposal is accepted, so a component that stopped since then refuses it.
+ * The assistant's internal tools (doc upkeep, linking mentions) are found for their proposals but
+ * never offered to the model.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
 import { messageOf } from "./http.ts"
@@ -23,12 +25,17 @@ export interface ToolEntry extends AssistantToolInfo {
 }
 
 export interface Toolbox {
-  /** The tools on offer now; a component whose list fails is left out and logged. */
+  /** The tools on offer to the model now; a component whose list fails is left out and logged. */
   readonly list: () => Promise<ReadonlyArray<ToolEntry>>
+  /** A tool on offer, or one of the assistant's internal ones, by the name its proposal keeps. */
   readonly find: (fullName: string) => Promise<ToolEntry | undefined>
 }
 
-export const createToolbox = (host: ServerHost, own: AssistantToolProvider): Toolbox => {
+export const createToolbox = (
+  host: ServerHost,
+  own: AssistantToolProvider,
+  internal: AssistantToolProvider,
+): Toolbox => {
   const entries = (componentId: string | null, provider: AssistantToolProvider) =>
     provider.tools().then((tools) =>
       tools
@@ -62,6 +69,9 @@ export const createToolbox = (host: ServerHost, own: AssistantToolProvider): Too
 
   return {
     list,
-    find: async (fullName) => (await list()).find((entry) => entry.fullName === fullName),
+    find: async (fullName) =>
+      [...(await entries(null, internal)), ...(await list())].find(
+        (entry) => entry.fullName === fullName,
+      ),
   }
 }

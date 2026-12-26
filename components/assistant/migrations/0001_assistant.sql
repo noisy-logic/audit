@@ -11,6 +11,8 @@
 --     the channel they chose (core posted to the project's channel: copy that one over).
 --   * `ai_reembeds` holds the latest request to embed everything again and when it ran, which
 --     core read from its audit entries (`ai.reembed_requested`, `ai.reembedded`).
+--   * `ai_upkeep` (who has doc upkeep on) and `ai_upkeep_suggestions` (passages already suggested,
+--     which core kept in `comments.ai`) are new.
 --
 -- Rows go with their person and their item: the keys to core's tables cascade as they did.
 
@@ -171,4 +173,27 @@ create table ai_reembeds (
   queued integer,
   constraint ai_reembeds_pkey primary key (id),
   constraint ai_reembeds_singleton check ((id = 1))
+);
+
+-- Doc upkeep, per person: on while a row exists, reviewing their docs through the delegation they
+-- gave. Core had no switch (it reviewed every doc for its author): nothing to move.
+create table ai_upkeep (
+  user_id uuid not null,
+  delegation_id text not null,
+  created_at timestamp with time zone default now() not null,
+  constraint ai_upkeep_pkey primary key (user_id),
+  constraint ai_upkeep_user_id_user_id_fkey foreign key (user_id) references public."user" (id) on delete cascade
+);
+
+-- The passages upkeep already suggested on a doc, with the comment that shows each in the doc: a
+-- passage is suggested once. Core kept them on the comments (`comments.ai`, kind `doc_upkeep`):
+-- copy each such comment's `ai->>'quote'` and id here.
+create table ai_upkeep_suggestions (
+  doc_id uuid not null,
+  quote text not null,
+  comment_id uuid,
+  created_at timestamp with time zone default now() not null,
+  constraint ai_upkeep_suggestions_pkey primary key (doc_id, quote),
+  constraint ai_upkeep_suggestions_doc_id_entities_id_fkey foreign key (doc_id) references public.entities (id) on delete cascade,
+  constraint ai_upkeep_suggestions_comment_id_entities_id_fkey foreign key (comment_id) references public.entities (id) on delete set null
 );

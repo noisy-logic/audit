@@ -55,6 +55,14 @@
           "es": "Cambios que propone el asistente",
           "pt-BR": "Mudanças que o assistente propõe"
         }
+      },
+      {
+        "kind": "digest",
+        "title": {
+          "en": "Weekly digests that stopped",
+          "es": "Resúmenes semanales que se detuvieron",
+          "pt-BR": "Resumos semanais que pararam"
+        }
       }
     ],
     "ranker": true,
@@ -62,6 +70,14 @@
       "subscribe": [
         {
           "type": "ItemsIndexed",
+          "durable": true
+        },
+        {
+          "type": "TaskChanged",
+          "durable": true
+        },
+        {
+          "type": "MessageChanged",
           "durable": true
         },
         {
@@ -86,6 +102,13 @@
       {
         "name": "proposal_expire",
         "schedule": "0 * * * *"
+      },
+      {
+        "name": "digest",
+        "schedule": "0 9 * * 1"
+      },
+      {
+        "name": "doc_upkeep"
       }
     ],
     "cli": [
@@ -105,6 +128,10 @@
       },
       {
         "table": "ai_user_preferences",
+        "column": "user_id"
+      },
+      {
+        "table": "ai_upkeep",
         "column": "user_id"
       }
     ]

@@ -1,8 +1,9 @@
 /**
  * The assistant's routes under `/api/components/assistant`, for signed-in members. A person's own:
  * whether there is AI for them (`/availability`), their preferences, conversations, a streamed
- * turn and their proposals. The workspace's, for those holding `assistant:configure`: settings,
- * providers and their connection test, usage, and embedding everything again.
+ * turn, their proposals and their doc upkeep. A project's weekly digest, for those who may change
+ * its settings. The workspace's, for those holding `assistant:configure`: settings, providers and
+ * their connection test, usage, and embedding everything again.
  */
 import type { ComponentUserRequest, ServerHost } from "@audit/component-sdk/server"
 import { Schema } from "effect"
@@ -17,10 +18,19 @@ import {
   SettingsInput,
 } from "./config.ts"
 import type { Conversations } from "./conversations.ts"
+import type { Digests } from "./digests.ts"
 import { body, forbidden, guarded, invalid, json, messageOf } from "./http.ts"
 import type { Models } from "./models.ts"
 import type { Proposals, ProposalStatus } from "./proposals.ts"
 import type { Toolbox } from "./toolbox.ts"
+import type { Upkeep } from "./upkeep.ts"
+
+const Switch = Schema.Struct({ enabled: Schema.Boolean })
+
+const DigestInput = Schema.Struct({
+  enabled: Schema.Boolean,
+  channelId: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+})
 
 const ConversationInput = Schema.Struct({
   title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
@@ -53,6 +63,8 @@ export interface RouteDeps {
   readonly proposals: Proposals
   readonly chat: Chat
   readonly actions: Actions
+  readonly digests: Digests
+  readonly upkeep: Upkeep
   readonly toolbox: Toolbox
   /** Tells open tabs that whether AI is there changed: for everyone, or one person. */
   readonly announce: (userId?: string) => Promise<void>
@@ -89,6 +101,9 @@ export const assistantRoutes = (deps: RouteDeps) => {
   route("GET", "/preferences", async ({ user }) => json(await config.preferences(user.id)))
   route("PATCH", "/preferences", async ({ request, user }) => {
     const input = await body(request, PreferencesInput)
+    if (input.generativeUi === true && !(await config.settings()).generativeUi) {
+      throw forbidden("Generated interfaces are off for this workspace")
+    }
     // Only a low-risk tool may act without asking.
     if (input.autoApproveTools !== undefined) {
       const allowed = new Set(
@@ -134,6 +149,22 @@ export const assistantRoutes = (deps: RouteDeps) => {
   route("POST", "/actions", async ({ request, person, user }) =>
     json(await deps.actions.run(person, user.locale, await body(request, ActionInput))),
   )
+
+  route("GET", "/upkeep", async ({ user }) => json({ enabled: await deps.upkeep.enabled(user.id) }))
+  route("PUT", "/upkeep", async ({ request, person, user }) => {
+    const { enabled } = await body(request, Switch)
+    if (enabled) await access.allow(user.id, "doc_upkeep")
+    return json({ enabled: await deps.upkeep.set(person, enabled) })
+  })
+
+  route("GET", "/projects/:projectId/digest", async ({ params, user }) =>
+    json(await deps.digests.get(user.id, params.projectId ?? "")),
+  )
+  route("PUT", "/projects/:projectId/digest", async ({ params, request, person, user }) => {
+    const input = await body(request, DigestInput)
+    if (input.enabled) await access.allow(user.id, "summaries")
+    return json(await deps.digests.set(person, params.projectId ?? "", input))
+  })
 
   route("GET", "/proposals", async ({ query, user }) => {
     const status = query.get("status")

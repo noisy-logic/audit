@@ -24,6 +24,8 @@ export interface Availability {
   readonly features: Features
   /** Answers may include generated blocks: the workspace's switch and the person's own. */
   readonly generativeUi: boolean
+  /** The workspace's switch alone: while it is off, nobody can turn their own on. */
+  readonly generativeUiWorkspace: boolean
   readonly monthlyTokenBudget: number | null
   readonly usedTokens: number
 }
@@ -131,6 +133,7 @@ export const createAccess = (host: ServerHost, config: Config): Access => {
         FEATURES.map((feature) => [feature, available && found.settings.features[feature]]),
       ) as Features,
       generativeUi: available && found.settings.generativeUi && preferences.generativeUi,
+      generativeUiWorkspace: found.settings.generativeUi,
       monthlyTokenBudget: found.settings.monthlyTokenBudget,
       usedTokens: await usedTokens(userId),
     }

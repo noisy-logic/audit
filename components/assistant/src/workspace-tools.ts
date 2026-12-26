@@ -511,3 +511,59 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
 
   return { tools: async () => WORKSPACE_TOOLS, run, apply }
 }
+
+/** A doc-upkeep finding: an edit of the one paragraph holding its quote. */
+export const UPKEEP_TOOL = "doc_upkeep"
+/** One of a doc's unlinked mentions, turned into a link. */
+export const LINK_MENTION = "link_mention"
+
+/**
+ * The proposals the assistant's own jobs and actions make, never offered to the model. Both
+ * rewrite what people wrote, so the person makes them once they accept.
+ */
+const INTERNAL_TOOLS: ReadonlyArray<AssistantToolInfo> = [
+  {
+    name: UPKEEP_TOOL,
+    description: "Update one paragraph of a doc that is out of date with a source it links to.",
+    input: object({}, []),
+    mode: "propose",
+    acceptedAs: "person",
+  },
+  {
+    name: LINK_MENTION,
+    description: "Link a doc where another doc names it in plain text.",
+    input: object({}, []),
+    mode: "propose",
+    acceptedAs: "person",
+  },
+]
+
+export const internalTools = (host: ServerHost): AssistantToolProvider => ({
+  tools: async () => INTERNAL_TOOLS,
+  run: async (name) => {
+    throw invalid(`There is no tool ${name}`)
+  },
+  apply: async (name, person, input) => {
+    const fields = fieldsOf(input)
+    const value = (field: string) => String(fields[field] ?? "")
+    switch (name) {
+      case UPKEEP_TOOL: {
+        // Lands in that paragraph only while it is unchanged, and resolves the suggestion's comment.
+        await host.docs.editParagraph(person, value("docId"), {
+          blockId: value("blockId"),
+          blockHash: value("blockHash"),
+          quote: value("quote"),
+          replacement: value("replacement"),
+          ...(typeof fields.commentId === "string" ? { commentId: fields.commentId } : {}),
+        })
+        return { output: { docId: value("docId") }, itemIds: [value("docId")] }
+      }
+      case LINK_MENTION: {
+        await host.docs.linkMention(person, value("docId"), value("sourceId"))
+        return { output: { sourceId: value("sourceId") }, itemIds: [value("sourceId")] }
+      }
+      default:
+        throw invalid(`There is no proposal ${name}`)
+    }
+  },
+})

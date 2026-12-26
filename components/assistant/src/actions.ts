@@ -1,19 +1,22 @@
 /**
  * One-shot actions from the editor, chat and board: one model call over what the person may read,
  * as they read it. Rewriting, summarizing, translating and fixing a selection, summarizing a
- * channel or drafting a reply, and summarizing a board are text only. Board triage and breaking a
- * task down store their suggestions as proposals in a new conversation; nothing is made until the
- * person accepts each. AI, the feature and the budget are checked before any model call.
+ * channel or drafting a reply, and summarizing a board are text only. Board triage, breaking a
+ * task down and linking a doc's unlinked mentions store their suggestions as proposals in a new
+ * conversation; nothing is made until the person accepts each. AI, the feature and the budget are
+ * checked before any model call.
  */
 import type { Person, ServerHost, TaskSummary } from "@audit/component-sdk/server"
 import { GENERATIVE_UI_INSTRUCTIONS } from "@audit/genui/prompt"
 import { Schema } from "effect"
-import { type Access, type Allowed, estimateTokens } from "./access.ts"
+import type { Access, Allowed } from "./access.ts"
 import { type Conversations, plainAnswer } from "./conversations.ts"
+import { generateFor, jsonOf } from "./generate.ts"
 import { invalid, notFound } from "./http.ts"
 import type { Models } from "./models.ts"
 import type { Proposals } from "./proposals.ts"
 import type { Toolbox } from "./toolbox.ts"
+import { LINK_MENTION } from "./workspace-tools.ts"
 
 const LOCALES = ["en", "pt-BR", "es"] as const
 
@@ -32,6 +35,11 @@ export const ActionInput = Schema.Union([
     docId: Id,
     selection: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(20000))),
     targetLocale: Schema.optionalKey(Schema.Literals(LOCALES)),
+  }),
+  Schema.Struct({
+    surface: Schema.Literal("editor"),
+    action: Schema.Literal("link_mentions"),
+    docId: Id,
   }),
   Schema.Struct({
     surface: Schema.Literal("chat"),
@@ -70,6 +78,7 @@ const BOARD_CARD_LIMIT = 200
 const system = (locale: string, task: string) =>
   `You are a workspace assistant. ${task} Answer in the user's interface language (${locale}) unless the task says otherwise. Return only the result, with no preface.`
 
+const LINK_MENTIONS_TASK = `Each numbered passage comes from another document and names the document titled below in plain text. Keep the passages where the name means that document, not something else spelled the same. Respond with JSON only: {"summary": string, "keep": [number]}. The summary is one sentence.`
 const TRIAGE_TASK = `Triage this board: point out blocked, overdue, unassigned or misplaced work. Suggest a move only where a task clearly belongs in another column. Respond with JSON only: {"summary": string, "suggestions": [{"type": "move", "taskId": string, "columnId": string}]}. Use only the ids in brackets.`
 const BREAK_DOWN_TASK = `Break this task into two to eight concrete subtasks. Respond with JSON only: {"summary": string, "suggestions": [{"type": "subtask", "title": string, "description": string}]}. The summary is one sentence about the plan.`
 
@@ -91,17 +100,12 @@ const Suggestions = Schema.Struct({
   ),
 })
 
+const MentionPicks = Schema.Struct({ summary: Schema.String, keep: Schema.Array(Schema.Int) })
+
 /** Model output as suggestions, a code fence around it tolerated; otherwise its text alone. */
 const suggestionsOf = (text: string): typeof Suggestions.Type => {
-  const bare = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/, "")
-  try {
-    return Schema.decodeUnknownSync(Suggestions)(JSON.parse(bare))
-  } catch {
-    return { summary: text, suggestions: [] }
-  }
+  const decoded = Schema.decodeUnknownOption(Suggestions)(jsonOf(text))
+  return decoded._tag === "Some" ? decoded.value : { summary: text, suggestions: [] }
 }
 
 const NONE: ActionResult = { text: null, proposals: [] }
@@ -130,28 +134,65 @@ export const createActions = (deps: {
   ) => {
     const withBlocks = blocks && allowed.generativeUi
     const prompt = withBlocks ? `${instructions}\n\n${GENERATIVE_UI_INSTRUCTIONS}` : instructions
-    const estimate = estimateTokens(prompt + user)
-    const usage = await access.reserve({
-      userId,
-      providerId: allowed.provider.id,
-      feature,
-      model: allowed.provider.chatModel,
-      estimate,
-    })
-    let answer: Awaited<ReturnType<Models["generate"]>>
-    try {
-      answer = await models.generate(allowed.provider, [
-        { role: "system", content: prompt },
-        { role: "user", content: user },
-      ])
-    } catch (error) {
-      await usage.settle({ inputTokens: estimate, outputTokens: 0 })
-      throw error
-    }
-    await usage.settle(answer)
-    const text = answer.text.trim()
-    if (text === "") return null
+    const text = await generateFor({ access, models }, userId, feature, allowed, prompt, user)
+    if (text === null) return null
     return withBlocks ? text : plainAnswer(text)
+  }
+
+  /**
+   * The doc's unlinked mentions in docs the person may edit, checked by the model for ones that
+   * mean something else, each proposed as a link the person makes once they accept it. Every
+   * listed mention was found by the exact-name matcher: without a usable answer from the model,
+   * all of them are offered.
+   */
+  const linkMentions = async (person: Person, locale: string, allowed: Allowed, docId: string) => {
+    const userId = person.userId
+    const doc = await host.docs.get(userId, docId)
+    if (doc === null) throw notFound()
+    const mentions = ((await host.docs.unlinkedMentions(userId, docId)) ?? []).filter(
+      (mention) => mention.canLink,
+    )
+    if (mentions.length === 0) return NONE
+    const raw =
+      (await complete(
+        userId,
+        "editor",
+        allowed,
+        system(locale, LINK_MENTIONS_TASK),
+        [
+          `Document: ${doc.title}`,
+          "",
+          ...mentions.map(
+            (mention, index) => `${index + 1}. In "${mention.sourceTitle}": ${mention.snippet}`,
+          ),
+        ].join("\n"),
+      )) ?? ""
+    const picked = Schema.decodeUnknownOption(MentionPicks)(jsonOf(raw))
+    const reply =
+      picked._tag === "Some"
+        ? picked.value
+        : { summary: raw, keep: mentions.map((_, index) => index + 1) }
+    const keep = new Set(reply.keep)
+    const items = mentions.flatMap((mention, index) =>
+      keep.has(index + 1)
+        ? [
+            {
+              input: { docId: doc.id, sourceId: mention.sourceId },
+              summary: `Link "${doc.title}" in "${mention.sourceTitle}"`,
+              fields: [
+                { label: "Document", value: mention.sourceTitle },
+                { label: "Links to", value: doc.title },
+                { label: "Text", value: mention.snippet },
+              ],
+              subjects: [doc.id, mention.sourceId],
+            },
+          ]
+        : [],
+    )
+    return {
+      text: reply.summary,
+      proposals: await proposeAll(person, `Link mentions of "${doc.title}"`, LINK_MENTION, items),
+    }
   }
 
   /** Each suggestion stored as a proposal of `tool`, in one new conversation; nothing is made. */
@@ -211,6 +252,9 @@ export const createActions = (deps: {
     const allowed = await access.allow(userId, input.surface)
     switch (input.surface) {
       case "editor": {
+        if (input.action === "link_mentions") {
+          return linkMentions(person, locale, allowed, input.docId)
+        }
         if ((await host.docs.get(userId, input.docId)) === null) throw notFound()
         const selection = input.selection?.trim() ?? ""
         if (selection === "") throw invalid("Select some text first")

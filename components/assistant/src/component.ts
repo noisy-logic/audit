@@ -2,7 +2,8 @@
  * The assistant component's server: its routes, its tools and those other components offer
  * (`assistant.tools`), the index kept in step with core's (`ItemsIndexed`, purges included), its
  * ranking for core's search, its jobs and the person's export. Everything it reaches of Audit goes
- * through `host`; it writes as `person.assistant()`, and only what the person accepted.
+ * through `host`; it writes as `person.assistant()`, and only what the person accepted. Weekly
+ * digests and doc upkeep run as the person who turned them on, through their delegation.
  */
 import type { ComponentServer, ServerHost } from "@audit/component-sdk/server"
 import { serviceRef } from "@audit/component-sdk/server"
@@ -11,13 +12,15 @@ import { createActions } from "./actions.ts"
 import { createChat } from "./chat.ts"
 import { createConfig } from "./config.ts"
 import { createConversations } from "./conversations.ts"
+import { createDigests, DIGEST_JOB } from "./digests.ts"
 import { createModels, type Models } from "./models.ts"
 import { createProposals } from "./proposals.ts"
 import { createRetrieval } from "./retrieval.ts"
 import { assistantRoutes } from "./routes.ts"
 import { createToolbox } from "./toolbox.ts"
 import { ASSISTANT_TOOLS_VERSION, type AssistantAvailability } from "./tools.ts"
-import { workspaceTools } from "./workspace-tools.ts"
+import { createUpkeep, UPKEEP_JOB } from "./upkeep.ts"
+import { internalTools, workspaceTools } from "./workspace-tools.ts"
 
 export interface AssistantOptions {
   /** Stands in for the providers' models (tests); the real ones go through `host.net.fetch`. */
@@ -26,6 +29,13 @@ export interface AssistantOptions {
 
 const EMBED_JOB = "embed"
 const REEMBED_JOB = "reembed"
+
+/** A job's string field. */
+const fieldOf = (data: unknown, field: string): string | undefined => {
+  const value =
+    typeof data === "object" && data !== null ? (data as Record<string, unknown>)[field] : undefined
+  return typeof value === "string" ? value : undefined
+}
 
 const itemIdsOf = (data: unknown): ReadonlyArray<string> =>
   typeof data === "object" &&
@@ -47,7 +57,7 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
         host.jobs.enqueue(EMBED_JOB, { itemIds: [...itemIds] }),
     }
     const retrieval = createRetrieval(host, config, access, models, queue)
-    const toolbox = createToolbox(host, workspaceTools(host, retrieval))
+    const toolbox = createToolbox(host, workspaceTools(host, retrieval), internalTools(host))
     const proposals = createProposals(
       host,
       access,
@@ -56,6 +66,8 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
     )
     const chat = createChat({ host, access, models, conversations, proposals, toolbox })
     const actions = createActions({ host, access, models, conversations, proposals, toolbox })
+    const digests = createDigests({ host, access, models })
+    const upkeep = createUpkeep({ host, access, models, conversations, proposals, toolbox })
 
     /** Whether AI is there changed: for everyone, or for one person. */
     const announce = (userId?: string) =>
@@ -73,6 +85,8 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       proposals,
       chat,
       actions,
+      digests,
+      upkeep,
       toolbox,
       announce,
       reembed: {
@@ -143,6 +157,35 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
     })
     host.jobs.handle("proposal_expire", async () => {
       await proposals.expire()
+    })
+
+    // The weekly run queues one job per project, so one project's model call never holds up
+    // another's.
+    host.jobs.handle(DIGEST_JOB, async (data) => {
+      const projectId = fieldOf(data, "projectId")
+      if (projectId === undefined) await digests.enqueueAll()
+      else await digests.post(projectId)
+    })
+
+    // A task or message a doc links to changed: its doc is reviewed once things are quiet.
+    for (const type of ["TaskChanged", "MessageChanged"] as const) {
+      host.events.on(
+        type,
+        async (event) => {
+          if (event.entityId !== null) await upkeep.schedule(event.entityId)
+        },
+        { durable: true },
+      )
+    }
+    host.jobs.handle(UPKEEP_JOB, async (data) => {
+      const docId = fieldOf(data, "docId")
+      const userId = fieldOf(data, "userId")
+      if (docId !== undefined && userId !== undefined) await upkeep.review(docId, userId)
+    })
+
+    host.delegations.onRevoked(async ({ delegationId }) => {
+      await digests.revoked(delegationId)
+      await upkeep.revoked(delegationId)
     })
 
     host.people.exports(async (userId) => ({
