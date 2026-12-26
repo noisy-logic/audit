@@ -2,6 +2,7 @@ import "../../test/dom.ts"
 import { describe, expect, test } from "bun:test"
 import { Editor, type JSONContent } from "@tiptap/core"
 import { Collaboration } from "@tiptap/extension-collaboration"
+import { ySyncPluginKey } from "@tiptap/y-tiptap"
 import * as Y from "yjs"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToYdoc, ydocToJson } from "@audit/editor/ydoc"
@@ -31,6 +32,35 @@ const paragraphs = (...texts: string[]): JsonNode => ({
   type: "doc",
   content: texts.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })),
 })
+
+/** Another client's edit reaches an editor that wrote one block: no new id, the old one kept. */
+const remoteEditKeepsIds = async () => {
+  const local = new Y.Doc()
+  const remote = new Y.Doc()
+  local.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin !== "remote") Y.applyUpdate(remote, update, "local")
+  })
+  remote.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin !== "local") Y.applyUpdate(local, update, "remote")
+  })
+  const editor = docEditor(local)
+  editor.commands.insertContent("mine")
+  await Promise.resolve()
+  const [mine] = idsOf(editor.getJSON())
+  expect(mine).toMatch(/^[a-z0-9]{6}$/)
+
+  // Another client appends a block without an id (an older client) and edits the first block.
+  const fragment = remote.getXmlFragment("default")
+  remote.transact(() => {
+    const paragraph = new Y.XmlElement("paragraph")
+    paragraph.insert(0, [new Y.XmlText("theirs")])
+    fragment.insert(fragment.length, [paragraph])
+    const first = fragment.get(0)
+    if (first instanceof Y.XmlElement) (first.get(0) as Y.XmlText).insert(0, "and ")
+  })
+  expect(idsOf(editor.getJSON())).toEqual([mine, null])
+  editor.destroy()
+}
 
 describe("block ids", () => {
   test("a new heading gets an id, and splitting a block gives the new half its own id", () => {
@@ -94,33 +124,22 @@ describe("block ids", () => {
     editor.destroy()
   })
 
-  test("ids stay as assigned when a remote edit arrives, and remote blocks are not given ids", async () => {
-    const local = new Y.Doc()
-    const remote = new Y.Doc()
-    local.on("update", (update: Uint8Array, origin: unknown) => {
-      if (origin !== "remote") Y.applyUpdate(remote, update, "local")
-    })
-    remote.on("update", (update: Uint8Array, origin: unknown) => {
-      if (origin !== "local") Y.applyUpdate(local, update, "remote")
-    })
-    const editor = docEditor(local)
-    editor.commands.insertContent("mine")
-    await Promise.resolve()
-    const [mine] = idsOf(editor.getJSON())
-    expect(mine).toMatch(/^[a-z0-9]{6}$/)
-
-    // Another client appends a block without an id (an older client) and edits the first block.
-    const fragment = remote.getXmlFragment("default")
-    remote.transact(() => {
-      const paragraph = new Y.XmlElement("paragraph")
-      paragraph.insert(0, [new Y.XmlText("theirs")])
-      fragment.insert(fragment.length, [paragraph])
-      const first = fragment.get(0)
-      if (first instanceof Y.XmlElement) (first.get(0) as Y.XmlText).insert(0, "and ")
-    })
-    expect(idsOf(editor.getJSON())).toEqual([mine, null])
-    editor.destroy()
-  })
+  // The y-sync key's string is "y-sync$" only when no other y-prosemirror copy (the Hocuspocus
+  // transformer behind `ydoc.ts`) registered one first; which loads first depends on the import
+  // order of the whole process, so both are set here instead of left to it.
+  test.each(["y-sync$", "y-sync$1"])(
+    "ids stay as assigned when a remote edit arrives, and remote blocks are not given ids (key %s)",
+    async (keyString) => {
+      const key = ySyncPluginKey as unknown as { key: string }
+      const loaded = key.key
+      key.key = keyString
+      try {
+        await remoteEditKeepsIds()
+      } finally {
+        key.key = loaded
+      }
+    },
+  )
 
   test("a block pasted with an id the doc already has gets a new one", async () => {
     const editor = docEditor(new Y.Doc())
