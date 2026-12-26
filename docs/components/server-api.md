@@ -312,8 +312,10 @@ back; `host.services.optional(ref).current` is `undefined` while an optional one
 
 `host.net.fetch(url, init?)` sends a request under the address policy and needs the `network`
 permission. It goes to https addresses that are public, connected to the address it checked, so a
-second DNS answer cannot point it elsewhere. A host the operator lists in `COMPONENT_PRIVATE_HOSTS`
-(a model server on the local network) may also be private and plain http; a link-local address
+second DNS answer cannot point it elsewhere. A host and port the operator lists for this component in
+`COMPONENT_PRIVATE_HOSTS`, as `<component>=<host>:<port>` (a model server on the local network:
+`assistant=ollama:11434`), may also be private and plain http; other ports of that host and other
+components stay refused; a link-local address
 (cloud metadata) is never reached. Redirects come back as they are: follow one with another call,
 which is checked again. `init` takes the standard request fields only (`method`, `headers`, `body`,
 `signal`); runtime options such as a Unix socket or a proxy are not passed on, and no proxy from

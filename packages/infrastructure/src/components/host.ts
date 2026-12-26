@@ -260,8 +260,10 @@ export interface HostContext {
   readonly providerHttp: ProviderHttpShape
   /** Shared by every component: `limits.transactions` connections held by their code at once. */
   readonly connections: Semaphore.Semaphore
-  /** `fetch` under the address policy (`host.net.fetch`). */
-  readonly fetch: (url: string, init?: ComponentFetchInit) => Promise<Response>
+  /** `fetch` under the address policy for one component (`host.net.fetch`). */
+  readonly fetch: (
+    componentId: string,
+  ) => (url: string, init?: ComponentFetchInit) => Promise<Response>
 }
 
 /** Runs a use case for the component, inside whatever transaction is current. */
@@ -281,6 +283,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
   const searchPath = `"${componentSchemaName(id)}", public`
   const timeout = `${limits.statementMs}ms`
   const self = makeSelf(id)
+  const netFetch = context.fetch(id)
 
   const stopped = () => new Error(`${id} has stopped; its host no longer answers`)
   const registering = () => new Error(`${id} called the host during register; do that in activate`)
@@ -871,7 +874,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       resolvePublic: context.resolvePublic,
       fetch: async (url, init) => {
         declared("network", "host.net.fetch")
-        return context.fetch(url, init)
+        return netFetch(url, init)
       },
     },
     services: {

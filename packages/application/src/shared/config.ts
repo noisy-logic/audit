@@ -56,10 +56,18 @@ export interface AppConfigShape {
   /** Folder of bundled component packages (`*.zip`). */
   readonly componentsDir: string
   /**
-   * Hosts components may reach although they are private (`host.net.fetch`): names or addresses
-   * the operator listed, such as a model server on the local network.
+   * Private addresses components may reach (`host.net.fetch`), each for one component and one
+   * port, as the operator listed them: `assistant=ollama:11434`.
    */
-  readonly componentPrivateHosts: ReadonlyArray<string>
+  readonly componentPrivateHosts: ReadonlyArray<ComponentPrivateHost>
+}
+
+/** One `COMPONENT_PRIVATE_HOSTS` entry: `componentId` may reach `host` on `port`, private or not. */
+export interface ComponentPrivateHost {
+  readonly componentId: string
+  /** Lowercase, without brackets around an IPv6 address. */
+  readonly host: string
+  readonly port: number
 }
 
 export class AppConfig extends Context.Service<AppConfig, AppConfigShape>()(

@@ -10,6 +10,8 @@ import { mkdir } from "node:fs/promises"
 import { buildComponent } from "./build.ts"
 import { type RunningServer, startServer } from "@audit/server/src/main.ts"
 import type { ComponentLimits } from "@audit/infrastructure/components/runtime"
+import { parseComponentPrivateHosts } from "@audit/infrastructure/config"
+import { Effect } from "effect"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
 import type { WorkspaceRole } from "@audit/domain/roles"
@@ -59,7 +61,10 @@ export const startTestServer = async (
   options: {
     readonly components?: ReadonlyArray<string>
     readonly limits?: Partial<ComponentLimits>
-    /** Private hosts components may reach, as `COMPONENT_PRIVATE_HOSTS` lists them. */
+    /**
+     * Private addresses components may reach, as `COMPONENT_PRIVATE_HOSTS` lists them:
+     * `<component>=<host>:<port>`, such as `assistant=127.0.0.1:11434`.
+     */
     readonly privateHosts?: ReadonlyArray<string>
   } = {},
 ): Promise<TestServer> => {
@@ -71,7 +76,9 @@ export const startTestServer = async (
     ...db.config,
     port,
     url: new URL(origin),
-    componentPrivateHosts: options.privateHosts ?? [],
+    componentPrivateHosts: await Effect.runPromise(
+      parseComponentPrivateHosts((options.privateHosts ?? []).join(",")),
+    ),
   }
   const serverOptions = {
     gracefulStopMs: 500,

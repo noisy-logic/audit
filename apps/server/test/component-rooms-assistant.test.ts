@@ -48,7 +48,10 @@ beforeAll(async () => {
         ? Response.redirect("http://169.254.169.254/", 302)
         : new Response("the model says hi"),
   })
-  server = await startTestServer({ components: [ROOMS_DIR], privateHosts: ["127.0.0.1"] })
+  server = await startTestServer({
+    components: [ROOMS_DIR],
+    privateHosts: [`rooms=127.0.0.1:${model.port}`],
+  })
   const member = await server.addMember("Gus", "member")
   gus = { id: member.person.userId, cookie: member.cookie }
   const project = await json<{ id: string; defaultBoardId: string }>(
@@ -162,6 +165,10 @@ test("it reaches a private host the operator listed, and nothing else", async ()
   // A redirect comes back unfollowed: the next hop would be another call, checked again.
   expect((await fetchVia(`${listed}/moved`)).status).toBe(302)
   expect(await fetchVia(`http://localhost:${model.port}/`)).toEqual({ error: "refused" })
+  // Listed for one port only: the host's other services stay out of reach.
+  expect(await fetchVia(`http://127.0.0.1:${new URL(server.origin).port}/`)).toEqual({
+    error: "refused",
+  })
   expect(await fetchVia(`https://localhost:${model.port}/`)).toEqual({ error: "not_public" })
   expect(await fetchVia("https://169.254.169.254/")).toEqual({ error: "not_public" })
 })

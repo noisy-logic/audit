@@ -4,6 +4,9 @@
  */
 import { policedFetchWith, resolvePublicWith } from "@audit/infrastructure/components/runtime"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import type { ComponentPrivateHost } from "@audit/application/shared/config"
+import { parseComponentPrivateHosts } from "@audit/infrastructure/config"
+import { Effect } from "effect"
 
 const codeOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -34,7 +37,7 @@ test("public addresses are returned", async () => {
 /** What `host.net.fetch` connects to, without a network: the base records the URL it got. */
 const policed = (
   addresses: Record<string, ReadonlyArray<string>>,
-  listed: ReadonlyArray<string>,
+  listed: ReadonlyArray<ComponentPrivateHost>,
 ) => {
   const connected: Array<{ url: string; redirect: string | undefined }> = []
   const fetchVia = policedFetchWith(
@@ -44,7 +47,7 @@ const policed = (
       connected.push({ url: String(url), redirect: init?.redirect })
       return new Response("ok")
     },
-  )
+  )("models")
   return { connected, fetchVia }
 }
 
@@ -59,7 +62,10 @@ test("a fetch goes over https to the public address it checked, redirects unfoll
 test("a private host is reached only when listed, over http too, and link-local never", async () => {
   const { connected, fetchVia } = policed(
     { "models.lan": ["10.0.0.7"], "metadata.lan": ["169.254.169.254"] },
-    ["models.lan", "metadata.lan"],
+    [
+      { componentId: "models", host: "models.lan", port: 11434 },
+      { componentId: "models", host: "metadata.lan", port: 80 },
+    ],
   )
   expect(await (await fetchVia("http://models.lan:11434/api")).text()).toBe("ok")
   expect(connected.map((call) => call.url)).toEqual(["http://10.0.0.7:11434/api"])
@@ -67,6 +73,35 @@ test("a private host is reached only when listed, over http too, and link-local 
   const unlisted = policed({ "models.lan": ["10.0.0.7"] }, []).fetchVia
   expect(await codeOf(unlisted("https://models.lan/"))).toBe("not_public")
   expect(await codeOf(unlisted("http://models.lan/"))).toBe("refused")
+})
+
+test("a listed private host is reached only on its port and only by its component", async () => {
+  const listed = [{ componentId: "models", host: "models.lan", port: 11434 }]
+  const lookup = async () => ["10.0.0.7"]
+  const base = async () => new Response("ok")
+  const models = policedFetchWith(lookup, listed, base)("models")
+  expect(await codeOf(models("http://models.lan:11434/api"))).toBe("resolved")
+  expect(await codeOf(models("http://models.lan:8080/admin"))).toBe("refused")
+  expect(await codeOf(models("https://models.lan/"))).toBe("not_public")
+  const rooms = policedFetchWith(lookup, listed, base)("rooms")
+  expect(await codeOf(rooms("http://models.lan:11434/api"))).toBe("refused")
+  expect(await codeOf(rooms("https://models.lan:11434/api"))).toBe("not_public")
+})
+
+test("COMPONENT_PRIVATE_HOSTS takes <component>=<host>:<port> and refuses a bare host", async () => {
+  expect(
+    await Effect.runPromise(
+      parseComponentPrivateHosts(" assistant=Ollama:11434, rooms=[fd00::7]:8080 ,"),
+    ),
+  ).toEqual([
+    { componentId: "assistant", host: "ollama", port: 11434 },
+    { componentId: "rooms", host: "fd00::7", port: 8080 },
+  ])
+  for (const entry of ["localhost", "ollama:11434", "assistant=ollama", "assistant=ollama:0"]) {
+    const refused = await Effect.runPromise(Effect.flip(parseComponentPrivateHosts(entry)))
+    expect(refused.message).toContain("must be <component>=<host>:<port>")
+    expect(refused.message).toContain("assistant=ollama:11434")
+  }
 })
 
 test("only the standard request fields go on, and no proxy from the environment", async () => {
@@ -78,7 +113,7 @@ test("only the standard request fields go on, and no proxy from the environment"
       sent.push({ ...init })
       return new Response("ok")
     },
-  )
+  )("models")
   await fetchVia("https://api.example.com/", {
     method: "POST",
     body: "x",
@@ -111,7 +146,9 @@ describe("limits", () => {
   afterAll(() => server.stop(true))
 
   const local = (lookup: () => Promise<ReadonlyArray<string>> = async () => ["127.0.0.1"]) =>
-    policedFetchWith(lookup, ["local.test"])
+    policedFetchWith(lookup, [
+      { componentId: "models", host: "local.test", port: server.port ?? 0 },
+    ])("models")
   const read = (response: Promise<Response>) =>
     response
       .then((r) => r.arrayBuffer())

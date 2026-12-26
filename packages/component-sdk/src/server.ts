@@ -362,8 +362,9 @@ export interface ComponentNet {
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
   /**
    * A request to an outside server under the address policy; needs the `network` permission.
-   * https to public addresses only, connected to the address checked; a host the operator lists
-   * in `COMPONENT_PRIVATE_HOSTS` may also be private and plain http, a link-local address never.
+   * https to public addresses only, connected to the address checked; a host and port the operator
+   * lists for this component in `COMPONENT_PRIVATE_HOSTS` (`<component>=<host>:<port>`) may also be
+   * private and plain http, a link-local address never.
    * Redirects come back as they are (status 3xx, `Location`): follow one with another call, which
    * is checked again. Rejects with a `ComponentNetError`.
    */

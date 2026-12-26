@@ -41,7 +41,7 @@ import {
 } from "@audit/application/items"
 import { registerComponentAccess } from "@audit/application/roles/commands"
 import type { ApplicationServices } from "@audit/application/services"
-import { AppConfig } from "@audit/application/shared/config"
+import { AppConfig, type ComponentPrivateHost } from "@audit/application/shared/config"
 import { EventBus } from "@audit/application/shared/event-bus"
 import { Jobs } from "@audit/application/shared/jobs"
 import { Transactions } from "@audit/application/shared/transactions"
@@ -1731,13 +1731,15 @@ const resolvePublic = resolvePublicWith(resolveHost)
 /**
  * `host.net.fetch`: https to public addresses, connected to the address checked so a second DNS
  * answer cannot rebind it, and redirects handed back rather than followed (the next hop is a new
- * call, checked again). A host the operator listed (`COMPONENT_PRIVATE_HOSTS`) may be private and
- * plain http, as a model server on the local network rarely has TLS; a link-local address (cloud
- * metadata) never, listed or not. Only the standard request fields go on: Bun's own (`unix`,
- * `proxy`, `tls`…) would bypass the address check, and no proxy from the environment is used.
+ * call, checked again). A host and port the operator listed for this component
+ * (`COMPONENT_PRIVATE_HOSTS`) may be private and plain http, as a model server on the local network
+ * rarely has TLS; a link-local address (cloud metadata) never, listed or not. Only the standard
+ * request fields go on: Bun's own (`unix`, `proxy`, `tls`…) would bypass the address check, and no
+ * proxy from the environment is used.
  */
 export const policedFetchWith =
-  (lookup: Resolve, privateHosts: ReadonlyArray<string>, base: FetchFn = fetch) =>
+  (lookup: Resolve, privateHosts: ReadonlyArray<ComponentPrivateHost>, base: FetchFn = fetch) =>
+  (componentId: string) =>
   async (raw: string, init?: ComponentFetchInit): Promise<Response> => {
     const timeoutMs = fetchLimit(
       init?.timeoutMs,
@@ -1759,7 +1761,10 @@ export const policedFetchWith =
       throw new NetError("A URL must not carry credentials", "refused")
     }
     const host = normalizeHost(url.hostname)
-    const listed = privateHosts.includes(host)
+    const port = Number(url.port || (url.protocol === "http:" ? 80 : 443))
+    const listed = privateHosts.some(
+      (entry) => entry.componentId === componentId && entry.host === host && entry.port === port,
+    )
     if (url.protocol !== "https:" && !(listed && url.protocol === "http:")) {
       throw new NetError(`${raw} is not https`, "refused")
     }
