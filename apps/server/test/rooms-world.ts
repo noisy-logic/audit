@@ -50,16 +50,20 @@ export const variant = async (dir: string, change: Variant): Promise<string> => 
 
 export const removeVariants = () => rm(VARIANTS, { recursive: true, force: true })
 
-/** A component of its own, `server` its server module; it may import the SDK. */
-export const custom = (id: string, server: string, contributes: Record<string, unknown> = {}) =>
+/**
+ * A component of its own, `server` its server module (which may import the SDK), `manifest` its
+ * fields beyond the basics Rooms' manifest gives it.
+ */
+export const custom = (id: string, server: string, manifest: Record<string, unknown> = {}) =>
   variant(ROOMS_DIR, {
-    manifest: (manifest) => ({
-      ...manifest,
+    manifest: (base) => ({
+      ...base,
       id,
       name: id,
       provides: undefined,
       migrations: undefined,
-      contributes,
+      contributes: undefined,
+      ...manifest,
     }),
     files: { "src/server.ts": server },
   })
