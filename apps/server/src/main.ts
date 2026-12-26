@@ -86,6 +86,8 @@ export interface ServerOptions {
   readonly componentDelivery?: ComponentRuntimeOptions["delivery"]
   /** Sign-in providers registered beside the built-in one before the server listens. */
   readonly authProviders?: ReadonlyArray<AuthProvider>
+  /** How often open sockets and streams are checked again (60 s); tests shorten it. */
+  readonly accessSweepMs?: number
 }
 
 /** Staged upload files untouched this long belong to no running upload. */
@@ -98,6 +100,7 @@ export const startServer = async (
     componentLimits,
     componentDelivery,
     authProviders = [],
+    accessSweepMs,
   }: ServerOptions = {},
 ): Promise<RunningServer> => {
   await Effect.runPromise(migrateDatabase(config.databaseMigratorUrl))
@@ -158,7 +161,7 @@ export const startServer = async (
   const collabRuntime = ManagedRuntime.make(sessions.pipe(Layer.provideMerge(infrastructure)), {
     memoMap: runtime.memoMap,
   })
-  const tracker = createSocketTracker(collabRuntime)
+  const tracker = createSocketTracker(collabRuntime, accessSweepMs)
   const collab = createCollab({ runtime: collabRuntime, tracker })
 
   // Compaction reads the collaboration server's open docs, and resolving links updates them live;

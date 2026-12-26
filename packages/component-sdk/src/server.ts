@@ -143,10 +143,18 @@ export interface ComponentUserRequest extends ComponentRequest {
   readonly person: Person
   /**
    * Fires when this request's hold on the person ends: its response (a streamed body included) is
-   * done or cancelled, or their session, membership, role or rights end or change. Stop the work
-   * it started; `person` ends at the same moment.
+   * done or cancelled, their session, membership, role or rights end or change, or they may no
+   * longer read an item passed to `endWhenUnreadable`. Stop the work it started; `person` ends at
+   * the same moment.
    */
   readonly signal: AbortSignal
+  /**
+   * Ends this request's hold (`signal`, `person`, a streamed body) as soon as the person may no
+   * longer read any of `itemIds`: removed from the channel or project, access revoked, the item
+   * deleted. Checked at once, on every access change, and within a minute otherwise. Call it with
+   * the items a streamed answer draws from; calls add to the list.
+   */
+  readonly endWhenUnreadable: (itemIds: ReadonlyArray<string>) => void
 }
 
 export type ComponentMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"

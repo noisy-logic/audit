@@ -352,7 +352,10 @@ const answer = async (handler: () => Promise<Response>): Promise<Response> => {
   }
 }
 
-/** `response` whose body aborts `access` once read to the end or cancelled; at once without one. */
+/**
+ * `response` whose body aborts `access` once read to the end or cancelled, at once without one,
+ * and ends when `access` is aborted first, as the server ends a stream when the hold ends.
+ */
 const endingWith = (response: Response, access: AbortController): Response => {
   const source = response.body
   if (source === null) {
@@ -361,15 +364,28 @@ const endingWith = (response: Response, access: AbortController): Response => {
   }
   const reader = source.getReader()
   const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      access.signal.addEventListener(
+        "abort",
+        () => {
+          try {
+            controller.close()
+          } catch {
+            // Already cancelled by the reader.
+          }
+          void reader.cancel().catch(() => undefined)
+        },
+        { once: true },
+      )
+    },
     async pull(controller) {
       const chunk = await reader.read().catch((error: unknown) => {
         access.abort()
         throw error
       })
-      if (chunk.done) {
-        access.abort()
-        controller.close()
-      } else controller.enqueue(chunk.value)
+      if (access.signal.aborted) return
+      if (chunk.done) access.abort()
+      else controller.enqueue(chunk.value)
     },
     cancel(reason) {
       access.abort()
@@ -747,6 +763,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         if (patch.title !== undefined) item.title = patch.title
         if (patch.restricted !== undefined) item.restricted = patch.restricted
         record("items", "update", actingAs(acting), [itemId, patch])
+        await recheckHolds()
       }),
     remove: async (acting: Acting, itemId: string) =>
       io(async () => {
@@ -754,6 +771,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         if (item === undefined) throw new Error(`No item ${itemId}`)
         item.deleted = true
         record("items", "remove", actingAs(acting, "component.item.delete"), [itemId])
+        await recheckHolds()
       }),
     grant: async (
       acting: Acting,
@@ -775,6 +793,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () => {
         itemStore.get(itemId)?.grants.delete("userId" in from ? from.userId : from.teamId)
         record("items", "revoke", actingAs(acting, "component.item.revoke"), [itemId, from])
+        await recheckHolds()
       }),
     get: async (userId: string, itemId: string) => {
       const [readable] = await items.readable(userId, [itemId])
@@ -840,6 +859,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       }),
     reindex: async (itemIds: ReadonlyArray<string>) =>
       io(async () => void record("items", "reindex", null, [itemIds])),
+  }
+
+  /** Open requests that named items (`endWhenUnreadable`): each ends once its person loses one. */
+  const holds = new Set<{ userId: string; itemIds: Set<string>; access: AbortController }>()
+  const recheckHolds = async () => {
+    for (const hold of holds) {
+      if (hold.itemIds.size === 0) continue
+      const readable = await items.readable(hold.userId, [...hold.itemIds])
+      if (readable.length < hold.itemIds.size) hold.access.abort()
+    }
   }
 
   /** Refuses a reason the server would: a link of a provider it did not declare, or a bad key. */
@@ -1263,7 +1292,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         })
       },
       add: (user) => void users.set(user.id, user),
-      remove: (userId) => void users.delete(userId),
+      remove: (userId) => {
+        users.delete(userId)
+        void recheckHolds()
+      },
     },
     http: {
       route: (method, path, handler, routeOptions) =>
@@ -1546,8 +1578,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       if (found === null) return new Response("no route", { status: 404 })
       const req = request(`/api/components/${id}${path}`, method, found.route.maxBodyBytes, init)
       if (req === null) return new Response(null, { status: 413 })
-      // As on the server: the person's handle ends with the response.
+      // As on the server: the person's handle ends with the response, or with their access to
+      // the items the route named.
       const access = new AbortController()
+      const hold = { userId: user.id, itemIds: new Set<string>(), access }
+      holds.add(hold)
+      access.signal.addEventListener("abort", () => holds.delete(hold), { once: true })
       const response = await answer(() =>
         found.route.handler({
           request: req,
@@ -1556,6 +1592,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           user,
           person: person(user.id, false, { signal: access.signal }),
           signal: access.signal,
+          endWhenUnreadable: (itemIds) => {
+            for (const itemId of itemIds) hold.itemIds.add(itemId)
+            void recheckHolds()
+          },
         }),
       )
       return endingWith(response, access)

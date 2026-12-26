@@ -50,12 +50,26 @@ const rooms = await host.db.query(
 
 `host.http.route(method, path, handler)` serves `/api/components/<id><path>` to signed-in members.
 The handler gets `request`, `params` (`:name` segments), `query`, `user` (the signed-in person:
-id, name, email, role, locale), `person` (the handle to act as them) and `signal`. Return a
-`Response`. Bodies are limited to 10 MB unless the route sets `maxBodyBytes`.
+id, name, email, role, locale), `person` (the handle to act as them), `signal` and
+`endWhenUnreadable`. Return a `Response`. Bodies are limited to 10 MB unless the route sets
+`maxBodyBytes`.
 
-`signal` fires when the request's hold on the person ends: its response is done (a streamed body
-once it ends or the browser goes away), or their session, membership or role ends or changes.
-Stop what the request started when it fires; `person` is refused from that moment.
+`signal` fires when the request's hold on the person ends. Stop what the request started when it
+fires; `person` is refused from that moment, and a streamed body ends with it. The hold ends:
+
+- when the response is done: a streamed body once it ends, or when the browser goes away;
+- at once on this instance and the others when the person's session ends, they are deactivated
+  or their workspace role changes;
+- when their rights differ from those the request started under (role, workspace permissions,
+  permissions on projects, the component's own). These are compared again on every access change,
+  whenever the instances' signal connection comes back (a notice lost while it was down is caught
+  then), and once a minute;
+- when they may no longer read an item the route passed to `endWhenUnreadable(itemIds)`: removed
+  from the channel, project or team, the item's access revoked, the item deleted. That is checked
+  when it is called, on every access change, and once a minute.
+
+Not covered: what a stream drew from items it did not name. If an answer is built from several
+items, name each of them; otherwise check `host.items.readable` yourself before you send more.
 
 `host.http.hook(method, path, handler)` serves `/hooks/<id><path>` without a session, for
 webhooks from other services. Check the caller yourself (a signature). A path declared in
@@ -347,9 +361,10 @@ may read. Each of these needs a permission in `permissions`, which the owner see
 - `host.search.rank(fn)` gives core's search its own ranking (semantic, say); core fuses it with
   the text ranking.
 - A route may stream its answer: return a `Response` whose body is a `ReadableStream`
-  (`text/event-stream` for tokens). The stream ends as soon as the person's access changes (their
-  session ends, they are deactivated, their roles change), and within a minute for any other
-  reason the session stops holding; the client asks again under its new rights.
+  (`text/event-stream` for tokens). The stream ends with the request's hold on the person (see
+  [Answer requests](#answer-requests)): pass the items the answer draws from to
+  `endWhenUnreadable`, so it also ends when the person loses one of them. The client asks again
+  under its new rights.
 - `person.assistant()` (`assistant`) acts as the AI on the person's behalf, and the history and
   audit log show the change as the AI's, for that person. Text it read can steer it, so it has a
   shorter list than the person: it may create and update tasks, comments, docs, messages and the

@@ -48,6 +48,10 @@ export default {
       streamSignal = signal
       return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("go\\n")) } }))
     })
+    host.http.route("GET", "/stream-items", async ({ query, signal, endWhenUnreadable }) => {
+      endWhenUnreadable(query.get("ids").split(","))
+      return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("go\\n")) } }))
+    })
     host.http.route("GET", "/stream-state", async () =>
       Response.json({ aborted: streamSignal?.aborted ?? null }),
     )
@@ -63,6 +67,10 @@ let owner: Person
 let member: Person
 let ownerCookie: string
 let memberCookie: string
+let reader2: Person
+let reader2Cookie: string
+let demoted: Person
+let demotedCookie: string
 
 beforeAll(async () => {
   db = await makeTestDatabase()
@@ -71,11 +79,18 @@ beforeAll(async () => {
   const port = freePort()
   origin = `http://localhost:${port}`
   api = client(origin)
-  running = await startServer({ ...db.config, port, url: new URL(origin) }, { gracefulStopMs: 500 })
+  running = await startServer(
+    { ...db.config, port, url: new URL(origin) },
+    { gracefulStopMs: 500, accessSweepMs: 300 },
+  )
   owner = await setupWorkspace(db)
   member = await addPerson(db, owner, "Mia", "member")
+  reader2 = await addPerson(db, owner, "Ida", "member")
+  demoted = await addPerson(db, owner, "Ned", "member")
   ownerCookie = await signIn(origin, owner.email)
   memberCookie = await signIn(origin, member.email)
+  reader2Cookie = await signIn(origin, reader2.email)
+  demotedCookie = await signIn(origin, demoted.email)
   expect(
     (await api.confirmed("/api/admin/components/install", ownerCookie, { file: bundle })).status,
   ).toBe(200)
@@ -120,6 +135,61 @@ test("the component revokes a delegation it holds, and only one it holds", async
     await api.post("/api/components/handles/revoke", ownerCookie, { id: crypto.randomUUID() }),
   )
   expect(String(unknown.error)).toContain("No such delegation")
+})
+
+/** Opens `path` as the person behind `cookie` and reads its first line. */
+const openStream = async (path: string, cookie: string) => {
+  const response = await fetch(`${origin}${path}`, { headers: { cookie, origin } })
+  const reader = response.body!.getReader()
+  expect(new TextDecoder().decode((await reader.read()).value)).toBe("go\n")
+  return reader
+}
+
+/**
+ * Whether the stream ends within `ms`. A real wait: the server's sweep runs on its own clock
+ * (every 300 ms here), and an unchanged stream must outlive a few of its rounds.
+ */
+const endsWithin = (reader: Awaited<ReturnType<typeof openStream>>, ms: number) =>
+  Promise.race([reader.read().then((chunk) => chunk.done), Bun.sleep(ms).then(() => false)])
+
+test("a stream ends when the person may no longer read an item it was opened for", async () => {
+  const channel = await body(
+    await api.post("/api/chat/channels", ownerCookie, { name: "inner", kind: "private" }),
+  )
+  await api.post(`/api/chat/channels/${String(channel.id)}/members`, ownerCookie, {
+    userIds: [reader2.userId],
+  })
+  const message = await body(
+    await api.post(`/api/chat/channels/${String(channel.id)}/messages`, ownerCookie, {
+      body: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }],
+      },
+    }),
+  )
+  const stream = await openStream(
+    `/api/components/handles/stream-items?ids=${String(message.id)}`,
+    reader2Cookie,
+  )
+  expect(await endsWithin(stream, 1_000)).toBe(false)
+  await api.post(`/api/chat/channels/${String(channel.id)}/members/remove`, ownerCookie, {
+    userIds: [reader2.userId],
+  })
+  expect((await stream.read()).done).toBe(true)
+
+  // An item the person cannot read already ends it at once.
+  const unreadable = await openStream(
+    `/api/components/handles/stream-items?ids=${String(message.id)}`,
+    reader2Cookie,
+  )
+  expect((await unreadable.read()).done).toBe(true)
+})
+
+test("a role change whose notice was lost still ends the stream", async () => {
+  const stream = await openStream("/api/components/handles/stream", demotedCookie)
+  // Changed behind the app's back, as when the notice from another instance never arrived.
+  await db.superuser`update workspace_members set role = 'guest' where user_id = ${demoted.userId}`
+  expect((await stream.read()).done).toBe(true)
 })
 
 test("a stream's signal fires and its handle ends when the person loses access", async () => {

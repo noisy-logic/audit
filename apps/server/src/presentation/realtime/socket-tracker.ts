@@ -17,6 +17,9 @@ import type { UserId } from "@audit/domain/ids"
 import { Effect, Fiber, type ManagedRuntime, Schema, Stream } from "effect"
 import type { CollabServices } from "../collab/collab.ts"
 import { Sessions } from "@audit/application/identity/sessions"
+import { Authz } from "@audit/application/authz"
+import { readableItems } from "@audit/application/components/services"
+import type { Rights } from "@audit/domain/permissions"
 
 /** Custom close code: the client should reconnect and re-authorise. */
 export const CLOSE_ACCESS_CHANGED = 4403
@@ -166,18 +169,46 @@ export const createSocketTracker = (
 export interface RequestAccess {
   /** Fires when it ends. */
   readonly signal: AbortSignal
+  /** Ends it once the person may no longer read any of these items; calls add to the list. */
+  readonly endWhenUnreadable: (itemIds: ReadonlyArray<string>) => void
   /** `response`, its body ending with the hold; the hold ends at once for one without a body. */
   readonly bind: (response: Response) => Response
   /** Ends it (no response, or the handler failed). */
   readonly end: () => void
 }
 
+/** A person's rights as one comparable value: their role and each permission, per project too. */
+const rightsKey = (rights: Rights | null): string | null =>
+  rights === null
+    ? null
+    : JSON.stringify([
+        rights.role,
+        [...rights.workspace].toSorted(),
+        [...rights.projects]
+          .map(([projectId, permissions]) => [projectId, [...permissions].toSorted()] as const)
+          .toSorted(([a], [b]) => a.localeCompare(b)),
+      ])
+
+const currentRights = (
+  runtime: ManagedRuntime.ManagedRuntime<CollabServices, unknown>,
+  userId: UserId,
+) =>
+  runtime.runPromise(
+    Effect.map(
+      Effect.flatMap(Authz, (authz) => authz.rights(userId)),
+      rightsKey,
+    ),
+  )
+
 /**
  * A person's hold on a component request, tracked like a socket from before the handler runs:
- * a deactivation, a role change or an ended session ends it at once, and the sweep catches the
- * rest. The response ending or the client going away ends it too. A component's streamed answer
- * (an assistant's reply token by token), and the person's handle the route got, then never
- * outlive the access they were started under.
+ * a deactivation, a role change or an ended session ends it at once. Every access change, the
+ * reconnect of the instance signals and the sweep compare the person's rights with those the
+ * request started under, so a change whose notice was lost still ends it, within a minute at most.
+ * Items the route names (`endWhenUnreadable`) are checked at once and at the same moments. The
+ * response ending or the client going away ends it too. A component's streamed answer (an
+ * assistant's reply token by token), and the person's handle the route got, then never outlive
+ * the access they were started under.
  */
 export const trackAccess = (
   tracker: SocketTracker,
@@ -187,6 +218,13 @@ export const trackAccess = (
 ): RequestAccess => {
   const controller = new AbortController()
   const ends: Array<() => void> = []
+  const items = new Set<string>()
+  const startedWith = currentRights(runtime, userId)
+  // A failed read counts as changed rights when it is compared; it is never unhandled.
+  startedWith.catch(() => undefined)
+  const itemsReadable = async () =>
+    items.size === 0 ||
+    (await runtime.runPromise(readableItems(userId, [...items]))).length === items.size
   const end = () => {
     if (controller.signal.aborted) return
     untrack()
@@ -202,16 +240,27 @@ export const trackAccess = (
       return (
         current._tag === "Some" &&
         current.value.actor.userId === userId &&
-        !current.value.twoFactorRequired
+        !current.value.twoFactorRequired &&
+        (await currentRights(runtime, userId)) === (await startedWith) &&
+        (await itemsReadable())
       )
     },
-    recheckOn: sessionAccessChange,
+    // Any access change may change the rights or items it holds.
+    recheckOn: () => true,
   })
   if (request.signal.aborted) end()
   else request.signal.addEventListener("abort", end)
   return {
     signal: controller.signal,
     end,
+    endWhenUnreadable: (itemIds) => {
+      if (controller.signal.aborted) return
+      for (const itemId of itemIds) items.add(itemId)
+      void itemsReadable().then(
+        (readable) => readable || end(),
+        () => end(),
+      )
+    },
     bind: (response) => {
       const source = response.body
       if (source === null || controller.signal.aborted) {

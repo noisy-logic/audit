@@ -27,6 +27,7 @@ import {
 } from "../middleware/compression.ts"
 import type { ServerServices } from "../services.ts"
 import type { RequestAccess } from "../../realtime/socket-tracker.ts"
+import type { MemberRequestAccess } from "@audit/infrastructure/components/runtime"
 import { json, route, stageForm, stagedFile } from "./files.ts"
 
 export interface ComponentAsset {
@@ -37,15 +38,15 @@ export interface ComponentAsset {
 /** What the HTTP app needs of the running components. */
 export interface ComponentHttp {
   /**
-   * `undefined` when the component is not running or has no such route. `signal` is the person's
-   * hold on the request (`access`); their handle ends with it.
+   * `undefined` when the component is not running or has no such route. `access` is the person's
+   * hold on the request; their handle ends with it.
    */
   readonly route: (
     id: string,
     path: string,
     request: Request,
     userId: string,
-    signal: AbortSignal,
+    access: MemberRequestAccess,
   ) => Promise<Response | undefined>
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
   /** A stable public path a running component declared as an alias; `undefined` when none. */
@@ -154,7 +155,7 @@ export const componentRoutes = (
         const id = c.req.param("id")
         const access = http.access(actor.userId, c.req.raw)
         const response = yield* Effect.promise(() =>
-          http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId, access.signal),
+          http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId, access),
         ).pipe(Effect.onError(() => Effect.sync(access.end)))
         if (response === undefined) {
           access.end()
