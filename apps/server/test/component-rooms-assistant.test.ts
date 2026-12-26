@@ -6,7 +6,15 @@
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import { as, eventually, json, ROOMS_DIR, startTestServer, type TestServer } from "./rooms-world.ts"
+import {
+  as,
+  assignRole,
+  eventually,
+  json,
+  ROOMS_DIR,
+  startTestServer,
+  type TestServer,
+} from "./rooms-world.ts"
 
 let server: TestServer
 let model: Bun.Server<undefined>
@@ -135,7 +143,7 @@ test("a streamed answer ends as soon as the person's rights change", async () =>
   const reader = response.body!.getReader()
   expect(new TextDecoder().decode((await reader.read()).value)).toContain("token 1")
 
-  await owner().post("/api/role-assignments", { roleId: "rooms:booker", userId: gus.id })
+  await assignRole(server, { roleId: "rooms:booker", userId: gus.id })
   const started = Date.now()
   let tokens = 1
   while (!(await reader.read()).done) tokens += 1
@@ -164,8 +172,8 @@ test("an edit by the assistant for a person shows as the AI's, on their behalf",
   })
   expect(response.status).toBe(200)
   const trail = await json<{
-    items: ReadonlyArray<{ actorType: string; onBehalfOf: string | null; action: string }>
+    events: ReadonlyArray<{ actorType: string; onBehalfOf: string | null; action: string }>
   }>(await owner().get(`/api/trail?entityId=${bookingId}`))
-  const edit = trail.items.find((entry) => entry.action === "item.updated")
+  const edit = trail.events.find((entry) => entry.action === "component.item.update")
   expect(edit).toMatchObject({ actorType: "ai", onBehalfOf: server.owner.userId })
 })
