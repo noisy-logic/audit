@@ -27,6 +27,22 @@ export const validateSearch = (search: Record<string, unknown>): BoardSearch => 
   }
 }
 
+/** Keys of the address to change; `undefined` removes a key. */
+export type SearchPatch = Partial<Record<keyof BoardSearch, unknown>>
+
+/** Changes the board's address by a patch, replacing the history entry when `replace`. */
+export type UpdateSearch = (patch: SearchPatch, replace?: boolean) => void
+
+/** The address with `patch` merged. */
+export const patched = (search: BoardSearch, patch: SearchPatch) => {
+  const next: Record<string, unknown> = { ...search }
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete next[key]
+    else next[key] = value
+  }
+  return next as BoardSearch
+}
+
 /** The filters alone: what the board asks the server for. */
 export const filtersOf = ({
   task: _task,

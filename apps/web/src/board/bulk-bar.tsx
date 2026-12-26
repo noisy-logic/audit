@@ -1,0 +1,101 @@
+import type { BoardId, TaskId, UserId } from "@audit/domain/ids"
+import { Button, IconButton } from "@audit/kit/button"
+import { Menu } from "@audit/kit/menu"
+import { announce } from "@audit/web-core/announce"
+import { deleteTasksLater } from "@audit/web-core/board/delete-later"
+import { modKey } from "@audit/web-core/platform"
+import { plural, t } from "@lingui/core/macro"
+import { useQueryClient } from "@tanstack/solid-query"
+import Trash2 from "lucide-solid/icons/trash"
+import X from "lucide-solid/icons/x"
+import { Show } from "solid-js"
+import type { BoardData } from "./board-data.ts"
+import type { BoardReorder } from "./board-reorder.ts"
+import type { BoardSelection } from "./board-selection.ts"
+
+/** What can be done to the selected cards at once: move, assign, delete (with Undo). */
+export const BulkBar = (props: {
+  boardId: BoardId
+  data: BoardData
+  selection: BoardSelection
+  reorder: BoardReorder
+  editable: boolean
+}) => {
+  const queryClient = useQueryClient()
+  const count = () => props.selection.selected().size
+  const assign = (userId: string) => {
+    const ids = [...props.selection.selected()] as Array<TaskId>
+    const name = props.data.memberNames().get(userId) ?? ""
+    const taskKey = props.data.taskKey
+    props.data.bulk({ _tag: "assign", taskIds: ids, add: [userId as UserId] }).then(
+      () =>
+        announce(
+          ids.length === 1
+            ? t`Assigned ${taskKey(ids[0] ?? "")} to ${name}.`
+            : t`Assigned ${ids.length} tasks to ${name}.`,
+        ),
+      // The mutation's toast says it failed.
+      () => undefined,
+    )
+  }
+  const remove = () => {
+    const ids = [...props.selection.selected()] as Array<TaskId>
+    const first = props.data.tasks().get(ids[0] ?? "")
+    deleteTasksLater(queryClient, props.boardId, ids, first?.key ?? "")
+    props.selection.clear()
+  }
+  return (
+    <Show when={count() > 0}>
+      <div
+        role="toolbar"
+        aria-label={t`Selected tasks`}
+        class="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-max items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion forced-colors:bg-[Canvas] forced-colors:outline-1 forced-colors:outline-solid md:bottom-6"
+      >
+        <span class="flex flex-col pe-2">
+          <span class="text-base font-medium whitespace-nowrap text-fg-strong tabular-nums">
+            {plural(count(), { one: "# selected", other: "# selected" })}
+          </span>
+          {/* How to add more: the board shows no boxes until a selection starts. */}
+          <span class="text-xs text-fg-subtle max-md:hidden">
+            {t`${modKey()}+click or X adds a card, Shift+click a run`}
+          </span>
+        </span>
+        <Show when={props.editable}>
+          <Menu
+            placement="top-start"
+            entries={props.data.columns().map((column) => ({
+              label: column.name,
+              onSelect: () => props.reorder.moveSelected(column.id),
+            }))}
+            trigger={(trigger) => (
+              <Button {...trigger} size="sm" variant="ghost">
+                {t`Move to`}
+              </Button>
+            )}
+          />
+          <Menu
+            placement="top-start"
+            entries={(props.data.members.data ?? []).map((member) => ({
+              label: member.displayName,
+              onSelect: () => assign(member.userId),
+            }))}
+            trigger={(trigger) => (
+              <Button {...trigger} size="sm" variant="ghost">
+                {t`Assign`}
+              </Button>
+            )}
+          />
+          <Button size="sm" variant="ghost" icon={Trash2} class="text-danger" onClick={remove}>
+            {t`Delete`}
+          </Button>
+        </Show>
+        <IconButton
+          label={t`Clear the selection`}
+          icon={X}
+          size="sm"
+          onClick={() => props.selection.clear()}
+        />
+      </div>
+    </Show>
+  )
+}

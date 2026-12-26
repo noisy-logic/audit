@@ -140,8 +140,8 @@ msgstr "{0, plural, one {# person will stop seeing it} other {# people will stop
 #~ msgid "{0, plural, one {# reply} other {# replies}}"
 #~ msgstr "{0, plural, one {# reply} other {# replies}}"
 
-#. placeholder {0}: props.count
-#: ../../apps/web/src/board/board-page.tsx
+#. placeholder {0}: count()
+#: ../../apps/web/src/board/bulk-bar.tsx
 msgid "{0, plural, one {# selected} other {# selected}}"
 msgstr "{0, plural, one {# selected} other {# selected}}"
 
@@ -151,7 +151,7 @@ msgstr "{0, plural, one {# selected} other {# selected}}"
 #~ msgstr "{0, plural, one {# sign-up request is waiting} other {# sign-up requests are waiting}}"
 
 #. placeholder {0}: next.size
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-selection.ts
 msgid "{0, plural, one {# task selected} other {# tasks selected}}"
 msgstr "{0, plural, one {# task selected} other {# tasks selected}}"
 
@@ -160,8 +160,8 @@ msgstr "{0, plural, one {# task selected} other {# tasks selected}}"
 #~ msgid "{0, plural, one {# task shown} other {# tasks shown}}"
 #~ msgstr "{0, plural, one {# task shown} other {# tasks shown}}"
 
-#. placeholder {0}: all()
-#: ../../apps/web/src/board/board-page.tsx
+#. placeholder {0}: data().all()
+#: ../../apps/web/src/board/board-header.tsx
 msgid "{0, plural, one {# task} other {# tasks}}"
 msgstr "{0, plural, one {# task} other {# tasks}}"
 
@@ -229,6 +229,7 @@ msgstr "{0, plural, one {Moved to the trash} other {# items moved to the trash}}
 
 #. placeholder {0}: project().name
 #. placeholder {0}: props.project.name
+#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/board-page.tsx
 msgid "{0} board"
 msgstr "{0} board"
@@ -269,8 +270,8 @@ msgstr "{0} board"
 #~ msgid "{0} is no longer over a column."
 #~ msgstr "{0} is no longer over a column."
 
-#. placeholder {0}: taskKey(id)
-#: ../../apps/web/src/board/board-page.tsx
+#. placeholder {0}: data.taskKey(id)
+#: ../../apps/web/src/board/board-reorder.ts
 msgid "{0} is now at position {position} of {total}."
 msgstr "{0} is now at position {position} of {total}."
 
@@ -552,7 +553,7 @@ msgstr "{0}: {1}, {links, plural, one {# link} other {# links}}"
 #~ msgstr "{0}% of the quota"
 
 #. placeholder {0}: modKey()
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 msgid "{0}+click or X adds a card, Shift+click a run"
 msgstr "{0}+click or X adds a card, Shift+click a run"
 
@@ -585,7 +586,7 @@ msgstr "{actor} removed you from {title}"
 #~ msgid "{chat} unread messages"
 #~ msgstr "{chat} unread messages"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-selection.ts
 #: ../../apps/web/src/kit-strings.ts
 msgid "{column} options"
 msgstr "{column} options"
@@ -714,11 +715,11 @@ msgstr "{items, plural, one {Move this item and change who can see it?} other {M
 msgid "{key} is over {column}, position {position} of {total}."
 msgstr "{key} is over {column}, position {position} of {total}."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-keyboard.ts
 msgid "{key} left the board."
 msgstr "{key} left the board."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-keyboard.ts
 msgid "{key} moved to {name}."
 msgstr "{key} moved to {name}."
 
@@ -1178,7 +1179,7 @@ msgstr "Add an item"
 #~ msgid "Add at least one domain, or close sign-up."
 #~ msgstr "Add at least one domain, or close sign-up."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 msgid "Add column"
 msgstr "Add column"
@@ -1250,7 +1251,7 @@ msgstr "Add column"
 #~ msgstr "Add to team"
 
 #. placeholder {0}: task.key
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"
 msgstr "Added {0}"
 
@@ -1412,7 +1413,7 @@ msgstr "All projects"
 #~ msgid "All projects ({0})"
 #~ msgstr "All projects ({0})"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "All tasks"
 msgstr "All tasks"
 
@@ -1681,7 +1682,7 @@ msgstr "Ask someone who manages it to share it with you."
 msgid "Ask the workspace owner to set a new password for you."
 msgstr "Ask the workspace owner to set a new password for you."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 msgid "Assign"
 msgstr "Assign"
 
@@ -1703,12 +1704,12 @@ msgstr "Assign to"
 #~ msgstr "Assign, label, or move the focused card"
 
 #. placeholder {0}: ids.length
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 msgid "Assigned {0} tasks to {name}."
 msgstr "Assigned {0} tasks to {name}."
 
 #. placeholder {0}: taskKey(ids[0] ?? "")
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 msgid "Assigned {0} to {name}."
 msgstr "Assigned {0} to {name}."
 
@@ -1720,7 +1721,7 @@ msgstr "Assigned {0} to {name}."
 #~ msgid "assigned you"
 #~ msgstr "assigned you"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 msgid "Assignee"
 msgstr "Assignee"
@@ -2108,7 +2109,7 @@ msgstr "Callout"
 #~ msgid "Calls"
 #~ msgstr "Calls"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/kit-strings.ts
@@ -2485,7 +2486,7 @@ msgstr "Clear filters"
 #~ msgid "Clear the filters to see everyone in the workspace."
 #~ msgstr "Clear the filters to see everyone in the workspace."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 #: ../../apps/web/src/shell/shortcuts-help.tsx
 msgid "Clear the selection"
 msgstr "Clear the selection"
@@ -2572,7 +2573,7 @@ msgstr "Code block"
 #~ msgid "Code from your authenticator app"
 #~ msgstr "Code from your authenticator app"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "Collapse"
 msgstr "Collapse"
@@ -2649,7 +2650,7 @@ msgstr "Collapse the sidebar"
 #~ msgid "Column type"
 #~ msgstr "Column type"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/column-strip.tsx
 msgid "Columns"
 msgstr "Columns"
 
@@ -2956,7 +2957,7 @@ msgstr "Could not create the task."
 msgid "Could not create the task. Try again."
 msgstr "Could not create the task. Try again."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Could not delete the view."
 msgstr "Could not delete the view."
 
@@ -2980,7 +2981,7 @@ msgstr "Could not load more tasks."
 #~ msgid "Could not move every document."
 #~ msgstr "Could not move every document."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Could not move the column."
 msgstr "Could not move the column."
 
@@ -3016,7 +3017,7 @@ msgstr "Could not save the column. Try again."
 #~ msgid "Could not save the view."
 #~ msgstr "Could not save the view."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Could not save the view. Try again."
 msgstr "Could not save the view. Try again."
 
@@ -3329,7 +3330,7 @@ msgstr "Decrease"
 #~ msgid "Defaults and policies for everyone in the workspace."
 #~ msgstr "Defaults and policies for everyone in the workspace."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
@@ -3420,7 +3421,7 @@ msgstr "Delete members"
 #~ msgstr "Delete the doc or the selection, after asking"
 
 #. placeholder {0}: currentView()?.name ?? ""
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Delete the view “{0}”?"
 msgstr "Delete the view “{0}”?"
 
@@ -3446,11 +3447,11 @@ msgstr "Delete this message?"
 #~ msgid "Delete this occurrence"
 #~ msgstr "Delete this occurrence"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Delete view"
 msgstr "Delete view"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Delete view…"
 msgstr "Delete view…"
 
@@ -3491,7 +3492,7 @@ msgstr "Deleted {label}"
 #~ msgstr "Deleted the task"
 
 #. placeholder {0}: old.name
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Deleted the view {0}."
 msgstr "Deleted the view {0}."
 
@@ -3517,7 +3518,7 @@ msgstr "Deleted the view {0}."
 msgid "Description"
 msgstr "Description"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-grid.tsx
 msgid "Deselect"
 msgstr "Deselect"
 
@@ -3762,7 +3763,7 @@ msgstr "draggable card"
 #~ msgid "Dropped."
 #~ msgstr "Dropped."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Due"
 msgstr "Due"
 
@@ -4232,7 +4233,7 @@ msgstr "Expand"
 #~ msgid "Expand {0}"
 #~ msgstr "Expand {0}"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-selection.ts
 #: ../../apps/web/src/kit-strings.ts
 msgid "Expand {column}"
 msgstr "Expand {column}"
@@ -4608,7 +4609,7 @@ msgstr "Give the project a name of up to 120 characters."
 msgid "Give the task a title."
 msgstr "Give the task a title."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Give the view a name."
 msgstr "Give the view a name."
 
@@ -5382,7 +5383,7 @@ msgstr "Kind of work"
 msgid "Knowledge"
 msgstr "Knowledge"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Label"
 msgstr "Label"
 
@@ -5899,7 +5900,7 @@ msgstr "Marked as unread"
 #~ msgid "Maybe"
 #~ msgstr "Maybe"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Me"
 msgstr "Me"
 
@@ -6155,7 +6156,7 @@ msgstr "Move between cards"
 #~ msgid "Move between rows, cards, or inbox items"
 #~ msgstr "Move between rows, cards, or inbox items"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-reorder.ts
 #: ../../apps/web/src/kit-strings.ts
 #: ../web-core/src/actions/docs.ts
 msgid "Move down"
@@ -6165,7 +6166,7 @@ msgstr "Move down"
 msgid "Move into the folder above"
 msgstr "Move into the folder above"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Move left"
 msgstr "Move left"
 
@@ -6177,7 +6178,7 @@ msgstr "Move left"
 msgid "Move out of the folder"
 msgstr "Move out of the folder"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Move right"
 msgstr "Move right"
 
@@ -6197,12 +6198,12 @@ msgstr "Move right"
 #~ msgid "Move the line or list item up or down"
 #~ msgstr "Move the line or list item up or down"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Move to"
 msgstr "Move to"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-reorder.ts
 msgid "Move to bottom"
 msgstr "Move to bottom"
 
@@ -6210,7 +6211,7 @@ msgstr "Move to bottom"
 #~ msgid "Move to column"
 #~ msgstr "Move to column"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-reorder.ts
 msgid "Move to top"
 msgstr "Move to top"
 
@@ -6219,7 +6220,7 @@ msgstr "Move to top"
 msgid "Move to…"
 msgstr "Move to…"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-reorder.ts
 #: ../../apps/web/src/kit-strings.ts
 #: ../web-core/src/actions/docs.ts
 msgid "Move up"
@@ -6236,12 +6237,12 @@ msgstr "Move up"
 #~ msgstr "Moved {0} documents."
 
 #. placeholder {0}: ids.length
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-reorder.ts
 msgid "Moved {0} tasks to {name}."
 msgstr "Moved {0} tasks to {name}."
 
-#. placeholder {0}: taskKey(ids[0] ?? "")
-#: ../../apps/web/src/board/board-page.tsx
+#. placeholder {0}: data.taskKey(ids[0] ?? "")
+#: ../../apps/web/src/board/board-reorder.ts
 msgid "Moved {0} to {name}."
 msgstr "Moved {0} to {name}."
 
@@ -6261,7 +6262,7 @@ msgstr "Moved {label} into {target}"
 #~ msgid "Moved out."
 #~ msgstr "Moved out."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Moved the {name} column"
 msgstr "Moved the {name} column"
 
@@ -6290,7 +6291,7 @@ msgstr "Moving {key} was cancelled."
 msgid "My tasks"
 msgstr "My tasks"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
@@ -6534,6 +6535,7 @@ msgstr "New reply from {actor}"
 #~ msgid "New tag"
 #~ msgstr "New tag"
 
+#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/shell/shortcuts-help.tsx
@@ -6552,7 +6554,7 @@ msgstr "New task"
 #~ msgid "Next"
 #~ msgstr "Next"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Next 7 days"
 msgstr "Next 7 days"
 
@@ -7388,7 +7390,7 @@ msgstr "Only the owner can sign in, with the one-time link the server prints for
 #~ msgid "Only the workspace owner manages components"
 #~ msgstr "Only the workspace owner manages components"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Only you see it; switch to it from the board."
 msgstr "Only you see it; switch to it from the board."
 
@@ -7396,7 +7398,7 @@ msgstr "Only you see it; switch to it from the board."
 #~ msgid "open"
 #~ msgstr "open"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -7434,7 +7436,7 @@ msgstr "Open"
 #~ msgid "Open and completed"
 #~ msgstr "Open and completed"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-panel.tsx
 msgid "Open as page"
 msgstr "Open as page"
 
@@ -7605,8 +7607,8 @@ msgstr "Open to the side"
 msgid "Optional."
 msgstr "Optional."
 
-#. placeholder {0}: currentView()?.name ?? ""
-#: ../../apps/web/src/board/board-page.tsx
+#. placeholder {0}: props.dialogs.currentView()?.name ?? ""
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Options for the view {0}"
 msgstr "Options for the view {0}"
 
@@ -7677,7 +7679,7 @@ msgstr "over the limit"
 msgid "overdue"
 msgstr "overdue"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 msgid "Overdue"
 msgstr "Overdue"
@@ -7945,7 +7947,7 @@ msgstr "Pinned"
 #~ msgid "PNG, JPEG, GIF or WebP. Shown in the app shell and on the sign-in page."
 #~ msgstr "PNG, JPEG, GIF or WebP. Shown in the app shell and on the sign-in page."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-reorder.ts
 msgid "Position"
 msgstr "Position"
 
@@ -7999,7 +8001,7 @@ msgstr "Primary"
 #~ msgid "Principal"
 #~ msgstr "Principal"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/actions/tasks.ts
@@ -8580,7 +8582,7 @@ msgstr "Remove the link to {0}"
 msgid "Removed from saved"
 msgstr "Removed from saved"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/folders.ts
 msgid "Rename"
@@ -8603,19 +8605,19 @@ msgstr "Rename {column}"
 #~ msgid "Rename the doc"
 #~ msgstr "Rename the doc"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Rename view"
 msgstr "Rename view"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Rename view…"
 msgstr "Rename view…"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Rename…"
 msgstr "Rename…"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Renamed the view to {name}."
 msgstr "Renamed the view to {name}."
 
@@ -9007,7 +9009,8 @@ msgstr "Save"
 #~ msgid "Save version"
 #~ msgstr "Save version"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Save view"
 msgstr "Save view"
 
@@ -9019,7 +9022,7 @@ msgstr "Saved"
 #~ msgid "Saved messages"
 #~ msgstr "Saved messages"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Saved views"
 msgstr "Saved views"
 
@@ -9158,7 +9161,7 @@ msgstr "Search projects"
 #~ msgid "Search teams"
 #~ msgstr "Search teams"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Search this board"
 msgstr "Search this board"
 
@@ -9214,7 +9217,7 @@ msgstr "Sees only what is shared with them; never holds workspace-wide roles."
 #~ msgid "select"
 #~ msgstr "select"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-grid.tsx
 msgid "Select"
 msgstr "Select"
 
@@ -9279,7 +9282,7 @@ msgstr "Select the cards in between"
 #~ msgid "Selected documents"
 #~ msgstr "Selected documents"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/bulk-bar.tsx
 msgid "Selected tasks"
 msgstr "Selected tasks"
 
@@ -9400,7 +9403,7 @@ msgstr "Server code"
 msgid "Sessions revoked"
 msgstr "Sessions revoked"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Set a limit…"
 msgstr "Set a limit…"
 
@@ -9532,11 +9535,11 @@ msgstr "Show options"
 msgid "Show this list"
 msgstr "Show this list"
 
+#. placeholder {0}: data().shown()
 #. placeholder {0}: rows().length
-#. placeholder {0}: shown()
-#. placeholder {1}: all()
+#. placeholder {1}: data().all()
 #. placeholder {1}: visible().length
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 msgid "Showing {0} of {1}"
 msgstr "Showing {0} of {1}"
@@ -9547,8 +9550,8 @@ msgstr "Showing {0} of {1}"
 #~ msgid "Showing {0} of {1}. Type to narrow the list."
 #~ msgstr "Showing {0} of {1}. Type to narrow the list."
 
-#. placeholder {0}: all()
-#: ../../apps/web/src/board/board-page.tsx
+#. placeholder {0}: data().all()
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Showing {count} of {0} tasks"
 msgstr "Showing {count} of {0} tasks"
 
@@ -9987,7 +9990,7 @@ msgstr "Table"
 #~ msgid "Tabs and panes"
 #~ msgstr "Tabs and panes"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 #: ../web-core/src/graph/canvas.ts
 msgid "Tag"
 msgstr "Tag"
@@ -10106,7 +10109,7 @@ msgstr "Task title"
 #~ msgid "Tasks"
 #~ msgstr "Tasks"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-grid.tsx
 msgid "Tasks by column"
 msgstr "Tasks by column"
 
@@ -10547,7 +10550,7 @@ msgstr "The task could not load. Check your connection."
 #~ msgid "The task will be removed from its board."
 #~ msgstr "The task will be removed from its board."
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "The tasks stay as they are."
 msgstr "The tasks stay as they are."
 
@@ -10923,7 +10926,7 @@ msgstr "to navigate"
 msgid "to select"
 msgstr "to select"
 
-#: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/board/board-header.tsx
 msgid "Today"
 msgstr "Today"
 

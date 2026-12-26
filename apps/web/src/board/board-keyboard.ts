@@ -1,0 +1,132 @@
+import { announce } from "@audit/web-core/announce"
+import { cardStep, locate } from "@audit/web-core/board/model"
+import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
+import { t } from "@lingui/core/macro"
+import { createEffect, on, onCleanup, onMount, type Accessor } from "solid-js"
+import type { BoardData } from "./board-data.ts"
+import type { BoardReorder } from "./board-reorder.ts"
+import type { BoardSelection } from "./board-selection.ts"
+
+/** The board's keys, and the focus that stays on the board when a card moves away under it. */
+export interface BoardKeyboard {
+  /** Keys on a card's title: arrows, Home and End move; `c` adds below; `x` selects. */
+  readonly titleKey: (event: KeyboardEvent, id: string) => void
+  /** Escape in a quick add: back to the card `c` came from. */
+  readonly quickAddEscape: () => void
+  readonly onFocusIn: (event: FocusEvent) => void
+  readonly onFocusOut: (event: FocusEvent) => void
+}
+
+export const createBoardKeyboard = (options: {
+  readonly data: BoardData
+  readonly selection: BoardSelection
+  readonly reorder: BoardReorder
+  readonly editable: Accessor<boolean>
+  readonly newTask: () => void
+}): BoardKeyboard => {
+  const { data, selection } = options
+  /** The card `c` jumped from, so Escape in the quick add goes back to it. */
+  let addedFrom: string | undefined
+
+  const titleKey = (event: KeyboardEvent, id: string) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const step = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]
+    if (step.includes(event.key)) {
+      event.preventDefault()
+      selection.focusCard(cardStep(data.lanes(), selection.collapsed(), id, event.key))
+    } else if (event.key === "c" && options.editable()) {
+      event.preventDefault()
+      addedFrom = id
+      const column = locate(data.lanes(), id)
+      if (column !== undefined) selection.quickAdds.get(column)?.focus()
+    } else if (event.key === "x") {
+      event.preventDefault()
+      selection.toggle(id, !selection.selected().has(id))
+    } else if (event.key === "Escape" && selection.selected().size > 0) {
+      event.preventDefault()
+      selection.clear()
+    }
+  }
+  onMount(() => {
+    const stop = registerBoardShortcuts({
+      n: () => {
+        if (options.editable()) options.newTask()
+      },
+      Escape: () => selection.clear(),
+    })
+    onCleanup(stop)
+  })
+
+  // A card moves away under the keyboard (someone else moved it, or the menu did): focus goes to
+  // the card now at its place in the column, else the board's tab stop, and the move is said.
+  /** The card holding focus, where it was. */
+  let focused: { id: string; column: string; index: number } | undefined
+  const notePlace = (id: string) => {
+    const column = locate(data.lanes(), id)
+    focused =
+      column === undefined
+        ? undefined
+        : { id, column, index: (data.lanes()[column] ?? []).indexOf(id) }
+  }
+  const onFocusIn = (event: FocusEvent) => {
+    const card =
+      event.target instanceof Element ? event.target.closest<HTMLElement>("[data-task-id]") : null
+    const id = card?.dataset["taskId"]
+    if (id === undefined) focused = undefined
+    else notePlace(id)
+  }
+  const onFocusOut = (event: FocusEvent) => {
+    const card =
+      event.target instanceof Element ? event.target.closest<HTMLElement>("[data-task-id]") : null
+    if (card === null) return
+    const to = event.relatedTarget
+    // Into another card: its focusin notes it. Into the card's menu: focus comes back to the card.
+    // Anywhere else: the person moved on.
+    if (to instanceof Element && to.closest("[data-task-id], [role='menu']") !== null) return
+    if (to !== null) {
+      focused = undefined
+      return
+    }
+    // Focus left for nothing: the person clicked away, unless the card's element just went.
+    queueMicrotask(() => {
+      if (card.isConnected) focused = undefined
+    })
+  }
+  createEffect(
+    on(
+      data.lanes,
+      (now) => {
+        const was = focused
+        if (was === undefined) return
+        const column = locate(now, was.id)
+        if (column === was.column || options.reorder.moving.has(was.id)) return notePlace(was.id)
+        const active = document.activeElement
+        if (active !== null && active !== document.body) return
+        const lane = now[was.column] ?? []
+        const next = lane[Math.min(was.index, lane.length - 1)] ?? selection.tabStop()
+        const key = data.taskKey(was.id) || cardKeys.get(was.id) || ""
+        const name = data.column(column)?.name
+        announce(name === undefined ? t`${key} left the board.` : t`${key} moved to ${name}.`)
+        focused = undefined
+        if (next !== undefined) selection.focusCard(next)
+      },
+      { defer: true },
+    ),
+  )
+  /** Keys of the cards last on the board, for a card that has just left it. */
+  const cardKeys = new Map<string, string>()
+  createEffect(() => {
+    for (const [id, task] of data.tasks()) cardKeys.set(id, task.key)
+  })
+
+  return {
+    titleKey,
+    quickAddEscape: () => {
+      const from = addedFrom
+      addedFrom = undefined
+      if (from !== undefined) selection.focusCard(from)
+    },
+    onFocusIn,
+    onFocusOut,
+  }
+}

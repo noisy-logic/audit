@@ -1,0 +1,291 @@
+import { LinkButton } from "@audit/kit/button"
+import { createMedia, PHONE } from "@audit/kit/media.ts"
+import { SidePanel } from "@audit/kit/sheet"
+import { cardStep, locate, taskNumber } from "@audit/web-core/board/model"
+import { taskHref } from "@audit/web-core/entity-links"
+import { registerShortcut } from "@audit/web-core/shortcuts/keys"
+import { t } from "@lingui/core/macro"
+import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
+import {
+  createEffect,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+  type Accessor,
+  type JSX,
+} from "solid-js"
+import { useSidebarRail } from "../shell/sidebar-rail.ts"
+import { TaskDetailView } from "../tasks/task-detail.tsx"
+import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
+import type { BoardData, BoardScope } from "./board-data.ts"
+import type { UpdateSearch } from "./board-search.ts"
+import { scrollMotion, type BoardSelection } from "./board-selection.ts"
+
+/** The task panel's width on this device. */
+const PANEL_WIDTH_KEY = "audit.taskPanel.width"
+const PANEL_WIDTH = 440
+
+/** The side panel with the open task, and the room the board makes for it. */
+export interface BoardPanel {
+  readonly element: JSX.Element
+  /** The width the board leaves for the panel: from 1280 px, once the panel is in. */
+  readonly room: Accessor<number>
+  /** The width the panel covers at the board's end below 1280 px, when it is open there. */
+  readonly cover: Accessor<number | undefined>
+  readonly phone: Accessor<boolean>
+}
+
+export const createBoardPanel = (options: {
+  readonly scope: BoardScope
+  readonly update: UpdateSearch
+  readonly data: BoardData
+  readonly selection: BoardSelection
+  readonly writable: Accessor<boolean>
+  /** Names the open task for the tab, `undefined` when none is. */
+  readonly onTitle: (title: string | undefined) => void
+}): BoardPanel => {
+  const { scope, data, selection } = options
+  const open = () => scope.search().task !== undefined
+  // From 1280 px the board makes room for the panel instead of going under it.
+  const phone = createMedia(PHONE)
+  const wide = createMedia("(min-width: 80rem)")
+  const [width, setWidth] = createSignal(
+    Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_WIDTH,
+  )
+  // The task the panel shows: the last one opened, kept while the panel slides out, so it does
+  // not empty itself on the way.
+  const [panelTask, setPanelTask] = createSignal(scope.search().task)
+  createEffect(() => {
+    const number = scope.search().task
+    if (number !== undefined) setPanelTask(number)
+  })
+  const shownKey = () => `${scope.project.key}-${panelTask() ?? ""}`
+  const shownCard = () => {
+    const key = shownKey()
+    return [...data.tasks().values()].find((task) => task.key === key)
+  }
+  const openId = () => (open() ? shownCard()?.id : undefined)
+  /** The title of the task the panel loaded, for a task the board does not show (filtered out). */
+  const [loadedTitle, setLoadedTitle] = createSignal("")
+  const shownTitle = () => shownCard()?.title ?? loadedTitle()
+  createEffect(() =>
+    options.onTitle(!open() || shownTitle() === "" ? undefined : `${shownKey()} ${shownTitle()}`),
+  )
+
+  /** Where the board was before it moved for the open card, and where it moved to. */
+  let scrolled: { from: number; to: number } | undefined
+  const restoreScroll = () => {
+    const moved = scrolled
+    scrolled = undefined
+    const board = selection.board()
+    // Only when the board is still where it was moved to: a board scrolled by hand stays.
+    if (board === undefined || moved === undefined) return
+    const reachable = Math.min(moved.to, board.scrollWidth - board.clientWidth)
+    if (Math.abs(board.scrollLeft - reachable) > 1) return
+    // After the board took its full width back, so the way back is not cut short.
+    requestAnimationFrame(() => board.scrollTo({ left: moved.from, behavior: scrollMotion() }))
+  }
+  /** The panel's element, found from its title once it is drawn. */
+  let panelTitle: HTMLElement | undefined
+  /**
+   * Whether the panel finished sliding in. Until then it covers the board, which keeps its full
+   * width: making room at once would leave an empty strip where the panel has not arrived yet.
+   */
+  const [settled, setSettled] = createSignal(false)
+  /** The card of the task the panel shows, wherever it now is on the board. */
+  let shownId: string | undefined
+  createEffect(() => {
+    const id = openId()
+    if (id !== undefined) shownId = id
+  })
+  /**
+   * Once the panel has left: focus is on the card it was opened from, else (that card was drawn
+   * anew, in the column a new status put it) on the task's card; then the board goes back to
+   * where it was. Not sooner: the panel gives focus back only after it slid out, and a focus
+   * that scrolls the card into view would undo the way back.
+   */
+  const afterClose = (panel: HTMLElement | null | undefined) => {
+    const id = shownId
+    shownId = undefined
+    const leaving = panel?.getAnimations() ?? []
+    void Promise.allSettled(leaving.map((animation) => animation.finished)).then(() =>
+      // The panel hands focus back in a task of its own after it is gone: after that one.
+      window.setTimeout(() =>
+        requestAnimationFrame(() => {
+          if (open()) return
+          const focus = document.activeElement
+          if (id !== undefined && (focus === null || focus === document.body))
+            selection.focusCard(id)
+        }),
+      ),
+    )
+  }
+  // Below 1280 px the panel covers the board: the sidebar gives up its width meanwhile.
+  useSidebarRail(open)
+  createEffect(
+    on(open, (isOpen) => {
+      if (!isOpen) {
+        // The focus the panel gives back does not scroll, so the board goes back at once.
+        restoreScroll()
+        setSettled(false)
+        afterClose(panelTitle?.closest<HTMLElement>("[role='dialog']"))
+        return
+      }
+      requestAnimationFrame(() => {
+        const panel = panelTitle?.closest<HTMLElement>("[role='dialog']")
+        const moving = panel?.getAnimations() ?? []
+        void Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
+          if (open()) setSettled(true)
+        })
+      })
+    }),
+  )
+  const room = () => (wide() && open() && settled() ? width() : 0)
+
+  /**
+   * Brings the open card's column fully into view beside the panel, when it is not: the board
+   * moves by whole columns, so the first one shown starts at the board's edge, never cut mid-word.
+   */
+  const showBeside = (columnId: string) => {
+    const board = selection.board()
+    if (board === undefined) return
+    const column = board.querySelector<HTMLElement>(`[data-column-id="${columnId}"]`)
+    if (column === null) return
+    const style = getComputedStyle(board)
+    const area = board.getBoundingClientRect()
+    const left = area.left + Number.parseFloat(style.paddingInlineStart)
+    const right = area.right - Number.parseFloat(style.paddingInlineEnd)
+    const box = column.getBoundingClientRect()
+    if (box.left >= left - 1 && box.right <= right + 1) return
+    const current = board.scrollLeft
+    const own = current + box.left - left
+    let target = own
+    if (box.right > right) {
+      const needed = current + box.right - right
+      // The first column start far enough along that the card's column ends inside the view.
+      for (const other of board.querySelectorAll<HTMLElement>("[data-column-id]")) {
+        const start = current + other.getBoundingClientRect().left - left
+        if (start >= needed - 1 && start <= own) {
+          target = start
+          break
+        }
+      }
+    }
+    scrolled = { from: scrolled?.from ?? current, to: target }
+    board.scrollTo({ left: target, behavior: scrollMotion() })
+  }
+  // The open card comes into view beside the panel, also when the panel's width changes. The
+  // board moves only when the card would be hidden.
+  createEffect(
+    on([openId, room], ([id, space]) => {
+      // Below 1280 px the panel covers the board: there is nothing to make visible beside it.
+      if (id === undefined || space === 0) return
+      const column = locate(data.lanes(), id)
+      if (column === undefined) return
+      selection.reveals.get(column)?.(id)
+      requestAnimationFrame(() => showBeside(column))
+    }),
+  )
+  // Up and down in the panel open the card above or below in its column.
+  onMount(() => {
+    const stop = registerShortcut({
+      keys: ["ArrowUp", "ArrowDown"],
+      blocked: (event) =>
+        !open() ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        !(event.target instanceof Element) ||
+        event.target.closest(
+          "input, textarea, select, [contenteditable], [role=listbox], [role=menu], [role=combobox]",
+        ) !== null ||
+        event.target.closest("[role=dialog]") === null,
+      run: (event) => {
+        const id = openId()
+        if (id === undefined) return
+        const next = cardStep(data.lanes(), selection.collapsed(), id, event.key)
+        const task = next === undefined ? undefined : data.tasks().get(next)
+        if (task === undefined) return
+        event.preventDefault()
+        options.update({ task: Number(taskNumber(task.key)), comment: undefined }, true)
+      },
+    })
+    onCleanup(stop)
+  })
+
+  const element = (
+    <SidePanel
+      open={open()}
+      onOpenChange={(next) => {
+        if (!next) options.update({ task: undefined, comment: undefined })
+      }}
+      // A comment link focuses that comment once it is drawn, not the panel's first control.
+      focusOnOpen={scope.search().comment === undefined}
+      width={width()}
+      onWidthChange={(next) => {
+        setWidth(next)
+        localStorage.setItem(PANEL_WIDTH_KEY, String(next))
+      }}
+      title={
+        // The key shows; the dialog's name carries the title too.
+        <span
+          ref={(title) => {
+            panelTitle = title
+            // The board outlives each panel: it does not keep the last one's elements.
+            onCleanup(() => {
+              if (panelTitle === title) panelTitle = undefined
+            })
+          }}
+        >
+          {shownKey()}
+          <Show when={shownTitle()}>{(title) => <span class="sr-only">: {title()}</span>}</Show>
+        </span>
+      }
+      actions={
+        <LinkButton
+          variant="ghost"
+          size="sm"
+          icon={ArrowUpRight}
+          href={taskHref(scope.project.key, panelTask() ?? 0)}
+        >
+          {t`Open as page`}
+        </LinkButton>
+      }
+    >
+      {/* Solid Query suspends while a task first loads: the boundary is here, so the board
+          stays on screen behind the panel. */}
+      <Suspense fallback={<TaskSkeleton />}>
+        <Show when={panelTask()} keyed>
+          {(number) => (
+            <TaskLoader project={scope.project} number={number}>
+              {(task) => {
+                createEffect(() => setLoadedTitle(task().title))
+                return (
+                  <TaskDetailView
+                    task={task()}
+                    projectWritable={options.writable()}
+                    members={data.members.data ?? []}
+                    labels={data.labels.data ?? []}
+                    columns={data.columns()}
+                    comment={scope.search().comment}
+                  />
+                )
+              }}
+            </TaskLoader>
+          )}
+        </Show>
+      </Suspense>
+    </SidePanel>
+  )
+
+  return {
+    element,
+    room,
+    cover: () => (open() && !wide() && !phone() ? width() + 16 : undefined),
+    phone,
+  }
+}
