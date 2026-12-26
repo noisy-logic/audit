@@ -1,7 +1,4 @@
-import { useLingui } from "@lingui/react/macro"
-import { useEffect, useSyncExternalStore } from "react"
-import type { ColumnCategory } from "@audit/domain/projects/schema"
-import type { Priority } from "@audit/domain/tasks/schema"
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 
 export type ShortcutHandlers = Readonly<Record<string, () => void>>
 
@@ -43,40 +40,33 @@ export const useReducedMotion = () =>
     () => false,
   )
 
-export const PRIORITIES = [
-  "none",
-  "low",
-  "medium",
-  "high",
-  "urgent",
-] as const satisfies ReadonlyArray<Priority>
+const collapsedKey = (boardId: string) => `audit.board.${boardId}.collapsed`
 
-export const COLUMN_CATEGORIES = [
-  "backlog",
-  "todo",
-  "in_progress",
-  "done",
-  "canceled",
-] as const satisfies ReadonlyArray<ColumnCategory>
-
-export const usePriorityLabels = (): Readonly<Record<Priority, string>> => {
-  const { t } = useLingui()
-  return {
-    none: t`No priority`,
-    low: t`Low`,
-    medium: t`Medium`,
-    high: t`High`,
-    urgent: t`Urgent`,
+const readCollapsed = (boardId: string): ReadonlySet<string> => {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(collapsedKey(boardId)) ?? "[]")
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [])
+  } catch {
+    return new Set()
   }
 }
 
-export const useCategoryLabels = (): Readonly<Record<ColumnCategory, string>> => {
-  const { t } = useLingui()
-  return {
-    backlog: t`Backlog`,
-    todo: t`To do`,
-    in_progress: t`In progress`,
-    done: t`Done`,
-    canceled: t`Canceled`,
-  }
+/** The board's collapsed columns, remembered per board on this device. */
+export const useCollapsedColumns = (
+  boardId: string,
+): readonly [ReadonlySet<string>, (columnId: string, collapsed: boolean) => void] => {
+  const [state, setState] = useState(() => ({ boardId, ids: readCollapsed(boardId) }))
+  const ids = state.boardId === boardId ? state.ids : readCollapsed(boardId)
+  const set = useCallback(
+    (columnId: string, collapsed: boolean) =>
+      setState((current) => {
+        const next = new Set(current.boardId === boardId ? current.ids : readCollapsed(boardId))
+        if (collapsed) next.add(columnId)
+        else next.delete(columnId)
+        localStorage.setItem(collapsedKey(boardId), JSON.stringify([...next]))
+        return { boardId, ids: next }
+      }),
+    [boardId],
+  )
+  return [ids, set]
 }

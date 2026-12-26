@@ -3,8 +3,8 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
-import { ErrorMessage, PageHeader } from "../components/feedback.tsx"
+import { Download } from "lucide-react"
+import { ErrorMessage, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { callApi } from "../lib/api.ts"
 
 export const Route = createFileRoute("/_app/settings/privacy")({
@@ -34,26 +34,40 @@ function PrivacyPage() {
   return (
     <>
       <PageHeader title={t`Privacy`} description={t`Your personal data in this workspace.`} />
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <Trans>Download your data</Trans>
-          </CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <SettingsCard
+          title={t`Download your data`}
+          description={t`A JSON file with what the workspace keeps about you.`}
+          footerNote={download.isSuccess ? t`Your file was downloaded.` : undefined}
+          footer={
+            <Button onClick={() => download.mutate()} disabled={download.isPending}>
+              <Download aria-hidden="true" />
+              {download.isPending ? <Trans>Preparing file…</Trans> : <Trans>Download JSON</Trans>}
+            </Button>
+          }
+        >
+          <p className="text-fg-muted">
             <Trans>
-              A JSON file with your profile, notification settings, the tasks, comments, messages
-              and events you authored or were assigned, and the activity log entries about you.
-              Content is limited to what you can currently see.
+              It holds your profile, notification settings, the tasks, comments, messages and events
+              you authored or were assigned, and the activity log entries about you. Content is
+              limited to what you can currently see.
             </Trans>
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+          </p>
           {download.error !== null && <ErrorMessage error={download.error} />}
-          <Button onClick={() => download.mutate()} disabled={download.isPending}>
-            {download.isPending ? <Trans>Preparing file…</Trans> : <Trans>Download JSON</Trans>}
-          </Button>
-        </CardContent>
-      </Card>
+        </SettingsCard>
+        <SettingsCard
+          title={t`Who can read what`}
+          description={t`What owners and admins can see of your conversations.`}
+        >
+          <p className="text-fg-muted">
+            <Trans>
+              Owners and admins can read private channels and personal notes for moderation, and
+              every read is recorded in the audit log. They cannot read direct messages or group
+              direct messages. Other members see only what they are part of.
+            </Trans>
+          </p>
+        </SettingsCard>
+      </div>
     </>
   )
 }

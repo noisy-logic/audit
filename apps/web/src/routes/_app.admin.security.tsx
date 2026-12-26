@@ -2,14 +2,13 @@ import { t as tMacro } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useState, type FormEvent } from "react"
-import { toast } from "sonner"
+import type { FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
 import { Textarea } from "@audit/ui/textarea.tsx"
-import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
+import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
+import { SaveActions, SaveStatus, SummaryRow, useDraft } from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
 import { keys, workspaceQuery } from "../lib/queries.ts"
 
@@ -21,78 +20,48 @@ export const Route = createFileRoute("/_app/admin/security")({
 /** Password policy minimum; mirrors the `Password` schema in `@audit/domain/identity/schema`. */
 const MIN_PASSWORD_LENGTH = 10
 
+type Mode = "closed" | "domains"
+
+interface Policy {
+  readonly mode: Mode
+  readonly domains: readonly string[]
+  readonly breachedCheck: boolean
+}
+
 function SecurityPage() {
   const { t } = useLingui()
   const workspace = useQuery(workspaceQuery)
 
-  if (workspace.isPending) return <LoadingRows />
-  if (workspace.isError) return <ErrorMessage error={workspace.error} />
-
-  const { signupPolicy, settings } = workspace.data
   return (
     <>
       <PageHeader
         title={t`Security`}
         description={t`Sign-up rules and password checks for the whole workspace.`}
       />
-      <div className="grid gap-6 xl:grid-cols-2">
-        <SecurityForm
-          initialMode={signupPolicy.mode === "domains" ? "domains" : "closed"}
-          initialDomains={signupPolicy.domains}
-          initialBreachedCheck={settings.breachedPasswordCheck ?? false}
+      {workspace.isPending ? (
+        <LoadingRows rows={6} />
+      ) : workspace.isError ? (
+        <ErrorMessage error={workspace.error} onRetry={() => void workspace.refetch()} />
+      ) : (
+        <SecurityCards
+          policy={{
+            mode: workspace.data.signupPolicy.mode === "domains" ? "domains" : "closed",
+            domains: workspace.data.signupPolicy.domains,
+            breachedCheck: workspace.data.settings.breachedPasswordCheck ?? false,
+          }}
+          sessionDays={workspace.data.settings.sessionDays}
+          idleDays={workspace.data.settings.idleDays}
         />
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Session and sign-in</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>
-                Session length, idle timeout and two-factor policy are edited in workspace settings.
-              </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p>
-              <Trans>Session length: {settings.sessionDays} days</Trans>
-            </p>
-            <p>
-              <Trans>Idle timeout: {settings.idleDays} days</Trans>
-            </p>
-            <p>
-              <Trans>Minimum password length: {MIN_PASSWORD_LENGTH}</Trans>
-            </p>
-            <Link to="/admin/workspace" className="text-link underline">
-              <Trans>Open workspace settings</Trans>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
+      )}
     </>
   )
 }
 
-function SecurityForm({
-  initialMode,
-  initialDomains,
-  initialBreachedCheck,
-}: {
-  readonly initialMode: "closed" | "domains"
-  readonly initialDomains: readonly string[]
-  readonly initialBreachedCheck: boolean
-}) {
-  const { t } = useLingui()
+/** Both cards save through one endpoint; each sends the other's value as the server has it. */
+function useSaveSecurity() {
   const queryClient = useQueryClient()
-  const [mode, setMode] = useState<"closed" | "domains">(initialMode)
-  const [domainsText, setDomainsText] = useState(initialDomains.join("\n"))
-  const [breachedCheck, setBreachedCheck] = useState(initialBreachedCheck)
-
-  const save = useMutation({
-    mutationFn: (input: {
-      readonly mode: "closed" | "domains"
-      readonly domains: readonly string[]
-      readonly breachedCheck: boolean
-    }) =>
+  return useMutation({
+    mutationFn: (input: Policy) =>
       callApi((api) =>
         api.admin.updateSecurity({
           payload: {
@@ -101,99 +70,174 @@ function SecurityForm({
           },
         }),
       ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.workspace })
-      void queryClient.invalidateQueries({ queryKey: keys.adminOverview })
-      toast.success(t`Security settings saved`)
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.workspace })
+      await queryClient.invalidateQueries({ queryKey: keys.adminOverview })
     },
   })
+}
+
+function SecurityCards({
+  policy,
+  sessionDays,
+  idleDays,
+}: {
+  readonly policy: Policy
+  readonly sessionDays: number
+  readonly idleDays: number
+}) {
+  const { t } = useLingui()
+  return (
+    <div className="space-y-6">
+      <SignupCard policy={policy} />
+      <PasswordsCard policy={policy} />
+      <SettingsCard
+        title={t`Sessions and sign-in`}
+        description={t`Session length, idle timeout and two-factor policy are edited in workspace settings.`}
+        footer={
+          <Button variant="outline" render={<Link to="/admin/workspace" />}>
+            <Trans>Open workspace settings</Trans>
+          </Button>
+        }
+      >
+        <dl className="divide-y divide-hairline">
+          <SummaryRow label={t`Session length`}>{t`${sessionDays} days`}</SummaryRow>
+          <SummaryRow label={t`Idle timeout`}>{t`${idleDays} days`}</SummaryRow>
+          <SummaryRow label={t`Minimum password length`}>
+            {t`${MIN_PASSWORD_LENGTH} characters`}
+          </SummaryRow>
+        </dl>
+      </SettingsCard>
+    </div>
+  )
+}
+
+function SignupCard({ policy }: { readonly policy: Policy }) {
+  const { t } = useLingui()
+  const draft = useDraft({ mode: policy.mode, domains: policy.domains.join("\n") })
+  const save = useSaveSecurity()
+  const domains = parseDomains(draft.value.domains)
+  const missingDomains = draft.value.mode === "domains" && domains.length === 0
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    save.mutate({
-      mode,
-      domains: parseDomains(domainsText),
-      breachedCheck,
-    })
+    if (missingDomains) return
+    const sent = draft.value
+    save.mutate(
+      { mode: sent.mode, domains, breachedCheck: policy.breachedCheck },
+      // The server keeps domains as a list; show them back the way it will send them.
+      { onSuccess: () => draft.saved({ ...sent, domains: domains.join("\n") }) },
+    )
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Sign-up</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>Choose who can create an account on this workspace.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-6" onSubmit={onSubmit}>
-          <fieldset className="space-y-3">
-            <legend className="text-sm font-medium">
-              <Trans>Sign-up policy</Trans>
-            </legend>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="signupMode"
-                value="closed"
-                checked={mode === "closed"}
-                onChange={() => setMode("closed")}
-              />
-              <Trans>Closed: people join only by invitation</Trans>
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="signupMode"
-                value="domains"
-                checked={mode === "domains"}
-                onChange={() => setMode("domains")}
-              />
-              <Trans>Open to listed email domains</Trans>
-            </label>
-          </fieldset>
-
-          <div className="space-y-2">
-            <Label htmlFor="signupDomains">
-              <Trans>Allowed email domains</Trans>
-            </Label>
-            <Textarea
-              id="signupDomains"
-              rows={4}
-              value={domainsText}
-              disabled={mode !== "domains"}
-              placeholder={t`example.com`}
-              onChange={(event) => setDomainsText(event.currentTarget.value)}
+    <SettingsCard
+      title={t`Sign-up`}
+      description={t`Choose who can create an account on this workspace.`}
+      onSubmit={onSubmit}
+      footerNote={<SaveStatus dirty={draft.dirty} saved={save.isSuccess} failed={save.isError} />}
+      footer={<SaveActions dirty={draft.dirty} pending={save.isPending} onDiscard={draft.reset} />}
+    >
+      <fieldset className="space-y-2">
+        <legend className="mb-2 font-medium">
+          <Trans>Sign-up policy</Trans>
+        </legend>
+        {(
+          [
+            ["closed", t`Closed: people join only by invitation`],
+            ["domains", t`Open to listed email domains`],
+          ] as const
+        ).map(([mode, label]) => (
+          <label
+            key={mode}
+            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-hairline px-3 has-checked:border-accent/60 has-checked:bg-accent/5 md:min-h-10"
+          >
+            <input
+              type="radio"
+              name="signupMode"
+              value={mode}
+              checked={draft.value.mode === mode}
+              onChange={() => draft.set({ mode })}
+              className="size-4 accent-accent"
             />
-            <p className="text-xs text-fg-muted">
-              <Trans>One domain per line or comma separated.</Trans>
-            </p>
-          </div>
+            {label}
+          </label>
+        ))}
+      </fieldset>
 
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <Label htmlFor="breachedCheck">
-                <Trans>Check passwords against breach lists</Trans>
-              </Label>
-              <p className="text-xs text-fg-muted">
-                <Trans>
-                  Rejects passwords found in known breaches. Minimum length is {MIN_PASSWORD_LENGTH}{" "}
-                  characters.
-                </Trans>
-              </p>
-            </div>
-            <Switch id="breachedCheck" checked={breachedCheck} onCheckedChange={setBreachedCheck} />
-          </div>
+      <div className="space-y-2">
+        <Label htmlFor="signupDomains">
+          <Trans>Allowed email domains</Trans>
+        </Label>
+        <Textarea
+          id="signupDomains"
+          rows={4}
+          value={draft.value.domains}
+          disabled={draft.value.mode !== "domains"}
+          placeholder={t`example.com`}
+          aria-invalid={missingDomains || undefined}
+          aria-describedby={
+            missingDomains ? "signupDomains-error signupDomains-hint" : "signupDomains-hint"
+          }
+          onChange={(event) => draft.set({ domains: event.currentTarget.value })}
+        />
+        {missingDomains && (
+          <p id="signupDomains-error" className="text-sm text-danger">
+            <Trans>Add at least one domain, or close sign-up.</Trans>
+          </p>
+        )}
+        <p id="signupDomains-hint" className="text-sm text-fg-muted">
+          <Trans>One domain per line or comma separated.</Trans>
+        </p>
+      </div>
+      {save.error !== null && <ErrorMessage error={save.error} />}
+    </SettingsCard>
+  )
+}
 
-          {save.error !== null && <ErrorMessage error={save.error} />}
-          <Button type="submit" disabled={save.isPending}>
-            <Trans>Save</Trans>
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+function PasswordsCard({ policy }: { readonly policy: Policy }) {
+  const { t } = useLingui()
+  const draft = useDraft({ breachedCheck: policy.breachedCheck })
+  const save = useSaveSecurity()
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const sent = draft.value
+    save.mutate(
+      { mode: policy.mode, domains: policy.domains, breachedCheck: sent.breachedCheck },
+      { onSuccess: () => draft.saved(sent) },
+    )
+  }
+
+  return (
+    <SettingsCard
+      title={t`Passwords`}
+      description={t`Rules every new password must meet.`}
+      onSubmit={onSubmit}
+      footerNote={<SaveStatus dirty={draft.dirty} saved={save.isSuccess} failed={save.isError} />}
+      footer={<SaveActions dirty={draft.dirty} pending={save.isPending} onDiscard={draft.reset} />}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <Label htmlFor="breachedCheck">
+            <Trans>Check passwords against breach lists</Trans>
+          </Label>
+          <p id="breachedCheckHelp" className="text-fg-muted">
+            <Trans>
+              Rejects passwords found in known breaches. Minimum length is {MIN_PASSWORD_LENGTH}{" "}
+              characters.
+            </Trans>
+          </p>
+        </div>
+        <Switch
+          id="breachedCheck"
+          aria-describedby="breachedCheckHelp"
+          checked={draft.value.breachedCheck}
+          onCheckedChange={(checked) => draft.set({ breachedCheck: checked })}
+        />
+      </div>
+      {save.error !== null && <ErrorMessage error={save.error} />}
+    </SettingsCard>
   )
 }
 

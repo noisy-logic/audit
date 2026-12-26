@@ -35,6 +35,7 @@ import { useChatUnreadTotal } from "../chat/chat-nav.tsx"
 import { useInboxUnreadCount } from "../inbox/nav-link.tsx"
 import { ProjectCreateDialog } from "../project-create-dialog.tsx"
 import { projectsQuery } from "../../lib/queries.ts"
+import { useHitTitle } from "../chat/hit-title.ts"
 import { quickFindQuery, RECENT_DEBOUNCE_MS, searchKeys } from "../../lib/search.ts"
 import {
   entryPath,
@@ -196,6 +197,7 @@ function RecentsGroup({ pathname }: { readonly pathname: string }) {
   const open = useRecentsOpen()
   const queryClient = useQueryClient()
   const recents = useQuery(quickFindQuery(""))
+  const titleOf = useHitTitle()
 
   // A page counts as visited after the debounce; refresh the list once it has been recorded.
   useEffect(() => {
@@ -239,7 +241,7 @@ function RecentsGroup({ pathname }: { readonly pathname: string }) {
                   isActive={pathname === to}
                 >
                   <Icon aria-hidden="true" className="text-fg-muted" />
-                  <SidebarMenuLabel title={hit.title}>{hit.title}</SidebarMenuLabel>
+                  <SidebarMenuLabel title={titleOf(hit)}>{titleOf(hit)}</SidebarMenuLabel>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )

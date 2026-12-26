@@ -47,6 +47,7 @@ const Card = () => (
     labels={new Map()}
     members={new Map()}
     selected={false}
+    selecting={false}
     reduced
     onFocus={() => {}}
     onToggle={() => {}}

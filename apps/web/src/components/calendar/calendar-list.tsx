@@ -4,7 +4,10 @@ import type { CalendarSummary } from "@audit/domain/calendar/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Input } from "@audit/ui/input.tsx"
+import { Plus } from "lucide-react"
 import { toast } from "sonner"
+import { useQuery } from "@tanstack/react-query"
+import { projectsQuery } from "../../lib/queries.ts"
 import { useCalendarMutations } from "../actions/calendar-actions.ts"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
@@ -37,12 +40,13 @@ export function CalendarList({
         <h2 id="calendar-list-title" className="text-sm font-semibold">
           <Trans>Calendars</Trans>
         </h2>
-        <Button size="sm" variant="outline" onClick={onNew}>
+        <Button size="sm" variant="ghost" onClick={onNew}>
+          <Plus aria-hidden="true" />
           <Trans>New calendar</Trans>
         </Button>
       </div>
 
-      <ul className="grid gap-2">
+      <ul className="grid gap-0.5">
         {calendars.map((calendar) => (
           <CalendarRow
             key={calendar.id}
@@ -89,6 +93,11 @@ function CalendarRow({
 }) {
   const { t } = useLingui()
   const mutations = useCalendarMutations()
+  const projects = useQuery(projectsQuery)
+  const projectKey =
+    calendar.projectId === null
+      ? undefined
+      : projects.data?.find((project) => project.id === calendar.projectId)?.key
 
   const target: EntityTarget = {
     kind: "calendar",
@@ -99,20 +108,23 @@ function CalendarRow({
   return (
     <li className="grid gap-1">
       <EntityContextMenu target={target}>
-        <div className="flex items-center gap-2">
+        <div className="flex min-h-8 items-center gap-2.5 max-md:min-h-11">
           <Checkbox
             aria-label={label}
             checked={visible}
             onCheckedChange={(checked) => onVisibleChange(calendar.id, checked === true)}
           />
-          <Input
+          <input
             type="color"
             aria-label={t`Colour of ${calendar.name}`}
-            className="h-7 w-8 shrink-0 p-0.5"
+            className="size-5 shrink-0 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 max-md:size-7 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
             value={calendar.color}
             onChange={(event) => mutations.recolour(calendar, event.currentTarget.value)}
           />
-          <span className="min-w-0 flex-1 truncate text-sm">{calendar.name}</span>
+          <span className="min-w-0 flex-1 truncate text-base">{calendar.name}</span>
+          {projectKey !== undefined && (
+            <span className="shrink-0 font-mono text-xs text-fg-muted">{projectKey}</span>
+          )}
           <EntityActionsButton target={target} label={t`Actions for ${calendar.name}`} />
         </div>
       </EntityContextMenu>

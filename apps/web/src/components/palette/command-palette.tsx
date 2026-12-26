@@ -26,6 +26,7 @@ import {
   toggleCommandPalette,
   useCommandPaletteOpen,
 } from "./palette-store.ts"
+import { useHitTitle } from "../chat/hit-title.ts"
 import { setQuickSwitcherOpen } from "../docs/quick-switcher.tsx"
 import { todayIn, useOpenDailyNote } from "../docs/daily-note.tsx"
 import {
@@ -63,6 +64,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const { setTheme } = useTheme()
   const projects = useQuery(projectsQuery)
+  const titleOf = useHitTitle()
   const hits = useQuery({ ...quickFindQuery(query.trim()), enabled: open })
   const changeLocale = useChangeLocale(me)
   const openDaily = useOpenDailyNote()
@@ -152,7 +154,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
                     value={`hit-${hit.entityId}`}
                     onSelect={() => choose(() => void router.history.push(hit.url))}
                   >
-                    <span className="min-w-0 truncate">{hit.title}</span>
+                    <span className="min-w-0 truncate">{titleOf(hit)}</span>
                     <span className="ms-auto shrink-0 text-xs text-fg-muted">
                       {hitTypeLabel(hit.type)}
                       {projectKey !== undefined ? ` · ${projectKey}` : ""}

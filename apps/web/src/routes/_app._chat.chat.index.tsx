@@ -2,20 +2,13 @@ import { useEffect, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { MessagesSquare } from "lucide-react"
+import { Compass, MessagesSquare, Plus } from "lucide-react"
 import { Button } from "@audit/ui/button.tsx"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@audit/ui/empty.tsx"
-import { CreateChannelDialog } from "../components/chat/dialogs.tsx"
+import { Skeleton } from "@audit/ui/skeleton.tsx"
+import { BrowseChannelsDialog, CreateChannelDialog } from "../components/chat/dialogs.tsx"
 import { chatLandingChannelId, readLastChannel } from "../components/chat/chat-model.ts"
 import { useWideScreen } from "../components/chat/use-wide-screen.ts"
-import { ErrorMessage, LoadingRows } from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
 import { channelsQuery } from "../lib/chat.ts"
 
 export const Route = createFileRoute("/_app/_chat/chat/")({
@@ -32,6 +25,7 @@ function ChatIndex() {
   const wide = useWideScreen()
   const channels = useQuery(channelsQuery)
   const [creating, setCreating] = useState(false)
+  const [browsing, setBrowsing] = useState(false)
 
   const target =
     channels.data === undefined ? undefined : chatLandingChannelId(channels.data, readLastChannel())
@@ -42,27 +36,44 @@ function ChatIndex() {
   }, [wide, target, navigate])
 
   if (!wide) return null
-  if (channels.isPending) return <LoadingRows />
-  if (channels.isError) return <ErrorMessage error={channels.error} />
-  if (target !== undefined) return <LoadingRows />
+  if (channels.isError) {
+    return (
+      <div className="m-auto w-full max-w-md p-4">
+        <ErrorMessage error={channels.error} onRetry={() => void channels.refetch()} />
+      </div>
+    )
+  }
+  if (channels.isPending || target !== undefined) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col bg-surface" aria-busy="true">
+        <div className="flex h-12 shrink-0 items-center border-b border-hairline px-4">
+          <Skeleton className="h-4 w-40" />
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <Empty className="flex-1">
-      <EmptyHeader>
-        <EmptyMedia>
-          <MessagesSquare className="size-8" aria-hidden />
-        </EmptyMedia>
-        <EmptyTitle>
-          <Trans>No channels yet</Trans>
-        </EmptyTitle>
-        <EmptyDescription>
-          <Trans>Create a channel to start a conversation with your team.</Trans>
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button onClick={() => setCreating(true)}>{t`Create channel`}</Button>
-      </EmptyContent>
+    <div className="m-auto w-full max-w-lg p-6">
+      <EmptyState
+        icon={MessagesSquare}
+        title={t`No channels yet`}
+        description={t`Create a channel to start a conversation with your team.`}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => setCreating(true)}>
+              <Plus aria-hidden />
+              <Trans>Create channel</Trans>
+            </Button>
+            <Button variant="outline" onClick={() => setBrowsing(true)}>
+              <Compass aria-hidden />
+              <Trans>Browse channels</Trans>
+            </Button>
+          </div>
+        }
+      />
       <CreateChannelDialog open={creating} onOpenChange={setCreating} />
-    </Empty>
+      <BrowseChannelsDialog open={browsing} onOpenChange={setBrowsing} />
+    </div>
   )
 }

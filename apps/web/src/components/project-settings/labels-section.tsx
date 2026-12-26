@@ -4,13 +4,12 @@ import { useState, type FormEvent } from "react"
 import type { ProjectId } from "@audit/domain/ids"
 import type { Label as ProjectLabel } from "@audit/domain/projects/schema"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
 import { callApi } from "../../lib/api.ts"
 import { keys, labelsQuery } from "../../lib/queries.ts"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { ErrorMessage, LoadingRows, SettingsCard } from "../feedback.tsx"
 import { TextField } from "../form.tsx"
 
 const DEFAULT_COLOR = "#6b7280"
@@ -43,72 +42,65 @@ export function LabelsSection({ projectId }: { readonly projectId: ProjectId }) 
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Labels</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>Labels classify tasks across the boards of this project.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {labels.isPending && <LoadingRows />}
-        {labels.isError && <ErrorMessage error={labels.error} />}
-        {labels.data !== undefined && (
-          <Table className="max-sm:block">
-            <TableHeader className="max-sm:hidden">
-              <TableRow>
-                <TableHead>
-                  <Trans>Name</Trans>
-                </TableHead>
-                <TableHead>
-                  <Trans>Color</Trans>
-                </TableHead>
-                <TableHead>
-                  <span className="sr-only">
-                    <Trans>Actions</Trans>
-                  </span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="max-sm:block">
-              {labels.data.map((label) => (
-                <LabelRow key={`${label.id}:${label.name}:${label.color}`} label={label} />
-              ))}
-            </TableBody>
-          </Table>
-        )}
+    <SettingsCard
+      title={t`Labels`}
+      description={t`Labels classify tasks across the boards of this project.`}
+    >
+      {labels.isPending && <LoadingRows />}
+      {labels.isError && <ErrorMessage error={labels.error} />}
+      {labels.data !== undefined && (
+        <Table className="max-sm:block">
+          <TableHeader className="max-sm:hidden">
+            <TableRow>
+              <TableHead>
+                <Trans>Name</Trans>
+              </TableHead>
+              <TableHead>
+                <Trans>Color</Trans>
+              </TableHead>
+              <TableHead>
+                <span className="sr-only">
+                  <Trans>Actions</Trans>
+                </span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="max-sm:block">
+            {labels.data.map((label) => (
+              <LabelRow key={`${label.id}:${label.name}:${label.color}`} label={label} />
+            ))}
+          </TableBody>
+        </Table>
+      )}
 
-        <form className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" onSubmit={onCreate}>
-          <TextField
-            name="label-name"
-            width="md"
-            label={t`New label name`}
-            required
-            maxLength={60}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+      <form className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" onSubmit={onCreate}>
+        <TextField
+          name="label-name"
+          width="md"
+          label={t`New label name`}
+          required
+          maxLength={60}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <div className="space-y-2">
+          <Label htmlFor="label-color">
+            <Trans>Color</Trans>
+          </Label>
+          <Input
+            id="label-color"
+            type="color"
+            className="h-9 w-16 cursor-pointer p-1"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
           />
-          <div className="space-y-2">
-            <Label htmlFor="label-color">
-              <Trans>Color</Trans>
-            </Label>
-            <Input
-              id="label-color"
-              type="color"
-              className="h-9 w-16 cursor-pointer p-1"
-              value={color}
-              onChange={(event) => setColor(event.target.value)}
-            />
-          </div>
-          <Button type="submit" disabled={create.isPending || name.trim().length === 0}>
-            <Trans>Add label</Trans>
-          </Button>
-        </form>
-        {create.error !== null && <ErrorMessage error={create.error} />}
-      </CardContent>
-    </Card>
+        </div>
+        <Button type="submit" disabled={create.isPending || name.trim().length === 0}>
+          <Trans>Add label</Trans>
+        </Button>
+      </form>
+      {create.error !== null && <ErrorMessage error={create.error} />}
+    </SettingsCard>
   )
 }
 

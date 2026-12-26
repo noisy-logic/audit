@@ -8,6 +8,7 @@ import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
 import { callApi } from "../lib/api.ts"
+import { errorKind, validationField } from "../lib/errors.ts"
 import { setupStatusQuery } from "../lib/queries.ts"
 
 export const Route = createFileRoute("/setup")({
@@ -25,6 +26,8 @@ interface SetupForm {
   readonly email: string
   readonly password: string
 }
+
+const FIELDS = ["token", "workspaceName", "name", "email", "password"] as const
 
 function SetupPage() {
   const { t } = useLingui()
@@ -58,6 +61,29 @@ function SetupPage() {
     })
   }
 
+  // A refused token is the token's fault; a validation error names its field.
+  const field =
+    setup.error === null
+      ? undefined
+      : errorKind(setup.error) === "forbidden"
+        ? "token"
+        : FIELDS.find((name) => name === validationField(setup.error))
+  const fieldError = (name: (typeof FIELDS)[number]) => {
+    if (field !== name) return undefined
+    switch (name) {
+      case "token":
+        return t`That setup token is not valid. Copy it again from the server log.`
+      case "workspaceName":
+        return t`Enter a workspace name of up to 80 characters.`
+      case "name":
+        return t`Enter your name, up to 120 characters.`
+      case "email":
+        return t`Enter a valid email address.`
+      case "password":
+        return t`Use at least 10 characters.`
+    }
+  }
+
   return (
     <AuthLayout
       title={t`Set up your workspace`}
@@ -68,12 +94,38 @@ function SetupPage() {
           name="token"
           label={t`Setup token`}
           autoComplete="off"
+          spellCheck={false}
+          className="font-mono"
           required
           defaultValue={new URLSearchParams(window.location.search).get("token") ?? ""}
+          error={fieldError("token")}
         />
-        <TextField name="workspaceName" label={t`Workspace name`} required maxLength={80} />
-        <TextField name="name" label={t`Your name`} autoComplete="name" required maxLength={120} />
-        <TextField name="email" type="email" label={t`Email`} autoComplete="email" required />
+        <TextField
+          name="workspaceName"
+          label={t`Workspace name`}
+          autoComplete="organization"
+          required
+          maxLength={80}
+          error={fieldError("workspaceName")}
+        />
+        <TextField
+          name="name"
+          label={t`Your name`}
+          autoComplete="name"
+          required
+          maxLength={120}
+          error={fieldError("name")}
+        />
+        <TextField
+          name="email"
+          type="email"
+          label={t`Email`}
+          autoComplete="email"
+          autoCapitalize="off"
+          spellCheck={false}
+          required
+          error={fieldError("email")}
+        />
         <TextField
           name="password"
           type="password"
@@ -82,10 +134,11 @@ function SetupPage() {
           required
           minLength={10}
           hint={<Trans>At least 10 characters.</Trans>}
+          error={fieldError("password")}
         />
-        {setup.error !== null && <ErrorMessage error={setup.error} />}
-        <Button type="submit" className="w-full" disabled={setup.isPending}>
-          <Trans>Create workspace</Trans>
+        {setup.error !== null && field === undefined && <ErrorMessage error={setup.error} />}
+        <Button type="submit" size="lg" className="w-full" disabled={setup.isPending}>
+          {setup.isPending ? t`Creating…` : t`Create workspace`}
         </Button>
       </form>
     </AuthLayout>

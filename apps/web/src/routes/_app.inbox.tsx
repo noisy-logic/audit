@@ -1,47 +1,57 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
-import { useMemo, useState } from "react"
-import { Inbox } from "lucide-react"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { useMemo } from "react"
+import { AtSign, CheckCheck, Inbox, Settings, UserPlus, Archive, MailOpen } from "lucide-react"
 import { t as tMacro } from "@lingui/core/macro"
 import { Button } from "@audit/ui/button.tsx"
+import { Skeleton } from "@audit/ui/skeleton.tsx"
+import { TableCard } from "@audit/ui/table.tsx"
+import { Tabs, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
 import { useInboxActions } from "../components/inbox/actions.ts"
 import { InboxList } from "../components/inbox/inbox-list.tsx"
-import {
-  EmptyState,
-  ErrorMessage,
-  LoadingRows,
-  PageBody,
-  PageHeader,
-} from "../components/feedback.tsx"
+import { EmptyState, ErrorMessage, PageBody, PageHeader } from "../components/feedback.tsx"
+import { isInboxView, type InboxView } from "../components/inbox/inbox-views.ts"
+import { inView } from "../lib/inbox.ts"
 import { notificationsQuery } from "../lib/queries.ts"
 
+/** `view` picks a tab; the default (`all`) keeps the URL bare. */
+export interface InboxSearch {
+  readonly view?: InboxView | undefined
+}
+
 export const Route = createFileRoute("/_app/inbox")({
+  validateSearch: (raw: Record<string, unknown>): InboxSearch =>
+    isInboxView(raw.view) && raw.view !== "all" ? { view: raw.view } : {},
   staticData: { crumb: () => ({ label: tMacro`Inbox` }) },
   component: InboxPage,
 })
 
-type Filter = "all" | "unread" | "read" | "archived"
-
 function InboxPage() {
   const { t } = useLingui()
-  const [filter, setFilter] = useState<Filter>("all")
-  const archived = filter === "archived"
-  const inbox = useQuery(notificationsQuery(archived))
+  const { me } = Route.useRouteContext()
+  const view = Route.useSearch({ select: (search) => search.view ?? "all" })
+  const navigate = Route.useNavigate()
+  const archived = view === "archived"
+  const inbox = useQuery(notificationsQuery(false))
+  const archive = useQuery({ ...notificationsQuery(true), enabled: archived })
+  const current = archived ? archive : inbox
   const actions = useInboxActions()
 
-  const visible = useMemo(() => {
-    const items = inbox.data ?? []
-    if (filter === "unread") return items.filter((item) => item.readAt === null)
-    if (filter === "read") return items.filter((item) => item.readAt !== null)
-    return items
-  }, [inbox.data, filter])
+  const visible = useMemo(
+    () => (current.data ?? []).filter((item) => inView(item, view)),
+    [current.data, view],
+  )
 
-  const unread = (inbox.data ?? []).filter((item) => item.readAt === null).length
+  const unreadIn = (tab: InboxView) =>
+    (inbox.data ?? []).filter((item) => item.readAt === null && inView(item, tab)).length
+  const unread = unreadIn("unread")
 
-  const filters: ReadonlyArray<{ readonly id: Filter; readonly label: string }> = [
+  const tabs: ReadonlyArray<{ readonly id: InboxView; readonly label: string; count?: number }> = [
     { id: "all", label: t`All` },
-    { id: "unread", label: t`Unread` },
+    { id: "unread", label: t`Unread`, count: unread },
+    { id: "mentions", label: t`Mentions`, count: unreadIn("mentions") },
+    { id: "assignments", label: t`Assignments`, count: unreadIn("assignments") },
     { id: "read", label: t`Read` },
     { id: "archived", label: t`Archived` },
   ]
@@ -52,43 +62,151 @@ function InboxPage() {
         title={t`Inbox`}
         description={t`Mentions, assignments, due dates, and replies that concern you.`}
         actions={
-          <Button
-            variant="outline"
-            onClick={() => void actions.readAll()}
-            disabled={unread === 0 || actions.pending}
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t`Notification settings`}
+              render={<Link to="/settings/notifications" />}
+            >
+              <Settings aria-hidden="true" />
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void actions.readAll()}
+              disabled={unread === 0 || actions.pending}
+            >
+              <CheckCheck aria-hidden="true" />
+              <Trans>Mark all read</Trans>
+            </Button>
+          </>
+        }
+        tabs={
+          <Tabs
+            value={view}
+            onValueChange={(value) => {
+              if (!isInboxView(value)) return
+              void navigate({ search: value === "all" ? {} : { view: value }, replace: true })
+            }}
           >
-            <Trans>Mark all read</Trans>
-          </Button>
+            <TabsList
+              aria-label={t`Show`}
+              className="max-w-full overflow-x-auto border-b-0 [scrollbar-width:none]"
+            >
+              {tabs.map((tab) => (
+                <TabsTrigger key={tab.id} value={tab.id} className="max-md:min-h-11">
+                  {tab.label}
+                  {tab.count !== undefined && tab.count > 0 && (
+                    <span className="rounded-full bg-recessed px-1.5 text-xs font-medium text-fg-muted tabular-nums">
+                      {tab.count}
+                    </span>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         }
       />
-      <fieldset className="mb-4 flex flex-wrap gap-2">
-        <legend className="sr-only">
-          <Trans>Filter</Trans>
-        </legend>
-        {filters.map((option) => (
-          <Button
-            key={option.id}
-            size="sm"
-            variant={filter === option.id ? "default" : "outline"}
-            aria-pressed={filter === option.id}
-            onClick={() => setFilter(option.id)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </fieldset>
-      {inbox.isError && <ErrorMessage error={inbox.error} />}
-      {inbox.data === undefined && !inbox.isError && <LoadingRows />}
-      {inbox.data !== undefined && visible.length === 0 && (
-        <EmptyState
-          icon={Inbox}
-          title={archived ? t`No archived notifications.` : t`You are all caught up.`}
-          {...(archived ? {} : { description: t`New mentions and assignments will show up here.` })}
-        />
+      {current.isError && (
+        <ErrorMessage error={current.error} onRetry={() => void current.refetch()} />
       )}
-      {inbox.data !== undefined && visible.length > 0 && (
-        <InboxList notifications={visible} archived={archived} />
+      {current.isPending && !current.isError && <InboxSkeleton />}
+      {current.isSuccess && visible.length === 0 && <InboxEmpty view={view} />}
+      {current.isSuccess && visible.length > 0 && (
+        <InboxList notifications={visible} archived={archived} timezone={me.timezone} />
       )}
     </PageBody>
   )
+}
+
+/** The list's shape while it loads: toolbar, a day heading and rows the height of real ones. */
+function InboxSkeleton() {
+  return (
+    <TableCard aria-busy="true" toolbar={<Skeleton className="h-4 w-24" />}>
+      <div className="border-b border-hairline bg-elevated px-4 py-2">
+        <Skeleton className="h-3 w-16" />
+      </div>
+      <ul className="divide-y divide-hairline">
+        {Array.from({ length: 5 }, (_, index) => (
+          <li key={index} className="flex items-start gap-3 px-4 py-2.5">
+            <Skeleton className="mt-2 size-4" />
+            <Skeleton className="size-8 rounded-full" />
+            <div className="flex-1 space-y-2 py-0.5">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </TableCard>
+  )
+}
+
+function InboxEmpty({ view }: { readonly view: InboxView }) {
+  const { t } = useLingui()
+  const showAll = (
+    <Button variant="outline" render={<Link to="/inbox" />}>
+      <Trans>Show everything</Trans>
+    </Button>
+  )
+  switch (view) {
+    case "all":
+      return (
+        <EmptyState
+          icon={Inbox}
+          title={t`You are all caught up.`}
+          description={t`New mentions and assignments will show up here.`}
+          action={
+            <Button variant="outline" render={<Link to="/settings/notifications" />}>
+              <Trans>Choose what to be notified about</Trans>
+            </Button>
+          }
+        />
+      )
+    case "unread":
+      return (
+        <EmptyState
+          icon={MailOpen}
+          title={t`No unread notifications.`}
+          description={t`Everything here has been read.`}
+          action={showAll}
+        />
+      )
+    case "mentions":
+      return (
+        <EmptyState
+          icon={AtSign}
+          title={t`No mentions.`}
+          description={t`When someone @mentions you in a message, task or doc, it shows up here.`}
+          action={showAll}
+        />
+      )
+    case "assignments":
+      return (
+        <EmptyState
+          icon={UserPlus}
+          title={t`No assignments.`}
+          description={t`Tasks someone assigns to you, or takes off you, show up here.`}
+          action={showAll}
+        />
+      )
+    case "read":
+      return (
+        <EmptyState
+          icon={MailOpen}
+          title={t`Nothing read yet.`}
+          description={t`Notifications you have opened or marked read show up here.`}
+          action={showAll}
+        />
+      )
+    case "archived":
+      return (
+        <EmptyState
+          icon={Archive}
+          title={t`No archived notifications.`}
+          description={t`Archive a notification with E to clear it from your inbox; it stays here.`}
+          action={showAll}
+        />
+      )
+  }
 }

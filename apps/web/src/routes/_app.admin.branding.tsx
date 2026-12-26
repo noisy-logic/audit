@@ -1,16 +1,15 @@
 import { t as tMacro } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
-import { useState, type FormEvent } from "react"
-import { toast } from "sonner"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { useRef, type FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
-import { Select } from "@audit/ui/select.tsx"
-import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
-import { fieldWidth } from "../components/form.tsx"
+import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
+import { Upload } from "lucide-react"
+import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
+import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
 import { keys, workspaceQuery } from "../lib/queries.ts"
 import { uploadBrandingLogo } from "../lib/upload.ts"
@@ -26,169 +25,195 @@ function BrandingPage() {
   const { t } = useLingui()
   const workspace = useQuery(workspaceQuery)
 
-  if (workspace.isPending) return <LoadingRows />
-  if (workspace.isError) return <ErrorMessage error={workspace.error} />
-
-  const settings = workspace.data.settings
   return (
     <>
       <PageHeader
         title={t`Branding`}
-        description={t`The name, accent colour and default theme shown to everyone in the workspace.`}
+        description={t`The logo, accent colour and default theme shown to everyone in the workspace.`}
       />
-      <LogoForm logoFileId={workspace.data.logoFileId} />
-      <BrandingForm
-        initialName={workspace.data.name}
-        initialAccent={settings.accentColor}
-        initialTheme={settings.defaultTheme}
-      />
+      {workspace.isPending ? (
+        <LoadingRows rows={4} />
+      ) : workspace.isError ? (
+        <ErrorMessage error={workspace.error} onRetry={() => void workspace.refetch()} />
+      ) : (
+        <div className="space-y-6">
+          <LogoCard name={workspace.data.name} logoFileId={workspace.data.logoFileId} />
+          <AppearanceCard
+            name={workspace.data.name}
+            accent={workspace.data.settings.accentColor}
+            theme={workspace.data.settings.defaultTheme}
+          />
+        </div>
+      )}
     </>
   )
 }
 
-function LogoForm({ logoFileId }: { readonly logoFileId: string | undefined }) {
+function LogoCard({
+  name,
+  logoFileId,
+}: {
+  readonly name: string
+  readonly logoFileId: string | undefined
+}) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const input = useRef<HTMLInputElement>(null)
   const upload = useMutation({
     mutationFn: (file: File) => uploadBrandingLogo(file),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.workspace })
-      void queryClient.invalidateQueries({ queryKey: keys.session })
-      toast.success(t`Logo updated`)
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.workspace })
+      await queryClient.invalidateQueries({ queryKey: keys.session })
     },
   })
 
   return (
-    <Card className="max-w-2xl">
-      <CardHeader>
-        <CardTitle>
-          <Trans>Logo</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>PNG, JPEG, GIF or WebP. Shown in the app shell and on the sign-in page.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {logoFileId !== undefined && (
-          <img
-            src={`/files/${logoFileId}`}
-            alt={t`Current workspace logo`}
-            className="h-12 w-auto"
-          />
-        )}
-        {upload.error !== null && <ErrorMessage error={upload.error} />}
-        <Label htmlFor="brandLogo">
-          <Trans>Upload logo</Trans>
-        </Label>
-        <Input
-          id="brandLogo"
-          className={fieldWidth.md}
-          type="file"
-          accept="image/*"
+    <SettingsCard
+      title={t`Logo`}
+      description={t`The image that stands for the workspace.`}
+      footerNote={
+        upload.isPending
+          ? t`Uploading…`
+          : upload.isSuccess
+            ? t`Logo updated.`
+            : t`PNG, JPEG or WebP, up to 2 MB.`
+      }
+      footer={
+        <Button
+          type="button"
+          variant="outline"
           disabled={upload.isPending}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            if (file !== undefined) upload.mutate(file)
-          }}
-        />
-      </CardContent>
-    </Card>
+          onClick={() => input.current?.click()}
+        >
+          <Upload aria-hidden="true" />
+          {logoFileId === undefined ? t`Upload logo` : t`Replace logo`}
+        </Button>
+      }
+    >
+      <div className="flex items-center gap-4">
+        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-hairline bg-recessed">
+          {logoFileId === undefined ? (
+            <span aria-hidden="true" className="text-2xl font-semibold text-fg-muted">
+              {name.charAt(0).toUpperCase()}
+            </span>
+          ) : (
+            <img
+              src={`/files/${logoFileId}`}
+              alt={t`Current workspace logo`}
+              className="size-full object-contain"
+            />
+          )}
+        </div>
+        <p className="text-fg-muted">
+          {logoFileId === undefined
+            ? t`No logo yet: the first letter of the name is used.`
+            : t`A square image looks best.`}
+        </p>
+      </div>
+      <Label htmlFor="brandLogo" className="sr-only">
+        <Trans>Upload logo</Trans>
+      </Label>
+      <input
+        ref={input}
+        id="brandLogo"
+        className="sr-only"
+        tabIndex={-1}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        disabled={upload.isPending}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          if (file !== undefined) upload.mutate(file)
+          event.currentTarget.value = ""
+        }}
+      />
+      {upload.error !== null && <ErrorMessage error={upload.error} />}
+    </SettingsCard>
   )
 }
 
-function BrandingForm({
-  initialName,
-  initialAccent,
-  initialTheme,
+function AppearanceCard({
+  name,
+  accent,
+  theme,
 }: {
-  readonly initialName: string
-  readonly initialAccent: string
-  readonly initialTheme: Theme
+  readonly name: string
+  readonly accent: string
+  readonly theme: Theme
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const [name, setName] = useState(initialName)
-  const [accent, setAccent] = useState(initialAccent)
-  const [theme, setTheme] = useState<Theme>(initialTheme)
+  const draft = useDraft({ accent, theme })
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (input: { readonly accent: string; readonly theme: Theme }) =>
       callApi((api) =>
         api.admin.updateBranding({
-          payload: { name: name.trim(), accentColor: accent, defaultTheme: theme },
+          payload: { name, accentColor: input.accent, defaultTheme: input.theme },
         }),
       ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.workspace })
-      void queryClient.invalidateQueries({ queryKey: keys.session })
-      void queryClient.invalidateQueries({ queryKey: keys.adminOverview })
-      toast.success(t`Branding saved`)
+    onSuccess: async (_, sent) => {
+      draft.saved(sent)
+      await queryClient.invalidateQueries({ queryKey: keys.workspace })
+      await queryClient.invalidateQueries({ queryKey: keys.session })
+      await queryClient.invalidateQueries({ queryKey: keys.adminOverview })
     },
   })
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    save.mutate()
+    save.mutate(draft.value)
   }
 
   return (
-    <Card className="max-w-2xl">
-      <CardHeader>
-        <CardTitle>
-          <Trans>Workspace appearance</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>Applies to the sign-in page and the app shell.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-4" onSubmit={onSubmit}>
-          <div className="space-y-2">
-            <Label htmlFor="brandName">
-              <Trans>Workspace name</Trans>
-            </Label>
-            <Input
-              id="brandName"
-              className={fieldWidth.md}
-              value={name}
-              maxLength={80}
-              onChange={(event) => setName(event.currentTarget.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="brandAccent">
-              <Trans>Accent colour</Trans>
-            </Label>
-            <Input
-              id="brandAccent"
-              type="color"
-              className="h-10 w-24 p-1"
-              value={accent}
-              onChange={(event) => setAccent(event.currentTarget.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="brandTheme">
-              <Trans>Default theme</Trans>
-            </Label>
-            <Select
-              value={theme}
-              onValueChange={(value) => setTheme(value as Theme)}
-              id="brandTheme"
-              className={fieldWidth.sm}
-              options={[
-                { value: "light", label: t`Light` },
-                { value: "dark", label: t`Dark` },
-                { value: "system", label: t`System` },
-              ]}
-            />
-          </div>
-          {save.error !== null && <ErrorMessage error={save.error} />}
-          <Button type="submit" disabled={save.isPending}>
-            <Trans>Save</Trans>
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <SettingsCard
+      title={t`Workspace appearance`}
+      description={
+        <Trans>
+          Applies to the app for everyone. People can still pick their own theme in{" "}
+          <Link to="/settings/profile" className="text-link underline">
+            their settings
+          </Link>
+          .
+        </Trans>
+      }
+      onSubmit={onSubmit}
+      footerNote={<SaveStatus dirty={draft.dirty} saved={save.isSuccess} failed={save.isError} />}
+      footer={<SaveActions dirty={draft.dirty} pending={save.isPending} onDiscard={draft.reset} />}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="brandAccent">
+          <Trans>Accent colour</Trans>
+        </Label>
+        <div className="flex items-center gap-2">
+          <Input
+            id="brandAccent"
+            type="color"
+            className="h-(--control-md) w-14 cursor-pointer p-1 max-md:h-11"
+            value={draft.value.accent}
+            onChange={(event) => draft.set({ accent: event.currentTarget.value })}
+          />
+          <span className="font-mono text-sm text-fg-muted uppercase">{draft.value.accent}</span>
+        </div>
+        <p id="brandAccentHelp" className="text-sm text-fg-muted">
+          <Trans>Used sparingly: primary buttons, selection and focus.</Trans>
+        </p>
+      </div>
+      <div className="space-y-2">
+        <span id="brandThemeLabel" className="block font-medium">
+          <Trans>Default theme</Trans>
+        </span>
+        <SegmentedControl
+          aria-labelledby="brandThemeLabel"
+          value={draft.value.theme}
+          onValueChange={(value) => draft.set({ theme: value as Theme })}
+        >
+          <SegmentedControlItem value="light">{t`Light`}</SegmentedControlItem>
+          <SegmentedControlItem value="dark">{t`Dark`}</SegmentedControlItem>
+          <SegmentedControlItem value="system">{t`System`}</SegmentedControlItem>
+        </SegmentedControl>
+      </div>
+      {save.error !== null && <ErrorMessage error={save.error} />}
+    </SettingsCard>
   )
 }

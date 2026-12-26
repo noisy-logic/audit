@@ -56,3 +56,10 @@ export function filterOf(query: ListTasksQuery): TaskFilter {
   const decoded = Schema.decodeUnknownResult(TaskFilter)(query)
   return Result.isSuccess(decoded) ? decoded.success : {}
 }
+
+/** The `task` search param of board and list: the number of the task open in the side panel. */
+export const parseOpenTask = (value: unknown): number | undefined => {
+  const number =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN
+  return Number.isInteger(number) && number > 0 ? number : undefined
+}

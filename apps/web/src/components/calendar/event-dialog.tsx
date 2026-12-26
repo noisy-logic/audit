@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState, type FormEvent } from "react"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import type { CalendarId } from "@audit/domain/ids"
-import { MeetingPrep } from "./meeting-prep.tsx"
 import type {
   AttendeeInput,
   CalendarSummary,
@@ -53,7 +52,13 @@ import { LinkedItems } from "./linked-items.tsx"
 import { useRecordRecent } from "../../lib/search.ts"
 
 export type EventDialogTarget =
-  | { readonly kind: "create"; readonly start: Date; readonly allDay: boolean }
+  | {
+      readonly kind: "create"
+      readonly start: Date
+      readonly allDay: boolean
+      /** End of a dragged range; for all-day events, the UTC midnight of the last day. */
+      readonly end?: Date | undefined
+    }
   | { readonly kind: "edit"; readonly occurrence: EventOccurrence }
 
 const REMINDER_OPTIONS = [0, 5, 15, 30, 60, 1440, 10080] as const
@@ -98,15 +103,19 @@ const initialState = (
     const wall = target.allDay
       ? { date: allDayDate(target.start), time: "09:00" }
       : toWall(target.start, viewerTimezone)
-    const end = toWall(new Date(target.start.getTime() + HOUR_MS), viewerTimezone)
+    const end = toWall(target.end ?? new Date(target.start.getTime() + HOUR_MS), viewerTimezone)
     return {
       calendarId: defaultCalendarId,
       title: "",
       allDay: target.allDay,
       startDate: wall.date,
       startTime: target.allDay ? "09:00" : wall.time,
-      endDate: target.allDay ? wall.date : end.date,
-      endTime: end.time,
+      endDate: target.allDay
+        ? target.end === undefined
+          ? wall.date
+          : allDayDate(target.end)
+        : end.date,
+      endTime: target.allDay ? "10:00" : end.time,
       timezone: viewerTimezone,
       recurrence: defaultRecurrence(wall.date),
       location: "",
@@ -632,7 +641,6 @@ function EventForm({
               <Trans>Delete</Trans>
             </Button>
           )}
-          {occurrence !== null && <MeetingPrep calendarId={form.calendarId} />}
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="ghost" onClick={onDone}>

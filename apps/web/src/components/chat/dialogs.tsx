@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useNavigate } from "@tanstack/react-router"
 import type { Message } from "@audit/domain/chat/schema"
 import type { BoardId, ChannelId, ProjectId, UserId } from "@audit/domain/ids"
+import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Button } from "@audit/ui/button.tsx"
+import { Checkbox } from "@audit/ui/checkbox.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
@@ -19,12 +21,12 @@ import {
 import { useChannelActions } from "../actions/channel-actions.ts"
 import { ConfirmDialog } from "../actions/confirm-dialog.tsx"
 import { callApi } from "../../lib/api.ts"
-import { browseQuery, channelQuery, chatKeys, pinsQuery } from "../../lib/chat.ts"
+import { browseQuery, channelQuery, chatKeys } from "../../lib/chat.ts"
 import { membersQuery, projectsQuery, boardsQuery } from "../../lib/queries.ts"
-import { Pin } from "lucide-react"
-import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { fieldWidth } from "../form.tsx"
-import { RichText } from "../rich-text/rich-text.tsx"
+import { initials } from "../shell/path.ts"
+import { PresenceDot, useOnline } from "./chat-presence.tsx"
 
 const MAX_GROUP_PEOPLE = 8
 
@@ -216,19 +218,17 @@ function ChannelSettingsForm({ open, channelId, meId }: ChannelSettingsDialogPro
             </ul>
             {manager && !isDm ? (
               <div className="flex gap-2">
-                <select
+                <Select
                   aria-label={t`Add member`}
-                  className="h-9 min-w-0 flex-1 rounded-md border bg-surface px-2 text-sm sm:max-w-sm"
-                  value={addId}
-                  onChange={(event) => setAddId(event.target.value)}
-                >
-                  <option value="">{t`Choose a person`}</option>
-                  {addable.map((member) => (
-                    <option key={member.userId} value={member.userId}>
-                      {member.displayName}
-                    </option>
-                  ))}
-                </select>
+                  className="min-w-0 flex-1 sm:max-w-sm"
+                  value={addId === "" ? null : addId}
+                  onValueChange={setAddId}
+                  placeholder={t`Choose a person`}
+                  options={addable.map((member) => ({
+                    value: member.userId,
+                    label: member.displayName,
+                  }))}
+                />
                 <Button
                   size="sm"
                   disabled={addId === "" || act.isPending}
@@ -306,76 +306,6 @@ function ChannelSettingsForm({ open, channelId, meId }: ChannelSettingsDialogPro
   )
 }
 
-interface PinsDialogProps {
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-  readonly channelId: ChannelId
-  readonly meId: string
-}
-
-/** Pinned messages in a channel, newest pin first. */
-export function PinsDialog(props: PinsDialogProps) {
-  return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-        <PinsForm {...props} />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function PinsForm({ open, channelId }: PinsDialogProps) {
-  const { t } = useLingui()
-  const queryClient = useQueryClient()
-  const pins = useQuery({ ...pinsQuery(channelId), enabled: open })
-  const [error, setError] = useState<unknown>(null)
-  const unpin = useMutation({
-    mutationFn: (messageId: Message["id"]) =>
-      callApi((api) => api.chat.unpin({ params: { messageId } })),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: chatKeys.channel(channelId) }),
-        queryClient.invalidateQueries({ queryKey: chatKeys.channels }),
-      ]),
-    onError: (caught) => setError(caught),
-  })
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>
-          <Trans>Pinned messages</Trans>
-        </DialogTitle>
-        <DialogDescription>
-          <Trans>Pinned messages stay easy to find for everyone in this channel.</Trans>
-        </DialogDescription>
-      </DialogHeader>
-      {pins.isPending ? <LoadingRows /> : null}
-      {pins.isError ? <ErrorMessage error={pins.error} /> : null}
-      {pins.data?.length === 0 ? (
-        <EmptyState icon={Pin} title={t`No pinned messages yet.`} />
-      ) : null}
-      <ul className="space-y-3">
-        {pins.data?.map((message) => (
-          <li key={message.id} className="rounded-md border p-3">
-            <p className="text-xs text-fg-muted">{message.author.name}</p>
-            <RichText doc={message.body} variant="compact" className="text-sm" />
-            <Button
-              size="sm"
-              variant="ghost"
-              className="mt-2"
-              disabled={unpin.isPending}
-              onClick={() => unpin.mutate(message.id)}
-            >
-              <Trans>Unpin</Trans>
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {error === null ? null : <ErrorMessage error={error} />}
-    </>
-  )
-}
-
 interface MessageToTaskDialogProps {
   readonly message: Message | null
   readonly onOpenChange: (open: boolean) => void
@@ -448,41 +378,34 @@ function TaskFromMessageForm({
           <Label htmlFor="task-project">
             <Trans>Project</Trans>
           </Label>
-          <select
+          <Select
             id="task-project"
-            className="h-9 w-full rounded-md border bg-surface px-2 text-sm"
-            value={projectId}
-            onChange={(event) => {
-              setProjectId(event.target.value as ProjectId | "")
+            className="w-full"
+            value={projectId === "" ? null : projectId}
+            placeholder={t`Choose a project`}
+            onValueChange={(value) => {
+              setProjectId(value as ProjectId)
               setBoardId("")
             }}
-          >
-            <option value="">{t`Choose a project`}</option>
-            {projects.data?.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
+            options={(projects.data ?? []).map((project) => ({
+              value: project.id,
+              label: project.name,
+            }))}
+          />
         </div>
         <div className="space-y-1">
           <Label htmlFor="task-board">
             <Trans>Board</Trans>
           </Label>
-          <select
+          <Select
             id="task-board"
-            className="h-9 w-full rounded-md border bg-surface px-2 text-sm"
-            value={boardId}
+            className="w-full"
+            value={boardId === "" ? null : boardId}
+            placeholder={t`Choose a board`}
             disabled={projectId === ""}
-            onChange={(event) => setBoardId(event.target.value)}
-          >
-            <option value="">{t`Choose a board`}</option>
-            {boards.data?.map((board) => (
-              <option key={board.id} value={board.id}>
-                {board.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={setBoardId}
+            options={(boards.data ?? []).map((board) => ({ value: board.id, label: board.name }))}
+          />
         </div>
         <div className="space-y-1">
           <Label htmlFor="task-title">
@@ -719,13 +642,21 @@ export function NewDmDialog(props: NewDmDialogProps) {
 }
 
 function NewDmForm({ open, onOpenChange, meId }: NewDmDialogProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const people = useQuery({ ...membersQuery, enabled: open })
   const [picked, setPicked] = useState<string[]>([])
   const [error, setError] = useState<unknown>(null)
+  const online = useOnline()
+  const [filter, setFilter] = useState("")
   const others = (people.data ?? []).filter((person) => person.userId !== meId)
-  const open_ = useMutation({
+  const needle = filter.trim().toLocaleLowerCase()
+  const shown =
+    needle === ""
+      ? others
+      : others.filter((person) => person.displayName.toLocaleLowerCase().includes(needle))
+  const start = useMutation({
     mutationFn: () =>
       callApi((api) => api.chat.openDm({ payload: { userIds: picked as UserId[] } })),
     onSuccess: async (channel) => {
@@ -757,21 +688,53 @@ function NewDmForm({ open, onOpenChange, meId }: NewDmDialogProps) {
         </DialogDescription>
       </DialogHeader>
       {people.isPending ? <LoadingRows /> : null}
-      <ul className="space-y-1">
-        {others.map((person) => (
+      {people.isError ? (
+        <ErrorMessage error={people.error} onRetry={() => void people.refetch()} />
+      ) : null}
+      {people.isSuccess ? (
+        <Input
+          type="search"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder={t`Find people`}
+          aria-label={t`Find people`}
+        />
+      ) : null}
+      <ul className="-mx-2 max-h-72 overflow-y-auto">
+        {shown.map((person) => (
           <li key={person.userId}>
-            <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-tint">
-              <input
-                type="checkbox"
+            <label className="flex h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-base hover:bg-tint max-md:h-12">
+              <Checkbox
                 checked={picked.includes(person.userId)}
-                onChange={() => toggle(person.userId)}
+                onCheckedChange={() => toggle(person.userId)}
               />
-              {person.displayName}
+              <span className="relative shrink-0">
+                <Avatar className="size-6 rounded-md">
+                  <AvatarFallback className="bg-tint rounded-md text-[10px]">
+                    {initials(person.displayName)}
+                  </AvatarFallback>
+                </Avatar>
+                <PresenceDot
+                  online={online.has(person.userId)}
+                  className="absolute -end-0.5 -bottom-0.5 ring-2 ring-surface"
+                />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{person.displayName}</span>
+              {online.has(person.userId) ? (
+                <span className="shrink-0 text-xs text-fg-muted">
+                  <Trans>In chat now</Trans>
+                </span>
+              ) : null}
             </label>
           </li>
         ))}
+        {people.isSuccess && shown.length === 0 ? (
+          <li className="px-2 py-3 text-sm text-fg-muted">
+            <Trans>No one matches that name.</Trans>
+          </li>
+        ) : null}
       </ul>
-      <Button disabled={picked.length === 0 || open_.isPending} onClick={() => open_.mutate()}>
+      <Button disabled={picked.length === 0 || start.isPending} onClick={() => start.mutate()}>
         <Trans>Start conversation</Trans>
       </Button>
       {error === null ? null : <ErrorMessage error={error} />}

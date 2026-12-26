@@ -11,6 +11,7 @@ function ThreadRoute() {
   const { me } = Route.useRouteContext()
   return (
     <ThreadPanel
+      key={threadId}
       channelId={channelId as ChannelId}
       rootId={threadId as MessageId}
       meId={me.userId}

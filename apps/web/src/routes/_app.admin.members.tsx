@@ -1,13 +1,12 @@
 import { t as tMacro } from "@lingui/core/macro"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Schema } from "effect"
 import { useState } from "react"
 import type { Member } from "@audit/domain/identity/schema"
 import type { WorkspaceRole } from "@audit/domain/roles"
-import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent } from "@audit/ui/card.tsx"
 import {
   Dialog,
   DialogContent,
@@ -15,32 +14,53 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
-import { Select } from "@audit/ui/select.tsx"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
+import { Input } from "@audit/ui/input.tsx"
+import {
+  Table,
+  TableActionsCell,
+  TableActionsHead,
+  TableBody,
+  TableCard,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@audit/ui/table.tsx"
+import { Copy, FileText, Hash, ShieldCheck, ShieldOff, UserPlus, Users, X } from "lucide-react"
+import { toast } from "sonner"
 import { EntityActionsButton, EntityContextMenu } from "../components/actions/entity-menu.tsx"
-import { useChangeMemberRole } from "../components/actions/member-actions.ts"
-import { FileText, Hash } from "lucide-react"
 import { EmptyState, ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
-import { fieldWidth } from "../components/form.tsx"
+import { FilterBar, FilterOptions } from "../components/filter-bar.tsx"
+import {
+  StatusBadge,
+  TableSkeleton,
+  applySearchPatch,
+  type SearchPatch,
+} from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
+import { relativeTime } from "../lib/inbox.ts"
 import { membersQuery, keys } from "../lib/queries.ts"
 
+/** Filters live in the URL, so a filtered list can be shared and survives a reload. */
+const MembersSearch = Schema.Struct({
+  q: Schema.optionalKey(Schema.String),
+  role: Schema.optionalKey(Schema.Literals(["owner", "admin", "member", "guest"])),
+  status: Schema.optionalKey(Schema.Literals(["active", "deactivated"])),
+  twoFactor: Schema.optionalKey(Schema.Literals(["on", "off"])),
+})
+type MembersSearch = typeof MembersSearch.Type
+
 export const Route = createFileRoute("/_app/admin/members")({
+  validateSearch: Schema.toStandardSchemaV1(MembersSearch),
   staticData: { crumb: () => ({ label: tMacro`Members` }) },
   component: MembersPage,
 })
 
-const assignableRoles = ["admin", "member", "guest"] as const
+const ROLES = ["owner", "admin", "member", "guest"] as const
 
-function MembersPage() {
+function useRoleLabel() {
   const { t } = useLingui()
-  const members = useQuery(membersQuery)
-  const [resetLink, setResetLink] = useState<string | null>(null)
-  const changeRole = useChangeMemberRole()
-  const [channelPickerFor, setChannelPickerFor] = useState<Member | null>(null)
-  const [notesPickerFor, setNotesPickerFor] = useState<Member | null>(null)
-
-  const roleLabel = (role: WorkspaceRole) => {
+  return (role: WorkspaceRole) => {
     switch (role) {
       case "owner":
         return t`Owner`
@@ -52,135 +72,260 @@ function MembersPage() {
         return t`Guest`
     }
   }
+}
+
+const matches = (member: Member, search: MembersSearch) => {
+  const text = search.q?.toLocaleLowerCase()
+  return (
+    (text === undefined ||
+      member.displayName.toLocaleLowerCase().includes(text) ||
+      member.email.toLocaleLowerCase().includes(text)) &&
+    (search.role === undefined || member.role === search.role) &&
+    (search.status === undefined ||
+      (search.status === "active") === (member.deactivatedAt === null)) &&
+    (search.twoFactor === undefined || (search.twoFactor === "on") === member.twoFactorEnabled)
+  )
+}
+
+function MembersPage() {
+  const { t } = useLingui()
+  const members = useQuery(membersQuery)
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const roleLabel = useRoleLabel()
+  const [resetLink, setResetLink] = useState<string | null>(null)
+  const [channelPickerFor, setChannelPickerFor] = useState<Member | null>(null)
+  const [notesPickerFor, setNotesPickerFor] = useState<Member | null>(null)
+
+  const patch = (next: SearchPatch<MembersSearch>) =>
+    void navigate({ search: (previous) => applySearchPatch(previous, next), replace: true })
+
+  const all = members.data ?? []
+  const shown = all.filter((member) => matches(member, search))
+  const statusLabel = { active: t`Active`, deactivated: t`Deactivated` } as const
+  const twoFactorLabel = { on: t`On`, off: t`Off` } as const
+
+  const target = (member: Member) =>
+    ({
+      kind: "member",
+      member,
+      onOpenChannel: () => setChannelPickerFor(member),
+      onOpenNotes: () => setNotesPickerFor(member),
+      onResetLink: setResetLink,
+    }) as const
 
   return (
     <>
-      <PageHeader title={t`Members`} description={t`People in this workspace and their access.`} />
+      <PageHeader
+        title={t`Members`}
+        description={t`People in this workspace and their access.`}
+        actions={
+          <Button render={<Link to="/admin/invites" />}>
+            <UserPlus aria-hidden="true" />
+            <Trans>Invite people</Trans>
+          </Button>
+        }
+      />
       {resetLink !== null && (
-        <Card className="mb-4">
-          <CardContent className="space-y-2 pt-6">
-            <p className="text-sm font-medium">
-              <Trans>Password reset link (share it privately)</Trans>
-            </p>
-            <code className="block break-all font-mono text-xs">{resetLink}</code>
-            <Button variant="outline" size="sm" onClick={() => setResetLink(null)}>
-              <Trans>Dismiss</Trans>
-            </Button>
-          </CardContent>
-        </Card>
+        <ResetLinkNotice url={resetLink} onDismiss={() => setResetLink(null)} />
       )}
       <PendingSignups />
-      {members.isPending && <LoadingRows />}
-      {members.isError && <ErrorMessage error={members.error} />}
-      {members.data !== undefined && (
-        <div className="overflow-x-auto rounded-md border">
-          <Table className="max-sm:block">
-            <TableHeader className="max-sm:hidden">
-              <TableRow>
-                <TableHead>
-                  <Trans>Name</Trans>
-                </TableHead>
-                <TableHead>
-                  <Trans>Role</Trans>
-                </TableHead>
-                <TableHead className="hidden whitespace-nowrap xl:table-cell">
-                  <Trans>Two-factor</Trans>
-                </TableHead>
-                <TableHead className="hidden sm:table-cell">
-                  <Trans>Status</Trans>
-                </TableHead>
-                <TableHead className="sticky end-0 bg-surface text-right">
-                  <span className="sr-only">
-                    <Trans>Actions</Trans>
-                  </span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="max-sm:block">
-              {members.data.map((member: Member) => {
-                const owner = member.role === "owner"
-                return (
-                  <EntityContextMenu
-                    key={member.userId}
-                    target={{
-                      kind: "member",
-                      member,
-                      onOpenChannel: () => setChannelPickerFor(member),
-                      onOpenNotes: () => setNotesPickerFor(member),
-                      onResetLink: setResetLink,
-                    }}
+      <FilterBar
+        label={t`Member filters`}
+        search={{
+          label: t`Search by name or email`,
+          value: search.q ?? "",
+          onChange: (value) => patch({ q: value === "" ? undefined : value }),
+        }}
+        filters={[
+          {
+            id: "role",
+            label: t`Role`,
+            value: search.role === undefined ? undefined : roleLabel(search.role),
+            onClear: () => patch({ role: undefined }),
+            editor: (close) => (
+              <FilterOptions
+                label={t`Role`}
+                options={ROLES.map((role) => ({ value: role, label: roleLabel(role) }))}
+                value={search.role}
+                onPick={(value) => {
+                  patch({ role: ROLES.find((role) => role === value) })
+                  close()
+                }}
+              />
+            ),
+          },
+          {
+            id: "status",
+            label: t`Status`,
+            value: search.status === undefined ? undefined : statusLabel[search.status],
+            onClear: () => patch({ status: undefined }),
+            editor: (close) => (
+              <FilterOptions
+                label={t`Status`}
+                options={[
+                  { value: "active", label: statusLabel.active },
+                  { value: "deactivated", label: statusLabel.deactivated },
+                ]}
+                value={search.status}
+                onPick={(value) => {
+                  patch({ status: value === "deactivated" ? "deactivated" : "active" })
+                  close()
+                }}
+              />
+            ),
+          },
+          {
+            id: "twoFactor",
+            label: t`Two-factor`,
+            value: search.twoFactor === undefined ? undefined : twoFactorLabel[search.twoFactor],
+            onClear: () => patch({ twoFactor: undefined }),
+            editor: (close) => (
+              <FilterOptions
+                label={t`Two-factor`}
+                options={[
+                  { value: "on", label: twoFactorLabel.on },
+                  { value: "off", label: twoFactorLabel.off },
+                ]}
+                value={search.twoFactor}
+                onPick={(value) => {
+                  patch({ twoFactor: value === "on" ? "on" : "off" })
+                  close()
+                }}
+              />
+            ),
+          },
+        ]}
+        onClear={() =>
+          patch({ q: undefined, role: undefined, status: undefined, twoFactor: undefined })
+        }
+      />
+      {members.isError ? (
+        <ErrorMessage error={members.error} onRetry={() => void members.refetch()} />
+      ) : (
+        <TableCard
+          aria-label={t`Members`}
+          footer={
+            members.data === undefined ? undefined : (
+              <span>
+                {shown.length === all.length ? (
+                  <Plural value={all.length} one="# member" other="# members" />
+                ) : (
+                  <Trans>
+                    {shown.length} of <Plural value={all.length} one="# member" other="# members" />
+                  </Trans>
+                )}
+              </span>
+            )
+          }
+        >
+          {members.isPending ? (
+            <TableSkeleton label={t`Loading members`} />
+          ) : shown.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                icon={Users}
+                title={t`No members match these filters`}
+                description={t`Clear the filters to see everyone in the workspace.`}
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      patch({
+                        q: undefined,
+                        role: undefined,
+                        status: undefined,
+                        twoFactor: undefined,
+                      })
+                    }
                   >
-                    <TableRow className="max-sm:block max-sm:border-b max-sm:py-2">
-                      <TableCell className="max-sm:block max-sm:whitespace-normal max-sm:px-3 max-sm:pt-1">
-                        <div className="font-medium">{member.displayName}</div>
-                        <div className="text-xs text-fg-muted">{member.email}</div>
-                        <Badge
-                          variant={member.twoFactorEnabled ? "default" : "outline"}
-                          className="mt-1 xl:hidden"
-                        >
-                          {member.twoFactorEnabled ? t`2FA on` : t`2FA off`}
-                        </Badge>
-                        <div className="text-xs text-fg-muted sm:hidden">
-                          {member.deactivatedAt === null ? t`Active` : t`Deactivated`}
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-sm:block max-sm:whitespace-normal max-sm:px-3 max-sm:py-1">
-                        {owner ? (
-                          roleLabel(member.role)
-                        ) : (
-                          <Select
-                            value={member.role}
-                            onValueChange={(value) => {
-                              const role = assignableRoles.find((candidate) => candidate === value)
-                              if (role !== undefined) changeRole(member.userId, role)
-                            }}
-                            aria-label={t`Role for ${member.displayName}`}
-                            className={`${fieldWidth.xs} max-sm:h-11`}
-                            options={[
-                              { value: "admin", label: roleLabel("admin") },
-                              { value: "member", label: roleLabel("member") },
-                              { value: "guest", label: roleLabel("guest") },
-                            ]}
-                          />
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden xl:table-cell">
-                        <Badge variant={member.twoFactorEnabled ? "default" : "outline"}>
-                          {member.twoFactorEnabled ? t`On` : t`Off`}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        {member.deactivatedAt === null ? (
-                          <Trans>Active</Trans>
-                        ) : (
-                          <Badge variant="secondary">
-                            <Trans>Deactivated</Trans>
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="sticky end-0 bg-surface text-right max-sm:block max-sm:px-3 max-sm:py-1">
-                        {!owner && (
-                          <div className="max-sm:[&_button]:size-11">
-                            <EntityActionsButton
-                              target={{
-                                kind: "member",
-                                member,
-                                onOpenChannel: () => setChannelPickerFor(member),
-                                onOpenNotes: () => setNotesPickerFor(member),
-                                onResetLink: setResetLink,
-                              }}
-                              label={t`Actions for ${member.displayName}`}
-                            />
+                    <Trans>Clear filters</Trans>
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <Table stacked>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
+                    <Trans>Name</Trans>
+                  </TableHead>
+                  <TableHead>
+                    <Trans>Role</Trans>
+                  </TableHead>
+                  <TableHead>
+                    <Trans>Two-factor</Trans>
+                  </TableHead>
+                  <TableHead>
+                    <Trans>Status</Trans>
+                  </TableHead>
+                  <TableHead className="hidden lg:table-cell">
+                    <Trans>Joined</Trans>
+                  </TableHead>
+                  <TableHead className="hidden xl:table-cell">
+                    <Trans>Last seen</Trans>
+                  </TableHead>
+                  <TableActionsHead label={t`Actions`} />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shown.map((member) => {
+                  const deactivated = member.deactivatedAt !== null
+                  const status = (
+                    <StatusBadge tone={deactivated ? "neutral" : "success"}>
+                      {deactivated ? statusLabel.deactivated : statusLabel.active}
+                    </StatusBadge>
+                  )
+                  const twoFactor = (
+                    <StatusBadge
+                      tone={member.twoFactorEnabled ? "success" : "neutral"}
+                      icon={member.twoFactorEnabled ? ShieldCheck : ShieldOff}
+                    >
+                      {member.twoFactorEnabled ? t`2FA on` : t`2FA off`}
+                    </StatusBadge>
+                  )
+                  return (
+                    <EntityContextMenu key={member.userId} target={target(member)}>
+                      <TableRow className={deactivated ? "text-fg-muted" : undefined}>
+                        <TableCell label={t`Name`} className="max-w-80">
+                          <div className="truncate font-medium text-fg">{member.displayName}</div>
+                          <div className="truncate text-sm text-fg-muted">{member.email}</div>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5 sm:hidden">
+                            <span className="text-sm">{roleLabel(member.role)}</span>
+                            {twoFactor}
+                            {status}
                           </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  </EntityContextMenu>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
+                        </TableCell>
+                        <TableCell label={t`Role`} className="max-sm:hidden">
+                          {roleLabel(member.role)}
+                        </TableCell>
+                        <TableCell label={t`Two-factor`} className="max-sm:hidden">
+                          {twoFactor}
+                        </TableCell>
+                        <TableCell label={t`Status`} className="max-sm:hidden">
+                          {status}
+                        </TableCell>
+                        <TableCell className="hidden text-fg-muted lg:table-cell">
+                          {member.joinedAt.toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="hidden text-fg-muted xl:table-cell">
+                          {member.lastSeenAt === null ? t`Never` : relativeTime(member.lastSeenAt)}
+                        </TableCell>
+                        <TableActionsCell>
+                          <EntityActionsButton
+                            target={target(member)}
+                            label={t`Actions for ${member.displayName}`}
+                          />
+                        </TableActionsCell>
+                      </TableRow>
+                    </EntityContextMenu>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </TableCard>
       )}
       {channelPickerFor !== null && (
         <ChannelPicker member={channelPickerFor} onClose={() => setChannelPickerFor(null)} />
@@ -192,12 +337,67 @@ function MembersPage() {
   )
 }
 
+function useCopy() {
+  const { t } = useLingui()
+  return (text: string) =>
+    navigator.clipboard.writeText(text).then(
+      () => toast.success(t`Link copied`),
+      () => toast.error(t`Could not copy`),
+    )
+}
+
+/** A one-time link to hand over privately; it is shown once, so it stays until dismissed. */
+function ResetLinkNotice({
+  url,
+  onDismiss,
+}: {
+  readonly url: string
+  readonly onDismiss: () => void
+}) {
+  const { t } = useLingui()
+  const copy = useCopy()
+  return (
+    <section
+      aria-label={t`Password reset link`}
+      className="mb-4 space-y-2 rounded-lg border border-hairline bg-surface p-4"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="font-medium text-fg-strong">
+            <Trans>Password reset link</Trans>
+          </h2>
+          <p className="text-fg-muted">
+            <Trans>Share it privately. It works once and expires soon.</Trans>
+          </p>
+        </div>
+        <Button variant="ghost" size="icon-sm" aria-label={t`Dismiss`} onClick={onDismiss}>
+          <X aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="flex gap-2">
+        <Input
+          readOnly
+          value={url}
+          aria-label={t`Password reset link`}
+          className="font-mono text-sm"
+        />
+        <Button variant="outline" onClick={() => void copy(url)}>
+          <Copy aria-hidden="true" />
+          <Trans>Copy</Trans>
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 /**
  * Sign-ups waiting for an admin (only when the server sends no mail). Approving opens the account;
  * rejecting drops the request. Shown only while there is something to decide.
  */
 function PendingSignups() {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
+  const copy = useCopy()
   const pending = useQuery({
     queryKey: ["admin", "signups"],
     queryFn: () => callApi((api) => api.admin.pendingSignups()),
@@ -219,32 +419,40 @@ function PendingSignups() {
   const approvedLink = typeof decide.data === "string" ? decide.data : null
   const requests = pending.data ?? []
 
-  if (pending.isError) return <ErrorMessage error={pending.error} />
+  if (pending.isError) {
+    return (
+      <div className="mb-4">
+        <ErrorMessage error={pending.error} />
+      </div>
+    )
+  }
   // Approving the last request empties the list; the link must stay on screen until the admin copies it.
   if (requests.length === 0 && approvedLink === null) return null
   return (
-    <div className="mb-4 space-y-2">
-      {requests.length > 0 && (
-        <h2 className="text-sm font-medium">
-          <Trans>Pending sign-ups</Trans>
-        </h2>
-      )}
+    <section aria-labelledby="pending-signups" className="mb-6 space-y-3">
+      <h2 id="pending-signups" className="text-lg font-semibold text-fg-strong">
+        <Trans>Pending sign-ups</Trans>
+      </h2>
       {decide.error !== null && <ErrorMessage error={decide.error} />}
       {approvedLink !== null && (
-        <div className="flex items-center gap-2 rounded-md border p-3 text-sm">
-          <span className="min-w-0 flex-1 truncate font-mono">{approvedLink}</span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void navigator.clipboard.writeText(approvedLink)}
-          >
-            <Trans>Copy invite link</Trans>
-          </Button>
+        <div className="space-y-2 rounded-lg border border-hairline bg-surface p-4">
+          <p className="font-medium text-fg-strong">
+            <Trans>Approved. Send this invite link to the person:</Trans>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 rounded-md bg-recessed px-2 py-1.5 font-mono text-sm break-all">
+              {approvedLink}
+            </code>
+            <Button variant="outline" onClick={() => void copy(approvedLink)}>
+              <Copy aria-hidden="true" />
+              <Trans>Copy invite link</Trans>
+            </Button>
+          </div>
         </div>
       )}
       {requests.length > 0 && (
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
+        <TableCard>
+          <Table stacked>
             <TableHeader>
               <TableRow>
                 <TableHead>
@@ -256,7 +464,7 @@ function PendingSignups() {
                 <TableHead>
                   <Trans>Requested</Trans>
                 </TableHead>
-                <TableHead className="text-right">
+                <TableHead className="text-end">
                   <span className="sr-only">
                     <Trans>Actions</Trans>
                   </span>
@@ -266,33 +474,39 @@ function PendingSignups() {
             <TableBody>
               {requests.map((request) => (
                 <TableRow key={request.id}>
-                  <TableCell>{request.name}</TableCell>
-                  <TableCell>{request.email}</TableCell>
-                  <TableCell>{request.requestedAt.toLocaleString()}</TableCell>
-                  <TableCell className="space-x-2 text-right">
-                    <Button
-                      size="sm"
-                      disabled={decide.isPending}
-                      onClick={() => decide.mutate({ id: request.id, approve: true })}
-                    >
-                      <Trans>Approve</Trans>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={decide.isPending}
-                      onClick={() => decide.mutate({ id: request.id, approve: false })}
-                    >
-                      <Trans>Reject</Trans>
-                    </Button>
+                  <TableCell label={t`Name`} className="font-medium">
+                    {request.name || <span className="text-fg-muted">{t`No name given`}</span>}
+                  </TableCell>
+                  <TableCell label={t`Email`}>{request.email}</TableCell>
+                  <TableCell label={t`Requested`} className="text-fg-muted">
+                    {relativeTime(request.requestedAt)}
+                  </TableCell>
+                  <TableCell className="text-end max-sm:pt-2!">
+                    <div className="flex justify-end gap-2 max-sm:justify-start">
+                      <Button
+                        size="sm"
+                        disabled={decide.isPending}
+                        onClick={() => decide.mutate({ id: request.id, approve: true })}
+                      >
+                        <Trans>Approve</Trans>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={decide.isPending}
+                        onClick={() => decide.mutate({ id: request.id, approve: false })}
+                      >
+                        <Trans>Reject</Trans>
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableCard>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -325,7 +539,9 @@ function ChannelPicker({
           </DialogDescription>
         </DialogHeader>
         {channels.isPending && <LoadingRows rows={2} />}
-        {channels.isError && <ErrorMessage error={channels.error} />}
+        {channels.isError && (
+          <ErrorMessage error={channels.error} onRetry={() => void channels.refetch()} />
+        )}
         {channels.data !== undefined && channels.data.length === 0 && (
           <EmptyState icon={Hash} title={t`No private channels.`} />
         )}
@@ -337,8 +553,9 @@ function ChannelPicker({
                   to="/admin/channels/$channelId"
                   params={{ channelId: channel.id }}
                   onClick={onClose}
-                  className="block rounded-md px-3 py-2 text-sm hover:bg-tint"
+                  className="flex min-h-11 items-center gap-2 rounded-md px-3 py-2 hover:bg-tint md:min-h-9"
                 >
+                  <Hash aria-hidden="true" className="size-4 text-fg-muted" />
                   {channel.name}
                 </Link>
               </li>
@@ -379,7 +596,7 @@ function NotesPicker({
           </DialogDescription>
         </DialogHeader>
         {notes.isPending && <LoadingRows rows={2} />}
-        {notes.isError && <ErrorMessage error={notes.error} />}
+        {notes.isError && <ErrorMessage error={notes.error} onRetry={() => void notes.refetch()} />}
         {notes.data !== undefined && notes.data.length === 0 && (
           <EmptyState icon={FileText} title={t`No personal notes.`} />
         )}
@@ -391,8 +608,9 @@ function NotesPicker({
                   to="/admin/docs/$docId"
                   params={{ docId: note.id }}
                   onClick={onClose}
-                  className="block rounded-md px-3 py-2 text-sm hover:bg-tint"
+                  className="flex min-h-11 items-center gap-2 rounded-md px-3 py-2 hover:bg-tint md:min-h-9"
                 >
+                  <FileText aria-hidden="true" className="size-4 text-fg-muted" />
                   {note.title || t`Untitled`}
                 </Link>
               </li>

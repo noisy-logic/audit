@@ -7,6 +7,11 @@ export const LAST_CHANNEL_KEY = "audit.lastChannel"
 export const isRoom = (channel: ChannelSummary): boolean =>
   channel.kind === "public" || channel.kind === "private"
 
+/** Notifications are off for the channel, for good or until a time still ahead. */
+export const isMuted = (channel: ChannelSummary, now: Date = new Date()): boolean =>
+  channel.notifyLevel === "none" ||
+  (channel.mutedUntil !== null && new Date(channel.mutedUntil).getTime() > now.getTime())
+
 /** Rooms first, then direct messages; each keeps the order the server returned. */
 export const orderChannels = (channels: ReadonlyArray<ChannelSummary>): ChannelSummary[] => [
   ...channels.filter(isRoom),
@@ -57,3 +62,10 @@ export const writeLastChannel = (channelId: string): void => {
     // Storage can be unavailable (private mode); the landing then falls back to the first channel.
   }
 }
+
+/**
+ * Tabs of a conversation's details pane, also its `?pane=` values. Kept here, not with the pane:
+ * the route reads them to validate the URL, and route options load with the app shell.
+ */
+export const DETAILS_TABS = ["about", "members", "pins"] as const
+export type DetailsTab = (typeof DETAILS_TABS)[number]

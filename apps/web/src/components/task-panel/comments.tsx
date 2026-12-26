@@ -47,10 +47,7 @@ export function CommentsSection({ task, currentUserId, canComment }: CommentsSec
   const isEmpty = richText(draft).trim().length === 0
 
   return (
-    <section aria-labelledby="task-comments-heading" className="space-y-4">
-      <h2 id="task-comments-heading" className="text-base font-semibold">
-        {t`Comments`}
-      </h2>
+    <div className="space-y-4">
       {roots.length === 0 && (
         <EmptyState size="sm" icon={MessageSquare} title={t`No comments yet.`} />
       )}
@@ -88,7 +85,7 @@ export function CommentsSection({ task, currentUserId, canComment }: CommentsSec
           {create.error !== null && <ErrorMessage error={create.error} />}
         </div>
       )}
-    </section>
+    </div>
   )
 }
 
@@ -120,7 +117,7 @@ function CommentThread({
         canManage={canManage}
       />
       {replies.length > 0 && (
-        <ul className="ml-6 space-y-3 border-l pl-4">
+        <ul className="ms-6 space-y-3 border-s border-hairline ps-4">
           {replies.map((reply) => (
             <li key={reply.id}>
               <CommentItem
@@ -229,7 +226,7 @@ function CommentItem({
           key={comment.version}
           doc={comment.body}
           variant="compact"
-          className="rounded-md border bg-surface px-3 py-2 text-sm"
+          className="rounded-md border border-hairline bg-surface px-3 py-2 text-base"
         />
       ) : (
         <RichEditor value={comment.body} label={t`Edit comment`} onChange={setEditing} />

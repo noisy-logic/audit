@@ -1,14 +1,12 @@
 import { t as tMacro } from "@lingui/core/macro"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState, type FormEvent } from "react"
-import { toast } from "sonner"
+import type { FormEvent } from "react"
 import type { WorkspaceSettings } from "@audit/domain/identity/schema"
-import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { TextField } from "../components/form.tsx"
-import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
+import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
+import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { callApi } from "../lib/api.ts"
 import { keys, workspaceQuery } from "../lib/queries.ts"
 
@@ -21,43 +19,46 @@ function RetentionPage() {
   const { t } = useLingui()
   const workspace = useQuery(workspaceQuery)
 
-  if (workspace.isPending) return <LoadingRows />
-  if (workspace.isError) return <ErrorMessage error={workspace.error} />
-
   return (
     <>
       <PageHeader
         title={t`Retention`}
         description={t`How long audit records, deleted files and messages are kept.`}
       />
-      <RetentionForm settings={workspace.data.settings} />
+      {workspace.isPending ? (
+        <LoadingRows rows={4} />
+      ) : workspace.isError ? (
+        <ErrorMessage error={workspace.error} onRetry={() => void workspace.refetch()} />
+      ) : (
+        <RetentionForm settings={workspace.data.settings} />
+      )}
     </>
   )
+}
+
+interface Periods {
+  readonly trailDays: string
+  readonly softDeleteDays: string
+  readonly messageDays: string
 }
 
 function RetentionForm({ settings }: { readonly settings: WorkspaceSettings }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const [trailDays, setTrailDays] = useState(String(settings.trailRetentionDays))
-  const [softDeleteDays, setSoftDeleteDays] = useState(
-    String(settings.softDeleteRetentionDays ?? ""),
-  )
-  const [messageDays, setMessageDays] = useState(
-    settings.messageRetentionDays === null ? "" : String(settings.messageRetentionDays),
-  )
+  const draft = useDraft<Periods>({
+    trailDays: String(settings.trailRetentionDays),
+    softDeleteDays: String(settings.softDeleteRetentionDays ?? ""),
+    messageDays:
+      settings.messageRetentionDays === null ? "" : String(settings.messageRetentionDays),
+  })
 
   const save = useMutation({
-    mutationFn: async (input: {
-      readonly trailRetentionDays: number
-      readonly softDeleteRetentionDays: number
-      readonly messageRetentionDays: number | null
-    }) => {
+    mutationFn: async (input: Periods) => {
+      const trailRetentionDays = Number(input.trailDays)
+      const softDeleteRetentionDays = Number(input.softDeleteDays)
       await callApi((api) =>
         api.admin.updateRetention({
-          payload: {
-            trailRetentionDays: input.trailRetentionDays,
-            softDeleteRetentionDays: input.softDeleteRetentionDays,
-          },
+          payload: { trailRetentionDays, softDeleteRetentionDays },
         }),
       )
       // Message retention is a workspace setting; send the full settings object with
@@ -67,79 +68,72 @@ function RetentionForm({ settings }: { readonly settings: WorkspaceSettings }) {
           payload: {
             settings: {
               ...settings,
-              trailRetentionDays: input.trailRetentionDays,
-              softDeleteRetentionDays: input.softDeleteRetentionDays,
-              messageRetentionDays: input.messageRetentionDays,
+              trailRetentionDays,
+              softDeleteRetentionDays,
+              messageRetentionDays:
+                input.messageDays.trim() === "" ? null : Number(input.messageDays),
             },
           },
         }),
       )
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.workspace })
-      void queryClient.invalidateQueries({ queryKey: keys.adminStorage })
-      void queryClient.invalidateQueries({ queryKey: keys.adminOverview })
-      toast.success(t`Retention saved`)
+    onSuccess: async (_, sent) => {
+      draft.saved(sent)
+      await queryClient.invalidateQueries({ queryKey: keys.workspace })
+      await queryClient.invalidateQueries({ queryKey: keys.adminStorage })
+      await queryClient.invalidateQueries({ queryKey: keys.adminOverview })
     },
   })
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    save.mutate({
-      trailRetentionDays: Number(trailDays),
-      softDeleteRetentionDays: Number(softDeleteDays),
-      messageRetentionDays: messageDays.trim() === "" ? null : Number(messageDays),
-    })
+    save.mutate(draft.value)
   }
 
   return (
-    <Card className="max-w-2xl">
-      <CardHeader>
-        <CardTitle>
-          <Trans>Retention periods</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>Leave message retention empty to keep messages indefinitely.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-4" onSubmit={onSubmit}>
-          <TextField
-            name="trailDays"
-            type="number"
-            width="xs"
-            min={30}
-            max={3650}
-            label={t`Audit log retention (days)`}
-            value={trailDays}
-            onChange={(event) => setTrailDays(event.currentTarget.value)}
-          />
-          <TextField
-            name="softDeleteDays"
-            type="number"
-            width="xs"
-            min={1}
-            max={3650}
-            label={t`Deleted file retention (days)`}
-            value={softDeleteDays}
-            onChange={(event) => setSoftDeleteDays(event.currentTarget.value)}
-          />
-          <TextField
-            name="messageDays"
-            type="number"
-            width="xs"
-            min={1}
-            max={3650}
-            label={t`Message retention (days)`}
-            value={messageDays}
-            onChange={(event) => setMessageDays(event.currentTarget.value)}
-          />
-          {save.error !== null && <ErrorMessage error={save.error} />}
-          <Button type="submit" disabled={save.isPending}>
-            <Trans>Save</Trans>
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <SettingsCard
+      title={t`Retention periods`}
+      description={t`Older records are removed by a daily job. Shortening a period removes records at the next run.`}
+      onSubmit={onSubmit}
+      footerNote={<SaveStatus dirty={draft.dirty} saved={save.isSuccess} failed={save.isError} />}
+      footer={<SaveActions dirty={draft.dirty} pending={save.isPending} onDiscard={draft.reset} />}
+    >
+      <TextField
+        name="trailDays"
+        type="number"
+        width="xs"
+        min={30}
+        max={3650}
+        required
+        label={t`Audit log retention (days)`}
+        hint={t`From 30 to 3650 days.`}
+        value={draft.value.trailDays}
+        onChange={(event) => draft.set({ trailDays: event.currentTarget.value })}
+      />
+      <TextField
+        name="softDeleteDays"
+        type="number"
+        width="xs"
+        min={1}
+        max={3650}
+        required
+        label={t`Deleted file retention (days)`}
+        hint={t`How long deleted files are kept before they are purged.`}
+        value={draft.value.softDeleteDays}
+        onChange={(event) => draft.set({ softDeleteDays: event.currentTarget.value })}
+      />
+      <TextField
+        name="messageDays"
+        type="number"
+        width="xs"
+        min={1}
+        max={3650}
+        label={t`Message retention (days)`}
+        hint={t`Leave empty to keep messages indefinitely.`}
+        value={draft.value.messageDays}
+        onChange={(event) => draft.set({ messageDays: event.currentTarget.value })}
+      />
+      {save.error !== null && <ErrorMessage error={save.error} />}
+    </SettingsCard>
   )
 }

@@ -1,6 +1,5 @@
 import { Temporal } from "temporal-polyfill"
 import type { EventOccurrence } from "@audit/domain/calendar/schema"
-import type { CalendarItem } from "@audit/domain/tasks/schema"
 
 /** Stable identity of one occurrence: its event plus the un-overridden series start. */
 export const occurrenceKey = (occurrence: EventOccurrence): string =>
@@ -47,80 +46,6 @@ export const allDayDate = (instant: Date): string => instant.toISOString().slice
 /** Adds whole days to a `YYYY-MM-DD` date. */
 export const addDays = (date: string, days: number): string =>
   Temporal.PlainDate.from(date).add({ days }).toString()
-
-/** Half-open instants of the Monday-start week containing `now` in a time zone. */
-export const weekRange = (
-  now: Date,
-  timeZone: string,
-): { readonly from: Date; readonly to: Date } => {
-  const today = localDate(now, timeZone)
-  const monday = addDays(today, 1 - Temporal.PlainDate.from(today).dayOfWeek)
-  return {
-    from: fromWall(monday, "00:00", timeZone) ?? now,
-    to: fromWall(addDays(monday, 7), "00:00", timeZone) ?? now,
-  }
-}
-
-/** Next day of an exclusive all-day end, as an inclusive date (never before the start). */
-const lastDayOf = (startDate: string, endsAt: Date): string => {
-  const exclusive = allDayDate(endsAt)
-  const last = addDays(exclusive, -1)
-  return last < startDate ? startDate : last
-}
-
-/** Shape of an event rendered by Schedule-X in this app. */
-export interface CalendarDisplayEvent {
-  readonly id: string
-  readonly calendarId: string
-  readonly title: string
-  readonly start: Temporal.ZonedDateTime | Temporal.PlainDate
-  readonly end: Temporal.ZonedDateTime | Temporal.PlainDate
-  readonly location?: string
-}
-
-export const occurrenceToDisplay = (
-  occurrence: EventOccurrence,
-  timeZone: string,
-): CalendarDisplayEvent => {
-  const id = occurrenceKey(occurrence)
-  if (occurrence.allDay) {
-    const startDate = allDayDate(occurrence.startsAt)
-    return {
-      id,
-      calendarId: occurrence.calendarId,
-      title: occurrence.title,
-      start: Temporal.PlainDate.from(startDate),
-      end: Temporal.PlainDate.from(lastDayOf(startDate, occurrence.endsAt)),
-      location: occurrence.location,
-    }
-  }
-  const start = Temporal.Instant.fromEpochMilliseconds(
-    occurrence.startsAt.getTime(),
-  ).toZonedDateTimeISO(timeZone)
-  const end = Temporal.Instant.fromEpochMilliseconds(
-    occurrence.endsAt.getTime(),
-  ).toZonedDateTimeISO(timeZone)
-  return {
-    id,
-    calendarId: occurrence.calendarId,
-    title: occurrence.title,
-    start,
-    end: Temporal.ZonedDateTime.compare(end, start) < 0 ? start : end,
-    location: occurrence.location,
-  }
-}
-
-/** A task due date shown as an all-day item in the calendar. */
-export const dueToDisplay = (item: CalendarItem, timeZone: string, calendarId: string) => {
-  const day = Temporal.PlainDate.from(localDate(item.dueAt, timeZone))
-  return {
-    id: `task:${item.id}`,
-    calendarId,
-    title: `${item.key} ${item.title}`,
-    start: day,
-    end: day,
-  }
-}
 
 export const TIMEZONE_FALLBACK = "UTC"
 
@@ -265,7 +190,3 @@ export const buildRrule = (
   }
   return parts.join(";")
 }
-
-/** Hex colour with an alpha channel, for Schedule-X container backgrounds. */
-export const tint = (color: string, alpha: string): string =>
-  /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}${alpha}` : color

@@ -1,16 +1,24 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Bell, BellOff, FilePlus, X } from "lucide-react"
+import { Bell, BellOff, FilePlus } from "lucide-react"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
+import { Skeleton } from "@audit/ui/skeleton.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { callApi } from "../../lib/api.ts"
 import { channelQuery, chatKeys, messageChangeKeys, threadQuery } from "../../lib/chat.ts"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { ErrorMessage } from "../feedback.tsx"
+import { SidePaneHeader } from "./channel-details.tsx"
+import { channelTitle } from "./channel-title.ts"
 import { Composer } from "./composer.tsx"
 import { MessageItem } from "./message-item.tsx"
+import { continuesGroup } from "./timeline.ts"
+
+const BOTTOM_SLACK = 80
 
 interface ThreadPanelProps {
   readonly channelId: ChannelId
@@ -18,20 +26,24 @@ interface ThreadPanelProps {
   readonly meId: string
 }
 
-/** Side panel with one thread: root, latest replies, follow and reply. */
+/** The thread pane: the root message, its replies, follow, create doc, and a reply box. */
 export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const thread = useQuery(threadQuery(rootId))
+  const channel = useQuery(channelQuery(channelId)).data?.channel
   // DM and group DM threads cannot become docs, so the action only shows once the channel is known.
-  const kind = useQuery(channelQuery(channelId)).data?.channel.kind
-  const canCreateDoc = kind !== undefined && kind !== "dm" && kind !== "group_dm"
+  const canCreateDoc = channel !== undefined && channel.kind !== "dm" && channel.kind !== "group_dm"
   const scrollRef = useRef<HTMLDivElement>(null)
+  const atBottom = useRef(true)
   const lastSent = useRef<string | null>(null)
+  const seenNewest = useRef<string | null>(null)
+  const [announcement, setAnnouncement] = useState("")
   const [error, setError] = useState<unknown>(null)
 
-  const replies = thread.data?.replies.messages ?? []
+  const data = thread.data
+  const replies = useMemo(() => data?.replies.messages ?? [], [data])
   const newest = replies.length > 0 ? replies[replies.length - 1]?.id : thread.data?.root.id
   const readId = thread.data?.lastReadId ?? null
 
@@ -50,7 +62,7 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
     if (el === null || newest === undefined || newest === readId) return
     if (lastSent.current === newest) return
     if (document.visibilityState !== "visible") return
-    if (el.scrollHeight - el.scrollTop - el.clientHeight > 80) return
+    if (el.scrollHeight - el.scrollTop - el.clientHeight > BOTTOM_SLACK) return
     lastSent.current = newest
     void callApi((api) => api.chat.threadMarkRead({ params: { messageId: rootId } }))
       .then(() => queryClient.invalidateQueries({ queryKey: chatKeys.threads }))
@@ -59,10 +71,42 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
       })
   })
 
+  // Opening a thread shows its latest reply; later replies are followed while at the bottom.
+  // (The route keys this pane by thread, so a new thread starts at the bottom again.)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (el !== null && atBottom.current) el.scrollTop = el.scrollHeight
+  })
+
+  // Images and previews load after the first paint, and the reply box grows: stay at the bottom.
   useEffect(() => {
     const el = scrollRef.current
-    if (el !== null) el.scrollTop = el.scrollHeight
-  }, [thread.data?.replies.messages.length, rootId])
+    const content = el?.firstElementChild
+    if (el === null || content === null || content === undefined) return
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) el.scrollTop = el.scrollHeight
+    })
+    observer.observe(el)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [])
+
+  // A polite summary of new replies from others, for screen readers.
+  useEffect(() => {
+    const last = replies[replies.length - 1]
+    if (last === undefined) return
+    const previous = seenNewest.current
+    seenNewest.current = last.id
+    if (previous === null || last.id <= previous) return
+    const fresh = replies.filter((reply) => reply.id > previous && reply.author.id !== meId)
+    const [first] = fresh
+    if (first === undefined) return
+    setAnnouncement(
+      fresh.length === 1
+        ? t`Reply from ${first.author.name}: ${first.bodyText.slice(0, 140)}`
+        : t`${fresh.length} new replies`,
+    )
+  }, [replies, meId, t])
 
   const follow = useMutation({
     mutationFn: () =>
@@ -93,88 +137,151 @@ export function ThreadPanel({ channelId, rootId, meId }: ThreadPanelProps) {
     onError: (caught) => setError(caught),
   })
 
+  const following = thread.data?.following ?? false
+  const archived = channel !== undefined && channel.archivedAt !== null
+
   return (
-    <aside
-      className="flex h-full w-full min-w-0 flex-col border-l bg-surface md:w-80 xl:w-96"
-      aria-label={t`Thread`}
-    >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
-        <h2 className="font-semibold">
-          <Trans>Thread</Trans>
-        </h2>
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!thread.isSuccess || follow.isPending}
-            onClick={() => follow.mutate()}
-          >
-            {thread.data?.following ? (
-              <BellOff className="size-4" aria-hidden />
-            ) : (
-              <Bell className="size-4" aria-hidden />
-            )}
-            {thread.data?.following ? <Trans>Following</Trans> : <Trans>Follow</Trans>}
-          </Button>
-          {canCreateDoc ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!thread.isSuccess || createDoc.isPending}
-              onClick={() => createDoc.mutate()}
-            >
-              <FilePlus className="size-4" aria-hidden />
-              <Trans>Create doc</Trans>
-            </Button>
-          ) : null}
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={t`Close thread`}
-            onClick={() => void navigate({ to: "/c/$channelId", params: { channelId } })}
-          >
-            <X className="size-4" />
-          </Button>
-        </div>
-      </header>
-      {thread.isPending ? <LoadingRows /> : null}
-      {thread.isError ? <ErrorMessage error={thread.error} /> : null}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        {thread.data === undefined ? null : (
+    <aside aria-label={t`Thread`} className="flex h-full min-h-0 flex-1 flex-col bg-surface">
+      <SidePaneHeader
+        title={t`Thread`}
+        subtitle={channel === undefined ? undefined : channelTitle(channel)}
+        channelId={channelId}
+        backLabel={t`Back to channel`}
+        closeLabel={t`Close thread`}
+        actions={
           <>
-            <div className="border-b bg-recessed/30">
-              <MessageItem message={thread.data.root} channelId={channelId} meId={meId} canPin />
-            </div>
-            <p className="px-4 py-2 text-xs text-fg-muted">
-              <Trans>{replies.length} replies</Trans>
-            </p>
-            {replies.map((message) => (
-              <MessageItem
-                key={message.id}
-                message={message}
-                channelId={channelId}
-                meId={meId}
-                canPin
-              />
-            ))}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-fg-muted max-md:min-w-11"
+                    aria-pressed={following}
+                    disabled={!thread.isSuccess || follow.isPending}
+                    onClick={() => follow.mutate()}
+                  />
+                }
+              >
+                {following ? <BellOff aria-hidden /> : <Bell aria-hidden />}
+                <span className="max-lg:sr-only">
+                  {following ? <Trans>Following</Trans> : <Trans>Follow</Trans>}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                {following ? t`Stop following this thread` : t`Get notified of new replies`}
+              </TooltipContent>
+            </Tooltip>
+            {canCreateDoc ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-fg-muted max-md:min-w-11"
+                      disabled={!thread.isSuccess || createDoc.isPending}
+                      onClick={() => createDoc.mutate()}
+                    />
+                  }
+                >
+                  <FilePlus aria-hidden />
+                  <span className="max-lg:sr-only">
+                    <Trans>Create doc</Trans>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t`Turn this thread into a doc`}</TooltipContent>
+              </Tooltip>
+            ) : null}
           </>
-        )}
+        }
+      />
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        onScroll={() => {
+          const el = scrollRef.current
+          if (el !== null)
+            atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK
+        }}
+      >
+        <div className="pb-3">
+          {thread.isPending ? (
+            <div className="space-y-4 p-4" aria-busy="true">
+              {["w-3/5", "w-2/5", "w-1/2"].map((width) => (
+                <div key={width} className="flex gap-3">
+                  <Skeleton className="size-8 shrink-0 rounded-md" />
+                  <div className="flex-1 space-y-2 pt-1">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className={`h-3 ${width}`} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {thread.isError ? (
+            <div className="p-4">
+              <ErrorMessage error={thread.error} onRetry={() => void thread.refetch()} />
+            </div>
+          ) : null}
+          {thread.data === undefined ? null : (
+            <>
+              <div className="pt-2 pb-1">
+                <MessageItem message={thread.data.root} channelId={channelId} meId={meId} canPin />
+              </div>
+              <div className="flex items-center gap-3 px-4 py-2">
+                <span className="shrink-0 text-xs font-medium text-fg-muted">
+                  {replies.length === 0
+                    ? t`No replies yet`
+                    : plural(replies.length, { one: "# reply", other: "# replies" })}
+                </span>
+                <span className="h-px flex-1 bg-hairline" />
+              </div>
+              {replies.map((message, index) => {
+                const compact = continuesGroup(replies[index - 1], message)
+                return (
+                  <MessageItem
+                    key={message.id}
+                    message={message}
+                    compact={compact}
+                    channelId={channelId}
+                    meId={meId}
+                    canPin
+                  />
+                )
+              })}
+            </>
+          )}
+        </div>
       </div>
-      <div className="shrink-0 border-t p-3">
-        <Composer
-          channelId={channelId}
-          placeholder={t`Reply in thread`}
-          submitLabel={t`Send`}
-          onSubmit={async (body: RichDoc) => {
-            await callApi((api) =>
-              api.chat.postMessage({
-                params: { channelId },
-                payload: { body, threadRootId: rootId },
-              }),
-            )
-            await refresh()
-          }}
-        />
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
+      <div className="shrink-0 px-3 pt-2 pb-3 md:px-4">
+        {archived ? (
+          <p className="rounded-lg border border-hairline bg-elevated px-3 py-3 text-sm text-fg-muted">
+            <Trans>This channel is archived. It can be read, but no one can post in it.</Trans>
+          </p>
+        ) : (
+          <Composer
+            key={rootId}
+            channelId={channelId}
+            draftKey={`thread:${rootId}`}
+            docParentId={channel?.projectId ?? null}
+            placeholder={t`Reply in thread`}
+            submitLabel={t`Send`}
+            onSubmit={async (body: RichDoc) => {
+              atBottom.current = true
+              await callApi((api) =>
+                api.chat.postMessage({
+                  params: { channelId },
+                  payload: { body, threadRootId: rootId },
+                }),
+              )
+              await refresh()
+            }}
+          />
+        )}
         {error === null ? null : <ErrorMessage error={error} />}
       </div>
     </aside>

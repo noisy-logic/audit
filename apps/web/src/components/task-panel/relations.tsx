@@ -61,15 +61,12 @@ export function Relations({ task, projectId, canEdit }: RelationsProps) {
     .filter((candidate) => candidate.id !== task.id)
 
   return (
-    <section aria-labelledby="task-relations-heading" className="space-y-3">
-      <h2 id="task-relations-heading" className="text-base font-semibold">
-        {t`Relations`}
-      </h2>
+    <div className="space-y-3">
       {task.relations.length === 0 && (
         <EmptyState size="sm" icon={GitBranch} title={t`No relations yet.`} />
       )}
       {task.relations.length > 0 && (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y divide-hairline rounded-md border border-hairline">
           {task.relations.map((relation) => (
             <li
               key={`${relation.kind}-${relation.direction}-${relation.targetId}`}
@@ -100,7 +97,7 @@ export function Relations({ task, projectId, canEdit }: RelationsProps) {
         </ul>
       )}
       {canEdit && (
-        <div className="space-y-3 rounded-md border p-3">
+        <div className="space-y-3 rounded-md border border-hairline p-3">
           <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
             <div className="space-y-2">
               <Label htmlFor="relation-kind">{t`Relation type`}</Label>
@@ -155,7 +152,7 @@ export function Relations({ task, projectId, canEdit }: RelationsProps) {
           {unlink.error !== null && <ErrorMessage error={unlink.error} />}
         </div>
       )}
-    </section>
+    </div>
   )
 }
 

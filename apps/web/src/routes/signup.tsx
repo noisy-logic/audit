@@ -3,11 +3,11 @@ import { useMutation } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { FormEvent } from "react"
 import { Button } from "@audit/ui/button.tsx"
-import { AuthLayout } from "../components/auth-layout.tsx"
+import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
 import { callApi } from "../lib/api.ts"
-import { errorKind } from "../lib/errors.ts"
+import { errorKind, validationField } from "../lib/errors.ts"
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
@@ -36,15 +36,22 @@ function SignupPage() {
     })
   }
 
+  const backToSignIn = (
+    <Link to="/login" className={authLinkClass}>
+      <Trans>Back to sign in</Trans>
+    </Link>
+  )
+
   if (signup.error !== null && errorKind(signup.error) === "forbidden") {
     return (
       <AuthLayout
         title={t`Sign-up is closed`}
         description={t`This workspace is not accepting new accounts right now. Ask an administrator for an invite.`}
+        footer={backToSignIn}
       >
-        <Link to="/login" className="text-sm underline underline-offset-4">
-          <Trans>Back to sign in</Trans>
-        </Link>
+        <Button variant="outline" className="w-full" onClick={() => signup.reset()}>
+          <Trans>Try another email</Trans>
+        </Button>
       </AuthLayout>
     )
   }
@@ -54,25 +61,37 @@ function SignupPage() {
       <AuthLayout
         title={t`Check your email`}
         description={t`If this address can sign up, we sent it an invite link. Open it to choose your password.`}
+        footer={backToSignIn}
       >
-        <Link to="/login" className="text-sm underline underline-offset-4">
-          <Trans>Back to sign in</Trans>
-        </Link>
+        <p className="text-fg-muted">
+          <Trans>The link works once. Ask again here if it does not arrive.</Trans>
+        </p>
       </AuthLayout>
     ) : (
       <AuthLayout
         title={t`Request received`}
         description={t`An administrator reviews new requests. Once approved, you receive an invite link to choose your password.`}
+        footer={backToSignIn}
       >
-        <Link to="/login" className="text-sm underline underline-offset-4">
-          <Trans>Back to sign in</Trans>
-        </Link>
+        <p className="text-fg-muted">
+          <Trans>You cannot sign in until then.</Trans>
+        </p>
       </AuthLayout>
     )
   }
 
+  const emailInvalid = signup.error !== null && validationField(signup.error) === "email"
+
   return (
-    <AuthLayout title={t`Create account`} description={t`Sign up to join this workspace.`}>
+    <AuthLayout
+      title={t`Create account`}
+      description={t`Sign up to join this workspace.`}
+      footer={
+        <Link to="/login" className={authLinkClass}>
+          <Trans>Already have an account? Sign in</Trans>
+        </Link>
+      }
+    >
       <form className="space-y-4" onSubmit={onSubmit}>
         <TextField
           name="name"
@@ -80,17 +99,21 @@ function SignupPage() {
           autoComplete="name"
           maxLength={120}
         />
-        <TextField name="email" type="email" label={t`Email`} autoComplete="email" required />
-        {signup.error !== null && <ErrorMessage error={signup.error} />}
-        <Button type="submit" className="w-full" disabled={signup.isPending}>
-          <Trans>Create account</Trans>
+        <TextField
+          name="email"
+          type="email"
+          label={t`Email`}
+          autoComplete="email"
+          autoCapitalize="off"
+          spellCheck={false}
+          required
+          error={emailInvalid ? t`Enter a valid email address.` : undefined}
+        />
+        {signup.error !== null && !emailInvalid && <ErrorMessage error={signup.error} />}
+        <Button type="submit" size="lg" className="w-full" disabled={signup.isPending}>
+          {signup.isPending ? t`Sending…` : t`Create account`}
         </Button>
       </form>
-      <p className="text-sm text-fg-muted">
-        <Link to="/login" className="underline underline-offset-4">
-          <Trans>Already have an account? Sign in</Trans>
-        </Link>
-      </p>
     </AuthLayout>
   )
 }

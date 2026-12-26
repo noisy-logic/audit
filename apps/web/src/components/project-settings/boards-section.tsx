@@ -4,12 +4,11 @@ import { useState, type FormEvent } from "react"
 import type { ProjectId } from "@audit/domain/ids"
 import type { Board } from "@audit/domain/projects/schema"
 import { Button } from "@audit/ui/button.tsx"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
 import { callApi } from "../../lib/api.ts"
 import { boardsQuery, keys } from "../../lib/queries.ts"
-import { ErrorMessage, LoadingRows } from "../feedback.tsx"
+import { ErrorMessage, LoadingRows, SettingsCard } from "../feedback.tsx"
 import { formValue, TextField } from "../form.tsx"
 import { BoardColumns } from "./board-columns.tsx"
 import { invalidateBoards } from "./invalidate.ts"
@@ -32,36 +31,29 @@ export function BoardsSection({ projectId }: { readonly projectId: ProjectId }) 
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Boards</Trans>
-        </CardTitle>
-        <CardDescription>
-          <Trans>Boards group the columns and tasks of this project.</Trans>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {boards.isPending && <LoadingRows />}
-        {boards.isError && <ErrorMessage error={boards.error} />}
-        {boards.data?.map((board) => (
-          <BoardSettings key={`${board.id}:${board.version}`} board={board} />
-        ))}
-        <form className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" onSubmit={onCreate}>
-          <TextField
-            name="board-name"
-            width="md"
-            label={t`New board name`}
-            required
-            maxLength={120}
-          />
-          <Button type="submit" disabled={create.isPending}>
-            <Trans>Create board</Trans>
-          </Button>
-        </form>
-        {create.error !== null && <ErrorMessage error={create.error} />}
-      </CardContent>
-    </Card>
+    <SettingsCard
+      title={t`Boards`}
+      description={t`Boards group the columns and tasks of this project.`}
+    >
+      {boards.isPending && <LoadingRows />}
+      {boards.isError && <ErrorMessage error={boards.error} />}
+      {boards.data?.map((board) => (
+        <BoardSettings key={`${board.id}:${board.version}`} board={board} />
+      ))}
+      <form className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" onSubmit={onCreate}>
+        <TextField
+          name="board-name"
+          width="md"
+          label={t`New board name`}
+          required
+          maxLength={120}
+        />
+        <Button type="submit" disabled={create.isPending}>
+          <Trans>Create board</Trans>
+        </Button>
+      </form>
+      {create.error !== null && <ErrorMessage error={create.error} />}
+    </SettingsCard>
   )
 }
 

@@ -5,15 +5,20 @@
  * route renders: the HTML itself, its classic and module scripts, the module preloads Vite
  * injects for the entry's static imports, and the stylesheets. Route chunks and lazily imported
  * libraries (calendar, editor extras, graph, math) are left out on purpose: they load on demand,
- * and this check exists so they stay that way. Sizes are gzip level 9, as served.
+ * and this check exists so they stay that way. The translations are budgeted apart: each reader
+ * downloads one catalog, their own language. Sizes are gzip level 9, as served.
  *
  * Run `bun run build:web` first. `--json` prints the measurement for tooling.
  */
+import { Glob } from "bun"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 
-/** The Part 2 budget for the shell, in gzipped bytes. */
-export const SHELL_BUDGET = 300 * 1024
+/** The budget for the shell without translations, in gzipped bytes. */
+export const SHELL_BUDGET = 280 * 1024
+
+/** The budget for each language's catalog, in gzipped bytes. */
+export const CATALOG_BUDGET = 45 * 1024
 
 const ASSET_REFERENCE =
   /<(?:script[^>]*\ssrc|link[^>]*\srel="(?:modulepreload|stylesheet)"[^>]*\shref)="([^"]+)"/g
@@ -45,6 +50,17 @@ export const measureShell = async (dist: string): Promise<ReadonlyArray<ShellAss
     assets.push({ path, gzipBytes: gzipSize(await file.bytes()) })
   }
   return assets
+}
+
+/** Measures the catalogs of a built `dist` directory, one per language. */
+export const measureCatalogs = async (dist: string): Promise<ReadonlyArray<ShellAsset>> => {
+  const files = await Array.fromAsync(new Glob("assets/locale-*.js").scan(dist))
+  return Promise.all(
+    files.toSorted().map(async (file) => ({
+      path: `/${file}`,
+      gzipBytes: gzipSize(await Bun.file(join(dist, file)).bytes()),
+    })),
+  )
 }
 
 /**
@@ -82,13 +98,17 @@ if (import.meta.main) {
   }
   const assets = await measureShell(dist)
   const total = assets.reduce((sum, asset) => sum + asset.gzipBytes, 0)
+  const catalogs = await measureCatalogs(dist)
   if (process.argv.includes("--json")) {
-    console.log(JSON.stringify({ total, budget: SHELL_BUDGET, assets }))
+    console.log(JSON.stringify({ total, budget: SHELL_BUDGET, assets, catalogs }))
   } else {
     for (const asset of assets.toSorted((a, b) => b.gzipBytes - a.gzipBytes)) {
       console.log(`${kb(asset.gzipBytes).padStart(10)}  ${asset.path}`)
     }
     console.log(`${kb(total).padStart(10)}  app shell, gzipped (budget ${kb(SHELL_BUDGET)})`)
+    for (const { path, gzipBytes } of catalogs) {
+      console.log(`${kb(gzipBytes).padStart(10)}  ${path} (budget ${kb(CATALOG_BUDGET)})`)
+    }
   }
   const leaked = await lazyLibrariesInShell(dist, assets)
   for (const entry of leaked) {
@@ -99,5 +119,15 @@ if (import.meta.main) {
       `The app shell is ${kb(total - SHELL_BUDGET)} over its ${kb(SHELL_BUDGET)} budget.`,
     )
   }
-  if (total > SHELL_BUDGET || leaked.length > 0) process.exit(1)
+  const heavy = catalogs.filter((catalog) => catalog.gzipBytes > CATALOG_BUDGET)
+  for (const { path, gzipBytes } of heavy) {
+    console.error(
+      `${path} is ${kb(gzipBytes - CATALOG_BUDGET)} over its ${kb(CATALOG_BUDGET)} budget.`,
+    )
+  }
+  // A catalog in the shell, or renamed, would escape its budget.
+  if (catalogs.length === 0) console.error("No assets/locale-*.js file: the catalogs moved.")
+  if (total > SHELL_BUDGET || leaked.length > 0 || heavy.length > 0 || catalogs.length === 0) {
+    process.exit(1)
+  }
 }
