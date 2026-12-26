@@ -1,0 +1,229 @@
+// Named parts, not the `Dialog` namespace: Kobalte builds `AlertDialog` by assigning its parts onto
+// the same root function, so once alert-dialog loads, `Dialog.Content` is the alert one.
+import * as Base from "@kobalte/core/dialog"
+import CornerDownLeft from "lucide-solid/icons/corner-down-left"
+import Search from "lucide-solid/icons/search"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+  type JSX,
+} from "solid-js"
+import type { Icon } from "./button.tsx"
+import { createReturnFocus } from "./return-focus.ts"
+import { cx, kbd } from "./recipes.ts"
+import { useStrings } from "./strings.tsx"
+
+export type CommandItem = {
+  id: string
+  label: string
+  icon?: Icon
+  /** Muted text after the label (the area, a path). */
+  hint?: string
+  /** Shortcut shown at the end. */
+  shortcut?: string
+  /** Extra words that match this item. */
+  keywords?: ReadonlyArray<string>
+  onSelect: () => void
+}
+
+export type CommandGroup = { label: string; items: ReadonlyArray<CommandItem> }
+
+export type CommandPaletteProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Names the dialog and the input. */
+  label: string
+  placeholder: string
+  query: string
+  onQueryChange: (query: string) => void
+  /** Groups to show; filtered by the query unless `filter` is false (the caller searched). */
+  groups: ReadonlyArray<CommandGroup>
+  filter?: boolean
+  /** Shown with an empty query, under the results ("Search tips": `doc:`, `task:`). */
+  tips?: JSX.Element
+  empty?: JSX.Element
+}
+
+const matches = (item: CommandItem, query: string) => {
+  const needle = query.trim().toLowerCase()
+  if (needle === "") return true
+  return [item.label, item.hint ?? "", ...(item.keywords ?? [])].some((text) =>
+    text.toLowerCase().includes(needle),
+  )
+}
+
+/**
+ * The command palette: a 672 px layered dialog 10 vh from the top. The input keeps focus; ↑/↓ move
+ * the highlighted option (`aria-activedescendant`), Enter runs it, Escape closes.
+ */
+export const CommandPalette = (props: CommandPaletteProps) => {
+  const strings = useStrings()
+  const id = createUniqueId()
+  const returnFocus = createReturnFocus(() => props.open)
+  const groups = createMemo(() =>
+    props.groups
+      .map((group) => ({
+        label: group.label,
+        items:
+          props.filter === false
+            ? group.items
+            : group.items.filter((item) => matches(item, props.query)),
+      }))
+      .filter((group) => group.items.length > 0),
+  )
+  const flat = createMemo(() => groups().flatMap((group) => group.items))
+  const [active, setActive] = createSignal(0)
+  createEffect(() => {
+    flat()
+    setActive(0)
+  })
+  const optionId = (item: CommandItem) => `${id}-${item.id}`
+  createEffect(() => {
+    const item = flat()[active()]
+    if (item) document.getElementById(optionId(item))?.scrollIntoView({ block: "nearest" })
+  })
+  const run = (item: CommandItem | undefined) => {
+    if (item === undefined) return
+    props.onOpenChange(false)
+    item.onSelect()
+  }
+  return (
+    <Base.Root open={props.open} onOpenChange={props.onOpenChange}>
+      <Base.Portal>
+        <Base.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion" />
+        <div class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-(--dialog-top)">
+          <Base.Content
+            aria-label={props.label}
+            onCloseAutoFocus={returnFocus}
+            class="flex max-h-(--dialog-max) w-full max-w-dialog-lg flex-col overflow-hidden rounded-xl bg-elevated shadow-dialog ring-1 ring-line outline-none popup-motion"
+          >
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface ring-1 ring-fill">
+              <div class="flex h-11.5 shrink-0 items-center gap-3 border-b border-hairline px-4">
+                <Search size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                <input
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-controls={`${id}-list`}
+                  aria-autocomplete="list"
+                  aria-activedescendant={
+                    flat()[active()] ? optionId(flat()[active()] as CommandItem) : undefined
+                  }
+                  aria-label={props.label}
+                  placeholder={props.placeholder}
+                  value={props.query}
+                  onInput={(event) => props.onQueryChange(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    const count = flat().length
+                    if (event.key === "ArrowDown" && count > 0) setActive((active() + 1) % count)
+                    else if (event.key === "ArrowUp" && count > 0)
+                      setActive((active() - 1 + count) % count)
+                    else if (event.key === "Home" && event.ctrlKey) setActive(0)
+                    else if (event.key === "End" && event.ctrlKey) setActive(count - 1)
+                    else if (event.key === "Enter") run(flat()[active()])
+                    else return
+                    event.preventDefault()
+                  }}
+                  class="h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-placeholder"
+                />
+                <kbd class={kbd}>Esc</kbd>
+              </div>
+              <div
+                id={`${id}-list`}
+                role="listbox"
+                aria-label={props.label}
+                class="min-h-0 flex-1 overflow-y-auto p-2 scroll-quiet"
+              >
+                <For each={groups()}>
+                  {(group) => {
+                    const labelId = `${id}-${group.label}`
+                    return (
+                      <div role="group" aria-labelledby={labelId} class="pb-1">
+                        <p
+                          id={labelId}
+                          role="presentation"
+                          class="px-2 pt-2 pb-1 text-xs font-semibold text-fg-subtle"
+                        >
+                          {group.label}
+                        </p>
+                        <For each={group.items}>
+                          {(item) => {
+                            const highlighted = () => flat()[active()]?.id === item.id
+                            return (
+                              // Options are reached from the input (aria-activedescendant), so they take neither focus nor keys.
+                              // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
+                              <div
+                                id={optionId(item)}
+                                role="option"
+                                aria-selected={highlighted()}
+                                data-highlighted={highlighted() || undefined}
+                                class="flex min-h-9.5 cursor-default items-center gap-3 rounded-lg px-2 py-1.5 text-base text-fg data-highlighted:bg-tint pointer-coarse:min-h-11"
+                                onPointerMove={() => setActive(flat().indexOf(item))}
+                                onClick={() => run(item)}
+                              >
+                                <Show when={item.icon}>
+                                  {(icon) => {
+                                    const Glyph = icon()
+                                    return (
+                                      <Glyph
+                                        size={16}
+                                        aria-hidden="true"
+                                        class="shrink-0 text-fg-subtle"
+                                      />
+                                    )
+                                  }}
+                                </Show>
+                                <span class="min-w-0 truncate">{item.label}</span>
+                                <Show when={item.hint}>
+                                  <span class="min-w-0 truncate text-sm text-fg-subtle">
+                                    {item.hint}
+                                  </span>
+                                </Show>
+                                <span class="ms-auto flex shrink-0 items-center gap-2">
+                                  <Show when={item.shortcut}>
+                                    <span class="text-xs text-fg-subtle">{item.shortcut}</span>
+                                  </Show>
+                                  <CornerDownLeft
+                                    size={14}
+                                    aria-hidden="true"
+                                    class={cx("text-fg-subtle", !highlighted() && "invisible")}
+                                  />
+                                </span>
+                              </div>
+                            )
+                          }}
+                        </For>
+                      </div>
+                    )
+                  }}
+                </For>
+                <Show when={flat().length === 0}>
+                  {props.empty ?? (
+                    <p class="px-2 py-6 text-center text-base text-fg-subtle">
+                      {strings.noResults}
+                    </p>
+                  )}
+                </Show>
+                <Show when={props.query === "" && props.tips}>{props.tips}</Show>
+              </div>
+            </div>
+            <div class="flex h-11 shrink-0 items-center gap-4 px-4 text-xs text-fg-subtle max-sm:hidden">
+              <span class="inline-flex items-center gap-1">
+                <kbd class={kbd}>↑</kbd>
+                <kbd class={kbd}>↓</kbd>
+                {strings.toNavigate}
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <kbd class={kbd}>↵</kbd>
+                {strings.toSelect}
+              </span>
+            </div>
+          </Base.Content>
+        </div>
+      </Base.Portal>
+    </Base.Root>
+  )
+}

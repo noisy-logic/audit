@@ -1,0 +1,62 @@
+/**
+ * Swipe to dismiss for sheets and drawers: the surface follows the finger 1:1 and is dismissed on
+ * a fling (velocity above 0.11 px/ms) or past a third of its size; otherwise it springs back.
+ * Pointer capture keeps the drag alive outside the handle; a second finger is ignored.
+ */
+export const createSheetDrag = (axis: "y" | "x-left", onDismiss: () => void) => {
+  let surface: HTMLElement | undefined
+  let start = 0
+  let startTime = 0
+  let pointer: number | null = null
+  let distance = 0
+
+  const offset = (event: PointerEvent) => {
+    const moved = axis === "y" ? event.clientY - start : start - event.clientX
+    // Past the open position the surface moves less the further it is pulled.
+    return moved < 0 ? -Math.sqrt(-moved) * 2 : moved
+  }
+
+  const place = (value: number) => {
+    if (surface === undefined) return
+    surface.style.transform =
+      value === 0 ? "" : axis === "y" ? `translateY(${value}px)` : `translateX(${-value}px)`
+  }
+
+  return {
+    /** Marks the element that moves. */
+    surface: (element: HTMLElement) => {
+      surface = element
+    },
+    onPointerDown: (event: PointerEvent) => {
+      if (pointer !== null || event.button !== 0) return
+      pointer = event.pointerId
+      start = axis === "y" ? event.clientY : event.clientX
+      startTime = event.timeStamp
+      distance = 0
+      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+      if (surface !== undefined) surface.style.transition = "none"
+    },
+    onPointerMove: (event: PointerEvent) => {
+      if (event.pointerId !== pointer) return
+      distance = offset(event)
+      place(distance)
+    },
+    onPointerUp: (event: PointerEvent) => {
+      if (event.pointerId !== pointer || surface === undefined) return
+      pointer = null
+      const size = axis === "y" ? surface.offsetHeight : surface.offsetWidth
+      const velocity = distance / Math.max(1, event.timeStamp - startTime)
+      surface.style.transition = "transform 200ms var(--ease-out)"
+      if (distance > size / 3 || velocity > 0.11) {
+        onDismiss()
+        // The exit animation takes over from where the finger left the surface.
+        surface.style.transition = ""
+      } else place(0)
+    },
+    onPointerCancel: () => {
+      pointer = null
+      if (surface !== undefined) surface.style.transition = "transform 200ms var(--ease-out)"
+      place(0)
+    },
+  }
+}

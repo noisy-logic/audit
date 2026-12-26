@@ -1,0 +1,93 @@
+import { describe, expect, test } from "bun:test"
+import { createSignal } from "solid-js"
+import { Button } from "../src/button.tsx"
+import { ConfirmDialog, Dialog, TypedConfirmDialog } from "../src/dialog.tsx"
+import { Field, Input } from "../src/field.tsx"
+import { expectFocus, focused, render, settle } from "./dom.ts"
+
+describe("Dialog", () => {
+  test("traps Tab inside, closes on Escape and gives focus back to what opened it", async () => {
+    const [open, setOpen] = createSignal(false)
+    const { screen, user } = render(() => (
+      <>
+        <Button onClick={() => setOpen(true)}>Rename</Button>
+        <Dialog
+          open={open()}
+          onOpenChange={setOpen}
+          title="Rename project"
+          description="Links keep working."
+          footer={<Button variant="primary">Save</Button>}
+        >
+          <Field label="Name">
+            <Input value="Website" />
+          </Field>
+        </Dialog>
+      </>
+    ))
+    const opener = screen.getByRole("button", { name: "Rename" })
+    await user.click(opener)
+    await settle()
+    const dialog = screen.getByRole("dialog", { name: "Rename project" })
+    expect(dialog.getAttribute("aria-describedby")).toBe(screen.getByText("Links keep working.").id)
+    expect(dialog.contains(focused())).toBe(true)
+    for (let step = 0; step < 4; step++) {
+      await user.tab()
+      expect(dialog.contains(focused())).toBe(true)
+    }
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expectFocus(opener)
+  })
+})
+
+describe("ConfirmDialog", () => {
+  test("is an alert dialog; confirming runs the action and closes it", async () => {
+    const [open, setOpen] = createSignal(true)
+    let confirmed = 0
+    const { screen, user } = render(() => (
+      <ConfirmDialog
+        open={open()}
+        onOpenChange={setOpen}
+        title="Delete WEB-128?"
+        description="This cannot be undone."
+        confirmLabel="Delete task"
+        danger
+        onConfirm={() => {
+          confirmed++
+        }}
+      />
+    ))
+    await settle()
+    expect(screen.getByRole("alertdialog", { name: "Delete WEB-128?" })).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "Delete task" }))
+    await settle()
+    expect(confirmed).toBe(1)
+    expect(open()).toBe(false)
+  })
+})
+
+describe("TypedConfirmDialog", () => {
+  test("the confirm button stays disabled until the exact name is typed", async () => {
+    const [open, setOpen] = createSignal(true)
+    const { screen, user } = render(() => (
+      <TypedConfirmDialog
+        open={open()}
+        onOpenChange={setOpen}
+        title="Delete project?"
+        description="Everything in it is deleted."
+        confirmLabel="Delete project"
+        name="website-relaunch"
+        onConfirm={() => {}}
+      />
+    ))
+    await settle()
+    const confirm = screen.getByRole("button", { name: "Delete project" }) as HTMLButtonElement
+    const input = screen.getByRole("textbox", { name: "Type website-relaunch to confirm" })
+    expect(confirm.disabled).toBe(true)
+    await user.type(input, "website")
+    expect(confirm.disabled).toBe(true)
+    await user.type(input, "-relaunch")
+    expect(confirm.disabled).toBe(false)
+  })
+})
