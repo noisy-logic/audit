@@ -334,6 +334,11 @@ export const ComponentContributions = Schema.Struct({
   /** It adds demo data when the workspace is seeded with demo content. */
   seed: Schema.optionalKey(Schema.Boolean),
   /**
+   * It is a sign-in provider (`host.auth.provider`), registered under the component's id. Only a
+   * `boot` component may be one.
+   */
+  signIn: Schema.optionalKey(Schema.Boolean),
+  /**
    * Public paths outside `/hooks/<id>` that stay stable (an old feed address), served by its hook
    * of the same path.
    */
@@ -529,6 +534,8 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
   }
   if (manifest.phase === "boot" && manifest.server === undefined)
     return "a boot component needs a server module"
+  if (contributes.signIn === true && manifest.phase !== "boot")
+    return 'a sign-in provider (contributes.signIn) loads before sign-in: set "phase": "boot"'
   return undefined
 }
 

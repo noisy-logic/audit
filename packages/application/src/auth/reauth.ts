@@ -20,12 +20,14 @@ import type { UserId } from "@audit/domain/ids"
 import { Effect, Schema, Semaphore } from "effect"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
+import { IdentityReads } from "../identity/ports.ts"
 import { CurrentSession } from "../identity/sessions.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
 import { generateToken, sha256Hex } from "../shared/tokens.ts"
 import { record } from "../trail.ts"
 import { AuthStore } from "./ports.ts"
 import { AuthProviders } from "./provider.ts"
+import { openSettings } from "./provider-settings.ts"
 
 /** Refused confirmations allowed per person; past them, no credential is even checked. */
 export const REAUTH_BUCKET = "reauth"
@@ -153,10 +155,16 @@ const check = (userId: UserId, input: ReauthenticateInput) =>
         field: "password",
       })
     }
-    const outcome = yield* provider.reauthenticate(session.subject, {
-      ...(input.password === undefined ? {} : { password: input.password }),
-      ...(input.code === undefined ? {} : { code: input.code }),
-    })
+    const account = yield* (yield* IdentityReads).findAccount(userId)
+    if (account === undefined) return yield* refuse(input.action, "The session ended")
+    const outcome = yield* provider.reauthenticate(
+      session.subject,
+      {
+        ...(input.password === undefined ? {} : { password: input.password }),
+        ...(input.code === undefined ? {} : { code: input.code }),
+      },
+      { email: account.email, settings: yield* openSettings(provider.id, state.settings) },
+    )
     if (outcome === "ok") {
       // The provider may have answered after a switch: its word counts for nothing then.
       if ((yield* store.state()).epoch !== state.epoch) {

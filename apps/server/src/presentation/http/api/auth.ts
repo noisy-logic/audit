@@ -28,6 +28,7 @@ import {
 } from "@audit/application/auth/sign-in"
 import {
   activateProvider,
+  checkConnection,
   linkOwnerFromTest,
   authOverview,
   dryRun,
@@ -110,6 +111,7 @@ export const authAdminHandlers: GroupHandlers<"authAdmin", HandlerServices> = {
     ),
   test: ({ params, payload }) =>
     Effect.flatMap(providerRequest, (request) => testSignIn(params.providerId, payload, request)),
+  check: ({ params }) => checkConnection(params.providerId),
   dryRun: ({ params }) => dryRun(params.providerId),
   linkOwner: ({ params }) =>
     Effect.flatMap(reauthProof, (proof) =>

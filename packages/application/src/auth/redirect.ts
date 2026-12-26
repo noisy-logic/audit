@@ -34,6 +34,7 @@ import {
   SIGN_IN_BUCKET,
   type SignInRequest,
 } from "./sign-in.ts"
+import { openSettings } from "./provider-settings.ts"
 import { activeProvider, configDigest } from "./state.ts"
 import { recordTest } from "./switching.ts"
 
@@ -69,15 +70,15 @@ interface FlowData {
 const flowProvider = (purpose: RedirectPurpose, testing: string | undefined) =>
   Effect.gen(function* () {
     if (purpose !== "test") {
-      const { provider, state } = yield* activeProvider
-      return { provider, settings: state.settings, issuer: state.issuer, digest: state.digest }
+      const { provider, state, settings } = yield* activeProvider
+      return { provider, settings, issuer: state.issuer, digest: state.digest }
     }
     const provider = testing === undefined ? undefined : (yield* AuthProviders).get(testing)
     if (provider === undefined) {
       return yield* new ValidationError({ message: "No such sign-in provider", field: "provider" })
     }
     const draft = yield* (yield* AuthStore).providerSettings(provider.id)
-    const configured = yield* provider.configure(draft.settings)
+    const configured = yield* provider.configure(yield* openSettings(provider.id, draft.settings))
     return {
       provider,
       settings: configured.settings,
@@ -220,6 +221,7 @@ export const finishRedirect = (
       nonce: data.nonce,
       codeVerifier: data.codeVerifier,
       authenticatedAfter: data.purpose === "reauthenticate" ? flow.createdAt : null,
+      request,
     })
     if (identity === null || identity.issuer !== data.issuer) return failBack("refused")
 
@@ -258,6 +260,7 @@ export const finishRedirect = (
     const tested = yield* recordTest({
       provider,
       digest: data.digest,
+      settings,
       identity,
       owner: { userId: owner.userId, sessionId: owner.sessionId },
       passwordHash: null,

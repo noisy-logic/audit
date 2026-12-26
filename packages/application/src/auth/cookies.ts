@@ -20,6 +20,12 @@ import { generateToken, sha256Hex } from "../shared/tokens.ts"
 /** Set by the HTTP layer from the socket or the trusted proxy; anything a client sent is dropped. */
 export const CLIENT_IP_HEADER = "x-audit-client-ip"
 
+/**
+ * The browser's `Sec-CH-UA-Platform`, set by the HTTP layer, which drops the original: only
+ * provider components read it (for a server that binds sessions to it), nothing binds to it here.
+ */
+export const CLIENT_PLATFORM_HEADER = "x-audit-client-platform"
+
 const secure = (url: URL) => url.protocol === "https:"
 
 export const sessionCookieName = (url: URL): string =>
@@ -28,6 +34,10 @@ export const sessionCookieName = (url: URL): string =>
 /** The pre-login cookie a redirect's state is bound to. */
 export const flowCookieName = (url: URL): string =>
   secure(url) ? "__Host-audit_flow" : "audit_flow"
+
+/** The pre-login cookie a provider component's pending second step is kept in, sealed. */
+export const stepCookieName = (url: URL): string =>
+  secure(url) ? "__Host-audit_auth_step" : "audit_auth_step"
 
 /** At most this many cookies of one name are tried, so a flood of them costs nothing. */
 const MAX_CANDIDATES = 4

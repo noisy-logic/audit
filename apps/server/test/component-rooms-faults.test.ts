@@ -9,6 +9,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { ComponentRuntime, ComponentStore } from "@audit/application/components/ports"
 import { CurrentActor } from "@audit/domain/actor"
 import { componentRuntimeLayer } from "@audit/infrastructure/components/runtime"
+import { AuthProviders } from "@audit/application/auth/provider"
+import { providerHttpLayer } from "@audit/infrastructure/auth/provider-http"
 import { Effect, Layer, ManagedRuntime, Redacted } from "effect"
 import { join } from "node:path"
 import pkg from "../package.json" with { type: "json" }
@@ -246,6 +248,12 @@ describe("the report's operator command and demo data", () => {
   test("demo data is added with Rooms' service, by a runtime that runs no component", async () => {
     const runtime = ManagedRuntime.make(
       componentRuntimeLayer({ version: pkg.version, worker: false }).pipe(
+        Layer.provide(
+          Layer.merge(
+            AuthProviders.layer({ recoveryMode: false }),
+            providerHttpLayer({ allowPrivate: false }),
+          ),
+        ),
         Layer.provideMerge(makeInfrastructureLayer(server.db.config)),
         Layer.orDie,
       ),

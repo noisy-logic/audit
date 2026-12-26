@@ -1,4 +1,4 @@
-import { CLIENT_IP_HEADER } from "@audit/application/auth/cookies"
+import { CLIENT_IP_HEADER, CLIENT_PLATFORM_HEADER } from "@audit/application/auth/cookies"
 import type { MiddlewareHandler } from "hono"
 import type { AppEnv } from "../env.ts"
 
@@ -43,11 +43,16 @@ export const clientIp =
  * - the client address is the resolved one, replacing whatever the client sent;
  * - `Sec-CH-UA-Platform` is dropped, because browsers send it on fetches but not on WebSocket
  *   upgrades, service worker requests or downloads. The user agent names the platform anyway.
+ *   Its value moves to a header of the app's own (`CLIENT_PLATFORM_HEADER`), which nothing binds
+ *   to: a provider component asking a better-auth-scjwt server for this browser must send it.
  */
 export const sessionHeaders = (source: Headers, ip: string | undefined): Headers => {
   const headers = new Headers(source)
+  const platform = headers.get("sec-ch-ua-platform")
   headers.delete(CLIENT_IP_HEADER)
+  headers.delete(CLIENT_PLATFORM_HEADER)
   headers.delete("sec-ch-ua-platform")
   if (ip !== undefined) headers.set(CLIENT_IP_HEADER, ip)
+  if (platform !== null) headers.set(CLIENT_PLATFORM_HEADER, platform)
   return headers
 }

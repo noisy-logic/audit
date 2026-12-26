@@ -24,7 +24,7 @@ import { emit, record } from "../trail.ts"
 import { AuthStore } from "./ports.ts"
 import { AuthProviders } from "./provider.ts"
 import { countRefusedPassword, passwordGuessesLeft } from "./reauth.ts"
-import { activeProvider } from "./state.ts"
+import { activeProvider, settingsIfActive } from "./state.ts"
 import { cookieValues, sessionCookieName } from "./cookies.ts"
 import type { Issued, SignInRequest } from "./sign-in.ts"
 
@@ -57,7 +57,9 @@ const endProviderSessions = (ended: Ended) =>
     const providers = yield* AuthProviders
     for (const { provider, ref } of ended) {
       const end = providers.get(provider)?.endSession
-      if (ref !== null && end !== undefined) yield* end(ref).pipe(Effect.ignore)
+      if (ref !== null && end !== undefined) {
+        yield* end(ref, yield* settingsIfActive(provider)).pipe(Effect.ignore)
+      }
     }
   })
 
@@ -244,14 +246,14 @@ const passwordWasReset = Command.make("auth.password_reset", {
 export const resetPassword = (input: PasswordResetInput, request: SignInRequest) =>
   Effect.gen(function* () {
     yield* assertPasswordAllowed(input.password)
-    const { provider, state } = yield* activeProvider
+    const { provider, state, settings } = yield* activeProvider
     if (provider.resetPassword === undefined) {
       return yield* new ValidationError({
         message: "The sign-in provider has no password resets here",
         field: "token",
       })
     }
-    const subject = yield* provider.resetPassword(input.token, input.password, request)
+    const subject = yield* provider.resetPassword(input.token, input.password, request, settings)
     if (subject === null) {
       return yield* new ValidationError({
         message: "The link is invalid or expired",

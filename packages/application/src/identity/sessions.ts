@@ -22,6 +22,8 @@ import { isPrivileged } from "@audit/domain/permissions"
 import { Context, Effect, Layer, Redacted } from "effect"
 import { AuthStore, type SessionLookup, type SessionRecord } from "../auth/ports.ts"
 import { AuthProviders } from "../auth/provider.ts"
+import { openSettings } from "../auth/provider-settings.ts"
+import { settingsIfActive } from "../auth/state.ts"
 import {
   assessBinding,
   bindingOf,
@@ -33,6 +35,7 @@ import {
 } from "../auth/cookies.ts"
 import { Authz } from "../authz.ts"
 import { AppConfig } from "../shared/config.ts"
+import { Secrets } from "../shared/secrets.ts"
 import { sha256Hex } from "../shared/tokens.ts"
 import { IdentityReads } from "./ports.ts"
 
@@ -140,6 +143,7 @@ export const sessionsLayer = Layer.effect(
     const authz = yield* Authz
     const config = yield* AppConfig
     const providers = yield* AuthProviders
+    const secrets = yield* Secrets
     const secret = Redacted.value(config.secretKey)
     const cookieName = sessionCookieName(config.url)
     /** Sessions whose provider is being asked right now: one call in flight per session. */
@@ -173,7 +177,11 @@ export const sessionsLayer = Layer.effect(
         const ended = yield* store.revokeSession(session.id, new Date())
         const provider = ended === undefined ? undefined : providers.get(ended.provider)
         if (ended?.ref != null && provider?.endSession !== undefined) {
-          yield* provider.endSession(ended.ref).pipe(Effect.ignore)
+          const settings = yield* settingsIfActive(provider.id).pipe(
+            Effect.provideService(Secrets, secrets),
+            Effect.provideService(AuthStore, store),
+          )
+          yield* provider.endSession(ended.ref, settings).pipe(Effect.ignore)
         }
         return yield* unauthorized(message)
       })
@@ -187,7 +195,10 @@ export const sessionsLayer = Layer.effect(
           return yield* new AuthUnavailable({ message: "The sign-in provider is not loaded" })
         }
         if (session.providerSessionRef === null) return "revoked" as const
-        const answer = yield* provider.revalidate(session.providerSessionRef, state.settings)
+        const opened = yield* openSettings(provider.id, state.settings).pipe(
+          Effect.provideService(Secrets, secrets),
+        )
+        const answer = yield* provider.revalidate(session.providerSessionRef, opened)
         if (answer === "valid") {
           yield* store.setRevalidateAfter(
             session.id,

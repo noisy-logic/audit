@@ -36,6 +36,7 @@ import {
   type SetCookies,
   type SignInStep,
 } from "./provider.ts"
+import { openSettings } from "./provider-settings.ts"
 import { activeProvider } from "./state.ts"
 
 /** The failure limits shared by every sign-in of this process. */
@@ -223,7 +224,9 @@ export const finishSignIn = (
     if (established._tag === "Refused") {
       // The provider's own session behind a refused sign-in must not outlive it.
       if (identity.sessionRef !== null && provider.endSession !== undefined) {
-        yield* provider.endSession(identity.sessionRef).pipe(Effect.ignore)
+        yield* provider
+          .endSession(identity.sessionRef, yield* openSettings(provider.id, state.settings))
+          .pipe(Effect.ignore)
       }
       return established
     }
@@ -315,7 +318,7 @@ export const describeSignIn = Effect.gen(function* () {
       secondFactor: [],
     } satisfies SignInDescription
   }
-  const described = provider.describe(state.settings)
+  const described = provider.describe(yield* openSettings(provider.id, state.settings))
   return {
     provider: provider.id,
     label: provider.label,
@@ -333,11 +336,11 @@ export const signInWithCredentials = (input: CredentialsSignInInput, request: Si
     yield* limiter.check(SIGN_IN_BUCKET, ip)
     const locked = guard.lockout.lockedFor(input.email, ip)
     if (locked !== null) return yield* new RateLimited({ retryAfterSeconds: locked })
-    const { provider, state } = yield* activeProvider
+    const { provider, state, settings } = yield* activeProvider
     if (provider.signInCredentials === undefined) return yield* unsupported("a password form")
     const step = yield* provider.signInCredentials(
       { email: input.email, password: input.password },
-      state.settings,
+      settings,
       request,
     )
     // A second step would tell a deactivated person's right password from a wrong one: they get
@@ -355,11 +358,12 @@ export const signInSecondFactor = (input: SecondFactorInput, request: SignInRequ
   Effect.gen(function* () {
     const limiter = yield* RateLimiter
     yield* limiter.check(SECOND_FACTOR_BUCKET, clientAddress(request))
-    const { provider, state } = yield* activeProvider
+    const { provider, state, settings } = yield* activeProvider
     if (provider.secondFactor === undefined) return yield* unsupported("a second step")
     const step = yield* provider.secondFactor(
       { method: input.method, code: input.code, trustDevice: input.trustDevice === true },
       request,
+      settings,
     )
     return yield* completeStep(provider, state, step, request, null)
   })
@@ -391,9 +395,9 @@ export const requestPasswordReset = (email: string, request: SignInRequest) =>
     if (!guard.resetRequests.allow(email)) {
       return yield* new RateLimited({ retryAfterSeconds: 3600 })
     }
-    const { provider } = yield* activeProvider
+    const { provider, settings } = yield* activeProvider
     if (provider.requestPasswordReset === undefined) return yield* unsupported("password resets")
-    yield* provider.requestPasswordReset(email, request)
+    yield* provider.requestPasswordReset(email, request, settings)
   })
 
 export type SignInFailure = Unauthorized | RateLimited | AuthUnavailable | ValidationError

@@ -39,7 +39,7 @@ const call = (url: string, options: { allowPrivate: boolean; resolve: () => Prom
       .fetch(url)
       .pipe(
         Effect.map(() => "reached"),
-        Effect.catch(() => Effect.succeed("refused")),
+        Effect.catch((error) => Effect.succeed(error.reason)),
       ),
   )
 
@@ -47,7 +47,7 @@ test("plain HTTP reaches only a private address the server allows", async () => 
   const publicHost = async () => ["93.184.216.34"]
   const privateHost = async () => ["10.0.0.5"]
   expect(await call("http://idp.example/token", { allowPrivate: true, resolve: publicHost })).toBe(
-    "refused",
+    "plain_http",
   )
   expect(
     await call("https://idp.example/token", { allowPrivate: false, resolve: publicHost }),
@@ -55,11 +55,14 @@ test("plain HTTP reaches only a private address the server allows", async () => 
   expect(
     await call("http://idp.internal/token", { allowPrivate: true, resolve: privateHost }),
   ).toBe("reached")
+  expect(
+    await call("https://idp.internal/token", { allowPrivate: false, resolve: privateHost }),
+  ).toBe("private")
 })
 
 test("a name server that never answers counts as the provider being down", async () => {
   const silent = () => new Promise<string[]>(() => {})
   expect(await call("https://idp.example/token", { allowPrivate: false, resolve: silent })).toBe(
-    "refused",
+    "unresolved",
   )
 })

@@ -130,6 +130,13 @@ export interface AuthStoreShape {
   readonly raiseEpoch: () => Effect.Effect<number>
 
   readonly providerSettings: (provider: string) => Effect.Effect<ProviderSettingsRecord>
+  /** Every provider's saved draft, for `audit rotate-secret`. */
+  readonly listProviderSettings: () => Effect.Effect<ReadonlyArray<ProviderSettingsRecord>>
+  /** Replaces stored settings as they are (resealed), the draft's or the active one's (`null`). */
+  readonly replaceSettings: (
+    provider: string | null,
+    settings: Readonly<Record<string, unknown>>,
+  ) => Effect.Effect<void>
   readonly saveProviderSettings: (
     record: ProviderSettingsRecord,
     updatedBy: UserId | null,

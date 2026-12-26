@@ -9,6 +9,11 @@
  * - enable (migrate, enable, activate), disable, uninstall (code goes, data stays) and purge
  *   (schema and secrets go, confirmed by typing the id).
  *
+ * Boot components (sign-in providers) load before the server listens and only from the bundled
+ * folder: an upload may not be one, nor take the id of one. Their updates are stored at once and
+ * take effect at the next start, migrations included, so sign-in never changes under people
+ * mid-flight; the component signing people in can be neither disabled, uninstalled nor purged.
+ *
  * Installing, updating and enabling need a fresh proof that it is the owner (`consumeProof`). Each
  * step is its own command with its own audit entry, since migrations and activation happen
  * outside the database transaction. A lifecycle change on one instance takes effect on the others
@@ -29,6 +34,7 @@ import { Effect, Schema, Semaphore } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
+import { AuthStore } from "../auth/ports.ts"
 import { consumeProof } from "../auth/reauth.ts"
 import { AppConfig } from "../shared/config.ts"
 import { RoleStore } from "../roles/ports.ts"
@@ -256,7 +262,38 @@ const installed = (id: ComponentId) =>
     return row
   })
 
+/** Refused while the component is the active sign-in provider: nobody could sign in after it. */
+const requireNotSigningIn = (id: ComponentId, change: string) =>
+  Effect.gen(function* () {
+    const state = yield* (yield* AuthStore).state()
+    if (state.provider === id) {
+      return yield* failed(
+        `People sign in through ${id}; switch to another sign-in provider before you ${change} it`,
+      )
+    }
+  })
+
 const appVersion = Effect.map(ComponentRuntime, (runtime) => runtime.version)
+
+/** Whether the bundled folder holds a boot component with this id. */
+const bundledBoot = (id: ComponentId) =>
+  Effect.gen(function* () {
+    const bundles = yield* ComponentBundles
+    const version = yield* appVersion
+    for (const file of yield* bundles.list()) {
+      const zip = yield* bundles.open(file)
+      if (zip === undefined) continue
+      const inspected = yield* inspectPackage(zip, version).pipe(Effect.option)
+      if (
+        inspected._tag === "Some" &&
+        inspected.value.manifest.id === id &&
+        inspected.value.manifest.phase === "boot"
+      ) {
+        return true
+      }
+    }
+    return false
+  })
 
 const toInstalled = (row: StoredComponent, active: ReadonlySet<string>): InstalledComponent => ({
   id: row.id,
@@ -302,6 +339,10 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
     const installedBy = actor._tag === "user" ? actor.userId : null
     const row = { manifest, bytes: inspected.bytes, sha256: inspected.sha256, source, installedBy }
     const existing = yield* store.find(id)
+    // Nor may an upload take the place of one, which would put its code in front of sign-in.
+    if (source !== "bundled" && (existing?.manifest.phase === "boot" || (yield* bundledBoot(id)))) {
+      return yield* failed(`${id} is a bundled component that loads before sign-in`)
+    }
     const order =
       existing === undefined
         ? 1
@@ -352,6 +393,24 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
       return yield* failed(
         `${manifest.name} ${existing.version} is installed; going back to ${manifest.version} is not supported`,
       )
+    }
+
+    // A boot component's update waits for the next start, where its migrations run before it
+    // loads: the version signing people in now keeps running unchanged until then.
+    if (existing.manifest.phase === "boot" || manifest.phase === "boot") {
+      yield* step(
+        "component.updated",
+        id,
+        {
+          from: existing.version,
+          to: manifest.version,
+          source,
+          sha256: inspected.sha256,
+          atRestart: true,
+        },
+        store.savePackage(row, existing.status === "disabled" ? "disabled" : "enabled"),
+      )
+      return yield* describe(id)
     }
 
     // An update: the old version stops while the new one's migrations run.
@@ -462,6 +521,7 @@ export const disableComponent = (id: ComponentId) =>
     const store = yield* ComponentStore
     const runtime = yield* ComponentRuntime
     const row = yield* installed(id)
+    yield* requireNotSigningIn(id, "disable")
     yield* runtime.deactivate(id)
     yield* runtime.retire(id, { dropJobs: false })
     yield* step(
@@ -479,6 +539,7 @@ export const uninstallComponent = (id: ComponentId) =>
     const store = yield* ComponentStore
     const runtime = yield* ComponentRuntime
     const row = yield* installed(id)
+    yield* requireNotSigningIn(id, "uninstall")
     yield* runtime.deactivate(id)
     yield* runtime.retire(id, { dropJobs: true })
     yield* step("component.uninstalled", id, { version: row.version }, store.uninstall(id))
@@ -504,6 +565,7 @@ export const purgeComponent = (id: ComponentId, confirm: string) =>
         field: "component",
       })
     }
+    yield* requireNotSigningIn(id, "purge")
     // Read before its roles go with the purge: their assignments go too.
     const holders = yield* (yield* RoleStore).componentHolders(id)
     // The purge runs on the owner login; the entry is written once it is done.
@@ -641,11 +703,32 @@ export const startComponents = (phase: "boot" | "ready") =>
     // every one registers first, then they activate in dependency order.
     yield* exclusively(
       Effect.gen(function* () {
-        const wanted = (yield* store.list()).filter(
+        const listed = (yield* store.list()).filter(
           (row) =>
             (row.status === "enabled" || row.status === "failed" || row.status === "blocked") &&
             (row.manifest.phase ?? "ready") === phase,
         )
+        // A boot component's update was stored to take effect now: its migrations run first,
+        // and one whose migrations fail stays down with the reason.
+        const wanted: Array<StoredComponent> = []
+        for (const row of listed) {
+          if (phase !== "boot") {
+            wanted.push(row)
+            continue
+          }
+          const migrated = yield* Effect.gen(function* () {
+            const bytes = yield* store.readPackage(row.id)
+            if (bytes === undefined) return yield* failed("Its package is missing")
+            yield* migrate(row.id, yield* inspectPackage(new Blob([bytes]), runtime.version))
+          }).pipe(Effect.result)
+          if (migrated._tag === "Success") wanted.push(row)
+          else {
+            const message = `Its migrations failed: ${migrated.failure.message}`
+            yield* Effect.logError(`Component ${row.id} failed to start`, message)
+            if (row.status !== "failed" || row.lastError !== message)
+              yield* markFailed(row.id, "failed", message)
+          }
+        }
         for (const result of yield* runtime.startAll(wanted)) {
           const row = wanted.find((candidate) => candidate.id === result.id)!
           if (result.outcome === "running") {

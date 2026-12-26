@@ -15,6 +15,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import {
   AuthOverview,
+  ConnectionReport,
   CredentialsSignInInput,
   DryRunReport,
   IdentityLink,
@@ -158,9 +159,9 @@ export const AuthSessionApi = HttpApiGroup.make("authSession")
 const providerParams = { params: { providerId: ProviderId } }
 
 /**
- * The owner's sign-in settings: providers, their settings, the test sign-in, the dry run and the
- * switch. Owner only, also from a recovery session; saving and switching need a `Reauth-Proof`
- * for `auth.settings`.
+ * The owner's sign-in settings: providers, their settings, the connection test, the test sign-in,
+ * the dry run and the switch. Owner only, also from a recovery session; saving and switching need
+ * a `Reauth-Proof` for `auth.settings`. Secret settings are never sent back (`secretsSet`).
  */
 export const AuthAdminApi = HttpApiGroup.make("authAdmin")
   .add(
@@ -182,6 +183,13 @@ export const AuthAdminApi = HttpApiGroup.make("authAdmin")
       ...providerParams,
       payload: TestSignInInput,
       success: TestSignInResult,
+      error: [...CommandErrors, AuthUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("check", "/api/auth/providers/:providerId/check", {
+      ...providerParams,
+      success: ConnectionReport,
       error: [...CommandErrors, AuthUnavailable],
     }),
   )

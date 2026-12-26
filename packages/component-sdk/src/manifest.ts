@@ -156,6 +156,8 @@ export interface ComponentContributions {
   /** `audit component <id> <name> [args…]`. */
   readonly cli?: ReadonlyArray<{ readonly name: string; readonly description: string }>
   readonly seed?: boolean
+  /** It is a sign-in provider (`host.auth.provider`); needs `"phase": "boot"`. */
+  readonly signIn?: boolean
   /** Stable public paths outside `/hooks/<id>`, served by its hook of the same path. */
   readonly aliases?: ReadonlyArray<{ readonly path: string }>
   /** Its tables holding a person's data, by the column naming them (deletion and export). */

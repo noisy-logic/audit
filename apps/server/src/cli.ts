@@ -20,6 +20,8 @@ import pkg from "../package.json" with { type: "json" }
 import { seedDemo } from "@audit/application/dev/seed-demo"
 import { ComponentRuntime, ComponentStore } from "@audit/application/components/ports"
 import { componentRuntimeLayer } from "@audit/infrastructure/components/runtime"
+import { AuthProviders } from "@audit/application/auth/provider"
+import { providerHttpLayer } from "@audit/infrastructure/auth/provider-http"
 import { basename } from "node:path"
 import {
   BackupError,
@@ -142,6 +144,13 @@ const verify = async () => {
 const componentsRuntime = (config: AppConfigShape) =>
   ManagedRuntime.make(
     componentRuntimeLayer({ version: pkg.version, worker: false }).pipe(
+      // Nothing of a provider component runs here; the registry and client only fill the layer.
+      Layer.provide(
+        Layer.merge(
+          AuthProviders.layer({ recoveryMode: config.authRecovery }),
+          providerHttpLayer({ allowPrivate: config.authAllowPrivateUrls }),
+        ),
+      ),
       Layer.provideMerge(makeInfrastructureLayer(config)),
       Layer.orDie,
     ),
@@ -219,7 +228,7 @@ const rotateSecret = async () => {
         .pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
     )
     console.log(
-      `Re-encrypted ${result.aiKeys} AI provider key(s), ${result.componentSecrets} component secret(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}. Everyone signs in again.`,
+      `Re-encrypted ${result.aiKeys} AI provider key(s), ${result.componentSecrets} component secret(s), ${result.providerSecrets} sign-in provider secret(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}. Everyone signs in again.`,
     )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

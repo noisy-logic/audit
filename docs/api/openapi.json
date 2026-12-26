@@ -23,7 +23,17 @@
                       "type": "string"
                     },
                     "label": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -62,6 +72,9 @@
                               },
                               "passwordReset": {
                                 "type": "boolean"
+                              },
+                              "resetUrl": {
+                                "type": "string"
                               }
                             },
                             "required": ["_tag", "fields", "passwordReset"],
@@ -86,7 +99,17 @@
                                 "enum": ["Redirect"]
                               },
                               "label": {
-                                "type": "string"
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  }
+                                ]
                               }
                             },
                             "required": ["_tag", "label"],
@@ -1777,7 +1800,17 @@
                             "type": "string"
                           },
                           "label": {
-                            "type": "string"
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
                           },
                           "active": {
                             "type": "boolean"
@@ -1799,7 +1832,8 @@
                                 "disable_subject",
                                 "list_subjects",
                                 "revalidate",
-                                "reports_mfa"
+                                "reports_mfa",
+                                "connection_test"
                               ]
                             }
                           },
@@ -1813,10 +1847,33 @@
                                 },
                                 "kind": {
                                   "type": "string",
-                                  "enum": ["text", "url", "boolean"]
+                                  "enum": ["text", "url", "boolean", "secret", "list", "number"]
                                 },
                                 "label": {
-                                  "type": "string"
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "help": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
                                 },
                                 "required": {
                                   "type": "boolean"
@@ -1828,6 +1885,12 @@
                           },
                           "settings": {
                             "type": "object"
+                          },
+                          "secretsSet": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "issuer": {
                             "anyOf": [
@@ -1863,6 +1926,7 @@
                           "capabilities",
                           "fields",
                           "settings",
+                          "secretsSet",
                           "issuer",
                           "digest",
                           "linkByEmail",
@@ -2233,6 +2297,166 @@
             }
           },
           "required": true
+        }
+      }
+    },
+    "/api/auth/providers/{providerId}/check": {
+      "post": {
+        "tags": ["authAdmin"],
+        "operationId": "authAdmin.check",
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "message": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["name", "ok", "message"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["provider", "ok", "checks"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AuthUnavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUnavailableEncoded"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -56632,6 +56856,9 @@
                             "maxItems": 20
                           },
                           "seed": {
+                            "type": "boolean"
+                          },
+                          "signIn": {
                             "type": "boolean"
                           },
                           "aliases": {

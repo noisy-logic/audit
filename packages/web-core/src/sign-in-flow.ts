@@ -12,6 +12,7 @@ import type {
   SignInMethod,
   SignInResult,
 } from "@audit/domain/auth/schema"
+import type { LocalizedText } from "@audit/domain/components/manifest"
 import { ApiError, callApi } from "./api.ts"
 
 /** Why the last attempt did not sign in. */
@@ -28,7 +29,8 @@ export type SignInState =
   /** Pick a way to sign in; `problem` explains the previous attempt. */
   | {
       readonly _tag: "Choose"
-      readonly label: string
+      /** The provider's name, one per locale or one for all: the screen picks the reader's. */
+      readonly label: LocalizedText
       readonly methods: ReadonlyArray<SignInMethod>
       readonly busy: boolean
       readonly problem: SignInProblem | null

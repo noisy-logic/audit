@@ -199,6 +199,32 @@ export const AuthStoreLive = Layer.effect(
             })),
             Effect.orDie,
           ),
+      listProviderSettings: () =>
+        db
+          .select()
+          .from(authProviderSettings)
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row) => ({
+                provider: row.provider,
+                settings: row.settings,
+                linkByEmail: row.linkByEmail,
+                mfaByProvider: row.mfaByProvider,
+              })),
+            ),
+            Effect.orDie,
+          ),
+      replaceSettings: (provider, settings) =>
+        (provider === null
+          ? db
+              .update(authState)
+              .set({ settings: { ...settings } })
+              .where(eq(authState.id, 1))
+          : db
+              .update(authProviderSettings)
+              .set({ settings: { ...settings } })
+              .where(eq(authProviderSettings.provider, provider))
+        ).pipe(Effect.asVoid, Effect.orDie),
       saveProviderSettings: (record, updatedBy) =>
         db
           .insert(authProviderSettings)
