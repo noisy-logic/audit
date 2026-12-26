@@ -22,6 +22,7 @@ import type {
   AuthIdentity,
   AuthProviderDefinition,
   AuthRequest,
+  AuthSecondFactor,
   AuthSettings,
   AuthStep,
   ComponentAuth,
@@ -355,6 +356,26 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
     }
   }
 
+  /** A code for the second step `state` (from `outcome`) opened, as a step. */
+  const verifyCode = async (
+    config: Config,
+    state: string,
+    method: AuthSecondFactor,
+    code: string,
+    signals: Signals,
+  ): Promise<AuthStep> => {
+    const pending = JSON.parse(state) as PendingStep
+    // A step begun under other settings is not finished under these.
+    if (pending.api !== config.api) return { kind: "invalid" }
+    const path = method === "totp" ? "verify-totp" : "verify-backup-code"
+    const response = await ask(`${config.api}/two-factor/${path}`, {
+      method: "POST",
+      headers: { cookie: pending.cookies, ...browserHeaders(signals) },
+      body: { code },
+    })
+    return outcome(config, response, signals, true)
+  }
+
   const signOut = async (ref: SessionRef) => {
     await ask(`${ref.api}/sign-out`, {
       method: "POST",
@@ -590,20 +611,8 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
       return outcome(config, response, signals, false)
     },
 
-    secondFactor: async (input, settings, request) => {
-      const config = configOf(settings)
-      const pending = JSON.parse(input.state) as PendingStep
-      // A step begun under other settings is not finished under these.
-      if (pending.api !== config.api) return { kind: "invalid" }
-      const signals = signalsOf(request)
-      const path = input.method === "totp" ? "verify-totp" : "verify-backup-code"
-      const response = await ask(`${config.api}/two-factor/${path}`, {
-        method: "POST",
-        headers: { cookie: pending.cookies, ...browserHeaders(signals) },
-        body: { code: input.code },
-      })
-      return outcome(config, response, signals, true)
-    },
+    secondFactor: async (input, settings, request) =>
+      verifyCode(configOf(settings), input.state, input.method, input.code, signalsOf(request)),
 
     redirect: {
       authorizationUrl: async (start) => {
@@ -644,15 +653,20 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
       const config = configOf(settings)
       if (!config.credentials) return "unavailable"
       if (proof.password === undefined) return "needs_password"
+      const signals: Signals = { ua: null, platform: null, ip: null }
       const response = await ask(`${config.api}/sign-in/email`, {
         method: "POST",
-        headers: browserHeaders({ ua: null, platform: null, ip: null }),
+        headers: browserHeaders(signals),
         body: { email: person.email, password: proof.password, rememberMe: false },
       })
-      const step = await outcome(config, response, { ua: null, platform: null, ip: null }, false)
-      if (step.kind === "limited" || step.kind === "invalid") return "wrong"
-      // The password is right; with their second factor on, that is what this confirms.
-      if (step.kind === "second_factor") return "ok"
+      let step = await outcome(config, response, signals, false)
+      // They are asked by address, which may be someone else's there: with their two-factor on,
+      // only the finished step says whose password it was.
+      if (step.kind === "second_factor") {
+        if (proof.code === undefined) return "needs_code"
+        step = await verifyCode(config, step.state, "totp", proof.code, signals)
+      }
+      if (step.kind !== "proven") return "wrong"
       if (step.identity.sessionRef !== null) {
         await signOut(JSON.parse(step.identity.sessionRef) as SessionRef).catch(() => undefined)
       }

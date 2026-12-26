@@ -121,7 +121,7 @@ export const createService = (options: {
       if (person.totpSecret !== undefined) {
         const challenge = randomBytes(24).toString("hex")
         challenges.set(challenge, { id: person.id, until: Date.now() + CHALLENGE_MS, wrong: 0 })
-        return { status: "second_step", challenge, methods: ["totp"] }
+        return { status: "second_step", id: person.id, challenge, methods: ["totp"] }
       }
       return signedIn(person, false)
     },

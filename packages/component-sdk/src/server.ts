@@ -1044,13 +1044,15 @@ export interface AuthProviderDefinition {
   }
   /**
    * Checks the person again before a sensitive action. `email` is their address in the app.
-   * `needs_password`: only a password confirms; `unavailable`: they have no such factor.
+   * Answer `ok` only for a proven `subject`. `needs_password`: only a password confirms;
+   * `needs_code`: the password needs its second-step code with it to prove whose it is;
+   * `unavailable`: they have no such factor.
    */
   readonly reauthenticate?: (
     person: { readonly subject: string; readonly email: string },
     proof: { readonly password?: string; readonly code?: string },
     settings: AuthSettings,
-  ) => Promise<"ok" | "wrong" | "needs_password" | "unavailable">
+  ) => Promise<"ok" | "wrong" | "needs_password" | "needs_code" | "unavailable">
   /**
    * Ends the provider's session behind a session that ended in the app. Best effort. `settings`
    * are those it signs people in with now, or `null` once it no longer is the active provider.

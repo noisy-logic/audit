@@ -126,17 +126,18 @@ Every `200` answer carries `Audit-Signature: v1=<hex HMAC-SHA256 of "<request id
 the app knows the yes came from your service. A refusal may come by status alone: `401` or `403`
 for wrong credentials, `423` or `429` (with `Retry-After`) for a locked account.
 
-| Route                     | Body                          | Answers (`status`)                                                                                                                                               |
-| ------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/check`                  | `{ email, password, id? }`    | `ok` with `id`, `email`, `emailVerified`, `name`, `mfa`, `session`; `second_step` with `challenge` and `methods`; `invalid`; `ended`; `locked` with `retryAfter` |
-| `/second-step` (optional) | `{ challenge, method, code }` | The same as `/check`; `method` is `totp` or `backup_code`                                                                                                        |
-| `/session` (optional)     | `{ id, session }`             | `active` or `ended` (or `404`), asked every 5 minutes per session                                                                                                |
-| `/sign-out` (optional)    | `{ id, session }`             | Anything; told when a session here ends                                                                                                                          |
+| Route                     | Body                          | Answers (`status`)                                                                                                                                                     |
+| ------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/check`                  | `{ email, password, id? }`    | `ok` with `id`, `email`, `emailVerified`, `name`, `mfa`, `session`; `second_step` with `id`, `challenge` and `methods`; `invalid`; `ended`; `locked` with `retryAfter` |
+| `/second-step` (optional) | `{ challenge, method, code }` | The same as `/check`; `method` is `totp` or `backup_code`                                                                                                              |
+| `/session` (optional)     | `{ id, session }`             | `active` or `ended` (or `404`), asked every 5 minutes per session                                                                                                      |
+| `/sign-out` (optional)    | `{ id, session }`             | Anything; told when a session here ends                                                                                                                                |
 
 - `id` is your **stable id** for the person: it never changes and is never reused. Never the
   address: someone whose address changes stays the same person here.
 - With `id` in `/check`, someone is confirming it is them: check that person's password, whatever
-  their address is now.
+  their address is now. A `second_step` answer names the person whose password it was in `id`;
+  it confirms nobody else.
 - `emailVerified: true` only when you know they own the address. Without it, nobody is linked by
   address.
 - `mfa: true` when your own sign-in used a second factor; the second step here counts on its own.

@@ -180,6 +180,12 @@ const check = (userId: UserId, input: ReauthenticateInput) =>
         field: "password",
       })
     }
+    if (outcome === "needs_code") {
+      return yield* new ValidationError({
+        message: "Enter the code from your authenticator app with your password",
+        field: "code",
+      })
+    }
     if (outcome === "unavailable") {
       return yield* new ValidationError({
         message:

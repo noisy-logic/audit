@@ -123,9 +123,10 @@ export interface Subject {
 
 /**
  * `needs_password`: the subject has a password, and only it confirms (a code would trade it for a
- * six-digit search). `unavailable`: the subject has no such factor to confirm with.
+ * six-digit search). `needs_code`: the password alone does not say whose it is (the provider would
+ * ask a second step); the code with it does. `unavailable`: the subject has no such factor.
  */
-export type ReauthCheck = "ok" | "wrong" | "needs_password" | "unavailable"
+export type ReauthCheck = "ok" | "wrong" | "needs_password" | "needs_code" | "unavailable"
 
 export interface AuthProvider {
   readonly id: string

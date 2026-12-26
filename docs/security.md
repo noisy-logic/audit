@@ -239,7 +239,10 @@ Installing, updating or enabling a component, changing the sign-in settings, man
 changing a member's built-in role, transferring ownership and linking need a fresh proof, asked from the active provider only: the
 built-in one checks the password (an authenticator code only for an account without one); a
 redirect provider signs the person in again; a provider that can do neither is confirmed with a
-one-time code from `audit auth reauth-code <email>`. The proof (`POST /api/auth/reauthenticate`)
+one-time code from `audit auth reauth-code <email>`. A provider confirms only the person the
+session belongs to: a password that opens a second step at a remote server proves whose it is
+only with that step's code (Better Auth), or when the service names the same `id` in it (the
+password service). The proof (`POST /api/auth/reauthenticate`)
 is valid 5 minutes, for one action, in the session that asked, once; it goes in the `Reauth-Proof`
 header. A wrong password on the person's own security pages and a refused test sign-in count as
 refusals too. After 10 refusals within 15 minutes nothing is checked, on those pages either; each

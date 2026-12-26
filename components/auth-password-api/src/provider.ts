@@ -505,8 +505,13 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
         named(config, { email: person.email, password: proof.password, id: person.subject }),
       )
       const step = stepOf(config, answer, false)
-      // A second step means the password was right, which is what this confirms.
-      if (step.kind === "second_factor") return "ok"
+      // A second step means the password was right; it confirms only the person it names.
+      if (step.kind === "second_factor") {
+        const id = at(parse(answer.response), config.fields.id)
+        return (typeof id === "string" || typeof id === "number") && String(id) === person.subject
+          ? "ok"
+          : "wrong"
+      }
       if (step.kind !== "proven") return "wrong"
       if (step.identity.sessionRef !== null) {
         const ref = JSON.parse(step.identity.sessionRef) as SessionRef

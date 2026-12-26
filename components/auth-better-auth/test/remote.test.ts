@@ -29,6 +29,7 @@ let banned: Person
 let removed: Person
 let unverified: Person
 let headerPerson: Person
+let moved: Person
 let ownerBrowser: Browser
 /** The owner's password with the provider active right now. */
 let ownerPassword = PASSWORD
@@ -61,6 +62,7 @@ beforeAll(async () => {
   removed = await addPerson(db, owner, "Rae Removed", "member")
   unverified = await addPerson(db, owner, "Una Unverified", "member")
   headerPerson = await addPerson(db, owner, "Hal Header", "member")
+  moved = await addPerson(db, owner, "Mel Moved", "member")
   ownerBrowser = new Browser(origin)
   expect((await ownerBrowser.signIn(owner.email, PASSWORD)).status).toBe(200)
   const installed = await ownerBrowser.json(
@@ -224,6 +226,38 @@ describe("without better-auth-scjwt", () => {
     const [row] =
       await db.superuser`select mfa_at from auth_sessions where user_id = ${person.userId} and revoked_at is null`
     expect(row.mfa_at).not.toBeNull()
+
+    // Confirming it is them: with two-factor on there, the password alone proves nobody.
+    expect(await browser.proof("auth.settings", { password: THEIRS })).toEqual({})
+    const later = await browser.json("POST", "/api/auth/reauthenticate", {
+      action: "auth.settings",
+      password: THEIRS,
+    })
+    expect(JSON.stringify(later.body)).toContain("code")
+    expect(
+      await browser.proof("auth.settings", { password: THEIRS, code: totp(secret) }),
+    ).toHaveProperty("reauth-proof")
+  })
+
+  test("confirming it is you takes no password of another account at their server", async () => {
+    await their.addPerson(moved.email, THEIRS)
+    const browser = new Browser(origin)
+    expect((await browser.signIn(moved.email, THEIRS)).status).toBe(200)
+    // Their address for Mel moves on; someone registers the address the app knows her by, with
+    // their own password and two-factor.
+    const theirs = their.tables.user!.find((row) => row.email === moved.email)!
+    await (
+      await their.auth.$context
+    ).internalAdapter.updateUser(String(theirs.id), {
+      email: "mel.elsewhere@example.test",
+    })
+    const intruder = "the intruder's password"
+    await their.addPerson(moved.email, intruder)
+    const secret = await their.enableTotp(moved.email, intruder)
+    expect(await browser.proof("auth.settings", { password: intruder })).toEqual({})
+    expect(
+      await browser.proof("auth.settings", { password: intruder, code: totp(secret) }),
+    ).toEqual({})
   })
 
   test("someone they ban or delete is out here at the next check, and cannot sign in", async () => {

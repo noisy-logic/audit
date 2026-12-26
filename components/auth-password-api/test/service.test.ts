@@ -22,7 +22,7 @@ const TOTP_SECRET = "JBSWY3DPEHPK3PXP"
 /** The component's time limit per call, shortened so a slow service fails fast. */
 const AUTH_MS = 2_000
 
-type Mode = "normal" | "slow" | "broken" | "huge" | "unsigned" | "error"
+type Mode = "normal" | "slow" | "broken" | "huge" | "unsigned" | "error" | "foreign"
 
 let db: TestDatabase
 let running: RunningServer
@@ -66,6 +66,20 @@ const theirs = Bun.serve({
         // Whoever answers in its place: a yes without the service's signature.
         const answer = await service.fetch(request)
         return new Response(await answer.text(), { status: answer.status })
+      }
+      case "foreign": {
+        // A service that checked someone else's password: its second step names that person.
+        const requestId = request.headers.get("audit-request-id") ?? ""
+        const answer = (await (await service.fetch(request)).json()) as Record<string, unknown>
+        const json = JSON.stringify(
+          answer.status === "second_step" ? { ...answer, id: "u-someone-else" } : answer,
+        )
+        return new Response(json, {
+          headers: {
+            "content-type": "application/json",
+            "audit-signature": answerSignature(SECRET, requestId, json),
+          },
+        })
       }
       default:
         return service.fetch(request)
@@ -257,6 +271,17 @@ describe("the example service", () => {
     const [row] =
       await db.superuser`select mfa_at from auth_sessions where user_id = ${twoStep.userId} and revoked_at is null`
     expect(row.mfa_at).not.toBeNull()
+
+    // Confirming it is them: a second step confirms only the person the service names in it.
+    expect(await browser.proof("auth.settings", { password: THEIRS })).toHaveProperty(
+      "reauth-proof",
+    )
+    mode = "foreign"
+    try {
+      expect(await browser.proof("auth.settings", { password: THEIRS })).toEqual({})
+    } finally {
+      mode = "normal"
+    }
   })
 
   test("sessions are checked there; signing out here ends the one there", async () => {
