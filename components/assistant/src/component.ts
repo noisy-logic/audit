@@ -107,9 +107,17 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
             completed_at: Date | null
             queued: number | null
           }>("select requested_at, completed_at, queued from ai_reembeds where id = 1")
-          const [waiting] = await host.db.query<{ count: number }>(
-            "select count(*)::int as count from embeddings where vector is null",
-          )
+          // Passages without a vector while search by meaning has a model: those it misses.
+          const settings = await config.settings()
+          const embedding =
+            settings.enabled &&
+            settings.features.semantic_search &&
+            settings.embeddingProviderId !== null
+          const [waiting] = embedding
+            ? await host.db.query<{ count: number }>(
+                "select count(*)::int as count from embeddings where vector is null",
+              )
+            : [{ count: 0 }]
           return {
             state: row === undefined ? "idle" : row.completed_at === null ? "queued" : "done",
             requestedAt: row?.requested_at ?? null,
@@ -133,6 +141,8 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
     // reindex rebuilt core's derived text from the same sources (at an upgrade, an admin's
     // rebuild): the passages follow it, and one whose text changed waits for its vector until the
     // item changes again or an admin embeds everything again; no provider is asked meanwhile.
+    // Search by meaning misses those passages until then: the log says so, and the reembed
+    // status counts them (`waiting`).
     host.events.on(
       "ItemsIndexed",
       async (event) => {
@@ -142,16 +152,21 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       },
       { durable: true },
     )
-    host.jobs.handle(EMBED_JOB, (data) =>
-      retrieval.index(itemIdsOf(data), {
+    host.jobs.handle(EMBED_JOB, async (data) => {
+      const unembedded = await retrieval.index(itemIdsOf(data), {
         embed: !(
           typeof data === "object" &&
           data !== null &&
           "textOnly" in data &&
           data.textOnly === true
         ),
-      }),
-    )
+      })
+      if (unembedded > 0) {
+        host.log.warn(
+          `${unembedded} passage(s) changed when the search text was rebuilt and wait for their vector: search by meaning misses them until an admin embeds everything again (Assistant admin, Reembed; or audit component assistant reembed)`,
+        )
+      }
+    })
     host.jobs.handle(REEMBED_JOB, async () => {
       const queued = await retrieval.rebuild()
       await host.db.query("update ai_reembeds set completed_at = now(), queued = $1 where id = 1", [

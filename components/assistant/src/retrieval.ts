@@ -113,11 +113,12 @@ export interface Retrieval {
   /**
    * Reads the items' text again and keeps their chunks in step; gone or deleted ones are dropped.
    * With `embed: false` no provider is asked: a chunk whose text changed waits for its vector.
+   * Answers how many chunks lost a vector that way.
    */
   readonly index: (
     itemIds: ReadonlyArray<string>,
     options?: { readonly embed: boolean },
-  ) => Promise<void>
+  ) => Promise<number>
   /** Drops what it kept of items purged for good. */
   readonly forget: (itemIds: ReadonlyArray<string>) => Promise<void>
   /** Passages for `query` among what `userId` may read, by meaning and by words. */
@@ -196,6 +197,7 @@ export const createRetrieval = (
     const found = new Set(items.map((item) => item.id))
     await forget(itemIds.filter((id) => !found.has(id)))
     const pending: Array<{ id: string; text: string }> = []
+    let unembedded = 0
     for (const item of items) {
       if (item.deleted) {
         await forget([item.id])
@@ -247,10 +249,11 @@ export const createRetrieval = (
             [id, item.id, chunk.chunk, chunk.text, chunk.anchor, chunk.heading, hash],
           )
           if (provider !== null) pending.push({ id: item.id, text: chunk.text })
+          else if ((before?.model ?? null) !== null) unembedded += 1
         }
       })
     }
-    if (provider === null) return
+    if (provider === null) return unembedded
     for (let at = 0; at < pending.length; at += EMBED_BATCH) {
       const batch = pending.slice(at, at + EMBED_BATCH)
       const vectors = await embed(
@@ -269,13 +272,16 @@ export const createRetrieval = (
         )
       }
     }
+    return 0
   }
 
   const index: Retrieval["index"] = async (itemIds, options = { embed: true }) => {
     const provider = options.embed ? await embedder() : null
+    let unembedded = 0
     for (let at = 0; at < itemIds.length; at += TEXT_BATCH) {
-      await indexBatch(itemIds.slice(at, at + TEXT_BATCH), provider)
+      unembedded += await indexBatch(itemIds.slice(at, at + TEXT_BATCH), provider)
     }
+    return unembedded
   }
 
   /** The query's vector, or `null` without an embedding model or when the provider fails. */
