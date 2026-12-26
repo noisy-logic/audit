@@ -1324,6 +1324,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         return addresses
       },
       fetch: async (url, init) => {
+        refuseInTransaction("host.net.fetch")
         requirePermission("network", "host.net.fetch")
         const answer = URL.canParse(url) ? remote.get(new URL(url).origin) : undefined
         if (answer === undefined) {
