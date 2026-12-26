@@ -13,6 +13,10 @@
  *    The calendar's and the assistant's data are compared row by row with the restored dump
  *    (`calendar.ts`, `assistant.ts`); no provider is asked anything until someone uses the
  *    assistant; digests, upkeep and a workspace that never used AI are moved from raw restores.
+ *    v3.0.0's project names (`scripts/upgrade-fixture/names.ts`): every project takes the slug its
+ *    name gives (with projects added whose names make one slug or are in other scripts), every
+ *    stored link and mention opens the same item by the new name, and task notifications show the
+ *    project's current name.
  *
  * See docs/operations/restore-drill.md.
  */
@@ -70,6 +74,15 @@ import {
 import { type AuthFixture, checkAfterRotation, checkCredentials } from "./upgrade-fixture/auth.ts"
 import { Session } from "./upgrade-fixture/client.ts"
 import { type MockOpenAi, startMockOpenAi } from "./upgrade-fixture/mock-openai.ts"
+import {
+  addProjects,
+  asNamedBySlug,
+  checkLinksOpen,
+  checkNotificationNames,
+  checkSlugs,
+  checkStoredNotifications,
+  readBeforeUpgrade,
+} from "./upgrade-fixture/names.ts"
 
 const bundledDir = join(root, "packages/db/drizzle")
 const fixtureDir = join(root, "scripts/upgrade-fixture/v2.1.0")
@@ -85,6 +98,8 @@ const lapsed = databaseName("upgrade_lapsed")
 // that never used AI.
 const scenario = databaseName("upgrade_digests")
 const unused = databaseName("upgrade_no_ai")
+// The fixture with projects v2.1.0 allowed whose names make one slug or are in other scripts.
+const named = databaseName("upgrade_names")
 /** The fixture's events with reminders: a series queued for 2099, and one reminded before the backup. */
 const QUEUED_SERIES = "01a2b297-93c1-77a7-a2f5-200ff3da82c3"
 const REMINDED_EVENT = "01a2b297-941c-772f-82f9-7e6a0ab3d3e3"
@@ -302,6 +317,13 @@ try {
     throw new Error(`the assistant's data changed:\n  ${restored.join("\n  ")}`)
   }
 
+  // v2.1.0's data before it migrates, with projects whose names make one slug or are in other
+  // scripts: the keys v3.0.0 renames from, and the names it makes slugs of.
+  await createDatabase(named)
+  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(named))
+  await addProjects(databaseUrl(named))
+  const before = await readBeforeUpgrade(databaseUrl(named))
+
   step("compare with what v2.1.0 answered")
   server = await startServer(releasedEnv, origin)
   await waitForAssistantIdle(releasedUrl)
@@ -328,7 +350,7 @@ try {
     cutoff,
     counts,
   })
-  const problems = compareSnapshots(expected, actual)
+  const problems = compareSnapshots(await asNamedBySlug(expected, before, releasedUrl), actual)
   if (problems.length > 0) {
     throw new Error(`the upgrade changed v2.1.0's data:\n  ${problems.join("\n  ")}`)
   }
@@ -339,6 +361,37 @@ try {
   await checkSealedKey(owner, expected.providerId, mock)
   await checkVaultRoundTrip(owner, releasedUrl)
   await checkTrail(owner)
+
+  step("links, mentions and notifications name projects by their slugs")
+  const people: Array<Session> = []
+  for (const person of expected.people.filter((candidate) => candidate.active)) {
+    const session = new Session(origin, person.email)
+    if ((await session.signIn(PASSWORD)) !== 200) throw new Error(`${person.email} cannot sign in`)
+    people.push(session)
+  }
+  console.log(
+    `${await checkLinksOpen(owner, releasedUrl)} link and mention targets open the same item`,
+  )
+  console.log(
+    `${await checkNotificationNames(people, owner, releasedUrl)} task notifications by name`,
+  )
+
+  step("every project takes the slug its name gives, in any script, the oldest first")
+  const namedData = await tempDir("upgrade-names")
+  dirs.push(namedData)
+  await runCli(
+    ["migrate"],
+    appEnv({
+      database: databaseUrl(named),
+      dataDir: namedData,
+      port: freePort(),
+      componentsDir: components,
+    }),
+  )
+  console.log(`${await checkSlugs(before, databaseUrl(named))} projects have their slugs`)
+  console.log(
+    `${await checkStoredNotifications(before, databaseUrl(named))} notifications hold project and number`,
+  )
 
   step("the calendar's data moved into its component unchanged")
   const moved = compareCalendarData(
@@ -493,6 +546,7 @@ try {
   await dropDatabase(lapsed)
   await dropDatabase(scenario)
   await dropDatabase(unused)
+  await dropDatabase(named)
   for (const dir of dirs) await removeDir(dir)
 }
 
