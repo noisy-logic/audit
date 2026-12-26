@@ -10,16 +10,18 @@ import type {
   TaskCard,
   TaskDetail,
 } from "@audit/domain/tasks/schema"
-import { Avatar } from "@audit/kit/avatar"
+import { Avatar, AvatarGroup } from "@audit/kit/avatar"
 import { Badge } from "@audit/kit/badge"
+import { PriorityMark } from "@audit/kit/board"
 import { Button } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { DateField } from "@audit/kit/date"
 import { SearchField } from "@audit/kit/field"
 import { Popover } from "@audit/kit/popover"
-import { cx, fieldInput, iconButton, item, link, row } from "@audit/kit/recipes.ts"
+import { cx, field, fieldInput, iconButton, item, link, row } from "@audit/kit/recipes.ts"
 import { MultiSelect, Select } from "@audit/kit/select"
 import { callApi } from "@audit/web-core/api"
+import { moveManyMutation } from "@audit/web-core/board/mutations"
 import { taskHref } from "@audit/web-core/entity-links"
 import { formatDateTime, formatLongDay } from "@audit/web-core/format"
 import { i18n } from "@audit/web-core/i18n"
@@ -29,11 +31,12 @@ import { fromDayString, toDayString } from "@audit/web-core/tasks/dates"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { subtasksQuery } from "@audit/web-core/tasks/queries"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
-import { placeOnBoards, updateTaskMutation, type TaskPatch } from "@audit/web-core/tasks/update"
+import { updateTaskMutation, type TaskPatch } from "@audit/web-core/tasks/update"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import Check from "lucide-solid/icons/check"
+import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Link2 from "lucide-solid/icons/link-horizontal"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
@@ -51,22 +54,18 @@ export interface TaskDetailProps {
   readonly columns: BoardView["columns"]
   /** A comment to bring into view and highlight. */
   readonly comment?: string
+  /** `page`: the task's own page, properties beside the body from 1024 px. Default: a panel. */
+  readonly layout?: "panel" | "page"
 }
 
-/**
- * A part of the task under a hairline. `bare`: nothing in it yet, so no heading; its one line
- * invites to add the first.
- */
+/** A part of the task's body. `bare`: nothing in it yet, so no heading; its one line invites to add the first. */
 const Section = (props: {
   title: string
   end?: JSX.Element
   bare?: boolean
   children: JSX.Element
 }) => (
-  <section
-    aria-label={props.bare ? props.title : undefined}
-    class="flex flex-col gap-2 border-t border-hairline pt-4"
-  >
+  <section aria-label={props.bare ? props.title : undefined} class="flex flex-col gap-2">
     <Show when={!props.bare}>
       <div class="flex min-h-6.5 items-center justify-between gap-2">
         <h3 class="text-sm font-medium text-fg-subtle">{props.title}</h3>
@@ -77,54 +76,60 @@ const Section = (props: {
   </section>
 )
 
+/** Priority options with the bars the card shows. */
+const priorityOptions = () =>
+  PRIORITY_ORDER.map((value) => ({
+    value,
+    label: priorityNames()[value],
+    icon: value === "none" ? undefined : () => <PriorityMark priority={value} decorative />,
+  }))
+
 /**
  * A task with every field it has, editable in place: title, status, assignees, priority, due date
- * (typed or picked), labels, tags, checklist and links. The description and the comments are
- * shown as they are. Used by the board's side panel and by the task's own page.
+ * (typed or picked), labels, tags, then the description, checklist, links and comments. In the
+ * board's side panel the properties sit above the body, one hairline between them; on the task's
+ * page they move beside it from 1024 px.
  */
 export const TaskDetailView = (props: TaskDetailProps) => {
   const queryClient = useQueryClient()
   const online = useOnline()
   const update = useMutation(() => updateTaskMutation(queryClient, props.task.id))
+  const move = useMutation(() => moveManyMutation(queryClient, props.task.boardId))
   const editable = () =>
     props.projectWritable && online() && roleAtLeast(props.task.myRole, "editor")
   const save = (patch: TaskPatch) => update.mutate(patch)
+  const page = () => props.layout === "page"
 
-  const moveTo = async (columnId: string) => {
-    try {
-      const card = await callApi((api) =>
-        api.tasks.move({
-          params: { taskId: props.task.id },
-          payload: {
-            columnId: columnId as ColumnId,
-            afterTaskId: null,
-            version: props.task.version,
-          },
-        }),
-      )
-      placeOnBoards(queryClient, card)
-      await queryClient.invalidateQueries({ queryKey: keys.task(props.task.id) })
-    } catch {
-      toast({ tone: "error", title: t`Could not change the status.` })
-      void queryClient.invalidateQueries({ queryKey: keys.task(props.task.id) })
-    }
-  }
+  // A new status puts the task at the bottom of its column, as "Move to" and New task do.
+  const moveTo = (columnId: string) =>
+    move.mutate(
+      { taskIds: [props.task.id], columnId: columnId as ColumnId },
+      { onSettled: () => queryClient.invalidateQueries({ queryKey: keys.task(props.task.id) }) },
+    )
 
   return (
-    <div class="flex flex-col gap-5">
-      <TitleField
-        value={props.task.title}
-        readOnly={!editable()}
-        onSave={(title) => save({ title })}
-      />
-      <div class="flex flex-col gap-px">
+    <div
+      class={cx(
+        "flex flex-col gap-5",
+        page() &&
+          "lg:grid lg:grid-cols-[minmax(0,1fr)_--spacing(72)] lg:items-start lg:gap-x-10 lg:gap-y-5",
+      )}
+    >
+      <div class={cx(page() && "lg:col-span-2")}>
+        <TitleField
+          value={props.task.title}
+          readOnly={!editable()}
+          onSave={(title) => save({ title })}
+        />
+      </div>
+      <div class={cx("flex flex-col gap-px", page() && "lg:col-start-2 lg:row-start-2")}>
         <Select
           label={t`Status`}
           size="row"
           readOnly={!editable()}
           value={props.task.columnId}
           onChange={(value) => {
-            if (value !== props.task.columnId) void moveTo(value)
+            if (value !== props.task.columnId) moveTo(value)
           }}
           options={props.columns.map((column) => ({ value: column.id, label: column.name }))}
         />
@@ -134,19 +139,13 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           readOnly={!editable()}
           value={props.task.priority}
           onChange={(value) => save({ priority: value as Priority })}
-          options={PRIORITY_ORDER.map((value) => ({ value, label: priorityNames()[value] }))}
+          options={priorityOptions()}
         />
-        <MultiSelect
-          label={t`Assignees`}
-          size="row"
-          readOnly={!editable()}
-          placeholder={t`Nobody`}
+        <AssigneesField
           value={props.task.assignees}
-          onChange={(value) => save({ assignees: value as Array<UserId> })}
-          options={props.members.map((member) => ({
-            value: member.userId,
-            label: member.displayName,
-          }))}
+          members={props.members}
+          readOnly={!editable()}
+          onChange={(assignees) => save({ assignees: assignees as Array<UserId> })}
         />
         <DateField
           label={t`Due date`}
@@ -178,71 +177,265 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           onChange={(tags) => save({ tags })}
         />
       </div>
-      <Checklist task={props.task} columns={props.columns} editable={editable()} />
-      <Links task={props.task} editable={editable()} />
-      <Show
-        when={props.task.description}
-        fallback={
-          <p class="border-t border-hairline pt-4 text-base text-fg-subtle">{t`No description yet.`}</p>
-        }
-      >
-        {(doc) => (
-          <Section title={t`Description`}>
-            <RichTextView doc={doc()} />
-          </Section>
+      {/* The one rule: between the properties and the body; on the page, space does it. */}
+      <div
+        class={cx(
+          "flex flex-col gap-6 border-t border-hairline pt-5",
+          page() && "lg:col-start-1 lg:row-start-2 lg:border-t-0 lg:pt-0",
         )}
-      </Show>
-      <Comments task={props.task} members={props.members} highlight={props.comment} />
+      >
+        <Show
+          when={props.task.description}
+          fallback={<p class="text-base text-fg-subtle">{t`No description yet.`}</p>}
+        >
+          {(doc) => (
+            <Section title={t`Description`}>
+              <RichTextView doc={doc()} />
+            </Section>
+          )}
+        </Show>
+        <Checklist task={props.task} columns={props.columns} editable={editable()} />
+        <Links task={props.task} editable={editable()} />
+        <Comments task={props.task} members={props.members} highlight={props.comment} />
+      </div>
     </div>
   )
 }
 
-/** The title as a large field; Enter or leaving it saves, Escape puts the old title back. */
+/** Faces shown before the rest are counted. */
+const SHOWN_PEOPLE = 3
+
+/**
+ * The assignees as on the card, on one line: three faces and a count of the rest, or the one
+ * person by name. A list of the members with a search field picks them.
+ */
+const AssigneesField = (props: {
+  value: ReadonlyArray<string>
+  members: ReadonlyArray<Member>
+  readOnly: boolean
+  onChange: (value: Array<string>) => void
+}) => {
+  const id = createUniqueId()
+  const [open, setOpen] = createSignal(false)
+  const [query, setQuery] = createSignal("")
+  const people = () =>
+    props.value.map(
+      (userId) =>
+        props.members.find((member) => member.userId === userId)?.displayName ?? t`Someone`,
+    )
+  const found = () => {
+    const text = query().trim().toLowerCase()
+    return props.members.filter(
+      (member) =>
+        (member.deactivatedAt === null || props.value.includes(member.userId)) &&
+        (text === "" || member.displayName.toLowerCase().includes(text)),
+    )
+  }
+  const toggle = (userId: string) =>
+    props.onChange(
+      props.value.includes(userId)
+        ? props.value.filter((other) => other !== userId)
+        : [...props.value, userId],
+    )
+  const summary = () => (
+    <span id={`${id}-value`} class="flex min-w-0 flex-1 items-center gap-2">
+      <Show
+        when={people().length > 0}
+        fallback={<span class="text-fg-placeholder">{t`Nobody`}</span>}
+      >
+        {/* One person by name; several by their faces, each named for screen readers. */}
+        <span class="flex" aria-hidden={people().length === 1 ? "true" : undefined}>
+          <AvatarGroup people={people().map((name) => ({ name }))} max={SHOWN_PEOPLE} size="xs" />
+        </span>
+        <Show when={people().length === 1}>
+          <span class="truncate" dir="auto">
+            {people()[0]}
+          </span>
+        </Show>
+      </Show>
+    </span>
+  )
+  return (
+    <div class={row.root}>
+      <span id={`${id}-label`} class={row.label}>
+        {t`Assignees`}
+      </span>
+      <Show
+        when={!props.readOnly}
+        fallback={
+          <div data-slot="field" data-readonly="" class={field("row")}>
+            {summary()}
+          </div>
+        }
+      >
+        <Popover
+          open={open()}
+          onOpenChange={(next) => {
+            setOpen(next)
+            if (!next) setQuery("")
+          }}
+          placement="bottom-start"
+          label={t`Assignees`}
+          class="w-72"
+          trigger={(trigger) => (
+            <button
+              {...trigger}
+              type="button"
+              data-slot="field"
+              aria-labelledby={`${id}-label ${id}-value`}
+              class={cx(field("row"), "cursor-default justify-between text-start")}
+            >
+              {summary()}
+              <ChevronsUpDown size={14} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+            </button>
+          )}
+        >
+          <div class="flex flex-col gap-2">
+            <SearchField
+              size="sm"
+              value={query()}
+              onValueChange={setQuery}
+              aria-label={t`Find a person`}
+              placeholder={t`Find a person`}
+            />
+            <ul class="flex max-h-60 flex-col overflow-y-auto">
+              <For
+                each={found()}
+                fallback={
+                  <li class="px-2 py-3 text-center text-sm text-fg-subtle">{t`Nobody found.`}</li>
+                }
+              >
+                {(member) => {
+                  const chosen = () => props.value.includes(member.userId)
+                  return (
+                    <li>
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={chosen()}
+                        class={item}
+                        onClick={() => toggle(member.userId)}
+                      >
+                        <span
+                          class={cx(
+                            "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset forced-colors:border",
+                            chosen() ? "bg-checked text-checked-fg ring-checked" : "ring-control",
+                          )}
+                        >
+                          <Show when={chosen()}>
+                            <Check size={12} stroke-width={3} aria-hidden="true" />
+                          </Show>
+                        </span>
+                        <Avatar name={member.displayName} size="xs" />
+                        <span class="min-w-0 truncate" dir="auto">
+                          {member.displayName}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                }}
+              </For>
+            </ul>
+          </div>
+        </Popover>
+      </Show>
+    </div>
+  )
+}
+
+/**
+ * The title as a large field; Enter or leaving it saves, Escape puts the old title back. A change
+ * from elsewhere (another person, another tab, a refetch) never touches what is being typed: the
+ * draft follows the task only while it is the title the typing started from. When the title
+ * changed elsewhere meanwhile, the draft stays and the other version is offered beside it.
+ */
 const TitleField = (props: {
   value: string
   readOnly: boolean
   onSave: (title: string) => void
 }) => {
-  let field: HTMLTextAreaElement | undefined
+  let textarea: HTMLTextAreaElement | undefined
   const [draft, setDraft] = createSignal(props.value)
-  createEffect(() => setDraft(props.value))
+  /** The task's title when the typing began. */
+  let base = props.value
+  /** A title saved elsewhere while this one was being typed. */
+  const [theirs, setTheirs] = createSignal<string>()
+  createEffect(() => {
+    const value = props.value
+    if (value === base) return
+    if (draft() === base) {
+      base = value
+      setDraft(value)
+      setTheirs(undefined)
+    } else setTheirs(value === draft() ? undefined : value)
+  })
   const fit = () => {
-    if (field === undefined) return
-    field.style.height = "auto"
-    field.style.height = `${field.scrollHeight}px`
+    if (textarea === undefined) return
+    textarea.style.height = "auto"
+    textarea.style.height = `${textarea.scrollHeight}px`
   }
   createEffect(() => {
     draft()
     queueMicrotask(fit)
   })
+  /** Puts `title` in the field as the task's own, nothing typed over it. */
+  const reset = (title: string) => {
+    base = title
+    setDraft(title)
+    setTheirs(undefined)
+  }
   const commit = () => {
     const title = draft().trim()
-    if (title === "") setDraft(props.value)
-    else if (title !== props.value) props.onSave(title)
+    if (title === "") return reset(props.value)
+    reset(title)
+    if (title !== props.value) props.onSave(title)
   }
   return (
-    <textarea
-      ref={(element) => (field = element)}
-      rows={1}
-      value={draft()}
-      readOnly={props.readOnly}
-      aria-label={t`Title`}
-      maxLength={300}
-      class="-mx-2 resize-none overflow-hidden rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-fg-strong outline-none hover:bg-tint focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--focus)] read-only:hover:bg-transparent"
-      onInput={(event) => setDraft(event.currentTarget.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.isComposing) {
-          event.preventDefault()
-          event.currentTarget.blur()
-        } else if (event.key === "Escape") {
-          event.preventDefault()
-          event.stopPropagation()
-          setDraft(props.value)
-          event.currentTarget.blur()
-        }
-      }}
-    />
+    <div class="flex flex-col gap-1">
+      <textarea
+        ref={(element) => (textarea = element)}
+        rows={1}
+        dir="auto"
+        value={draft()}
+        readOnly={props.readOnly}
+        aria-label={t`Title`}
+        maxLength={300}
+        class="-mx-2 resize-none overflow-hidden rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-fg-strong outline-none wrap-anywhere field-quiet read-only:hover:bg-transparent"
+        onInput={(event) => setDraft(event.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          // Enter saves and stays in the field; Escape puts the task's title back.
+          if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault()
+            commit()
+          } else if (event.key === "Escape" && draft() !== props.value) {
+            event.preventDefault()
+            event.stopPropagation()
+            reset(props.value)
+          }
+        }}
+      />
+      <Show when={theirs()}>
+        {(other) => (
+          <p role="status" class="flex flex-wrap items-baseline gap-x-2 text-sm text-fg-subtle">
+            <span class="min-w-0 wrap-anywhere" dir="auto">
+              {t`Changed elsewhere to “${other()}”.`}
+            </span>
+            <button
+              type="button"
+              class={link}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                reset(other())
+                textarea?.focus()
+              }}
+            >
+              {t`Use that title`}
+            </button>
+          </p>
+        )}
+      </Show>
+    </div>
   )
 }
 
@@ -272,7 +465,11 @@ const TagsField = (props: {
       <label class={row.label} for={`${listId}-input`}>
         {t`Tags`}
       </label>
-      <div class="flex min-h-8.5 min-w-0 flex-1 flex-wrap items-center gap-1 rounded-lg px-2.5 py-1 hover:bg-tint has-focus-visible:bg-surface">
+      <div
+        data-slot="field"
+        data-readonly={props.readOnly ? "" : undefined}
+        class={cx(field("row"), "h-auto min-h-8.5 flex-wrap gap-1 py-1")}
+      >
         <For each={props.tags}>
           {(tag) => (
             <Badge class="gap-0.5 pe-1">
@@ -296,10 +493,8 @@ const TagsField = (props: {
             list={listId}
             value={text()}
             placeholder={props.tags.length === 0 ? t`Add a tag` : t`Add`}
-            class={cx(
-              fieldInput,
-              "h-6.5 min-w-24 flex-1 rounded-md px-1.5 text-sm hover:bg-tint focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--focus)]",
-            )}
+            dir="auto"
+            class={cx(fieldInput, "h-6.5 min-w-24 flex-1 text-base")}
             onInput={(event) => setText(event.currentTarget.value)}
             onKeyDown={(event) => {
               if ((event.key === "Enter" || event.key === ",") && text().trim() !== "") {
@@ -427,12 +622,13 @@ const Checklist = (props: {
           </For>
         </ul>
         <Show when={props.editable}>
-          <div class="flex h-8.5 items-center gap-2 rounded-md px-1 text-fg-subtle focus-within:bg-surface focus-within:text-fg focus-within:shadow-[inset_0_0_0_1.5px_var(--focus)] hover:bg-tint">
+          <div class="flex h-8.5 items-center gap-2 rounded-md px-1 text-fg-subtle field-quiet focus-within:text-fg">
             <Plus size={16} aria-hidden="true" class="shrink-0" />
             <input
               value={text()}
               aria-label={t`Add a checklist item`}
               placeholder={empty() ? t`Add a checklist item` : t`Add an item`}
+              dir="auto"
               maxLength={300}
               class={cx(fieldInput, "text-base")}
               onInput={(event) => setText(event.currentTarget.value)}

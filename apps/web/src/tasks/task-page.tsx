@@ -1,9 +1,10 @@
 import { Breadcrumbs } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
-import { boardViewQuery, labelsQuery, membersQuery } from "@audit/web-core/queries"
+import { labelsQuery, membersQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
+import { boardColumnsQuery } from "../board/columns-query.ts"
 import { projectRights, useProject } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
@@ -15,8 +16,9 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
   const project = useProject()
   const members = useQuery(() => membersQuery)
   const labels = useQuery(() => labelsQuery(project().id))
+  // Only the columns, for the status: not the board's cards.
   const board = useQuery(() => ({
-    ...boardViewQuery(project().defaultBoardId ?? ("" as never), {}),
+    ...boardColumnsQuery(project().defaultBoardId ?? ("" as never)),
     enabled: project().defaultBoardId !== null,
   }))
   const key = () => `${project().key}-${props.number}`
@@ -34,7 +36,7 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
     phone: { title: key(), back: { label: t`Board`, href: `/p/${project().key}/board` } },
   })
   return (
-    <div class={cx(page.frame, page.form, "flex flex-col gap-4")}>
+    <div class={cx(page.frame, page.directory, "flex flex-col gap-4")}>
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
         {key()}
       </h1>
@@ -42,6 +44,7 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
         {(task) => (
           <TaskDetailView
             task={task()}
+            layout="page"
             projectWritable={projectRights(project()).write}
             members={members.data ?? []}
             labels={labels.data ?? []}
