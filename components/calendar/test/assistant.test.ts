@@ -4,8 +4,18 @@
  * with their rights checked again then.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { createProposedEvent, listEventsAs, proposeEvent } from "../src/assistant.ts"
 import { makeCalendarHost, member, type CalendarHost } from "./support/host.ts"
+import {
+  calendarAssistantTools,
+  createProposedEvent,
+  listEventsAs,
+  proposeEvent,
+} from "../src/assistant.ts"
+import { extensionRef } from "@audit/component-sdk/server"
+import type { AssistantToolProvider } from "@audit/component-assistant/tools"
+
+const assistantTools = extensionRef<AssistantToolProvider>("assistant.tools")
+const tools = () => world.host.implementation(assistantTools)
 
 const ana = member("Ana")
 const ben = member("Ben")
@@ -17,6 +27,7 @@ beforeAll(async () => {
   world = await makeCalendarHost()
   world.host.people.add(ana)
   world.host.people.add(ben)
+  world.host.services.implement(assistantTools, calendarAssistantTools(world.calendar))
   const anaPerson = world.host.personFor(ana.id)
   calendarId = (await world.calendar.createCalendar(anaPerson, { name: "Ana's", color: "#336699" }))
     .id
@@ -140,5 +151,53 @@ describe("proposeEvent, then createProposedEvent", () => {
       createProposedEvent(world.calendar, world.host.personFor(ben.id), proposal.input),
     ).rejects.toMatchObject({ status: 404 })
     expect(world.host.itemStore.size).toBe(before)
+  })
+})
+
+describe("calendarAssistantTools, as assistant.tools reaches them", () => {
+
+  test("the calendar implements assistant.tools with three tools", async () => {
+    expect((await tools().tools()).map((tool) => [tool.name, tool.mode])).toEqual([
+      ["list_calendars", "read"],
+      ["list_events", "read"],
+      ["create_event", "propose"],
+    ])
+  })
+
+  test("reads answer as the person, with the items they drew from", async () => {
+    const listed = await tools().run("list_events", world.host.crossedPersonFor(ana.id), {
+      from: "2027-03-01T00:00:00Z",
+      to: "2027-03-31T00:00:00Z",
+    })
+    if (listed.kind !== "result") throw new Error("a read answers with a result")
+    const shown = (listed.output as ReadonlyArray<{ eventId: string }>).map(
+      (event) => event.eventId,
+    )
+    expect(shown.length).toBeGreaterThan(0)
+    expect(listed.itemIds.toSorted()).toEqual([...new Set(shown)].toSorted())
+    const none = await tools().run("list_calendars", world.host.crossedPersonFor(ben.id), {})
+    expect(none).toEqual({ kind: "result", output: [], itemIds: [] })
+  })
+
+  test("a proposal is made as the assistant once accepted, and checked again then", async () => {
+    const input = {
+      calendarId,
+      title: "Retro",
+      startsAt: "2027-03-03T10:00:00Z",
+      endsAt: "2027-03-03T11:00:00Z",
+    }
+    const proposal = await tools().run("create_event", world.host.crossedPersonFor(ana.id), input)
+    expect(proposal).toMatchObject({ kind: "proposal", itemIds: [calendarId] })
+    const assistant = world.host.crossedPersonFor(ana.id, { assistant: true })
+    const applied = await tools().apply("create_event", assistant, input)
+    const made = world.host.itemStore.get(applied.itemIds[0] ?? "")
+    expect(made).toMatchObject({ title: "Retro", createdBy: ana.id })
+    await expect(
+      tools().apply(
+        "create_event",
+        world.host.crossedPersonFor(ben.id, { assistant: true }),
+        input,
+      ),
+    ).rejects.toMatchObject({ status: 404 })
   })
 })

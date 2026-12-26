@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@audit/application": "workspace:*",
+    "@audit/component-assistant": "workspace:*",
     "@audit/domain": "workspace:*",
     "@audit/editor": "workspace:*",
     "@audit/infrastructure": "workspace:*",
