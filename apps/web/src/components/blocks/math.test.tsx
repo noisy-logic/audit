@@ -5,9 +5,10 @@ import { EditorContent, useEditor, type JSONContent } from "@tiptap/react"
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react"
 import type { JsonNode } from "@audit/editor/json"
 import { serveApi } from "@audit/web-core/test/api"
-import { blocksOf, editorOf, typeInto } from "../../../test/editor.ts"
+import { blocksOf, editorOf } from "@audit/web-core/test/editor"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { resetKatexLoader } from "./math.tsx"
+import { resetKatexLoader } from "@audit/web-core/editor/math"
+import { typeInto } from "../../../test/editor.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { RichText } = await import("../rich-text/rich-text.tsx")

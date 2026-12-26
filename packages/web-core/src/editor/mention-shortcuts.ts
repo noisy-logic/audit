@@ -1,6 +1,6 @@
 import { Extension, InputRule, type Editor } from "@tiptap/core"
 import { Plugin } from "@tiptap/pm/state"
-import { callApi } from "@audit/web-core/api"
+import { callApi } from "../api.ts"
 import type { MentionItem, MentionType } from "./mention-picker.ts"
 
 /** A task key such as `ENG-142`, not part of a longer word, followed by space or punctuation. */

@@ -1,5 +1,5 @@
 import { Extension, type JSONContent } from "@tiptap/core"
-import { insertBlock } from "../editor/insert-block.ts"
+import { insertBlock } from "./insert-block.ts"
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion"
 import { PluginKey } from "@tiptap/pm/state"
 import type { WikilinkTarget } from "@audit/editor/extensions"

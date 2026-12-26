@@ -9,9 +9,9 @@ import {
   WikilinkPicker,
   type PickerExtension,
   type PickerTrigger,
-} from "./mention-picker.ts"
-import { typeInto } from "../../../test/editor.ts"
+} from "@audit/web-core/editor/mention-picker"
 import { parseWikilinkQuery, WikilinkInput } from "@audit/web-core/docs/wikilink-query"
+import { typeInto } from "../../../test/editor.ts"
 
 const docId = "00000000-0000-4000-8000-000000000003" as EntityId
 

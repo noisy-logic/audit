@@ -13,7 +13,7 @@ import { BlockId, Wikilink } from "@audit/editor/extensions"
 import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 import { WikilinkInput } from "@audit/web-core/docs/wikilink-query"
-import { ObsidianKeys } from "../editor/obsidian-keys.ts"
+import { ObsidianKeys } from "@audit/web-core/editor/obsidian-keys"
 import { typeInto } from "../../../test/editor.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { useWikilinkPicker, WikilinkPickerMenu } = await import("./wikilink-picker-menu.tsx")

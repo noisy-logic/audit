@@ -1,6 +1,5 @@
 import type { Editor, TiptapEditorHTMLElement } from "@tiptap/core"
 import { Slice } from "@tiptap/pm/model"
-import { act } from "@testing-library/react"
 
 /** The Tiptap editor behind a rendered `textbox`. */
 export const editorOf = (textbox: HTMLElement): Editor => {
@@ -13,22 +12,21 @@ export const editorOf = (textbox: HTMLElement): Editor => {
  * Types `text` one character at a time through the editor's text-input handlers, as a keyboard
  * does, so input rules run. `\n` presses Enter.
  */
-export const typeInto = (editor: Editor, text: string) =>
-  act(() => {
-    for (const char of text) {
-      if (char === "\n") {
-        editor.commands.keyboardShortcut("Enter")
-        continue
-      }
-      const { view } = editor
-      const { from, to } = view.state.selection
-      const insert = () => view.state.tr.insertText(char, from, to)
-      const handled = view.someProp("handleTextInput", (handle) =>
-        handle(view, from, to, char, insert),
-      )
-      if (handled !== true) view.dispatch(insert())
+export const typeInto = (editor: Editor, text: string): void => {
+  for (const char of text) {
+    if (char === "\n") {
+      editor.commands.keyboardShortcut("Enter")
+      continue
     }
-  })
+    const { view } = editor
+    const { from, to } = view.state.selection
+    const insert = () => view.state.tr.insertText(char, from, to)
+    const handled = view.someProp("handleTextInput", (handle) =>
+      handle(view, from, to, char, insert),
+    )
+    if (handled !== true) view.dispatch(insert())
+  }
+}
 
 /**
  * Pastes clipboard data into the editor through its paste handlers. Returns whether a handler took
@@ -42,12 +40,8 @@ export const pasteInto = (editor: Editor, data: Readonly<Record<string, string>>
     },
     preventDefault: () => undefined,
   } as unknown as ClipboardEvent
-  let handled = false
-  act(() => {
-    const { view } = editor
-    handled = view.someProp("handlePaste", (handle) => handle(view, event, Slice.empty)) === true
-  })
-  return handled
+  const { view } = editor
+  return view.someProp("handlePaste", (handle) => handle(view, event, Slice.empty)) === true
 }
 
 /** Top-level block types of the document, with the text of each. */

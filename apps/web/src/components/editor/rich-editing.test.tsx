@@ -4,14 +4,15 @@ import { Editor, type JSONContent } from "@tiptap/core"
 import { act, cleanup } from "@testing-library/react"
 import type { ChannelId } from "@audit/domain/ids"
 import { serveApi } from "@audit/web-core/test/api"
-import { blocksOf, editorOf, typeInto } from "../../../test/editor.ts"
+import { blocksOf, editorOf } from "@audit/web-core/test/editor"
 import { renderWithProviders } from "../../../test/render.tsx"
+import { typeInto } from "../../../test/editor.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { RichEditor } = await import("../task-panel/rich-editor.tsx")
 const { Composer } = await import("../chat/composer.tsx")
 const { baseExtensions } = await import("../docs/editor-extensions.ts")
-const { LinkNavigation } = await import("./link-navigation.ts")
+const { LinkNavigation } = await import("@audit/web-core/editor/link-navigation")
 
 const opened: Array<ReadonlyArray<unknown>> = []
 const originalOpen = window.open

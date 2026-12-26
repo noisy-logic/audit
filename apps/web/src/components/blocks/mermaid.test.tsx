@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, waitFor } from "@testing-library/react"
 import type { ChannelId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { serveApi } from "@audit/web-core/test/api"
-import { editorOf } from "../../../test/editor.ts"
+import { editorOf } from "@audit/web-core/test/editor"
 import { configs } from "../../../test/mermaid.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 
@@ -12,7 +12,7 @@ import { renderWithProviders } from "../../../test/render.tsx"
 const { RichText } = await import("../rich-text/rich-text.tsx")
 const { RichEditor } = await import("../task-panel/rich-editor.tsx")
 const { Composer } = await import("../chat/composer.tsx")
-const { localCss } = await import("./mermaid.tsx")
+const { localCss } = await import("@audit/web-core/editor/mermaid")
 
 const doc = (...content: JsonNode[]): JsonNode => ({ type: "doc", content })
 const code = (language: string, text: string): JsonNode => ({

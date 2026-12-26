@@ -14,7 +14,7 @@ import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { useWikilinkPicker, WikilinkPickerMenu } = await import("./wikilink-picker-menu.tsx")
-const { EmbedPicker } = await import("./embed-picker.ts")
+const { EmbedPicker } = await import("@audit/web-core/editor/embed-picker")
 
 const roadmap: SearchHit = {
   entityId: "00000000-0000-4000-8000-000000000002" as EntityId,

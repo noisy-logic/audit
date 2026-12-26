@@ -5,7 +5,7 @@
  */
 export interface Notice {
   readonly title: string
-  readonly tone?: "error"
+  readonly tone?: "error" | "success"
   readonly description?: string
   /** A notice with the same id replaces the one shown. */
   readonly id?: string

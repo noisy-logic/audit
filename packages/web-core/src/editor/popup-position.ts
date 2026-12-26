@@ -1,5 +1,3 @@
-import { useLayoutEffect, useRef, useState } from "react"
-
 const GAP = 6
 const MARGIN = 8
 
@@ -31,39 +29,22 @@ export const placePopup = (
 }
 
 /**
- * Keeps a caret popup on screen. Measures the rendered popup after each change of the anchor or
- * of the row count, which sets the popup height.
+ * Places a rendered caret popup on screen below or above `anchor`, and caps its height to fit;
+ * measure again after each change of the anchor or of the row count, which sets its height.
  */
-export const usePopupPlacement = (anchor: DOMRect | null, rowCount: number) => {
-  const ref = useRef<HTMLDivElement>(null)
-  const [placement, setPlacement] = useState<PopupPlacement | null>(null)
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (anchor === null || element === null) {
-      setPlacement(null)
-      return
-    }
-    // Measure the popup at its full height: held to the last placement's limit (a first render
-    // with no rows yet), it would keep fitting under the caret and never flip above it.
-    element.style.maxHeight = ""
-    const next = placePopup(
-      anchor,
-      { width: element.offsetWidth, height: element.offsetHeight },
-      // The visual viewport leaves out an on-screen keyboard.
-      {
-        width: window.innerWidth,
-        height: Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity),
-      },
-    )
-    element.style.maxHeight = `${next.maxHeight}px`
-    setPlacement((prev) =>
-      prev !== null &&
-      prev.top === next.top &&
-      prev.left === next.left &&
-      prev.maxHeight === next.maxHeight
-        ? prev
-        : next,
-    )
-  }, [anchor, rowCount])
-  return { ref, placement }
+export const measurePopup = (anchor: DOMRect, element: HTMLElement): PopupPlacement => {
+  // Measure the popup at its full height: held to the last placement's limit (a first render
+  // with no rows yet), it would keep fitting under the caret and never flip above it.
+  element.style.maxHeight = ""
+  const next = placePopup(
+    anchor,
+    { width: element.offsetWidth, height: element.offsetHeight },
+    // The visual viewport leaves out an on-screen keyboard.
+    {
+      width: window.innerWidth,
+      height: Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity),
+    },
+  )
+  element.style.maxHeight = `${next.maxHeight}px`
+  return next
 }

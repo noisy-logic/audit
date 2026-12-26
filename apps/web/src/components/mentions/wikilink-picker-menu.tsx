@@ -14,10 +14,10 @@ import {
   type PickerExtension,
   type PickerTrigger,
   type WikilinkItem,
-} from "./mention-picker.ts"
-import { usePopupPlacement } from "./popup-position.ts"
+} from "@audit/web-core/editor/mention-picker"
 import { useSuggestionListbox } from "./suggestion-listbox.ts"
 import { parseWikilinkQuery } from "@audit/web-core/docs/wikilink-query"
+import { usePopupPlacement } from "../editor/editor-hooks.ts"
 
 /** What a row links to: an entity type, or a heading or block of a doc. */
 export type WikilinkRowKind = WikilinkTarget | "heading" | "block"

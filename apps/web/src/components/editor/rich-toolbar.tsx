@@ -4,8 +4,8 @@ import { Bold, ClipboardCopy, Italic, List, ListChecks, ListOrdered } from "luci
 import { Button } from "@audit/ui/button.tsx"
 import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { selectionDoc } from "./markdown-clipboard.ts"
-import { useCopyMarkdown } from "./restricted-clipboard.ts"
+import { selectionDoc } from "@audit/web-core/editor/markdown-clipboard"
+import { useCopyMarkdown } from "./editor-hooks.ts"
 
 interface RichToolbarProps {
   readonly editor: Editor

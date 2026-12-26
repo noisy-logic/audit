@@ -6,9 +6,9 @@ import {
   createPickerExtension,
   type PickerExtension,
   type PickerTrigger,
-} from "../mentions/mention-picker.ts"
-import { usePopupPlacement } from "../mentions/popup-position.ts"
+} from "@audit/web-core/editor/mention-picker"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
+import { usePopupPlacement } from "../editor/editor-hooks.ts"
 
 /** Characters a typed tag may hold, after its `#`. */
 const TYPED_TAG = /^#[\p{L}\p{N}_/-]+$/u

@@ -31,28 +31,31 @@ import { uploadFile } from "@audit/web-core/upload"
 import { collabExtensions } from "./editor-extensions.ts"
 import type { TextSurface } from "@audit/web-core/docs/text-surface"
 import { UnsavedSourceNotice } from "./unsaved-source.tsx"
-import { SlashCommand, type SlashState } from "./slash.ts"
-import { docSlashItems } from "./slash-items.ts"
+import { SlashCommand, type SlashState } from "@audit/web-core/editor/slash"
+import { docSlashItems } from "@audit/web-core/editor/slash-items"
+import { componentSlashItems } from "../extensions/slash-items.ts"
 import { SlashMenu } from "./slash-menu.tsx"
-import { anchorFor, CommentHighlight, type AnchorRange } from "./comments-anchor.ts"
+import {
+  anchorFor,
+  CommentHighlight,
+  type AnchorRange,
+} from "@audit/web-core/editor/comments-anchor"
 import { findTemplate } from "@audit/editor/templates"
 import { applyTemplateVars, type TemplateVars } from "@audit/editor/template-vars"
-import { MentionShortcuts } from "../mentions/mention-shortcuts.ts"
+import { MentionShortcuts } from "@audit/web-core/editor/mention-shortcuts"
 import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-menu.tsx"
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
-import { TagInput } from "../tags/tag-input.ts"
+import { TagInput } from "@audit/web-core/editor/tag-input"
 import { TagPickerMenu, useTagPicker } from "../tags/tag-picker.tsx"
 import { WikilinkScopeContext } from "../mentions/wikilink-scope.ts"
-import { EmbedPicker } from "../mentions/embed-picker.ts"
+import { EmbedPicker } from "@audit/web-core/editor/embed-picker"
 import { EmbedScope } from "./embed.tsx"
 import { WikilinkInput } from "@audit/web-core/docs/wikilink-query"
 import { anchorsQuery, docQuery, entityRefQuery } from "@audit/web-core/docs/queries"
-import { insertBlock } from "../editor/insert-block.ts"
-import { useLinkNavigation } from "../editor/link-navigation.ts"
-import { LivePreview } from "../editor/live-preview.ts"
-import { selectionDoc } from "../editor/markdown-clipboard.ts"
-import { useCopyMarkdown, useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
-import { Folding } from "../blocks/folding.ts"
+import { insertBlock } from "@audit/web-core/editor/insert-block"
+import { LivePreview } from "@audit/web-core/editor/live-preview"
+import { selectionDoc } from "@audit/web-core/editor/markdown-clipboard"
+import { Folding } from "@audit/web-core/editor/folding"
 import { syncState, type SyncState } from "@audit/web-core/docs/sync-state"
 import {
   closeLiveDoc,
@@ -61,8 +64,13 @@ import {
   type LiveDoc,
 } from "@audit/web-core/docs/live-docs"
 import { useOnline } from "../../lib/connection.ts"
-import { ObsidianKeys } from "../editor/obsidian-keys.ts"
-import { FindReplace } from "../editor/find-replace.ts"
+import { ObsidianKeys } from "@audit/web-core/editor/obsidian-keys"
+import { FindReplace } from "@audit/web-core/editor/find-replace"
+import {
+  useLinkNavigation,
+  useCopyMarkdown,
+  useRestrictedClipboard,
+} from "../editor/editor-hooks.ts"
 
 export interface CollabUser {
   readonly name: string
@@ -406,17 +414,20 @@ const LiveEditor = (
   // list is built here rather than during render.
   useEffect(() => {
     if (!editor) return
-    const items = docSlashItems({
-      pickImage: (range) => {
-        pendingFile.current = { range, accept: "image" }
-        imageInput.current?.click()
+    const items = docSlashItems(
+      {
+        pickImage: (range) => {
+          pendingFile.current = { range, accept: "image" }
+          imageInput.current?.click()
+        },
+        pickFile: (range) => {
+          pendingFile.current = { range, accept: "file" }
+          fileInput.current?.click()
+        },
+        embedTask: (range) => setTaskDialog({ range }),
       },
-      pickFile: (range) => {
-        pendingFile.current = { range, accept: "file" }
-        fileInput.current?.click()
-      },
-      embedTask: (range) => setTaskDialog({ range }),
-    })
+      componentSlashItems(),
+    )
     Object.assign(editor.storage.slashCommand, { items })
   })
 

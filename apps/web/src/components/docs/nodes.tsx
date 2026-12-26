@@ -4,7 +4,6 @@ import type { NodeViewProps } from "@tiptap/react"
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
 import { useLingui } from "@lingui/react/macro"
 import type { TaskId } from "@audit/domain/ids"
-import { TaskEmbed as TaskEmbedNode, FileAttachment as FileNode } from "@audit/editor/extensions"
 import { taskDetailQuery } from "@audit/web-core/queries"
 import { taskHref } from "@audit/web-core/entity-links"
 import { formatDate } from "@audit/web-core/format"
@@ -95,14 +94,8 @@ const FileAttachmentView = (props: NodeViewProps) => (
   </NodeViewWrapper>
 )
 
-export const taskEmbedNode = TaskEmbedNode.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(TaskEmbedView)
-  },
-})
+/** The embedded task card, for `createEditorExtensions`. */
+export const taskEmbedView = ReactNodeViewRenderer(TaskEmbedView)
 
-export const fileAttachmentNode = FileNode.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(FileAttachmentView)
-  },
-})
+/** The file attachment card, for `createEditorExtensions`. */
+export const fileAttachmentView = ReactNodeViewRenderer(FileAttachmentView)

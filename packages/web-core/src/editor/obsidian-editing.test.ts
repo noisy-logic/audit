@@ -1,14 +1,14 @@
-import "../../../test/dom.ts"
+import "../../test/dom.ts"
 import { describe, expect, test } from "bun:test"
 import { Editor } from "@tiptap/core"
 import { Collaboration } from "@tiptap/extension-collaboration"
 import { extensions as shared } from "@audit/editor/extensions"
 import * as Y from "yjs"
 import { yUndoPluginKey } from "@tiptap/y-tiptap"
-import { typeInto } from "../../../test/editor.ts"
+import { typeInto } from "../../test/editor.ts"
 import { findKey, findMatches, FindReplace } from "./find-replace.ts"
 import { moveBlock, ObsidianKeys } from "./obsidian-keys.ts"
-import { WikilinkInput } from "@audit/web-core/docs/wikilink-query"
+import { WikilinkInput } from "../docs/wikilink-query.ts"
 
 /** A doc editor bound to its own Y.Doc, as the collaborative editor is. */
 const makeEditor = (html: string, ydoc = new Y.Doc()) => {

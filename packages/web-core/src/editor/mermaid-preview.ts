@@ -3,7 +3,7 @@ import { t } from "@lingui/core/macro"
 import type { Node as PmNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
-import { isDark, renderDiagram } from "./mermaid.tsx"
+import { isDark, renderDiagram } from "./mermaid.ts"
 
 /** Plugin state: whether the editor has focus. */
 const key = new PluginKey<boolean>("mermaidPreview")

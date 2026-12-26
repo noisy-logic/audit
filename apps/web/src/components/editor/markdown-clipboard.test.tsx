@@ -4,14 +4,15 @@ import { Editor, type JSONContent } from "@tiptap/core"
 import { TextSelection } from "@tiptap/pm/state"
 import { act, cleanup, fireEvent } from "@testing-library/react"
 import { serveApi } from "@audit/web-core/test/api"
-import { blocksOf, editorOf, pasteInto } from "../../../test/editor.ts"
+import { blocksOf, editorOf } from "@audit/web-core/test/editor"
 import { renderWithProviders } from "../../../test/render.tsx"
 import {
   looksLikeMarkdown,
   markdownForPaste,
   selectionDoc,
   toMarkdown,
-} from "./markdown-clipboard.ts"
+} from "@audit/web-core/editor/markdown-clipboard"
+import { pasteInto } from "../../../test/editor.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { RichEditor } = await import("../task-panel/rich-editor.tsx")

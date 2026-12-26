@@ -1,17 +1,15 @@
 import { t } from "@lingui/core/macro"
-import type { QueryClient } from "@tanstack/react-query"
-import { useQueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/query-core"
 import { Extension, getText, getTextSerializersFromSchema } from "@tiptap/core"
 import { DOMSerializer, Fragment, Slice, type Schema } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
-import { useMemo } from "react"
-import { toast } from "sonner"
 import type { EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { privateRefIds, refLabels, relabelRefs, type RefLabel } from "@audit/editor/links"
 import { schema as editorSchema } from "@audit/editor/schema"
-import { entityRefQuery } from "@audit/web-core/docs/queries"
+import { entityRefQuery } from "../docs/queries.ts"
 import { toMarkdown } from "./markdown-clipboard.ts"
+import { toast } from "../toast.ts"
 
 /**
  * Copies follow what the reader sees: a mention, link or embed whose target the reader may not
@@ -139,12 +137,6 @@ export const RestrictedClipboard = Extension.create<RestrictedClipboardOptions>(
   },
 })
 
-/** `RestrictedClipboard` for an editor in this tree. */
-export const useRestrictedClipboard = () => {
-  const queryClient = useQueryClient()
-  return useMemo(() => RestrictedClipboard.configure({ queryClient }), [queryClient])
-}
-
 const htmlOf = (doc: JsonNode): string => {
   const node = editorSchema.nodeFromJSON(doc)
   const holder = document.createElement("div")
@@ -157,30 +149,27 @@ const htmlOf = (doc: JsonNode): string => {
  * pasting into an editor of this app keeps every link by id. Hidden references read "Restricted
  * item" in both. Confirms with a toast.
  */
-export const useCopyMarkdown = () => {
-  const queryClient = useQueryClient()
-  return async (doc: JsonNode): Promise<void> => {
-    const masked = maskHiddenRefs(
-      doc,
-      await resolveHiddenRefIds(queryClient, doc),
-      t`Restricted item`,
-    )
-    const markdown = toMarkdown(masked)
-    try {
-      if (typeof ClipboardItem === "function" && typeof navigator.clipboard.write === "function") {
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            "text/plain": new Blob([markdown], { type: "text/plain" }),
-            "text/html": new Blob([htmlOf(masked)], { type: "text/html" }),
-          }),
-        ])
-      } else {
-        await navigator.clipboard.writeText(markdown)
-      }
-      toast.success(t`Copied as Markdown`)
-    } catch {
-      toast.error(t`Could not copy`)
+export const copyMarkdown = async (queryClient: QueryClient, doc: JsonNode): Promise<void> => {
+  const masked = maskHiddenRefs(
+    doc,
+    await resolveHiddenRefIds(queryClient, doc),
+    t`Restricted item`,
+  )
+  const markdown = toMarkdown(masked)
+  try {
+    if (typeof ClipboardItem === "function" && typeof navigator.clipboard.write === "function") {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([markdown], { type: "text/plain" }),
+          "text/html": new Blob([htmlOf(masked)], { type: "text/html" }),
+        }),
+      ])
+    } else {
+      await navigator.clipboard.writeText(markdown)
     }
+    toast({ tone: "success", title: t`Copied as Markdown` })
+  } catch {
+    toast({ tone: "error", title: t`Could not copy` })
   }
 }
 

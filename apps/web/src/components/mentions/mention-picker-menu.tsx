@@ -9,9 +9,9 @@ import {
   type MentionPickerExtension,
   type MentionTrigger,
   type MentionType,
-} from "./mention-picker.ts"
-import { usePopupPlacement } from "./popup-position.ts"
+} from "@audit/web-core/editor/mention-picker"
 import { useSuggestionListbox } from "./suggestion-listbox.ts"
+import { usePopupPlacement } from "../editor/editor-hooks.ts"
 
 type Tab = "all" | "people" | "teams" | "tasks" | "docs" | "threads" | "events"
 

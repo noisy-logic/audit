@@ -1,15 +1,16 @@
-import "../../../test/dom.ts"
+import "../../test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
-import { QueryClient } from "@tanstack/react-query"
+import { QueryClient } from "@tanstack/query-core"
 import { Editor, type JSONContent } from "@tiptap/core"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
-import { entityRefQuery } from "@audit/web-core/docs/queries"
+import { entityRefQuery } from "../docs/queries.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { RestrictedClipboard, readerText } = await import("./restricted-clipboard.ts")
-const { baseExtensions } = await import("../docs/editor-extensions.ts")
+const { createEditorExtensions } = await import("./extensions.ts")
+const baseExtensions = createEditorExtensions().base
 
 const SECRET = "0b5a2f3c-0000-4000-8000-000000000001"
 const SECRET_TASK = "0b5a2f3c-0000-4000-8000-000000000002"

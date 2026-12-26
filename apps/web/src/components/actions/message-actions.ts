@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 import type { MessageId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
-import { readerText } from "../editor/restricted-clipboard.ts"
+import { readerText } from "@audit/web-core/editor/restricted-clipboard"
 import { callApi } from "@audit/web-core/api"
 import { messageHref } from "@audit/web-core/entity-links"
 import { sessionQuery } from "@audit/web-core/queries"

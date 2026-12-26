@@ -1,4 +1,4 @@
-import "../../../test/dom.ts"
+import "../../test/dom.ts"
 import { describe, expect, test } from "bun:test"
 import { Editor, type JSONContent } from "@tiptap/core"
 import { Collaboration } from "@tiptap/extension-collaboration"
@@ -7,7 +7,8 @@ import type { JsonNode } from "@audit/editor/json"
 import { jsonToYdoc, ydocToJson } from "@audit/editor/ydoc"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
-const { baseExtensions } = await import("./editor-extensions.ts")
+const { createEditorExtensions } = await import("./extensions.ts")
+const baseExtensions = createEditorExtensions().base
 
 /** A doc editor bound to `ydoc` like the live editor (without a caret provider). */
 const docEditor = (ydoc: Y.Doc) =>

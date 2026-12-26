@@ -1,12 +1,13 @@
-import "../../../test/dom.ts"
+import "../../test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
 import { Editor } from "@tiptap/core"
 import { NodeSelection } from "@tiptap/pm/state"
-import { typeInto } from "../../../test/editor.ts"
+import { typeInto } from "../../test/editor.ts"
 import { AttachmentCaret } from "./attachment-caret.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
-const { chatExtensions } = await import("../docs/editor-extensions.ts")
+const { createEditorExtensions } = await import("./extensions.ts")
+const chatExtensions = createEditorExtensions().chat
 
 const FILE = "0b5a2f3c-0000-4000-8000-0000000000f1"
 

@@ -1,8 +1,6 @@
-import { useMemo } from "react"
-import { useRouter } from "@tanstack/react-router"
 import { Extension } from "@tiptap/core"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
-import { followLink, linkTarget } from "@audit/web-core/links"
+import { followLink, linkTarget } from "../links.ts"
 
 interface LinkNavigationOptions {
   /** Moves the SPA to an app path. */
@@ -13,7 +11,7 @@ interface LinkNavigationOptions {
  * Following `link` marks inside an editor. While editing, a click places the caret (so a link can
  * be edited like any text) and Ctrl/⌘-click follows it; read-only, a click follows it. App routes
  * navigate in the SPA, other sites open in a new tab without access to this window.
- * Mention chips are React links of their own and are left alone; a click on a `#tag` opens the
+ * Mention chips are links of their own and are left alone; a click on a `#tag` opens the
  * tag view.
  */
 export const LinkNavigation = Extension.create<LinkNavigationOptions>({
@@ -60,12 +58,3 @@ export const LinkNavigation = Extension.create<LinkNavigationOptions>({
     ]
   },
 })
-
-/** `LinkNavigation` bound to the app router, for editors rendered inside it. */
-export const useLinkNavigation = () => {
-  const router = useRouter()
-  return useMemo(
-    () => LinkNavigation.configure({ navigate: (path) => void router.navigate({ href: path }) }),
-    [router],
-  )
-}

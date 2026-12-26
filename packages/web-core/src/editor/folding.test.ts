@@ -1,10 +1,11 @@
-import "../../../test/dom.ts"
+import "../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { Editor, type JSONContent } from "@tiptap/core"
-import { act, within } from "@testing-library/react"
+import { within } from "@testing-library/dom"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
-const { baseExtensions } = await import("../docs/editor-extensions.ts")
+const { createEditorExtensions } = await import("./extensions.ts")
+const baseExtensions = createEditorExtensions().base
 const { Folding, readFolds } = await import("./folding.ts")
 
 const text = (value: string) => [{ type: "text", text: value }]
@@ -68,7 +69,7 @@ const toggle = (editor: Editor, label: string) => {
     (candidate) => candidate.getAttribute("aria-label")?.endsWith(` ${label}`),
   )
   if (button === undefined) throw new Error(`no fold toggle for ${label}`)
-  act(() => button.click())
+  button.click()
   return button
 }
 
@@ -163,34 +164,24 @@ describe("folding", () => {
 
   test("Ctrl+Shift+[ folds the section around the caret, keeping the caret visible; ] unfolds", () => {
     const editor = open()
-    act(() => {
-      // Inside "risk one".
-      editor.commands.setTextSelection(positionIn(editor, "risk one"))
-    })
+    // Inside "risk one".
+    editor.commands.setTextSelection(positionIn(editor, "risk one"))
     expect(editor.state.selection.$from.parent.textContent).toBe("risk one")
-    act(() => {
-      pressFold(editor, "[")
-    })
+    pressFold(editor, "[")
     expect(visible(editor)).toEqual(["Plan", "intro", "Risks", "Budget", "money"])
     expect(editor.state.selection.$from.parent.textContent).toBe("Risks")
     // Folding again leaves it folded; only ] unfolds.
-    act(() => {
-      pressFold(editor, "[")
-    })
+    pressFold(editor, "[")
     expect(visible(editor)).toEqual(["Plan", "intro", "Risks", "Budget", "money"])
-    act(() => {
-      pressFold(editor, "]")
-    })
+    pressFold(editor, "]")
     expect(visible(editor)).toHaveLength(7)
   })
 
   test("Ctrl+Shift+[ inside a foldable callout folds the callout, not the section", () => {
     const editor = open(KEY)
     toggle(editor, "Details")
-    act(() => {
-      editor.commands.setTextSelection(positionIn(editor, "hidden by default"))
-      pressFold(editor, "[")
-    })
+    editor.commands.setTextSelection(positionIn(editor, "hidden by default"))
+    pressFold(editor, "[")
     expect(calloutFold(editor)).toBe("closed")
     expect(visible(editor)).toHaveLength(7)
   })

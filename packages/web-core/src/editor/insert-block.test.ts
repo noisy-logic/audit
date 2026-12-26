@@ -1,4 +1,4 @@
-import "../../../test/dom.ts"
+import "../../test/dom.ts"
 import { expect, test } from "bun:test"
 import { Editor } from "@tiptap/core"
 import { extensions } from "@audit/editor/extensions"

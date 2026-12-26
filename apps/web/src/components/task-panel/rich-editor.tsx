@@ -8,14 +8,13 @@ import { baseExtensions } from "../docs/editor-extensions.ts"
 import type { JSONContent } from "@tiptap/react"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { emptyDoc } from "@audit/web-core/tasks/rich-text"
-import { MentionShortcuts } from "../mentions/mention-shortcuts.ts"
+import { MentionShortcuts } from "@audit/web-core/editor/mention-shortcuts"
 import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-menu.tsx"
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
 import { RichToolbar } from "../editor/rich-toolbar.tsx"
-import { useLinkNavigation } from "../editor/link-navigation.ts"
-import { useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
-import { TagInput } from "../tags/tag-input.ts"
+import { TagInput } from "@audit/web-core/editor/tag-input"
 import { TagPickerMenu, useTagPicker } from "../tags/tag-picker.tsx"
+import { useLinkNavigation, useRestrictedClipboard } from "../editor/editor-hooks.ts"
 
 interface RichEditorProps {
   readonly value: RichDoc | null

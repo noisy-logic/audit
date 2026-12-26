@@ -3,7 +3,7 @@ import { t } from "@lingui/core/macro"
 import type { Node as PmNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
-import { isMacPlatform } from "@audit/web-core/platform"
+import { isMacPlatform } from "../platform.ts"
 
 /**
  * Fold state of one document for one person: block key → folded. Kept in this browser's

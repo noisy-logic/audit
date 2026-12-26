@@ -7,8 +7,9 @@ import { Schema } from "effect"
 import type { EntityId, ProjectId } from "@audit/domain/ids"
 import { TagCount, TaggedItem, TagPath } from "@audit/domain/tags/schema"
 import { apiRequests, serveApi } from "@audit/web-core/test/api"
-import { editorOf, typeInto } from "../../../test/editor.ts"
+import { editorOf } from "@audit/web-core/test/editor"
 import { renderWithProviders } from "../../../test/render.tsx"
+import { typeInto } from "../../../test/editor.ts"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { RichEditor } = await import("../task-panel/rich-editor.tsx")
@@ -125,7 +126,7 @@ describe("tag chips", () => {
 describe("tags in the editor", () => {
   test("clicking a tag opens the tag view, while editing too", async () => {
     const { baseExtensions } = await import("../docs/editor-extensions.ts")
-    const { LinkNavigation } = await import("../editor/link-navigation.ts")
+    const { LinkNavigation } = await import("@audit/web-core/editor/link-navigation")
     const navigate = mock((_path: string) => undefined)
     const element = document.createElement("div")
     document.body.append(element)

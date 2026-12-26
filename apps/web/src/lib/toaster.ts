@@ -5,5 +5,6 @@ import { setToaster } from "@audit/web-core/toast"
 export const installToaster = (): void =>
   setToaster(({ title, tone, ...options }) => {
     if (tone === "error") toast.error(title, options)
+    else if (tone === "success") toast.success(title, options)
     else toast(title, options)
   })
