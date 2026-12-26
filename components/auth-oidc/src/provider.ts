@@ -8,7 +8,9 @@
  * - Only the asymmetric algorithms the owner lists are accepted; `none` and HMAC never are.
  * - Keys come from the issuer's JWKS through the host's pinned client, and are fetched again once
  *   when a token names a key not yet seen (rotation).
- * - The address counts as verified only with `email_verified: true`.
+ * - The address counts as verified only with `email_verified: true`, and for Google only where
+ *   Google hosts it (Gmail, or a Workspace account's `hd`), which is also the domain an allow-list
+ *   checks there.
  * - An allow-list by mail domain or group decides who may sign in at all.
  * - A second factor is read from `amr` or `acr`; confirming it is you asks with `prompt=login` and
  *   `max_age=0`, and the token's `auth_time` must be newer than the request.
@@ -221,6 +223,38 @@ const groupsOf = (claims: Readonly<Record<string, unknown>>, claim: string) => {
   return strings(value) ?? []
 }
 
+/** Google's issuer: it signs in any Google account, whatever its address. */
+const GOOGLE = "https://accounts.google.com"
+
+/**
+ * The address of the claims, whether the issuer vouches for it, and the mail domain an allow-list
+ * checks (empty when none counts). `hd` is the ID token's own.
+ *
+ * Google sets `email_verified` for any address it checked once, also an address at a company's
+ * domain on a personal Google account, which may have changed hands since. It is authoritative
+ * only for Gmail addresses and for Workspace accounts, which carry `hd`, the organization's domain
+ * (https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). So for Google
+ * an address counts only with one of those, and the allow-list checks `hd`, not the address.
+ */
+export const addressOf = (
+  issuer: string,
+  claims: Readonly<Record<string, unknown>>,
+  hd: unknown,
+) => {
+  const email = typeof claims.email === "string" && claims.email !== "" ? claims.email : null
+  const verified =
+    email !== null && (claims.email_verified === true || claims.email_verified === "true")
+  const domain = verified ? (email.split("@").at(-1)?.toLowerCase() ?? "") : ""
+  if (issuer !== GOOGLE) return { email, emailVerified: verified, domain }
+  const workspace = typeof hd === "string" ? hd.trim().toLowerCase() : ""
+  const vouched = verified && (workspace !== "" || domain === "gmail.com")
+  return {
+    email,
+    emailVerified: vouched,
+    domain: vouched ? workspace || domain : "",
+  }
+}
+
 /** Whether the claims show a second factor: an `amr` value or the `acr` the owner listed. */
 const usedSecondFactor = (claims: JWTPayload, values: ReadonlyArray<string>) => {
   const amr = strings(claims.amr) ?? []
@@ -425,12 +459,9 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       (config.allowedGroups.length > 0 && claims[config.groupsClaim] === undefined)
     const extra = needsMore ? await userinfo(discovery, tokens.accessToken, subject) : {}
     const merged: Readonly<Record<string, unknown>> = { ...extra, ...claims }
-    const email = typeof merged.email === "string" && merged.email !== "" ? merged.email : null
-    const emailVerified =
-      email !== null && (merged.email_verified === true || merged.email_verified === "true")
+    const { email, emailVerified, domain } = addressOf(config.issuer, merged, claims.hd)
 
     if (config.allowedDomains.length > 0 || config.allowedGroups.length > 0) {
-      const domain = emailVerified ? (email?.split("@").at(-1)?.toLowerCase() ?? "") : ""
       const groups = groupsOf(merged, config.groupsClaim)
       const allowed =
         config.allowedDomains.includes(domain) ||

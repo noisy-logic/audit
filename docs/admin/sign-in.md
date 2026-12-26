@@ -210,6 +210,40 @@ unavailable, never "wrong password", it counts against nobody, and nobody is sig
    and secret (a made-up code must fail as `invalid_grant`, not `invalid_client`) and, if asked
    for, the end-session page.
 
+### Google
+
+`https://accounts.google.com` signs in **any** Google account, not only your organization's.
+Google sets `email_verified` for an address it checked once, and a personal Google account can be
+made with a company address, which stays "verified" after the person leaves the company. Google
+itself says it is authoritative only for Gmail addresses and for Google Workspace accounts, whose
+ID token carries `hd`, the organization's domain
+([Verify the Google ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token));
+of `hd` it says "You must check this claim when restricting access to a resource to only members
+of certain domains", and that its absence means the account does not belong to a Google hosted
+domain
+([OpenID Connect: ID token claims](https://developers.google.com/identity/openid-connect/openid-connect#an-id-tokens-payload)).
+So for this issuer:
+
+- an address counts as verified only with `email_verified` and either `hd` or a `@gmail.com`
+  address; a personal account with your company's address links nobody and matches no invite;
+- **allowed mail domains** are checked against `hd`, not the address: list your Workspace
+  domain (`acme.com`), and `gmail.com` only if Gmail accounts may sign in.
+
+Without an allow-list, any Google account can still sign in when an admin has linked it or an
+invite matches its address; set **allowed mail domains** to your Workspace domain.
+
+### Microsoft Entra ID
+
+Entra ID needs the same care for another reason: it sends no `email_verified`, and Microsoft
+documents its `email` claim as not guaranteed to be correct and mutable over time, never to be
+used for authorization
+([Optional claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)).
+The app therefore never counts an Entra address as verified: nobody is linked by address,
+invites do not match, and **allowed mail domains** admit nobody. Use **allowed groups** (the
+`groups` claim, as object ids unless you configure names) to limit who signs in, and link people
+by hand. Do not add a claims mapping that sends `email_verified: true` for every address: a
+guest or a user whose address an admin typed would then count as verified.
+
 A **multi-tenant issuer** (Entra ID's `common`, `organizations` or `consumers`, or any issuer with
 `{tenantid}`) is refused: it signs in people of any organization, and each token names their own
 tenant, so the issuer cannot be checked exactly. Use your tenant's own issuer.
@@ -219,7 +253,7 @@ PKCE, the nonce, the issuer (also the `iss` the provider sends back with the cod
 the signature with a listed algorithm and a key the issuer publishes (a new key is fetched when
 one appears), the token's times, and `email_verified`. Confirming it is you sends people to sign in
 there again (`prompt=login`, `max_age=0`) and needs an `auth_time` newer than the request, for the
-same subject.
+same subject. For Google, the address also needs `hd` or Gmail, as above.
 
 OpenID Connect has no way to ask whether a session still holds. Someone removed at the provider
 keeps their session here until it ends (`idleDays`, `sessionDays`); deactivate them here to end it

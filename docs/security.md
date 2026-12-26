@@ -327,8 +327,11 @@ relayed. Each call is limited to 20 seconds; one that fails or times out is a 50
   code (RFC 9207) and in the ID token; multi-tenant issuers are refused. ID tokens must be signed
   with an asymmetric algorithm the owner listed (`none` and HMAC never pass), with a key from the
   issuer's JWKS, fetched again once when a token names a new key. Audience, `azp`, nonce and times
-  are checked; the address counts as verified only when `email_verified` is true; an optional
-  allow-list by mail domain or group decides who may sign in. A second factor is read from `amr`
+  are checked; the address counts as verified only when `email_verified` is true, and for Google
+  only for Gmail or a Workspace account (`hd`), since Google also verifies company addresses on
+  personal accounts; an optional allow-list by mail domain (for Google, `hd`) or group decides
+  who may sign in. Entra ID sends no `email_verified`, so its addresses never count as verified.
+  A second factor is read from `amr`
   or `acr`. Confirming it is you asks with `prompt=login` and `max_age=0` and needs an `auth_time`
   newer than the request. OpenID Connect cannot say whether a session still holds: a session made
   through it runs until it ends here.

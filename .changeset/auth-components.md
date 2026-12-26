@@ -13,7 +13,9 @@ test sign-in and a dry run (see the admin guide's "Sign-in" page):
   example service to copy.
 - **OpenID Connect** (`auth-oidc`): Keycloak, Authentik, Okta, Entra ID, Google Workspace and
   others, with PKCE, an exact issuer, an allow-list by mail domain or group, second factors from
-  `amr`/`acr` and signing out at the provider. Multi-tenant issuers are refused.
+  `amr`/`acr` and signing out at the provider. Multi-tenant issuers are refused. With Google, an
+  address counts only for Gmail or a Workspace account, and allowed domains are checked against
+  its `hd`.
 
 `POST /api/auth/sign-out` now answers `200 { location }`: where the browser goes to end the
 provider's own session too, or `null`. Components get `signOutUrl` for it.
