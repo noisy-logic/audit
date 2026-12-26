@@ -185,7 +185,9 @@ host.links.provide("issue", {
 - The host keeps a card per key, and whether a person may see a `resource` per person, each for
   `maxAgeSeconds` (60 by default). Call `host.links.invalidate(id, keys)` when things change (a
   webhook), and `host.links.invalidateViewer(userId, id, keys?)` when what someone may see changes
-  (`"*"` for everyone). Open tabs are told which keys to reload.
+  (`"*"` for everyone). Only the tabs of people who resolved those keys in the last 30 minutes are
+  told which keys to reload: for a changed thing, those who were shown its card; for a change of
+  what someone may see, that person. Nobody else learns a key, an address or when it changed.
 - `search` (optional) feeds the link picker.
 - Avatars on cards load through the server, never from the outside host.
 - A notification may name an outside thing: `link: { id, key }` with `{link}` in its title. Each

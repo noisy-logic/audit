@@ -29,6 +29,7 @@ import type { UserId } from "@audit/domain/ids"
 import { Context, Deferred, Effect, Layer, Redacted } from "effect"
 import { currentUser } from "../current-user.ts"
 import type { ExternalTarget } from "../references.ts"
+import { EventBus } from "../shared/event-bus.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
 import { Secrets } from "../shared/secrets.ts"
 import { InstanceSignals } from "../shared/signals.ts"
@@ -113,6 +114,16 @@ export interface LinkDirectoryShape {
   ) => Effect.Effect<ReadonlyArray<LinkSearchResult>>
   /** Drops cached answers on this instance; `invalidateLinks` reaches all of them. */
   readonly forget: (change: LinkChange) => Effect.Effect<void>
+  /**
+   * Whose tabs on this instance show keys `change` (of provider `link`, `<component>:<link id>`)
+   * touches, each with those keys: people whose tabs resolved them here within `WATCH_MS`. A
+   * content change reaches those who were shown the card; a change of what someone may see
+   * reaches that person (everyone, for `"*"`) whatever they were shown.
+   */
+  readonly watchers: (
+    change: LinkChange,
+    link: string,
+  ) => ReadonlyArray<{ readonly userId: UserId; readonly keys: ReadonlyArray<string> }>
 }
 
 export interface ResolveOptions {
@@ -134,6 +145,11 @@ const PROVIDER_BATCH = 50
 export const LINK_PROVIDER_BUDGET = { keys: 200, windowMs: 10 * 60_000 } as const
 /** How long a key the provider gave no lasting answer for (left out, failed, `hidden` for 0 s) stays hidden. */
 const MISS_MS = 60_000
+/**
+ * How long a tab that resolved a key is told of its changes. A tab that keeps a card on screen
+ * longer resolves it again, which renews it.
+ */
+const WATCH_MS = 30 * 60_000
 /** Cache sizes; past them the oldest entries go first. */
 const MAX_CONTENT = 20_000
 const MAX_VIEWERS = 5_000
@@ -168,6 +184,8 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
   const visibility = new Map<UserId, Map<string, Visibility>>()
   /** Provider answers spent per person and provider in the current window. */
   const budgets = new Map<string, { start: number; spent: number }>()
+  /** Per key, whose tabs resolved it until when, and whether they were shown its card. */
+  const watching = new Map<string, Map<UserId, { visible: boolean; expiresAt: number }>>()
   /** Calls in flight, per viewer and key: never shared between viewers. */
   const inFlight = new Map<string, Deferred.Deferred<LinkView>>()
   /** Raised by every invalidation: an answer started before it is not cached. */
@@ -385,6 +403,21 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
         })
         yield* Effect.forEach(calls, (call) => call, { concurrency: "unbounded", discard: true })
         for (const [key, deferred] of waiting) views.set(key, yield* Deferred.await(deferred))
+        if (options?.fromTab === true) {
+          const expiresAt = now() + WATCH_MS
+          for (const [key, view] of views) {
+            if (!entries.has(key.split(":", 2).join(":"))) continue
+            let watchers = watching.get(key)
+            if (watchers === undefined) {
+              watchers = new Map()
+              watching.set(key, watchers)
+              capped(watching, MAX_CONTENT)
+            }
+            watchers.delete(userId)
+            watchers.set(userId, { visible: view.state === "visible", expiresAt })
+            capped(watchers, MAX_VIEWERS)
+          }
+        }
         return views
       }),
     search: (userId, componentId, linkId, query, limit) =>
@@ -413,46 +446,81 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
         if ("viewer" in change) forgetViewer(change.viewer, change.keys)
         else forgetKeys(change.keys)
       }),
+    watchers: (change, link) => {
+      const at = now()
+      const found = new Map<UserId, Array<string>>()
+      const keys = change.keys ?? [...watching.keys()].filter((key) => key.startsWith(`${link}:`))
+      for (const key of keys) {
+        for (const [userId, watch] of watching.get(key) ?? []) {
+          if (watch.expiresAt <= at) continue
+          const told =
+            "viewer" in change ? change.viewer === "*" || change.viewer === userId : watch.visible
+          if (told) found.set(userId, [...(found.get(userId) ?? []), key])
+        }
+      }
+      return [...found].map(([userId, theirs]) => ({ userId, keys: theirs }))
+    },
   }
 }
 
 const SIGNAL = "links"
 
 /**
- * The directory, with every instance's invalidations applied to it. The subscription lasts as
- * long as the layer.
+ * The realtime topic a tab reloads cards on; its data is `{ keys }`, nothing else, and it goes
+ * only to a person whose tabs resolved those keys (`LinkDirectoryShape.watchers`). Nobody else
+ * learns a key, an address or when something changed.
+ */
+export const LINKS_TOPIC = "links.changed"
+
+/** A signal's notice: a change of provider `link`'s answers. */
+type LinkNotice = LinkChange & { readonly link: string }
+
+/**
+ * The directory, with every instance's invalidations applied to it, and the tabs that resolved
+ * the changed keys on this instance told so. The subscription lasts as long as the layer.
  */
 export const linkDirectoryLayer = Layer.effect(
   LinkDirectory,
   Effect.gen(function* () {
     const directory = makeLinkDirectory()
     const signals = yield* InstanceSignals
-    yield* signals.subscribe(SIGNAL, (data) => directory.forget(data as LinkChange))
+    const bus = yield* EventBus
+    yield* signals.subscribe(SIGNAL, (data) =>
+      Effect.gen(function* () {
+        const notice = data as LinkNotice
+        yield* directory.forget(notice)
+        const componentId = notice.link.split(":")[0] as ComponentId
+        for (const { userId, keys } of directory.watchers(notice, notice.link)) {
+          // Small pushes: realtime data stays under 8 KB.
+          for (let at = 0; at < keys.length; at += 15) {
+            yield* publishComponentRealtime(componentId, { to: "user", userId }, LINKS_TOPIC, {
+              keys: keys.slice(at, at + 15),
+            }).pipe(Effect.provideService(EventBus, bus), Effect.orDie)
+          }
+        }
+      }),
+    )
     return directory
   }),
 )
 
-/** Drops `change` on every instance; the open tabs that show the keys are told by the caller. */
-const invalidateLinks = (change: LinkChange) =>
+/** Drops `change` of provider `link` on every instance, each telling its tabs that show it. */
+const invalidateLinks = (link: string, change: LinkChange) =>
   Effect.gen(function* () {
     // At once here, so the caller's next read is fresh even before the signal comes back.
     yield* (yield* LinkDirectory).forget(change)
     const signals = yield* InstanceSignals
-    if (change.keys === undefined) return yield* signals.publish(SIGNAL, change)
+    if (change.keys === undefined) return yield* signals.publish(SIGNAL, { ...change, link })
     // A notice carries a few kilobytes: a dozen keys at their longest.
     for (let at = 0; at < change.keys.length; at += 12) {
-      yield* signals.publish(SIGNAL, { ...change, keys: change.keys.slice(at, at + 12) })
+      yield* signals.publish(SIGNAL, { ...change, link, keys: change.keys.slice(at, at + 12) })
     }
   })
 
-/** The realtime topic open tabs reload cards on; its data is `{ keys }`, nothing else. */
-export const LINKS_TOPIC = "links.changed"
-
 /**
  * A component's invalidation of its provider `linkId`'s keys (`keys`), or of what one viewer (or
- * everyone) may see (`viewer`). Every instance drops its cached answers, and the open tabs that
- * may show the keys are told which keys to ask for again: everyone's for content, the viewer's
- * for their visibility.
+ * everyone) may see (`viewer`). Every instance drops its cached answers and tells the tabs that
+ * resolved the keys there to ask for them again.
  */
 export const invalidateComponentLinks = (
   componentId: ComponentId,
@@ -475,20 +543,11 @@ export const invalidateComponentLinks = (
       return yield* new ValidationError({ message: "userId is not a member id" })
     }
     yield* invalidateLinks(
+      `${componentId}:${linkId}`,
       viewer === null
         ? { keys }
         : { viewer: viewer as UserId | "*", ...(change.keys === undefined ? {} : { keys }) },
     )
-    const target =
-      viewer === null || viewer === "*"
-        ? ({ to: "workspace" } as const)
-        : ({ to: "user", userId: viewer } as const)
-    // Small pushes: realtime data stays under 8 KB.
-    for (let at = 0; at === 0 || at < keys.length; at += 15) {
-      yield* publishComponentRealtime(componentId, target, LINKS_TOPIC, {
-        keys: keys.slice(at, at + 15),
-      })
-    }
   })
 
 const IMAGE_PURPOSE = "links:image"

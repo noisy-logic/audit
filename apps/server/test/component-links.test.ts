@@ -20,6 +20,7 @@ import { addPerson, PASSWORD, type Person, runAs, setupWorkspace } from "@audit/
 import { mkdir } from "node:fs/promises"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildCustom, client, eventually, freePort, signIn } from "./component-helpers.ts"
+import { subscribe, type TestServer } from "./rooms-world.ts"
 
 const SERVER = `
 export default {
@@ -455,6 +456,52 @@ test("invalidating by viewer asks the provider again for that viewer only", asyn
   await api.post("/api/components/git/invalidate", ownerCookie, { keys: ["repo-2#5"] })
   await resolve(ownerCookie, [KEY("repo-2#5")])
   expect(await calls()).toBe(before + 1)
+})
+
+/** The component pushes a tab received: their topic and keys. */
+const notices = (tab: { events: Array<Record<string, unknown>> }) =>
+  tab.events
+    .filter((event) => event._tag === "ComponentRealtime")
+    .map((event) => ({
+      topic: event.topic,
+      keys:
+        typeof event.data === "object" && event.data !== null && "keys" in event.data
+          ? event.data.keys
+          : null,
+    }))
+
+test("a change reaches only the tabs that resolved the key, and nobody else", async () => {
+  const live = {
+    owner: await subscribe({ origin } as TestServer, ownerCookie),
+    member: await subscribe({ origin } as TestServer, memberCookie),
+    stranger: await subscribe({ origin } as TestServer, strangerCookie),
+  }
+  // The owner is shown the card; Mia may not see repo-1; Sam never asked.
+  expect((await resolve(ownerCookie, [KEY("repo-1#1")]))[KEY("repo-1#1")]?.state).toBe("visible")
+  expect((await resolve(memberCookie, [KEY("repo-1#1")]))[KEY("repo-1#1")]?.state).toBe("hidden")
+  await api.post("/api/components/git/invalidate", ownerCookie, { keys: ["repo-1#1"] })
+  expect(
+    await eventually(async () =>
+      notices(live.owner).length > 0 ? notices(live.owner) : undefined,
+    ),
+  ).toEqual([{ topic: "links.changed", keys: [KEY("repo-1#1")] }])
+  // What Mia may see changes: only her tab hears of it, with the keys she asked for.
+  await api.post("/api/components/git/invalidate", ownerCookie, { viewer: member.userId })
+  const hers = await eventually(async () =>
+    notices(live.member).length > 0 ? notices(live.member) : undefined,
+  )
+  expect(hers).toEqual([
+    { topic: "links.changed", keys: expect.arrayContaining([KEY("repo-1#1")]) },
+  ])
+  // Sam was shown no card: the content change never reached him. His own change comes after
+  // both, in order, so anything stray would be in his tab by then.
+  await api.post("/api/components/git/invalidate", ownerCookie, { viewer: stranger.userId })
+  const his = await eventually(async () =>
+    notices(live.stranger).length > 0 ? notices(live.stranger) : undefined,
+  )
+  expect(his).toEqual([{ topic: "links.changed", keys: expect.arrayContaining([KEY("repo-1#1")]) }])
+  expect(notices(live.owner)).toHaveLength(1)
+  for (const tab of Object.values(live)) tab.close()
 })
 
 test("backlinks list only the sources the viewer may see", async () => {
