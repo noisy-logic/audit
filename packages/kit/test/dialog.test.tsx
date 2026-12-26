@@ -65,6 +65,22 @@ describe("Dialog", () => {
     await settle()
     expectFocus(screen.getByRole("button", { name: "Card" }))
   })
+
+  test("opens on the field marked data-autofocus when a choice comes before it", async () => {
+    const { screen } = render(() => (
+      <Dialog open onOpenChange={() => {}} title="Confirm it is you">
+        <label>
+          <input type="radio" name="way" checked />
+          Password
+        </label>
+        <Field label="Password">
+          <Input type="password" data-autofocus="" />
+        </Field>
+      </Dialog>
+    ))
+    await settle()
+    expectFocus(screen.getByLabelText("Password", { selector: "input[type=password]" }))
+  })
 })
 
 describe("ConfirmDialog", () => {

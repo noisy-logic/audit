@@ -236,6 +236,7 @@ export const ReauthDialog = () => {
               <Input
                 name="password"
                 type="password"
+                data-autofocus={request()?.withCode === true ? undefined : ""}
                 autocomplete="current-password"
                 readOnly={checking()}
                 required
@@ -249,6 +250,7 @@ export const ReauthDialog = () => {
                 <Input
                   name="code"
                   inputMode="numeric"
+                  data-autofocus=""
                   autocomplete="one-time-code"
                   maxLength={6}
                   readOnly={checking()}
@@ -263,6 +265,7 @@ export const ReauthDialog = () => {
               <Input
                 name="code"
                 inputMode="numeric"
+                data-autofocus=""
                 autocomplete="one-time-code"
                 maxLength={6}
                 readOnly={checking()}
@@ -279,6 +282,7 @@ export const ReauthDialog = () => {
             >
               <Input
                 name="serverCode"
+                data-autofocus=""
                 autocomplete="one-time-code"
                 autocapitalize="off"
                 spellcheck={false}

@@ -59,13 +59,16 @@ const Frame = (props: FrameProps) => {
     observer.observe(element)
     onCleanup(() => observer.disconnect())
   }
-  // Opening starts on the first field of the body, else on the footer's first button (Cancel in a
+  // Opening starts on the field marked `data-autofocus` (the one to fill when a choice comes
+  // before it), else the first field of the body, else on the footer's first button (Cancel in a
   // confirmation), never on the header's close button.
   const focusFirst = (event: Event) => {
     const target =
+      body?.querySelector<HTMLElement>("[data-autofocus]:not(:disabled)") ??
       body?.querySelector<HTMLElement>(
         "input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable=true], button:not(:disabled), [tabindex='0']",
-      ) ?? footer?.querySelector<HTMLElement>("button:not(:disabled)")
+      ) ??
+      footer?.querySelector<HTMLElement>("button:not(:disabled)")
     if (target === null || target === undefined) return
     event.preventDefault()
     target.focus({ preventScroll: true })

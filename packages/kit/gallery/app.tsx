@@ -13,6 +13,7 @@ import Moon from "lucide-solid/icons/moon"
 import Navigation from "lucide-solid/icons/navigation"
 import Palette from "lucide-solid/icons/palette"
 import Settings from "lucide-solid/icons/settings"
+import ShieldCheck from "lucide-solid/icons/shield-check"
 import Sun from "lucide-solid/icons/sun"
 import Table from "lucide-solid/icons/table"
 import TextCursorInput from "lucide-solid/icons/text-cursor-input"
@@ -40,6 +41,7 @@ import { NavigationSection } from "./sections/navigation.tsx"
 import { Overlays } from "./sections/overlays.tsx"
 import { Selection } from "./sections/selection.tsx"
 import { BoardSample, BoardTopbar } from "./samples/board.tsx"
+import { ConfirmSample } from "./samples/confirm.tsx"
 import { ObjectSample, ObjectTopbar } from "./samples/object.tsx"
 import { SettingsSample } from "./samples/settings.tsx"
 import { TableSample } from "./samples/table.tsx"
@@ -84,6 +86,13 @@ const pages: ReadonlyArray<Page> = [
     view: SettingsSample,
   },
   { id: "table", label: "Table page", icon: ListChecks, group: "Samples", view: TableSample },
+  {
+    id: "confirm",
+    label: "Confirm it is you",
+    icon: ShieldCheck,
+    group: "Samples",
+    view: ConfirmSample,
+  },
   {
     id: "board",
     label: "Board",
