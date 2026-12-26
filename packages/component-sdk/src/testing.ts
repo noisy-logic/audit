@@ -998,6 +998,22 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       }),
     reindex: async (itemIds: ReadonlyArray<string>) =>
       io(async () => void record("items", "reindex", null, [itemIds])),
+    /** Every person of the host who reads `itemId` reads each kept id too. */
+    sharedWithReadersOf: async (itemId: string, itemIds: ReadonlyArray<string>) =>
+      io(async () => {
+        requirePermission("content.read_all", "host.items.sharedWithReadersOf")
+        const audience = itemStore.get(itemId)
+        if (audience === undefined || audience.deleted) return []
+        const readers = [...users.keys()].filter((userId) => readsItem(userId, audience))
+        return [...new Set(itemIds)].filter((candidate) => {
+          const item = itemStore.get(candidate)
+          return (
+            item !== undefined &&
+            !item.deleted &&
+            readers.every((userId) => readsItem(userId, item))
+          )
+        })
+      }),
     titled: async (type: string, titles: ReadonlyArray<string>) =>
       io(async () => {
         if (titles.length > 100) throw new Error("At most 100 titles per call")
@@ -1083,8 +1099,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           boardId: input.boardId,
           columnId: input.columnId ?? crypto.randomUUID(),
           done: false,
+          priority: "none",
           dueAt: input.dueAt ?? null,
           assignees: [...(input.assignees ?? [])],
+          updatedAt: new Date(),
         } satisfies TaskSummary
       }),
     update: async (acting, taskId, patch, changeOptions) =>
@@ -1103,8 +1121,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           boardId: "",
           columnId: "",
           done: false,
+          priority: "none",
           dueAt: patch.dueAt ?? null,
           assignees: [...(patch.assignees ?? [])],
+          updatedAt: new Date(),
         } satisfies TaskSummary
       }),
     move: async (acting, taskId, columnId, changeOptions) =>
@@ -1123,8 +1143,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           boardId: "",
           columnId,
           done: false,
+          priority: "none",
           dueAt: null,
           assignees: [],
+          updatedAt: new Date(),
         } satisfies TaskSummary
       }),
     comment: async (acting, taskId, markdown) =>
@@ -1132,6 +1154,13 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         record("tasks", "comment", actingAs(acting), [taskId, markdown])
         return { id: crypto.randomUUID() }
       }),
+    list: async (userId, query) =>
+      io(async () => (record("tasks", "list", userId, [query]), [] as Array<TaskSummary>)),
+    link: async (acting, taskId, targetId, kind) =>
+      io(
+        async () =>
+          void record("tasks", "link", actingAs(acting, "task.link"), [taskId, targetId, kind]),
+      ),
   }
 
   const docs: ServerHost["docs"] = {
@@ -1151,6 +1180,13 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         record("docs", "rename", actingAs(acting), [docId, title])
         return { id: docId, title, parentId: "", projectId: null } satisfies DocSummary
       }),
+    content: async (userId, docId) =>
+      io(async () => (record("docs", "content", userId, [docId]), null)),
+    edit: async (acting, docId, input) =>
+      io(async () => {
+        record("docs", "edit", actingAs(acting, "doc.edit.apply"), [docId, input])
+        return { id: docId, title: "", parentId: "", projectId: null } satisfies DocSummary
+      }),
   }
 
   const chat: ServerHost["chat"] = {
@@ -1166,6 +1202,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         async () =>
           void record("chat", "edit", actingAs(acting, "message.edit"), [messageId, markdown]),
       ),
+    recent: async (userId, channelId, limit) =>
+      io(async () => (record("chat", "recent", userId, [channelId, limit]), null)),
   }
 
   const emitEvent = async (eventName: string, data: Readonly<Record<string, unknown>>) => {
@@ -1727,6 +1765,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => (record("richText", "mask", userId, []), texts)),
       store: async (acting, text) =>
         io(async () => (record("richText", "store", actingAs(acting), []), text)),
+      resolveLinks: async (userId, markdown) =>
+        io(async () => (record("richText", "resolveLinks", userId, []), markdown)),
     },
     references: {
       ...setReferences,
@@ -1748,6 +1788,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => (record("projects", "get", userId, [projectId]), null)),
       list: async (userId) =>
         io(async () => (record("projects", "list", userId, []), [] as Array<ProjectSummary>)),
+      channel: async (userId, projectId) =>
+        io(async () => (record("projects", "channel", userId, [projectId]), null)),
     },
     files: {
       get: async (userId, fileId) =>

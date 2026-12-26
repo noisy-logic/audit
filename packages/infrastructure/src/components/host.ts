@@ -35,7 +35,9 @@ import {
   componentActor,
   createDocFor,
   createTaskFor,
+  docContentFor,
   dueTasksFor,
+  editDocFor,
   editMessageFor,
   fileFor,
   findTaskByKey,
@@ -52,15 +54,21 @@ import {
   itemTexts,
   itemTextsFor,
   itemTags,
+  linkedMarkdownFor,
+  linkTaskFor,
   listProjectsFor,
   maskedTexts,
   moveTaskFor,
   postMessageFor,
+  projectChannelFor,
   readableItems,
+  recentMessagesFor,
   renameDocFor,
   revokeDelegation,
   componentDelegations,
+  sharedWithReadersOf,
   storedText,
+  tasksFor,
   teamFor,
   titledItemsOf,
   updateTaskFor,
@@ -634,6 +642,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       ),
     reindex: (itemIds: ReadonlyArray<string>) => exec(reindexing(itemIds)),
     details: (itemIds: ReadonlyArray<string>) => exec(itemDetailsOf(id, itemIds)),
+    sharedWithReadersOf: async (itemId: string, itemIds: ReadonlyArray<string>) => {
+      declared("content.read_all", "host.items.sharedWithReadersOf")
+      return exec(sharedWithReadersOf(itemId, itemIds))
+    },
   })
 
   const setReferences = (exec: Exec) => ({
@@ -675,6 +687,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       window: { readonly from: Date; readonly to: Date; readonly projectId?: string },
     ) => exec(viewing(userId, dueTasksFor(window))),
     findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
+    list: (userId: string, query: Parameters<ServerHost["tasks"]["list"]>[1]) =>
+      exec(viewing(userId, tasksFor(query))),
     columns: (userId: string, boardId: string) => exec(viewing(userId, boardColumnsFor(boardId))),
     create: (acting: Acting, input: Parameters<ServerHost["tasks"]["create"]>[1]) =>
       exec(as(acting, createTaskFor(input))),
@@ -688,6 +702,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       exec(as(acting, moveTaskFor(taskId, columnId, storedReason(options?.reason)))),
     comment: (acting: Acting, taskId: string, markdown: string) =>
       exec(as(acting, commentOnTask(taskId, markdown))),
+    link: (acting: Acting, taskId: string, targetId: string, kind: string) =>
+      exec(as(acting, linkTaskFor(taskId, targetId, kind))),
   })
 
   const docsService = (exec: Exec) => ({
@@ -696,6 +712,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       exec(as(acting, createDocFor(input))),
     rename: (acting: Acting, docId: string, title: string) =>
       exec(as(acting, renameDocFor(docId, title))),
+    content: (userId: string, docId: string) => exec(viewing(userId, docContentFor(docId))),
+    edit: (
+      acting: Acting,
+      docId: string,
+      input: { readonly markdown: string; readonly baseContentHash?: string },
+    ) => exec(as(acting, editDocFor(docId, input))),
   })
 
   const chatService = (exec: Exec) => ({
@@ -708,6 +730,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     ) => exec(as(acting, postMessageFor(channelId, markdown, options?.threadRootId))),
     edit: (acting: Acting, messageId: string, markdown: string) =>
       exec(as(acting, editMessageFor(messageId, markdown))),
+    recent: (userId: string, channelId: string, limit: number) =>
+      exec(viewing(userId, recentMessagesFor(userId, channelId, limit))),
   })
 
   /** Outside a component transaction: each call is its own command. */
@@ -1157,6 +1181,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     richText: {
       mask: (userId, texts) => run(viewing(userId, maskedTexts(texts))),
       store: (acting, text, previous) => run(as(acting, storedText(text, previous))),
+      resolveLinks: (userId, markdown) => run(viewing(userId, linkedMarkdownFor(markdown))),
     },
     references: {
       ...setReferences(direct),
@@ -1170,6 +1195,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     projects: {
       get: (userId, projectId) => run(viewing(userId, getProjectFor(projectId))),
       list: (userId) => run(viewing(userId, listProjectsFor)),
+      channel: (userId, projectId) => run(projectChannelFor(userId, projectId)),
     },
     files: { get: (userId, fileId) => run(fileFor(userId, fileId)) },
     self,

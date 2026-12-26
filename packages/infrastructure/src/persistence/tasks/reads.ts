@@ -77,6 +77,8 @@ const filterConditions = (filter: TaskRowFilter) => {
   }
   if (filter.dueFrom !== undefined) conditions.push(gte(tasks.dueAt, filter.dueFrom))
   if (filter.dueTo !== undefined) conditions.push(lt(tasks.dueAt, filter.dueTo))
+  if (filter.updatedFrom !== undefined) conditions.push(gte(entities.updatedAt, filter.updatedFrom))
+  if (filter.updatedTo !== undefined) conditions.push(lt(entities.updatedAt, filter.updatedTo))
   if (filter.assigneeId !== undefined) {
     conditions.push(
       sql`exists (select 1 from ${taskAssignees} where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.userId} = ${filter.assigneeId})`,

@@ -62,6 +62,9 @@ export interface TaskRowFilter {
   /** `dueFrom <= dueAt < dueTo`: tasks due in a window of time. */
   readonly dueFrom?: Date
   readonly dueTo?: Date
+  /** `updatedFrom <= updatedAt < updatedTo`: tasks changed in a window of time. */
+  readonly updatedFrom?: Date
+  readonly updatedTo?: Date
   /** `dueAt >= dueAfter` (the `TaskFilter` bound). */
   readonly dueAfter?: Date
   /** `dueAt < dueBefore` (the `TaskFilter` bound). */
