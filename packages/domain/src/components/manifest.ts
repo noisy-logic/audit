@@ -32,12 +32,24 @@ const BUILT_IN_FEATURE_IDS: Readonly<Record<string, true>> = {
 export const isBuiltInFeatureId = (id: string): boolean => Object.hasOwn(BUILT_IN_FEATURE_IDS, id)
 
 /**
+ * Ids of the official components, held whether or not an installation bundles their package.
+ * The one list: add an official component here.
+ */
+const OFFICIAL_COMPONENT_IDS: Readonly<Record<string, true>> = {
+  mail: true,
+  github: true,
+  "auth-better-auth": true,
+  "auth-password-api": true,
+  "auth-oidc": true,
+}
+
+/**
  * Whether only a package bundled with the server may take `id`: a built-in feature's or an
  * official component's. The ids of the packages in the bundled folder are held the same way, at
  * install.
  */
 export const isReservedComponentId = (id: string): boolean =>
-  isBuiltInFeatureId(id) || id === "mail"
+  isBuiltInFeatureId(id) || Object.hasOwn(OFFICIAL_COMPONENT_IDS, id)
 
 /** The Postgres schema of a component's own tables: `component_<id with - as _>`. */
 export const componentSchemaName = (id: ComponentId): string =>

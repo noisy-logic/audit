@@ -18,7 +18,8 @@ as the server itself. See [0004](../decisions/0004-components.md).
   `COMPONENT_UPLOADS=true`; leave it off unless you need it.
 
 Some ids are reserved for bundled packages: those of the built-in features (`assistant`,
-`calendar`, `graph`) and of the official components (`mail`), every id a package in the bundled
+`calendar`, `graph`) and of the official components (`mail`, `github`, `auth-better-auth`,
+`auth-password-api`, `auth-oidc`), bundled here or not, every id a package in the bundled
 folder carries, and the id of a component installed from there. An upload with one of them is
 refused, so it can neither take the place of what the server brings nor its data.
 

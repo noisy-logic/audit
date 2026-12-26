@@ -62,7 +62,7 @@ const upload = async (id: string) => {
 }
 
 test("an upload may take neither a built-in feature's id nor a bundled package's", async () => {
-  for (const id of ["calendar", "gatekeeper"]) {
+  for (const id of ["calendar", "github", "gatekeeper"]) {
     const response = await upload(id)
     expect(response.status).toBe(422)
     expect(await response.text()).toContain(`${id} is reserved for a component bundled`)
