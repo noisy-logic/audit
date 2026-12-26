@@ -138,6 +138,20 @@ test("only someone whose own GitHub account sees the item may track it", async (
   expect(Object.values(views)).toEqual([{ state: "hidden" }])
 })
 
+test("tracking answers alike for a private item and one that does not exist", async () => {
+  const item = fake.item(vault, { title: "Private work" })
+  const task = await newTask("Probe")
+  const answer = async (url: string, person: Member) => {
+    const response = await track(task.id, url, person)
+    return { status: response.status, body: await response.text() }
+  }
+  for (const person of [cy, bo]) {
+    expect(await answer("https://github.com/octo/no-such-repo/issues/1", person)).toEqual(
+      await answer(issue(vault, item), person),
+    )
+  }
+})
+
 test("closing moves the task as the component for the tracker; reopening moves it back", async () => {
   const item = fake.item(vault, { title: "Close me" })
   const task = await newTask("Close me")

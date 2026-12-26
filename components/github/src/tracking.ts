@@ -25,10 +25,10 @@ import type {
 } from "@audit/component-sdk/server"
 import type { Accounts } from "./accounts.ts"
 import type { Apps } from "./apps.ts"
-import { endpoints } from "./client.ts"
-import { formatKey, parseAddress } from "./keys.ts"
+import { type Credential, endpoints } from "./client.ts"
+import { formatKey, parseAddress, type RepoName } from "./keys.ts"
 import type { Policy } from "./policy.ts"
-import type { Repositories } from "./repositories.ts"
+import { pathOf, type Repositories, type RestRepository } from "./repositories.ts"
 import type { Visibility } from "./visibility.ts"
 
 export const TRACK_JOB = "track"
@@ -110,11 +110,14 @@ export class Tracking {
 
   // --- Looking at an item ----------------------------------------------------------------------
 
-  /** The item as the person's own token sees it, following a transfer. */
+  /**
+   * The item as the person's own token sees it, following a transfer; nothing else is asked, so a
+   * private item they cannot see and one that does not exist answer alike.
+   */
   private async seenBy(
     userId: string,
     hostName: string,
-    repository: number,
+    repo: RepoName,
     number: number,
   ): Promise<Seen | "no_account" | "no_access"> {
     let linked = false
@@ -123,12 +126,13 @@ export class Tracking {
       if (credential === null) continue
       linked = true
       const reply = await this.apps.client.request(
-        `${endpoints(hostName).api}/repositories/${repository}/issues/${number}`,
+        `${endpoints(hostName).api}${pathOf(repo)}/issues/${number}`,
         { credential },
       )
       if (reply.status !== 200) continue
       const issue = reply.body as RestIssue
-      const now = await this.repositoryOf(hostName, issue.repository_url)
+      const now = await this.repositoryOf(hostName, issue.repository_url, credential)
+      if (now === null) continue
       const state: ItemState = issue.pull_request?.merged_at
         ? "merged"
         : issue.state === "closed"
@@ -144,20 +148,31 @@ export class Tracking {
         assignees: (issue.assignees ?? [])
           .map((assignee) => assignee.login.toLowerCase())
           .toSorted(),
-        repository: now ?? repository,
+        repository: now,
         number: issue.number,
       }
     }
     return linked ? "no_access" : "no_account"
   }
 
-  private async repositoryOf(hostName: string, url: string): Promise<number | null> {
+  /** The id of the repository an issue names, known here or asked with the person's token. */
+  private async repositoryOf(
+    hostName: string,
+    url: string,
+    credential: Credential,
+  ): Promise<number | null> {
     const byId = /\/repositories\/(\d+)$/.exec(url)
     if (byId !== null) return Number(byId[1])
     const byName = /\/repos\/([^/]+)\/([^/]+)$/.exec(url)
     if (byName === null) return null
-    const known = await this.repositories.find(hostName, { owner: byName[1]!, name: byName[2]! })
-    return known?.id ?? null
+    const known = this.repositories.idOf(hostName, byName[1]!, byName[2]!)
+    if (known !== undefined) return known
+    const reply = await this.apps.client.request(
+      `${endpoints(hostName).api}${pathOf({ owner: byName[1]!, name: byName[2]! })}`,
+      { credential },
+    )
+    if (reply.status !== 200) return null
+    return (await this.repositories.learn(hostName, reply.body as RestRepository)).id
   }
 
   // --- Adding and removing ---------------------------------------------------------------------
@@ -215,10 +230,9 @@ export class Tracking {
     if (target === null || (target.ref.kind !== "issue" && target.ref.kind !== "pull")) {
       return { status: 400, message: "Only issues and pull requests can be tracked" }
     }
-    const repository = await this.repositories.find(target.host, target.repo)
-    if (repository === null)
-      return { status: 404, message: "Your GitHub account does not see that item" }
-    const seen = await this.seenBy(person.userId, target.host, repository.id, target.ref.number)
+    // Only the person's own token is asked, and only once they have one: without an account the
+    // answer is the same whether the item exists or not.
+    const seen = await this.seenBy(person.userId, target.host, target.repo, target.ref.number)
     if (seen === "no_account") return { status: 409, message: "Connect your GitHub account first" }
     if (seen === "no_access")
       return { status: 404, message: "Your GitHub account does not see that item" }
@@ -351,7 +365,12 @@ export class Tracking {
     const task = await this.host.tasks.get(person.userId, row.task_id)
     if (task === null || !(await this.host.people.can(person.userId, "task.move", row.task_id)))
       return "task_access"
-    const seen = await this.seenBy(person.userId, row.host, Number(row.repository), row.number)
+    const seen = await this.seenBy(
+      person.userId,
+      row.host,
+      { id: Number(row.repository) },
+      row.number,
+    )
     if (seen === "no_account") return "not_connected"
     if (seen === "no_access") return "github_access"
     return { person, task, seen }
