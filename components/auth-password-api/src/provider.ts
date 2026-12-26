@@ -229,7 +229,7 @@ const signedBody = ({ response, signed }: Answer) => {
 }
 
 /**
- * The person an answer's `id` names, as text; null without one. A number past 2^53 would be read
+ * The person an answer's `id` names, as text; null without one. A number past 2^53 - 1 may be read
  * rounded, the same as its neighbours, so it is refused: such ids must come as text.
  */
 const subjectOf = (config: Config, id: unknown) => {
