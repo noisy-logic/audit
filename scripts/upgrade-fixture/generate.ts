@@ -175,6 +175,8 @@ const until = async (pending: () => Promise<string | null>, seconds: number) => 
   }
 }
 
+// First: it may wait for another run on this machine, and nothing exists yet to clean up.
+const mock = await startMockOpenAi()
 const checkout = await tempDir("fixture-checkout")
 const dataDir = await tempDir("fixture-data")
 const backups = await tempDir("fixture-backups")
@@ -182,7 +184,6 @@ const database = databaseName("fixture")
 const url = databaseUrl(database)
 const port = freePort()
 const origin = `http://127.0.0.1:${port}`
-const mock = startMockOpenAi()
 const env = {
   ...appEnv({ database: url, dataDir, backupDir: backups, port }),
   AI_ALLOW_PRIVATE_BASE_URL: "true",
@@ -938,7 +939,7 @@ try {
   )
 } finally {
   await server?.stop()
-  mock.stop()
+  await mock.stop()
   await dropDatabase(database)
   await $`git -C ${root} worktree remove --force ${checkout}`.quiet().nothrow()
   for (const dir of [checkout, dataDir, backups]) await removeDir(dir)

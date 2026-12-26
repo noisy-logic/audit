@@ -42,7 +42,7 @@ import {
   readSnapshot,
 } from "./upgrade-fixture/assertions.ts"
 import { Session } from "./upgrade-fixture/client.ts"
-import { startMockOpenAi } from "./upgrade-fixture/mock-openai.ts"
+import { type MockOpenAi, startMockOpenAi } from "./upgrade-fixture/mock-openai.ts"
 
 const bundledDir = join(root, "packages/db/drizzle")
 const fixtureDir = join(root, "scripts/upgrade-fixture/v2.1.0")
@@ -50,7 +50,7 @@ const source = databaseName("upgrade_src")
 const target = databaseName("upgrade_dst")
 const released = databaseName("upgrade_fixture")
 const dirs: string[] = []
-const mock = startMockOpenAi()
+let mock: MockOpenAi | undefined
 let server: RunningServer | undefined
 let failed = false
 
@@ -111,6 +111,8 @@ try {
   await serveUntilReady(currentEnv, `http://127.0.0.1:${port}`)
 
   step("restore the v2.1.0 fixture with this build")
+  // Waits here while another checkout's run holds the mock's port.
+  mock = await startMockOpenAi()
   const expected = (await Bun.file(join(fixtureDir, "expected.json")).json()) as Expected
   await createDatabase(released)
   const releasedUrl = databaseUrl(released)
@@ -156,7 +158,7 @@ try {
   console.error(`Upgrade test FAILED: ${error instanceof Error ? error.message : String(error)}`)
 } finally {
   await server?.stop()
-  mock.stop()
+  await mock?.stop()
   await dropDatabase(source)
   await dropDatabase(target)
   await dropDatabase(released)

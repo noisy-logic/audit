@@ -5,6 +5,9 @@
  * turn after a tool result, or any turn without that tool, answers with text. Speaks just enough
  * of `POST /v1/chat/completions` (streamed and not), `POST /v1/embeddings` and `GET /v1/models`.
  */
+import { existsSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 /** The key the fixture's provider was created with. */
 export const MOCK_API_KEY = "sk-upgrade-fixture-Qm7Zt2Lw"
@@ -163,11 +166,69 @@ export interface MockOpenAi {
   readonly refused: () => number
   /** The next chat turns offered this tool call it; `null` answers with text. */
   readonly script: (next: ToolScript | null) => void
-  readonly stop: () => void
+  /** Stops the mock and lets the next run on this machine have the port. */
+  readonly stop: () => Promise<void>
 }
 
-/** Starts the mock on its loopback port. */
-export const startMockOpenAi = (): MockOpenAi => {
+/** `/tmp` itself where it exists: runs that set their own `TMPDIR` must still meet on one file. */
+const LOCK_FILE = join(existsSync("/tmp") ? "/tmp" : tmpdir(), "audit-upgrade-mock-openai.lock")
+const LOCK_TIMEOUT_SECONDS = 15 * 60
+
+/**
+ * Holds an exclusive lock on a file in the temporary directory while the port is in use, so the
+ * upgrade test and the generator of several checkouts on one machine take turns instead of failing
+ * on a taken port. `flock` holds it for as long as its `cat` reads our stdin; closing stdin frees
+ * it. Without `flock` (no contention expected there) nothing is locked.
+ */
+const lockPort = async (): Promise<() => Promise<void>> => {
+  const flock = Bun.which("flock")
+  if (flock === null) return async () => {}
+  const holder = Bun.spawn(
+    [
+      flock,
+      "-x",
+      "-w",
+      String(LOCK_TIMEOUT_SECONDS),
+      LOCK_FILE,
+      "sh",
+      "-c",
+      "echo locked; exec cat",
+    ],
+    { stdin: "pipe", stdout: "pipe", stderr: "inherit" },
+  )
+  const reader = holder.stdout.getReader()
+  const locked = reader.read().then((chunk) => !chunk.done)
+  const waiting = setTimeout(
+    () => console.log(`waiting for port ${MOCK_PORT}: another upgrade run holds ${LOCK_FILE}`),
+    1000,
+  )
+  const acquired = await locked
+  clearTimeout(waiting)
+  if (!acquired) {
+    await holder.exited
+    throw new Error(
+      `port ${MOCK_PORT} stayed taken for ${LOCK_TIMEOUT_SECONDS / 60} minutes: another upgrade run holds ${LOCK_FILE}`,
+    )
+  }
+  reader.releaseLock()
+  return async () => {
+    await holder.stdin.end()
+    await holder.exited
+  }
+}
+
+/** Starts the mock on its loopback port, once no other run on this machine uses it. */
+export const startMockOpenAi = async (): Promise<MockOpenAi> => {
+  const release = await lockPort()
+  try {
+    return serveMock(release)
+  } catch (error) {
+    await release()
+    throw error
+  }
+}
+
+const serveMock = (release: () => Promise<void>): MockOpenAi => {
   let script: ToolScript | null = null
   let served = 0
   let refused = 0
@@ -209,6 +270,9 @@ export const startMockOpenAi = (): MockOpenAi => {
     script: (next) => {
       script = next
     },
-    stop: () => server.stop(true),
+    stop: async () => {
+      await server.stop(true)
+      await release()
+    },
   }
 }
