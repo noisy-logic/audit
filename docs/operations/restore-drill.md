@@ -40,7 +40,13 @@ It runs two upgrades and exits 0 when both pass.
    - every link with its source and target, and the backlinks of the probed items;
    - the order of docs in every tree;
    - the AI provider's sealed key still opens (a local mock provider answers only that key, on port 47821);
-   - the audit log verifies, through `audit trail verify` and the API.
+   - the audit log verifies, through `audit trail verify` and the API;
+   - the sign-in credentials v2.1.0 issued (`auth.json`: TOTP secrets, backup codes, a passkey's key, a trusted-device cookie, a reset link, a session cookie), through the HTTP API: password plus TOTP signs in; an unused backup code works once and the one used in v2.1.0 never; the passkey signs in; TOTP turns off and on again; the trusted device skips the second step and counts as one; the reset link sets a new password once; a v2.1.0 session cookie no longer signs in; the deactivated person, who holds all of these, gets in by none of them;
+   - after `audit rotate-secret` to a new `AUDIT_SECRET_KEY`: TOTP, the passkey and the sealed AI key still work, and the trusted device is asked for the second step again (its cookie was signed with the old key).
+
+   These checks run as several browsers, each from its own address (`X-Forwarded-For` with `TRUST_PROXY=true`), so per-address sign-in limits never decide an outcome.
+
+   Both this test and the generator use the mock provider's fixed port. Runs from several checkouts on one machine take turns through a lock on `/tmp/audit-upgrade-mock-openai.lock` (with `flock`); a waiting run says so and gives up after 15 minutes.
 
    A failure lists each difference. The checks live in `scripts/upgrade-fixture/assertions.ts`; a change that moves or converts data updates the queries and probes there, never `expected.json`.
 
@@ -52,7 +58,7 @@ If the restore format changes, update `scripts/upgrade-test.ts` and this page to
 bun scripts/upgrade-fixture/generate.ts
 ```
 
-Only needed when the fixture must hold a kind of data it lacks. The script checks out the `v2.1.0` tag into a temporary worktree, runs that release's server against a throwaway database, fills it through the release's own API (and its job queue for the hourly and daily reminders), reads what everyone sees into `expected.json`, and keeps the release's `audit backup` in `scripts/upgrade-fixture/v2.1.0/`. It refuses to write a fixture in which any counted kind is empty. It takes about four minutes, most of it waiting for an event reminder and the debounced embedding jobs, and needs the `v2.1.0` tag locally (`git fetch --tags`).
+Only needed when the fixture must hold a kind of data or a credential it lacks. The script checks out the `v2.1.0` tag into a temporary worktree, runs that release's server against a throwaway database, fills it through the release's own API (and its job queue for the hourly and daily reminders), reads what everyone sees into `expected.json`, and keeps the release's `audit backup` in `scripts/upgrade-fixture/v2.1.0/`. It refuses to write a fixture in which any counted kind is empty. It takes about four minutes, most of it waiting for an event reminder and the debounced embedding jobs, and needs the `v2.1.0` tag locally (`git fetch --tags`).
 
 ## Backup and restore reference
 

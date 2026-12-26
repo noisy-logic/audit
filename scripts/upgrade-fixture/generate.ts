@@ -7,7 +7,9 @@
  * backup with this build and compares; see docs/operations/restore-drill.md.
  *
  * Only clocks are nudged outside the API: the hourly and daily reminder jobs are queued at once,
- * and one doc's last verification is moved back, so the time-driven notifications exist.
+ * and one doc's last verification is moved back, so the time-driven notifications exist; the
+ * expiry of the saved reset links, trusted device and session is moved to 2099, so later runs meet
+ * them still valid. The sign-in credentials a browser would keep go to `auth.json`.
  */
 import { $, SQL } from "bun"
 import { cp, readdir, rm } from "node:fs/promises"
@@ -37,6 +39,8 @@ import {
   readCounts,
   readSnapshot,
 } from "./assertions.ts"
+import { SoftPasskey } from "../../packages/testkit/src/webauthn.ts"
+import { type AuthFixture, totpCode, totpSecretOf } from "./auth.ts"
 import { Session } from "./client.ts"
 import {
   MOCK_API_KEY,
@@ -63,6 +67,31 @@ const PEOPLE: ReadonlyArray<Person & { readonly name: string }> = [
   { key: "gail", name: "Gail Guest", email: "guest@fixture.test", role: "guest", active: true },
   { key: "dan", name: "Dan Former", email: "dan@fixture.test", role: "member", active: false },
 ]
+
+/**
+ * People who hold sign-in credentials, outside the visibility snapshot. Each signs in from an
+ * address of their own (`TRUST_PROXY=true`), so v2.1.0's per-address limits on second steps
+ * never mix them up, and the upgrade test can present a browser from the same network.
+ */
+const AUTH_PEOPLE = [
+  { name: "Tara Totp", email: "tara@fixture.test", address: "10.21.0.7" },
+  { name: "Pia Passkey", email: "pia@fixture.test", address: "10.22.0.7" },
+  { name: "Trey Trusted", email: "trey@fixture.test", address: "10.23.0.7" },
+  { name: "Rex Reset", email: "rex@fixture.test", address: "10.24.0.7" },
+  { name: "Sid Session", email: "sid@fixture.test", address: "10.25.0.7" },
+] as const
+
+/** v2.1.0's own enrolment: a TOTP secret and ten backup codes. */
+const enrolTotp = async (session: Session) => {
+  const enabled = await session.call<{ totpURI: string; backupCodes: ReadonlyArray<string> }>(
+    "POST",
+    "/api/auth/two-factor/enable",
+    { password: PASSWORD },
+  )
+  const secret = totpSecretOf(enabled.totpURI)
+  await session.call("POST", "/api/auth/two-factor/verify-totp", { code: await totpCode(secret) })
+  return { secret, backupCodes: enabled.backupCodes }
+}
 
 /** Every notification kind v2.1.0 writes; the fixture holds at least one of each. */
 const NOTIFICATION_KINDS = [
@@ -188,6 +217,7 @@ const env = {
   ...appEnv({ database: url, dataDir, backupDir: backups, port }),
   AI_ALLOW_PRIVATE_BASE_URL: "true",
   AUTH_SIGNIN_PER_IP_PER_MINUTE: "1000",
+  TRUST_PROXY: "true",
 }
 let server: RunningServer | undefined
 let failed = false
@@ -887,6 +917,83 @@ try {
     afterTaskId: null,
   })
 
+  step("sign-in credentials: TOTP, backup codes, a passkey, a trusted device, a reset link")
+  /** Joins a member outside the snapshot, signed in from a browser at `address`. */
+  const joinAs = async (person: (typeof AUTH_PEOPLE)[number]) => {
+    const invite = await owner.call<{ url: string }>("POST", "/api/invites", {
+      email: person.email,
+      role: "member",
+    })
+    const session = new Session(origin, person.email, person.address)
+    await session.call("POST", "/api/join", {
+      token: new URL(invite.url).pathname.split("/").at(-1),
+      name: person.name,
+      password: PASSWORD,
+    })
+    if ((await session.signIn(PASSWORD)) !== 200) throw new Error(`${person.email} cannot sign in`)
+    const { userId } = await session.call<{ userId: string }>("GET", "/api/me")
+    return { session, userId }
+  }
+  const registerPasskey = async (session: Session) => {
+    const passkey = await SoftPasskey.create()
+    const options = await session.call<{ challenge: string; rp: { id?: string } }>(
+      "GET",
+      "/api/auth/passkey/generate-register-options",
+    )
+    const response = await passkey.register(options, { origin })
+    await session.call("POST", "/api/auth/passkey/verify-registration", { response })
+    return passkey.save()
+  }
+  const resetLinkToken = async (userId: string) => {
+    const link = await owner.call<{ url: string }>(
+      "POST",
+      `/api/members/${userId}/password-reset-link`,
+    )
+    const token = new URL(link.url).searchParams.get("token")
+    if (token === null) throw new Error(`no token in ${link.url}`)
+    return token
+  }
+  /** Password, then the second step in the same browser; the browser when it passed. */
+  const secondStep = async (
+    person: (typeof AUTH_PEOPLE)[number],
+    path: string,
+    payload: Record<string, unknown>,
+  ) => {
+    const browser = new Session(origin, person.email, person.address)
+    const first = await browser.call<{ twoFactorRedirect?: boolean }>(
+      "POST",
+      "/api/auth/sign-in/email",
+      { email: person.email, password: PASSWORD },
+    )
+    if (first.twoFactorRedirect !== true) throw new Error(`${person.email}: no second step`)
+    await browser.call("POST", path, payload)
+    return browser
+  }
+  const [tara, pia, trey, rex, sid] = AUTH_PEOPLE
+  const totpPerson = await joinAs(tara)
+  const totpEnrolment = await enrolTotp(totpPerson.session)
+  const [usedBackupCode, ...backupCodes] = totpEnrolment.backupCodes
+  if (usedBackupCode === undefined) throw new Error("v2.1.0 gave no backup codes")
+  await secondStep(tara, "/api/auth/two-factor/verify-backup-code", { code: usedBackupCode })
+  const passkeyPerson = await joinAs(pia)
+  const passkeyKey = await registerPasskey(passkeyPerson.session)
+  const trustedPerson = await joinAs(trey)
+  const trustedEnrolment = await enrolTotp(trustedPerson.session)
+  const trustedBrowser = await secondStep(trey, "/api/auth/two-factor/verify-totp", {
+    code: await totpCode(trustedEnrolment.secret),
+    trustDevice: true,
+  })
+  const trustCookie = trustedBrowser.cookieNamed("better-auth.trust_device")
+  if (trustCookie === undefined) throw new Error("v2.1.0 set no trusted-device cookie")
+  const resetPerson = await joinAs(rex)
+  const pendingReset = await resetLinkToken(resetPerson.userId)
+  const sessionPerson = await joinAs(sid)
+  // Dan, about to be deactivated, holds every kind of credential too.
+  const danEnrolment = await enrolTotp(as("dan"))
+  const danKey = await registerPasskey(as("dan"))
+  const danReset = await resetLinkToken(id("dan"))
+  const danCookie = as("dan").cookies
+
   step("deactivate a member who left content behind")
   await owner.call("POST", `/api/members/${id("dan")}/deactivate`)
   await until(() => pendingJobs(sql), 180)
@@ -905,6 +1012,14 @@ try {
     cutoff,
     counts,
   })
+  // Expiry is the only thing time changes about these credentials: reset links last a day,
+  // trusted devices 30 days, sessions as the workspace says. Moved far out, every later test run
+  // meets them as v2.1.0 would have.
+  await sql`
+    update verification set expires_at = '2099-01-01'
+    where identifier like 'trust-device-%' or value in (${resetPerson.userId}, ${id("dan")})
+  `
+  await sql`update session set expires_at = '2099-01-01' where user_id = ${sessionPerson.userId}`
   await sql.close()
   await server.stop()
   server = undefined
@@ -926,7 +1041,31 @@ try {
   }
   const expectedFile = join(fixtureDir, "expected.json")
   await Bun.write(expectedFile, JSON.stringify(expected))
-  await $`bunx --bun oxfmt ${expectedFile}`.cwd(root).quiet()
+  const credentials: AuthFixture = {
+    totp: { email: tara.email, secret: totpEnrolment.secret, usedBackupCode, backupCodes },
+    passkey: { email: pia.email, key: passkeyKey },
+    trusted: {
+      email: trey.email,
+      secret: trustedEnrolment.secret,
+      address: trey.address,
+      cookie: trustCookie,
+    },
+    reset: { email: rex.email, token: pendingReset },
+    session: { email: sid.email, address: sid.address, cookie: sessionPerson.session.cookies },
+    deactivated: {
+      email: "dan@fixture.test",
+      secret: danEnrolment.secret,
+      backupCode: danEnrolment.backupCodes[0] ?? "",
+      key: danKey,
+      resetToken: danReset,
+      // Dan's browser had no forwarded address: the server saw the loopback one.
+      address: "127.0.0.1",
+      cookie: danCookie,
+    },
+  }
+  const credentialsFile = join(fixtureDir, "auth.json")
+  await Bun.write(credentialsFile, JSON.stringify(credentials))
+  await $`bunx --bun oxfmt ${expectedFile} ${credentialsFile}`.cwd(root).quiet()
   const size = (await readdir(fixtureDir)).reduce(
     (sum, name) => sum + Bun.file(join(fixtureDir, name)).size,
     0,

@@ -41,6 +41,7 @@ import {
   readCounts,
   readSnapshot,
 } from "./upgrade-fixture/assertions.ts"
+import { type AuthFixture, checkAfterRotation, checkCredentials } from "./upgrade-fixture/auth.ts"
 import { Session } from "./upgrade-fixture/client.ts"
 import { type MockOpenAi, startMockOpenAi } from "./upgrade-fixture/mock-openai.ts"
 
@@ -120,10 +121,12 @@ try {
   dirs.push(releasedData)
   const releasedPort = freePort()
   const origin = `http://127.0.0.1:${releasedPort}`
-  const releasedEnv = {
+  const releasedEnv: Record<string, string> = {
     ...appEnv({ database: releasedUrl, dataDir: releasedData, port: releasedPort }),
     AI_ALLOW_PRIVATE_BASE_URL: "true",
     AUTH_SIGNIN_PER_IP_PER_MINUTE: "1000",
+    // The credential checks act as several browsers, each from its own forwarded address.
+    TRUST_PROXY: "true",
   }
   await runCli(["restore", fixtureDir], releasedEnv)
   await runCli(["trail", "verify"], releasedEnv)
@@ -152,6 +155,32 @@ try {
   await checkSealedKey(owner, expected.providerId, mock)
   await checkVaultRoundTrip(owner, releasedUrl)
   await checkTrail(owner)
+
+  step("sign in with the credentials v2.1.0 issued")
+  const credentials = (await Bun.file(join(fixtureDir, "auth.json")).json()) as AuthFixture
+  const signIns = await checkCredentials(origin, credentials)
+  await server.stop()
+  server = undefined
+
+  step("rotate AUDIT_SECRET_KEY, then sign in again")
+  const previousKey = releasedEnv.AUDIT_SECRET_KEY
+  if (previousKey === undefined) throw new Error("the restore ran without AUDIT_SECRET_KEY")
+  const rotatedEnv = {
+    ...releasedEnv,
+    AUDIT_SECRET_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64"),
+    AUDIT_PREVIOUS_SECRET_KEY: previousKey,
+  }
+  await runCli(["rotate-secret"], rotatedEnv)
+  server = await startServer(rotatedEnv, origin)
+  const rotated = await checkAfterRotation(origin, credentials, signIns.totpSecret)
+  const rotatedOwner = new Session(origin, ownerEmail)
+  if ((await rotatedOwner.signIn(PASSWORD)) !== 200) throw new Error("the owner cannot sign in")
+  await checkSealedKey(rotatedOwner, expected.providerId, mock)
+  await checkTrail(rotatedOwner)
+  const failures = [...signIns.failures, ...rotated]
+  if (failures.length > 0) {
+    throw new Error(`v2.1.0's sign-in credentials:\n  ${failures.join("\n  ")}`)
+  }
   console.log("Upgrade test passed.")
 } catch (error) {
   failed = true
