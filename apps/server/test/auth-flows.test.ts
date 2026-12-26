@@ -177,6 +177,67 @@ describe("guessing the password from a signed-in session", () => {
   })
 })
 
+describe("a code from the authenticator app", () => {
+  test("confirms only for someone without a password", async () => {
+    const person = await addPerson(db, owner, "Cody Code", "member")
+    const browser = await signedIn(person)
+    const enabled = await browser.json<{ totpURI: string }>(
+      "POST",
+      "/api/auth/builtin/two-factor/enable",
+      { password: PASSWORD },
+    )
+    const secret = new URL(enabled.body.totpURI).searchParams.get("secret") ?? ""
+    const verified = await browser.send("POST", "/api/auth/builtin/two-factor/verify-totp", {
+      code: totp(secret),
+    })
+    expect(verified.status).toBe(200)
+    const confirm = (code: string) =>
+      browser.json<{ proof?: string; field?: string }>("POST", "/api/auth/reauthenticate", {
+        action: "roles.manage",
+        code,
+      })
+
+    // With a password, a right code would trade it for a six-digit search.
+    const refused = await confirm(totp(secret))
+    expect(refused.status).toBe(422)
+    expect(refused.body.proof).toBeUndefined()
+
+    await db.superuser`update account set password = null where user_id = ${person.userId}`
+    const right = totp(secret)
+    const wrong = right === "000000" ? "000001" : "000000"
+    expect((await confirm(wrong)).body.proof).toBeUndefined()
+    expect((await confirm(right)).body.proof).toBeString()
+  })
+})
+
+describe("the audit log", () => {
+  test("records a password reset and a sign-out once each, for the person", async () => {
+    const person = await addPerson(db, owner, "Rita Record", "member")
+    const recorded = async (action: string) =>
+      (
+        await db.superuser`
+          select count(*)::int as n from trail_events
+          where action = ${action} and entity_id = ${person.userId}`
+      )[0].n
+    const link = await runAs(db, system)(resetPassword(person.email))
+    const token = new URL(link!.url).searchParams.get("token")!
+    const reset = () =>
+      new Browser(origin).send("POST", "/api/auth/password-reset", {
+        token,
+        password: "a fresh long passphrase",
+      })
+    expect((await reset()).status).toBe(204)
+    // The link works once, so a second use records nothing.
+    expect((await reset()).status).toBe(422)
+    expect(await recorded("auth.password_reset")).toBe(1)
+
+    const browser = new Browser(origin)
+    expect((await browser.signIn(person.email, "a fresh long passphrase")).status).toBe(200)
+    expect((await browser.send("POST", "/api/auth/sign-out")).ok).toBe(true)
+    expect(await recorded("auth.signed_out")).toBe(1)
+  })
+})
+
 describe("handing out the largest grants", () => {
   test("a role change and an ownership transfer need a fresh proof", async () => {
     const ownerBrowser = await signedIn(owner)
