@@ -196,11 +196,8 @@ export const Combobox = (props: ComboboxProps) => {
         class={cx(field(props.size), "pe-1")}
         data-invalid={props.error ? "" : undefined}
       >
-        <ComboBase.Input class={fieldInput} />
-        <ComboBase.Trigger
-          class={iconButton("ghost", "sm")}
-          aria-label={props.placeholder ?? strings.moreOptions}
-        >
+        <ComboBase.Input class={fieldInput} onKeyDown={enterTakesFirst} />
+        <ComboBase.Trigger class={iconButton("ghost", "sm")} aria-label={strings.showOptions}>
           <ComboBase.Icon>
             <ChevronsUpDown size={14} aria-hidden="true" />
           </ComboBase.Icon>
@@ -224,6 +221,24 @@ export const Combobox = (props: ComboboxProps) => {
       </ComboBase.Portal>
     </ComboBase>
   )
+}
+
+/**
+ * Enter after typing takes the first match when the person has not moved through the list: Kobalte
+ * highlights nothing while filtering, so its own Enter would do nothing. An ArrowDown first
+ * highlights the first option, and Kobalte's Enter then picks it.
+ */
+const enterTakesFirst = (event: KeyboardEvent) => {
+  const input = event.currentTarget
+  if (
+    event.key !== "Enter" ||
+    !(input instanceof HTMLInputElement) ||
+    input.value.trim() === "" ||
+    input.getAttribute("aria-expanded") !== "true" ||
+    input.hasAttribute("aria-activedescendant")
+  )
+    return
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
 }
 
 // Kobalte renders an empty listbox when nothing matches; this line says so (`peer-empty`).
@@ -305,12 +320,12 @@ export const MultiSelect = (props: MultiSelectProps) => {
                   </span>
                 )}
               </For>
-              <ComboBase.Input class={cx(fieldInput, "h-6 min-w-20 basis-20")} />
+              <ComboBase.Input
+                class={cx(fieldInput, "h-6 min-w-20 basis-20")}
+                onKeyDown={enterTakesFirst}
+              />
             </div>
-            <ComboBase.Trigger
-              class={iconButton("ghost", "sm")}
-              aria-label={props.placeholder ?? strings.moreOptions}
-            >
+            <ComboBase.Trigger class={iconButton("ghost", "sm")} aria-label={strings.showOptions}>
               <ComboBase.Icon>
                 <ChevronsUpDown size={14} aria-hidden="true" />
               </ComboBase.Icon>

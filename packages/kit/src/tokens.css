@@ -15,6 +15,9 @@
  * NOTICE.
  */
 @custom-variant dark (&:where(.dark, .dark *));
+/* A short window (a phone on its side, 200 to 400 % zoom): fixed headers and footers of dialogs
+   and sheets scroll with their content, so the content keeps room. */
+@custom-variant short (@media (max-height: 32rem));
 
 :root {
   color-scheme: light;

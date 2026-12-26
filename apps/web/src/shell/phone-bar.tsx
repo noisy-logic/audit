@@ -32,18 +32,20 @@ export const PhoneBar = (props: {
             aria-current={isEntryActive(entry, props.pathname, undefined) ? "page" : undefined}
           >
             <Glyph size={20} aria-hidden="true" />
-            <span class="max-w-full truncate">{(entry.tabLabel ?? entry.label)()}</span>
+            <span class="max-w-full truncate short:sr-only">
+              {(entry.tabLabel ?? entry.label)()}
+            </span>
           </a>
         )
       }}
     </For>
     <button type="button" class={tab} onClick={openCommandPalette}>
       <Search size={20} aria-hidden="true" />
-      <span>{t`Search`}</span>
+      <span class="short:sr-only">{t`Search`}</span>
     </button>
     <button type="button" class={tab} onClick={() => props.onMore()}>
       <Ellipsis size={20} aria-hidden="true" />
-      <span>{t`More`}</span>
+      <span class="short:sr-only">{t`More`}</span>
     </button>
   </nav>
 )

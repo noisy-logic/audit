@@ -72,6 +72,26 @@ describe("MultiSelect", () => {
     await user.click(screen.getByRole("button", { name: "Remove To do" }))
     expect(value()).toEqual([])
   })
+
+  test("Enter after typing takes the first match, and the button is not named after the placeholder", async () => {
+    const [value, setValue] = createSignal<Array<string>>(["todo"])
+    const { screen, user } = render(() => (
+      <MultiSelect
+        label="Reviewers"
+        placeholder="Nobody"
+        options={statuses}
+        value={value()}
+        onChange={setValue}
+      />
+    ))
+    expect(screen.getByRole("button", { name: "Reviewers Show options" })).toBeTruthy()
+    await user.click(screen.getByRole("combobox", { name: "Reviewers" }))
+    await user.keyboard("don")
+    await settle()
+    await user.keyboard("{Enter}")
+    await settle()
+    expect(value()).toEqual(["todo", "done"])
+  })
 })
 
 describe("Combobox with a value", () => {

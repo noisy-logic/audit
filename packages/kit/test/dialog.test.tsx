@@ -29,7 +29,8 @@ describe("Dialog", () => {
     await settle()
     const dialog = screen.getByRole("dialog", { name: "Rename project" })
     expect(dialog.getAttribute("aria-describedby")).toBe(screen.getByText("Links keep working.").id)
-    expect(dialog.contains(focused())).toBe(true)
+    // It opens on its first field, not on the header's close button.
+    expectFocus(screen.getByRole("textbox", { name: "Name" }))
     for (let step = 0; step < 4; step++) {
       await user.tab()
       expect(dialog.contains(focused())).toBe(true)

@@ -16,6 +16,22 @@ export const createSheetDrag = (axis: "y" | "x-left", onDismiss: () => void) => 
     return moved < 0 ? -Math.sqrt(-moved) * 2 : moved
   }
 
+  // Springs the surface back to its place, then hands its transitions back to the stylesheet, so
+  // a later close still slides it out.
+  const springBack = () => {
+    if (surface === undefined) return
+    const element = surface
+    if (distance === 0) {
+      element.style.transition = ""
+      return
+    }
+    element.style.transition = "transform 200ms var(--ease-out)"
+    element.addEventListener("transitionend", () => (element.style.transition = ""), {
+      once: true,
+    })
+    place(0)
+  }
+
   const place = (value: number) => {
     if (surface === undefined) return
     surface.style.transform =
@@ -50,17 +66,15 @@ export const createSheetDrag = (axis: "y" | "x-left", onDismiss: () => void) => 
       pointer = null
       const size = axis === "y" ? surface.offsetHeight : surface.offsetWidth
       const velocity = distance / Math.max(1, event.timeStamp - startTime)
-      surface.style.transition = "transform 200ms var(--ease-out)"
       if (distance > size / 3 || velocity > 0.11) {
-        onDismiss()
-        // The exit animation takes over from where the finger left the surface.
+        // The exit transition takes over from where the finger left the surface.
         surface.style.transition = ""
-      } else place(0)
+        onDismiss()
+      } else springBack()
     },
     onPointerCancel: () => {
       pointer = null
-      if (surface !== undefined) surface.style.transition = "transform 200ms var(--ease-out)"
-      place(0)
+      springBack()
     },
   }
 }

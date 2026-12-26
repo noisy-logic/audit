@@ -62,7 +62,7 @@ export const useTopBar = (content: TopBarContent) => {
 export const TopBar = (props: { slot: Slot; end: JSX.Element }) => {
   const content = () => props.slot.content()
   return (
-    <header class="flex h-14.5 shrink-0 items-center gap-2 border-b border-line ps-4 pe-3 md:ps-8 lg:ps-10">
+    <header class="flex h-14.5 shrink-0 items-center gap-2 border-b border-line ps-4 pe-3 md:ps-8 lg:ps-10 short:h-11">
       <div class="flex min-w-0 flex-1 items-center gap-2 max-md:hidden">
         {content()?.crumbs?.()}
       </div>

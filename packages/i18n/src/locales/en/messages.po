@@ -589,6 +589,10 @@ msgstr "{column} options"
 msgid "{count, plural, one {# comment} other {# comments}}"
 msgstr "{count, plural, one {# comment} other {# comments}}"
 
+#: ../../apps/web/src/kit-strings.ts
+msgid "{count, plural, one {# result} other {# results}}"
+msgstr "{count, plural, one {# result} other {# results}}"
+
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #~ msgid "{count, plural, one {# selected} other {# selected}}"
 #~ msgstr "{count, plural, one {# selected} other {# selected}}"
@@ -8627,6 +8631,10 @@ msgstr "Resize"
 #~ msgid "Resize file tree"
 #~ msgstr "Resize file tree"
 
+#: ../../apps/web/src/kit-strings.ts
+msgid "Resize panel"
+msgstr "Resize panel"
+
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #~ msgid "Resize side panel"
 #~ msgstr "Resize side panel"
@@ -9400,6 +9408,10 @@ msgstr "Show diagram"
 #: ../../apps/web/src/components/chat/composer.tsx
 #~ msgid "Show formatting"
 #~ msgstr "Show formatting"
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "Show options"
+msgstr "Show options"
 
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #~ msgid "Show task due dates"

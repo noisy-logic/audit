@@ -118,12 +118,13 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   return (
     <Base.Root open={props.open} onOpenChange={props.onOpenChange}>
       <Base.Portal>
-        <Base.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion" />
+        {/* No motion: the palette is opened from the keyboard many times a day. */}
+        <Base.Overlay class="fixed inset-0 z-50 bg-backdrop" />
         <div class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-(--dialog-top)">
           <Base.Content
             aria-label={props.label}
             onCloseAutoFocus={returnFocus}
-            class="flex max-h-(--dialog-max) w-full max-w-dialog-lg flex-col overflow-hidden rounded-xl bg-elevated shadow-dialog ring-1 ring-line outline-none popup-motion"
+            class="flex max-h-(--dialog-max) w-full max-w-dialog-lg flex-col overflow-hidden rounded-xl bg-elevated shadow-dialog ring-1 ring-line outline-none"
           >
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface ring-1 ring-fill">
               <div class="flex h-11.5 shrink-0 items-center gap-3 border-b border-hairline px-4">
@@ -159,7 +160,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                   }}
                   class="h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-placeholder"
                 />
-                <kbd class={kbd}>Esc</kbd>
+                <kbd class={cx(kbd, "pointer-coarse:hidden")}>Esc</kbd>
               </div>
               <div
                 id={`${id}-list`}
@@ -215,17 +216,25 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                     {item.hint}
                                   </span>
                                 </Show>
-                                <span class="ms-auto flex shrink-0 items-center gap-2">
+                                {/* The highlighted row shows ↵ (what Enter runs) in place of its
+                                    shortcut; shortcuts are read as aria-keyshortcuts, not as part
+                                    of the name, and touch screens show none. */}
+                                <span class="ms-auto grid shrink-0 items-center justify-items-end text-xs text-fg-subtle *:col-start-1 *:row-start-1">
                                   <Show when={item.shortcut}>
-                                    {/* Read out as aria-keyshortcuts, not as part of the name. */}
-                                    <span class="text-xs text-fg-subtle" aria-hidden="true">
+                                    <span
+                                      class={cx(
+                                        "pointer-coarse:hidden",
+                                        highlighted() && "invisible",
+                                      )}
+                                      aria-hidden="true"
+                                    >
                                       {item.shortcut}
                                     </span>
                                   </Show>
                                   <CornerDownLeft
                                     size={14}
                                     aria-hidden="true"
-                                    class={cx("text-fg-subtle", !highlighted() && "invisible")}
+                                    class={cx(!highlighted() && "invisible")}
                                   />
                                 </span>
                               </div>
@@ -236,15 +245,23 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                     )
                   }}
                 </For>
-                <Show when={flat().length === 0}>
-                  {props.empty ?? (
-                    <p class="px-2 py-6 text-center text-base text-fg-subtle">
-                      {strings.noResults}
-                    </p>
-                  )}
-                </Show>
-                <Show when={props.query === "" && props.tips}>{props.tips}</Show>
               </div>
+              <Show when={flat().length === 0}>
+                {props.empty ?? (
+                  <p class="px-2 py-6 text-center text-base text-fg-subtle">{strings.noResults}</p>
+                )}
+              </Show>
+              <Show when={props.query === "" && props.tips}>
+                <div class="px-2 pb-2">{props.tips}</div>
+              </Show>
+              {/* How many results the query found, read once they are in. */}
+              <p role="status" class="sr-only">
+                {props.query.trim() === "" || props.busy
+                  ? ""
+                  : flat().length === 0
+                    ? strings.noResults
+                    : strings.results(flat().length)}
+              </p>
             </div>
             <div class="flex h-11 shrink-0 items-center gap-4 px-4 text-xs text-fg-subtle max-sm:hidden">
               <span class="inline-flex items-center gap-1">

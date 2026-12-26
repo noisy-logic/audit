@@ -45,6 +45,19 @@ const Frame = (props: FrameProps) => {
   const strings = useStrings()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   const returnFocus = createReturnFocus(() => props.open)
+  let body: HTMLDivElement | undefined
+  let footer: HTMLElement | undefined
+  // Opening starts on the first field of the body, else on the footer's first button (Cancel in a
+  // confirmation), never on the header's close button.
+  const focusFirst = (event: Event) => {
+    const target =
+      body?.querySelector<HTMLElement>(
+        "input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable=true], button:not(:disabled), [tabindex='0']",
+      ) ?? footer?.querySelector<HTMLElement>("button:not(:disabled)")
+    if (target === null || target === undefined) return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+  }
   return (
     <Base.Root open={props.open} onOpenChange={props.onOpenChange}>
       <Base.Portal>
@@ -53,9 +66,10 @@ const Frame = (props: FrameProps) => {
           <Dynamic
             component={props.alert ? AlertContent : Base.Content}
             ref={drag.surface}
+            onOpenAutoFocus={focusFirst}
             onCloseAutoFocus={returnFocus}
             class={cx(
-              "relative flex max-h-(--sheet-max) w-full flex-col bg-elevated p-1.5 shadow-dialog ring-1 ring-line outline-none",
+              "relative flex max-h-(--sheet-max) w-full flex-col bg-elevated p-1.5 shadow-dialog ring-1 ring-line outline-none short:overflow-y-auto",
               "rounded-t-xl pb-(--safe-bottom) max-md:sheet-motion md:max-h-(--dialog-max) md:rounded-xl md:pb-1.5 md:dialog-motion",
               widths[props.size ?? "sm"],
             )}
@@ -70,7 +84,7 @@ const Frame = (props: FrameProps) => {
             >
               <span class="h-1 w-10 rounded-full bg-fill" />
             </div>
-            <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface ring-1 ring-fill">
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface ring-1 ring-fill short:flex-none short:overflow-visible">
               <header class="flex shrink-0 items-start gap-3 px-4.5 pt-4 pb-2">
                 <div class="min-w-0 flex-1">
                   <Base.Title class="text-xl font-semibold text-fg-strong">
@@ -98,12 +112,18 @@ const Frame = (props: FrameProps) => {
                 </Show>
               </header>
               <Show when={props.children}>
-                <div class="min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-4.5">
+                <div
+                  ref={(element) => (body = element)}
+                  class="min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-4.5 short:flex-none short:overflow-visible"
+                >
                   {props.children}
                 </div>
               </Show>
               <Show when={props.footer}>
-                <footer class="flex shrink-0 flex-col-reverse gap-2 border-t border-hairline p-4 sm:flex-row sm:justify-end">
+                <footer
+                  ref={(element) => (footer = element)}
+                  class="flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-4.5 py-4 sm:flex-row sm:justify-end"
+                >
                   {props.footer}
                 </footer>
               </Show>
