@@ -40,6 +40,7 @@ import { applyUpkeepEdit, blockFingerprint, locateQuote } from "../docs/block-ed
 import { createDocComment } from "../docs/comments.ts"
 import { applyDocEdit, createDoc, importDoc, renameDoc } from "../docs/commands.ts"
 import { contentFingerprint } from "../docs/content.ts"
+import { docSections } from "../docs/sections.ts"
 import { type Placement, resolveLinks, vetLinkTargets } from "../docs/links.ts"
 import { DocsReads } from "../docs/ports.ts"
 import { getDoc } from "../docs/queries.ts"
@@ -808,7 +809,11 @@ export const itemTexts = (ids: ReadonlyArray<string>) =>
     if (ids.length > ITEM_TEXTS_MAX) {
       return yield* invalid(`At most ${ITEM_TEXTS_MAX} items per call`, "itemIds")
     }
-    return yield* (yield* ComponentData).itemTexts(entityIds(ids))
+    const rows = yield* (yield* ComponentData).itemTexts(entityIds(ids))
+    // The stored JSON never leaves: a doc's sections are cut from it as shared text.
+    return rows.map(({ docContent, ...row }) =>
+      row.type === "doc" ? { ...row, sections: docSections(docContent) } : row,
+    )
   })
 
 /** At most this many ids per `host.items.scan` page. */

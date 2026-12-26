@@ -350,6 +350,8 @@ export interface ItemTextRow {
   readonly restricted: boolean
   readonly deleted: boolean
   readonly replies: ReadonlyArray<{ readonly id: EntityId; readonly text: string }>
+  /** A doc's stored JSON content, which `itemTexts` cuts into sections; null for anything else. */
+  readonly docContent: unknown
 }
 
 export interface ComponentDataShape {

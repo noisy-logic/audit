@@ -465,7 +465,10 @@ may read. Each of these needs a permission in `permissions`, which the owner see
 
 - `host.items.text(itemIds)` (`content.read_all`) reads the indexed text of any items, core's
   (docs, tasks, comments, messages), features' and other components', private, restricted and
-  deleted ones included, at most 200 per call. A thread's root comes with its replies. Nothing
+  deleted ones included, at most 200 per call. A thread's root comes with its replies. A doc
+  comes with `sections` too: its text cut at its top-level headings, each with the heading's
+  text and block id (`anchor`), so a passage can be named as `[[Doc#Heading]]`; the part before
+  the first heading has the heading `""`. Nothing
   in it is filtered: before a person sees anything drawn from it, keep only what
   `host.items.readable(userId, itemIds)` returns for them; for its own tables,
   `host.items.readableSql(userId, column)` does the same inside a query.

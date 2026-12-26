@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { deleteDoc, importDoc, setDocRestricted } from "@audit/application/docs/commands"
+import { saveDocContent } from "@audit/application/docs/content"
 import { postMessage } from "@audit/application/chat/commands"
 import { createProject } from "@audit/application/projects/commands"
 import { boardFor } from "@audit/application/projects/queries"
@@ -15,9 +16,10 @@ import { createTask } from "@audit/application/tasks/commands"
 import { taskDetail } from "@audit/application/tasks/queries"
 import { startTestServer, type TestServer } from "@audit/component-sdk/testing/server"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import type { BoardId, ChannelId, EntityId, TaskId } from "@audit/domain/ids"
+import type { BoardId, ChannelId, DocId, EntityId, TaskId } from "@audit/domain/ids"
 import { extractLinks } from "@audit/editor/links"
 import { markdownToJson } from "@audit/editor/markdown"
+import { jsonToState } from "@audit/editor/ydoc"
 import { type Person, runAs } from "@audit/testkit/fixtures"
 import { join } from "node:path"
 import { eventsOf, scriptedModel } from "./support/model.ts"
@@ -182,8 +184,8 @@ const detail = (person: Person, taskId: string) =>
   runAs(server.db, person.actor)(taskDetail(taskId as TaskId))
 
 /** Waits until `check` answers something other than `undefined`: the inbox is filled after the request. */
-const eventually = async <A>(check: () => Promise<A | undefined>) => {
-  for (let tries = 0; tries < 100; tries += 1) {
+const eventually = async <A>(check: () => Promise<A | undefined>, tries = 100) => {
+  for (let tried = 0; tried < tries; tried += 1) {
     const value = await check()
     if (value !== undefined) return value
     await Bun.sleep(100)
@@ -520,6 +522,73 @@ describe("the task and doc tools, on core", () => {
     )
     expect(targets["Ship it"]).toBe(ship)
     expect(targets["Runbook"]).toBe(notesId)
+  })
+
+  test("a passage found by search names its heading, and an answer citing it links to the heading", async () => {
+    const docId = (
+      await runAs(
+        server.db,
+        server.owner.actor,
+      )(
+        importDoc.execute({
+          parentId: WORKSPACE_SPACE_ID as EntityId,
+          title: "Roadmap",
+          markdown: "Intro text.\n\n# Goals\n\nPangolin quarterly target.",
+        }),
+      )
+    ).id
+    const passage = (anchor?: string) =>
+      eventually(async () => {
+        const [row] = await server.db.superuser<
+          Array<{ anchor: string | null; heading: string | null; text: string }>
+        >`select anchor, heading, text from component_assistant.embeddings
+          where entity_id = ${docId} and text like '%Pangolin%'`
+        return row !== undefined && (anchor === undefined || row.anchor === anchor)
+          ? row
+          : undefined
+      }, 300)
+    const before = await passage()
+    expect(before.heading).toBe("Goals")
+    // An import gives the heading an id at once.
+    expect(before.anchor).toMatch(/^[a-z0-9]{6}$/)
+
+    // Only the heading's id changes: the passage's text stays, its anchor follows.
+    await runAs(
+      server.db,
+      server.owner.actor,
+    )(
+      saveDocContent.execute({
+        docId: docId as DocId,
+        ydocState: jsonToState(
+          markdownToJson("Intro text.\n\n# Goals ^goals1\n\nPangolin quarterly target."),
+        ),
+      }),
+    )
+    expect((await passage("goals1")).text).toBe(before.text)
+
+    const search = await turn(
+      mia.cookie,
+      { call: { name: "search_workspace", input: { query: "Pangolin quarterly" } } },
+      { text: "-" },
+    )
+    const hits = resultOf(search.events) as ReadonlyArray<{ itemId: string; cite: string }>
+    const hit = hits.find((found) => found.itemId === docId)
+    expect(hit?.cite).toBe("[[Roadmap#Goals]]")
+
+    const { conversationId } = await turn(mia.cookie, {
+      text: `The target is set in ${hit?.cite}.`,
+    })
+    const view = await json<{
+      messages: ReadonlyArray<{
+        role: string
+        parts: ReadonlyArray<{ type: string; text?: string }>
+      }>
+    }>(await server.fetch("GET", `${BASE}/conversations/${conversationId}`, mia.cookie))
+    const answer = view.messages.find((message) => message.role === "assistant")
+    const [link] = extractLinks(
+      markdownToJson(answer?.parts.find((part) => part.type === "text")?.text ?? ""),
+    )
+    expect(link).toMatchObject({ targetType: "doc", targetId: docId, anchor: "goals1" })
   })
 })
 
