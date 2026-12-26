@@ -91,7 +91,7 @@ afterAll(async () => {
 test("each person sees what they may of rooms, bookings and the report", async () => {
   const { owner, admin, mia, sam, gus, lee } = people
   const project = await json<{ id: string }>(
-    await owner.api().post("/api/projects", { key: "OPS", name: "Operations" }),
+    await owner.api().post("/api/projects", { name: "Operations" }),
   )
   const channel = await json<{ id: string }>(
     await owner.api().post("/api/chat/channels", { name: "rooms", kind: "public" }),
@@ -356,7 +356,7 @@ test("each person sees what they may of rooms, bookings and the report", async (
 test("a room's share address is a card for who may read the room, at the address the workspace sets", async () => {
   const { owner, admin, sam, gus } = people
   const project = await json<{ id: string }>(
-    await owner.api().post("/api/projects", { key: "LNK", name: "Links" }),
+    await owner.api().post("/api/projects", { name: "Links" }),
   )
   const room = (
     await json<{ id: string }>(
@@ -427,7 +427,7 @@ test("a room's share address is a card for who may read the room, at the address
 test("a person's bookings are in their export and go when they are deleted", async () => {
   const { owner, admin } = people
   const project = await json<{ id: string }>(
-    await owner.api().post("/api/projects", { key: "EXP", name: "Export" }),
+    await owner.api().post("/api/projects", { name: "Export" }),
   )
   const room = (
     await json<{ id: string }>(

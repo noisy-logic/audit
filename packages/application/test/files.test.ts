@@ -217,7 +217,7 @@ describe("file purge and orphan cleanup", () => {
     await runAs(
       database,
       owner.actor,
-    )(deleteProject.execute({ projectId: parentId, confirm: "FILESC" }))
+    )(deleteProject.execute({ projectId: parentId, confirm: "Racer" }))
     await runAs(database, system)(cleanupOrphanedFiles)
     await database.superuser`
       update files set unreferenced_at = now() - interval '8 days' where id = ${ref.id}`
@@ -287,7 +287,7 @@ describe("file purge and orphan cleanup", () => {
     await runAs(
       database,
       owner.actor,
-    )(deleteProject.execute({ projectId: comebackId, confirm: "FILESR" }))
+    )(deleteProject.execute({ projectId: comebackId, confirm: "Comeback" }))
     await runAs(database, system)(cleanupOrphanedFiles)
 
     await runAs(database, owner.actor)(restoreProject.execute({ projectId: comebackId }))

@@ -228,7 +228,7 @@ export const PriorityMark = (props: { priority: Priority; decorative?: boolean }
 }
 
 export type BoardCardProps = {
-  /** The task key (`WEB-128`). */
+  /** The task key (`web#128`). */
   taskKey: string
   title: string
   /** Where the title links to. */

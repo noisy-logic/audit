@@ -14,8 +14,8 @@
  *   their GitHub account or their delegation, tracking pauses with that reason and resumes once
  *   it is back.
  *
- * Issues and pull requests that name a task's key are offered on the task as suggestions; nothing
- * is tracked unless a person adds it.
+ * Issues and pull requests that name a task's ref (`engineering#142`) are offered on the task as
+ * suggestions; nothing is tracked unless a person adds it.
  */
 import type {
   ColumnSummary,

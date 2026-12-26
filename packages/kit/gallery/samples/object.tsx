@@ -21,10 +21,10 @@ import { people, personName, tasks } from "../data.ts"
 import { taskColumns } from "../sections/data.tsx"
 
 const activity = [
-  { who: "chen", what: "moved WEB-128 to In progress", when: "12 min ago" },
-  { who: "ana", what: "commented on WEB-133: “Dark variant needs the new grey”", when: "1 h ago" },
-  { who: "bruno", what: "created WEB-131 Redirect the old /plans URLs", when: "3 h ago" },
-  { who: "elif", what: "attached hero-dark-v3.png to WEB-133", when: "Yesterday" },
+  { who: "chen", what: "moved web#128 to In progress", when: "12 min ago" },
+  { who: "ana", what: "commented on web#133: “Dark variant needs the new grey”", when: "1 h ago" },
+  { who: "bruno", what: "created web#131 Redirect the old /plans URLs", when: "3 h ago" },
+  { who: "elif", what: "attached hero-dark-v3.png to web#133", when: "Yesterday" },
 ]
 
 const steps = [

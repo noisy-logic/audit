@@ -256,7 +256,7 @@ export const Data = () => {
               Move the pricing table to the new grid
             </p>
             <p class="mt-1 flex items-center gap-2 text-sm text-fg-subtle">
-              <span class="font-mono">WEB-128</span>
+              <span class="font-mono">web#128</span>
               <Badge tone="info">In progress</Badge>
             </p>
           </Card>

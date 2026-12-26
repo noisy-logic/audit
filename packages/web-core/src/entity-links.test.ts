@@ -14,13 +14,13 @@ const ref = (fields: Partial<EntityRef>): EntityRef => ({
 
 describe("entityHref", () => {
   test.each<[string, Partial<EntityRef>, string | undefined]>([
-    ["task", { type: "task", projectSlug: "OPS", number: 42 }, "/p/OPS/t/42"],
+    ["task", { type: "task", projectSlug: "ops", number: 42 }, "/p/ops/t/42"],
     ["task without project", { type: "task", number: 42 }, undefined],
-    ["task without number", { type: "task", projectSlug: "OPS" }, undefined],
-    ["project doc", { type: "doc", projectSlug: "OPS" }, `/p/OPS/docs/${id}`],
+    ["task without number", { type: "task", projectSlug: "ops" }, undefined],
+    ["project doc", { type: "doc", projectSlug: "ops" }, `/p/ops/docs/${id}`],
     ["space doc", { type: "doc" }, `/docs/${id}`],
-    ["project", { type: "project", projectSlug: "OPS" }, "/p/OPS/board"],
-    ["board", { type: "board", projectSlug: "OPS" }, "/p/OPS/board"],
+    ["project", { type: "project", projectSlug: "ops" }, "/p/ops/board"],
+    ["board", { type: "board", projectSlug: "ops" }, "/p/ops/board"],
     ["channel", { type: "channel" }, `/c/${id}`],
     ["message", { type: "message", channelId: id }, `/c/${id}/t/${id}`],
     ["message without channel", { type: "message" }, undefined],
@@ -31,7 +31,7 @@ describe("entityHref", () => {
   })
 
   test("restricted and deleted entities have no link", () => {
-    expect(entityHref(ref({ type: "task", projectSlug: "OPS", number: 1, restricted: true }))).toBe(
+    expect(entityHref(ref({ type: "task", projectSlug: "ops", number: 1, restricted: true }))).toBe(
       undefined,
     )
     expect(entityHref(ref({ type: "doc", deleted: true }))).toBe(undefined)
@@ -40,14 +40,14 @@ describe("entityHref", () => {
 
 describe("helpers", () => {
   test("taskHref and docHref", () => {
-    expect(taskHref("OPS", 7)).toBe("/p/OPS/t/7")
+    expect(taskHref("ops", 7)).toBe("/p/ops/t/7")
     expect(docHref(id, null)).toBe(`/docs/${id}`)
   })
 
   test("docLocation reads the doc and project of a route path", () => {
-    expect(docLocation(`/p/OPS/docs/${doc}`)).toEqual({ docId: doc, projectSlug: "OPS" })
+    expect(docLocation(`/p/ops/docs/${doc}`)).toEqual({ docId: doc, projectSlug: "ops" })
     expect(docLocation(`/docs/${doc}/`)).toEqual({ docId: doc, projectSlug: null })
     expect(docLocation("/docs")).toEqual({ docId: null, projectSlug: null })
-    expect(docLocation("/p/OPS/board")).toEqual({ docId: null, projectSlug: "OPS" })
+    expect(docLocation("/p/ops/board")).toEqual({ docId: null, projectSlug: "ops" })
   })
 })

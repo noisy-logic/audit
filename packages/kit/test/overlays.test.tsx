@@ -143,19 +143,19 @@ describe("Toast", () => {
     let undone = 0
     const { screen, user } = render(() => <Toaster />)
     toast({
-      title: "Deleted ENG-409",
+      title: "Deleted engineering#409",
       duration: 150,
       action: { label: "Undo", onClick: () => undone++ },
       onExpire: () => expired++,
     })
     await settle()
-    await user.hover(screen.getByText("Deleted ENG-409"))
+    await user.hover(screen.getByText("Deleted engineering#409"))
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy()
     expect(expired).toBe(0)
-    await user.unhover(screen.getByText("Deleted ENG-409"))
+    await user.unhover(screen.getByText("Deleted engineering#409"))
     await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(screen.queryByText("Deleted ENG-409")).toBeNull()
+    expect(screen.queryByText("Deleted engineering#409")).toBeNull()
     expect([expired, undone]).toEqual([1, 0])
   })
 

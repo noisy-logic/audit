@@ -102,10 +102,10 @@ describe("the text version of each component", () => {
   test("Buttons: links and copied text are kept, questions to the assistant are not", () => {
     expect(
       text(
-        'root = Stack([Buttons([Button("More", @ToAssistant("Tell me more")), Button("Spec", @OpenUrl("https://example.com/spec")), Button("Board", @OpenUrl("/p/ENG/board")), Button("Command", @Copy("bun test"))])])',
+        'root = Stack([Buttons([Button("More", @ToAssistant("Tell me more")), Button("Spec", @OpenUrl("https://example.com/spec")), Button("Board", @OpenUrl("/p/engineering/board")), Button("Command", @Copy("bun test"))])])',
       ),
     ).toBe(
-      "- [Spec](https://example.com/spec) (example.com)\n- [Board](/p/ENG/board)\n- Command: `bun test`",
+      "- [Spec](https://example.com/spec) (example.com)\n- [Board](/p/engineering/board)\n- Command: `bun test`",
     )
   })
 

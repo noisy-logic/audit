@@ -86,7 +86,7 @@ describe("realtime filtering", () => {
     )(setDocRestricted.execute({ docId: secret, restricted: true }))
     const sentinel = await createPage("Sentinel page")
 
-    const watcher = await subscribe(member.actor, ["workspace", "project:LIVE"])
+    const watcher = await subscribe(member.actor, ["workspace", `project:${project.id}`])
     try {
       await runAs(database, owner.actor)(deleteTask.execute({ taskId: task.id as TaskId }))
       await runAs(database, owner.actor)(deleteDoc.execute({ docId: shared }))

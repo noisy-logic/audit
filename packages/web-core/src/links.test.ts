@@ -2,13 +2,13 @@ import { describe, expect, test } from "bun:test"
 import { isSafeHref } from "@audit/editor/href"
 import { linkTarget } from "./links.ts"
 
-const base = "https://audit.example.com/p/ENG/docs/1"
+const base = "https://audit.example.com/p/engineering/docs/1"
 
 describe("rich text link targets", () => {
   test("app routes, relative or on this origin, stay in the app", () => {
-    expect(linkTarget("/p/ENG/t/3?tab=activity#c1", base)).toEqual({
+    expect(linkTarget("/p/engineering/t/3?tab=activity#c1", base)).toEqual({
       kind: "app",
-      path: "/p/ENG/t/3?tab=activity#c1",
+      path: "/p/engineering/t/3?tab=activity#c1",
     })
     expect(linkTarget("https://audit.example.com/calendar", base)).toEqual({
       kind: "app",

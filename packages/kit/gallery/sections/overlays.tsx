@@ -34,7 +34,7 @@ export const Overlays = () => {
       label: "Edit",
       icon: Pencil,
       shortcut: "E",
-      onSelect: () => toast({ title: "Editing WEB-128" }),
+      onSelect: () => toast({ title: "Editing web#128" }),
     },
     {
       label: "Copy link",
@@ -93,7 +93,7 @@ export const Overlays = () => {
         </State>
         <State label="Popover">
           <Popover
-            title="Share WEB-128"
+            title="Share web#128"
             trigger={(trigger) => (
               <button {...trigger} type="button" class={button("secondary")}>
                 Share
@@ -162,7 +162,7 @@ export const Overlays = () => {
       </Specimen>
       <Specimen title="Side panel, bottom sheet and toasts">
         <State label="Side panel (a sheet on phones)">
-          <Button onClick={() => setPanel(true)}>Open WEB-128</Button>
+          <Button onClick={() => setPanel(true)}>Open web#128</Button>
         </State>
         <State label="Bottom sheet">
           <Button onClick={() => setSheet(true)}>Task actions</Button>
@@ -175,7 +175,7 @@ export const Overlays = () => {
             onClick={() =>
               toast({
                 title: "Task archived",
-                description: "WEB-128 moved to the archive.",
+                description: "web#128 moved to the archive.",
                 action: { label: "Undo", onClick: () => {} },
               })
             }
@@ -220,7 +220,7 @@ export const Overlays = () => {
       <ConfirmDialog
         open={confirm()}
         onOpenChange={setConfirm}
-        title="Delete WEB-128?"
+        title="Delete web#128?"
         description="The task and its 4 comments are deleted for everyone. This cannot be undone."
         confirmLabel="Delete task"
         danger
@@ -242,7 +242,7 @@ export const Overlays = () => {
       <SidePanel
         open={panel()}
         onOpenChange={setPanel}
-        title="WEB-128 Move the pricing table to the new grid"
+        title="web#128 Move the pricing table to the new grid"
         actions={<IconButton label="Copy link" icon={Link2} size="sm" />}
       >
         <DefinitionList
@@ -258,7 +258,7 @@ export const Overlays = () => {
           the plan cards at 320 px.
         </p>
       </SidePanel>
-      <BottomSheet open={sheet()} onOpenChange={setSheet} title="WEB-128">
+      <BottomSheet open={sheet()} onOpenChange={setSheet} title="web#128">
         <ul class="flex flex-col">
           <li>
             <button type="button" class={item} onClick={() => setSheet(false)}>

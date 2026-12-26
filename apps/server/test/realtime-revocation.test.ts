@@ -18,6 +18,7 @@ let memberCookie: string
 let demotedCookie: string
 let demotedId: string
 let projectId: ProjectId
+let watchedId: ProjectId
 
 const freePort = (): number => {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() })
@@ -53,7 +54,11 @@ beforeAll(async () => {
   demotedId = demoted.userId
   const project = await runAs(db, owner.actor)(createProject.execute({ name: "Live" }))
   // Restricted: admins see it by their role, members only once added.
-  await runAs(db, owner.actor)(createProject.execute({ name: "Watched", visibility: "restricted" }))
+  const watched = await runAs(
+    db,
+    owner.actor,
+  )(createProject.execute({ name: "Watched", visibility: "restricted" }))
+  watchedId = watched.id as ProjectId
   projectId = project.id as ProjectId
   ownerCookie = await signIn(owner.email)
   memberCookie = await signIn(member.email)
@@ -160,8 +165,8 @@ describe("the realtime position header", () => {
 
 describe("realtime over /rpc", () => {
   test("a subscriber who loses access to a subscribed project has the subscription ended", async () => {
-    const member = await subscribe(memberCookie, ["workspace", "project:LIVE"])
-    const owner = await subscribe(ownerCookie, ["workspace", "project:LIVE"])
+    const member = await subscribe(memberCookie, ["workspace", `project:${projectId}`])
+    const owner = await subscribe(ownerCookie, ["workspace", `project:${projectId}`])
     try {
       const restricted = await fetch(`${origin}/api/projects/${projectId}`, {
         method: "PATCH",
@@ -184,13 +189,13 @@ describe("realtime over /rpc", () => {
   })
 
   test("a role change whose notice was lost still closes the socket", async () => {
-    const watching = await joinPresence(demotedCookie, "project:WATCH")
+    const watching = await joinPresence(demotedCookie, `project:${watchedId}`)
     expect(watching.first).toBe("joined")
     try {
       // Changed behind the app's back, as when the notice from another instance never arrived.
       await db.superuser`update workspace_members set role = 'member' where user_id = ${demotedId}`
       // A member may not watch the project: a socket opened now is refused.
-      const fresh = await joinPresence(demotedCookie, "project:WATCH")
+      const fresh = await joinPresence(demotedCookie, `project:${watchedId}`)
       fresh.close()
       expect(fresh.first).toMatchObject({ _tag: "Failure" })
       // The open one, which would go on naming who looks at the project, closes for a reconnect

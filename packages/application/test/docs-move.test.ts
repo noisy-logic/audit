@@ -70,7 +70,7 @@ describe("moving out of a project", () => {
       database,
       owner.actor,
     )(moveDoc.execute({ docId, parentId: WORKSPACE_SPACE_ID as EntityId }))
-    await runAs(database, owner.actor)(deleteProject.execute({ projectId, confirm: "MOVA" }))
+    await runAs(database, owner.actor)(deleteProject.execute({ projectId, confirm: "Leaving" }))
 
     const comments = await runAs(database, member.actor)(listDocComments(docId))
     expect(comments.map((row) => row.id)).toEqual([comment.id])
@@ -98,7 +98,7 @@ describe("moving out of a project", () => {
         acceptAccessChange: true,
       }),
     )
-    await as(deleteProject.execute({ projectId, confirm: "MOVB" }))
+    await as(deleteProject.execute({ projectId, confirm: "Leaving too" }))
 
     const read = await runAs(database, member.actor)(getDoc(chapter.id as DocId))
     expect(read.projectId).toBeNull()

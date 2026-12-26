@@ -3,7 +3,7 @@
  * GitHub account sees an item may track it; closing and reopening move the task, as the component
  * on that person's behalf; a person's own move wins until the item changes again; tracking pauses
  * with a reason when the tracker loses the repository and resumes when it is back; the project's
- * choices (wait for all items, the title following) apply; items naming the task's key are only
+ * choices (wait for all items, the title following) apply; items naming the task's ref are only
  * suggested. Lost and out-of-order deliveries take the same path as cards, tested with them.
  */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
@@ -25,7 +25,7 @@ let columns: Array<{ id: string; name: string; category: string }>
 
 interface Task {
   readonly id: string
-  readonly key: string
+  readonly ref: string
   readonly title: string
   readonly columnId: string
 }
@@ -98,7 +98,6 @@ beforeAll(async () => {
     "/api/projects",
     github.owner.cookie,
     {
-      key: "ENG",
       name: "Engineering",
     },
   )
@@ -387,9 +386,9 @@ test("a finishing column that is deleted falls back to the first column of its c
   await setProject({ finish_column: "" })
 })
 
-test("an item naming the task's key is suggested, never tracked by itself", async () => {
+test("an item naming the task's ref is suggested, never tracked by itself", async () => {
   const task = await newTask("Suggested")
-  const item = fake.item(api, { title: "Fix the crash", body: `Fixes ${task.key}.` })
+  const item = fake.item(api, { title: "Fix the crash", body: `Fixes ${task.ref}.` })
   await fake.deliver("issues", payload(api, item, "opened"))
   const view = await eventually(async () => {
     const found = await tracking(task.id)
@@ -397,8 +396,8 @@ test("an item naming the task's key is suggested, never tracked by itself", asyn
   })
   expect(view.suggestions.map((suggestion) => suggestion.url)).toEqual([issue(api, item)])
   expect(view.items).toEqual([])
-  // A private item naming the key is suggested only to people who see it.
-  const hidden = fake.item(vault, { title: "Secret fix", body: `Also ${task.key}` })
+  // A private item naming the ref is suggested only to people who see it.
+  const hidden = fake.item(vault, { title: "Secret fix", body: `Also ${task.ref}` })
   await fake.deliver("issues", payload(vault, hidden, "opened"))
   await eventually(async () =>
     (await tracking(task.id, mia)).suggestions.length === 2 ? true : undefined,
@@ -441,7 +440,6 @@ test("assignees follow the first item: linked people who may see the task, nobod
     "/api/projects",
     github.owner.cookie,
     {
-      key: "OPS",
       name: "Operations",
       visibility: "restricted",
     },

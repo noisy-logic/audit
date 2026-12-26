@@ -341,7 +341,7 @@ describe("folders as items", () => {
     await runAs(database, owner.actor)(renameFolder.execute({ folderId: folder, title: "Reports" }))
     const results = await runAs(database, member.actor)(search({ q: "Reports" }))
     const hit = results.hits.find((candidate) => candidate.entityId === folder)
-    expect(hit).toMatchObject({ type: "folder", url: `/p/FLD/docs?folder=${folder}` })
+    expect(hit).toMatchObject({ type: "folder", url: `/p/folders/docs?folder=${folder}` })
 
     const page = await runAs(database, owner.actor)(listTrail({ entityId: folder }))
     expect(page.events.map((event) => [event.action, event.entityType])).toEqual([
