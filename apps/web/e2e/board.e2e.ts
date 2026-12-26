@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, paragraph, randomProjectKey, unique } from "./helpers.ts"
+import { anotherMember, api, paragraph, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -298,4 +298,175 @@ test("a card dropped in the middle of an empty column lands in it", async ({ pag
   await expect(target.getByRole("button", { name: title, exact: true })).toBeVisible()
   await page.reload()
   await expect(target.getByRole("button", { name: title, exact: true })).toBeVisible()
+})
+
+interface Created {
+  readonly key: string
+  readonly projectId: string
+  readonly boardId: string
+  readonly columns: ReadonlyMap<string, string>
+}
+
+/** A project with its board and the board's columns by name. */
+const projectWithBoard = async (
+  request: Parameters<typeof api>[0],
+  label: string,
+  extra: Record<string, unknown> = {},
+): Promise<Created> => {
+  const key = randomProjectKey()
+  const project = await api<ProjectDetail>(request, "POST", "/api/projects", {
+    key,
+    name: unique(label),
+    ...extra,
+  })
+  const [board] = await api<ReadonlyArray<{ readonly id: string }>>(
+    request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  const view = await api<{ columns: ReadonlyArray<{ id: string; name: string }> }>(
+    request,
+    "GET",
+    `/api/boards/${board!.id}/view`,
+  )
+  return {
+    key,
+    projectId: project.id,
+    boardId: board!.id,
+    columns: new Map(view.columns.map((column) => [column.name, column.id])),
+  }
+}
+
+test("a board of 2,000 tasks opens at once and draws only the cards on screen", async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const board = await projectWithBoard(page.request, "Big board")
+  for (let start = 0; start < 2000; start += 25) {
+    await Promise.all(
+      Array.from({ length: 25 }, (_, index) =>
+        api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+          title: `Bulk task ${start + index}`,
+        }),
+      ),
+    )
+  }
+  const started = Date.now()
+  await page.goto(`/p/${board.key}/board`)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  await expect(backlog.getByRole("listitem").first()).toBeVisible()
+  expect(Date.now() - started).toBeLessThan(5_000)
+  await expect(page.getByText("2,000 tasks", { exact: true })).toBeVisible()
+  // Virtualised: a screenful of cards, not two thousand.
+  expect(await page.locator("[data-card-title]").count()).toBeLessThan(80)
+
+  // The column keeps up with scrolling: the next cards are drawn as it moves.
+  const first = await backlog.locator("[data-card-title]").first().textContent()
+  await backlog.locator("[data-card-title]").first().hover()
+  for (let turn = 0; turn < 10; turn++) await page.mouse.wheel(0, 2_000)
+  await expect(backlog.locator("[data-card-title]").first()).not.toHaveText(first ?? "")
+  expect(await page.locator("[data-card-title]").count()).toBeLessThan(80)
+})
+
+test("someone else's move during a keyboard drag shows at once, and the drag still lands", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Live moves")
+  const mine = unique("Carried")
+  const theirs = unique("Moved by them")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: mine })
+  const other = await api<{ readonly id: string }>(
+    page.request,
+    "POST",
+    `/api/boards/${board.boardId}/tasks`,
+    { title: theirs },
+  )
+  const someone = await anotherMember(page, browser)
+  try {
+    await page.goto(`/p/${board.key}/board`)
+    const card = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: mine, exact: true }) })
+    const grip = card.getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
+    const taskKey = ((await grip.getAttribute("aria-label")) ?? "").replace("Drag ", "")
+    await grip.focus()
+    await page.keyboard.press("Space")
+    const live = page.locator("[data-announcer]")
+    await expect(live).toContainText(`${taskKey} is over Backlog, position`)
+    await page.waitForTimeout(250)
+    await page.keyboard.press("ArrowRight")
+    await expect(live).toContainText(`${taskKey} is over To do`)
+
+    // While the card is held, another person moves another card.
+    await api(someone.page.request, "POST", `/api/tasks/${other.id}/move`, {
+      columnId: board.columns.get("In progress"),
+      afterTaskId: null,
+    })
+    const inProgress = page.getByRole("region", { name: "In progress", exact: true })
+    await expect(inProgress.getByRole("button", { name: theirs, exact: true })).toBeVisible()
+
+    await page.keyboard.press("Space")
+    await expect(live).toContainText(`${taskKey} was dropped in To do.`)
+    await page.reload()
+    await expect(
+      page
+        .getByRole("region", { name: "To do", exact: true })
+        .getByRole("button", { name: mine, exact: true }),
+    ).toBeVisible()
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("offline, the board says so and offers no changes until the connection is back", async ({
+  page,
+  context,
+}) => {
+  const board = await projectWithBoard(page.request, "Offline board")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: unique("Kept") })
+  await page.goto(`/p/${board.key}/board`)
+  const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  await expect(add).toBeVisible()
+
+  await context.setOffline(true)
+  await expect(page.getByText(/You are offline/).first()).toBeVisible()
+  await expect(add).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Drag / })).toHaveCount(0)
+  await expect(page.locator("[data-card-title]")).toHaveCount(1)
+
+  await context.setOffline(false)
+  await expect(page.getByText("Back online").first()).toBeVisible()
+  await expect(add).toBeVisible()
+})
+
+test("a member who may only view the board reads it and cannot change it", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Read only", { memberRole: "viewer" })
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: unique("Look") })
+  const someone = await anotherMember(page, browser)
+  try {
+    const viewer = someone.page
+    await viewer.goto(`/p/${board.key}/board`)
+    await expect(viewer.getByText(/You can view this board/)).toBeVisible()
+    await expect(viewer.locator("[data-card-title]")).toHaveCount(1)
+    await expect(viewer.getByRole("textbox", { name: /^Add a task to / })).toHaveCount(0)
+    await expect(viewer.getByRole("button", { name: "New task", exact: true })).toHaveCount(0)
+    await expect(viewer.getByRole("button", { name: /^Drag / })).toHaveCount(0)
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("an archived project's board can be read but not changed", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Archived")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: unique("Old") })
+  await api(page.request, "POST", `/api/projects/${board.projectId}/archive`, {})
+  await page.goto(`/p/${board.key}/board`)
+  await expect(page.getByText("This project is archived", { exact: true })).toBeVisible()
+  await expect(page.locator("[data-card-title]")).toHaveCount(1)
+  await expect(page.getByRole("textbox", { name: /^Add a task to / })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Drag / })).toHaveCount(0)
 })
