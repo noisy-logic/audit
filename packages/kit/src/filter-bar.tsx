@@ -38,7 +38,10 @@ export type FilterBarProps = {
   after?: JSX.Element
   /** Content at the end (a view switch, "New"). */
   end?: JSX.Element
-  /** `fixed`: a 280 px search beside the filters (a board), instead of one that grows (a table). */
+  /**
+   * `fixed`: a search of at most 280 px beside the filters (a board) that gives up width, down to
+   * 160 px, before the toolbar wraps; `grow` (a table): one that takes the room left.
+   */
   searchWidth?: "grow" | "fixed"
   class?: string
 }
@@ -62,6 +65,7 @@ export const FilterBar = (props: FilterBarProps) => {
             value: props.active[filter.id]?.[0] ?? "",
             options: filter.options,
             onChange: (value: string) => set(filter.id, [value]),
+            closeOnSelect: true,
           },
         ]
       : filter.options.map((option) => ({
@@ -93,8 +97,27 @@ export const FilterBar = (props: FilterBarProps) => {
         aria-label={props.searchLabel}
         placeholder={props.searchLabel}
         class={
-          props.searchWidth === "fixed" ? "w-70! max-w-full flex-none" : "min-w-40 flex-1 basis-48"
+          props.searchWidth === "fixed"
+            ? "max-w-70 min-w-40 flex-1 basis-40"
+            : "min-w-40 flex-1 basis-48"
         }
+      />
+      <Menu
+        entries={props.filters.map((filter) => ({
+          type: "submenu",
+          label: filter.label,
+          entries: valueEntries(filter),
+        }))}
+        trigger={(trigger) => (
+          <button
+            {...trigger}
+            type="button"
+            class={cx(dashedPill, pillHeight(), "px-2.5 text-sm hover:bg-tint hover:text-fg")}
+          >
+            <Plus size={12} aria-hidden="true" />
+            {strings.addFilter}
+          </button>
+        )}
       />
       <For each={applied()}>
         {(filter) => {
@@ -130,23 +153,6 @@ export const FilterBar = (props: FilterBarProps) => {
           )
         }}
       </For>
-      <Menu
-        entries={props.filters.map((filter) => ({
-          type: "submenu",
-          label: filter.label,
-          entries: valueEntries(filter),
-        }))}
-        trigger={(trigger) => (
-          <button
-            {...trigger}
-            type="button"
-            class={cx(dashedPill, pillHeight(), "px-2.5 text-sm hover:bg-tint hover:text-fg")}
-          >
-            <Plus size={12} aria-hidden="true" />
-            {strings.addFilter}
-          </button>
-        )}
-      />
       <Show when={applied().length > 1}>
         <button
           type="button"

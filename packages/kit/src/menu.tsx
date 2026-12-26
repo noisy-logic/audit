@@ -34,6 +34,8 @@ export type MenuEntry =
       value: string
       options: ReadonlyArray<{ value: string; label: string }>
       onChange: (value: string) => void
+      /** A choice closes the menu (one pick ends the task, as for a filter); it stays open by default. */
+      closeOnSelect?: boolean
     }
   | { type: "group"; label: string; entries: ReadonlyArray<MenuEntry> }
   | { type: "submenu"; label: string; icon?: Icon; entries: ReadonlyArray<MenuEntry> }
@@ -111,7 +113,11 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
               >
                 <Index each={radio().options}>
                   {(option) => (
-                    <P.RadioItem class={item} value={option().value} closeOnSelect={false}>
+                    <P.RadioItem
+                      class={item}
+                      value={option().value}
+                      closeOnSelect={radio().closeOnSelect === true}
+                    >
                       <span class={slot}>
                         <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
                       </span>

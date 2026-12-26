@@ -339,3 +339,35 @@ test("the projects page, a board and the sidebar hold still while they load, fir
     await context.close()
   }
 })
+
+test("a toolbar gives up its search's width before it wraps, and Filter holds still", async ({
+  page,
+}) => {
+  const project = await createProject(page, "Toolbar")
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/p/${project.key}/board`)
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  await search.fill("retry")
+  // A search makes "Save view" appear at the toolbar's end, the widest it gets.
+  const end = page.getByRole("button", { name: "Save view" })
+  await expect(end).toBeVisible()
+  const filter = page.getByRole("button", { name: "Filter", exact: true })
+  const before = await filter.boundingBox()
+  await filter.click()
+  await page.getByRole("menuitem", { name: "Priority" }).click()
+  await page.getByRole("menuitemradio", { name: "Urgent" }).click()
+  await expect(page.getByRole("button", { name: /^Remove Priority/ })).toBeVisible()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  expect((await filter.boundingBox())?.x).toBe(before?.x)
+
+  let wrapped = false
+  for (let width = 1440; width >= 800 && !wrapped; width -= 16) {
+    await page.setViewportSize({ width, height: 900 })
+    const field = await search.boundingBox()
+    const last = await end.boundingBox()
+    if (field === null || last === null) throw new Error("the toolbar is not laid out")
+    wrapped = last.y > field.y + field.height
+    // The search is the first to give: the row wraps only once it is down to its 160 px.
+    if (wrapped) expect(field.width).toBeLessThanOrEqual(161)
+  }
+})

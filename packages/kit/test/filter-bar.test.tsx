@@ -45,6 +45,32 @@ describe("FilterBar", () => {
     expect(active()).toEqual({ status: [] })
   })
 
+  test("a single-choice filter closes its menu on a pick, and the trigger stays ahead of the pills", async () => {
+    const [active, setActive] = createSignal<ActiveFilters>({})
+    const { screen, user } = render(() => (
+      <FilterBar
+        search=""
+        onSearchChange={() => {}}
+        searchLabel="Search tasks"
+        filters={[{ ...filters[1]!, single: true }]}
+        active={active()}
+        onActiveChange={setActive}
+      />
+    ))
+    const trigger = screen.getByRole("button", { name: "Filter" })
+    await user.click(trigger)
+    await settle()
+    await user.click(screen.getByRole("menuitem", { name: "Owner" }))
+    await settle()
+    await user.click(screen.getByRole("menuitemradio", { name: "Ana" }))
+    await settle()
+    expect(active()).toEqual({ owner: ["ana"] })
+    expect(screen.queryByRole("menu")).toBeNull()
+    // The pill lands after the trigger, so the trigger under the pointer does not move.
+    const pill = screen.getByRole("button", { name: "Remove Owner: Ana" })
+    expect(trigger.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   test("saved views are a segmented control", async () => {
     const [view, setView] = createSignal("all")
     const { screen, user } = render(() => (
