@@ -5,6 +5,7 @@
  * for a day while events arrive (they mark it stale) and for a minute otherwise. When GitHub's
  * limit is spent, a stale card is served rather than none.
  */
+import type { LocalizedText } from "@audit/component-sdk/manifest"
 import type { LinkCard, ServerHost } from "@audit/component-sdk/server"
 import type { Apps } from "./apps.ts"
 import { type Credential, endpoints, RateLimited } from "./client.ts"
@@ -70,7 +71,55 @@ const reviewLabel: Readonly<Record<string, string>> = {
   REVIEW_REQUIRED: "Review required",
 }
 
-const fields = (entries: ReadonlyArray<readonly [string, string | undefined | null]>) =>
+/** The card's own words, in each language the app speaks; GitHub's texts stay as they are. */
+const TEXT = {
+  issue: { en: "Issue", es: "Issue", "pt-BR": "Issue" },
+  pull: { en: "Pull request", es: "Pull request", "pt-BR": "Pull request" },
+  repo: { en: "Repository", es: "Repositorio", "pt-BR": "Repositório" },
+  commit: { en: "Commit", es: "Commit", "pt-BR": "Commit" },
+  release: { en: "Release", es: "Versión", "pt-BR": "Versão" },
+  file: { en: "File", es: "Archivo", "pt-BR": "Arquivo" },
+  comment: { en: "Comment", es: "Comentario", "pt-BR": "Comentário" },
+  open: { en: "Open", es: "Abierto", "pt-BR": "Aberto" },
+  completed: {
+    en: "Closed as completed",
+    es: "Cerrado como completado",
+    "pt-BR": "Fechado como concluído",
+  },
+  notPlanned: {
+    en: "Closed as not planned",
+    es: "Cerrado como no planificado",
+    "pt-BR": "Fechado como não planejado",
+  },
+  merged: { en: "Merged", es: "Fusionado", "pt-BR": "Mesclado" },
+  closed: { en: "Closed", es: "Cerrado", "pt-BR": "Fechado" },
+  draft: { en: "Draft", es: "Borrador", "pt-BR": "Rascunho" },
+  private: { en: "Private", es: "Privado", "pt-BR": "Privado" },
+  public: { en: "Public", es: "Público", "pt-BR": "Público" },
+  prerelease: { en: "Pre-release", es: "Versión preliminar", "pt-BR": "Pré-lançamento" },
+  published: { en: "Published", es: "Publicada", "pt-BR": "Publicada" },
+  checks: { en: "Checks", es: "Comprobaciones", "pt-BR": "Verificações" },
+  review: { en: "Review", es: "Revisión", "pt-BR": "Revisão" },
+  stars: { en: "Stars", es: "Estrellas", "pt-BR": "Estrelas" },
+  language: { en: "Language", es: "Lenguaje", "pt-BR": "Linguagem" },
+  lines: { en: "Lines", es: "Líneas", "pt-BR": "Linhas" },
+} as const satisfies Record<string, LocalizedText>
+
+/**
+ * The kind of a card as the cache records it, for events that make some kinds stale: by its icon,
+ * since the kind it shows is in the reader's language.
+ */
+const KIND_BY_ICON: Readonly<Record<string, string>> = {
+  "circle-dot": "issue",
+  "git-pull-request": "pull",
+  "book-marked": "repo",
+  "git-commit-horizontal": "commit",
+  tag: "release",
+  "file-code": "file",
+  "message-square": "comment",
+}
+
+const fields = (entries: ReadonlyArray<readonly [LocalizedText, string | undefined | null]>) =>
   entries.flatMap(([label, value]) =>
     value === undefined || value === null ? [] : [{ label, value }],
   )
@@ -88,43 +137,43 @@ export const issueCard = (item: GqlIssue | GqlPull): LinkCard => {
   if (item.__typename === "Issue") {
     const status =
       item.state === "OPEN"
-        ? { label: "Open", tone: "open" as const }
+        ? { label: TEXT.open, tone: "open" as const }
         : item.stateReason === "NOT_PLANNED" || item.stateReason === "DUPLICATE"
-          ? { label: "Closed as not planned", tone: "closed" as const }
-          : { label: "Closed as completed", tone: "done" as const }
-    return { kind: "issue", icon: "circle-dot", status, ...common }
+          ? { label: TEXT.notPlanned, tone: "closed" as const }
+          : { label: TEXT.completed, tone: "done" as const }
+    return { kind: TEXT.issue, icon: "circle-dot", status, ...common }
   }
   const status = item.merged
-    ? { label: "Merged", tone: "done" as const }
+    ? { label: TEXT.merged, tone: "done" as const }
     : item.state === "CLOSED"
-      ? { label: "Closed", tone: "closed" as const }
+      ? { label: TEXT.closed, tone: "closed" as const }
       : item.isDraft
-        ? { label: "Draft", tone: "draft" as const }
-        : { label: "Open", tone: "open" as const }
+        ? { label: TEXT.draft, tone: "draft" as const }
+        : { label: TEXT.open, tone: "open" as const }
   const checks = item.commits.nodes[0]?.commit.statusCheckRollup?.state
   return {
-    kind: "pull",
+    kind: TEXT.pull,
     icon: "git-pull-request",
     status,
     fields: fields([
-      ["Checks", checks === undefined ? undefined : checksLabel[checks]],
-      ["Review", item.reviewDecision === null ? undefined : reviewLabel[item.reviewDecision]],
+      [TEXT.checks, checks === undefined ? undefined : checksLabel[checks]],
+      [TEXT.review, item.reviewDecision === null ? undefined : reviewLabel[item.reviewDecision]],
     ]),
     ...common,
   }
 }
 
 const repositoryCard = (repo: GqlRepository): LinkCard => ({
-  kind: "repo",
+  kind: TEXT.repo,
   icon: "book-marked",
   title: repo.nameWithOwner,
   ...(repo.description === null || repo.description === "" ? {} : { subtitle: repo.description }),
   url: repo.url,
-  status: { label: repo.isPrivate ? "Private" : "Public", tone: "neutral" },
+  status: { label: repo.isPrivate ? TEXT.private : TEXT.public, tone: "neutral" },
   people: [{ name: repo.owner.login, ...avatar(repo.owner), role: "owner" }],
   fields: fields([
-    ["Stars", String(repo.stargazerCount)],
-    ["Language", repo.primaryLanguage?.name],
+    [TEXT.stars, String(repo.stargazerCount)],
+    [TEXT.language, repo.primaryLanguage?.name],
   ]),
   ...(repo.pushedAt === null ? {} : { updatedAt: repo.pushedAt }),
 })
@@ -133,28 +182,28 @@ const commitCard = (repo: GqlRepository, commit: GqlCommit): LinkCard => {
   const checks = commit.statusCheckRollup?.state
   const author = commit.author?.user ?? (commit.author?.name ? { login: commit.author.name } : null)
   return {
-    kind: "commit",
+    kind: TEXT.commit,
     icon: "git-commit-horizontal",
     title: commit.messageHeadline,
     subtitle: `${repo.nameWithOwner}@${commit.oid.slice(0, 7)}`,
     url: commit.url,
     people: people(author),
-    fields: fields([["Checks", checks === undefined ? undefined : checksLabel[checks]]]),
+    fields: fields([[TEXT.checks, checks === undefined ? undefined : checksLabel[checks]]]),
     updatedAt: commit.committedDate,
   }
 }
 
 const releaseCard = (repo: GqlRepository, release: GqlRelease): LinkCard => ({
-  kind: "release",
+  kind: TEXT.release,
   icon: "tag",
   title: release.name || release.tagName,
   subtitle: `${repo.nameWithOwner} ${release.tagName}`,
   url: release.url,
   status: release.isDraft
-    ? { label: "Draft", tone: "draft" }
+    ? { label: TEXT.draft, tone: "draft" }
     : release.isPrerelease
-      ? { label: "Pre-release", tone: "progress" }
-      : { label: "Published", tone: "done" },
+      ? { label: TEXT.prerelease, tone: "progress" }
+      : { label: TEXT.published, tone: "done" },
   people: people(release.author),
   ...(release.publishedAt === null ? {} : { updatedAt: release.publishedAt }),
 })
@@ -169,12 +218,12 @@ const fileCard = (
 ): LinkCard => {
   const range = lines === null ? null : lines.replace(/L/g, "").replace("-", "–")
   return {
-    kind: "file",
+    kind: TEXT.file,
     icon: "file-code",
     title: file,
     subtitle: `${repo.nameWithOwner} @ ${ref}`,
     url: `${web}/${repo.nameWithOwner}/blob/${path}${lines === null ? "" : `#${lines}`}`,
-    fields: fields([["Lines", range]]),
+    fields: fields([[TEXT.lines, range]]),
   }
 }
 
@@ -536,7 +585,7 @@ export class Cards {
       )
       const user = body.user ?? null
       card = {
-        kind: "comment",
+        kind: TEXT.comment,
         icon: "message-square",
         title: firstLine(body.body ?? ""),
         subtitle: `${item.repository.owner}/${item.repository.name}${Number.isNaN(number) ? "" : ` #${number}`}`,
@@ -575,7 +624,7 @@ export class Cards {
         repository.host,
         repository.id,
         number,
-        card?.kind ?? "missing",
+        card === null ? "missing" : (KIND_BY_ICON[card.icon ?? ""] ?? "missing"),
         card === null ? null : JSON.stringify(card),
         card === null,
         new Date(this.now()),

@@ -101,7 +101,7 @@ test("a public issue shows to everyone; a private one to collaborators, `connect
   expect(publicView).toMatchObject({
     state: "visible",
     card: {
-      kind: "issue",
+      kind: "Issue",
       title: "Public bug",
       subtitle: "octo/api #1",
       status: { label: "Open", tone: "open" },
@@ -128,6 +128,24 @@ test("a public issue shows to everyone; a private one to collaborators, `connect
     card: { title: "Private plan" },
   })
   expect(await view(bo, privateAddress)).toEqual({ state: "hidden" })
+})
+
+test("a card's own words are in the reader's language", async () => {
+  fake.item(api, { title: "Bug", state: "CLOSED", stateReason: "NOT_PLANNED" })
+  const ana = { ...member("Ana"), locale: "pt-BR" }
+  host.people.add(ana)
+  expect(await view(ana, "https://github.com/octo/api/issues/1")).toMatchObject({
+    card: { kind: "Issue", title: "Bug", status: { label: "Fechado como não planejado" } },
+  })
+  const eva = { ...member("Eva"), locale: "es" }
+  host.people.add(eva)
+  expect(await view(eva, "https://github.com/octo/api")).toMatchObject({
+    card: {
+      kind: "Repositorio",
+      status: { label: "Público" },
+      fields: [{ label: "Estrellas" }, { label: "Lenguaje" }],
+    },
+  })
 })
 
 test("guests get no `connect` offer where only members may connect", async () => {
@@ -191,7 +209,7 @@ test("states, checks and reviews of issues and pull requests; repositories, comm
   expect(card(1).card.status).toEqual({ label: "Closed as completed", tone: "done" })
   expect(card(2).card.status).toEqual({ label: "Draft", tone: "draft" })
   expect(card(3).card).toMatchObject({
-    kind: "pull",
+    kind: "Pull request",
     status: { label: "Merged", tone: "done" },
     fields: [
       { label: "Checks", value: "Passing" },
@@ -206,28 +224,28 @@ test("states, checks and reviews of issues and pull requests; repositories, comm
     ],
   })
   expect(card(5).card).toMatchObject({
-    kind: "repo",
+    kind: "Repository",
     title: "octo/api",
     status: { label: "Public" },
   })
   expect(card(6).card).toMatchObject({
-    kind: "commit",
+    kind: "Commit",
     title: "Fix the parser",
     subtitle: "octo/api@abcdef1",
   })
   expect(card(7).card).toMatchObject({
-    kind: "release",
+    kind: "Release",
     title: "First",
     status: { label: "Published" },
   })
   expect(card(8).card).toMatchObject({
-    kind: "file",
+    kind: "File",
     title: "src/a.ts",
     subtitle: "octo/api @ feature/x",
     fields: [{ label: "Lines", value: "3–9" }],
   })
   expect(card(9).card).toMatchObject({
-    kind: "comment",
+    kind: "Comment",
     title: "Looks good to me",
     subtitle: "octo/api #2",
   })
