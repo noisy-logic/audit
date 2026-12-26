@@ -5,7 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { CircleCheckBig, ListFilter, Rows3 } from "lucide-react"
 import { useMemo, useState } from "react"
 import type { TaskId } from "@audit/domain/ids"
-import type { ListTasksQuery, TaskCard, TaskGroup } from "@audit/domain/tasks/schema"
+import type { ListTasksQuery } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
@@ -13,31 +13,23 @@ import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../comp
 import { CLEARED_FILTERS } from "@audit/web-core/tasks/search"
 import { ChoiceMenu, TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { useTaskText } from "../components/list/task-labels.ts"
-import { matchesTaskQuery, parseTaskSearch, withTaskSearch } from "@audit/web-core/tasks/search"
+import { matchesTaskQuery } from "@audit/web-core/tasks/search"
+import {
+  groupMyTasks,
+  type MyTasksGrouping,
+  type MyTasksSearch,
+  parseMyTasksSearch,
+  withMyTasksSearch,
+} from "@audit/web-core/tasks/list"
 import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
 import { useAnnounceResults } from "../components/list/announce-results.ts"
 import { membersQuery, myTasksQuery, projectsQuery } from "@audit/web-core/queries"
 
-const GROUPS = ["project", "status", "priority", "none"] as const
-type Grouping = (typeof GROUPS)[number]
-
-/** The task filters plus how to group; every task here is open and assigned to the caller. */
-type MyTasksSearch = ListTasksQuery & { readonly group?: Exclude<Grouping, "project"> }
-
 export const Route = createFileRoute("/_app/my-tasks")({
   staticData: { crumb: () => ({ label: tMacro`My tasks` }) },
-  validateSearch: (search: Record<string, unknown>): MyTasksSearch => {
-    const group = GROUPS.find((value) => value !== "project" && value === search["group"])
-    return {
-      ...parseTaskSearch(search),
-      ...(group === undefined || group === "project" ? {} : { group }),
-    }
-  },
+  validateSearch: parseMyTasksSearch,
   component: MyTasksPage,
 })
-
-const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 } as const
-const CATEGORY_RANK = { in_progress: 0, todo: 1, backlog: 2, done: 3, canceled: 4 } as const
 
 function MyTasksPage() {
   const { t } = useLingui()
@@ -48,39 +40,22 @@ function MyTasksPage() {
   const members = useQuery(membersQuery)
   const { priorities, categories } = useTaskText()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const group: Grouping = search.group ?? "project"
+  const group: MyTasksGrouping = search.group ?? "project"
 
   const visible = useMemo(
     () => (mine.data ?? []).filter((task) => matchesTaskQuery(task, search)),
     [mine.data, search],
   )
-  const groups = useMemo((): TaskGroup[] => {
-    if (group === "none") return [{ key: "all", label: "", tasks: visible }]
-    const buckets = new Map<string, { label: string; rank: number; tasks: TaskCard[] }>()
-    for (const task of visible) {
-      const [key, label, rank] =
-        group === "project"
-          ? [
-              task.projectKey,
-              projects.data?.find((project) => project.id === task.projectId)?.name ??
-                task.projectKey,
-              0,
-            ]
-          : group === "status"
-            ? [
-                task.columnCategory,
-                categories[task.columnCategory],
-                CATEGORY_RANK[task.columnCategory],
-              ]
-            : [task.priority, priorities[task.priority], PRIORITY_RANK[task.priority]]
-      const bucket = buckets.get(key)
-      if (bucket === undefined) buckets.set(key, { label, rank, tasks: [task] })
-      else bucket.tasks.push(task)
-    }
-    return [...buckets]
-      .sort(([, a], [, b]) => a.rank - b.rank)
-      .map(([key, bucket]) => ({ key, label: bucket.label, tasks: bucket.tasks }))
-  }, [visible, group, projects.data, categories, priorities])
+  const groups = useMemo(
+    () =>
+      groupMyTasks(visible, group, {
+        projectName: (task) =>
+          projects.data?.find((project) => project.id === task.projectId)?.name ?? task.projectKey,
+        category: categories,
+        priority: priorities,
+      }),
+    [visible, group, projects.data, categories, priorities],
+  )
   const memberMap = useMemo(
     () => new Map((members.data ?? []).map((member) => [member.userId, member] as const)),
     [members.data],
@@ -94,14 +69,7 @@ function MyTasksPage() {
     patch: Partial<Record<keyof ListTasksQuery, unknown>> & {
       readonly group?: MyTasksSearch["group"] | undefined
     },
-  ) =>
-    navigate({
-      search: (prev) => {
-        const next = "group" in patch ? patch.group : prev.group
-        return { ...withTaskSearch(prev, patch), ...(next === undefined ? {} : { group: next }) }
-      },
-      replace: true,
-    })
+  ) => navigate({ search: (prev) => withMyTasksSearch(prev, patch), replace: true })
 
   const body = (() => {
     if (mine.isPending)

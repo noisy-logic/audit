@@ -7,7 +7,8 @@ import { useMemo, useState } from "react"
 import type { TaskId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { roleAtLeast } from "@audit/domain/roles"
-import type { ListTasksQuery, TaskGroup, TaskListResult } from "@audit/domain/tasks/schema"
+import type { ListTasksQuery } from "@audit/domain/tasks/schema"
+import { mergePages } from "@audit/web-core/tasks/list"
 import { Button } from "@audit/ui/button.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
@@ -47,21 +48,6 @@ export const Route = createFileRoute("/_app/p/$key/list")({
   },
   component: ListPage,
 })
-
-/** Joins pages into one list: a group continued on a later page keeps its first place. */
-function mergePages(pages: ReadonlyArray<TaskListResult>): TaskGroup[] {
-  const groups = new Map<string, TaskGroup>()
-  for (const page of pages) {
-    for (const group of page.groups) {
-      const merged = groups.get(group.key)
-      groups.set(
-        group.key,
-        merged === undefined ? group : { ...merged, tasks: [...merged.tasks, ...group.tasks] },
-      )
-    }
-  }
-  return [...groups.values()]
-}
 
 function ListPage() {
   const { key } = Route.useParams()
