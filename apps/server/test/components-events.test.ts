@@ -3,13 +3,13 @@
  * disabled, failing, blocked or updated gets what it missed in order without holding up the
  * others; an event that fails at every attempt waits for the owner, who sees and retries it;
  * purge drops the queue; a component that starts subscribing gets a `created` event for each
- * existing project.
+ * existing project. Also `RolesChanged` on lifecycle changes that change rights.
  *
  * The test components run in this process and report what they got through `globalThis`.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
+import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir } from "node:fs/promises"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildCustom, client, eventually, freePort, signIn } from "./component-helpers.ts"
@@ -31,9 +31,10 @@ interface Reports {
   readonly tries: Record<string, number>
   /** Per component: fail every event (`true`) or those about one project (its id or key). */
   readonly fail: Record<string, true | string>
+  readonly roles: Array<ReadonlyArray<string>>
 }
 
-const reports: Reports = { got: {}, tries: {}, fail: {} }
+const reports: Reports = { got: {}, tries: {}, fail: {}, roles: [] }
 ;(globalThis as { eventsTest?: Reports }).eventsTest = reports
 
 /** A component that handles `ProjectChanged` durably and reports it under its id. */
@@ -275,5 +276,57 @@ describe("subscribers that come and go", () => {
         .status,
     ).toBe(200)
     expect(await queued("lagging")).toBe(0)
+  })
+})
+
+describe("rights", () => {
+  test("enabling, disabling and purging a component whose permissions people hold tells their connections", async () => {
+    const member = await addPerson(db, owner, "Mia Member", "member")
+    await install(
+      await build(
+        "watcher",
+        `export default { activate: async (host) => {
+          host.events.on("RolesChanged", async (event) => {
+            globalThis.eventsTest.roles.push(event.data.userIds.toSorted())
+          }, { durable: true })
+        } }`,
+        { contributes: { events: { subscribe: [{ type: "RolesChanged", durable: true }] } } },
+      ),
+    )
+    await install(
+      await build("gated", `export default { activate: async () => {} }`, {
+        contributes: {
+          permissions: [
+            {
+              name: "view",
+              scope: "workspace",
+              grantable: true,
+              defaultRoles: ["owner", "admin", "member"],
+              title: "View",
+            },
+          ],
+        },
+      }),
+    )
+    const holders: ReadonlyArray<string> = [owner.userId, member.userId].toSorted()
+    const announced = async (count: number) =>
+      eventually(async () => (reports.roles.length >= count ? reports.roles : undefined))
+    const seen = reports.roles.length
+
+    expect((await api.post("/api/admin/components/gated/disable", cookie)).status).toBe(200)
+    expect((await announced(seen + 1))[seen]).toEqual(holders)
+    expect(
+      (await api.post("/api/admin/components/gated/enable", cookie, { password: PASSWORD })).status,
+    ).toBe(200)
+    expect((await announced(seen + 2))[seen + 1]).toEqual(holders)
+    expect((await api.post("/api/admin/components/gated/uninstall", cookie)).status).toBe(200)
+    expect((await announced(seen + 3))[seen + 2]).toEqual(holders)
+    expect(
+      (await api.post("/api/admin/components/gated/purge", cookie, { confirm: "gated" })).status,
+    ).toBe(200)
+    expect((await announced(seen + 4))[seen + 3]).toEqual(holders)
+    // A component holding no one's rights changes nobody's.
+    expect((await api.post("/api/admin/components/steady/disable", cookie)).status).toBe(200)
+    expect(reports.roles).toHaveLength(seen + 4)
   })
 })

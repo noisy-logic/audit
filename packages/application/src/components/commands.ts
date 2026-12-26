@@ -14,7 +14,7 @@
  * outside the database transaction. A lifecycle change on one instance takes effect on the others
  * at their next start.
  */
-import { CurrentActor } from "@audit/domain/actor"
+import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import type { ComponentId, ComponentManifest } from "@audit/domain/components/manifest"
 import type {
   ComponentSource,
@@ -32,6 +32,7 @@ import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { Reauthentication } from "../identity/ports.ts"
 import { AppConfig } from "../shared/config.ts"
+import { RoleStore } from "../roles/ports.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
 import { emit, record } from "../trail.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
@@ -132,9 +133,24 @@ const confirmOwner = (proof: ReauthProof) =>
     return yield* refused(problem)
   })
 
+/** Tells the open connections of whoever holds the component's permissions to check again. */
+const rightsChanged = (userIds: ReadonlyArray<UserId>) =>
+  Effect.gen(function* () {
+    if (userIds.length === 0) return
+    yield* emit({
+      _tag: "RolesChanged",
+      userIds: [...userIds],
+      entityId: null,
+      projectId: null,
+      actorId: actorUserId(yield* CurrentActor),
+      version: null,
+    })
+  })
+
 /**
  * One lifecycle step as its own command: authorized, recorded as `action` with the component id,
- * and announced to clients once it commits.
+ * and announced to clients once it commits. A component's permissions count only while it is
+ * enabled, so a step that enables it or ends that changes its holders' rights.
  */
 const step = <E = never, R = never>(
   action: string,
@@ -149,7 +165,13 @@ const step = <E = never, R = never>(
     authorize: () => requireManage,
     run: () =>
       Effect.gen(function* () {
+        const store = yield* ComponentStore
+        const before = (yield* store.find(componentId))?.status
         yield* run
+        const after = (yield* store.find(componentId))?.status
+        if ((before === "enabled") !== (after === "enabled")) {
+          yield* rightsChanged(yield* (yield* RoleStore).componentHolders(componentId))
+        }
         yield* record({ action, details: { componentId, ...details } })
         yield* emit({
           _tag: "ComponentsChanged",
@@ -528,9 +550,16 @@ export const purgeComponent = (id: ComponentId, confirm: string) =>
         field: "component",
       })
     }
+    // Read before its roles go with the purge: their assignments go too.
+    const holders = yield* (yield* RoleStore).componentHolders(id)
     // The purge runs on the owner login; the entry is written once it is done.
     yield* schemas.purge(id)
-    yield* step("component.purged", id, { version: row.version }, (yield* ComponentEvents).drop(id))
+    yield* step(
+      "component.purged",
+      id,
+      { version: row.version },
+      (yield* ComponentEvents).drop(id).pipe(Effect.andThen(rightsChanged(holders))),
+    )
   }).pipe(exclusively)
 
 /** The durable events waiting for a component, and those that failed for good. */

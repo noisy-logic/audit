@@ -102,6 +102,11 @@ export interface RoleStoreShape {
       readonly description: LocalizedText
     }>,
   ) => Effect.Effect<{ readonly removed: ReadonlyArray<Permission> }>
+  /**
+   * People holding any of a component's permissions, by their built-in role's defaults or through
+   * a role: whose rights change when it starts or stops counting.
+   */
+  readonly componentHolders: (componentId: string) => Effect.Effect<ReadonlyArray<UserId>>
   /** People holding any of `permissions` through a role. */
   readonly permissionHolders: (
     permissions: ReadonlyArray<Permission>,
