@@ -231,6 +231,16 @@ describe("sanitizeRichDoc: Obsidian-style nodes", () => {
     refuses(para(wikilink({ title: "x".repeat(RICH_DOC_LIMITS.mentionLabel + 1) })))
   })
 
+  test("a link may name a component's item type; an embed may not", () => {
+    const input = doc(para(wikilink({ targetType: "rooms:room", title: "Atlas" })))
+    expect(sanitizeRichDoc(input, "message")).toEqual(input as never)
+    refuses(para(wikilink({ targetType: "Rooms:room" })))
+    refuses({
+      type: "embed",
+      attrs: { id: "e-1", targetType: "rooms:room", targetId: ID, anchor: null, title: "Atlas" },
+    })
+  })
+
   test("refuses inline math that Markdown cannot hold, and over-long math", () => {
     for (const latex of ["", "a$b", "a\\", "x".repeat(RICH_DOC_LIMITS.latexInline + 1)]) {
       refuses(para({ type: "mathInline", attrs: { latex } }))

@@ -220,7 +220,9 @@ export interface TargetAttrs {
 export const parseTargetPayload = (
   payload: string,
 ): { targetType: string; targetId: string | null; anchor: string | null } | null => {
-  const match = /^([a-z]+):([0-9a-fA-F-]*)(?:#(.*))?$/.exec(payload)
+  // A core type (`doc`) or a component's (`rooms:room`, as `COMPONENT_TARGET`), then the id.
+  const match =
+    /^([a-z]+|[a-z][a-z0-9-]{0,39}:[a-z][a-z0-9_]{0,39}):([0-9a-fA-F-]*)(?:#(.*))?$/.exec(payload)
   if (match === null) return null
   let anchor: string | null = null
   if (match[3] !== undefined) {
