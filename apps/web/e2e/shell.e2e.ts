@@ -235,8 +235,10 @@ test.describe("mobile shell", () => {
       "aria-current",
       "page",
     )
+    // Back is a link to the workspace page the project was opened from; the drawer closes on it.
     await drawer.getByRole("link", { name: "Back to workspace" }).click()
-    await expect(drawer.getByRole("navigation", { name: "Workspace" })).toBeVisible()
+    await expect(page).toHaveURL(/\/projects$/)
+    await expect(drawer).toBeHidden()
   })
 })
 
