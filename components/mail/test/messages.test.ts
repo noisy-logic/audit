@@ -62,7 +62,9 @@ describe("reading", () => {
     expect(page.headers.get("content-security-policy")).toStartWith(
       "default-src 'none'; script-src 'none'; object-src 'none'; img-src https://app.example.test/hooks/mail/ data:",
     )
-    expect(await page.text()).toBe(message.document)
+    // Image links are signed until a second counted from the request, so the two may differ there.
+    const unsigned = (document: string) => document.replaceAll(/([?&](?:amp;)?t=)[^"&]+/g, "$1")
+    expect(unsigned(await page.text())).toBe(unsigned(message.document))
 
     const file = message.attachments.find((entry) => !entry.inline)!
     const download = await h.host.call(h.alice, "GET", `/messages/${id}/attachments/${file.id}`)
