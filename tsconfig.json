@@ -12,7 +12,9 @@
     "packages/*/*.ts",
     "apps/server/*.ts",
     "components/*/src",
-    "components/*/test"
+    "components/*/test",
+    "docs/components/example/src",
+    "docs/components/example/test"
   ],
   "exclude": [
     "**/node_modules",

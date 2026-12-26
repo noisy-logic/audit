@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 2,
+  "id": "hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "description": { "en": "Greets each person and counts their visits." },
+  "engines": { "audit": ">=2.0.0 <4" },
+  "server": "server.js",
+  "migrations": "migrations",
+  "permissions": ["members.read"],
+  "contributes": {
+    "settings": {
+      "workspace": [
+        { "key": "greeting", "label": "Greeting", "type": "string", "default": "Hello" }
+      ]
+    },
+    "personalData": [{ "table": "visits", "column": "user_id" }]
+  }
+}

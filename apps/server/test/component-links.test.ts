@@ -576,6 +576,19 @@ test("items.get answers what the person may see; a revoked delegation reaches th
   expect(await json(await api.get("/api/components/git/delegations", ownerCookie))).toEqual([
     { userId: owner.userId, revoked: true },
   ])
+  // An admin ending someone else's tells the component too.
+  const theirs = await json<{ id: string }>(
+    await api.post("/api/components/git/delegate", memberCookie),
+  )
+  expect((await api.post(`/api/admin/delegations/${theirs.id}/revoke`, ownerCookie)).status).toBe(
+    200,
+  )
+  expect(
+    await eventually(async () => {
+      const rows = await sql("select keys from component_git.changes where scope = 'revoked'")
+      return rows.length > 1 ? rows.map((row) => row.keys) : undefined
+    }),
+  ).toContain(`${theirs.id}:${member.userId}`)
 })
 
 test("deleting a person deletes their secrets and their rows, with the component disabled", async () => {

@@ -1,0 +1,51 @@
+# Testing
+
+`@audit/component-sdk` gives two ways to test a component. Use the first for almost everything; use
+the second for what only the whole app can show (rights, search, the inbox).
+
+## Fast tests: `@audit/component-sdk/testing`
+
+`createTestHost({ manifest, migrations })` gives a `ServerHost` without the app. It creates a fresh
+Postgres database for the component's schema (from `TEST_DATABASE_URL`) and applies its
+migrations. It keeps the real host's rules: `register` may not do I/O, only declared jobs, events,
+services and links are accepted, names and sizes are checked, routes time out, jobs are retried,
+hooks run in order with their fail policy, and what the code registers must match the manifest.
+Core's services (items, tasks, docs, chat…) are kept in memory and recorded.
+
+Start the component with `host.start(server)` and stop with `host.close()`. Then:
+
+| To                                       | Use                                                                                                                                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add people, and call routes as them      | `host.people.add(member("Mia"))`, `host.call(user, "GET", "/path")`, `host.personFor(userId)`                                                                                          |
+| Call a public hook                       | `host.callHook(method, path)`                                                                                                                                                          |
+| Run jobs                                 | `host.runJobs()`, `host.jobQueue`, `host.scheduled`, `host.abortJobs()`                                                                                                                |
+| Deliver an event                         | `host.emit({ type, entityId, … })`                                                                                                                                                     |
+| Run a before-hook or transformer         | `host.runHook(name, input)`, `host.runTransformer(name, value)`                                                                                                                        |
+| Change settings as a person would        | `host.changeSettings({ scope: "workspace" }, { key: value })`                                                                                                                          |
+| Resolve links as the host does           | `host.linkKey(address)`, `host.resolveLinks(userId, keys)`, `host.searchLinks(id, userId, query)`, `host.invalidations`                                                                |
+| Revoke a delegation as its person        | `host.revokeDelegation(id)`                                                                                                                                                            |
+| Stand in for another component's service | `host.provideService(ref, impl)`, `host.withdrawService(id)`                                                                                                                           |
+| Run its CLI commands and demo data       | `host.runCommand(name, args)`, `host.runSeeds()`                                                                                                                                       |
+| Read item routes and search              | `host.itemRoutes(type, ids)`, `host.searchProvider()`, `host.ranker()`                                                                                                                 |
+| See what it did                          | `host.sql`, `host.logs`, `host.sentNotifications`, `host.published`, `host.trailEntries`, `host.emitted`, `host.calls`, `host.itemStore`, `host.secretValues`, `host.userSecretValues` |
+| Fake the network                         | `host.dns`, `host.resolved`                                                                                                                                                            |
+| Check the manifest against the code      | `host.registered()`, or `checkContributions(manifest, server)`                                                                                                                         |
+
+The [example's test](first-component.md#the-test) is a complete one.
+
+## Against the real server: `@audit/component-sdk/testing/server`
+
+`startTestServer({ components: [dir] })` starts the whole app on a fresh database, builds the
+component folders you name and installs them as the owner. `server.addMember(name, role)` adds a
+person and signs them in; `server.fetch(method, path, cookie, body)` calls the app as them;
+`server.install(dir)` installs or updates a component; `server.restart()` restarts on the same
+database; `server.stop()` ends it. Pass `limits` to shorten time limits.
+
+These tests take seconds each. Use them to check what people see: who gets which card, which
+search hits, which notifications.
+
+## Running them
+
+```sh
+TEST_DATABASE_URL=postgres://audit:audit@127.0.0.1:5432/audit bun test path/to/component
+```
