@@ -110,8 +110,14 @@ export interface SearchHit {
 }
 
 export interface Retrieval {
-  /** Reads the items' text again and keeps their chunks in step; gone or deleted ones are dropped. */
-  readonly index: (itemIds: ReadonlyArray<string>) => Promise<void>
+  /**
+   * Reads the items' text again and keeps their chunks in step; gone or deleted ones are dropped.
+   * With `embed: false` no provider is asked: a chunk whose text changed waits for its vector.
+   */
+  readonly index: (
+    itemIds: ReadonlyArray<string>,
+    options?: { readonly embed: boolean },
+  ) => Promise<void>
   /** Drops what it kept of items purged for good. */
   readonly forget: (itemIds: ReadonlyArray<string>) => Promise<void>
   /** Passages for `query` among what `userId` may read, by meaning and by words. */
@@ -265,8 +271,8 @@ export const createRetrieval = (
     }
   }
 
-  const index: Retrieval["index"] = async (itemIds) => {
-    const provider = await embedder()
+  const index: Retrieval["index"] = async (itemIds, options = { embed: true }) => {
+    const provider = options.embed ? await embedder() : null
     for (let at = 0; at < itemIds.length; at += TEXT_BATCH) {
       await indexBatch(itemIds.slice(at, at + TEXT_BATCH), provider)
     }

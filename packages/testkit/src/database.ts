@@ -2,14 +2,11 @@
  * A fresh, migrated database per test file, so suites run in parallel without sharing state.
  */
 import type { PersistencePorts } from "@audit/application/services"
-import { AiModels } from "@audit/application/ai/models"
-import { aiProviderGatewayLayer } from "@audit/infrastructure/ai/gateway"
-import { AiEndpointPolicy } from "@audit/infrastructure/ai/policy"
 import { contributionsLayer, type Contributions } from "@audit/application/contributions"
-import { type FeaturePorts, makeFeaturesLayer } from "@audit/server/src/features.ts"
+import { featuresLayer } from "@audit/server/src/features.ts"
 import type { Authz } from "@audit/application/authz"
+import type { GraphReads } from "@audit/application/graph/ports"
 import { PersistenceLive } from "@audit/infrastructure/persistence/index"
-import { AiUnavailable } from "@audit/domain/ai/errors"
 import type { EventBus } from "@audit/application/shared/event-bus"
 import { inProcessEventBusLayer } from "@audit/infrastructure/events/in-process-event-bus"
 import type { IdGenerator } from "@audit/application/shared/ids"
@@ -48,9 +45,6 @@ import { type RecordingJobs, recordingJobs } from "@audit/infrastructure/jobs"
 import { addBundledComponents } from "./bundled-components.ts"
 import type { SqlClient } from "effect/sql"
 import { SQL } from "bun"
-import * as EmbeddingModel from "effect/ai/EmbeddingModel"
-import * as LanguageModel from "effect/ai/LanguageModel"
-import * as HttpClient from "effect/http/HttpClient"
 import { Effect, Layer, ManagedRuntime, Option, Redacted } from "effect"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -89,6 +83,7 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
 
 /** Everything commands and queries need, as in the server. */
 export type TestServices =
+  | GraphReads
   | InstanceSignals
   | AppConfig
   | Db
@@ -107,14 +102,10 @@ export type TestServices =
   | PasswordHasher
   | AuthCipher
   | PushTransport
-  | FeaturePorts
   | Contributions
   | InstanceSignals
   | LinkDirectory
   | LinkImages
-
-const noModels = new AiUnavailable({ message: "No AI provider in tests" })
-const noOutboundHttp = HttpClient.make(() => Effect.die("No outbound HTTP in tests"))
 
 /**
  * Commands allowed to leave a trail row naming nothing (no entity, project, diff or details): the
@@ -122,9 +113,6 @@ const noOutboundHttp = HttpClient.make(() => Effect.die("No outbound HTTP in tes
  */
 const SUBJECTLESS_ACTIONS = new Set([
   // The caller's own preferences, read state and subscriptions.
-  "ai.conversation.create",
-  "ai.conversation.delete",
-  "ai.preferences.update",
   "channel.notify",
   "message.save",
   "message.unsave",
@@ -144,10 +132,6 @@ const SUBJECTLESS_ACTIONS = new Set([
   "thread.follow",
   "thread.unfollow",
   // Scheduled jobs, and job runs that found nothing to do.
-  "ai.digest.post",
-  "ai.digest.run",
-  "ai.index.prepare",
-  "ai.index.store",
   "chat.retention",
   "docs.freshness",
   "files.mark_orphaned",
@@ -288,22 +272,9 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
     linkImagesLayer(resolve),
     contributionsLayer,
   ).pipe(Layer.provideMerge(base))
-  // The built-in features as the server registers them, the assistant's models replaced: no
-  // provider is reachable from tests (AI tests provide fake models explicitly), and base URL
-  // checks run for real (connection tests provide their own gateway over a fake client).
-  const assistantModels = Layer.mergeAll(
-    Layer.succeed(AiModels, {
-      language: () => Layer.effect(LanguageModel.LanguageModel, Effect.fail(noModels)),
-      embedding: () => Layer.effect(EmbeddingModel.EmbeddingModel, Effect.fail(noModels)),
-    }),
-    aiProviderGatewayLayer.pipe(
-      Layer.provide(Layer.succeed(HttpClient.HttpClient, noOutboundHttp)),
-      Layer.provide(Layer.succeed(AiEndpointPolicy, { allowPrivate: false })),
-    ),
-  )
   const runtime = ManagedRuntime.make(
     linkDirectoryLayer.pipe(
-      Layer.provideMerge(makeFeaturesLayer(assistantModels).pipe(Layer.provideMerge(layer))),
+      Layer.provideMerge(featuresLayer.pipe(Layer.provideMerge(layer))),
       Layer.provideMerge(instanceSignalsLayer.pipe(Layer.provide(base))),
       Layer.orDie,
     ),

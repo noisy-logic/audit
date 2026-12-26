@@ -1,0 +1,829 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f005e948-b923-4815-8863-7098f44b10ac",
+  "prevIds": [
+    "0da42022-b7a4-4d09-b366-1d69493244e7",
+    "38473eaf-65d6-4349-ab9a-9b012cbde57c",
+    "e61057fb-23f7-4c65-84cc-4a80026ae045"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_messages"
+      ],
+      "writes": [
+        "s|fk|public.ai_messages.ai_messages_conversation_id_ai_conversations_id_fkey",
+        "n|fk|public.ai_messages.ai_messages_conversation_id_ai_conversations_id_fkey",
+        "e|fk|public.ai_messages.ai_messages_conversation_id_ai_conversations_id_fkey",
+        "n|con|public.ai_messages.ai_messages_conversation_id_ai_conversations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_messages",
+        "n|sch|public",
+        "e|col|public.ai_messages.conversation_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_proposals"
+      ],
+      "writes": [
+        "s|fk|public.ai_proposals.ai_proposals_conversation_id_ai_conversations_id_fkey",
+        "n|fk|public.ai_proposals.ai_proposals_conversation_id_ai_conversations_id_fkey",
+        "e|fk|public.ai_proposals.ai_proposals_conversation_id_ai_conversations_id_fkey",
+        "n|con|public.ai_proposals.ai_proposals_conversation_id_ai_conversations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_proposals",
+        "n|sch|public",
+        "e|col|public.ai_proposals.conversation_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_settings"
+      ],
+      "writes": [
+        "s|fk|public.ai_settings.ai_settings_default_provider_id_ai_providers_id_fkey",
+        "n|fk|public.ai_settings.ai_settings_default_provider_id_ai_providers_id_fkey",
+        "e|fk|public.ai_settings.ai_settings_default_provider_id_ai_providers_id_fkey",
+        "n|con|public.ai_settings.ai_settings_default_provider_id_ai_providers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_settings",
+        "n|sch|public",
+        "e|col|public.ai_settings.default_provider_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_settings"
+      ],
+      "writes": [
+        "s|fk|public.ai_settings.ai_settings_embedding_provider_id_ai_providers_id_fkey",
+        "n|fk|public.ai_settings.ai_settings_embedding_provider_id_ai_providers_id_fkey",
+        "e|fk|public.ai_settings.ai_settings_embedding_provider_id_ai_providers_id_fkey",
+        "n|con|public.ai_settings.ai_settings_embedding_provider_id_ai_providers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_settings",
+        "n|sch|public",
+        "e|col|public.ai_settings.embedding_provider_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_usage"
+      ],
+      "writes": [
+        "s|fk|public.ai_usage.ai_usage_provider_id_ai_providers_id_fkey",
+        "n|fk|public.ai_usage.ai_usage_provider_id_ai_providers_id_fkey",
+        "e|fk|public.ai_usage.ai_usage_provider_id_ai_providers_id_fkey",
+        "n|con|public.ai_usage.ai_usage_provider_id_ai_providers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ai_usage",
+        "n|sch|public",
+        "e|col|public.ai_usage.provider_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "projects"
+      ],
+      "writes": [
+        "s|fk|public.projects.projects_ai_digest_enabled_by_user_id_fkey",
+        "n|fk|public.projects.projects_ai_digest_enabled_by_user_id_fkey",
+        "e|fk|public.projects.projects_ai_digest_enabled_by_user_id_fkey",
+        "n|con|public.projects.projects_ai_digest_enabled_by_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "e|col|public.projects.ai_digest_enabled_by"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_conversations"
+      ],
+      "writes": [
+        "s|tbl|public.ai_conversations",
+        "n|tbl|public.ai_conversations",
+        "e|tbl|public.ai_conversations",
+        "n|rel|public.ai_conversations",
+        "n|type|public.ai_conversations"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_messages"
+      ],
+      "writes": [
+        "s|tbl|public.ai_messages",
+        "n|tbl|public.ai_messages",
+        "e|tbl|public.ai_messages",
+        "n|rel|public.ai_messages",
+        "n|type|public.ai_messages"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_proposals"
+      ],
+      "writes": [
+        "s|tbl|public.ai_proposals",
+        "n|tbl|public.ai_proposals",
+        "e|tbl|public.ai_proposals",
+        "n|rel|public.ai_proposals",
+        "n|type|public.ai_proposals"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_providers"
+      ],
+      "writes": [
+        "s|tbl|public.ai_providers",
+        "n|tbl|public.ai_providers",
+        "e|tbl|public.ai_providers",
+        "n|rel|public.ai_providers",
+        "n|type|public.ai_providers"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_settings"
+      ],
+      "writes": [
+        "s|tbl|public.ai_settings",
+        "n|tbl|public.ai_settings",
+        "e|tbl|public.ai_settings",
+        "n|rel|public.ai_settings",
+        "n|type|public.ai_settings"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_usage"
+      ],
+      "writes": [
+        "s|tbl|public.ai_usage",
+        "n|tbl|public.ai_usage",
+        "e|tbl|public.ai_usage",
+        "n|rel|public.ai_usage",
+        "n|type|public.ai_usage"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ai_user_preferences"
+      ],
+      "writes": [
+        "s|tbl|public.ai_user_preferences",
+        "n|tbl|public.ai_user_preferences",
+        "e|tbl|public.ai_user_preferences",
+        "n|rel|public.ai_user_preferences",
+        "n|type|public.ai_user_preferences"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "embeddings"
+      ],
+      "writes": [
+        "s|tbl|public.embeddings",
+        "n|tbl|public.embeddings",
+        "e|tbl|public.embeddings",
+        "n|rel|public.embeddings",
+        "n|type|public.embeddings"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "comments",
+        "ai"
+      ],
+      "writes": [
+        "s|col|public.comments.ai",
+        "n|col|public.comments.ai",
+        "e|col|public.comments.ai"
+      ],
+      "reads": [
+        "n|tbl|public.comments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "messages",
+        "generated_by"
+      ],
+      "writes": [
+        "s|col|public.messages.generated_by",
+        "n|col|public.messages.generated_by",
+        "e|col|public.messages.generated_by"
+      ],
+      "reads": [
+        "n|tbl|public.messages",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "ai_digest"
+      ],
+      "writes": [
+        "s|col|public.projects.ai_digest",
+        "n|col|public.projects.ai_digest",
+        "e|col|public.projects.ai_digest"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "ai_digest_enabled_by"
+      ],
+      "writes": [
+        "s|col|public.projects.ai_digest_enabled_by",
+        "n|col|public.projects.ai_digest_enabled_by",
+        "e|col|public.projects.ai_digest_enabled_by"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ai_conversations\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ai_messages\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ai_proposals\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ai_providers\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ai_settings\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ai_usage\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"ai_user_preferences\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"embeddings\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_conversations\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_conversations\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_conversations\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_conversations\",\"context_entity_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_conversations\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_conversations\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_messages\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_messages\",\"conversation_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_messages\",\"role\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_messages\",\"parts\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_messages\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"conversation_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"command\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"input\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"preview\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"result\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"expires_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"decided_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_proposals\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"kind\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"base_url\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"key_ciphertext\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"key_nonce\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"key_last4\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"chat_model\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"embedding_model\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"embedding_dimensions\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"last_tested_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"last_test_error\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_providers\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"enabled\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"default_provider_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"embedding_provider_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"allowed_roles\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"monthly_token_budget\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"features\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"provider_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"feature\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"model\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"input_tokens\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"output_tokens\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_usage\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_user_preferences\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_user_preferences\",\"auto_approve_tools\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_user_preferences\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"entity_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"chunk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"model\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"content_hash\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"vector\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"comments\",\"ai\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"text\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"messages\",\"generated_by\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"projects\",\"ai_digest\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"projects\",\"ai_digest_enabled_by\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"conversation_retention_days\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"anchor\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"embeddings\",\"heading\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_settings\",\"generative_ui\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ai_user_preferences\",\"generative_ui\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ai_conversations_user_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ai_messages_conversation_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ai_proposals_user_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ai_usage_user_created_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ai_usage_created_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"embeddings_vector_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"embeddings_entity_chunk_uniq\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ai_conversations_updated_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ai_proposals_pending_expires_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_conversations\",\"ai_conversations_user_id_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_conversations\",\"ai_conversations_context_entity_id_entities_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_messages\",\"ai_messages_conversation_id_ai_conversations_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_proposals\",\"ai_proposals_user_id_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_proposals\",\"ai_proposals_conversation_id_ai_conversations_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_settings\",\"ai_settings_default_provider_id_ai_providers_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_settings\",\"ai_settings_embedding_provider_id_ai_providers_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_usage\",\"ai_usage_user_id_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_usage\",\"ai_usage_provider_id_ai_providers_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"ai_user_preferences\",\"ai_user_preferences_user_id_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"embeddings\",\"embeddings_entity_id_entities_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"projects\",\"projects_ai_digest_enabled_by_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ai_conversations\",\"ai_conversations_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ai_messages\",\"ai_messages_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ai_proposals\",\"ai_proposals_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ai_providers\",\"ai_providers_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ai_settings\",\"ai_settings_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ai_usage\",\"ai_usage_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"ai_user_preferences\",\"ai_user_preferences_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"embeddings\",\"embeddings_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_messages\",\"ai_messages_role_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_proposals\",\"ai_proposals_status_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_providers\",\"ai_providers_kind_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_providers\",\"ai_providers_status_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_providers\",\"ai_providers_key_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_providers\",\"ai_providers_dimensions_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_settings\",\"ai_settings_singleton\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_settings\",\"ai_settings_budget_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_usage\",\"ai_usage_feature_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ai_settings\",\"ai_settings_retention_check\"]"
+    }
+  ]
+}

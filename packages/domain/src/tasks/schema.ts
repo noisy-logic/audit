@@ -198,8 +198,8 @@ export const Comment = Schema.Struct({
   resolvedAt: Schema.NullOr(Schema.Date),
   editedAt: Schema.NullOr(Schema.Date),
   /**
-   * Set when an assistant wrote it for its author: a component's id, `assistant` for the built-in
-   * AI. Show it with the author, as written by the assistant for them.
+   * Set when an assistant wrote it for its author: the id of the component that wrote it
+   * (`assistant`). Show it with the author, as written by the assistant for them.
    */
   assistedBy: Schema.NullOr(Schema.String),
   createdAt: Schema.Date,

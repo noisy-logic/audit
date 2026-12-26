@@ -570,7 +570,7 @@ export const restoreProject = Command.make("project.restore", {
       }
       yield* store.restoreProjectEntities(input.projectId, row.deletedAt)
       yield* authz.rebuild({ containerId: input.projectId })
-      // What its entities' text yields (search text, references, tags, assistant chunks) was left
+      // What its entities' text yields (search text, references, tags, what components index) was left
       // as it was or removed while they were deleted; it is derived again under the current rules.
       yield* rederiveProject(input.projectId)
       yield* record({

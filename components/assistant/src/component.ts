@@ -53,8 +53,11 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
     const models = (options.models ?? createModels)(host)
     const conversations = createConversations(host)
     const queue = {
-      embed: (itemIds: ReadonlyArray<string>) =>
-        host.jobs.enqueue(EMBED_JOB, { itemIds: [...itemIds] }),
+      embed: (itemIds: ReadonlyArray<string>, options: { readonly textOnly?: boolean } = {}) =>
+        host.jobs.enqueue(EMBED_JOB, {
+          itemIds: [...itemIds],
+          textOnly: options.textOnly === true,
+        }),
     }
     const retrieval = createRetrieval(host, config, access, models, queue)
     const toolbox = createToolbox(host, workspaceTools(host, retrieval), internalTools(host))
@@ -126,17 +129,29 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
 
     host.search.rank((input) => retrieval.rank(input))
 
-    // Core's index changed: read those items again, or forget what was purged for good.
+    // Core's index changed: read those items again, or forget what was purged for good. A
+    // reindex rebuilt core's derived text from the same sources (at an upgrade, an admin's
+    // rebuild): the passages follow it, and one whose text changed waits for its vector until the
+    // item changes again or an admin embeds everything again; no provider is asked meanwhile.
     host.events.on(
       "ItemsIndexed",
       async (event) => {
         const ids = event.data.items.map((item) => item.id as string)
         if (event.data.reason === "purged") await retrieval.forget(ids)
-        else await queue.embed(ids)
+        else await queue.embed(ids, { textOnly: event.data.reason === "reindex" })
       },
       { durable: true },
     )
-    host.jobs.handle(EMBED_JOB, (data) => retrieval.index(itemIdsOf(data)))
+    host.jobs.handle(EMBED_JOB, (data) =>
+      retrieval.index(itemIdsOf(data), {
+        embed: !(
+          typeof data === "object" &&
+          data !== null &&
+          "textOnly" in data &&
+          data.textOnly === true
+        ),
+      }),
+    )
     host.jobs.handle(REEMBED_JOB, async () => {
       const queued = await retrieval.rebuild()
       await host.db.query("update ai_reembeds set completed_at = now(), queued = $1 where id = 1", [

@@ -15,17 +15,10 @@ export const FIELD_LIMITS = {
   projectName: 120,
   inviteNote: 500,
   passkeyName: 60,
-  aiProviderName: 120,
-  aiProviderUrl: 500,
-  aiProviderKey: 500,
-  aiModel: 200,
 } as const
 
 /** A `YYYY-MM-DD` day, as date filters carry it. */
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
-
-/** A `YYYY-MM` month, as the AI usage report takes it. */
-export const MONTH_PATTERN = /^\d{4}-\d{2}$/
 
 /** "Firefox · Linux" from a user agent string; the raw string when nothing is recognised. */
 export const describeAgent = (

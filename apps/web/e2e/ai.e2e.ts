@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { api, enableAssistant, randomProjectKey, unique } from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
 interface ProjectDetail {
@@ -16,6 +16,7 @@ const PROVIDER_KEY = "sk-e2e-mock-Zq81Lw4x"
 test("the assistant proposes a task and approving it adds the task to the board", async ({
   page,
 }) => {
+  await enableAssistant(page.request)
   const mock = startMockOpenAi()
   try {
     const key = randomProjectKey()
@@ -46,7 +47,7 @@ test("the assistant proposes a task and approving it adds the task to the board"
 
     // Configure the mock as the workspace's OpenAI-compatible provider.
     const providerName = unique("Mock provider")
-    await page.goto("/admin/ai")
+    await page.goto("/x/assistant/admin")
     await page.getByRole("combobox", { name: "Kind", exact: true }).click()
     await page.getByRole("option", { name: "OpenAI-compatible", exact: true }).click()
     await page.getByLabel("Name", { exact: true }).fill(providerName)

@@ -61,8 +61,6 @@ describe("the built-in features", () => {
       "project-graph",
       "project-settings",
     ])
-    expect(idsOf("admin-infrastructure").slice(-2)).toEqual(["admin-maintenance", "admin-ai"])
-    expect(idsOf("account").slice(2, 4)).toEqual(["settings-editor", "settings-assistant"])
     expect(projectViews()).toEqual(["board", "list", "docs", "settings"])
     expect(rightViews.get()).toEqual([
       "backlinks",

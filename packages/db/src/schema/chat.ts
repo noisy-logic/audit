@@ -103,9 +103,7 @@ export const messages = pgTable(
     deletedAt: timestamptz("deleted_at"),
     replyCount: integer("reply_count").notNull().default(0),
     lastReplyAt: timestamptz("last_reply_at"),
-    /** Set on messages the workspace AI wrote (weekly digest); shown with an AI label. */
-    generatedBy: text("generated_by"),
-    /** The assistant that wrote it for its author: a component's id, `assistant` for the built-in AI. */
+    /** The assistant that wrote it for its author: the id of the component that wrote it (`assistant`). */
     assistedBy: text("assisted_by"),
   },
   (t) => [

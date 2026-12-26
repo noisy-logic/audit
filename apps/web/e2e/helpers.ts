@@ -58,6 +58,16 @@ export const enableCalendar = async (request: APIRequestContext): Promise<void> 
   await api(request, "POST", "/api/admin/components/calendar/enable", { password: OWNER.password })
 }
 
+/** The bundled assistant's routes. */
+export const ASSISTANT_API = "/api/components/assistant"
+
+/**
+ * Turns the bundled assistant on as the owner: a fresh workspace has it installed but off.
+ */
+export const enableAssistant = async (request: APIRequestContext): Promise<void> => {
+  await api(request, "POST", "/api/admin/components/assistant/enable", { password: OWNER.password })
+}
+
 /** Signs the browser in through the login form and waits for the app shell. */
 export const signIn = async (page: Page, email: string, password: string) => {
   await page.goto("/login")

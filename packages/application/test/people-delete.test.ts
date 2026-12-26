@@ -84,7 +84,7 @@ describe("people.deleteMember", () => {
     expect(failureTag(exit)).toBe("NotFound")
   })
 
-  test("deleting a member removes their AI data and clears them as uploader", async () => {
+  test("deleting a member clears them as uploader", async () => {
     const leaving = await addPerson(database, owner, "Gus", "member")
     const doc = await runAs(
       database,
@@ -100,33 +100,13 @@ describe("people.deleteMember", () => {
         content: new Blob([new TextEncoder().encode("Gus was here")]),
       }),
     )
-    const [conversation] = await database.superuser`
-      insert into ai_conversations (user_id, title) values (${leaving.userId}, 'Private chat')
-      returning id`
-    await database.superuser`
-      insert into ai_messages (conversation_id, role, parts)
-      values (${conversation.id}, 'user', '[{"type":"text","text":"a secret"}]'::jsonb)`
-    await database.superuser`
-      insert into ai_proposals (user_id, conversation_id, command, expires_at)
-      values (${leaving.userId}, ${conversation.id}, 'task.create', now() + interval '1 day')`
-    await database.superuser`
-      insert into ai_user_preferences (user_id, auto_approve_tools)
-      values (${leaving.userId}, '{create_task}')`
 
     await runAs(database, owner.actor)(people.deleteMember.execute(leaving.userId))
 
     const [left] = await database.superuser`
       select
-        (select count(*)::int from ai_conversations where user_id = ${leaving.userId}) as conversations,
-        (select count(*)::int from ai_messages where conversation_id = ${conversation.id}) as messages,
-        (select count(*)::int from ai_proposals where user_id = ${leaving.userId}) as proposals,
-        (select count(*)::int from ai_user_preferences where user_id = ${leaving.userId}) as preferences,
         (select count(*)::int from files where uploaded_by = ${leaving.userId}) as uploads`
     expect(left).toEqual({
-      conversations: 0,
-      messages: 0,
-      proposals: 0,
-      preferences: 0,
       uploads: 0,
     })
     const [kept] = await database.superuser`select uploaded_by from files where id = ${file.id}`

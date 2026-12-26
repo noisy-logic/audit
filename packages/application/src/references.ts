@@ -553,7 +553,7 @@ export const findNamedTargets = (
  * - Reading: every read that returns stored rich text masks it for the reader (`maskRichTexts`):
  *   a mention, wikilink or embed whose target they may not see keeps its id and shows no alias and
  *   a placeholder title (empty in API answers, `HIDDEN_TITLE` in files), exports included. Plain
- *   text derived once for every reader (search text, snippets, AI chunks, previews) never holds a
+ *   text derived once for every reader (search text, snippets, components' indexes, previews) never holds a
  *   private title (`jsonToSharedText`, `plainText`).
  * - Writing: a title or alias of a target hidden from the writer is never taken from what they
  *   sent. It is restored only for a link that the previous version of that same text had

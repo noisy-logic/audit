@@ -20,6 +20,7 @@
     "@audit/application": "workspace:*",
     "@audit/domain": "workspace:*",
     "@audit/editor": "workspace:*",
+    "@audit/infrastructure": "workspace:*",
     "@audit/server": "workspace:*",
     "@audit/testkit": "workspace:*"
   }

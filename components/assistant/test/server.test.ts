@@ -21,7 +21,6 @@ import { extractLinks } from "@audit/editor/links"
 import { markdownToJson } from "@audit/editor/markdown"
 import { jsonToState } from "@audit/editor/ydoc"
 import { type Person, runAs } from "@audit/testkit/fixtures"
-import { join } from "node:path"
 import { eventsOf, scriptedModel } from "./support/model.ts"
 
 setDefaultTimeout(60_000)
@@ -58,17 +57,9 @@ beforeAll(async () => {
   listed = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: model.handle })
   unlisted = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: model.handle })
   server = await startTestServer({
-    components: [join(import.meta.dir, "..")],
+    enable: ["assistant", "calendar"],
     privateHosts: [`assistant=127.0.0.1:${listed.port}`],
   })
-  const enabled = await server.fetch(
-    "POST",
-    "/api/admin/components/calendar/enable",
-    server.ownerCookie,
-    undefined,
-    await server.proof(server.ownerCookie, "components.manage"),
-  )
-  expect(enabled.status).toBeLessThan(300)
 }, 120_000)
 
 afterAll(async () => {

@@ -6,7 +6,10 @@ import { GraphHttpApi } from "@audit/contracts/graph/api"
 import { mountedApi } from "../contract/handlers.ts"
 import type { ServerServices } from "../services.ts"
 
-export const graphApi = mountedApi<typeof GraphHttpApi, ServerServices | GraphReads>(GraphHttpApi, {
+/** What its handlers need: core's services and the graph's reads. */
+export type GraphServices = ServerServices | GraphReads
+
+export const graphApi = mountedApi<typeof GraphHttpApi, GraphServices>(GraphHttpApi, {
   graph: {
     get: ({ query }) => graph(query),
     unlinkedMentions: ({ params }) => unlinkedMentions(params.docId),

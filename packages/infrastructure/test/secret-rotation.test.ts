@@ -1,7 +1,7 @@
 import { rotateSecrets } from "@audit/application/admin/secret-rotation"
 import { chainTrail } from "@audit/application/trail-chain"
 import { TRAIL_KEY_PURPOSE } from "@audit/application/trail"
-import { aiProviders, trailEvents, trailKey, workspace } from "@audit/db/schema"
+import { trailEvents, trailKey, workspace } from "@audit/db/schema"
 import { type Sealed, Secrets } from "@audit/application/shared/secrets"
 import { makeSecrets } from "@audit/infrastructure/crypto"
 import { Db } from "@audit/infrastructure/database"
@@ -16,8 +16,6 @@ const WRONG = Redacted.make("wrong-secret-key-0123456789abcdef-0123456")
 
 let database: TestDatabase
 let owner: Person
-let providerId: string
-let oldKey: Sealed
 let oldVapid: Sealed
 
 const openCurrent = (purpose: string, sealed: Sealed) =>
@@ -76,7 +74,6 @@ const storedTrailKey = () =>
 beforeAll(async () => {
   database = await makeTestDatabase()
   owner = await setupWorkspace(database)
-  oldKey = await Effect.runPromise(makeSecrets(OLD).seal("ai-key", "sk-live-abcd1234"))
   oldVapid = await Effect.runPromise(makeSecrets(OLD).seal("vapid", "vapid-private-key"))
   // setupWorkspace wrote trail events; chaining them creates the trail key under the test secret.
   // Move that key to OLD.
@@ -96,71 +93,33 @@ beforeAll(async () => {
         .pipe(Effect.orDie)
     }),
   )
-  providerId = await runAs(
+  await runAs(
     database,
     owner.actor,
   )(
     Effect.gen(function* () {
       const db = yield* Db
-      const [row] = yield* db
-        .insert(aiProviders)
-        .values({
-          kind: "openai_compatible",
-          name: "Rotated",
-          chatModel: "chat",
-          embeddingModel: "embed",
-          embeddingDimensions: 1536,
-          keyCiphertext: oldKey.ciphertext,
-          keyNonce: oldKey.nonce,
-          keyLast4: "1234",
-        })
-        .returning({ id: aiProviders.id })
-        .pipe(Effect.orDie)
       yield* db
         .update(workspace)
         .set({ settings: { vapid: { publicKey: "pub", sealed: oldVapid } } })
         .where(eq(workspace.id, 1))
         .pipe(Effect.orDie)
-      return row?.id ?? ""
     }),
   )
 }, 60_000)
 
 afterAll(() => database.drop())
 
-test("rotation re-encrypts AI keys and the VAPID key under the current secret", async () => {
+test("rotation re-encrypts the VAPID key under the current secret", async () => {
   const result = await runAs(database, system)(rotateSecrets(OLD).execute({}))
   expect(result).toEqual({
-    sealed: [{ key: "aiKeys", label: "AI provider key", count: 1 }],
+    sealed: [],
     vapid: true,
     twoFactor: 0,
     componentSecrets: 0,
     providerSecrets: 0,
   })
 
-  const [row] = await runAs(
-    database,
-    system,
-  )(
-    Effect.gen(function* () {
-      const db = yield* Db
-      return yield* db
-        .select({
-          ciphertext: aiProviders.keyCiphertext,
-          nonce: aiProviders.keyNonce,
-          last4: aiProviders.keyLast4,
-        })
-        .from(aiProviders)
-        .where(eq(aiProviders.id, providerId as never))
-        .pipe(Effect.orDie)
-    }),
-  )
-  expect(row?.last4).toBe("1234")
-  const keyPlain = await openCurrent("ai-key", {
-    ciphertext: row?.ciphertext ?? "",
-    nonce: row?.nonce ?? "",
-  })
-  expect(keyPlain).toBe("sk-live-abcd1234")
   expect(await openCurrent("vapid", await storedVapidSeal())).toBe("vapid-private-key")
 
   const entries = await runAs(
@@ -215,7 +174,6 @@ test("rotation re-seals the trail HMAC key under the current secret", async () =
 
   // Seal every stored value under `other`, so rotation from `other` has something to move.
   const trailSealed = await Effect.runPromise(makeSecrets(other).seal(TRAIL_KEY_PURPOSE, plaintext))
-  const aiSealed = await Effect.runPromise(makeSecrets(other).seal("ai-key", "sk-live-abcd1234"))
   const vapidSealed = await Effect.runPromise(makeSecrets(other).seal("vapid", "vapid-private-key"))
   await runAs(
     database,
@@ -229,11 +187,6 @@ test("rotation re-seals the trail HMAC key under the current secret", async () =
         .where(eq(trailKey.id, 1))
         .pipe(Effect.orDie)
       yield* db
-        .update(aiProviders)
-        .set({ keyCiphertext: aiSealed.ciphertext, keyNonce: aiSealed.nonce })
-        .where(eq(aiProviders.id, providerId as never))
-        .pipe(Effect.orDie)
-      yield* db
         .update(workspace)
         .set({ settings: { vapid: { publicKey: "pub", sealed: vapidSealed } } })
         .where(eq(workspace.id, 1))
@@ -243,7 +196,7 @@ test("rotation re-seals the trail HMAC key under the current secret", async () =
 
   const result = await runAs(database, system)(rotateSecrets(other).execute({}))
   expect(result).toEqual({
-    sealed: [{ key: "aiKeys", label: "AI provider key", count: 1 }],
+    sealed: [],
     vapid: true,
     twoFactor: 0,
     componentSecrets: 0,

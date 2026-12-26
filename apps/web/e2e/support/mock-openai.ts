@@ -204,14 +204,17 @@ const embeddings = (request: EmbeddingRequest): Response => {
   })
 }
 
-/** Starts the mock on a free loopback port. `stop()` shuts it down. */
+/**
+ * Starts the mock on the loopback port the server lists for the assistant (`E2E_MODEL_PORT`, set
+ * by `bun run e2e`), else a free one. `stop()` shuts it down.
+ */
 export const startMockOpenAi = () => {
   let script: Script = defaultScript
   /** The system prompt of every chat request, oldest first (`GET /__prompts`). */
   const prompts: Array<string> = []
   const server = Bun.serve({
     hostname: "127.0.0.1",
-    port: 0,
+    port: Number(process.env["E2E_MODEL_PORT"] ?? 0),
     async fetch(req) {
       const { pathname } = new URL(req.url)
       if (req.method === "GET" && pathname === "/__prompts") return Response.json(prompts)

@@ -89,7 +89,7 @@ export interface PeopleReadsShape {
     viewer: Actor,
     userId: UserId,
   ) => Effect.Effect<PersonalExport["files"]>
-  /** Trail entries the person made, or the AI or a component made for them, in trail order. */
+  /** Trail entries the person made, or a component or the assistant made for them, in trail order. */
   readonly listUserTrail: (userId: UserId) => Effect.Effect<PersonalExport["trail"]>
 }
 

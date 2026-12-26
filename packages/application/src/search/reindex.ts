@@ -61,9 +61,9 @@ const searchText = (source: IndexSource): string => {
 /**
  * Everything an entity's text yields, rebuilt from the text itself: its search text; a doc's plain
  * text, anchors, tags (live docs only) and references; the mention, wikilink and embed references
- * of a message, comment, task or an item's rich text; then whatever follows indexing (the
- * assistant's chunks) is told why it was indexed. Rebuilds what older versions derived differently
- * (titles in snippets and chunks, chat links not recorded).
+ * of a message, comment, task or an item's rich text; then components that keep
+ * their own index (`ItemsIndexed`) are told why it was indexed. Rebuilds what older versions
+ * derived differently (titles in snippets, chat links not recorded).
  */
 export const rederiveSource = (source: IndexSource, reason: IndexReason = "reindex") =>
   Effect.gen(function* () {

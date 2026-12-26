@@ -9,17 +9,11 @@ export const UserActor = Schema.TaggedStruct("user", {
 })
 export type UserActor = typeof UserActor.Type
 
-/** The AI acting on behalf of a person, with that person's permissions. */
-export const AiActor = Schema.TaggedStruct("ai", {
-  onBehalfOf: UserId,
-  role: WorkspaceRole,
-})
-export type AiActor = typeof AiActor.Type
-
 /**
  * A component acting: for a person (`onBehalfOf`, with that person's rights, limited to the
  * actions components may take) or as itself (`null`, only on its own item types). `assistant`
- * marks an AI edit made through the component, recorded as the AI's, not the person's.
+ * marks it as the assistant writing for that person (`person.assistant()`), recorded as the
+ * assistant's, not the person's.
  */
 export const ComponentActor = Schema.TaggedStruct("component", {
   componentId: Schema.String,
@@ -35,32 +29,26 @@ export const SystemActor = Schema.TaggedStruct("system", {
 })
 export type SystemActor = typeof SystemActor.Type
 
-export const Actor = Schema.Union([UserActor, AiActor, ComponentActor, SystemActor])
+export const Actor = Schema.Union([UserActor, ComponentActor, SystemActor])
 export type Actor = typeof Actor.Type
 
-/** Who is acting in the current request, job or AI tool call. */
+/** Who is acting in the current request, job or component call. */
 export class CurrentActor extends Context.Service<CurrentActor, Actor>()(
   "@audit/domain/CurrentActor",
 ) {}
 
 /**
  * The assistant writing for a person, for the mark on what it writes: a component's id when a
- * component acts as the assistant, `assistant` for the built-in AI; `null` for anyone else.
+ * component acts as the assistant; `null` for anyone else.
  */
 export const assistedBy = (actor: Actor): string | null =>
-  actor._tag === "ai"
-    ? "assistant"
-    : actor._tag === "component" && actor.assistant
-      ? actor.componentId
-      : null
+  actor._tag === "component" && actor.assistant ? actor.componentId : null
 
 /** The user whose permissions apply, or `null` for the system. */
 export const actorUserId = (actor: Actor): UserId | null => {
   switch (actor._tag) {
     case "user":
       return actor.userId
-    case "ai":
-      return actor.onBehalfOf
     case "component":
       return actor.onBehalfOf
     case "system":

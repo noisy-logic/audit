@@ -7,7 +7,7 @@
  * The work runs in batches of at most `RETENTION_BATCH` messages, one transaction each, so a large
  * backlog never becomes one huge transaction. Each batch records one `message.purged` trail entry
  * per channel it touched, carrying the count, and emits `MessageChanged { kind: "purged" }` per
- * message so realtime clients and the AI index drop the text.
+ * message so realtime clients and components' indexes drop the text.
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { Forbidden } from "@audit/domain/errors"

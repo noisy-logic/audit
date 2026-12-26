@@ -9,7 +9,7 @@ import { Forbidden, NotFound } from "@audit/domain/errors"
 import type { EntityId, UserId } from "@audit/domain/ids"
 import type { WorkspaceSettings } from "@audit/domain/identity/schema"
 import {
-  aiCapabilities,
+  delegatedCapabilities,
   type Grant,
   holds,
   isWorkspaceCapability,
@@ -71,7 +71,7 @@ export interface AuthzShape {
   ) => Effect.Effect<void, Forbidden, CurrentActor>
   /**
    * Any permission, core's or a component's. With `projectId`, a role assigned on that project
-   * counts too (for project-scoped permissions). The AI never uses a component's permission.
+   * counts too (for project-scoped permissions). The assistant never uses a component's permission.
    */
   readonly requirePermission: (
     permission: Permission,
@@ -175,15 +175,19 @@ export const authzLayer: Layer.Layer<Authz, never, AccessStore> = Layer.effect(
       Effect.gen(function* () {
         const actor = yield* CurrentActor
         if (actor._tag === "system") return
-        const aiMay = isWorkspaceCapability(permission) && aiCapabilities[permission] === true
-        const assistant = actor._tag === "ai" || (actor._tag === "component" && actor.assistant)
-        if (assistant && !aiMay) {
-          return yield* new Forbidden({ action: permission, message: "Not available to the AI" })
+        const delegated =
+          isWorkspaceCapability(permission) && delegatedCapabilities[permission] === true
+        const assistant = actor._tag === "component" && actor.assistant
+        if (assistant && !delegated) {
+          return yield* new Forbidden({
+            action: permission,
+            message: "Not available to the assistant",
+          })
         }
-        // A component acts with the AI's core rights plus its own permissions, never others'.
+        // A component acts with the delegated core rights plus its own permissions, never others'.
         const own =
           actor._tag === "component" && permissionComponent(permission) === actor.componentId
-        if (actor._tag === "component" && !aiMay && !own) {
+        if (actor._tag === "component" && !delegated && !own) {
           return yield* new Forbidden({
             action: permission,
             message: "Not available to components",

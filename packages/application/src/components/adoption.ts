@@ -22,7 +22,12 @@ import { Effect } from "effect"
 import { Transactions } from "../shared/transactions.ts"
 import { writeTrail } from "../trail.ts"
 import { inspectPackage } from "./package.ts"
-import { ComponentBundles, ComponentSchemas, ComponentStore } from "./ports.ts"
+import {
+  type AdoptionTransaction,
+  ComponentBundles,
+  ComponentSchemas,
+  ComponentStore,
+} from "./ports.ts"
 
 export interface Adoption {
   /**
@@ -37,6 +42,13 @@ export interface Adoption {
    * one row with a boolean `enabled` (such as whether the workspace holds any of its data).
    */
   readonly enabled: boolean | string
+  /**
+   * What SQL alone cannot move (values core sealed, rows that need the component's own row),
+   * done in the adoption's transaction once its baseline is recorded. It runs only where the
+   * core migration moved the data, once: a crash before the adoption commits leaves it all for
+   * the next start.
+   */
+  readonly move?: (tx: AdoptionTransaction) => Promise<void>
 }
 
 /** The newest `<id>-<version>.zip` among the bundled packages' file names, by its version. */
@@ -78,6 +90,7 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
         baseline: adoption.baseline,
         enabled: adoption.enabled,
         files: inspected.migrations,
+        move: adoption.move,
       })
       if (outcome._tag === "Refused") {
         yield* Effect.logError(`Adopting ${adoption.componentId} was refused: ${outcome.reason}`)

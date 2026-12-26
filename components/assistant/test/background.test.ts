@@ -17,7 +17,6 @@ import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { BoardId, ChannelId, DocId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
 import { type Person, runAs } from "@audit/testkit/fixtures"
 import { eventually } from "@audit/server/test/component-helpers.ts"
-import { join } from "node:path"
 import { scriptedModel } from "./support/model.ts"
 
 setDefaultTimeout(60_000)
@@ -132,7 +131,7 @@ const notified = async (userId: string, text: string) =>
 beforeAll(async () => {
   models = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: model.handle })
   server = await startTestServer({
-    components: [join(import.meta.dir, "..")],
+    enable: ["assistant"],
     privateHosts: [`assistant=127.0.0.1:${models.port}`],
   })
   ana = await server.addMember("Ana Admin", "admin")

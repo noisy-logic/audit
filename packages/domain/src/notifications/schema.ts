@@ -19,7 +19,6 @@ export const CoreNotificationKind = Schema.Literals([
   "account_linked",
   /** A sign-in was linked to someone's account by hand, or such a link was confirmed. */
   "identity_linked",
-  "ai_proposal",
   /** Sent by a component without a kind of its own; it names a page, never an entity. */
   "component",
 ])

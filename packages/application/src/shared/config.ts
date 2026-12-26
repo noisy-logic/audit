@@ -21,7 +21,7 @@ export interface AppConfigShape {
   readonly databaseUrl: Redacted.Redacted
   /** Owner login for migrations, backups and restores. Defaults to DATABASE_URL (single-login setups). */
   readonly databaseMigratorUrl: Redacted.Redacted
-  /** 32+ random bytes; derives the keys for AI-key encryption and tokens. */
+  /** 32+ random bytes; derives the keys for sealed secrets and tokens. */
   readonly secretKey: Redacted.Redacted
   readonly setupToken: Option.Option<Redacted.Redacted>
   readonly smtpUrl: Option.Option<Redacted.Redacted>
