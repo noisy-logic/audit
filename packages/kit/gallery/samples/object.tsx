@@ -34,28 +34,41 @@ const steps = [
   { label: "Set a launch date", done: false },
 ]
 
+/** The object's breadcrumb lives in the one top bar; on phones the page's primary action joins it. */
+export const ObjectTopbar = () => {
+  const [starred, setStarred] = createSignal(false)
+  return (
+    <div class="flex min-w-0 flex-1 items-center gap-2">
+      <Breadcrumbs
+        type={{ label: "Projects", href: "#/table", icon: FolderKanban }}
+        object="WEB Website relaunch"
+        siblings={[
+          { id: "web", label: "WEB Website relaunch", href: "#/object" },
+          { id: "api", label: "API Platform", href: "#/object" },
+          { id: "sup", label: "SUP Support", href: "#/object" },
+          { id: "gro", label: "GRO Growth experiments", href: "#/object" },
+        ]}
+        starred={starred()}
+        onStarredChange={setStarred}
+        starLabel="Star this project"
+      />
+      <IconButton
+        class="ms-auto md:hidden"
+        variant="primary"
+        label="New task"
+        icon={Plus}
+        tooltip={false}
+      />
+    </div>
+  )
+}
+
 export const ObjectSample = () => {
   const [tab, setTab] = createSignal("overview")
-  const [starred, setStarred] = createSignal(false)
   const website = tasks.filter((task) => task.project === "Website")
   return (
     <div class="flex min-h-full flex-col">
       <h1 class="sr-only">WEB Website relaunch</h1>
-      <div class="flex h-14.5 shrink-0 items-center border-b border-line px-6 lg:px-10">
-        <Breadcrumbs
-          type={{ label: "Projects", href: "#/table", icon: FolderKanban }}
-          object="WEB Website relaunch"
-          siblings={[
-            { id: "web", label: "WEB Website relaunch", href: "#/object" },
-            { id: "api", label: "API Platform", href: "#/object" },
-            { id: "sup", label: "SUP Support", href: "#/object" },
-            { id: "gro", label: "GRO Growth experiments", href: "#/object" },
-          ]}
-          starred={starred()}
-          onStarredChange={setStarred}
-          starLabel="Star this project"
-        />
-      </div>
       <div class="border-b border-line px-6 py-3 lg:px-10">
         <Tabs
           variant="segmented"
@@ -69,14 +82,12 @@ export const ObjectSample = () => {
             { value: "settings", label: "Settings" },
           ]}
           end={
-            <>
-              <Button icon={Share} class="max-sm:hidden">
-                Share
-              </Button>
+            <div class="flex gap-2 max-md:hidden">
+              <Button icon={Share}>Share</Button>
               <Button variant="primary" icon={Plus}>
                 New task
               </Button>
-            </>
+            </div>
           }
         />
       </div>

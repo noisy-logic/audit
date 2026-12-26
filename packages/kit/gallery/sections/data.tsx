@@ -15,7 +15,7 @@ import { ResizablePanes } from "../../src/resizable.tsx"
 import { DefinitionList, SettingsRow, SettingsSection } from "../../src/settings.tsx"
 import { DataTable, type Column, type Sort } from "../../src/table.tsx"
 import { VirtualList } from "../../src/virtual-list.tsx"
-import { personName, statusLabel, statuses, tasks, type Task } from "../data.ts"
+import { formatDay, personName, statusLabel, statuses, tasks, type Task } from "../data.ts"
 import { GalleryPage, Specimen, State } from "../specimen.tsx"
 
 const tones = {
@@ -27,17 +27,14 @@ const tones = {
 } as const
 
 export const taskColumns: ReadonlyArray<Column<Task>> = [
+  { id: "key", header: "Key", kind: "key", sortable: true, cell: (task) => task.key },
   {
     id: "title",
     header: "Task",
     sortable: true,
     cell: (task) => (
-      <a
-        href="#/object"
-        class="flex min-w-0 flex-col rounded-sm hover:underline sm:flex-row sm:gap-2 pointer-coarse:min-h-11 pointer-coarse:justify-center"
-      >
-        <span class="shrink-0 font-mono text-sm font-normal text-fg-subtle">{task.key}</span>
-        <span class="min-w-0">{task.title}</span>
+      <a href="#/object" class="rounded-sm hover:underline pointer-coarse:py-3">
+        {task.title}
       </a>
     ),
   },
@@ -49,30 +46,29 @@ export const taskColumns: ReadonlyArray<Column<Task>> = [
     cell: (task) => <Badge tone={tones[task.status]}>{statusLabel(task.status)}</Badge>,
   },
   {
-    id: "assignee",
-    header: "Assignee",
-    width: "w-48",
-    hideOnPhone: true,
-    cell: (task) => (
-      <span class="flex items-center gap-2 whitespace-nowrap">
-        <Avatar name={personName(task.assignee)} size="xs" />
-        {personName(task.assignee)}
-      </span>
-    ),
-  },
-  {
     id: "due",
     header: "Due",
     sortable: true,
-    width: "w-28",
-    cell: (task) => <span class="whitespace-nowrap tabular-nums">{task.due}</span>,
+    width: "w-24",
+    cell: (task) => <span class="whitespace-nowrap tabular-nums">{formatDay(task.due)}</span>,
+  },
+  {
+    id: "assignee",
+    header: "Assignee",
+    width: "w-48",
+    cell: (task) => (
+      <span class="inline-flex items-center gap-2 whitespace-nowrap">
+        <Avatar name={personName(task.assignee)} size="xs" />
+        <span class="max-md:sr-only">{personName(task.assignee)}</span>
+      </span>
+    ),
   },
   {
     id: "points",
     header: "Points",
     align: "end",
     width: "w-24",
-    hideOnPhone: true,
+    phone: "hidden",
     cell: (task) => task.points,
   },
 ]

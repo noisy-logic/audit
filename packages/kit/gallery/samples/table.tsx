@@ -61,10 +61,10 @@ export const TableSample = () => {
         description="Everything assigned across Northwind's projects."
         actions={
           <>
-            <Button size="lg" icon={Download}>
+            <Button size="lg" icon={Download} collapse>
               Export
             </Button>
-            <Button size="lg" variant="primary" icon={Plus}>
+            <Button size="lg" variant="primary" icon={Plus} collapse>
               New task
             </Button>
           </>
@@ -145,6 +145,7 @@ export const TableSample = () => {
           selected={selected()}
           onSelectedChange={setSelected}
           rowMenu={menu}
+          phone="stack"
           empty={
             <EmptyState
               size="sm"

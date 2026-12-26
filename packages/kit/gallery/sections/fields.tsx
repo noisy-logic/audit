@@ -3,6 +3,8 @@ import { createSignal } from "solid-js"
 import { DateField, DateRangeField, TimeField } from "../../src/date.tsx"
 import { Field, Input, NumberField, SearchField, Textarea } from "../../src/field.tsx"
 import { GalleryPage, Specimen, State } from "../specimen.tsx"
+import { Checkbox, RadioGroup, SegmentedControl, Switch } from "../../src/choice.tsx"
+import { Combobox, MultiSelect, Select } from "../../src/select.tsx"
 
 export const Fields = () => {
   const [name, setName] = createSignal("Website relaunch")
@@ -142,6 +144,78 @@ export const Fields = () => {
             value={badRange()}
             onChange={setBadRange}
             orderError="Ends before it starts."
+          />
+        </State>
+      </Specimen>
+      <Specimen
+        title="Disabled and read only"
+        note="Disabled: half opacity. Read only: the elevated fill, still focusable"
+      >
+        <State label="Select" stack>
+          <Select
+            label="Region, disabled"
+            options={[{ value: "eu", label: "Europe (Frankfurt)" }]}
+            value="eu"
+            disabled
+          />
+          <Select
+            label="Plan, read only"
+            options={[{ value: "team", label: "Team" }]}
+            value="team"
+            readOnly
+          />
+        </State>
+        <State label="Combobox and multi-select" stack>
+          <Combobox
+            label="Owner, disabled"
+            options={[{ value: "ana", label: "Ana Ribeiro" }]}
+            value="ana"
+            disabled
+          />
+          <MultiSelect
+            label="Watchers, read only"
+            options={[{ value: "ana", label: "Ana Ribeiro" }]}
+            value={["ana"]}
+            onChange={() => {}}
+            readOnly
+          />
+        </State>
+        <State label="Number and text" stack>
+          <NumberField label="Seats, disabled" value={25} disabled />
+          <NumberField label="Storage, read only" value={50} unit="GB" readOnly />
+          <Field label="Notes, read only">
+            <Textarea value="Renewed every January." readOnly />
+          </Field>
+          <Field label="Notes, disabled">
+            <Textarea value="Renewed every January." disabled />
+          </Field>
+        </State>
+        <State label="Date and time" stack>
+          <DateField label="Start, disabled" value="2026-03-02" onChange={() => {}} disabled />
+          <TimeField label="Reminder, read only" value="09:00" onChange={() => {}} readOnly />
+        </State>
+        <State label="Choices" stack>
+          <Checkbox label="Archived, disabled" checked disabled />
+          <Checkbox label="Billing contact, read only" checked readOnly />
+          <Switch label="Two-factor, read only" checked readOnly />
+          <RadioGroup
+            label="Visibility, disabled"
+            disabled
+            value="members"
+            options={[
+              { value: "workspace", label: "Workspace" },
+              { value: "members", label: "Members" },
+            ]}
+          />
+          <SegmentedControl
+            label="Period"
+            value="week"
+            onChange={() => {}}
+            options={[
+              { value: "day", label: "Day" },
+              { value: "week", label: "Week" },
+              { value: "month", label: "Month", disabled: true },
+            ]}
           />
         </State>
       </Specimen>

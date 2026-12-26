@@ -1,3 +1,4 @@
+import Download from "lucide-solid/icons/download"
 import Bell from "lucide-solid/icons/bell"
 import Columns3 from "lucide-solid/icons/columns-3"
 import File from "lucide-solid/icons/file-text"
@@ -245,8 +246,10 @@ export const NavigationSection = () => {
             description="People with access to the Northwind workspace."
             actions={
               <>
-                <Button size="lg">Export</Button>
-                <Button size="lg" variant="primary" icon={Plus}>
+                <Button size="lg" icon={Download} collapse>
+                  Export
+                </Button>
+                <Button size="lg" variant="primary" icon={Plus} collapse>
                   Invite people
                 </Button>
               </>

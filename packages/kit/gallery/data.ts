@@ -226,3 +226,18 @@ export const personName = (id: string) => people.find((person) => person.id === 
 
 export const statusLabel = (value: string) =>
   statuses.find((status) => status.value === value)?.label ?? value
+
+/** The sample's "today", so the pages read the same whenever they are opened. */
+export const today = "2026-03-13"
+
+/** A date as the app shows it: "14 Mar", with the year only when it is not this year's. */
+export const formatDay = (iso: string) => {
+  const date = new Date(`${iso}T00:00:00Z`)
+  const sameYear = iso.slice(0, 4) === today.slice(0, 4)
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: sameYear ? undefined : "numeric",
+    timeZone: "UTC",
+  }).format(date)
+}

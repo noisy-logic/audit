@@ -1,4 +1,5 @@
 import Blocks from "lucide-solid/icons/blocks"
+import Columns3 from "lucide-solid/icons/columns-3"
 import BookOpen from "lucide-solid/icons/book-open"
 import Boxes from "lucide-solid/icons/boxes"
 import CircleHelp from "lucide-solid/icons/circle-question-mark"
@@ -15,10 +16,11 @@ import Settings from "lucide-solid/icons/settings"
 import Sun from "lucide-solid/icons/sun"
 import Table from "lucide-solid/icons/table"
 import TextCursorInput from "lucide-solid/icons/text-cursor-input"
-import { createSignal, For, Match, onCleanup, onMount, Switch, type JSX } from "solid-js"
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js"
 import { IconButton } from "../src/button.tsx"
 import { SegmentedControl } from "../src/choice.tsx"
 import { CommandPalette } from "../src/command.tsx"
+import { Menu as KitMenu } from "../src/menu.tsx"
 import {
   Sidebar,
   SidebarCollapse,
@@ -37,7 +39,8 @@ import { Foundations } from "./sections/foundations.tsx"
 import { NavigationSection } from "./sections/navigation.tsx"
 import { Overlays } from "./sections/overlays.tsx"
 import { Selection } from "./sections/selection.tsx"
-import { ObjectSample } from "./samples/object.tsx"
+import { BoardSample, BoardTopbar } from "./samples/board.tsx"
+import { ObjectSample, ObjectTopbar } from "./samples/object.tsx"
 import { SettingsSample } from "./samples/settings.tsx"
 import { TableSample } from "./samples/table.tsx"
 import type { Icon } from "../src/button.tsx"
@@ -48,6 +51,8 @@ type Page = {
   icon: Icon
   group: "Components" | "Samples"
   view: () => JSX.Element
+  /** Replaces the top bar's trail (object pages put their breadcrumb there). */
+  topbar?: () => JSX.Element
 }
 
 const pages: ReadonlyArray<Page> = [
@@ -80,11 +85,20 @@ const pages: ReadonlyArray<Page> = [
   },
   { id: "table", label: "Table page", icon: ListChecks, group: "Samples", view: TableSample },
   {
+    id: "board",
+    label: "Board",
+    icon: Columns3,
+    group: "Samples",
+    view: BoardSample,
+    topbar: BoardTopbar,
+  },
+  {
     id: "object",
     label: "Object page",
     icon: LayoutPanelTop,
     group: "Samples",
     view: ObjectSample,
+    topbar: ObjectTopbar,
   },
 ]
 
@@ -185,15 +199,23 @@ export const App = () => {
               variant="ghost"
               onClick={() => setMobileOpen(true)}
             />
-            <p class="flex min-w-0 items-center gap-1.5 text-base">
-              <span class="text-fg-subtle max-sm:hidden">{current().group}</span>
-              <span class="text-fg-placeholder max-sm:hidden" aria-hidden="true">
-                /
-              </span>
-              <span class="truncate font-medium text-fg-strong">{current().label}</span>
-            </p>
+            <Show
+              when={current().topbar}
+              fallback={
+                <p class="flex min-w-0 items-center gap-1.5 text-base">
+                  <span class="text-fg-subtle max-sm:hidden">{current().group}</span>
+                  <span class="text-fg-placeholder max-sm:hidden" aria-hidden="true">
+                    /
+                  </span>
+                  <span class="truncate font-medium text-fg-strong">{current().label}</span>
+                </p>
+              }
+            >
+              {(topbar) => topbar()()}
+            </Show>
+            <AccentMenu />
             <SegmentedControl
-              class="ms-auto"
+              class="max-sm:hidden"
               label="Theme"
               iconOnly
               value={dark() ? "dark" : "light"}
@@ -204,7 +226,7 @@ export const App = () => {
               ]}
             />
           </header>
-          <main id="main" class="min-h-0 flex-1 overflow-y-auto">
+          <main id="main" class="relative min-h-0 flex-1 overflow-y-auto">
             <Switch>
               <For each={pages}>
                 {(candidate) => (
@@ -252,5 +274,42 @@ export const App = () => {
         <Toaster />
       </div>
     </KitProvider>
+  )
+}
+
+const accents = ["blue", "violet", "green", "teal", "red", "amber"]
+
+const applyAccent = (accent: string) =>
+  document.documentElement.style.setProperty("--workspace-accent", `var(--accent-preset-${accent})`)
+
+/** Tries the look with other workspace accents (also `?accent=green`). */
+const AccentMenu = () => {
+  const [accent, setAccent] = createSignal(
+    new URLSearchParams(location.search).get("accent") ?? "blue",
+  )
+  applyAccent(accent())
+  return (
+    <div class="ms-auto max-sm:hidden">
+      <KitMenu
+        placement="bottom-end"
+        entries={[
+          {
+            type: "radio",
+            value: accent(),
+            onChange: (next) => {
+              setAccent(next)
+              applyAccent(next)
+            },
+            options: accents.map((value) => ({
+              value,
+              label: value[0]?.toUpperCase() + value.slice(1),
+            })),
+          },
+        ]}
+        trigger={(trigger) => (
+          <IconButton {...trigger} label="Workspace accent" icon={Palette} tooltip={false} />
+        )}
+      />
+    </div>
   )
 }
