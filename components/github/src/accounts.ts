@@ -1,14 +1,22 @@
 /**
  * People's own GitHub accounts. A person's user token (8 hours, with a refresh token) is sealed
  * for them alone (`host.secrets.forUser`), so it is not handed out while they are deactivated and
- * is deleted with them. A token is refreshed under the account row's lock: GitHub's refresh
- * tokens are single use, so two requests refreshing at once would lock each other out.
+ * is deleted with them.
+ *
+ * GitHub's refresh tokens are single use, so two refreshes at once would lock the person out. In
+ * this process one refresh per person and app runs and the others wait for it; across servers, a
+ * short lease on the account row, taken and committed before GitHub is asked, lets one server
+ * refresh while the others read the result. No transaction stays open across a request to GitHub,
+ * so waiting refreshes hold no database connection. New tokens are stored only while the lease is
+ * still held and `token_version` is the one read at the start: a reconnect in between (which
+ * waits for the lease too) is never overwritten with the old account's tokens.
  *
  * A second sealed copy, under the component's own secrets, exists only to revoke the grant at
  * GitHub once the person is deactivated or deleted (when their own copy can no longer be read);
  * it is deleted then, and on disconnect.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
+import { randomUUID } from "node:crypto"
 import type { App, Apps } from "./apps.ts"
 import { type Credential, endpoints, GitHubError } from "./client.ts"
 import type { GitHubTimings } from "./options.ts"
@@ -45,6 +53,11 @@ const accountOf = (row: Row): Account => ({
   connectedAt: row.connected_at,
 })
 
+/** How long a refresh may hold the account; another server takes over after it. */
+const LEASE_SECONDS = 30
+/** How often a server waiting for another one's refresh looks at the tokens again. */
+const LEASE_POLL_MS = 200
+
 const tokenName = (app: string) => `token.${app}`
 const copyName = (app: string, userId: string) => `revoke.${app}.${userId}`
 
@@ -60,6 +73,9 @@ interface TokenReply {
 export class AccountTaken extends Error {}
 
 export class Accounts {
+  /** Refreshes running in this process, by person and app. */
+  private readonly refreshing = new Map<string, Promise<Tokens | null>>()
+
   constructor(
     private readonly host: ServerHost,
     private readonly apps: Apps,
@@ -134,66 +150,149 @@ export class Accounts {
     const tokens = await this.read(userId, app.id)
     if (tokens === null) return null
     if (this.fresh(tokens)) return { kind: "bearer", token: tokens.access, bucket }
-    const renewed = await this.refresh(userId, app, signal)
+    const renewed = await this.refresh(userId, app)
+    if (signal?.aborted === true) throw signal.reason
     return renewed === null ? null : { kind: "bearer", token: renewed.access, bucket }
   }
 
-  private async refresh(userId: string, app: App, signal?: AbortSignal): Promise<Tokens | null> {
-    const outcome = await this.host.db.transaction(async (tx): Promise<Tokens | "gone" | null> => {
-      const [row] = await tx.query(
-        "select 1 from accounts where user_id = $1 and app = $2 for update",
-        [userId, app.id],
+  /**
+   * The person's renewed tokens, from the one refresh of this process. It runs to its end (within
+   * the request time limit) whoever asked first, since its result is everyone's.
+   */
+  private refresh(userId: string, app: App): Promise<Tokens | null> {
+    const key = `${userId}\u0000${app.id}`
+    let running = this.refreshing.get(key)
+    if (running === undefined) {
+      running = this.refreshUnderLease(userId, app).finally(() => this.refreshing.delete(key))
+      this.refreshing.set(key, running)
+    }
+    return running
+  }
+
+  /**
+   * Takes the account's lease, committed at once; while another server holds it, waits for that
+   * server's tokens. `null` when the account is gone.
+   */
+  private async lease(
+    userId: string,
+    app: string,
+    lease: string,
+    stopWaiting: (() => Promise<Tokens | null>) | null,
+  ): Promise<{ readonly version: number } | { readonly tokens: Tokens | null }> {
+    const deadline = Date.now() + LEASE_SECONDS * 1000
+    for (;;) {
+      const [taken] = await this.host.db.query<{ token_version: number }>(
+        `update accounts set lease = $3, lease_until = now() + make_interval(secs => ${LEASE_SECONDS})
+         where user_id = $1 and app = $2 and (lease_until is null or lease_until < now())
+         returning token_version`,
+        [userId, app, lease],
       )
-      if (row === undefined) return null
-      // Whoever held the lock before may have refreshed already.
+      if (taken !== undefined) return { version: taken.token_version }
+      if ((await this.get(userId, app)) === null) return { tokens: null }
+      const done = stopWaiting === null ? null : await stopWaiting()
+      if (done !== null) return { tokens: done }
+      if (Date.now() > deadline) throw new Error("Another server keeps the GitHub account busy")
+      await Bun.sleep(LEASE_POLL_MS)
+    }
+  }
+
+  private async release(userId: string, app: string, lease: string) {
+    await this.host.db.query(
+      "update accounts set lease = null, lease_until = null where user_id = $1 and app = $2 and lease = $3",
+      [userId, app, lease],
+    )
+  }
+
+  /**
+   * Bumps `token_version` if it is still `version` and the lease still ours with time to spare,
+   * then stores `tokens`; `false` when someone else changed the account meanwhile.
+   */
+  private async storeIfUnchanged(
+    userId: string,
+    app: string,
+    lease: string,
+    version: number,
+    tokens: Tokens,
+  ): Promise<boolean> {
+    const [won] = await this.host.db.query(
+      `update accounts set token_version = token_version + 1
+       where user_id = $1 and app = $2 and lease = $3 and token_version = $4
+         and lease_until > now() + interval '5 seconds'
+       returning 1`,
+      [userId, app, lease, version],
+    )
+    if (won === undefined) return false
+    await this.store(userId, app, tokens)
+    return true
+  }
+
+  private async refreshUnderLease(userId: string, app: App): Promise<Tokens | null> {
+    const lease = randomUUID()
+    const fresh = async () => {
       const tokens = await this.read(userId, app.id)
-      if (tokens === null) return null
-      if (this.fresh(tokens)) return tokens
-      if (
-        tokens.refresh === null ||
-        (tokens.refreshExpiresAt !== null && tokens.refreshExpiresAt <= this.now())
-      ) {
-        return "gone"
-      }
-      const secret = await this.apps.secret(app.id, "client_secret")
-      if (secret === null) return null
-      const reply = await this.apps.client.request(
-        `${endpoints(app.host).web}/login/oauth/access_token`,
-        {
-          credential: null,
-          method: "POST",
-          form: {
-            client_id: app.clientId,
-            client_secret: secret,
-            grant_type: "refresh_token",
-            refresh_token: tokens.refresh,
-          },
-          ...(signal === undefined ? {} : { signal }),
-        },
-      )
-      const answer = (reply.body ?? {}) as TokenReply
-      const renewed = reply.status === 200 ? this.tokensOf(answer) : null
-      if (renewed === null) {
-        if (answer.error === "bad_refresh_token" || answer.error === "unauthorized_client") {
-          // GitHub no longer knows the grant: the person connects again.
-          return "gone"
-        }
-        throw new GitHubError(
-          reply.status,
-          `Refreshing a token failed: ${answer.error ?? reply.status}`,
-        )
-      }
-      await this.store(userId, app.id, renewed)
-      await tx.query(
-        "update accounts set token_version = token_version + 1 where user_id = $1 and app = $2",
-        [userId, app.id],
-      )
-      return renewed
-    })
+      return tokens !== null && this.fresh(tokens) ? tokens : null
+    }
+    const held = await this.lease(userId, app.id, lease, fresh)
+    if ("tokens" in held) return held.tokens
+    let outcome: Tokens | "gone" | null
+    try {
+      outcome = await this.renew(userId, app, lease, held.version)
+    } finally {
+      await this.release(userId, app.id, lease)
+    }
     if (outcome !== "gone") return outcome
-    // After the transaction: dropping waits for nothing it holds.
     await this.drop(userId, app.id)
     return null
+  }
+
+  /** Asks GitHub for new tokens with the refresh token, holding the lease. */
+  private async renew(
+    userId: string,
+    app: App,
+    lease: string,
+    version: number,
+  ): Promise<Tokens | "gone" | null> {
+    // Whoever held the lease before may have refreshed already.
+    const tokens = await this.read(userId, app.id)
+    if (tokens === null) return null
+    if (this.fresh(tokens)) return tokens
+    if (
+      tokens.refresh === null ||
+      (tokens.refreshExpiresAt !== null && tokens.refreshExpiresAt <= this.now())
+    ) {
+      return "gone"
+    }
+    const secret = await this.apps.secret(app.id, "client_secret")
+    if (secret === null) return null
+    const reply = await this.apps.client.request(
+      `${endpoints(app.host).web}/login/oauth/access_token`,
+      {
+        credential: null,
+        method: "POST",
+        form: {
+          client_id: app.clientId,
+          client_secret: secret,
+          grant_type: "refresh_token",
+          refresh_token: tokens.refresh,
+        },
+      },
+    )
+    const answer = (reply.body ?? {}) as TokenReply
+    const renewed = reply.status === 200 ? this.tokensOf(answer) : null
+    if (renewed === null) {
+      if (answer.error === "bad_refresh_token" || answer.error === "unauthorized_client") {
+        // GitHub no longer knows the grant: the person connects again.
+        return "gone"
+      }
+      throw new GitHubError(
+        reply.status,
+        `Refreshing a token failed: ${answer.error ?? reply.status}`,
+      )
+    }
+    if (await this.storeIfUnchanged(userId, app.id, lease, version, renewed)) return renewed
+    // Reconnected or disconnected meanwhile: what is stored now wins.
+    const now = await this.read(userId, app.id)
+    return now !== null && this.fresh(now) ? now : null
   }
 
   /** Trades the code from GitHub's redirect for the person's tokens and links their account. */
@@ -235,16 +334,28 @@ export class Accounts {
       await this.revokeGrant(app, tokens)
       throw new AccountTaken(`The GitHub account ${body.login} is linked to another person`)
     }
-    const previous = await this.read(userId, app.id)
-    await this.store(userId, app.id, tokens)
-    const [row] = await this.host.db.query<Row>(
-      `insert into accounts (user_id, app, github_id, login) values ($1, $2, $3, $4)
-       on conflict (user_id, app) do update set github_id = excluded.github_id, login = excluded.login,
-         connected_at = now(), token_version = accounts.token_version + 1
-       returning *`,
-      [userId, app.id, body.id, body.login],
-    )
-    // A different GitHub account than before sees different repositories.
+    // Linked before: a refresh running now finishes first, and cannot store over these tokens.
+    const before = await this.get(userId, app.id)
+    const lease = randomUUID()
+    const held = before === null ? null : await this.lease(userId, app.id, lease, null)
+    let previous: Tokens | null
+    let row: Row | undefined
+    try {
+      previous = await this.read(userId, app.id)
+      await this.store(userId, app.id, tokens)
+      ;[row] = await this.host.db.query<Row>(
+        `insert into accounts (user_id, app, github_id, login) values ($1, $2, $3, $4)
+         on conflict (user_id, app) do update set github_id = excluded.github_id, login = excluded.login,
+           connected_at = now(), token_version = accounts.token_version + 1
+         returning *`,
+        [userId, app.id, body.id, body.login],
+      )
+    } finally {
+      if (held !== null) await this.release(userId, app.id, lease)
+    }
+    // Another GitHub account than before: its grant goes, and it sees other repositories.
+    if (before !== null && before.githubId !== body.id && previous !== null)
+      await this.revokeGrant(app, previous)
     if (previous !== null) await this.changed(userId)
     return {
       account: accountOf(row!),

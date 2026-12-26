@@ -101,8 +101,12 @@ create table accounts (
   github_id bigint not null,
   login text not null,
   connected_at timestamptz not null default now(),
-  -- Raised on each refresh, read under the row lock.
+  -- Raised on each refresh and reconnect; new tokens are stored only if it did not move meanwhile.
   token_version integer not null default 0,
+  -- A refresh or a reconnect in progress, taken and committed before GitHub is asked; another
+  -- server waits for it rather than using the single-use refresh token as well.
+  lease uuid,
+  lease_until timestamptz,
   primary key (user_id, app),
   unique (app, github_id)
 );

@@ -242,6 +242,26 @@ test("the picker finds a private issue only for who sees it", async () => {
   expect(await pick(cy)).toEqual([])
 })
 
+test("more parallel requests than the pool has connections, while the token is renewed, all answer quickly", async () => {
+  const { person, cookie } = await server.addMember("Dee")
+  const dee = { userId: person.userId, cookie }
+  const deeGitHub = fake.user("dee-gh")
+  vault.collaborators.add(deeGitHub.id)
+  // A token that lives a minute is due for renewal at once; renewed ones live eight hours.
+  fake.userTokenSeconds = 60
+  try {
+    expect(await connect(dee, deeGitHub)).toEqual({ connected: appId })
+  } finally {
+    fake.userTokenSeconds = 8 * 60 * 60
+  }
+  const refreshes = fake.refreshes
+  const started = Date.now()
+  const found = await Promise.all(Array.from({ length: 30 }, () => pick(dee)))
+  expect(Date.now() - started).toBeLessThan(5000)
+  expect(found).toEqual(Array.from({ length: 30 }, () => ["PRIVATE-TITLE quarterly numbers"]))
+  expect(fake.refreshes - refreshes).toBe(1)
+})
+
 test("access removed on GitHub hides the card right after the event", async () => {
   expect((await resolve(mia, [key(vault, 1)]))[key(vault, 1)]!.state).toBe("visible")
   vault.collaborators.delete(miaGitHub.id)

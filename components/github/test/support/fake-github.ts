@@ -147,6 +147,8 @@ export class FakeGitHub {
   notModified = 0
   /** Refresh requests answered, to count refreshes. */
   refreshes = 0
+  /** Awaited before a refresh request is answered, to hold one in flight. */
+  beforeRefresh: (() => Promise<void>) | null = null
 
   constructor(readonly host: string) {
     this.server = Bun.serve({
@@ -547,6 +549,7 @@ export class FakeGitHub {
       let user: number
       if (form.get("grant_type") === "refresh_token") {
         this.refreshes++
+        await this.beforeRefresh?.()
         const refresh = this.refreshTokens.get(form.get("refresh_token") ?? "")
         if (refresh === undefined || refresh.used)
           return Response.json({ error: "bad_refresh_token" })

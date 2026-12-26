@@ -101,6 +101,34 @@ test("concurrent requests with an expired token refresh it once, and all of them
   expect(fake.refreshes).toBe(2)
 })
 
+test("a refresh in flight while the person links another GitHub account never stores the old account's tokens", async () => {
+  await connect(host, fake, mia, miaGitHub, appId)
+  expire(mia)
+  const atGitHub = Promise.withResolvers<void>()
+  const held = Promise.withResolvers<void>()
+  fake.beforeRefresh = () => {
+    atGitHub.resolve()
+    return held.promise
+  }
+  const viewing = view(mia)
+  await atGitHub.promise
+  const altGitHub = fake.user("mia-alt")
+  vault.collaborators.add(altGitHub.id)
+  const relinking = connect(host, fake, mia, altGitHub, appId)
+  // Nothing tells when the reconnect reached its store step: give it real time to get there
+  // while the refresh is held at GitHub.
+  await Bun.sleep(200)
+  held.resolve()
+  await Promise.all([viewing, relinking])
+  fake.beforeRefresh = null
+  const sealed = JSON.parse(host.userSecretValues.get(`${mia.id}:token.${appId}`)!) as {
+    access: string
+  }
+  expect(fake.userTokens.get(sealed.access)?.user).toBe(altGitHub.id)
+  // The grant of the account linked before is revoked at GitHub.
+  expect(tokensOf(miaGitHub)).toHaveLength(0)
+})
+
 test("a refresh GitHub refuses forgets the account: the person connects again", async () => {
   await connect(host, fake, mia, miaGitHub, appId)
   for (const token of fake.refreshTokens.values()) token.used = true
