@@ -103,23 +103,31 @@ export const taskActions = (
 
   return [
     [
-      { id: "open", label: t`Open`, icon: "external-link", run: () => go(context, href) },
+      { id: "open", label: t`Open`, icon: "panel-right-open", run: () => go(context, href) },
       ...(target.columns === undefined
         ? []
         : [
             {
               id: "move",
               label: t`Move to`,
+              icon: "arrow-right-left" as const,
               disabled: moveTo.length === 0,
               disabledReason: t`No other columns`,
               children: moveTo,
             },
           ]),
-      { id: "assign", label: t`Assign to`, pending: data.members.pending, children: assignTo },
-      { id: "priority", label: t`Priority`, children: priority },
+      {
+        id: "assign",
+        label: t`Assign to`,
+        icon: "user-plus",
+        pending: data.members.pending,
+        children: assignTo,
+      },
+      { id: "priority", label: t`Priority`, icon: "signal", children: priority },
       {
         id: "watch",
         label: watching === true ? t`Unwatch` : t`Watch`,
+        icon: watching === true ? ("bell-off" as const) : ("bell" as const),
         pending: data.detail.pending,
         disabled: data.detail.pending,
         run: () =>
@@ -147,7 +155,7 @@ export const taskActions = (
       {
         id: "copy-key",
         label: t`Copy key`,
-        icon: "circle-check",
+        icon: "key-round",
         run: () => copyText(task.key, t`Key copied`),
       },
     ],

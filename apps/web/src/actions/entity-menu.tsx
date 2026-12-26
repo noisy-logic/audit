@@ -15,7 +15,9 @@ import type {
 import Archive from "lucide-solid/icons/archive"
 import ArchiveRestore from "lucide-solid/icons/archive-arrow-up"
 import ArrowDown from "lucide-solid/icons/arrow-down"
+import ArrowRightLeft from "lucide-solid/icons/arrow-right-left"
 import ArrowUp from "lucide-solid/icons/arrow-up"
+import Bell from "lucide-solid/icons/bell"
 import BellOff from "lucide-solid/icons/bell-off"
 import Bookmark from "lucide-solid/icons/bookmark"
 import BookmarkX from "lucide-solid/icons/bookmark-x"
@@ -38,6 +40,7 @@ import LogOut from "lucide-solid/icons/log-out"
 import Mail from "lucide-solid/icons/mail"
 import MailOpen from "lucide-solid/icons/mail-open"
 import MessageSquare from "lucide-solid/icons/message-square"
+import PanelRightOpen from "lucide-solid/icons/panel-right-open"
 import Pencil from "lucide-solid/icons/pencil"
 import Pin from "lucide-solid/icons/pin"
 import PinOff from "lucide-solid/icons/pin-off"
@@ -47,15 +50,19 @@ import Settings from "lucide-solid/icons/settings"
 import Shield from "lucide-solid/icons/shield"
 import ShieldCheck from "lucide-solid/icons/shield-check"
 import ShieldOff from "lucide-solid/icons/shield-off"
+import Signal from "lucide-solid/icons/signal"
 import Trash2 from "lucide-solid/icons/trash"
 import UserCog from "lucide-solid/icons/user-cog"
+import UserPlus from "lucide-solid/icons/user-plus"
 import { createSignal, Show } from "solid-js"
 
 const ICONS: Readonly<Record<ActionIcon, Icon>> = {
   archive: Archive,
   "archive-restore": ArchiveRestore,
   "arrow-down": ArrowDown,
+  "arrow-right-left": ArrowRightLeft,
   "arrow-up": ArrowUp,
+  bell: Bell,
   "bell-off": BellOff,
   bookmark: Bookmark,
   "bookmark-x": BookmarkX,
@@ -78,17 +85,20 @@ const ICONS: Readonly<Record<ActionIcon, Icon>> = {
   mail: Mail,
   "mail-open": MailOpen,
   "message-square": MessageSquare,
+  "panel-right-open": PanelRightOpen,
   pencil: Pencil,
   pin: Pin,
   "pin-off": PinOff,
   "refresh-cw": RefreshCw,
   "rotate-ccw": RotateCcw,
   settings: Settings,
+  signal: Signal,
   shield: Shield,
   "shield-check": ShieldCheck,
   "shield-off": ShieldOff,
   "trash-2": Trash2,
   "user-cog": UserCog,
+  "user-plus": UserPlus,
 }
 
 const [asking, setAsking] = createSignal<{ confirm: ActionConfirm; run: () => void }>()
