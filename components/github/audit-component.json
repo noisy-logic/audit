@@ -1,0 +1,118 @@
+{
+  "manifestVersion": 2,
+  "id": "github",
+  "name": "GitHub",
+  "version": "0.1.0",
+  "description": {
+    "en": "Cards for GitHub issues, pull requests and repositories wherever their address is written. Read-only on GitHub; a private card shows only to people whose own GitHub account sees it.",
+    "es": "Tarjetas de issues, pull requests y repositorios de GitHub dondequiera que se escriba su dirección. Solo lectura en GitHub; una tarjeta privada solo se muestra a quien la ve con su propia cuenta de GitHub.",
+    "pt-BR": "Cartões de issues, pull requests e repositórios do GitHub onde quer que o endereço seja escrito. Somente leitura no GitHub; um cartão privado só aparece para quem o vê com a própria conta do GitHub."
+  },
+  "author": "audit",
+  "license": "Apache-2.0",
+  "icon": "github",
+  "engines": { "audit": ">=2.1.0 <4" },
+  "server": "dist/server.js",
+  "migrations": "migrations",
+  "permissions": ["members.read", "content.read", "network", "secrets"],
+  "contributes": {
+    "permissions": [
+      {
+        "name": "manage",
+        "scope": "workspace",
+        "grantable": true,
+        "defaultRoles": ["owner", "admin"],
+        "title": {
+          "en": "Set up GitHub",
+          "es": "Configurar GitHub",
+          "pt-BR": "Configurar o GitHub"
+        },
+        "description": {
+          "en": "Register GitHub Apps, confirm and remove their installations, see how events arrive.",
+          "es": "Registrar GitHub Apps, confirmar y quitar sus instalaciones, ver cómo llegan los eventos.",
+          "pt-BR": "Registrar GitHub Apps, confirmar e remover instalações, ver como os eventos chegam."
+        }
+      }
+    ],
+    "settings": {
+      "workspace": [
+        {
+          "key": "enterprise_hosts",
+          "label": {
+            "en": "GitHub Enterprise Server hosts",
+            "es": "Hosts de GitHub Enterprise Server",
+            "pt-BR": "Hosts do GitHub Enterprise Server"
+          },
+          "help": {
+            "en": "One host name per line, such as github.example.com. github.com is always known.",
+            "es": "Un nombre de host por línea, como github.example.com. github.com siempre se reconoce.",
+            "pt-BR": "Um nome de host por linha, como github.example.com. github.com é sempre reconhecido."
+          },
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "allowed_owners",
+          "label": {
+            "en": "Organizations and accounts allowed",
+            "es": "Organizaciones y cuentas permitidas",
+            "pt-BR": "Organizações e contas permitidas"
+          },
+          "help": {
+            "en": "One login per line. Installations on other accounts are refused; empty allows any.",
+            "es": "Un login por línea. Se rechazan instalaciones en otras cuentas; vacío permite cualquiera.",
+            "pt-BR": "Um login por linha. Instalações em outras contas são recusadas; vazio permite qualquer uma."
+          },
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "connect_policy",
+          "label": {
+            "en": "Who may connect a GitHub account",
+            "es": "Quién puede conectar una cuenta de GitHub",
+            "pt-BR": "Quem pode conectar uma conta do GitHub"
+          },
+          "type": "select",
+          "default": "members",
+          "options": [
+            {
+              "value": "everyone",
+              "label": {
+                "en": "Everyone, guests too",
+                "es": "Todos, también invitados",
+                "pt-BR": "Todos, inclusive convidados"
+              }
+            },
+            {
+              "value": "members",
+              "label": {
+                "en": "Members, not guests",
+                "es": "Miembros, no invitados",
+                "pt-BR": "Membros, não convidados"
+              }
+            },
+            {
+              "value": "admins",
+              "label": {
+                "en": "Owners and admins",
+                "es": "Propietarios y administradores",
+                "pt-BR": "Proprietários e administradores"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "links": [
+      {
+        "id": "item",
+        "title": "GitHub",
+        "patterns": ["https://*/:owner/:repo", "https://*/:owner/:repo/*"]
+      }
+    ],
+    "events": { "subscribe": [{ "type": "MembersChanged", "durable": true }] },
+    "jobs": [{ "name": "process" }, { "name": "sync", "schedule": "* * * * *" }],
+    "personalData": [{ "table": "accounts", "column": "user_id" }]
+  }
+}

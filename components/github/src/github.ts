@@ -1,0 +1,142 @@
+/**
+ * The GitHub component's server: GitHub Apps registered from the admin page through the manifest
+ * flow, people's own GitHub accounts, cards for addresses of GitHub things, webhooks and the
+ * delivery log. Read-only on GitHub.
+ *
+ * `createGitHubServer(options)` takes the test seams of `GitHubOptions`; the package's entry
+ * (`server.ts`) passes only what the operator configured, so a built package cannot point GitHub's
+ * requests anywhere else.
+ */
+import type { ComponentServer, ServerHost } from "@audit/component-sdk/server"
+import { Accounts } from "./accounts.ts"
+import { Apps } from "./apps.ts"
+import { Cards } from "./cards.ts"
+import { GitHubClient, networkTransport } from "./client.ts"
+import { Deliveries, PROCESS_JOB, signatureMatches } from "./deliveries.ts"
+import { Events, LINK } from "./events.ts"
+import { Installations } from "./installations.ts"
+import { linkProvider } from "./links.ts"
+import { DEFAULT_TIMINGS, type GitHubOptions } from "./options.ts"
+import { Policy } from "./policy.ts"
+import { Repositories } from "./repositories.ts"
+import { registerRoutes } from "./routes.ts"
+import { States } from "./states.ts"
+import { Sync, SYNC_JOB } from "./sync.ts"
+import { Visibility } from "./visibility.ts"
+
+/** GitHub sends payloads up to 25 MB. */
+const WEBHOOK_BYTES = 25 * 1024 * 1024
+const DELIVERY_ID = /^[0-9a-f-]{8,64}$/i
+const EVENT_NAME = /^[a-z_]{1,64}$/
+
+export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer => ({
+  activate: async (host: ServerHost) => {
+    const timings = { ...DEFAULT_TIMINGS, ...options.timings }
+    const now = Date.now
+    const transport =
+      options.transport ?? networkTransport(host.net, new Set(options.privateHosts ?? []))
+    const client = new GitHubClient(transport, timings.requestMs, now)
+    const policy = new Policy(host)
+    const apps = new Apps(host, client, timings, now)
+    const repositories = new Repositories(host, apps)
+    const deliveries = new Deliveries(host)
+    // Cards and answers about visibility live longer while events of their host arrive.
+    const eventsFlow = (name: string) => sync.eventsFlow(name)
+    const accounts = new Accounts(host, apps, timings, now, async (userId) => {
+      await visibility.forget({ userId })
+      await host.links.invalidateViewer(userId, LINK)
+    })
+    const visibility = new Visibility(host, apps, accounts, timings, now, eventsFlow)
+    const cards = new Cards(
+      host,
+      apps,
+      repositories,
+      async (name) =>
+        (await eventsFlow(name)) ? timings.cardWithEventsMs : timings.cardWithoutEventsMs,
+      now,
+    )
+    const changedHost = async (name: string) => {
+      await visibility.forget({ host: name })
+      await host.links.invalidateViewer("*", LINK)
+    }
+    const installations = new Installations(host, apps, repositories, policy, changedHost)
+    const events = new Events(host, apps, accounts, repositories, installations, cards, visibility)
+    const sync = new Sync(host, apps, repositories, deliveries, events, timings, now)
+
+    await policy.load()
+    await repositories.load()
+    host.settings.onChange(async (change) => {
+      if (change.scope === "workspace") await policy.load()
+    })
+    // Other instances learn new repository names too, so their keys use ids as well.
+    const reload = setInterval(() => {
+      repositories
+        .load()
+        .catch((error: unknown) =>
+          host.log.warn("Reloading repository names failed", { error: String(error) }),
+        )
+    }, 60_000)
+
+    host.links.provide(
+      LINK,
+      linkProvider({ host, apps, accounts, repositories, cards, visibility, policy, eventsFlow }),
+    )
+
+    host.http.hook(
+      "POST",
+      "/webhook/:app",
+      async ({ request, params }) => {
+        const app = await apps.get(params.app ?? "")
+        const secret = app === null ? null : await apps.secret(app.id, "webhook_secret")
+        if (app === null || secret === null) return new Response(null, { status: 404 })
+        const raw = new Uint8Array(await request.arrayBuffer())
+        if (!signatureMatches(secret, raw, request.headers.get("x-hub-signature-256"))) {
+          return new Response(null, { status: 401 })
+        }
+        const id = request.headers.get("x-github-delivery") ?? ""
+        const event = request.headers.get("x-github-event") ?? ""
+        if (!DELIVERY_ID.test(id) || !EVENT_NAME.test(event))
+          return new Response(null, { status: 400 })
+        let payload: Record<string, unknown>
+        try {
+          payload = JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>
+        } catch {
+          return new Response(null, { status: 400 })
+        }
+        await host.db.query("update apps set last_webhook_at = now() where id = $1", [app.id])
+        await deliveries.accept({ id, app: app.id, event, payload, body: raw, source: "webhook" })
+        return new Response(null, { status: 202 })
+      },
+      { maxBodyBytes: WEBHOOK_BYTES },
+    )
+
+    host.jobs.handle(PROCESS_JOB, async (_data, { signal }) => {
+      await deliveries.drain((delivery) => events.handle(delivery), signal)
+    })
+    host.jobs.handle(SYNC_JOB, async (_data, { signal }) => sync.run(signal), {
+      timeLimitMs: 5 * 60_000,
+    })
+
+    host.events.on(
+      "MembersChanged",
+      async (event) => {
+        await accounts.revokeInactive(event.data.userId)
+      },
+      { durable: true },
+    )
+
+    registerRoutes({
+      host,
+      apps,
+      accounts,
+      installations,
+      policy,
+      states: new States(host, timings.stateMs, now),
+      health: (app) => sync.health(app),
+    })
+
+    return async () => {
+      clearInterval(reload)
+    }
+  },
+})

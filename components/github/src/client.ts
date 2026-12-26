@@ -1,0 +1,274 @@
+/**
+ * Requests to GitHub: github.com and Enterprise Server hosts, REST and GraphQL, with conditional
+ * requests, rate limits and back-off. A credential's bucket is what GitHub counts its limit on
+ * (an installation, a person, the app); once GitHub says a bucket is spent, its requests are
+ * refused here until the reset time, without reaching GitHub.
+ */
+import type { ComponentNet } from "@audit/component-sdk/server"
+import type { Transport } from "./options.ts"
+
+export const DOTCOM = "github.com"
+
+export interface Endpoints {
+  readonly web: string
+  readonly api: string
+  readonly graphql: string
+}
+
+/** github.com has its API on its own host; Enterprise Server below `/api`. */
+export const endpoints = (host: string): Endpoints =>
+  host === DOTCOM
+    ? {
+        web: "https://github.com",
+        api: "https://api.github.com",
+        graphql: "https://api.github.com/graphql",
+      }
+    : {
+        web: `https://${host}`,
+        api: `https://${host}/api/v3`,
+        graphql: `https://${host}/api/graphql`,
+      }
+
+/** The host of a request's address: `api.github.com` belongs to github.com. */
+const hostOf = (url: string) => {
+  const name = new URL(url).hostname
+  return name === "api.github.com" ? DOTCOM : name
+}
+
+export const isHostName = (value: string): boolean =>
+  value.length <= 253 &&
+  /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(value)
+
+/**
+ * The real network. github.com is a fixed public host. An Enterprise host is resolved and
+ * checked as public (unless the operator listed it as private), then dialled at the address that
+ * was checked, so a name that changes its answer cannot send the request inside the network.
+ */
+export const networkTransport =
+  (net: ComponentNet, privateHosts: ReadonlySet<string>): Transport =>
+  async (host, url, init) => {
+    if (host === DOTCOM || privateHosts.has(host))
+      return fetch(url, { ...init, redirect: "manual" })
+    const [address] = await net.resolvePublic(host)
+    const target = new URL(url)
+    target.hostname = address!.includes(":") ? `[${address}]` : address!
+    const headers = new Headers(init.headers)
+    headers.set("host", host)
+    return fetch(target, {
+      ...init,
+      headers,
+      tls: { serverName: host },
+      proxy: "",
+      redirect: "manual",
+    } as RequestInit)
+  }
+
+export type Credential =
+  | { readonly kind: "bearer"; readonly token: string; readonly bucket: string }
+  | {
+      readonly kind: "basic"
+      readonly user: string
+      readonly password: string
+      readonly bucket: string
+    }
+  | null
+
+export class GitHubError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+/** The bucket is spent; nothing is sent before `retryAt`. */
+export class RateLimited extends GitHubError {
+  constructor(readonly retryAt: number) {
+    super(429, `GitHub's rate limit is reached until ${new Date(retryAt).toISOString()}`)
+  }
+}
+
+export interface Reply {
+  readonly status: number
+  readonly body: unknown
+  readonly etag: string | null
+  readonly location: string | null
+  readonly link: string | null
+}
+
+export interface RequestOptions {
+  readonly credential: Credential
+  readonly method?: "GET" | "POST" | "DELETE" | "PATCH"
+  readonly json?: unknown
+  /** A form body (the OAuth endpoints). */
+  readonly form?: Readonly<Record<string, string>>
+  /** Sends `If-None-Match`; a 304 answer costs nothing against the limit. */
+  readonly etag?: string | null
+  /** Follows redirects on the same host (renamed repositories); off to see where things moved. */
+  readonly follow?: boolean
+  readonly signal?: AbortSignal
+}
+
+const MAX_REDIRECTS = 3
+/** A secondary limit without `retry-after` waits at least this long (GitHub's advice). */
+const SECONDARY_WAIT_MS = 60_000
+
+export class GitHubClient {
+  private readonly blocked = new Map<string, number>()
+
+  constructor(
+    private readonly transport: Transport,
+    private readonly requestMs: number,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** When the bucket may be used again, if it is spent now. */
+  blockedUntil(bucket: string): number | null {
+    const until = this.blocked.get(bucket)
+    if (until === undefined) return null
+    if (until > this.now()) return until
+    this.blocked.delete(bucket)
+    return null
+  }
+
+  async request(url: string, options: RequestOptions): Promise<Reply> {
+    const bucket = options.credential?.bucket
+    if (bucket !== undefined) {
+      const until = this.blockedUntil(bucket)
+      if (until !== null) throw new RateLimited(until)
+    }
+    let address = url
+    for (let hop = 0; ; hop++) {
+      const reply = await this.once(address, options)
+      const follow = options.follow ?? true
+      if (
+        follow &&
+        [301, 302, 307, 308].includes(reply.status) &&
+        reply.location !== null &&
+        hop < MAX_REDIRECTS
+      ) {
+        const next = new URL(reply.location, address)
+        if (hostOf(next.href) !== hostOf(address)) return reply
+        address = next.href
+        continue
+      }
+      return reply
+    }
+  }
+
+  private async once(url: string, options: RequestOptions): Promise<Reply> {
+    const headers = new Headers({
+      accept: options.form === undefined ? "application/vnd.github+json" : "application/json",
+      "user-agent": "audit-github-component",
+      "x-github-api-version": "2022-11-28",
+    })
+    const credential = options.credential
+    if (credential?.kind === "bearer") headers.set("authorization", `Bearer ${credential.token}`)
+    if (credential?.kind === "basic") {
+      headers.set("authorization", `Basic ${btoa(`${credential.user}:${credential.password}`)}`)
+    }
+    if (options.etag) headers.set("if-none-match", options.etag)
+    let body: string | undefined
+    if (options.json !== undefined) {
+      headers.set("content-type", "application/json")
+      body = JSON.stringify(options.json)
+    } else if (options.form !== undefined) {
+      headers.set("content-type", "application/x-www-form-urlencoded")
+      body = new URLSearchParams(options.form).toString()
+    }
+    const signals = [AbortSignal.timeout(this.requestMs)]
+    if (options.signal !== undefined) signals.push(options.signal)
+    const response = await this.transport(hostOf(url), url, {
+      method: options.method ?? "GET",
+      headers,
+      ...(body === undefined ? {} : { body }),
+      signal: AbortSignal.any(signals),
+    })
+    const text = await response.text()
+    let parsed: unknown = null
+    if (text !== "") {
+      try {
+        parsed = JSON.parse(text)
+      } catch {
+        parsed = null
+      }
+    }
+    // A secondary limit is a 403 or 429 whose message says so, often without `retry-after`.
+    const secondary =
+      (response.status === 403 || response.status === 429) &&
+      /secondary rate limit/i.test(String((parsed as { message?: unknown } | null)?.message ?? ""))
+    this.noteLimits(credential?.bucket, response, secondary)
+    if (response.status === 401) throw new GitHubError(401, "GitHub refused the credential")
+    if (response.status >= 500)
+      throw new GitHubError(response.status, `GitHub answered ${response.status}`)
+    return {
+      status: response.status,
+      body: parsed,
+      etag: response.headers.get("etag"),
+      location: response.headers.get("location"),
+      link: response.headers.get("link"),
+    }
+  }
+
+  /** Records a spent bucket; throws for a refusal that is a rate limit. */
+  private noteLimits(bucket: string | undefined, response: Response, secondary: boolean) {
+    const remaining = response.headers.get("x-ratelimit-remaining")
+    const reset = Number(response.headers.get("x-ratelimit-reset"))
+    const retryAfter = Number(response.headers.get("retry-after"))
+    const refused = response.status === 403 || response.status === 429
+    let until: number | null = null
+    if (refused && Number.isFinite(retryAfter) && retryAfter > 0) {
+      until = this.now() + retryAfter * 1000
+    } else if (remaining === "0" && Number.isFinite(reset) && reset > 0) {
+      until = Math.max(reset * 1000, this.now() + 1000)
+    } else if (response.status === 429 || secondary) {
+      until = this.now() + SECONDARY_WAIT_MS
+    }
+    if (until === null) return
+    if (bucket !== undefined)
+      this.blocked.set(bucket, Math.max(this.blocked.get(bucket) ?? 0, until))
+    if (refused) throw new RateLimited(until)
+  }
+
+  async graphql<A>(
+    host: string,
+    credential: Credential,
+    query: string,
+    variables: Readonly<Record<string, unknown>>,
+    signal?: AbortSignal,
+  ): Promise<{ readonly data: A | null; readonly errors: ReadonlyArray<GraphQLError> }> {
+    const reply = await this.request(endpoints(host).graphql, {
+      credential,
+      method: "POST",
+      json: { query, variables },
+      ...(signal === undefined ? {} : { signal }),
+    })
+    if (reply.status !== 200)
+      throw new GitHubError(reply.status, `GraphQL answered ${reply.status}`)
+    const body = (reply.body ?? {}) as { data?: A | null; errors?: ReadonlyArray<GraphQLError> }
+    const errors = body.errors ?? []
+    if (errors.some((error) => error.type === "RATE_LIMITED")) {
+      const until = this.now() + SECONDARY_WAIT_MS
+      if (credential !== null) this.blocked.set(credential.bucket, until)
+      throw new RateLimited(until)
+    }
+    return { data: body.data ?? null, errors }
+  }
+}
+
+export interface GraphQLError {
+  readonly type?: string
+  readonly path?: ReadonlyArray<string | number>
+  readonly message: string
+}
+
+/** The next page of a paginated answer, from its `Link` header. */
+export const nextPage = (link: string | null): string | null => {
+  if (link === null) return null
+  for (const part of link.split(",")) {
+    const match = /<([^>]+)>;\s*rel="next"/.exec(part)
+    if (match !== null) return match[1]!
+  }
+  return null
+}
