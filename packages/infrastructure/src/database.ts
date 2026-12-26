@@ -24,7 +24,11 @@ export const APP_ROLE = "audit_app"
 
 export interface PoolOptions {
   readonly url: Redacted.Redacted
-  /** Postgres role every connection switches to; omit to stay the login role. */
+  /**
+   * Postgres role every connection switches to; omit to stay the login role. These connections also
+   * run without JIT: the access checks are large expressions over few rows, and compiling one took
+   * about 330 ms of a 350 ms query (`bun run bench:access`).
+   */
   readonly role?: string
   readonly maxConnections?: number
 }
@@ -35,7 +39,9 @@ export const pgLayer = (options: PoolOptions) =>
     applicationName: "audit",
     maxConnections: options.maxConnections ?? 10,
     types: pgTypes,
-    ...(options.role === undefined ? {} : { startupParameters: { role: options.role } }),
+    ...(options.role === undefined
+      ? {}
+      : { startupParameters: { role: options.role, jit: "off" } }),
   })
 
 const dbLayer = Layer.effect(Db, PgDrizzle.make({ relations })).pipe(
