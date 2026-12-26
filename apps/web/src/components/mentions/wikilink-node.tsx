@@ -21,6 +21,5 @@ const WikilinkView = (props: NodeViewProps) => (
   </NodeViewWrapper>
 )
 
-/** The shared wikilink node with a React chip view (live title, navigation, create-on-click). */
 /** The wikilink chip, for `createEditorExtensions`. */
 export const wikilinkView = ReactNodeViewRenderer(WikilinkView, { as: "span" })
