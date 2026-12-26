@@ -75,7 +75,7 @@ export const createProposals = (host: ServerHost, access: Access, toolbox: Toolb
     const id = crypto.randomUUID()
     await host.db.query(
       `insert into ai_proposals (id, user_id, conversation_id, command, input, preview, subjects,
-         expires_at) values ($1, $2, $3, $4, $5::text::jsonb, $6::text::jsonb, $7, $8)`,
+         expires_at) values ($1, $2, $3, $4, $5::text::jsonb, $6::text::jsonb, $7::uuid[], $8)`,
       [
         id,
         entry.userId,

@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
 import { startTestServer, type TestServer } from "@audit/component-sdk/testing/server"
 import { join } from "node:path"
-import { scriptedModel } from "./support/model.ts"
+import { eventsOf, scriptedModel } from "./support/model.ts"
 
 setDefaultTimeout(60_000)
 
@@ -99,6 +99,46 @@ test("a model server on the own network is reached only where the operator liste
   expect(await json(await owner("GET", `${BASE}/availability`))).toMatchObject({
     available: true,
   })
+})
+
+test("the calendar's proposal arrives through assistant.tools and accepting makes the event", async () => {
+  const calendar = await json<{ id: string }>(
+    await owner("POST", "/api/components/calendar/calendars", { name: "Team", color: "#336699" }),
+  )
+  model.script.push(
+    {
+      call: {
+        name: "calendar__create_event",
+        input: {
+          calendarId: calendar.id,
+          title: "Planning",
+          startsAt: "2027-01-04T09:00:00Z",
+          endsAt: "2027-01-04T10:00:00Z",
+        },
+      },
+    },
+    { text: "Proposed." },
+  )
+  const conversation = await json<{ id: string }>(await owner("POST", `${BASE}/conversations`, {}))
+  const turn = await owner("POST", `${BASE}/conversations/${conversation.id}/messages`, {
+    text: "Plan a meeting",
+  })
+  expect(turn.status).toBe(200)
+  const events = await eventsOf(turn)
+  const proposal = events.find((event) => event.type === "proposal")
+  expect(proposal, JSON.stringify(events)).toBeDefined()
+  const accepted = await json<{ status: string; result: { itemIds: ReadonlyArray<string> } }>(
+    await owner("POST", `${BASE}/proposals/${String(proposal?.proposalId)}/accept`),
+  )
+  expect(accepted.status).toBe("approved")
+  const made = await json<ReadonlyArray<{ title: string; eventId: string }>>(
+    await owner(
+      "GET",
+      `/api/components/calendar/events?from=2027-01-04T00:00:00Z&to=2027-01-05T00:00:00Z`,
+    ),
+  )
+  expect(made.map((event) => event.title)).toContain("Planning")
+  expect(accepted.result.itemIds).toEqual(made.map((event) => event.eventId))
 })
 
 test("the person's export holds their conversations", async () => {
