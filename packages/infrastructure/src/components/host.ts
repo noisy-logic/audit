@@ -44,6 +44,7 @@ import {
   itemFor,
   itemReferences,
   itemTexts,
+  itemTextsFor,
   itemTags,
   listProjectsFor,
   moveTaskFor,
@@ -522,6 +523,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     text: async (itemIds: ReadonlyArray<string>) => {
       declared("content.read_all", "host.items.text")
       return exec(itemTexts(itemIds))
+    },
+    textFor: async (userId: string, itemIds: ReadonlyArray<string>) => {
+      declared("content.read_all", "host.items.textFor")
+      return exec(itemTextsFor(userId, itemIds))
     },
     record: (
       acting: Acting,

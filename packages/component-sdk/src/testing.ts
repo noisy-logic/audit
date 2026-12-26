@@ -851,6 +851,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
               ]
         })
       }),
+    /** `text` kept to what the person may read; `readable` already leaves deleted items out. */
+    textFor: async (userId: string, itemIds: ReadonlyArray<string>) => {
+      const texts = await items.text(itemIds)
+      const readable = new Set(await items.readable(userId, itemIds))
+      return texts.filter((item) => !item.deleted && readable.has(item.id))
+    },
     record: async (
       acting: Acting,
       itemId: string,

@@ -354,6 +354,9 @@ may read. Each of these needs a permission in `permissions`, which the owner see
   in it is filtered: before a person sees anything drawn from it, keep only what
   `host.items.readable(userId, itemIds)` returns for them; for its own tables,
   `host.items.readableSql(userId, column)` does the same inside a query.
+- `host.items.textFor(userId, itemIds)` (`content.read_all`) is `text` filtered by the host:
+  only the items the person may read and that are not deleted, and of a thread only the replies
+  they may read. Use it whenever the text goes into an answer for one person.
 - `ItemsIndexed` (`content.read_all`) tells it which items had their text derived again and why:
   `changed` (an edit), `reindex` (an admin rebuilt the search index) or `restored` (back from
   the bin), or that they are gone for good: `purged` (retention emptied them from the bin; delete

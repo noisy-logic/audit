@@ -128,6 +128,27 @@ test("it reads any item's text as the system, and answers each person from what 
   ])
 })
 
+test("textFor answers only what the person may read, and nothing deleted", async () => {
+  const askFor = async (cookie: string, itemIds: ReadonlyArray<string>) =>
+    json<ReadonlyArray<{ id: string; text: string; replies: number }>>(
+      await as(server, cookie).post("/api/components/rooms/ask-for", { itemIds }),
+    )
+  const trashed = (
+    await json<{ id: string }>(
+      await owner().post("/api/docs", { parentId: WORKSPACE_SPACE_ID, title: "Trashed" }),
+    )
+  ).id
+  expect((await owner().post(`/api/docs/${trashed}/delete`, {})).ok).toBe(true)
+
+  expect((await askFor(gus.cookie, [taskId, bookingId, trashed])).map((item) => item.id)).toEqual([
+    taskId,
+  ])
+  expect(
+    (await askFor(server.ownerCookie, [taskId, bookingId, trashed])).map((item) => item.id),
+  ).toEqual(expect.arrayContaining([taskId, bookingId]))
+  expect(await askFor(server.ownerCookie, [trashed])).toEqual([])
+})
+
 test("it hears what was indexed and why: an edit, then a restore", async () => {
   expect((await heard(taskId, "changed")).map((row) => row.item_type)).toContain("task")
   expect((await heard(bookingId, "changed")).map((row) => row.item_type)).toContain("rooms:booking")

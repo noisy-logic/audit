@@ -777,6 +777,15 @@ export interface ItemsService {
    */
   readonly text: (itemIds: ReadonlyArray<string>) => Promise<ReadonlyArray<ItemText>>
   /**
+   * `text` as a person may see it: only the items `userId` may read and that are not deleted, and
+   * of a thread only the replies they may read. Needs `content.read_all` too. The safe way to
+   * read text for an answer to one person.
+   */
+  readonly textFor: (
+    userId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<ItemText>>
+  /**
    * A SQL condition, true where the person may read the item whose id is in `column` (such as
    * `t.item_id`), for the component's own list queries: `where ${host.items.readableSql(...)}`.
    */

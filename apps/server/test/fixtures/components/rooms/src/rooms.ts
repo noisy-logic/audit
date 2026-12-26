@@ -430,6 +430,15 @@ const register = (host: ServerHost) => {
     })
   })
 
+  // The same, filtered by the host: only what the person may read, nothing deleted.
+  host.http.route("POST", "/ask-for", async ({ request, user }) => {
+    const { itemIds } = (await request.json()) as { itemIds: ReadonlyArray<string> }
+    const texts = await host.items.textFor(user.id, itemIds)
+    return json(
+      texts.map((item) => ({ id: item.id, text: item.text, replies: item.replies.length })),
+    )
+  })
+
   // An answer token by token, until it is done or the person's access ends.
   host.http.route("GET", "/stream", async () => {
     let timer: Timer | undefined
