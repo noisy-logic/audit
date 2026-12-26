@@ -235,6 +235,9 @@ const localized = (text: LocalizedText): { readonly en: string } & Record<string
     ? { en: text }
     : (text as { readonly en: string } & Record<string, string>)
 
+/** An alias path with its parameters unnamed: `/r/:id` and `/r/:key` serve the same paths. */
+const aliasShape = (path: string) => path.replaceAll(/:[^/]+/g, ":")
+
 /** Which editable fields each before-hook may answer, and the value kind of each. */
 const HOOK_FIELDS: Readonly<Record<string, ReadonlyArray<string>>> = {
   "message.beforeCreate": ["markdown"],
@@ -365,9 +368,32 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         return dir
       }
 
-      /** The running provider of `service`. */
+      /**
+       * Providers loaded, not activated, for a one-off command or demo data of a component that
+       * requires them (see `withLoaded`).
+       */
+      const lent = new Map<string, Running>()
+
+      /** The running (or lent) provider of `service`. */
       const provider = (service: string) =>
-        [...running.values()].find((entry) => entry.services.has(service) && !entry.closed)
+        [...running.values(), ...lent.values()].find(
+          (entry) => entry.services.has(service) && !entry.closed,
+        )
+
+      /** Why one of `manifest`'s aliases cannot be served: another running component serves it. */
+      const aliasTaken = (manifest: ComponentToRun["manifest"]) => {
+        for (const alias of manifest.contributes?.aliases ?? []) {
+          const other = [...running.values()].find(
+            (entry) =>
+              entry.id !== manifest.id &&
+              (entry.manifest.contributes?.aliases ?? []).some(
+                (served) => aliasShape(served.path) === aliasShape(alias.path),
+              ),
+          )
+          if (other !== undefined) return `Its alias ${alias.path} is already served by ${other.id}`
+        }
+        return null
+      }
 
       const hostContext = {
         limits,
@@ -674,6 +700,11 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           if (loaded !== undefined) await close(loaded.entry)
           return { _tag: "Blocked", message: blocked }
         }
+        const taken = aliasTaken(component.manifest)
+        if (taken !== null) {
+          if (loaded !== undefined) await close(loaded.entry)
+          throw new Error(taken)
+        }
         await deactivate(component.id)
         const { entry, server } = loaded ?? (await load(component))
         try {
@@ -695,19 +726,45 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
 
       /**
        * Runs `work` on a component loaded and registered in core but not activated, then closes
-       * it: its operator commands and demo data, which must not start its background work.
+       * it: its operator commands and demo data, which must not start its background work. The
+       * providers of the services it requires, and theirs in turn, are loaded the same way where
+       * they are not running, so it can call them.
        */
       const withLoaded = async (
         component: ComponentToRun,
         work: (entry: Running) => Promise<void>,
       ) => {
-        const { entry } = await load(component)
+        const wanted = (await runEffect(store.list())).filter(
+          (row) => row.status === "enabled" || row.status === "failed" || row.status === "blocked",
+        )
+        const borrowed: Array<Running> = []
+        const lend = async (manifest: ComponentToRun["manifest"]) => {
+          for (const service of Object.keys(manifest.requires ?? {})) {
+            if (provider(service) !== undefined) continue
+            const row = wanted.find((candidate) => candidate.manifest.provides?.[service])
+            if (row === undefined || row.id === component.id || lent.has(row.id)) continue
+            const { entry } = await load(row)
+            entry.phase = "active"
+            lent.set(row.id, entry)
+            borrowed.push(entry)
+            await lend(row.manifest)
+          }
+        }
         try {
-          await registerInCore(entry)
-          entry.phase = "active"
-          await work(entry)
+          await lend(component.manifest)
+          const { entry } = await load(component)
+          try {
+            await registerInCore(entry)
+            entry.phase = "active"
+            await work(entry)
+          } finally {
+            await close(entry)
+          }
         } finally {
-          await close(entry)
+          for (const entry of borrowed) {
+            lent.delete(entry.id)
+            await close(entry)
+          }
         }
       }
 
