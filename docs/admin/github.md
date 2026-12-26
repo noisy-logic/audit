@@ -103,8 +103,11 @@ doc or task) and the GitHub thing:
 Whether a person may see a card is decided before anything of it is fetched: from what Audit knows
 to be public, and otherwise with the person's own token alone. Only then is the content fetched,
 with the installation's token, and cached once for everyone. A person's answer is kept for at most
-10 minutes (one minute when events do not arrive); membership, repository and installation events
-drop those answers at once. When anything fails, the card is hidden.
+10 minutes in all, Audit's own caches together, and for one minute when no events about that
+repository arrive: in polling mode, for an app whose events fail while another's work, and for a
+repository outside every installation. Membership, repository and installation events drop those
+answers at once, also ones GitHub was giving at that moment. When anything fails, the card is
+hidden.
 
 A private item and one that does not exist look the same to someone who cannot see them: the same
 answer (the plain address, or the offer to connect an account), at the same cost. People without a

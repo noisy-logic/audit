@@ -1,13 +1,14 @@
 /**
  * Webhook deliveries. A delivery is verified over its raw bytes (HMAC-SHA256 with the app's
- * webhook secret, compared in constant time) before anything parses it, stored once (by its
- * delivery id, and by its body's hash so a captured body sent again under a new id is dropped),
- * and handled later by the `process` job, which takes one delivery at a time. The same table
+ * webhook secret, compared in constant time) before anything parses it, stored once by its
+ * delivery id (GitHub sends identical bodies for events that happen again, such as a person
+ * removed a second time; a body replayed under a new id only makes cards be fetched again), and
+ * handled later by the `process` job, which takes one delivery at a time. The same table
  * takes deliveries read back from the app's delivery log, so a delivery that reached us both
  * ways is handled once. A delivery that fails waits, with back-off, while the ones behind it go on.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
-import { createHash, createHmac, timingSafeEqual } from "node:crypto"
+import { createHmac, timingSafeEqual } from "node:crypto"
 import { changesAccess } from "./events.ts"
 
 export const PROCESS_JOB = "process"
@@ -40,18 +41,14 @@ export class Deliveries {
   constructor(private readonly host: ServerHost) {}
 
   /** Stores a delivery unless it is known; `true` when it is new. */
-  async accept(
-    delivery: Delivery & { readonly body: Uint8Array | string; readonly source: "webhook" | "log" },
-  ): Promise<boolean> {
-    const hash = createHash("sha256").update(delivery.body).digest("hex")
+  async accept(delivery: Delivery & { readonly source: "webhook" | "log" }): Promise<boolean> {
     const inserted = await this.host.db.query(
-      `insert into deliveries (id, app, event, body_hash, payload, source) values ($1, $2, $3, $4, $5::text::jsonb, $6)
-       on conflict do nothing returning id`,
+      `insert into deliveries (id, app, event, payload, source) values ($1, $2, $3, $4::text::jsonb, $5)
+       on conflict (id) do nothing returning id`,
       [
         delivery.id,
         delivery.app,
         delivery.event,
-        hash,
         JSON.stringify(delivery.payload),
         delivery.source,
       ],

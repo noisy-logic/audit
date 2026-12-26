@@ -106,7 +106,9 @@ test("a refresh in flight while the person links another GitHub account never st
   expire(mia)
   const atGitHub = Promise.withResolvers<void>()
   const held = Promise.withResolvers<void>()
-  fake.beforeRefresh = () => {
+  fake.gate = (path) => {
+    if (path !== "/login/oauth/access_token") return undefined
+    fake.gate = null
     atGitHub.resolve()
     return held.promise
   }
@@ -120,7 +122,6 @@ test("a refresh in flight while the person links another GitHub account never st
   await Bun.sleep(200)
   held.resolve()
   await Promise.all([viewing, relinking])
-  fake.beforeRefresh = null
   const sealed = JSON.parse(host.userSecretValues.get(`${mia.id}:token.${appId}`)!) as {
     access: string
   }

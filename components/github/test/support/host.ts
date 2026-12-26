@@ -4,7 +4,7 @@
  * through registering the app and installing it.
  */
 import { join } from "node:path"
-import { type ComponentUser } from "@audit/component-sdk/server"
+import { type ComponentUser, type LinkProvider } from "@audit/component-sdk/server"
 import { createTestHost, member, readManifest, type TestHost } from "@audit/component-sdk/testing"
 import { expect } from "bun:test"
 import { createGitHubServer } from "../../src/github.ts"
@@ -25,8 +25,23 @@ export const makeHost = async (fake: FakeGitHub, timings: Partial<GitHubTimings>
   // Webhooks the fake sends land on the component's hook route.
   fake.send = (url, init) =>
     host.callHook("POST", new URL(url).pathname.slice("/hooks/github".length), init)
-  const stop = await host.start(createGitHubServer({ transport: fake.transport, timings }))
-  return { host, stop }
+  const server = createGitHubServer({ transport: fake.transport, timings })
+  let provider: LinkProvider | undefined
+  // The provider itself, for what the host does not show: how long it may keep an answer.
+  const stop = await host.start({
+    activate: (given) =>
+      server.activate!({
+        ...given,
+        links: {
+          ...given.links,
+          provide: (id, found) => {
+            provider = found
+            given.links.provide(id, found)
+          },
+        },
+      }),
+  })
+  return { host, stop, provider: () => provider! }
 }
 
 /** The browser's cookie from a response, as a `cookie` header. */

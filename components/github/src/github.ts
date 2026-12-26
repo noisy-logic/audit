@@ -18,7 +18,7 @@ import { Installations } from "./installations.ts"
 import { linkProvider, LOOKUP_JOB, type Lookup } from "./links.ts"
 import { DEFAULT_TIMINGS, type GitHubOptions } from "./options.ts"
 import { Policy } from "./policy.ts"
-import { Repositories } from "./repositories.ts"
+import { Repositories, type Repository } from "./repositories.ts"
 import { registerRoutes } from "./routes.ts"
 import { States } from "./states.ts"
 import { Sync, SYNC_JOB } from "./sync.ts"
@@ -40,19 +40,19 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
     const apps = new Apps(host, client, timings, now)
     const repositories = new Repositories(host, apps)
     const deliveries = new Deliveries(host)
-    // Cards and answers about visibility live longer while events of their host arrive.
-    const eventsFlow = (name: string) => sync.eventsFlow(name)
+    // Cards and answers about visibility live longer while events about their repository arrive.
+    const eventsReach = (repository: Repository | null) => sync.eventsReach(repository)
     const accounts = new Accounts(host, apps, timings, now, async (userId) => {
       await visibility.forget({ userId })
       await host.links.invalidateViewer(userId, LINK)
     })
-    const visibility = new Visibility(host, apps, accounts, repositories, timings, now, eventsFlow)
+    const visibility = new Visibility(host, apps, accounts, repositories, timings, now, eventsReach)
     const cards = new Cards(
       host,
       apps,
       repositories,
-      async (name) =>
-        (await eventsFlow(name)) ? timings.cardWithEventsMs : timings.cardWithoutEventsMs,
+      async (repository) =>
+        (await eventsReach(repository)) ? timings.cardWithEventsMs : timings.cardWithoutEventsMs,
       now,
     )
     const changedHost = async (name: string) => {
@@ -79,7 +79,7 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
 
     host.links.provide(
       LINK,
-      linkProvider({ host, apps, accounts, repositories, cards, visibility, policy, eventsFlow }),
+      linkProvider({ host, apps, accounts, repositories, cards, visibility, policy, eventsReach }),
     )
 
     host.http.hook(
@@ -104,7 +104,7 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
           return new Response(null, { status: 400 })
         }
         await host.db.query("update apps set last_webhook_at = now() where id = $1", [app.id])
-        await deliveries.accept({ id, app: app.id, event, payload, body: raw, source: "webhook" })
+        await deliveries.accept({ id, app: app.id, event, payload, source: "webhook" })
         return new Response(null, { status: 202 })
       },
       { maxBodyBytes: WEBHOOK_BYTES },

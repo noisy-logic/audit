@@ -147,8 +147,11 @@ export class FakeGitHub {
   notModified = 0
   /** Refresh requests answered, to count refreshes. */
   refreshes = 0
-  /** Awaited before a refresh request is answered, to hold one in flight. */
-  beforeRefresh: (() => Promise<void>) | null = null
+  /**
+   * Awaited once a request's answer is made and before it is sent, by its path below the API's
+   * base: holds an answer in flight while things change.
+   */
+  gate: ((path: string) => Promise<void> | undefined) | null = null
 
   constructor(readonly host: string) {
     this.server = Bun.serve({
@@ -450,6 +453,7 @@ export class FakeGitHub {
         : await this.web(request, path)
     answer.headers.set("x-ratelimit-remaining", "4999")
     answer.headers.set("x-ratelimit-reset", String(Math.floor(Date.now() / 1000) + 3600))
+    await this.gate?.(path)
     return answer
   }
 
@@ -549,7 +553,6 @@ export class FakeGitHub {
       let user: number
       if (form.get("grant_type") === "refresh_token") {
         this.refreshes++
-        await this.beforeRefresh?.()
         const refresh = this.refreshTokens.get(form.get("refresh_token") ?? "")
         if (refresh === undefined || refresh.used)
           return Response.json({ error: "bad_refresh_token" })

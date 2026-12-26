@@ -14,6 +14,7 @@ import { endpoints, nextPage } from "./client.ts"
 import type { Deliveries } from "./deliveries.ts"
 import type { Events } from "./events.ts"
 import type { GitHubTimings } from "./options.ts"
+import type { Repository } from "./repositories.ts"
 
 export const SYNC_JOB = "sync"
 
@@ -100,13 +101,22 @@ export class Sync {
     return healthOf(row!, this.timings, this.now())
   }
 
-  /** Whether events reach this server for a host (webhooks or the log), so cards can live long. */
-  async eventsFlow(host: string): Promise<boolean> {
-    const rows = await this.host.db.query<HealthRow>("select * from apps where host = $1", [host])
-    return rows.some((row) => {
-      const mode = healthOf(row, this.timings, this.now()).mode
-      return mode === "webhooks" || mode === "delivery_log"
-    })
+  /**
+   * Whether events about a repository reach this server (webhooks or the log of the app whose
+   * installation reads it), so its cards and answers can live long. None come for a repository
+   * outside every installation, nor through another app that works.
+   */
+  async eventsReach(repository: Repository | null): Promise<boolean> {
+    if (repository === null || repository.app === null || repository.installation === null)
+      return false
+    const [row] = await this.host.db.query<HealthRow>(
+      `select a.* from apps a join installations i on i.app = a.id
+       where a.id = $1 and i.id = $2 and i.confirmed_at is not null and not i.suspended`,
+      [repository.app, repository.installation],
+    )
+    if (row === undefined) return false
+    const mode = healthOf(row, this.timings, this.now()).mode
+    return mode === "webhooks" || mode === "delivery_log"
   }
 
   async run(signal: AbortSignal): Promise<void> {
@@ -173,7 +183,6 @@ export class Sync {
           app: app.id,
           event: entry.event,
           payload,
-          body: JSON.stringify(payload),
           source: "log",
         })
       }

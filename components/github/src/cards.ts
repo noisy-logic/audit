@@ -191,8 +191,8 @@ export class Cards {
     private readonly host: ServerHost,
     private readonly apps: Apps,
     private readonly repositories: Repositories,
-    /** How long a card of this host is reused now. */
-    private readonly freshMs: (host: string) => Promise<number>,
+    /** How long a card of this repository is reused now: long only while its events arrive. */
+    private readonly freshMs: (repository: Repository) => Promise<number>,
     private readonly now: () => number,
   ) {}
 
@@ -218,10 +218,12 @@ export class Cards {
     }> = []
     for (const [key, target] of targets) {
       const row = cached.get(key)
-      const freshMs = await this.freshMs(target.host)
-      if (row !== undefined && !row.stale && row.fetched_at.getTime() + freshMs > this.now()) {
+      if (row !== undefined && !row.stale) {
         const repository = await this.repositories.byId(row.host, Number(row.repository))
-        if (repository !== null) {
+        if (
+          repository !== null &&
+          row.fetched_at.getTime() + (await this.freshMs(repository)) > this.now()
+        ) {
           result.set(key, { repository, card: row.missing ? null : row.card, number: row.number })
           continue
         }

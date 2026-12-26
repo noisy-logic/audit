@@ -134,6 +134,13 @@ create table visibility (
   primary key (user_id, host, ref)
 );
 
+-- Raised each time answers about a host (`host:<name>`) or a person (`user:<id>`) are dropped: an
+-- answer GitHub gave before is not stored after.
+create table generations (
+  scope text primary key,
+  value bigint not null
+);
+
 -- The content cache: one card per key, fetched with the installation's token.
 create table cards (
   key text primary key,
@@ -152,13 +159,13 @@ create table cards (
 
 create index cards_repository on cards (host, repository, number);
 
--- Webhook deliveries, from GitHub or read back from the delivery log: the id and the body's
--- hash deduplicate; the payload is dropped once handled.
+-- Webhook deliveries, from GitHub or read back from the delivery log, deduplicated by their id
+-- only: GitHub sends identical bodies for events that happen again, and handlers only fetch again,
+-- so a replayed body does nothing. The payload is dropped once handled.
 create table deliveries (
   id text primary key,
   app uuid not null references apps (id) on delete cascade,
   event text not null,
-  body_hash text not null unique,
   payload jsonb,
   source text not null check (source in ('webhook', 'log')),
   received_at timestamptz not null default now(),

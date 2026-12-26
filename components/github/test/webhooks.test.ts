@@ -5,7 +5,7 @@
  * back from the delivery log, and polling when the log cannot be read either.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import type { ComponentUser } from "@audit/component-sdk/server"
+import type { ComponentUser, LinkProvider } from "@audit/component-sdk/server"
 import { FakeGitHub, type FakeItem, type FakeRepo, type FakeUser } from "./support/fake-github.ts"
 import {
   connect,
@@ -27,10 +27,11 @@ let bug: FakeItem
 let mia: ComponentUser
 let miaGitHub: FakeUser
 let installation: number
+let provider: () => LinkProvider
 
 beforeEach(async () => {
   fake = new FakeGitHub("github.com")
-  ;({ host, stop } = await makeHost(fake))
+  ;({ host, stop, provider } = await makeHost(fake))
   const octo = fake.user("octo")
   miaGitHub = fake.user("mia-gh")
   api = fake.repo("octo", "api")
@@ -86,7 +87,7 @@ test("a webhook signed with another secret, or not at all, is refused before it 
   expect(await deliveries()).toEqual([])
 })
 
-test("a delivery is handled once: replays under the same id or with the same body are dropped", async () => {
+test("a delivery is handled once: replays under the same id are dropped", async () => {
   expect(await view("https://github.com/octo/api/issues/1")).toMatchObject({
     card: { status: { label: "Open" } },
   })
@@ -94,8 +95,10 @@ test("a delivery is handled once: replays under the same id or with the same bod
   const guid = await fake.deliver("issues", issuePayload(api, bug, "closed"))
   const body = JSON.stringify(fake.log[0]!.payload)
   expect(await fake.redeliver(guid)).toBe(202)
-  expect((await fake.post(crypto.randomUUID(), "issues", body)).status).toBe(202)
   expect(await deliveries()).toHaveLength(1)
+  // The same body under a new id is another delivery: it only fetches the card again.
+  expect((await fake.post(crypto.randomUUID(), "issues", body)).status).toBe(202)
+  expect(await deliveries()).toHaveLength(2)
   await host.runJobs()
   expect(await view("https://github.com/octo/api/issues/1")).toMatchObject({
     card: { status: { label: "Closed as completed" } },
@@ -261,6 +264,82 @@ test("public repositories are checked again from time to time, without any event
   await host.sql.unsafe("update repositories set checked_at = now() - interval '2 hours'")
   await sync()
   expect(await view(address, bo)).toMatchObject({ state: "connect" })
+})
+
+test("someone removed twice, with identical bodies, loses access the second time too", async () => {
+  const address = "https://github.com/octo/vault/issues/1"
+  const membership = (action: string) => ({
+    action,
+    installation: { id: installation },
+    repository: fake.repoPayload(vault),
+    member: { id: miaGitHub.id, login: miaGitHub.login },
+  })
+  expect(await view(address)).toMatchObject({ state: "visible" })
+  vault.collaborators.delete(miaGitHub.id)
+  await fake.deliver("member", membership("removed"))
+  await host.runJobs()
+  expect(await view(address)).toEqual({ state: "hidden" })
+  vault.collaborators.add(miaGitHub.id)
+  await fake.deliver("member", membership("added"))
+  await host.runJobs()
+  expect(await view(address)).toMatchObject({ state: "visible" })
+  vault.collaborators.delete(miaGitHub.id)
+  await fake.deliver("member", membership("removed"))
+  await host.runJobs()
+  expect(await view(address)).toEqual({ state: "hidden" })
+})
+
+test("an answer GitHub gave before access was removed is not kept after", async () => {
+  const address = "https://github.com/octo/vault/issues/1"
+  const asked = Promise.withResolvers<void>()
+  const held = Promise.withResolvers<void>()
+  fake.gate = (path) => {
+    if (path !== `/repositories/${vault.id}`) return undefined
+    fake.gate = null
+    asked.resolve()
+    return held.promise
+  }
+  const viewing = view(address)
+  await asked.promise
+  vault.collaborators.delete(miaGitHub.id)
+  await fake.deliver("member", {
+    action: "removed",
+    installation: { id: installation },
+    repository: fake.repoPayload(vault),
+    member: { id: miaGitHub.id, login: miaGitHub.login },
+  })
+  await host.runJobs()
+  held.resolve()
+  await viewing
+  expect(await view(address)).toEqual({ state: "hidden" })
+})
+
+test("the host keeps a person's answer no longer than it holds underneath", async () => {
+  const key = host.linkKey("https://github.com/octo/vault/issues/1")!.split(":").slice(2).join(":")
+  await fake.deliver("ping", { zen: "Design for failure." })
+  const ask = async () =>
+    (await provider().resolve([key], mia.id, AbortSignal.timeout(5000)))[key] as {
+      maxAgeSeconds?: number
+    }
+  expect((await ask()).maxAgeSeconds).toBe(300)
+  // Eight of its ten minutes have passed: the host may keep it two more, not five.
+  await host.sql.unsafe("update visibility set checked_at = now() - interval '8 minutes'")
+  expect((await ask()).maxAgeSeconds).toBeLessThanOrEqual(120)
+})
+
+test("a public repository outside every installation has no events: its card lives a minute", async () => {
+  const bo = member("Bo")
+  host.people.add(bo)
+  await fake.deliver("ping", { zen: "Mind your words, they are important." })
+  const outside = fake.repo("someone", "lib")
+  const item = fake.item(outside, { title: "Before" })
+  const address = "https://github.com/someone/lib/issues/1"
+  await view(address, bo)
+  await host.runJobs()
+  expect(await view(address, bo)).toMatchObject({ card: { title: "Before" } })
+  fake.touch(item, { title: "After" })
+  await host.sql.unsafe("update cards set fetched_at = now() - interval '2 minutes'")
+  expect(await view(address, bo)).toMatchObject({ card: { title: "After" } })
 })
 
 test("a repository removed from the installation drops what anyone saw of it", async () => {

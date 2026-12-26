@@ -20,8 +20,8 @@ import type { GqlIssue, GqlPull } from "./graphql.ts"
 import { SEARCH } from "./graphql.ts"
 import { formatKey, parseAddress, parseKey, repoPart, type RepoName, type Target } from "./keys.ts"
 import type { Policy } from "./policy.ts"
-import type { Repositories } from "./repositories.ts"
-import type { Seen, Visibility } from "./visibility.ts"
+import type { Repositories, Repository } from "./repositories.ts"
+import type { Decision, Visibility } from "./visibility.ts"
 
 const CONNECT_LABEL: Readonly<Record<string, string>> = {
   en: "Connect GitHub to see this",
@@ -51,7 +51,7 @@ export interface LinkDeps {
   readonly cards: Cards
   readonly visibility: Visibility
   readonly policy: Policy
-  readonly eventsFlow: (host: string) => Promise<boolean>
+  readonly eventsReach: (repository: Repository | null) => Promise<boolean>
 }
 
 export const linkProvider = (deps: LinkDeps): LinkProvider => ({
@@ -68,48 +68,57 @@ export const linkProvider = (deps: LinkDeps): LinkProvider => ({
     const mayConnect = await deps.policy.mayConnect(person)
     // Per repository in this call; `public` is decided again if fetching finds it closed, and
     // `null` means it failed.
-    const decided = new Map<string, Seen | null>()
-    const decide = async (host: string, repo: RepoName): Promise<Seen | null> => {
+    const decided = new Map<string, Decision | null>()
+    const decide = async (host: string, repo: RepoName): Promise<Decision | null> => {
       const id = "id" in repo ? repo.id : deps.repositories.idOf(host, repo.owner, repo.name)
       const ref = `${host}/${repoPart(id === undefined ? repo : { id })}`
       const earlier = decided.get(ref)
       if (earlier !== undefined) return earlier
-      let seen: Seen | null
+      let decision: Decision | null
       try {
-        seen = await deps.visibility.decide(userId, host, repo, signal)
+        decision = await deps.visibility.decide(userId, host, repo, signal)
       } catch (error) {
         deps.host.log.warn("Checking what a person may see on GitHub failed", {
           error: String(error),
         })
-        seen = null
+        decision = null
       }
-      decided.set(ref, seen)
-      return seen
+      decided.set(ref, decision)
+      return decision
     }
-    const maxAgeSeconds = async (host: string) =>
-      (await deps.eventsFlow(host)) ? MAX_AGE_WITH_EVENTS : MAX_AGE
+    // The host keeps an answer no longer than the person's answer underneath still holds.
+    const maxAgeSeconds = async (repository: Repository | null, until: number | null) => {
+      const longest = (await deps.eventsReach(repository)) ? MAX_AGE_WITH_EVENTS : MAX_AGE
+      return until === null
+        ? longest
+        : Math.max(0, Math.min(longest, Math.floor((until - Date.now()) / 1000)))
+    }
     // Private, missing, or not known here: the same answer, with nothing naming the repository.
-    const notShown = async (seen: Seen, host: string): Promise<LinkResolution> =>
-      seen === "connect" && mayConnect
+    const notShown = async (
+      decision: Decision,
+      host: string,
+      repository: Repository | null,
+    ): Promise<LinkResolution> =>
+      decision.seen === "connect" && mayConnect
         ? {
             state: "connect",
             label: CONNECT_LABEL[person.locale] ?? CONNECT_LABEL.en!,
             path: `/connect?host=${encodeURIComponent(host)}`,
           }
-        : { state: "hidden", maxAgeSeconds: await maxAgeSeconds(host) }
+        : { state: "hidden", maxAgeSeconds: await maxAgeSeconds(repository, decision.until) }
     const answers: Record<string, LinkResolution> = {}
     const allowed = new Map<string, Target>()
     for (const key of keys) {
       const target = parseKey(key)
       if (target === null || !deps.policy.hosts.has(target.host)) continue
-      const seen = await decide(target.host, target.repo)
-      if (seen === null) continue
-      if (seen === "visible" || seen === "public") {
+      const decision = await decide(target.host, target.repo)
+      if (decision === null) continue
+      if (decision.seen === "visible" || decision.seen === "public") {
         allowed.set(key, target)
         continue
       }
-      answers[key] = await notShown(seen, target.host)
-      if (seen === "connect") {
+      answers[key] = await notShown(decision, target.host, null)
+      if (decision.seen === "connect") {
         // A public repository nobody here knew yet shows once looked up, behind the answer.
         const lookup: Lookup = { host: target.host, repo: target.repo, key }
         await deps.host.jobs.enqueue(LOOKUP_JOB, lookup, {
@@ -120,25 +129,25 @@ export const linkProvider = (deps: LinkDeps): LinkProvider => ({
     for (const [key, content] of await deps.cards.get(allowed, signal)) {
       const repository = content.repository
       if (content.card === null) {
-        answers[key] = { state: "hidden", maxAgeSeconds: await maxAgeSeconds(repository.host) }
+        answers[key] = { state: "hidden", maxAgeSeconds: await maxAgeSeconds(repository, null) }
         continue
       }
       // Moved to another repository, or found closed while fetching: decided where it is now.
-      let seen = await decide(repository.host, repository)
-      if (seen === "public" && repository.private !== false) {
+      let decision = await decide(repository.host, repository)
+      if (decision?.seen === "public" && repository.private !== false) {
         decided.delete(`${repository.host}/@${repository.id}`)
-        seen = await decide(repository.host, repository)
+        decision = await decide(repository.host, repository)
       }
-      if (seen === null) continue
+      if (decision === null) continue
       answers[key] =
-        seen === "visible" || seen === "public"
+        decision.seen === "visible" || decision.seen === "public"
           ? {
               state: "visible",
               card: content.card,
               resource: `${repository.host}/@${repository.id}`,
-              maxAgeSeconds: await maxAgeSeconds(repository.host),
+              maxAgeSeconds: await maxAgeSeconds(repository, decision.until),
             }
-          : await notShown(seen, repository.host)
+          : await notShown(decision, repository.host, repository)
     }
     return answers
   },
