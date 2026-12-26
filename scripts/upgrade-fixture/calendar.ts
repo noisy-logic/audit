@@ -138,13 +138,19 @@ export const compareSchemas = (
     ]
   })
 
-/** The reminders of `eventId` people received, and its reminder jobs still queued (other jobs name it too). */
+/**
+ * The reminders of `eventId` people received, whether the built-in calendar sent them or the
+ * component (whose group keys core scopes as `component:calendar:…`), and its reminder jobs still
+ * queued (other jobs name it too).
+ */
 export const readReminders = async (databaseUrl: string, eventId: string) => {
   const sql = new SQL(databaseUrl)
   try {
     const sent = await sql<Array<{ user_id: string; group_key: string }>>`
       select user_id::text, group_key from public.notifications
-      where kind = 'event_reminder' and group_key like ${`event_reminder:${eventId}:%`}
+      where kind = 'event_reminder'
+        and (group_key like ${`event_reminder:${eventId}:%`}
+          or group_key like ${`component:calendar:event_reminder:${eventId}:%`})
       order by group_key, user_id`
     const queued = await sql<Array<{ start_after: Date; data: string }>>`
       select start_after, data::text from pgboss.job

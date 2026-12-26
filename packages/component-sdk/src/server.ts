@@ -775,7 +775,9 @@ export interface ItemsService {
     patch: { readonly title?: string; readonly restricted?: boolean },
     options?: { readonly version?: number },
   ) => Promise<number>
-  /** Soft-deletes; core's retention purges it later, with what lies under it. */
+  /**
+   * Soft-deletes it and what lies under it, under one time; core's retention purges them later.
+   */
   readonly remove: (as: Acting, itemId: string) => Promise<void>
   readonly grant: (
     as: Acting,

@@ -13,6 +13,7 @@
  *
  * See docs/operations/restore-drill.md.
  */
+import { SQL } from "bun"
 import { cp, readdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 import {
@@ -58,9 +59,11 @@ const fixtureDir = join(root, "scripts/upgrade-fixture/v2.1.0")
 const source = databaseName("upgrade_src")
 const target = databaseName("upgrade_dst")
 const released = databaseName("upgrade_fixture")
-// The fixture as v2.1.0 left it, never migrated, and one migrated fresh.
+// The fixture as v2.1.0 left it, never migrated; one migrated fresh; one whose reminder fell due while
+// it was down.
 const unmigrated = databaseName("upgrade_raw")
 const fresh = databaseName("upgrade_fresh")
+const lapsed = databaseName("upgrade_lapsed")
 /** The fixture's events with reminders: a series queued for 2099, and one reminded before the backup. */
 const QUEUED_SERIES = "01a2b297-93c1-77a7-a2f5-200ff3da82c3"
 const REMINDED_EVENT = "01a2b297-941c-772f-82f9-7e6a0ab3d3e3"
@@ -75,6 +78,15 @@ const restoreDump = async (dump: string, url: string) => {
     stderr: "inherit",
   })
   if ((await child.exited) !== 0) throw new Error(`pg_restore of ${dump} failed`)
+}
+
+const withSql = async (url: string, work: (sql: SQL) => Promise<void>) => {
+  const sql = new SQL(url)
+  try {
+    await work(sql)
+  } finally {
+    await sql.close()
+  }
 }
 
 /**
@@ -266,6 +278,40 @@ try {
     [QUEUED_SERIES]: { sent: 0, queued: 2 },
   })
 
+  // The reminded event moved to have started five minutes ago, with its reminder still queued as
+  // v2.1.0 had it a minute before: the server was down from then until after the upgrade. Once the
+  // event is over, nobody would be reminded (the component's tests show that).
+  step("a reminder that fell due while the server was down arrives once")
+  await createDatabase(lapsed)
+  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(lapsed))
+  await withSql(databaseUrl(lapsed), async (sql) => {
+    const startsAt = new Date(Math.floor(Date.now() / 60_000) * 60_000 - 5 * 60_000)
+    const endsAt = new Date(startsAt.getTime() + 60 * 60_000)
+    await sql`delete from notifications where kind = 'event_reminder'`
+    await sql`update events set starts_at = ${startsAt}, ends_at = ${endsAt} where id = ${REMINDED_EVENT}`
+    await sql`update pgboss.job set state = 'created', completed_on = null,
+        start_after = ${new Date(startsAt.getTime() - 60_000)},
+        singleton_key = ${`${REMINDED_EVENT}:1:${startsAt.getTime()}`},
+        data = jsonb_set(data, '{startsAt}', to_jsonb(${startsAt.toISOString()}::text))
+      where name = 'calendar.reminder' and data ->> 'eventId' = ${REMINDED_EVENT}`
+  })
+  const lapsedPort = freePort()
+  const lapsedData = await tempDir("upgrade-lapsed")
+  dirs.push(lapsedData)
+  const lapsedEnv = appEnv({
+    database: databaseUrl(lapsed),
+    dataDir: lapsedData,
+    port: lapsedPort,
+    componentsDir: components,
+  })
+  await runCli(["migrate"], lapsedEnv)
+  const lapsedServer = await startServer(lapsedEnv, `http://127.0.0.1:${lapsedPort}`)
+  try {
+    await checkReminders(databaseUrl(lapsed), { [REMINDED_EVENT]: { sent: 1, queued: 0 } })
+  } finally {
+    await lapsedServer.stop()
+  }
+
   step("sign in with the credentials v2.1.0 issued")
   const credentials = (await Bun.file(join(fixtureDir, "auth.json")).json()) as AuthFixture
   const signIns = await checkCredentials(origin, credentials)
@@ -303,6 +349,7 @@ try {
   await dropDatabase(released)
   await dropDatabase(unmigrated)
   await dropDatabase(fresh)
+  await dropDatabase(lapsed)
   for (const dir of dirs) await removeDir(dir)
 }
 

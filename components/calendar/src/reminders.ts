@@ -4,6 +4,10 @@
  * the reminder still exists before it reminds anyone, so changes and deletions need not find the
  * jobs they make stale. Who was reminded is kept (`reminders_sent`): a run that comes again (a
  * retry, a reschedule) reminds nobody twice.
+ *
+ * A reminder whose time passed while the server was down runs once it is back (the queue keeps
+ * overdue jobs), unless its occurrence has ended by then: a reminder of a meeting that is over
+ * tells nobody anything. The built-in calendar sent it even then.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
 import { nextOccurrence } from "./recurrence.ts"
@@ -50,11 +54,14 @@ export const createReminders = (
   const db = store(host.db)
 
   /**
-   * The series' earliest live start (edited occurrences and deleted starts taken into account)
-   * strictly after `after`, or `null`. A rule the library cannot step through schedules nothing
-   * from its rule, rather than failing the change that edited it.
+   * The series' earliest live occurrence (edited occurrences and deleted starts taken into
+   * account) starting strictly after `after`, or `null`. A rule the library cannot step through
+   * schedules nothing from its rule, rather than failing the change that edited it.
    */
-  const nextEffectiveStart = async (seriesId: string, after: Date): Promise<Date | null> => {
+  const nextEffective = async (
+    seriesId: string,
+    after: Date,
+  ): Promise<{ readonly start: Date; readonly end: Date } | null> => {
     const series = await db.event(seriesId)
     const [details] = await host.items.details([seriesId])
     if (series === undefined || details === undefined || details.deleted) return null
@@ -65,7 +72,8 @@ export const createReminders = (
         .map((item) => item.id),
     )
     const overrides = overrideRows.filter((row) => live.has(row.id))
-    let candidate: Date | null = null
+    const duration = series.endsAt.getTime() - series.startsAt.getTime()
+    let candidate: { start: Date; end: Date } | null = null
     let cursor = after
     try {
       for (let index = 0; index < MAX_SKIPPED_OCCURRENCES; index++) {
@@ -75,11 +83,11 @@ export const createReminders = (
           (row) => row.originalStart?.getTime() === occurrence.getTime(),
         )
         if (override === undefined) {
-          candidate = occurrence
+          candidate = { start: occurrence, end: new Date(occurrence.getTime() + duration) }
           break
         }
         if (override.startsAt.getTime() > after.getTime()) {
-          candidate = override.startsAt
+          candidate = { start: override.startsAt, end: override.endsAt }
           break
         }
         cursor = occurrence
@@ -94,8 +102,8 @@ export const createReminders = (
     }
     for (const override of overrides) {
       if (override.startsAt.getTime() <= after.getTime()) continue
-      if (candidate === null || override.startsAt.getTime() < candidate.getTime()) {
-        candidate = override.startsAt
+      if (candidate === null || override.startsAt.getTime() < candidate.start.getTime()) {
+        candidate = { start: override.startsAt, end: override.endsAt }
       }
     }
     return candidate
@@ -112,12 +120,9 @@ export const createReminders = (
 
   /** Queues the next reminder of one offset whose time is after `boundary`. */
   const scheduleMinute = async (seriesId: string, minutes: number, boundary: Date) => {
-    const start = await nextEffectiveStart(
-      seriesId,
-      new Date(boundary.getTime() + minutes * MINUTE),
-    )
-    if (start === null) return
-    await enqueue({ eventId: seriesId, startsAt: start.toISOString(), minutesBefore: minutes })
+    const next = await nextEffective(seriesId, new Date(boundary.getTime() + minutes * MINUTE))
+    if (next === null) return
+    await enqueue({ eventId: seriesId, startsAt: next.start.toISOString(), minutesBefore: minutes })
   }
 
   const resumeMoved = async () => {
@@ -149,8 +154,13 @@ export const createReminders = (
   const run = async (data: unknown) => {
     if (!isReminderData(data)) return
     const start = new Date(data.startsAt)
-    const effective = await nextEffectiveStart(data.eventId, new Date(start.getTime() - 1))
-    if (effective === null || effective.getTime() !== start.getTime()) return
+    const effective = await nextEffective(data.eventId, new Date(start.getTime() - 1))
+    if (effective === null || effective.start.getTime() !== start.getTime()) return
+    // Late past its occurrence's end (the server was down): nobody is reminded, the next is queued.
+    if (effective.end.getTime() <= now().getTime()) {
+      await scheduleMinute(data.eventId, data.minutesBefore, start)
+      return
+    }
     const reminders = await db.remindersOf([data.eventId])
     if (!reminders.some((reminder) => reminder.minutesBefore === data.minutesBefore)) return
     const [series] = await host.items.details([data.eventId])

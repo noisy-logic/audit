@@ -166,7 +166,8 @@ that existed before it was installed, so the handler must be idempotent.
   in the same `host.transaction`).
 - `host.items.update(as, itemId, patch, { version? })` changes one and returns its new version;
   with `version`, a change made from another version is refused with a `Conflict`. An empty patch
-  only marks it changed (search reads `index` again). `remove`, `grant`, `revoke` change one;
+  only marks it changed (search reads `index` again). `remove` bins one with what lies under it
+  (a calendar's events); `grant` and `revoke` change one;
   `host.items.record(as, itemId, action, details)` adds to its history; `host.items.reindex(ids)`
   asks search to read `index` again.
 - `host.items.create` may take `creatorOf: itemId`, another of its own items: the new item keeps

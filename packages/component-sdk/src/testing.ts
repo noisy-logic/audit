@@ -844,7 +844,19 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () => {
         const item = itemStore.get(itemId)
         if (item === undefined) throw new Error(`No item ${itemId}`)
-        item.deleted = true
+        // As core: what lies under it goes with it (an event with its calendar).
+        const removed = new Set([item])
+        for (let grew = true; grew;) {
+          grew = false
+          for (const candidate of itemStore.values()) {
+            const parent =
+              candidate.parentId === null ? undefined : itemStore.get(candidate.parentId)
+            if (parent === undefined || removed.has(candidate) || !removed.has(parent)) continue
+            removed.add(candidate)
+            grew = true
+          }
+        }
+        for (const found of removed) found.deleted = true
         record("items", "remove", actingAs(acting, "component.item.delete"), [itemId])
         await recheckHolds()
       }),
