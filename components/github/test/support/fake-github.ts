@@ -132,6 +132,8 @@ export class FakeGitHub {
   nextLink: string | null = null
   /** Bytes of filler in each GraphQL answer, as a hostile host's endless answer. */
   padding = 0
+  /** An error type every repository in a GraphQL query answers with (`FORBIDDEN` for SSO). */
+  graphqlFailure: string | null = null
   /** How webhooks reach the server: over the network unless a test host takes them. */
   send: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init)
   /** How long user tokens live, in seconds. */
@@ -944,6 +946,11 @@ export class FakeGitHub {
       const repo = [...this.repos.values()].find(
         (item) => `${item.owner}/${item.name}`.toLowerCase() === full,
       )
+      if (this.graphqlFailure !== null) {
+        data[alias!] = null
+        errors.push({ type: this.graphqlFailure, path: [alias!], message: "Refused" })
+        continue
+      }
       if (repo === undefined || !this.reads(credential, repo)) {
         data[alias!] = null
         errors.push({
@@ -958,6 +965,12 @@ export class FakeGitHub {
       if (item !== null) {
         const found = repo.items.get(Number(variables[item[1]!]))
         answer.item = found === undefined ? null : this.gqlItem(repo, found)
+        if (found === undefined)
+          errors.push({
+            type: "NOT_FOUND",
+            path: [alias!, "item"],
+            message: "Could not resolve to an issue or pull request",
+          })
       }
       const commit = /commit: object\(expression: \$(x\d+)\)/.exec(inner!)
       if (commit !== null) {

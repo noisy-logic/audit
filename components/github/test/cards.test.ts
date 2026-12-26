@@ -313,6 +313,23 @@ test("a limit spent elsewhere is held to its reset, then cards are fetched again
   expect(await view(bo, address)).toMatchObject({ state: "visible", card: { title: "Fresh" } })
 }, 15_000)
 
+test("a card GitHub could not answer for is not kept as missing; one it says does not exist is", async () => {
+  fake.item(api, { title: "Behind SSO" })
+  const address = "https://github.com/octo/api/issues/1"
+  fake.graphqlFailure = "FORBIDDEN"
+  expect(await view(bo, address)).toEqual({ state: "hidden" })
+  fake.graphqlFailure = null
+  expect(await view(bo, address)).toMatchObject({
+    state: "visible",
+    card: { title: "Behind SSO" },
+  })
+  // Nothing by that number: kept as missing, and not asked for again.
+  expect(await view(bo, "https://github.com/octo/api/issues/9")).toEqual({ state: "hidden" })
+  const before = graphqlCalls()
+  expect(await view(bo, "https://github.com/octo/api/issues/9")).toEqual({ state: "hidden" })
+  expect(graphqlCalls()).toBe(before)
+})
+
 test("a person's spent search limit stops only their searches", async () => {
   fake.limits.search = 1
   fake.item(vault, { title: "Search me private" })

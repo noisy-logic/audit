@@ -436,7 +436,24 @@ export class Cards {
     const web = endpoints(items[0]!.repository.host).web
     for (const [index, given] of items.entries()) {
       let item = given
-      const repo = answer.data?.[`k${index}`] ?? null
+      const alias = `k${index}`
+      const repo = answer.data?.[alias] ?? null
+      // Only GitHub saying it does not exist is kept as a miss; any other error (SSO, a timeout,
+      // a refusal) leaves the key unanswered and nothing kept. Errors without a path are the
+      // whole query's.
+      const errors = answer.errors.filter(
+        (error) => error.path === undefined || error.path[0] === alias,
+      )
+      if (
+        errors.some((error) => error.type !== "NOT_FOUND") ||
+        (repo === null && !errors.some((error) => error.path?.length === 1))
+      ) {
+        if (errors.length > 0)
+          this.host.log.warn("GitHub could not answer for a card", {
+            error: errors.map((error) => error.type ?? error.message).join(", "),
+          })
+        continue
+      }
       // The query goes by name: an answer about another repository (one that took the name
       // over) is never shown under this id. The old repository is closed until GitHub says more.
       const itemRepository = repo?.item?.repository.databaseId
