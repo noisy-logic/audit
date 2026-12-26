@@ -5,7 +5,16 @@
  */
 import { afterEach, describe, expect, test } from "bun:test"
 import { FakeGitHub } from "./support/fake-github.ts"
-import { cookieOf, json, landing, makeHost, member, setUp, type TestHost } from "./support/host.ts"
+import {
+  connect,
+  cookieOf,
+  json,
+  landing,
+  makeHost,
+  member,
+  setUp,
+  type TestHost,
+} from "./support/host.ts"
 
 let fake: FakeGitHub
 let host: TestHost
@@ -272,4 +281,48 @@ test("installations on accounts that are not allowed are refused", async () => {
   )
   expect(answer.status).toBe(403)
   expect(await answer.json()).toEqual({ message: "Installations on acme are not allowed here" })
+})
+
+test("settings tightened later apply to what was linked and confirmed before", async () => {
+  await start("github.com")
+  const octo = fake.user("octo")
+  const api = fake.repo("octo", "api")
+  const vault = fake.repo("octo", "vault", { private: true, collaborators: [octo] })
+  fake.item(api, { title: "Public bug" })
+  fake.item(vault, { title: "Private plan" })
+  const setup = await setUp(host, fake, octo, [api, vault])
+  const mia = member("Mia")
+  host.people.add(mia)
+  const miaGitHub = fake.user("mia-gh")
+  vault.collaborators.add(miaGitHub.id)
+  await connect(host, fake, mia, miaGitHub, setup.appId)
+  const view = async (address: string) => {
+    const key = host.linkKey(address)!
+    return (await host.resolveLinks(mia.id, [key]))[key]!
+  }
+  expect(await view("https://github.com/octo/vault/issues/1")).toMatchObject({ state: "visible" })
+  // Only admins may connect now: Mia's linked account no longer reads anything for her.
+  await host.changeSettings({ scope: "workspace" }, { connect_policy: "admins" })
+  const before = fake.calls.length
+  expect(await view("https://github.com/octo/vault/issues/1")).toEqual({ state: "hidden" })
+  expect(fake.calls.length).toBe(before)
+  // Nor once she is a guest under the default setting.
+  await host.changeSettings({ scope: "workspace" }, { connect_policy: "members" })
+  host.people.add({ ...mia, role: "guest" })
+  expect(await view("https://github.com/octo/vault/issues/1")).toEqual({ state: "hidden" })
+  // The installation's account is no longer allowed: its token reads nothing, not even public things.
+  await host.changeSettings({ scope: "workspace" }, { allowed_owners: "acme" })
+  expect(await view("https://github.com/octo/api/issues/1")).toEqual({ state: "hidden" })
+  expect(fake.calls.length).toBe(before)
+})
+
+test("an app on an Enterprise host no longer configured asks GitHub for nothing", async () => {
+  await start("ghe.test")
+  const octo = fake.user("octo")
+  await setUp(host, fake, octo, [fake.repo("octo", "api")])
+  await host.changeSettings({ scope: "workspace" }, { enterprise_hosts: "" })
+  const before = fake.calls.length
+  await host.jobs.enqueue("sync", {})
+  await host.runJobs()
+  expect(fake.calls.slice(before)).toEqual([])
 })

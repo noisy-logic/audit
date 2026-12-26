@@ -8,6 +8,7 @@ import type { ServerHost } from "@audit/component-sdk/server"
 import { type Credential, endpoints, GitHubClient, GitHubError } from "./client.ts"
 import { appJwt } from "./jwt.ts"
 import type { GitHubTimings } from "./options.ts"
+import type { Policy } from "./policy.ts"
 
 export interface App {
   readonly id: string
@@ -84,9 +85,23 @@ export class Apps {
   constructor(
     private readonly host: ServerHost,
     readonly client: GitHubClient,
+    private readonly policy: Policy,
     private readonly timings: GitHubTimings,
     private readonly now: () => number,
   ) {}
+
+  /**
+   * Whether an installation's token may be used now: its host is still configured and its
+   * account still allowed. Settings tightened later apply to what was confirmed before.
+   */
+  async inUse(host: string, accountLogin: string): Promise<boolean> {
+    return this.configured(host) && (await this.policy.ownerAllowed(accountLogin))
+  }
+
+  /** Whether the host is still configured: apps on one removed ask GitHub for nothing. */
+  configured(host: string): boolean {
+    return this.policy.hosts.has(host)
+  }
 
   async list(): Promise<ReadonlyArray<App>> {
     return (await this.host.db.query<AppRow>("select * from apps order by created_at")).map(appOf)
@@ -185,8 +200,8 @@ export class Apps {
 
   /**
    * The credential to read a repository's content with: its own installation's token when one is
-   * confirmed and running, otherwise (for public repositories) any confirmed installation on the
-   * same host. `null` when the host has none.
+   * confirmed, running and in use, otherwise (for public repositories) any such installation on
+   * the same host. `null` when the host has none.
    */
   async readerFor(
     host: string,
@@ -199,7 +214,13 @@ export class Apps {
        order by (i.app = $2 and i.id = $3) desc, i.seen_at`,
       [host, repository?.app ?? null, repository?.installation ?? null],
     )
-    const row = rows[0]
+    let row: (typeof rows)[number] | undefined
+    for (const candidate of rows) {
+      if (await this.inUse(host, candidate.account_login)) {
+        row = candidate
+        break
+      }
+    }
     if (row === undefined) return null
     const app = await this.get(row.app)
     if (app === null) return null

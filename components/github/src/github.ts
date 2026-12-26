@@ -43,12 +43,12 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
       options.transport ?? networkTransport(host.net, new Set(options.privateHosts ?? []))
     const client = new GitHubClient(transport, timings.requestMs, now)
     const policy = new Policy(host)
-    const apps = new Apps(host, client, timings, now)
+    const apps = new Apps(host, client, policy, timings, now)
     const repositories = new Repositories(host, apps)
     const deliveries = new Deliveries(host)
     // Cards and answers about visibility live longer while events about their repository arrive.
     const eventsReach = (repository: Repository | null) => sync.eventsReach(repository)
-    const accounts = new Accounts(host, apps, timings, now, async (userId) => {
+    const accounts = new Accounts(host, apps, policy, timings, now, async (userId) => {
       await visibility.forget({ userId })
       await host.links.invalidateViewer(userId, LINK)
     })

@@ -126,6 +126,8 @@ export class Sync {
   async run(signal: AbortSignal): Promise<void> {
     for (const app of await this.apps.list()) {
       if (signal.aborted) return
+      // An app on an Enterprise host no longer configured asks GitHub for nothing.
+      if (!this.apps.configured(app.host)) continue
       try {
         await this.readLog(app, signal)
       } catch (error) {
@@ -245,8 +247,9 @@ export class Sync {
       id: string
       etag: string | null
       installation: string
+      account_login: string
     }>(
-      `select distinct r.id, r.etag, r.installation from repositories r
+      `select distinct r.id, r.etag, r.installation, i.account_login from repositories r
        join installations i on i.app = r.app and i.id = r.installation
        where r.app = $1 and i.confirmed_at is not null and not i.suspended
          and exists (select 1 from cards c where c.host = r.host and c.repository = r.id)`,
@@ -255,6 +258,7 @@ export class Sync {
     const api = endpoints(app.host).api
     for (const row of repositories) {
       if (signal.aborted) return
+      if (!(await this.apps.inUse(app.host, row.account_login))) continue
       const id = Number(row.id)
       const credential = await this.apps.installationCredential(
         app,

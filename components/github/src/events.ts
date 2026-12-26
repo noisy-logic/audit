@@ -81,7 +81,8 @@ export class Events {
       if (account !== null) await this.accounts.forgetRevoked(account.userId, app.id)
       return
     }
-    if (typeof installationId !== "number") return
+    // An app on an Enterprise host no longer configured asks GitHub for nothing.
+    if (typeof installationId !== "number" || !this.apps.configured(app.host)) return
     if (delivery.event === "installation") {
       await this.installations.onEvent(app, payload.action ?? "", installationId)
       return
@@ -142,9 +143,10 @@ export class Events {
     app: string,
   ): Promise<void> {
     await this.close(host, id)
-    const found = await this.apps.get(app)
-    if (found === null) return
-    await this.recheck(host, id, await this.apps.installationCredential(found, installation), null)
+    // Its installation's token, or another in use on the host; with none, it stays closed.
+    const reader = await this.apps.readerFor(host, { app, installation })
+    if (reader === null) return
+    await this.recheck(host, id, reader.credential, null)
   }
 
   /**

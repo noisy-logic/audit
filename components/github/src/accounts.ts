@@ -20,6 +20,7 @@ import { randomUUID } from "node:crypto"
 import type { App, Apps } from "./apps.ts"
 import { type Credential, endpoints, GitHubError } from "./client.ts"
 import type { GitHubTimings } from "./options.ts"
+import type { Policy } from "./policy.ts"
 
 export interface Tokens {
   readonly access: string
@@ -79,6 +80,7 @@ export class Accounts {
   constructor(
     private readonly host: ServerHost,
     private readonly apps: Apps,
+    private readonly policy: Policy,
     private readonly timings: GitHubTimings,
     private readonly now: () => number,
     /** Called when what a person may see changed: their caches are dropped. */
@@ -141,11 +143,14 @@ export class Accounts {
 
   /**
    * The person's token for `app`, refreshed when it is about to expire; `null` when they have
-   * not connected, are deactivated, or GitHub no longer accepts their grant.
+   * not connected, are deactivated, may no longer connect (the workspace's setting, their role, the
+   * app's host), or GitHub no longer accepts their grant.
    */
   async credential(userId: string, app: App, signal?: AbortSignal): Promise<Credential | null> {
     const account = await this.get(userId, app.id)
-    if (account === null) return null
+    if (account === null || !this.policy.hosts.has(app.host)) return null
+    const person = await this.host.people.get(userId)
+    if (person === null || !(await this.policy.mayConnect(person))) return null
     const bucket = `user:${app.id}:${account.githubId}`
     const tokens = await this.read(userId, app.id)
     if (tokens === null) return null

@@ -261,7 +261,14 @@ export class Repositories {
    */
   async syncInstallation(app: string, installation: number): Promise<void> {
     const found = await this.apps.get(app)
-    if (found === null) return
+    const known = await this.apps.installation(app, installation)
+    // One on an account no longer allowed, or a host no longer configured, is not read.
+    if (
+      found === null ||
+      known === null ||
+      !(await this.apps.inUse(found.host, known.accountLogin))
+    )
+      return
     const credential = await this.apps.installationCredential(found, installation)
     const ids: Array<number> = []
     let url: string | null = `${endpoints(found.host).api}/installation/repositories?per_page=100`
