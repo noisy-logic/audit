@@ -24,6 +24,9 @@ create table tracked (
   -- Last seen title and assignees, so a change (not a difference) is what the task follows.
   title text,
   assignees text[],
+  -- The tracker agreed that this item's title and assignees, read with their own token, may be
+  -- written to the task for everyone who can see it. Public items follow without it.
+  share boolean not null default false,
   primary key (task_id, host, repository, number)
 );
 

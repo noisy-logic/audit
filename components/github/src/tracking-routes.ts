@@ -1,7 +1,9 @@
 /**
  * A task's tracking over `/api/components/github/tasks/:taskId/…`, for the task screen: what it
  * tracks and why it is paused, adding (by hand, or from a card's action with the card's address)
- * and removing items, and the suggestions of items that name the task's key.
+ * and removing items, the tracker's agreement to share a private item's title and assignees (with
+ * who can see the task, to show before asking), and the suggestions of items that name the task's
+ * key.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
 import type { Tracking } from "./tracking.ts"
@@ -26,12 +28,17 @@ export const registerTrackingRoutes = (host: ServerHost, tracking: Tracking): vo
     return view === null ? json({ message: "No such task" }, 404) : json(view)
   })
 
+  host.http.route("GET", "/tasks/:taskId/tracking/audience", async ({ params, user }) => {
+    const audience = await tracking.audience(user.id, params.taskId ?? "")
+    return audience === null ? json({ message: "No such task" }, 404) : json(audience)
+  })
+
   host.http.route("POST", "/tasks/:taskId/tracking", async ({ params, person, request }) => {
-    const body = (await request.json().catch(() => ({}))) as { url?: unknown }
+    const body = (await request.json().catch(() => ({}))) as { url?: unknown; share?: unknown }
     if (typeof body.url !== "string" || body.url.length > 2000) {
       return json({ message: "Give the address of an issue or pull request" }, 400)
     }
-    const refused = await tracking.add(person, params.taskId ?? "", body.url)
+    const refused = await tracking.add(person, params.taskId ?? "", body.url, body.share === true)
     if (refused !== null) return json({ message: refused.message }, refused.status)
     return json(await tracking.view(person.userId, params.taskId ?? ""), 201)
   })
@@ -52,6 +59,28 @@ export const registerTrackingRoutes = (host: ServerHost, tracking: Tracking): vo
       return removed
         ? new Response(null, { status: 204 })
         : json({ message: "You may not change this task" }, 403)
+    },
+  )
+
+  host.http.route(
+    "PUT",
+    "/tasks/:taskId/tracking/:host/:repository/:number/share",
+    async ({ params, user, request }) => {
+      const target = item(params)
+      const body = (await request.json().catch(() => ({}))) as { share?: unknown }
+      if (target === null || typeof body.share !== "boolean")
+        return json({ message: "Say whether to share" }, 400)
+      const changed = await tracking.share(
+        user.id,
+        params.taskId ?? "",
+        target.host,
+        target.repository,
+        target.number,
+        body.share,
+      )
+      return changed
+        ? new Response(null, { status: 204 })
+        : json({ message: "Only who tracks the item may share it" }, 403)
     },
   )
 

@@ -25,7 +25,8 @@ on GitHub.
 - You see a private card only when your own GitHub account can read that repository. If you lose
   access on GitHub, the card turns back into a plain address.
 - Other people see what their own access allows. Someone who cannot read the repository sees only
-  the address that was written, never the title or the state.
+  the address that was written, never the title or the state, unless you track the item on a task
+  and agree to share its title and assignees there (see below).
 - Your token is encrypted for you alone. Disconnecting revokes it at GitHub; if GitHub cannot be
   reached then, Audit tries again until it can.
 
@@ -49,7 +50,10 @@ settings:
   the done category. When it is reopened, the task moves back to where it was. This is the default.
 - Optionally, only once every tracked item is finished.
 - Optionally, the task's title and assignees follow the first item. Assignees are people who linked
-  their GitHub account.
+  their GitHub account. For an item of a private repository this happens only once the person who
+  added it agrees, for that item: before asking, Audit shows them who can see the task, because the
+  title then reaches all of them, and the task's history, search and exports. They can take it back
+  at any time; what was already written stays.
 
 These changes are made by the GitHub component on behalf of the person who added the item, and
 appear so in the task's history. If you move the task yourself after an item changed, your move

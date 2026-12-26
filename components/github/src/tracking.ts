@@ -5,7 +5,9 @@
  *
  * - When an item is closed or merged, the task moves to the project's chosen column (or the first
  *   done column), when every item is finished if the project says so; reopened, it moves back.
- * - The title and the assignees may follow the first item.
+ * - The title and the assignees may follow the first item. Of a private item, only once its
+ *   tracker agreed for that item, shown who can see the task: what their own token reads then
+ *   reaches everyone who sees the task, its history, search and exports.
  * - Only changes of the item act, never differences: a person who moves the task after an item
  *   changed wins until the item changes again.
  * - Every look at an item uses the tracker's own token. When they lose the repository, the task,
@@ -65,6 +67,7 @@ interface TrackedRow {
   readonly changed_at: Date | null
   readonly title: string | null
   readonly assignees: ReadonlyArray<string> | null
+  readonly share: boolean
 }
 
 interface TaskRow {
@@ -91,6 +94,9 @@ interface RestIssue {
 }
 
 const finished = (state: ItemState | null) => state === "closed" || state === "merged"
+
+/** The member directory's most people per search. */
+const AUDIENCE = 50
 
 /** Task keys written in a title or description, such as `ENG-142`. */
 const TASK_KEY = /\b([A-Z][A-Z0-9]{0,9}-[1-9][0-9]{0,6})\b/g
@@ -212,6 +218,7 @@ export class Tracking {
     person: Person,
     taskId: string,
     url: string,
+    share: boolean,
   ): Promise<{ readonly status: number; readonly message: string } | null> {
     const task = await this.host.tasks.get(person.userId, taskId)
     if (task === null) return { status: 404, message: "No such task" }
@@ -238,9 +245,10 @@ export class Tracking {
       return { status: 404, message: "Your GitHub account does not see that item" }
     await this.delegationOf(person)
     await this.host.db.query(
-      `insert into tracked (task_id, host, repository, number, url, tracked_by, state, changed_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
-       on conflict (task_id, host, repository, number) do update set tracked_by = excluded.tracked_by`,
+      `insert into tracked (task_id, host, repository, number, url, tracked_by, state, changed_at, share)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       on conflict (task_id, host, repository, number) do update set tracked_by = excluded.tracked_by,
+         share = excluded.share`,
       [
         taskId,
         target.host,
@@ -250,6 +258,7 @@ export class Tracking {
         person.userId,
         seen.state,
         seen.changedAt,
+        share,
       ],
     )
     await this.host.db.query(
@@ -258,6 +267,46 @@ export class Tracking {
     )
     await this.sync(taskId)
     return null
+  }
+
+  /**
+   * The tracker agrees (or no longer does) that the title and assignees of a private item they
+   * track may be written to the task. Agreeing follows them from the next look on.
+   */
+  async share(
+    userId: string,
+    taskId: string,
+    hostName: string,
+    repository: number,
+    number: number,
+    share: boolean,
+  ): Promise<boolean> {
+    const changed = await this.host.db.query(
+      `update tracked set share = $6, title = case when $6 then null else title end,
+         assignees = case when $6 then null else assignees end
+       where task_id = $1 and host = $2 and repository = $3 and number = $4 and tracked_by = $5
+       returning 1`,
+      [taskId, hostName, repository, number, userId, share],
+    )
+    if (changed.length === 0) return false
+    await this.sync(taskId)
+    return true
+  }
+
+  /**
+   * Who can see the task, as the member directory shows them to `userId`: whom a private item's
+   * title and assignees would reach. The directory gives at most 50 people; `more` says there may
+   * be others.
+   */
+  async audience(userId: string, taskId: string) {
+    if ((await this.host.tasks.get(userId, taskId)) === null) return null
+    const members = await this.host.people.search(userId, "", AUDIENCE)
+    const people: Array<{ readonly id: string; readonly name: string }> = []
+    for (const member of members) {
+      if (await this.host.people.can(member.id, "task.read", taskId))
+        people.push({ id: member.id, name: member.name })
+    }
+    return { people, more: members.length === AUDIENCE }
   }
 
   async remove(
@@ -493,13 +542,18 @@ export class Tracking {
     await this.host.tasks.move(person, taskId, columnId)
   }
 
-  /** The title and assignees follow the first item when it changed them (or was just added). */
+  /**
+   * The title and assignees follow the first item when it changed them (or was just added): of a
+   * public item, or of a private one its tracker agreed to share.
+   */
   private async follow(
     taskId: string,
     first: { row: TrackedRow; person: Person; task: TaskSummary; seen: Seen },
     settings: SettingsScope,
   ) {
     const { row, person, task, seen } = first
+    if (!row.share && (await this.repositories.byId(row.host, seen.repository))?.private !== false)
+      return
     const patch: { title?: string; assignees?: ReadonlyArray<string> } = {}
     if (
       (await settings.get<boolean>("follow_title")) === true &&
@@ -748,6 +802,7 @@ export class Tracking {
         repository: Number(row.repository),
         number: row.number,
         trackedBy: row.tracked_by,
+        shared: row.share,
       })),
       suggestions,
     }

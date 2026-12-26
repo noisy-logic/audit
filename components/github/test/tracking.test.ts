@@ -258,6 +258,35 @@ test("with 'only when all are finished', the task waits for the last item; the t
   await setProject({ wait_for_all: false, follow_title: false })
 })
 
+test("a private item's title follows only once its tracker agreed, shown who sees the task", async () => {
+  await setProject({ follow_title: true })
+  const item = fake.item(vault, { title: "PRIVATE-TITLE acquisition plan" })
+  const task = await newTask("Plan")
+  expect((await track(task.id, issue(vault, item))).status).toBe(201)
+  expect((await taskOf(task.id)).title).toBe("Plan")
+  // Before agreeing, Mia sees whom the title would reach.
+  const audience = await github.json<{ people: Array<{ id: string }>; more: boolean }>(
+    "GET",
+    `/api/components/github/tasks/${task.id}/tracking/audience`,
+    mia.cookie,
+  )
+  expect(audience.people.map((person) => person.id)).toEqual(
+    expect.arrayContaining([mia.userId, bo.userId, github.owner.userId]),
+  )
+  const share = (person: Member) =>
+    github.call(
+      "PUT",
+      `/api/components/github/tasks/${task.id}/tracking/github.com/${vault.id}/${item.number}/share`,
+      person.cookie,
+      { share: true },
+    )
+  // Only the tracker may agree.
+  expect((await share(bo)).status).toBe(403)
+  expect((await share(mia)).status).toBe(204)
+  await settle(task.id, (now) => now.title === "PRIVATE-TITLE acquisition plan")
+  await setProject({ follow_title: false })
+})
+
 test("a finishing column that is deleted falls back to the first column of its category", async () => {
   const project = await github.json<{ defaultBoardId: string }>(
     "GET",

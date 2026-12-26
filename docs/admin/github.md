@@ -155,7 +155,9 @@ once it is known to be public; others keep the name that was written.
   account can read the repository at that moment.
 - Audit keeps the card's content only in the component's own cache. Messages, docs, tasks, search,
   notifications, exports, the audit log and backlinks hold the address and a key, never the title
-  or the state.
+  or the state, with two exceptions on tasks that track an item (see below): an automatic move
+  shows that the item was closed or reopened, and the title and assignees of a private item follow
+  only once the person who tracks it agreed, for that item.
 - Backlinks ("where is this issue mentioned") list the places a person can read, whoever can see the
   card.
 
@@ -178,7 +180,9 @@ re-encrypts both.
 Project managers choose, in the project's GitHub settings, what tracked items change: moving the
 task when an item is closed or merged (to a chosen column, or the first done column), moving it back
 when reopened, waiting until every item is finished, and whether the title and assignees follow the
-first item. By default only the moves on close and reopen are on. If the chosen column is deleted
+first item. For an item of a private repository, the title and assignees follow only once the
+person who tracks it agreed for that item, after being shown who can see the task; a manager
+cannot turn this on for them. By default only the moves on close and reopen are on. If the chosen column is deleted
 or changes category, the first column of its former category is used; if the board has none,
 tracking pauses with that reason.
 
