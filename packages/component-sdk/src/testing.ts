@@ -256,6 +256,12 @@ export interface TestHost extends ServerHost {
   readonly resolved: Array<string>
   /** A handle for a member, as a route gets one in `request.person`. */
   readonly personFor: (userId: string) => Person
+  /**
+   * A member's handle as another component's service call hands it over (`assistant: true` for
+   * one made with `person.assistant()` there): an assistant handle that crossed needs no
+   * `assistant` permission in this component, as on the server.
+   */
+  readonly crossedPersonFor: (userId: string, options?: { readonly assistant?: boolean }) => Person
   /** Calls a member route as `user`. */
   readonly call: (
     user: ComponentUser,
@@ -655,6 +661,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       assistant: boolean
       signal?: AbortSignal
       delegationId?: string
+      /** An assistant handle another component made: its permission was checked there. */
+      crossed?: boolean
     }
   >()
   let provider:
@@ -689,13 +697,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     userId: string,
     assistant = false,
     origin: { signal?: AbortSignal; delegationId?: string } = {},
+    crossed = false,
   ): Person => {
     const handle: Person = Object.freeze({
       kind: assistant ? ("assistant" as const) : ("person" as const),
       userId,
-      assistant: () => person(userId, true, origin),
+      assistant: () => person(userId, true, origin, assistant && crossed),
     })
-    handles.set(handle, { userId, assistant, ...origin })
+    handles.set(handle, { userId, assistant, ...origin, crossed: assistant && crossed })
     return handle
   }
   const self: Acting = Object.freeze({ kind: "component" as const, userId: null })
@@ -713,7 +722,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     ) {
       throw new Error(`Components may not run ${command}`)
     }
-    if (handle.assistant) requirePermission("assistant", "Acting as the assistant")
+    if (handle.assistant && handle.crossed !== true) {
+      requirePermission("assistant", "Acting as the assistant")
+    }
     if (handle.signal?.aborted === true) {
       throw new Error(
         "This person's handle ended with the request it came from (the response ended, or their session or access did)",
@@ -1816,6 +1827,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     jobQueue,
     scheduled,
     personFor: (userId) => person(userId),
+    crossedPersonFor: (userId, crossing) =>
+      person(userId, crossing?.assistant === true, {}, crossing?.assistant === true),
     call: async (user, method, path, init = {}) => {
       if ((await host.people.get(user.id)) === null) return new Response(null, { status: 403 })
       const found = dispatch(routes, method, path)

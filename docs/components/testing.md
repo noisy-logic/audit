@@ -24,7 +24,7 @@ Start the component with `host.start(server)` and stop with `host.close()`. Then
 
 | To                                       | Use                                                                                                                                                                                    |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Add people, and call routes as them      | `host.people.add(member("Mia"))`, `host.call(user, "GET", "/path")`, `host.personFor(userId)`                                                                                          |
+| Add people, and call routes as them      | `host.people.add(member("Mia"))`, `host.call(user, "GET", "/path")`, `host.personFor(userId)`, `host.crossedPersonFor(userId, { assistant })`                                          |
 | Call a public hook                       | `host.callHook(method, path)`                                                                                                                                                          |
 | Run jobs                                 | `host.runJobs()`, `host.jobQueue`, `host.scheduled`, `host.abortJobs()`                                                                                                                |
 | Deliver an event                         | `host.emit({ type, entityId, … })`                                                                                                                                                     |
