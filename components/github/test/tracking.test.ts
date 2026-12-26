@@ -161,6 +161,18 @@ test("tracking answers alike for a private item and one that does not exist", as
   }
 })
 
+test("an item GitHub says lives in a repository named `..` is not looked for there", async () => {
+  const from = fake.repo("octo", "moving")
+  const item = fake.item(from, { title: "Moving away" })
+  fake.transfer(from, item.number, fake.repo("octo", ".."))
+  const task = await newTask("Odd move")
+  const before = fake.calls.length
+  expect((await track(task.id, issue(from, item))).status).not.toBe(201)
+  expect(
+    fake.calls.slice(before).filter((call) => /\/repos\/?(\?|$)|\/\.\.(\/|$)/.test(call.path)),
+  ).toEqual([])
+})
+
 test("closing moves the task as the component for the tracker; reopening moves it back", async () => {
   const item = fake.item(vault, { title: "Close me" })
   const task = await newTask("Close me")

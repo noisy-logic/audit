@@ -30,7 +30,7 @@ import type { LocalizedText } from "@audit/component-sdk/manifest"
 import type { Accounts } from "./accounts.ts"
 import type { Apps } from "./apps.ts"
 import { type Credential, endpoints } from "./client.ts"
-import { formatKey, parseAddress, type RepoName } from "./keys.ts"
+import { formatKey, isRepoName, parseAddress, type RepoName } from "./keys.ts"
 import type { Policy } from "./policy.ts"
 import { pathOf, type Repositories, type RestRepository } from "./repositories.ts"
 import { LINK } from "./events.ts"
@@ -208,7 +208,7 @@ export class Tracking {
     const byId = /\/repositories\/(\d+)$/.exec(url)
     if (byId !== null) return Number(byId[1])
     const byName = /\/repos\/([^/]+)\/([^/]+)$/.exec(url)
-    if (byName === null) return null
+    if (byName === null || !isRepoName(byName[1]!, byName[2]!)) return null
     const known = this.repositories.idOf(hostName, byName[1]!, byName[2]!)
     if (known !== undefined) return known
     const reply = await this.apps.client.request(
