@@ -54,7 +54,11 @@ export const TaskCardView = (props: TaskCardViewProps) => {
     ]
   }
   const tabIndex = () => (props.active ? 0 : -1)
-  const control = cx(iconButton("ghost", "xs"), "pointer-coarse:size-11")
+  // Small on touch screens too, so the card stays compact; the tap target is an invisible 44 px.
+  const control = cx(
+    iconButton("ghost", "xs"),
+    "pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+  )
   return (
     <ContextMenu entries={props.menu()} class="block">
       <div
@@ -122,8 +126,8 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               aria-checked={props.selected}
               aria-label={t`Select ${props.task.key}`}
               class={cx(
-                "flex size-5 items-center justify-center rounded-sm bg-surface text-checked-fg ring-1 ring-control focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-6",
-                props.selected && "bg-checked ring-checked",
+                "flex size-5 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-6",
+                props.selected ? "bg-checked ring-checked" : "bg-surface ring-control",
               )}
               onClick={() => props.onSelectedChange(!props.selected)}
             >

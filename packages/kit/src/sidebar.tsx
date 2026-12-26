@@ -292,10 +292,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
             <Show when={sidebar.wide()}>
               <button
                 type="button"
-                class={cx(
-                  iconButton("ghost", "xs"),
-                  "absolute end-1.5 top-1/2 -translate-y-1/2 text-fg-subtle",
-                )}
+                class="absolute end-1.5 top-1/2 flex size-6.5 -translate-y-1/2 items-center justify-center rounded-md text-fg-subtle hover:bg-fill hover:text-fg focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-11"
                 aria-label={
                   props.open
                     ? strings.collapseColumn(props.label)

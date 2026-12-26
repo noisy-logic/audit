@@ -602,8 +602,9 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
   // The open card scrolls into view beside the panel, sideways too, also when the panel's width
   // changes. Two frames: the board takes its narrower width only once the panel is laid out.
   createEffect(
-    on([openId, panelRoom], ([id]) => {
-      if (id === undefined) return
+    on([openId, panelRoom], ([id, room]) => {
+      // Below 1280 px the panel covers the board: there is nothing to make visible beside it.
+      if (id === undefined || room === 0) return
       const column = locate(lanes(), id)
       if (column !== undefined) reveals.get(column)?.(id)
       requestAnimationFrame(() =>

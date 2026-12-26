@@ -189,6 +189,9 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                 id={optionId(item)}
                                 role="option"
                                 aria-selected={highlighted()}
+                                aria-keyshortcuts={
+                                  item.shortcut?.includes(" ") ? undefined : item.shortcut
+                                }
                                 data-highlighted={highlighted() || undefined}
                                 class="flex min-h-9.5 cursor-default items-center gap-3 rounded-lg px-2 py-1.5 text-base text-fg data-highlighted:bg-tint pointer-coarse:min-h-11"
                                 onPointerMove={() => setActive(flat().indexOf(item))}
@@ -214,7 +217,10 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                 </Show>
                                 <span class="ms-auto flex shrink-0 items-center gap-2">
                                   <Show when={item.shortcut}>
-                                    <span class="text-xs text-fg-subtle">{item.shortcut}</span>
+                                    {/* Read out as aria-keyshortcuts, not as part of the name. */}
+                                    <span class="text-xs text-fg-subtle" aria-hidden="true">
+                                      {item.shortcut}
+                                    </span>
                                   </Show>
                                   <CornerDownLeft
                                     size={14}

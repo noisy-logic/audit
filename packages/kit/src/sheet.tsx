@@ -35,6 +35,7 @@ export const SidePanel = (props: SidePanelProps) => {
   const [width, setWidth] = createSignal(props.width ?? 400)
   const id = createUniqueId()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
+  let panel: HTMLElement | undefined
   const returnFocus = createReturnFocus(() => props.open)
   return (
     <Base.Root
@@ -46,9 +47,16 @@ export const SidePanel = (props: SidePanelProps) => {
       <Base.Portal>
         <Base.Content
           id={id}
-          ref={drag.surface}
+          tabIndex={-1}
+          ref={(element) => {
+            drag.surface(element)
+            panel = element
+          }}
+          // The panel itself takes focus, so its name is read and its first control (the resize
+          // handle) does not light up; a page that focuses a part of it opts out.
           onOpenAutoFocus={(event) => {
-            if (props.focusOnOpen === false) event.preventDefault()
+            event.preventDefault()
+            if (props.focusOnOpen !== false) panel?.focus({ preventScroll: true })
           }}
           onCloseAutoFocus={returnFocus}
           onInteractOutside={(event) => event.preventDefault()}
