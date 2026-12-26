@@ -4,6 +4,7 @@ import { cleanup, within } from "@testing-library/react"
 import type { Me } from "@audit/domain/identity/schema"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock.
+const { SidebarProvider } = await import("@audit/ui/sidebar.tsx")
 const { MobileTabBar } = await import("./mobile-tab-bar.tsx")
 
 afterEach(cleanup)
@@ -19,7 +20,12 @@ const me = {
 
 describe("MobileTabBar", () => {
   test("renders the five primary items inside the Primary landmark", async () => {
-    const { getByRole } = await renderWithProviders(<MobileTabBar me={me} />, { route: "/" })
+    const { getByRole } = await renderWithProviders(
+      <SidebarProvider>
+        <MobileTabBar me={me} />
+      </SidebarProvider>,
+      { route: "/" },
+    )
     const nav = getByRole("navigation", { name: "Primary" })
     const items =
       within(nav).getAllByRole("link").length + within(nav).getAllByRole("button").length
@@ -28,9 +34,12 @@ describe("MobileTabBar", () => {
   })
 
   test("marks the route the user is on with aria-current", async () => {
-    const { getByRole } = await renderWithProviders(<MobileTabBar me={me} />, {
-      route: "/inbox",
-    })
+    const { getByRole } = await renderWithProviders(
+      <SidebarProvider>
+        <MobileTabBar me={me} />
+      </SidebarProvider>,
+      { route: "/inbox" },
+    )
     const nav = getByRole("navigation", { name: "Primary" })
     expect(within(nav).getByRole("link", { name: /Inbox/ }).getAttribute("aria-current")).toBe(
       "page",

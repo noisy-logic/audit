@@ -1,17 +1,33 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { api, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
   readonly key: string
+  readonly name: string
 }
 
 /** The sidebar column; its width is the rail width when collapsed to icons. */
-const sidebarWidth = async (page: import("@playwright/test").Page) => {
+const sidebarWidth = async (page: Page) => {
   const box = await page.locator("[data-sidebar]").first().boundingBox()
   if (box === null) throw new Error("sidebar is not laid out")
   return box.width
 }
+
+const createProject = (page: Page, label: string) =>
+  api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    key: randomProjectKey(),
+    name: unique(label),
+  })
+
+/** Pins `projectIds` before the app loads, so they lead the sidebar's Projects group. */
+const pinProjects = (page: Page, projectIds: ReadonlyArray<string>) =>
+  page.addInitScript((ids) => {
+    window.localStorage.setItem("audit.sidebar.pins", JSON.stringify(ids))
+  }, projectIds)
+
+/** The sidebar view's navigation landmark, as screen readers find it (inert views excluded). */
+const view = (page: Page, name: string) => page.getByRole("navigation", { name, exact: true })
 
 test("Ctrl+\\ collapses the sidebar to icons and the state survives a reload", async ({ page }) => {
   await page.goto("/")
@@ -26,19 +42,124 @@ test("Ctrl+\\ collapses the sidebar to icons and the state survives a reload", a
   await page.reload()
   await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(64)
   await expect(page.getByRole("link", { name: "Docs", exact: true }).first()).toBeVisible()
+
+  await page.keyboard.press("Control+Backslash")
+  await expect.poll(() => sidebarWidth(page)).toBeGreaterThan(200)
+})
+
+test("the sidebar width set with the keyboard survives a reload", async ({ page }) => {
+  await page.goto("/")
+  const handle = page.getByRole("separator", { name: "Resize sidebar" })
+  await handle.focus()
+  await page.keyboard.press("End")
+  await expect(handle).toHaveAttribute("aria-valuenow", "360")
+  await page.reload()
+  await expect.poll(() => sidebarWidth(page)).toBeGreaterThanOrEqual(359)
+  await page.getByRole("separator", { name: "Resize sidebar" }).focus()
+  await page.keyboard.press("Home")
+  await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(221)
+  await page.keyboard.press("End")
+  for (let step = 0; step < 10; step++) await page.keyboard.press("ArrowLeft")
+  await expect(page.getByRole("separator", { name: "Resize sidebar" })).toHaveAttribute(
+    "aria-valuenow",
+    "260",
+  )
 })
 
 test("the breadcrumb on a project board names the project and Board", async ({ page }) => {
-  const key = randomProjectKey()
-  await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
-    name: unique("Shell project"),
-  })
-  await page.goto(`/p/${key}/board`)
+  const project = await createProject(page, "Shell project")
+  await page.goto(`/p/${project.key}/board`)
 
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
-  await expect(crumbs).toContainText(key)
+  await expect(crumbs).toContainText(project.key)
   await expect(crumbs).toContainText("Board")
+})
+
+test("opening a project slides to its view; Back returns to the workspace page", async ({
+  page,
+}) => {
+  const project = await createProject(page, "Enter project")
+  await pinProjects(page, [project.id])
+  await page.goto("/docs")
+
+  await view(page, "Workspace").getByRole("link", { name: project.name }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
+  const projectViews = view(page, "Project views")
+  await expect(projectViews.getByRole("link", { name: "Board", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+  await expect(view(page, "Workspace")).toHaveCount(0)
+  // The tab row is gone: the views live in the sidebar.
+  await projectViews.getByRole("link", { name: "List", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/list$`))
+
+  await page.getByRole("link", { name: "Back to workspace" }).click()
+  await expect(page).toHaveURL(/\/docs$/)
+  await expect(
+    view(page, "Workspace").getByRole("link", { name: "Docs", exact: true }),
+  ).toHaveAttribute("aria-current", "page")
+  await expect(view(page, "Project views")).toHaveCount(0)
+
+  // Browser Back returns to the project, and its view with it.
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/list$`))
+  await expect(view(page, "Project views")).toBeVisible()
+})
+
+test("a reload keeps the view of every section", async ({ page }) => {
+  const project = await createProject(page, "Reload project")
+  const cases: ReadonlyArray<readonly [string, string, string]> = [
+    [`/p/${project.key}/list`, "Project views", "List"],
+    ["/admin/members", "Admin console", "Members"],
+    ["/settings/notifications", "Settings", "Notifications"],
+    ["/calendar", "Workspace", "Calendar"],
+  ]
+  for (const [path, name, current] of cases) {
+    await page.goto(path)
+    await page.reload()
+    await expect(
+      view(page, name).getByRole("link", { name: current, exact: true }),
+    ).toHaveAttribute("aria-current", "page")
+  }
+})
+
+test("the breadcrumb switcher moves to another project on the same page", async ({ page }) => {
+  const first = await createProject(page, "Switch from")
+  const second = await createProject(page, "Switch to")
+  await page.goto(`/p/${first.key}/list`)
+
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
+  await crumbs.getByRole("button", { name: "Switch project" }).click()
+  await page.getByRole("menuitem", { name: new RegExp(second.key) }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/p/${second.key}/list$`))
+  await expect(crumbs).toContainText(second.key)
+  await expect(view(page, "Project views").getByRole("link", { name: "List" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+})
+
+test("/ opens search and g then d goes to Docs, but not while typing", async ({ page }) => {
+  await page.goto("/inbox")
+  await expect(view(page, "Workspace")).toBeVisible()
+
+  await page.locator("body").press("/")
+  const search = page.getByPlaceholder("Search or run a command…")
+  await expect(search).toBeFocused()
+  await page.keyboard.type("g d")
+  await expect(search).toHaveValue("g d")
+  await expect(page).toHaveURL(/\/inbox$/)
+  await page.keyboard.press("Escape")
+  await expect(search).toBeHidden()
+
+  await page.locator("body").press("g")
+  await page.keyboard.press("d")
+  await expect(page).toHaveURL(/\/docs$/)
+  await page.keyboard.press("g")
+  await page.keyboard.press("h")
+  await expect(page).toHaveURL(/\/$/)
 })
 
 test.describe("mobile shell", () => {
@@ -55,5 +176,26 @@ test.describe("mobile shell", () => {
     await drawer.getByText("Calendar", { exact: true }).click()
 
     await expect(page).toHaveURL(/\/calendar$/)
+  })
+
+  test("in a project the drawer opens on the project's views", async ({ page }) => {
+    const project = await createProject(page, "Phone project")
+    await page.goto(`/p/${project.key}/board`)
+    // Phones show Back and the object's name instead of the full breadcrumb.
+    await expect(page.getByRole("link", { name: "Back to Projects" })).toBeVisible()
+
+    await page
+      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("button", { name: "More", exact: true })
+      .click()
+    const drawer = page.getByRole("dialog")
+    const projectViews = drawer.getByRole("navigation", { name: "Project views" })
+    await expect(projectViews.getByRole("link", { name: "Board", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+    await projectViews.getByRole("link", { name: "Calendar", exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/p/${project.key}/calendar$`))
+    await expect(drawer).toBeHidden()
   })
 })

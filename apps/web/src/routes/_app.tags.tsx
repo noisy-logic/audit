@@ -25,7 +25,7 @@ function TagsPage() {
   const { t } = useLingui()
   const { tag } = Route.useSearch()
   return (
-    <PageBody width="wide">
+    <PageBody width="list">
       <PageHeader
         title={tag === undefined ? t`Tags` : `#${tag}`}
         description={t`Tags shared by docs and tasks, with how many of each carry them.`}

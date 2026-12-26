@@ -19,7 +19,7 @@ function MyTasksPage() {
   const groups = useMemo(() => groupByProject(mine.data ?? []), [mine.data])
 
   return (
-    <PageBody width="wide">
+    <PageBody width="list">
       <PageHeader title={t`My tasks`} />
       <div className="space-y-4">
         {mine.isPending && <LoadingRows />}
