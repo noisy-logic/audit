@@ -59,6 +59,27 @@ export interface Expected extends Snapshot {
 }
 
 /**
+ * Folders that took the place of a doc with children, its note inside: the doc of the same title
+ * and creation time the migration put in it. Empty on a release before folders, where `entities`
+ * holds no folder, so the queries below read the same on both sides.
+ */
+const NOTED_FOLDERS = `select f.id as folder_id, n.id as note_id from entities f
+  join entities n on n.parent_id = f.id and n.type = 'doc'
+    and n.title = f.title and n.created_at = f.created_at
+  where f.type = 'folder'`
+
+/**
+ * Every doc as the release before folders had it: a doc, a folder converted in place, or the note
+ * standing for the folder that replaced it. `parent_type` is the type of what held the old doc.
+ */
+const OLD_DOCS = `with noted as (${NOTED_FOLDERS})
+  select x.id, x.deleted_at, x.restricted, p.type as parent_type
+  from entities x
+  join entities p on p.id = case when x.id in (select note_id from noted)
+    then (select f.parent_id from entities f where f.id = x.parent_id) else x.parent_id end
+  where x.type in ('doc', 'folder') and x.id not in (select folder_id from noted)`
+
+/**
  * One count per kind of data. Grouped queries return one row per group, named `kind:group`.
  * `$1` is the cutoff, for tables the server appends to while it runs.
  */
@@ -76,19 +97,27 @@ const COUNTS: ReadonlyArray<{ readonly kind: string; readonly sql: string }> = [
     sql: "select visibility || '/' || status as g, count(*) as n from projects group by 1",
   },
   {
+    // A doc's folder is counted as the doc it was: folders and notes follow their old doc.
     kind: "entities",
-    sql: "select type as g, count(*) as n from entities where deleted_at is null group by type",
+    sql: `select case when type = 'folder' then 'doc' else type end as g, count(*) as n
+      from entities where deleted_at is null
+        and id not in (select folder_id from (${NOTED_FOLDERS}) noted) group by 1`,
   },
   {
+    // The folder that replaced a doc took its restriction; the note inside is open.
     kind: "restricted",
-    sql: "select type as g, count(*) as n from entities where restricted and deleted_at is null group by type",
+    sql: "select case when type = 'folder' then 'doc' else type end as g, count(*) as n from entities where restricted and deleted_at is null group by 1",
   },
   {
     kind: "grants",
     sql: "select principal_type || '/' || role as g, count(*) as n from access_entries group by 1",
   },
   { kind: "docs_with_content", sql: "select count(*) as n from docs where content_text <> ''" },
-  { kind: "docs_nested", sql: "select count(*) as n from docs where parent_doc_id is not null" },
+  {
+    // Docs under a doc then, under a folder now.
+    kind: "docs_nested",
+    sql: `select count(*) as n from (${OLD_DOCS}) d where d.parent_type in ('doc', 'folder')`,
+  },
   {
     kind: "docs_daily",
     sql: "select case when personal_owner_id is null then 'project' else 'personal' end as g, count(*) as n from docs where daily_date is not null group by 1",
@@ -215,11 +244,12 @@ const readLinks = async (databaseUrl: string) => {
 
 const ok = (status: number) => status >= 200 && status <= 299
 
-const openPath: Partial<Record<ItemType, (id: string) => string>> = {
-  doc: (id) => `/api/docs/${id}`,
-  task: (id) => `/api/tasks/${id}`,
-  project: (id) => `/api/projects/${id}`,
-  channel: (id) => `/api/chat/channels/${id}`,
+/** Where an item opens; a doc that became a folder opens as the folder. */
+const openPaths: Partial<Record<ItemType, ReadonlyArray<(id: string) => string>>> = {
+  doc: [(id) => `/api/docs/${id}`, (id) => `/api/folders/${id}`],
+  task: [(id) => `/api/tasks/${id}`],
+  project: [(id) => `/api/projects/${id}`],
+  channel: [(id) => `/api/chat/channels/${id}`],
 }
 
 interface Named {
@@ -235,6 +265,43 @@ interface DocNode {
   readonly parentId: string
   readonly title: string
   readonly position: string
+}
+
+/** A tree endpoint's answer: docs alone before folders, `{ folders, docs }` since. */
+type TreeBody =
+  | ReadonlyArray<DocNode>
+  | { readonly folders: ReadonlyArray<DocNode>; readonly docs: ReadonlyArray<DocNode> }
+
+/**
+ * The tree as the release before folders shows it: a folder whose first item is a doc of its title
+ * (the note the migration put there) is that doc, holding the folder's other items in its place;
+ * any other folder is a doc of its title. Answers of a release before folders pass unchanged.
+ */
+const asDocs = (body: TreeBody): ReadonlyArray<DocNode> => {
+  if (Array.isArray(body)) return body as ReadonlyArray<DocNode>
+  const { folders, docs } = body as Exclude<TreeBody, ReadonlyArray<DocNode>>
+  const folderIds = new Set(folders.map((folder) => folder.id))
+  const first = new Map<string, DocNode>()
+  for (const item of [...folders, ...docs].toSorted(byPosition)) {
+    if (!first.has(item.parentId)) first.set(item.parentId, item)
+  }
+  const noteOf = new Map<string, DocNode>()
+  for (const folder of folders) {
+    const item = first.get(folder.id)
+    if (item !== undefined && !folderIds.has(item.id) && item.title === folder.title) {
+      noteOf.set(folder.id, item)
+    }
+  }
+  const notes = new Map([...noteOf].map(([folderId, note]) => [note.id, folderId]))
+  const byId = new Map(folders.map((folder) => [folder.id, folder]))
+  const stand = (id: string) => noteOf.get(id)?.id ?? id
+  return [...folders, ...docs].flatMap((item): DocNode[] => {
+    if (noteOf.has(item.id)) return []
+    const folderId = notes.get(item.id)
+    if (folderId === undefined) return [{ ...item, parentId: stand(item.parentId) }]
+    const folder = byId.get(folderId)!
+    return [{ ...item, parentId: stand(folder.parentId), position: folder.position }]
+  })
 }
 
 /** Byte order, the `"C"` collation positions sort by; `localeCompare` would differ. */
@@ -278,8 +345,13 @@ const readPerson = async (
     const entry = shown[item.id]
     resolved[item.key] =
       entry === undefined ? "absent" : typeof entry.title === "string" ? entry.title : "masked"
-    const path = openPath[item.type]
-    if (path !== undefined) opens[item.key] = ok((await session.send("GET", path(item.id))).status)
+    const paths = openPaths[item.type]
+    if (paths === undefined) continue
+    let opened = false
+    for (const path of paths) {
+      if (!opened) opened = ok((await session.send("GET", path(item.id))).status)
+    }
+    opens[item.key] = opened
   }
   const events: Array<string> = []
   for (const [from, to] of eventWindows(cutoff)) {
@@ -289,7 +361,7 @@ const readPerson = async (
     )
     for (const event of list) events.push(`${event.title} @ ${event.startsAt}`)
   }
-  const space = await session.call<ReadonlyArray<DocNode>>("GET", "/api/docs/space")
+  const space = asDocs(await session.call<TreeBody>("GET", "/api/docs/space"))
   return {
     resolved,
     opens,
@@ -305,10 +377,10 @@ const readPerson = async (
 
 /** Child titles per parent title, in position order (the tree endpoints may return any order). */
 const readOrder = async (owner: Session, items: ReadonlyArray<Item>) => {
-  const nodes = [...(await owner.call<ReadonlyArray<DocNode>>("GET", "/api/docs/space"))]
+  const nodes = [...asDocs(await owner.call<TreeBody>("GET", "/api/docs/space"))]
   for (const project of items.filter((item) => item.type === "project")) {
     const tree = await owner.send("GET", `/api/projects/${project.id}/docs`)
-    if (ok(tree.status)) nodes.push(...(tree.body as ReadonlyArray<DocNode>))
+    if (ok(tree.status)) nodes.push(...asDocs(tree.body as TreeBody))
   }
   const titles = new Map<string, string>(nodes.map((node) => [node.id, node.title]))
   for (const item of items) if (!titles.has(item.id)) titles.set(item.id, item.key)
@@ -444,4 +516,58 @@ export const checkTrail = async (owner: Session) => {
   const result = await owner.call<{ readonly ok?: boolean }>("POST", "/api/trail/verify")
   if (result.ok !== true)
     throw new Error(`the audit chain does not verify: ${JSON.stringify(result)}`)
+}
+
+/** Every folder and doc under `rootId`, as `path/` for a folder and `path` for a doc, sorted. */
+const treeUnder = async (databaseUrl: string, rootId: string) => {
+  const sql = new SQL(databaseUrl)
+  try {
+    const rows = await sql<{ path: string }[]>`
+      with recursive tree(id, type, path) as (
+        select e.id, e.type, e.title from entities e
+        where e.parent_id = ${rootId} and e.deleted_at is null and e.type in ('doc', 'folder')
+        union all
+        select e.id, e.type, t.path || '/' || e.title from entities e join tree t on e.parent_id = t.id
+        where e.deleted_at is null and e.type in ('doc', 'folder'))
+      select case when type = 'folder' then path || '/' else path end as path from tree`
+    return rows.map((row) => row.path).toSorted()
+  } finally {
+    await sql.close()
+  }
+}
+
+/**
+ * The vault the fixture imported goes out as a lossless vault and comes back in as the same tree:
+ * the same folders and notes under the same names.
+ */
+export const checkVaultRoundTrip = async (owner: Session, databaseUrl: string) => {
+  const sql = new SQL(databaseUrl)
+  const [row] = await sql<{ root: string | null }[]>`
+    select root_folder_id as root from vault_imports where status = 'done' order by created_at limit 1`
+  await sql.close()
+  const root = row?.root
+  if (root == null) throw new Error("the fixture's vault import has no root folder")
+  const zip = await owner.bytes("POST", `/api/vault/export?rootId=${root}&mode=lossless`)
+  const started = await owner.upload<{ readonly id: string }>(
+    "/api/vault/import?parentId=018f0000-0000-7000-8000-000000000001",
+    "Vault.zip",
+    zip,
+    "application/zip",
+  )
+  let done: { readonly status: string; readonly rootFolderId: string | null } | undefined
+  for (let tries = 0; tries < 150; tries++) {
+    await Bun.sleep(200)
+    done = await owner.call("GET", `/api/vault/imports/${started.id}`)
+    if (done?.status === "done" || done?.status === "failed") break
+  }
+  if (done?.status !== "done" || done.rootFolderId === null) {
+    throw new Error(`the fixture's vault did not import back: ${JSON.stringify(done)}`)
+  }
+  const before = await treeUnder(databaseUrl, root)
+  if (before.length === 0) throw new Error("the fixture's vault folder is empty")
+  const after = await treeUnder(databaseUrl, done.rootFolderId)
+  const problems = differences("vault", before, after)
+  if (problems.length > 0) {
+    throw new Error(`the fixture's vault did not round-trip:\n  ${problems.join("\n  ")}`)
+  }
 }

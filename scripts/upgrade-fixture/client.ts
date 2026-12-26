@@ -61,6 +61,15 @@ export class Session {
     return reply.body as T
   }
 
+  /** A request that must succeed; returns the body's bytes (a download). */
+  async bytes(method: string, path: string): Promise<Uint8Array> {
+    const response = await fetch(`${this.origin}${path}`, { method, headers: this.headers() })
+    if (!response.ok) {
+      throw new Error(`${this.email}: ${method} ${path} answered ${response.status}`)
+    }
+    return new Uint8Array(await response.arrayBuffer())
+  }
+
   /** A multipart upload of one file in the part `file`. */
   async upload<T>(path: string, name: string, content: Uint8Array, type: string): Promise<T> {
     const form = new FormData()
