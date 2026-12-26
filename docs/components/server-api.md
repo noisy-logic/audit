@@ -356,8 +356,10 @@ may read. Each of these needs a permission in `permissions`, which the owner see
   `host.items.readableSql(userId, column)` does the same inside a query.
 - `ItemsIndexed` (`content.read_all`) tells it which items had their text derived again and why:
   `changed` (an edit), `reindex` (an admin rebuilt the search index) or `restored` (back from
-  the bin). Subscribe with `durable: true` to keep an index of its own in step; one event gathers
-  the items of one change, up to 500.
+  the bin), or that they are gone for good: `purged` (retention emptied them from the bin; delete
+  what you kept of them). Subscribe with `durable: true` to keep an index of its own in step: a
+  component that was stopped gets the purge once it runs again. One event gathers the items of
+  one change, up to 500.
 - `host.search.rank(fn)` gives core's search its own ranking (semantic, say); core fuses it with
   the text ranking.
 - A route may stream its answer: return a `Response` whose body is a `ReadableStream`

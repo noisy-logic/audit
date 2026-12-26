@@ -61,7 +61,7 @@ const indexedBy = (event: DomainEvent): Indexed | undefined => {
 export const gatherIndexed = (
   events: Array<DomainEvent>,
   items: ReadonlyArray<IndexedRef>,
-  reason: IndexReason,
+  reason: IndexReason | "purged",
 ): void => {
   for (const item of items) {
     const at = events.findLastIndex(

@@ -12,16 +12,18 @@
  *   deleted after the commit. Trail rows stay.
  */
 import { CurrentActor } from "@audit/domain/actor"
+import type { EntityType } from "@audit/domain/entity"
 import { Forbidden } from "@audit/domain/errors"
 import { defaultWorkspaceSettings, type WorkspaceSettings } from "@audit/domain/identity/schema"
 import { BlobStore } from "../shared/blob-store.ts"
 import { defineJob } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
-import { Contributions } from "../contributions.ts"
+import { Contributions, type IndexedRef } from "../contributions.ts"
 import { ComponentStore } from "../components/ports.ts"
 import { componentSchemaName } from "@audit/domain/components/manifest"
-import { record } from "../trail.ts"
+import { gatherIndexed } from "../search/indexed-events.ts"
+import { CommandScope, record } from "../trail.ts"
 import { AdminReads, AdminStore } from "./ports.ts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -120,14 +122,19 @@ export const purgeSoftDeletedRows = Command.make("softdelete.retention", {
 
       const byType: Record<string, number> = {}
       const blobKeys: Array<string> = []
+      const gone: Array<IndexedRef> = []
       for (const row of rows) {
         if (row.kind === "entity" && row.label !== null) {
           byType[row.label] = (byType[row.label] ?? 0) + 1
+          if (row.entityId !== null) gone.push({ id: row.entityId, type: row.label as EntityType })
         } else {
           if (row.storageKey !== null) blobKeys.push(row.storageKey)
           if (row.thumbnailKey !== null) blobKeys.push(row.thumbnailKey)
         }
       }
+
+      // Core's derived rows went with the entities (foreign keys); a component's index hears it.
+      gatherIndexed((yield* CommandScope).events, gone, "purged")
 
       const purged = Object.values(byType).reduce((total, count) => total + count, 0)
       if (purged > 0) {

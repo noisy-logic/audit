@@ -47,9 +47,13 @@ export interface SignupRequestRow {
   readonly requestedAt: Date
 }
 
-/** One output row of the soft-delete purge: an entity removed (`label` is its type) or a blob. */
+/**
+ * One output row of the soft-delete purge: an entity removed (`entityId`, `label` is its type) or
+ * a blob.
+ */
 export interface PurgedRow {
   readonly kind: "entity" | "blob"
+  readonly entityId: EntityId | null
   readonly label: string | null
   readonly storageKey: string | null
   readonly thumbnailKey: string | null

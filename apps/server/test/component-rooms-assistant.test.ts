@@ -5,12 +5,16 @@
  * server on an address the operator allowed, and editing as the assistant for a person.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { purgeSoftDeletedRows } from "@audit/application/admin/retention"
+import { CurrentActor } from "@audit/domain/actor"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
+import { Effect } from "effect"
 import {
   as,
   assignRole,
   eventually,
   json,
+  lifecycle,
   ROOMS_DIR,
   startTestServer,
   type TestServer,
@@ -139,6 +143,28 @@ test("it hears what was indexed and why: an edit, then a restore", async () => {
     expect.arrayContaining(["changed", "restored"]),
   )
 })
+
+test("it hears what retention purged from the bin, even while it was stopped", async () => {
+  const docId = (
+    await json<{ id: string }>(
+      await owner().post("/api/docs", { parentId: WORKSPACE_SPACE_ID, title: "Old notes" }),
+    )
+  ).id
+  expect((await owner().post(`/api/docs/${docId}/delete`, {})).ok).toBe(true)
+  await server.db.superuser`
+    update entities set deleted_at = ${new Date(Date.now() - 400 * 86_400_000)} where id = ${docId}`
+
+  expect((await lifecycle(server, "rooms", "disable")).status).toBe(200)
+  const purged = await server.db.runtime.runPromise(
+    purgeSoftDeletedRows
+      .execute({})
+      .pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "test" })),
+  )
+  expect(purged.purged).toBeGreaterThan(0)
+  expect((await lifecycle(server, "rooms", "enable")).status).toBe(200)
+
+  expect((await heard(docId, "purged")).map((row) => row.item_type)).toContain("doc")
+}, 60_000)
 
 test("a streamed answer ends as soon as the person's rights change", async () => {
   const response = await as(server, gus.cookie).get("/api/components/rooms/stream")

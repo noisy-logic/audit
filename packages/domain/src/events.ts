@@ -270,13 +270,15 @@ export const ComponentEmitted = Schema.TaggedStruct("ComponentEmitted", {
 
 /**
  * Items whose search text, references and other derived data were rebuilt, and why: `changed`
- * (an edit), `reindex` (a rebuild of the index) or `restored` (back from the bin). One event
- * gathers a transaction's items. It names no text and reaches no browser: only components
- * holding `content.read_all` subscribe to it, to keep what they derive from item text in step.
+ * (an edit), `reindex` (a rebuild of the index) or `restored` (back from the bin); or that are
+ * gone for good, `purged` (retention emptied them from the bin), so what was derived from them is
+ * deleted too. One event gathers a transaction's items. It names no text and reaches no browser:
+ * only components holding `content.read_all` subscribe to it, to keep what they derive from item
+ * text in step.
  */
 export const ItemsIndexed = Schema.TaggedStruct("ItemsIndexed", {
   ...base,
-  reason: Schema.Literals(["changed", "reindex", "restored"]),
+  reason: Schema.Literals(["changed", "reindex", "restored", "purged"]),
   items: Schema.Array(Schema.Struct({ id: EntityId, type: Schema.String })),
 })
 

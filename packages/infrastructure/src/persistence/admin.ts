@@ -24,7 +24,7 @@ import {
   workspace,
   workspaceMembers,
 } from "@audit/db/schema"
-import type { FileId, UserId } from "@audit/domain/ids"
+import type { EntityId, FileId, UserId } from "@audit/domain/ids"
 import type { ResourceRole } from "@audit/domain/roles"
 import type { SignupPolicy } from "@audit/domain/identity/schema"
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
@@ -50,6 +50,7 @@ const grantColumns = {
 /** One output row of the purge statement. */
 type PurgeRow = {
   readonly kind: "entity" | "blob"
+  readonly entity_id: string | null
   readonly label: string | null
   readonly storage_key: string | null
   readonly thumbnail_key: string | null
@@ -222,16 +223,19 @@ export const AdminStoreLive = Layer.effect(
             from files join purged on purged.id = files.id
           ),
           gone as (
-            delete from entities using purged where entities.id = purged.id returning entities.type
+            delete from entities using purged where entities.id = purged.id
+            returning entities.id, entities.type
           )
-          select 'entity' as kind, type as label, null::text as storage_key, null::text as thumbnail_key
+          select 'entity' as kind, id::text as entity_id, type as label,
+            null::text as storage_key, null::text as thumbnail_key
           from gone
           union all
-          select 'blob', null::text, storage_key, thumbnail_key from blobs
+          select 'blob', null::text, null::text, storage_key, thumbnail_key from blobs
         `.pipe(
           Effect.map((rows) =>
             rows.map((row): PurgedRow => ({
               kind: row.kind,
+              entityId: row.entity_id as EntityId | null,
               label: row.label,
               storageKey: row.storage_key,
               thumbnailKey: row.thumbnail_key,
