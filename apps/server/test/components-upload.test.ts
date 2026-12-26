@@ -156,11 +156,13 @@ test("a good package uploads and runs, after the owner reviewed it and confirmed
 
   expect((await upload(bytes, {}, accepted(inspected))).status).toBe(403)
   expect((await upload(bytes, { "reauth-proof": "a guess" }, accepted(inspected))).status).toBe(403)
-  // Not without the hash it reviewed, nor with a permission it did not accept.
-  const unreviewed = await upload(bytes)
+  // Not without the hash it reviewed, nor with a permission it did not accept; neither refusal
+  // uses up the owner's proof.
+  const proof = await proofHeader(origin, cookie)
+  const unreviewed = await upload(bytes, proof)
   expect(unreviewed.status).toBe(422)
   expect(await unreviewed.text()).toContain("not the package you reviewed")
-  const partly = await upload(bytes, undefined, {
+  const partly = await upload(bytes, proof, {
     sha256: inspected.sha256,
     permissions: accepted(inspected).permissions.filter((name) => name !== "network"),
   })
@@ -169,7 +171,7 @@ test("a good package uploads and runs, after the owner reviewed it and confirmed
   const [none] = await db.superuser`select count(*)::int as n from public.components`
   expect(none.n).toBe(0)
 
-  const response = await upload(bytes, undefined, accepted(inspected))
+  const response = await upload(bytes, proof, accepted(inspected))
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({
     id: "probe",

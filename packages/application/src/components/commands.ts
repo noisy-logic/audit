@@ -372,7 +372,10 @@ export const inspectUpload = (zip: Blob) =>
     return yield* consentFor(zip)
   })
 
-/** Installs or updates from a package the owner chose; the password check comes first. */
+/**
+ * Installs or updates from a package the owner chose. The package and the owner's consent are
+ * checked before the proof is used up, so a refusal leaves the proof good for the next try.
+ */
 const installPackage = (
   zip: Blob,
   source: ComponentSource,
@@ -382,7 +385,6 @@ const installPackage = (
   Effect.gen(function* () {
     yield* requireManage
     yield* requireLoading
-    yield* confirmOwner(proof)
     const inspected = yield* inspectPackage(zip, yield* appVersion)
     const { manifest } = inspected
     const id = manifest.id
@@ -408,6 +410,7 @@ const installPackage = (
       { sha256: inspected.sha256, permissions: manifest.permissions },
       current?.version ?? null,
     )
+    yield* confirmOwner(proof)
     const permissions = manifest.permissions
     const added = permissions.filter(
       (permission) => current !== null && !current.manifest.permissions.includes(permission),
