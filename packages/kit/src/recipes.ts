@@ -93,7 +93,7 @@ export const popup =
 
 /** An item in a menu, listbox or palette. */
 export const item = cx(
-  "relative flex w-full cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-start text-base text-fg outline-none",
+  "relative flex w-full cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-start text-base outline-none",
   "hover:bg-tint data-highlighted:bg-tint focus-inset data-disabled:pointer-events-none data-disabled:opacity-50",
   coarse,
 )
