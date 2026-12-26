@@ -107,3 +107,47 @@ describe("DataTable", () => {
     expect(screen.getByText("No tasks match")).toBeTruthy()
   })
 })
+
+describe("DataTable on phones", () => {
+  test("a stacked table also lists each row as key and title, then its other values; labelled ones say what they are", () => {
+    type Task = {
+      id: string
+      key: string
+      title: string
+      status: string
+      points: number
+      hidden: string
+    }
+    const tasks: ReadonlyArray<Task> = [
+      {
+        id: "1",
+        key: "WEB-128",
+        title: "Pricing table",
+        status: "In progress",
+        points: 3,
+        hidden: "secret",
+      },
+    ]
+    const { screen } = render(() => (
+      <DataTable
+        label="Tasks"
+        phone="stack"
+        rows={tasks}
+        rowId={(task) => task.id}
+        rowLabel={(task) => task.key}
+        columns={[
+          { id: "key", header: "Key", kind: "key", cell: (task) => task.key },
+          { id: "title", header: "Task", cell: (task) => task.title },
+          { id: "status", header: "Status", cell: (task) => task.status },
+          { id: "points", header: "Points", phone: "labelled", cell: (task) => task.points },
+          { id: "hidden", header: "Hidden", phone: "hidden", cell: (task) => task.hidden },
+        ]}
+      />
+    ))
+    const item = screen.getByRole("list", { name: "Tasks" }).querySelector("li")
+    expect(item?.querySelector("p")?.textContent).toBe("WEB-128Pricing table")
+    expect(item?.textContent).toContain("In progress")
+    expect(item?.textContent).toContain("Points3")
+    expect(item?.textContent).not.toContain("secret")
+  })
+})

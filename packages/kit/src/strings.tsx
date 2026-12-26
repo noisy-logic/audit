@@ -57,6 +57,15 @@ export const defaultStrings = {
   moveUp: "Move up",
   moveDown: "Move down",
   moved: (label: string, target: string) => `Moved ${label} into ${target}`,
+  overLimit: "over the limit",
+  expandColumn: (column: string) => `Expand ${column}`,
+  addTo: (column: string) => `Add a task to ${column}`,
+  columnOptions: (column: string) => `${column} options`,
+  noTasks: "No tasks",
+  priority: (priority: string) => `Priority: ${priority}`,
+  overdue: "overdue",
+  checklist: (done: number, total: number) => `${done} of ${total} checklist items done`,
+  comments: (count: number) => `${count} comment${count === 1 ? "" : "s"}`,
 }
 
 export type KitStrings = typeof defaultStrings
