@@ -12,6 +12,7 @@ import { fieldWidth, TextField } from "../components/form.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { callApi } from "@audit/web-core/api"
 import { keys, workspaceQuery } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 export const Route = createFileRoute("/_app/admin/workspace")({
   staticData: { crumb: () => ({ label: tMacro`Workspace` }) },
@@ -114,7 +115,7 @@ function GeneralCard({ workspace }: { readonly workspace: Workspace }) {
         value={draft.value.name}
         onChange={(event) => draft.set({ name: event.currentTarget.value })}
         required
-        maxLength={80}
+        maxLength={FIELD_LIMITS.workspaceName}
       />
       <div className="space-y-2">
         <Label htmlFor="defaultLocale">

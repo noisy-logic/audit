@@ -12,6 +12,7 @@ import { callApi } from "@audit/web-core/api"
 import { authClient } from "../lib/auth.ts"
 import { validationField } from "@audit/web-core/errors"
 import { invitePreviewQuery } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 export const Route = createFileRoute("/join/$token")({
   component: JoinPage,
@@ -123,7 +124,7 @@ function JoinPage() {
           label={t`Your name`}
           autoComplete="name"
           required
-          maxLength={120}
+          maxLength={FIELD_LIMITS.personName}
           error={field === "name" ? t`Enter your name, up to 120 characters.` : undefined}
         />
         <TextField
@@ -132,7 +133,7 @@ function JoinPage() {
           label={t`Password`}
           autoComplete="new-password"
           required
-          minLength={10}
+          minLength={FIELD_LIMITS.passwordMin}
           hint={<Trans>At least 10 characters.</Trans>}
           error={
             field === "password"

@@ -61,3 +61,18 @@ export const responseError = async (response: Response): Promise<ApiError> => {
   const detail: unknown = await response.json().catch(() => null)
   return new ApiError(tagByStatus[response.status] ?? "UnknownError", detail)
 }
+
+/**
+ * Downloads the workspace export (JSON lines). POST keeps it out of cross-site navigations; the
+ * file is saved from an object URL.
+ */
+export const downloadWorkspaceExport = async (): Promise<void> => {
+  const response = await fetch("/api/admin/export", { method: "POST", credentials: "same-origin" })
+  if (!response.ok) throw await responseError(response)
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement("a")
+  link.href = url
+  link.download = "workspace-export.jsonl"
+  link.click()
+  URL.revokeObjectURL(url)
+}

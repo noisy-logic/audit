@@ -33,6 +33,7 @@ import { formatDate } from "@audit/web-core/format"
 import { authClient } from "../lib/auth.ts"
 import { relativeTime } from "@audit/web-core/inbox"
 import { keys } from "@audit/web-core/queries"
+import { describeAgent, FIELD_LIMITS } from "@audit/web-core/forms"
 
 export const Route = createFileRoute("/_app/settings/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },
@@ -40,7 +41,6 @@ export const Route = createFileRoute("/_app/settings/security")({
 })
 
 /** Password policy minimum; mirrors the `Password` schema in `@audit/domain/identity/schema`. */
-const MIN_PASSWORD_LENGTH = 10
 
 type AuthResult = {
   error: { message?: string | undefined; status?: number | undefined } | null
@@ -98,9 +98,9 @@ function PasswordCard({ email }: { readonly email: string }) {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
 
-  const tooShort = next.length > 0 && next.length < MIN_PASSWORD_LENGTH
+  const tooShort = next.length > 0 && next.length < FIELD_LIMITS.passwordMin
   const mismatch = repeat.length > 0 && repeat !== next
-  const ready = current !== "" && next.length >= MIN_PASSWORD_LENGTH && repeat === next
+  const ready = current !== "" && next.length >= FIELD_LIMITS.passwordMin && repeat === next
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -173,11 +173,13 @@ function PasswordCard({ email }: { readonly email: string }) {
         width="md"
         label={t`New password`}
         autoComplete="new-password"
-        minLength={MIN_PASSWORD_LENGTH}
+        minLength={FIELD_LIMITS.passwordMin}
         value={next}
-        hint={t`At least ${MIN_PASSWORD_LENGTH} characters.`}
+        hint={t`At least ${FIELD_LIMITS.passwordMin} characters.`}
         error={
-          tooShort && submitted ? t`Use at least ${MIN_PASSWORD_LENGTH} characters.` : undefined
+          tooShort && submitted
+            ? t`Use at least ${FIELD_LIMITS.passwordMin} characters.`
+            : undefined
         }
         onChange={(event) => {
           setNext(event.currentTarget.value)
@@ -565,7 +567,7 @@ function PasskeysCard() {
         hint={t`For example "Work laptop", so you can tell them apart.`}
         value={name}
         onChange={(event) => setName(event.currentTarget.value)}
-        maxLength={60}
+        maxLength={FIELD_LIMITS.passkeyName}
       />
       {error !== null && (
         <p role="alert" className="text-sm text-danger">
@@ -584,35 +586,6 @@ function PasskeysCard() {
       />
     </SettingsCard>
   )
-}
-
-/** "Firefox on Linux" from a user agent string; the raw string when nothing is recognised. */
-function describeAgent(agent: string): { readonly label: string; readonly mobile: boolean } {
-  const browser = /Edg\//.test(agent)
-    ? "Edge"
-    : /OPR\//.test(agent)
-      ? "Opera"
-      : /Firefox\//.test(agent)
-        ? "Firefox"
-        : /Chrome\//.test(agent)
-          ? "Chrome"
-          : /Safari\//.test(agent)
-            ? "Safari"
-            : undefined
-  const os = /Android/.test(agent)
-    ? "Android"
-    : /iPhone|iPad|iPod/.test(agent)
-      ? "iOS"
-      : /Mac OS X/.test(agent)
-        ? "macOS"
-        : /Windows/.test(agent)
-          ? "Windows"
-          : /Linux/.test(agent)
-            ? "Linux"
-            : undefined
-  const mobile = /Mobi|Android|iPhone|iPad/.test(agent)
-  if (browser === undefined || os === undefined) return { label: agent, mobile }
-  return { label: `${browser} · ${os}`, mobile }
 }
 
 function SessionsCard() {

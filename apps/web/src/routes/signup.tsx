@@ -9,6 +9,7 @@ import { formValue, TextField } from "../components/form.tsx"
 import { callApi } from "@audit/web-core/api"
 import { setupStatusQuery } from "@audit/web-core/queries"
 import { errorKind, validationField } from "@audit/web-core/errors"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
@@ -110,7 +111,7 @@ function SignupPage() {
           name="name"
           label={t`Your name (optional)`}
           autoComplete="name"
-          maxLength={120}
+          maxLength={FIELD_LIMITS.personName}
         />
         <TextField
           name="email"

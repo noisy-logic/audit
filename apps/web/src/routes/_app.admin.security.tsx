@@ -11,6 +11,7 @@ import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../componen
 import { SaveActions, SaveStatus, SummaryRow, useDraft } from "../components/settings/parts.tsx"
 import { callApi } from "@audit/web-core/api"
 import { keys, workspaceQuery } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 export const Route = createFileRoute("/_app/admin/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },
@@ -18,7 +19,6 @@ export const Route = createFileRoute("/_app/admin/security")({
 })
 
 /** Password policy minimum; mirrors the `Password` schema in `@audit/domain/identity/schema`. */
-const MIN_PASSWORD_LENGTH = 10
 
 type Mode = "closed" | "domains"
 
@@ -104,7 +104,7 @@ function SecurityCards({
           <SummaryRow label={t`Session length`}>{t`${sessionDays} days`}</SummaryRow>
           <SummaryRow label={t`Idle timeout`}>{t`${idleDays} days`}</SummaryRow>
           <SummaryRow label={t`Minimum password length`}>
-            {t`${MIN_PASSWORD_LENGTH} characters`}
+            {t`${FIELD_LIMITS.passwordMin} characters`}
           </SummaryRow>
         </dl>
       </SettingsCard>
@@ -224,8 +224,8 @@ function PasswordsCard({ policy }: { readonly policy: Policy }) {
           </Label>
           <p id="breachedCheckHelp" className="text-fg-muted">
             <Trans>
-              Rejects passwords found in known breaches. Minimum length is {MIN_PASSWORD_LENGTH}{" "}
-              characters.
+              Rejects passwords found in known breaches. Minimum length is{" "}
+              {FIELD_LIMITS.passwordMin} characters.
             </Trans>
           </p>
         </div>

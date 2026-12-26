@@ -10,6 +10,7 @@ import { authClient } from "../lib/auth.ts"
 import { callApi } from "@audit/web-core/api"
 import { errorKind, validationField } from "@audit/web-core/errors"
 import { setupStatusQuery } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 export const Route = createFileRoute("/setup")({
   beforeLoad: async ({ context }) => {
@@ -105,7 +106,7 @@ function SetupPage() {
           label={t`Workspace name`}
           autoComplete="organization"
           required
-          maxLength={80}
+          maxLength={FIELD_LIMITS.workspaceName}
           error={fieldError("workspaceName")}
         />
         <TextField
@@ -113,7 +114,7 @@ function SetupPage() {
           label={t`Your name`}
           autoComplete="name"
           required
-          maxLength={120}
+          maxLength={FIELD_LIMITS.personName}
           error={fieldError("name")}
         />
         <TextField
@@ -132,7 +133,7 @@ function SetupPage() {
           label={t`Password`}
           autoComplete="new-password"
           required
-          minLength={10}
+          minLength={FIELD_LIMITS.passwordMin}
           hint={<Trans>At least 10 characters.</Trans>}
           error={fieldError("password")}
         />

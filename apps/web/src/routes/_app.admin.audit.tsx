@@ -37,6 +37,7 @@ import { formatDateTime } from "@audit/web-core/format"
 import { callApi } from "@audit/web-core/api"
 import { relativeTime } from "@audit/web-core/inbox"
 import { adminProjectsQuery, membersQuery } from "@audit/web-core/queries"
+import { DAY_PATTERN } from "@audit/web-core/forms"
 
 /** Every filter the trail API takes, in the URL so a filtered log can be shared. Dates are days. */
 const AuditSearch = Schema.Struct({
@@ -57,7 +58,6 @@ export const Route = createFileRoute("/_app/admin/audit")({
 
 const PAGE_SIZE = 50
 const EXPORT_PAGE_SIZE = 200
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** The API filter for the URL's filters; a day range covers both whole days in local time. */
 const toFilter = (search: AuditSearch): Omit<TrailFilter, "limit" | "before"> => ({
@@ -65,10 +65,10 @@ const toFilter = (search: AuditSearch): Omit<TrailFilter, "limit" | "before"> =>
   ...(search.action === undefined ? {} : { action: search.action }),
   ...(search.entity === undefined ? {} : { entityId: search.entity as EntityId }),
   ...(search.project === undefined ? {} : { projectId: search.project as ProjectId }),
-  ...(search.from === undefined || !DAY.test(search.from)
+  ...(search.from === undefined || !DAY_PATTERN.test(search.from)
     ? {}
     : { from: new Date(`${search.from}T00:00:00`) }),
-  ...(search.to === undefined || !DAY.test(search.to)
+  ...(search.to === undefined || !DAY_PATTERN.test(search.to)
     ? {}
     : { to: new Date(`${search.to}T23:59:59.999`) }),
 })

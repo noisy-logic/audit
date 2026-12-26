@@ -8,7 +8,7 @@ import { Download } from "lucide-react"
 import type { ReactNode } from "react"
 import { ErrorMessage, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { callApi } from "@audit/web-core/api"
-import { responseError } from "@audit/web-core/upload"
+import { downloadWorkspaceExport } from "@audit/web-core/upload"
 import { keys } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/admin/maintenance")({
@@ -70,20 +70,9 @@ function MaintenancePage() {
     },
   })
 
-  // POST keeps the export out of cross-site navigations; the blob is saved from an object URL.
   const exportData = useMutation({
     mutationFn: async () => {
-      const response = await fetch("/api/admin/export", {
-        method: "POST",
-        credentials: "same-origin",
-      })
-      if (!response.ok) throw await responseError(response)
-      const url = URL.createObjectURL(await response.blob())
-      const link = document.createElement("a")
-      link.href = url
-      link.download = "workspace-export.jsonl"
-      link.click()
-      URL.revokeObjectURL(url)
+      await downloadWorkspaceExport()
       void queryClient.invalidateQueries({ queryKey: keys.adminOverview })
     },
   })

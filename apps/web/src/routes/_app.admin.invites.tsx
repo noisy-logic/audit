@@ -38,6 +38,7 @@ import { formatDate, formatDateTime } from "@audit/web-core/format"
 import { callApi } from "@audit/web-core/api"
 import { relativeTime } from "@audit/web-core/inbox"
 import { invitesQuery, keys } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 const STATUSES = ["active", "used", "expired", "revoked"] as const
 
@@ -418,7 +419,7 @@ function NewInviteCard() {
         width="lg"
         label={t`Note (optional)`}
         hint={t`Only admins see it, e.g. who the person is or why they are joining.`}
-        maxLength={500}
+        maxLength={FIELD_LIMITS.inviteNote}
         value={note}
         onChange={(event) => setNote(event.currentTarget.value)}
       />
