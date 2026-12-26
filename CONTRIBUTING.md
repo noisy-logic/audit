@@ -29,7 +29,7 @@ bun run build:web && bun run check:bundle   # the app shell stays under 280 KB g
 
 ## Conventions
 
-- Code is organised by feature (`tasks`, `docs`, `chat`, `calendar`), each with `schema.ts`,
+- Code is organised by feature (`tasks`, `docs`, `chat`, `projects`), each with `schema.ts`,
   `commands.ts`, `queries.ts`, `api.ts` and `rpc.ts`.
 - Handlers never touch the database: writes go through commands, reads through queries. Commands
   are the only place that checks permissions and writes the audit log.

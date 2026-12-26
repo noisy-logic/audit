@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, enableCalendar, randomProjectKey, unique } from "./helpers.ts"
 
 /** Every main route of the signed-in app. `{project}`, `{channel}` and `{doc}` are filled from fixtures. */
 const ROUTES: ReadonlyArray<string> = [
@@ -11,7 +11,7 @@ const ROUTES: ReadonlyArray<string> = [
   "/chat",
   "/docs",
   "/docs/{doc}",
-  "/calendar",
+  "/x/calendar/",
   "/settings/profile",
   "/settings/security",
   "/settings/notifications",
@@ -49,6 +49,7 @@ const fixtures: { projectId: string; projectKey: string; channelId: string; docI
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext({ storageState: OWNER_STATE })
   try {
+    await enableCalendar(context.request)
     fixtures.projectKey = randomProjectKey()
     const project = await api<{ id: string }>(context.request, "POST", "/api/projects", {
       key: fixtures.projectKey,

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { OWNER_STATE, anotherMember, api, newMember } from "./helpers.ts"
+import { OWNER_STATE, anotherMember, api, enableCalendar, newMember } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -10,6 +10,7 @@ interface CreatedDoc {
 }
 
 test("Ctrl/Cmd+Shift+D opens today's private daily note", async ({ page, browser }) => {
+  await enableCalendar(page.request)
   await page.goto("/docs")
   await expect(page.getByRole("button", { name: "New document" }).first()).toBeVisible()
   await page.locator("body").press("ControlOrMeta+Shift+D")
@@ -21,7 +22,7 @@ test("Ctrl/Cmd+Shift+D opens today's private daily note", async ({ page, browser
   await expect(page.locator(".ProseMirror").first()).toContainText("Focus")
 
   // The same day opens the same note.
-  await page.goto("/calendar")
+  await page.goto("/x/calendar/")
   await page.getByRole("button", { name: /^Daily note for / }).click()
   await expect(page).toHaveURL(new RegExp(`/docs/${id}`))
 

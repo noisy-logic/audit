@@ -1,11 +1,22 @@
 import { expect, test, type Page } from "@playwright/test"
-import { BASE_URL, OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import {
+  BASE_URL,
+  CALENDAR_API,
+  OWNER_STATE,
+  api,
+  enableCalendar,
+  randomProjectKey,
+  unique,
+} from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
   readonly key: string
   readonly name: string
 }
+
+// The calendar's places in the shell are there only while it is on; a fresh workspace has it off.
+test.beforeEach(({ page }) => enableCalendar(page.request))
 
 /** The sidebar column; its width is the rail width when collapsed to icons. */
 const sidebarWidth = async (page: Page) => {
@@ -113,7 +124,7 @@ test("a reload keeps the view of every section", async ({ page }) => {
     [`/p/${project.key}/list`, "Project views", "List"],
     ["/admin/members", "Admin console", "Members"],
     ["/settings/notifications", "Settings", "Notifications"],
-    ["/calendar", "Workspace", "Calendar"],
+    ["/x/calendar/", "Workspace", "Calendar"],
   ]
   for (const [path, name, current] of cases) {
     await page.goto(path)
@@ -215,7 +226,7 @@ test.describe("mobile shell", () => {
     await expect(drawer).toBeVisible()
     await drawer.getByText("Calendar", { exact: true }).click()
 
-    await expect(page).toHaveURL(/\/calendar$/)
+    await expect(page).toHaveURL(/\/x\/calendar\/$/)
   })
 
   test("in a project the drawer opens on the project's views", async ({ page }) => {
@@ -235,7 +246,7 @@ test.describe("mobile shell", () => {
       "page",
     )
     await projectViews.getByRole("link", { name: "Calendar", exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`/p/${project.key}/calendar$`))
+    await expect(page).toHaveURL(new RegExp(`/x/calendar/\\?project=${project.key}$`))
     await expect(drawer).toBeHidden()
   })
 })
@@ -265,13 +276,12 @@ test("home, the calendar and the sidebar hold still while they load, first and a
   const calendars = await api<ReadonlyArray<{ id: string; projectId: string | null }>>(
     page.request,
     "GET",
-    "/api/calendars",
+    `${CALENDAR_API}/calendars`,
   )
   const calendar = calendars.find((candidate) => candidate.projectId === project.id)
   if (calendar === undefined) throw new Error("the project has no calendar")
   const start = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000)
-  await api(page.request, "POST", `/api/calendars/${calendar.id}/events`, {
-    calendarId: calendar.id,
+  await api(page.request, "POST", `${CALENDAR_API}/calendars/${calendar.id}/events`, {
     title: unique("Steady event"),
     startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 3_600_000).toISOString(),
@@ -325,7 +335,7 @@ test("home, the calendar and the sidebar hold still while they load, first and a
     })
   }
   try {
-    for (const path of ["/", "/calendar", "/inbox"]) {
+    for (const path of ["/", "/x/calendar/", "/inbox"]) {
       expect
         .soft(await shifted(() => target.goto(path)), `first load of ${path}`)
         .toBeLessThan(0.01)

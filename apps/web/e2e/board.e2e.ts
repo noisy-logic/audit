@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, paragraph, randomProjectKey, unique } from "./helpers.ts"
+import { api, enableCalendar, paragraph, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -93,6 +93,7 @@ test("every way to start a new task creates it", async ({ page }) => {
 })
 
 test("the create dialogs of projects, chat and calendar create what they say", async ({ page }) => {
+  await enableCalendar(page.request)
   // New project.
   const key = randomProjectKey()
   const projectName = unique("Dialog project")
@@ -138,7 +139,7 @@ test("the create dialogs of projects, chat and calendar create what they say", a
 
   // New event.
   const eventTitle = unique("Dialog event")
-  await page.goto("/calendar?new=1&view=agenda")
+  await page.goto("/x/calendar/?new=1&view=agenda")
   const eventDialog = page.getByRole("dialog")
   await eventDialog.getByLabel("Title", { exact: true }).fill(eventTitle)
   await eventDialog.locator("button[type=submit][form=event-form]").click()

@@ -28,7 +28,7 @@ export const sweepStaging = async (dir: string, olderThanMs: number): Promise<nu
 
 /**
  * The largest JSON request body accepted. The biggest contract fields are 2,000,000-character
- * strings (doc import, calendar import); escaped as `\uXXXX` that is up to 12 MB.
+ * strings (doc import); escaped as `\uXXXX` that is up to 12 MB.
  */
 export const JSON_BODY_LIMIT = 16 * 1024 * 1024
 
