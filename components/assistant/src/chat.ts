@@ -256,6 +256,8 @@ export const createChat = (deps: {
       emit: (event: ChatEvent) => void,
       session: Allowed,
     ): Promise<void> => {
+      // The person stopped the turn: no further model call.
+      if (signal.aborted) return
       if (depth >= MAX_STEPS) {
         emit({ type: "error", message: "The assistant stopped after too many steps" })
         return
