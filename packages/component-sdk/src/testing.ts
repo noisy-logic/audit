@@ -351,6 +351,33 @@ const answer = async (handler: () => Promise<Response>): Promise<Response> => {
   }
 }
 
+/** `response` whose body aborts `access` once read to the end or cancelled; at once without one. */
+const endingWith = (response: Response, access: AbortController): Response => {
+  const source = response.body
+  if (source === null) {
+    access.abort()
+    return response
+  }
+  const reader = source.getReader()
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const chunk = await reader.read().catch((error: unknown) => {
+        access.abort()
+        throw error
+      })
+      if (chunk.done) {
+        access.abort()
+        controller.close()
+      } else controller.enqueue(chunk.value)
+    },
+    cancel(reason) {
+      access.abort()
+      return reader.cancel(reason)
+    },
+  })
+  return new Response(body, response)
+}
+
 const queries = (client: SQL): ComponentQueries => ({
   query: async <Row extends object>(text: string, params: ReadonlyArray<unknown> = []) =>
     (await client.unsafe(text, [...params])) as ReadonlyArray<Row>,
@@ -546,7 +573,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     }
   }
   const resolved: Array<string> = []
-  const handles = new WeakMap<object, { userId: string | null; assistant: boolean }>()
+  /** A handle, and where it came from: a request's `signal` or a delegation, as on the server. */
+  const handles = new WeakMap<
+    object,
+    {
+      userId: string | null
+      assistant: boolean
+      signal?: AbortSignal
+      delegationId?: string
+    }
+  >()
   let provider:
     | ((input: {
         userId: string
@@ -568,13 +604,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       ? Promise.reject(new Error(`${id} called the host during register; do that in activate`))
       : work()
 
-  const person = (userId: string, assistant = false): Person => {
+  const person = (
+    userId: string,
+    assistant = false,
+    origin: { signal?: AbortSignal; delegationId?: string } = {},
+  ): Person => {
     const handle: Person = Object.freeze({
       kind: assistant ? ("assistant" as const) : ("person" as const),
       userId,
-      assistant: () => person(userId, true),
+      assistant: () => person(userId, true, origin),
     })
-    handles.set(handle, { userId, assistant })
+    handles.set(handle, { userId, assistant, ...origin })
     return handle
   }
   const self: Acting = Object.freeze({ kind: "component" as const, userId: null })
@@ -586,6 +626,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     if (handle === undefined)
       throw new Error("Act through request.person, a delegation or host.self")
     if (handle.assistant) requirePermission("assistant", "Acting as the assistant")
+    if (handle.signal?.aborted === true) {
+      throw new Error(
+        "This person's handle ended with the request it came from (the response ended, or their session or access did)",
+      )
+    }
+    if (
+      handle.delegationId !== undefined &&
+      delegations.get(handle.delegationId)?.revokedAt !== null
+    ) {
+      throw new Error("The delegation was revoked")
+    }
     if (handle.userId !== null && !users.has(handle.userId)) {
       throw new Error("That person is no longer an active member")
     }
@@ -1419,7 +1470,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           if (found === undefined) throw new Error("No such delegation")
           if (found.revokedAt !== null) throw new Error("The delegation was revoked")
           if (!users.has(found.userId)) throw new Error("The person is no longer an active member")
-          return person(found.userId)
+          return person(found.userId, false, { delegationId })
         }),
       revoke: async (delegationId) => io(() => revokeDelegation(delegationId)),
       list: async () =>
@@ -1484,15 +1535,19 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       if (found === null) return new Response("no route", { status: 404 })
       const req = request(`/api/components/${id}${path}`, method, found.route.maxBodyBytes, init)
       if (req === null) return new Response(null, { status: 413 })
-      return answer(() =>
+      // As on the server: the person's handle ends with the response.
+      const access = new AbortController()
+      const response = await answer(() =>
         found.route.handler({
           request: req,
           params: found.params,
           query: found.query,
           user,
-          person: person(user.id),
+          person: person(user.id, false, { signal: access.signal }),
+          signal: access.signal,
         }),
       )
+      return endingWith(response, access)
     },
     callHook: async (method, path, init) => {
       const found = dispatch(hooks, method, path)

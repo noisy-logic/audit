@@ -204,12 +204,16 @@ export interface ComponentAsset {
  * composition hands to the HTTP app.
  */
 export interface ComponentGatewayShape {
-  /** `/api/components/<id><path>`; `undefined` when the component or route does not exist. */
+  /**
+   * `/api/components/<id><path>`; `undefined` when the component or route does not exist.
+   * `signal` fires when the person's access for this request ends; their handle ends with it.
+   */
   readonly route: (
     id: string,
     path: string,
     request: Request,
     userId: string,
+    signal: AbortSignal,
   ) => Promise<Response | undefined>
   /** `/hooks/<id><path>`; `undefined` when the component or hook does not exist. */
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
@@ -1265,7 +1269,9 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         routes: ReadonlyArray<Route>,
         path: string,
         request: Request,
-        user: ComponentUserRequest["user"] | undefined,
+        member:
+          | { readonly user: ComponentUserRequest["user"]; readonly signal: AbortSignal }
+          | undefined,
       ): Promise<Response | undefined> => {
         const found = match(routes, request.method, path)
         if (found === undefined) return undefined
@@ -1284,9 +1290,16 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                   request: ComponentRequest | ComponentUserRequest,
                 ) => Promise<Response>
               )(
-                user === undefined
+                member === undefined
                   ? input
-                  : { ...input, user, person: makePerson(entry.id, user.id, false) },
+                  : {
+                      ...input,
+                      user: member.user,
+                      person: makePerson(entry.id, member.user.id, false, {
+                        signal: member.signal,
+                      }),
+                      signal: member.signal,
+                    },
               ),
             limits.routeMs,
             `${request.method} ${path}`,
@@ -1308,12 +1321,12 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       }
 
       const gateway: ComponentGatewayShape = {
-        route: async (id, path, request, userId) => {
+        route: async (id, path, request, userId, signal) => {
           const entry = running.get(id)
           if (entry === undefined) return undefined
           const member = await runEffect(findMember(userId))
           if (member === null) return new Response(null, { status: 403 })
-          return dispatch(entry, entry.routes, path, request, member)
+          return dispatch(entry, entry.routes, path, request, { user: member, signal })
         },
         hook: async (id, path, request) => {
           const entry = running.get(id)

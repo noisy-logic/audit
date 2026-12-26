@@ -43,7 +43,7 @@ import { sessionsLayer } from "@audit/application/identity/sessions"
 import { SetupToken } from "@audit/application/identity/setup-token"
 import {
   createSocketTracker,
-  endWithAccess,
+  trackAccess,
   recheckSession,
   sessionAccessChange,
   resolveSession,
@@ -229,8 +229,7 @@ export const startServer = async (
       alias: components.alias,
       asset: components.asset,
       headers: components.headers,
-      withAccess: (userId, request, response) =>
-        endWithAccess(tracker, collabRuntime, userId, request.headers, response),
+      access: (userId, request) => trackAccess(tracker, collabRuntime, userId, request),
     },
     features: featureHttp,
   })

@@ -162,58 +162,83 @@ export const createSocketTracker = (
   }
 }
 
+/** A person's hold on one request: it ends with the response or with their access. */
+export interface RequestAccess {
+  /** Fires when it ends. */
+  readonly signal: AbortSignal
+  /** `response`, its body ending with the hold; the hold ends at once for one without a body. */
+  readonly bind: (response: Response) => Response
+  /** Ends it (no response, or the handler failed). */
+  readonly end: () => void
+}
+
 /**
- * `response` with a body that ends when the person's access does: tracked like a socket, so a
- * deactivation, a role change or an ended session closes it at once, and the sweep catches the rest.
- * A component's streamed answer (an assistant's reply token by token) then never outlives the
- * rights it was started under.
+ * A person's hold on a component request, tracked like a socket from before the handler runs:
+ * a deactivation, a role change or an ended session ends it at once, and the sweep catches the
+ * rest. The response ending or the client going away ends it too. A component's streamed answer
+ * (an assistant's reply token by token), and the person's handle the route got, then never
+ * outlive the access they were started under.
  */
-export const endWithAccess = (
+export const trackAccess = (
   tracker: SocketTracker,
   runtime: ManagedRuntime.ManagedRuntime<CollabServices, unknown>,
   userId: UserId,
-  headers: Headers,
-  response: Response,
-): Response => {
-  const source = response.body
-  if (source === null) return response
-  const reader = source.getReader()
-  let untrack = () => {}
-  let ended = false
-  const end = (controller: ReadableStreamDefaultController<Uint8Array>) => {
-    if (ended) return
-    ended = true
+  request: Request,
+): RequestAccess => {
+  const controller = new AbortController()
+  const ends: Array<() => void> = []
+  const end = () => {
+    if (controller.signal.aborted) return
     untrack()
-    controller.close()
-    void reader.cancel().catch(() => undefined)
+    request.signal.removeEventListener("abort", end)
+    controller.abort()
+    for (const close of ends) close()
   }
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      untrack = tracker.track({
-        userId,
-        close: () => end(controller),
-        stillAllowed: async () => {
-          const current = await recheckSession(runtime, headers)
-          return (
-            current._tag === "Some" &&
-            current.value.actor.userId === userId &&
-            !current.value.twoFactorRequired
-          )
-        },
-        recheckOn: sessionAccessChange,
-      })
+  const untrack = tracker.track({
+    userId,
+    close: end,
+    stillAllowed: async () => {
+      const current = await recheckSession(runtime, request.headers)
+      return (
+        current._tag === "Some" &&
+        current.value.actor.userId === userId &&
+        !current.value.twoFactorRequired
+      )
     },
-    async pull(controller) {
-      const chunk = await reader.read().catch(() => ({ done: true as const, value: undefined }))
-      if (ended) return
-      if (chunk.done) end(controller)
-      else controller.enqueue(chunk.value)
-    },
-    cancel(reason) {
-      ended = true
-      untrack()
-      return reader.cancel(reason)
-    },
+    recheckOn: sessionAccessChange,
   })
-  return new Response(body, response)
+  if (request.signal.aborted) end()
+  else request.signal.addEventListener("abort", end)
+  return {
+    signal: controller.signal,
+    end,
+    bind: (response) => {
+      const source = response.body
+      if (source === null || controller.signal.aborted) {
+        end()
+        return source === null ? response : new Response(null, response)
+      }
+      const reader = source.getReader()
+      const body = new ReadableStream<Uint8Array>({
+        start(stream) {
+          ends.push(() => {
+            stream.close()
+            void reader.cancel().catch(() => undefined)
+          })
+        },
+        async pull(stream) {
+          const chunk = await reader.read().catch(() => ({ done: true as const, value: undefined }))
+          if (controller.signal.aborted) return
+          if (chunk.done) end()
+          else stream.enqueue(chunk.value)
+        },
+        cancel(reason) {
+          ends.length = 0
+          end()
+          return reader.cancel(reason)
+        },
+      })
+      return new Response(body, response)
+    },
+  }
 }

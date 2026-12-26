@@ -200,7 +200,16 @@ export class ServiceUnavailable extends Error {
   }
 }
 
-interface Handle {
+/**
+ * Where a person's handle came from, which it never outlives: a request (its `signal` fires when
+ * the response ends or the person's access does) or a delegation (checked again on every use).
+ */
+export interface PersonOrigin {
+  readonly signal?: AbortSignal
+  readonly delegationId?: string
+}
+
+interface Handle extends PersonOrigin {
   readonly componentId: ComponentId
   readonly userId: string | null
   readonly assistant: boolean
@@ -219,13 +228,14 @@ export const makePerson = (
   componentId: ComponentId,
   userId: string,
   assistant: boolean,
+  origin: PersonOrigin,
 ): Person => {
   const person: Person = Object.freeze({
     kind: assistant ? ("assistant" as const) : ("person" as const),
     userId,
-    assistant: () => makePerson(componentId, userId, true),
+    assistant: () => makePerson(componentId, userId, true, origin),
   })
-  handles.set(person, { componentId, userId, assistant })
+  handles.set(person, { componentId, userId, assistant, ...origin })
   return person
 }
 
@@ -301,7 +311,21 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       if (handle.assistant && !manifest.permissions.includes("assistant")) {
         return Effect.die(new Error("Acting as the assistant needs the assistant permission"))
       }
-      return componentActor(id, handle.userId, handle.assistant)
+      if (handle.signal?.aborted === true) {
+        return Effect.die(
+          new Error(
+            "This person's handle ended with the request it came from (the response ended, or their session or access did)",
+          ),
+        )
+      }
+      // A revoked delegation, a deactivated person or one no longer meeting the two-factor
+      // policy ends the handle it gave.
+      return handle.delegationId === undefined
+        ? componentActor(id, handle.userId, handle.assistant)
+        : Effect.andThen(
+            useDelegation(id, handle.delegationId),
+            componentActor(id, handle.userId, handle.assistant),
+          )
     })
   const as = <A, E, R>(acting: Acting, effect: Effect.Effect<A, E, R>) =>
     Effect.flatMap(actorOf(acting), (actor) =>
@@ -919,7 +943,11 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     delegations: {
       grant: (person, purpose) => run(as(person, grantDelegation.execute({ purpose }))),
       use: (delegationId) =>
-        run(Effect.map(useDelegation(id, delegationId), (userId) => makePerson(id, userId, false))),
+        run(
+          Effect.map(useDelegation(id, delegationId), (userId) =>
+            makePerson(id, userId, false, { delegationId }),
+          ),
+        ),
       revoke: (delegationId) => run(as(self, Effect.asVoid(revokeDelegation(delegationId)))),
       list: () => run(componentDelegations(id)),
       onRevoked: (handler) =>

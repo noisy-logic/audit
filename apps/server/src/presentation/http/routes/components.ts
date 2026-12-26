@@ -26,6 +26,7 @@ import {
   MIN_COMPRESSED_BYTES,
 } from "../middleware/compression.ts"
 import type { ServerServices } from "../services.ts"
+import type { RequestAccess } from "../../realtime/socket-tracker.ts"
 import { json, route, stageForm, stagedFile } from "./files.ts"
 
 export interface ComponentAsset {
@@ -35,21 +36,26 @@ export interface ComponentAsset {
 
 /** What the HTTP app needs of the running components. */
 export interface ComponentHttp {
-  /** `undefined` when the component is not running or has no such route. */
+  /**
+   * `undefined` when the component is not running or has no such route. `signal` is the person's
+   * hold on the request (`access`); their handle ends with it.
+   */
   readonly route: (
     id: string,
     path: string,
     request: Request,
     userId: string,
+    signal: AbortSignal,
   ) => Promise<Response | undefined>
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
   /** A stable public path a running component declared as an alias; `undefined` when none. */
   readonly alias: (path: string, request: Request) => Promise<Response | undefined>
   /**
-   * A member route's answer, its body bound to the person's access: it ends when their session,
-   * membership or role does (`endWithAccess`).
+   * The person's hold on a member route's request, tracked before the handler runs: it ends with
+   * the response, a streamed body included, or when their session, membership or role does
+   * (`trackAccess`).
    */
-  readonly withAccess: (userId: UserId, request: Request, response: Response) => Response
+  readonly access: (userId: UserId, request: Request) => RequestAccess
   /** By the package's hash, which the URL carries. */
   readonly asset: (id: string, sha256: string, file: string) => ComponentAsset | undefined
   /** CSP sources and Permissions-Policy features the running components add. */
@@ -146,12 +152,15 @@ export const componentRoutes = (
           return yield* new Forbidden({ action: "components.use", message: "Only people" })
         }
         const id = c.req.param("id")
+        const access = http.access(actor.userId, c.req.raw)
         const response = yield* Effect.promise(() =>
-          http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId),
-        )
-        return response === undefined
-          ? notFound()
-          : http.withAccess(actor.userId, c.req.raw, response)
+          http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId, access.signal),
+        ).pipe(Effect.onError(() => Effect.sync(access.end)))
+        if (response === undefined) {
+          access.end()
+          return notFound()
+        }
+        return access.bind(response)
       }),
     ),
   )

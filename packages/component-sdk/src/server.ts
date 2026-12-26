@@ -135,8 +135,17 @@ export interface ComponentRequest {
 
 export interface ComponentUserRequest extends ComponentRequest {
   readonly user: ComponentUser
-  /** The signed-in person, to act as in core services. */
+  /**
+   * The signed-in person, to act as in core services. It works until `signal` fires; after that
+   * every call through it is refused.
+   */
   readonly person: Person
+  /**
+   * Fires when this request's hold on the person ends: its response (a streamed body included) is
+   * done or cancelled, or their session, membership, role or rights end or change. Stop the work
+   * it started; `person` ends at the same moment.
+   */
+  readonly signal: AbortSignal
 }
 
 export type ComponentMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"

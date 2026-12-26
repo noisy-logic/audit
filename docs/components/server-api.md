@@ -50,8 +50,12 @@ const rooms = await host.db.query(
 
 `host.http.route(method, path, handler)` serves `/api/components/<id><path>` to signed-in members.
 The handler gets `request`, `params` (`:name` segments), `query`, `user` (the signed-in person:
-id, name, email, role, locale) and `person` (the handle to act as them). Return a `Response`.
-Bodies are limited to 10 MB unless the route sets `maxBodyBytes`.
+id, name, email, role, locale), `person` (the handle to act as them) and `signal`. Return a
+`Response`. Bodies are limited to 10 MB unless the route sets `maxBodyBytes`.
+
+`signal` fires when the request's hold on the person ends: its response is done (a streamed body
+once it ends or the browser goes away), or their session, membership or role ends or changes.
+Stop what the request started when it fires; `person` is refused from that moment.
 
 `host.http.hook(method, path, handler)` serves `/hooks/<id><path>` without a session, for
 webhooks from other services. Check the caller yourself (a signature). A path declared in
@@ -59,7 +63,8 @@ webhooks from other services. Check the caller yourself (a signature). A path de
 
 ## Act for a person
 
-- In a route, `person` acts for the signed-in person.
+- In a route, `person` acts for the signed-in person, until the route's `signal` fires. Keeping it
+  for later does not work: a later call through it is refused.
 - `host.people.get(userId)`, `host.people.search(viewerId, text, limit)` and
   `host.people.can(userId, action, itemId)` read members and their rights on an item.
   `host.people.holds(userId, permission, projectId?)` checks one of the component's own
@@ -67,7 +72,8 @@ webhooks from other services. Check the caller yourself (a signature). A path de
 - Away from a request (a job), the person must have agreed first. `host.delegations.grant(person,
   purpose)` stores their consent and returns its id; `host.delegations.use(id)` gives a handle when
   it still holds (not revoked, the person active and meeting the two-factor policy), and rejects
-  otherwise. People see and revoke their delegations; `host.delegations.list()` lists them, and
+  otherwise. The handle is checked the same way on every call, so it ends with the delegation.
+  People see and revoke their delegations; `host.delegations.list()` lists them, and
   `host.delegations.onRevoked(handler)` tells the component when one is revoked, by the person or by
   an admin, so it can drop what it kept. `host.delegations.revoke(id)` revokes one itself.
 - `host.self` acts as the component alone: it may create and change only items of its own types.
