@@ -5,7 +5,6 @@
  * workspace's name and mark, so nothing moves from page to page or when an error shows.
  */
 import type { SecondFactorMethod, SignInMethod } from "@audit/domain/auth/schema"
-import type { LocalizedText } from "@audit/domain/components/manifest"
 import { Banner } from "@audit/kit/banner"
 import { Button, LinkButton } from "@audit/kit/button"
 import { Checkbox } from "@audit/kit/choice"
@@ -106,7 +105,7 @@ const safeRedirect = (target: string | undefined) =>
   target !== undefined && target.startsWith("/") && !target.startsWith("//") ? target : "/"
 
 /** Why a redirect came back without signing in (`/sign-in?error=…`), in the reader's words. */
-const redirectText = (reason: string, label: string): string => {
+const redirectText = (reason: string): string => {
   switch (reason) {
     case "expired":
     case "changed":
@@ -116,21 +115,24 @@ const redirectText = (reason: string, label: string): string => {
     case "session":
       return t`The sign-in was started in another browser or tab. Start again here.`
     case "needs_admin":
-      return t`Your ${label} account is not linked to anyone in this workspace yet. Ask an administrator to add you.`
+      return t`That account is not linked to anyone in this workspace yet. Ask an administrator to add you.`
     case "deactivated":
     case "revoked":
       return t`This account cannot sign in here. Ask an administrator.`
     case "recovery":
       return t`That recovery link has expired or was used already. Run audit auth recover on the server for a new one.`
     default:
-      return t`${label} did not let you in. Try again, or use another account there.`
+      return t`The sign-in was not accepted. Try again, or use another account there.`
   }
 }
 
-const problemText = (problem: SignInProblem, label: string): string => {
+/** Why the last attempt did not sign in; `code`: it was the second step's code. */
+const problemText = (problem: SignInProblem, code = false): string => {
   switch (problem._tag) {
     case "Refused":
-      return t`Those details did not work. Check them and try again.`
+      return code
+        ? t`That code did not work. Check it and try again.`
+        : t`Those details did not work. Check them and try again.`
     case "RateLimited": {
       const seconds = problem.retryAfterSeconds
       return plural(seconds, {
@@ -139,7 +141,7 @@ const problemText = (problem: SignInProblem, label: string): string => {
       })
     }
     case "Redirect":
-      return redirectText(problem.reason, label)
+      return redirectText(problem.reason)
     case "Network":
       return t`Cannot reach the server. Check your connection.`
   }
@@ -147,9 +149,6 @@ const problemText = (problem: SignInProblem, label: string): string => {
 
 const fieldLabel = (kind: "email" | "password" | "text") =>
   kind === "email" ? t`Email` : kind === "password" ? t`Password` : t`Username`
-
-/** The provider's own name in the reader's language. */
-const providerName = (label: LocalizedText) => localized(label, i18n.locale)
 
 /**
  * Where focus goes when the page moves to another step or an answer comes back: the step's first
@@ -253,11 +252,7 @@ export const SignInPage = (props: { redirect?: string; error?: string; continuin
       <Match when={true}>
         <AuthLayout
           title={t`Sign in`}
-          description={
-            state()._tag === "Redirecting"
-              ? t`Taking you to ${providerName((state() as Extract<SignInState, { _tag: "Redirecting" }>).label)}…`
-              : undefined
-          }
+          description={state()._tag === "Redirecting" ? t`Taking you to sign in…` : undefined}
           footer={
             <Show when={state()._tag === "Choose"}>
               <Show
@@ -294,12 +289,11 @@ export const SignInPage = (props: { redirect?: string; error?: string; continuin
             {(choose) => (
               <Methods
                 methods={choose().methods}
-                label={providerName(choose().label)}
                 busy={choose().busy}
                 problem={
                   choose().problem === null
                     ? undefined
-                    : problemText(choose().problem as SignInProblem, providerName(choose().label))
+                    : problemText(choose().problem as SignInProblem)
                 }
                 canReset={status.data?.emailEnabled === true}
                 email={email()}
@@ -329,19 +323,23 @@ const ContinueAs = (props: {
   onDecline: () => void
 }) => {
   const who = () => props.state.name ?? props.state.email ?? t`this account`
-  const label = () => providerName(props.state.label)
   return (
     <AuthLayout
       title={t`Continue as ${who()}?`}
-      description={t`You are signed in to ${label()} in this browser.`}
+      description={t`This browser is already signed in to your organization's account.`}
     >
-      <Show when={props.state.name !== null && props.state.email}>
+      {/* The address under a name; a name that is the address is said once. */}
+      <Show
+        when={
+          props.state.name !== null && props.state.name !== props.state.email && props.state.email
+        }
+      >
         {(address) => <p class="text-center text-base text-fg">{address()}</p>}
       </Show>
       <Show when={props.state.problem}>
         {(problem) => (
           <p role="alert" class="text-sm text-danger">
-            {problemText(problem(), label())}
+            {problemText(problem())}
           </p>
         )}
       </Show>
@@ -370,8 +368,6 @@ const ContinueAs = (props: {
 /** The ways to sign in the provider offers: its form first, then passkey and redirect buttons. */
 const Methods = (props: {
   methods: ReadonlyArray<SignInMethod>
-  /** The provider's name in the reader's language. */
-  label: string
   /** Whether a reset link can reach anyone: the server sends email. */
   canReset: boolean
   busy: boolean
@@ -447,7 +443,7 @@ const Methods = (props: {
                   rel="noreferrer"
                   class={cx(link, "self-center text-sm font-normal")}
                 >
-                  {t`Forgot your password? Reset it at ${props.label}`}
+                  {t`Forgot your password?`}
                 </a>
               )}
             </Show>
@@ -490,7 +486,7 @@ const Methods = (props: {
               onClick={props.onRedirect}
             >
               {/* The provider's own words for the button ("Sign in with your organization"). */}
-              {providerName(method.label)}
+              {localized(method.label, i18n.locale)}
             </Button>
           ) : null
         }
@@ -532,7 +528,7 @@ const SecondStep = (props: {
       >
         <Field
           label={method() === "totp" ? t`Authentication code` : t`Backup code`}
-          error={props.state.problem === null ? undefined : problemText(props.state.problem, "")}
+          error={props.state.problem === null ? undefined : problemText(props.state.problem, true)}
         >
           <Input
             name="code"

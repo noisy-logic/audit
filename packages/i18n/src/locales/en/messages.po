@@ -728,8 +728,8 @@ msgid "{key} was dropped in {column}."
 msgstr "{key} was dropped in {column}."
 
 #: ../../apps/web/src/sign-in.tsx
-msgid "{label} did not let you in. Try again, or use another account there."
-msgstr "{label} did not let you in. Try again, or use another account there."
+#~ msgid "{label} did not let you in. Try again, or use another account there."
+#~ msgstr "{label} did not let you in. Try again, or use another account there."
 
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 #~ msgid "{MIN_PASSWORD_LENGTH} characters"
@@ -2843,8 +2843,8 @@ msgstr "Continue to sign in"
 
 #. placeholder {0}: providerName(method.label)
 #: ../../apps/web/src/sign-in.tsx
-msgid "Continue with {0}"
-msgstr "Continue with {0}"
+#~ msgid "Continue with {0}"
+#~ msgstr "Continue with {0}"
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 #~ msgid "Continue writing in assistant"
@@ -4563,8 +4563,8 @@ msgstr "Forgot your password?"
 
 #. placeholder {0}: props.label
 #: ../../apps/web/src/sign-in.tsx
-msgid "Forgot your password? Reset it at {0}"
-msgstr "Forgot your password? Reset it at {0}"
+#~ msgid "Forgot your password? Reset it at {0}"
+#~ msgstr "Forgot your password? Reset it at {0}"
 
 #: ../../apps/web/src/components/chat/composer.tsx
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
@@ -10070,8 +10070,12 @@ msgstr "Tags use letters, numbers, - and /, like area/topic."
 
 #. placeholder {0}: providerName((state() as Extract<SignInState, { _tag: "Redirecting" }>).label)
 #: ../../apps/web/src/sign-in.tsx
-msgid "Taking you to {0}…"
-msgstr "Taking you to {0}…"
+#~ msgid "Taking you to {0}…"
+#~ msgstr "Taking you to {0}…"
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "Taking you to sign in…"
+msgstr "Taking you to sign in…"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Target"
@@ -10243,9 +10247,13 @@ msgstr "Teams"
 msgid "Text copied"
 msgstr "Text copied"
 
-#: ../../apps/web/src/routes/login.tsx
-#~ msgid "That code did not work. Check it and try again."
-#~ msgstr "That code did not work. Check it and try again."
+#: ../../apps/web/src/sign-in.tsx
+msgid "That account is not linked to anyone in this workspace yet. Ask an administrator to add you."
+msgstr "That account is not linked to anyone in this workspace yet. Ask an administrator to add you."
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "That code did not work. Check it and try again."
+msgstr "That code did not work. Check it and try again."
 
 #: ../../apps/web/src/components/feedback.tsx
 #~ msgid "That conflicts with the current data. Refresh and try again."
@@ -10599,6 +10607,10 @@ msgid "The sign-in took too long, or its settings changed meanwhile. Start again
 msgstr "The sign-in took too long, or its settings changed meanwhile. Start again."
 
 #: ../../apps/web/src/sign-in.tsx
+msgid "The sign-in was not accepted. Try again, or use another account there."
+msgstr "The sign-in was not accepted. Try again, or use another account there."
+
+#: ../../apps/web/src/sign-in.tsx
 msgid "The sign-in was started in another browser or tab. Start again here."
 msgstr "The sign-in was started in another browser or tab. Start again here."
 
@@ -10739,6 +10751,10 @@ msgstr "This account has no password here. Confirm another way."
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
 #~ msgid "This browser does not support push notifications."
 #~ msgstr "This browser does not support push notifications."
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "This browser is already signed in to your organization's account."
+msgstr "This browser is already signed in to your organization's account."
 
 #: ../../apps/web/src/components/ai/generated/library.tsx
 #~ msgid "This button's action is not allowed."
@@ -11928,8 +11944,8 @@ msgstr "You are offline. Changes can't be saved until the connection is back."
 
 #. placeholder {0}: label()
 #: ../../apps/web/src/sign-in.tsx
-msgid "You are signed in to {0} in this browser."
-msgstr "You are signed in to {0} in this browser."
+#~ msgid "You are signed in to {0} in this browser."
+#~ msgstr "You are signed in to {0} in this browser."
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #~ msgid "You are viewing this channel without joining it."
@@ -12078,8 +12094,8 @@ msgstr "You will stop receiving messages from this channel."
 #~ msgstr "You're all caught up"
 
 #: ../../apps/web/src/sign-in.tsx
-msgid "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."
-msgstr "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."
+#~ msgid "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."
+#~ msgstr "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."
 
 #: ../../apps/web/src/routes/_app.index.tsx
 #~ msgid "Your account"

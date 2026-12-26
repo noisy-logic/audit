@@ -136,7 +136,7 @@ test("a redirect leaves; one that came back with an error says why", async () =>
   await flow.start("refused")
   expect(flow.state()).toMatchObject({ problem: { _tag: "Redirect", reason: "refused" } })
   await flow.redirect("/projects")
-  expect(flow.state()).toEqual({ _tag: "Redirecting", label: "audit" })
+  expect(flow.state()).toEqual({ _tag: "Redirecting" })
   expect(navigated).toEqual(["https://idp.example/authorize"])
 })
 

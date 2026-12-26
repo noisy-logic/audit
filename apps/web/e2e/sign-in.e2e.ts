@@ -161,7 +161,7 @@ test.describe("the fake provider", () => {
       await page.getByRole("button", { name: "Fake", exact: true }).click()
       await expect(page).toHaveURL(/\/sign-in\?error=refused$/)
       await expect(page.getByRole("alert")).toHaveText(
-        "Fake did not let you in. Try again, or use another account there.",
+        "The sign-in was not accepted. Try again, or use another account there.",
       )
     } finally {
       await control("/fake", { redirectError: null })

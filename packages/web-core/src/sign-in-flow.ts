@@ -48,15 +48,13 @@ export type SignInState =
    */
   | {
       readonly _tag: "Continue"
-      /** The provider's name, as in `Choose`. */
-      readonly label: LocalizedText
       readonly email: string | null
       readonly name: string | null
       readonly busy: boolean
       readonly problem: SignInProblem | null
     }
   /** The browser is on its way to the provider. */
-  | { readonly _tag: "Redirecting"; readonly label: LocalizedText }
+  | { readonly _tag: "Redirecting" }
   /** The provider is not loaded or not answering: try again later. */
   | { readonly _tag: "Unavailable" }
   /** The server runs in recovery mode: only the owner's link printed on the server signs in. */
@@ -195,7 +193,6 @@ export const createSignInFlow = (
           continueTo = pending.returnTo
           return set({
             _tag: "Continue",
-            label: description.label,
             email: pending.email,
             name: pending.name,
             busy: false,
@@ -241,7 +238,7 @@ export const createSignInFlow = (
       busy()
       try {
         const started = await deps.redirectStart(returnTo)
-        set({ _tag: "Redirecting", label: description?.label ?? "" })
+        set({ _tag: "Redirecting" })
         deps.navigate(started.url)
       } catch (error) {
         const problem = problemOf(error)
