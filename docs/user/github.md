@@ -40,9 +40,9 @@ GitHub account can see on the accounts where the app is installed.
 
 ## Tasks that track issues and pull requests
 
-A task can track one or more issues or pull requests: add one by its address on the task, or from a
-card's action. You can add only items your own GitHub account sees, on tasks you may move. A task
-tracks at most 20 items, and one person at most 500.
+A task can track one or more issues or pull requests, each added by its address. You can add only
+items your own GitHub account sees, on tasks you may move. A task tracks at most 20 items, and one
+person at most 500.
 
 From then on the task follows them, as your project's managers chose in the project's GitHub
 settings:
@@ -50,19 +50,20 @@ settings:
 - When an item is closed or merged, the task moves to the chosen column, or to the first column of
   the done category. When it is reopened, the task moves back to where it was. This is the default.
 - Optionally, only once every tracked item is finished.
-- Optionally, the task's title and assignees follow the first item. Assignees are people who linked
-  their GitHub account. For an item of a private repository this happens only once the person who
-  added it agrees, for that item: before asking, Audit shows them who can see the task, because the
-  title then reaches all of them, and the task's history, search and exports. They can take it back
-  at any time; what was already written stays.
+- Optionally, the task's title and assignees follow the first item. Assignees are the item's
+  assignees who linked their GitHub account and can see the task; people assigned in Audit who
+  never linked one stay assigned. For an item of a private repository this happens only once the
+  person who added it agrees, for that item: before asking, Audit shows them who can see the task,
+  because the title then reaches all of them, and the task's history, search and exports. They can
+  take it back at any time; what was already written stays.
 
 These changes are made by the GitHub component on behalf of the person who added the item, and
 appear so in the task's history. If you move the task yourself after an item changed, your move
 stands until the item changes again.
 
 Tracking pauses, and the task says why, when the person who added an item can no longer see its
-repository or the task, disconnects GitHub, or is deactivated. It resumes once they can again, and
-then acts on what changed meanwhile.
+repository or the task, disconnects GitHub or may no longer connect it, revokes the delegation, or
+is deactivated. It resumes once they can again, and then acts on what changed meanwhile.
 
 Everyone who can see the task sees it move. An automatic move therefore tells them that the item
 was closed or reopened, even when they cannot see the item itself.

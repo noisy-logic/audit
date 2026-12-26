@@ -90,8 +90,8 @@ way is in use for each app, and whether it works:
   reads the app's delivery log from GitHub and takes the deliveries it missed. Nothing needs to be
   opened to the internet. This also makes up for a delivery lost on the way when webhooks work.
 - **Polling**: neither works. Every minute Audit asks GitHub for changes to the repositories that
-  cards point at, with conditional requests that cost nothing while nothing changed. Cards are then
-  reused for one minute instead of a day.
+  cards and tracked items point at, with conditional requests that cost nothing while nothing
+  changed. Cards are then reused for one minute instead of a day.
 
 Audit never trusts the order or the content of an event: it only learns what to fetch again.
 
@@ -181,10 +181,10 @@ Project managers choose, in the project's GitHub settings, what tracked items ch
 task when an item is closed or merged (to a chosen column, or the first done column), moving it back
 when reopened, waiting until every item is finished, and whether the title and assignees follow the
 first item. For an item of a private repository, the title and assignees follow only once the
-person who tracks it agreed for that item, after being shown who can see the task; a manager
-cannot turn this on for them. By default only the moves on close and reopen are on. If the chosen column is deleted
-or changes category, the first column of its former category is used; if the board has none,
-tracking pauses with that reason.
+person who tracks it agreed for that item, after being shown who can see the task; a manager cannot
+turn this on for them. By default only the moves on close and reopen are on. If the chosen column
+is deleted or changes category, the first column of its former category is used; if the board has
+none, tracking pauses with that reason.
 
 Changes are made by the component on behalf of the person who added the item, through a delegation
 they give when they first track something; they can revoke it like any other. Automatic moves show
