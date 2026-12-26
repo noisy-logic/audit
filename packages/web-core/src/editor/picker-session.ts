@@ -15,6 +15,7 @@ import {
   closeLinkAsTyped,
   mentionTabStep,
   pickerKey,
+  projectCompletion,
   type WikilinkRow,
 } from "./picker-rows.ts"
 
@@ -122,6 +123,13 @@ export const wikilinkKey = (
     closeLinkAsTyped(state.view)
     return true
   }
+  // `/` on a project's row completes its name, as Tab and Enter do (`chooseWikilinkRow`).
+  const row = state.rows[state.active]
+  const completion = row?.kind === "project" ? projectCompletion(event.key, row.project) : null
+  if (event.key === "/" && completion !== null) {
+    session.trigger.get()?.complete(completion)
+    return true
+  }
   return rowKey(event, session.index, state.active, state.rows, choose)
 }
 
@@ -137,6 +145,11 @@ export const chooseWikilinkRow = (
 ): void => {
   if (row.kind === "target") {
     session.trigger.get()?.insert(row.item)
+    return
+  }
+  if (row.kind === "project") {
+    // A project is not linked from here: its row limits the query to it.
+    session.trigger.get()?.complete(projectCompletion("Tab", row.project)!)
     return
   }
   createDoc(row.title).then(

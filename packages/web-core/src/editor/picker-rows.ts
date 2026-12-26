@@ -4,11 +4,13 @@
  */
 import { taskRef } from "@audit/domain/projects/refs"
 import { isTagPath } from "@audit/editor/sanitize"
-import type { DocAnchor, DocSwitchHit } from "@audit/domain/docs/schema"
+import type { DocAnchor, DocSwitchHit, EntityRef } from "@audit/domain/docs/schema"
+import type { ProjectId } from "@audit/domain/ids"
+import { displayTaskRef, itemRef, type ProjectScope, readSlug } from "@audit/domain/projects/refs"
 import type { SearchHit, SearchQuery } from "@audit/domain/search/schema"
 import type { WikilinkTarget } from "@audit/editor/extensions"
 import type { EditorView } from "@tiptap/pm/view"
-import type { WikilinkQuery } from "../docs/wikilink-query.ts"
+import { pickerScope, type WikilinkQuery } from "../docs/wikilink-query.ts"
 import {
   createPickerExtension,
   type MentionItem,
@@ -87,26 +89,117 @@ export const mentionTabStep = (
   return MENTION_TABS[(index + step + MENTION_TABS.length) % MENTION_TABS.length] ?? tab
 }
 
+// --- Naming a project first ---------------------------------------------------
+
+/**
+ * The search a picker asks when its query names a project the interface found (`pickerScope`,
+ * then `projectAtQuery`): only that project, through the server's index, and after `#` only its
+ * tasks, by number. `type` narrows it further (a mention tab).
+ */
+export const scopedFilter = (
+  scope: ProjectScope,
+  projectId: ProjectId,
+  type: MentionType | null = null,
+): SearchQuery => {
+  const types = scope.kind === "task" ? "task" : type
+  return {
+    q: scope.rest.trim(),
+    projectId,
+    ...(types === null ? {} : { types }),
+    limit: 10,
+  }
+}
+
+/**
+ * Typing `#` and digits inside a project offers its tasks: the project's search for that number.
+ * `null` outside a project or for a tag (`#plan`).
+ */
+export const hashTaskFilter = (typed: string, projectId: ProjectId | null): SearchQuery | null =>
+  projectId === null || !/^#[1-9][0-9]{0,8}$/.test(typed)
+    ? null
+    : { q: typed.slice(1), projectId, types: "task", limit: 10 }
+
+/** A project a picker offers by its name: Tab or `/` on it limits the query to it. */
+export interface ProjectRow {
+  readonly projectId: ProjectId
+  readonly slug: string
+  readonly name: string
+}
+
+/**
+ * The projects whose slug or name starts with `typed` (ignoring case and accents as slugs do),
+ * for the row that completes the project's name; none once the query names one already.
+ */
+export const projectRows = (
+  typed: string,
+  projects: ReadonlyArray<{
+    readonly id: ProjectId
+    readonly slug: string | null
+    readonly name: string | null
+  }>,
+): ReadonlyArray<ProjectRow> => {
+  const wanted = readSlug(typed)
+  if (wanted === null || pickerScope(typed) !== null) return []
+  return projects.flatMap((project) =>
+    project.slug !== null &&
+    project.name !== null &&
+    (project.slug.startsWith(wanted) || (readSlug(project.name) ?? "").startsWith(wanted))
+      ? [{ projectId: project.id, slug: project.slug, name: project.name }]
+      : [],
+  )
+}
+
+/**
+ * Tab or `/` on a project's row completes the query to `engineering/`, which then asks only that
+ * project; `null` for other keys.
+ */
+export const projectCompletion = (key: string, row: ProjectRow): string | null =>
+  key === "Tab" || key === "/" ? itemRef(row.slug, "") : null
+
+/**
+ * A linked item's name where it is shown, from what the server sends (`EntityRef`): inside its own
+ * project (`within`, that project's slug) the short form, `#34` or `Onboarding`; elsewhere the long
+ * one, `engineering#34` or `engineering/Onboarding`. A target the reader may not see has no name.
+ */
+export const refLabel = (ref: EntityRef, within: string | null): string | null => {
+  if (ref.restricted || ref.deleted) return null
+  if (ref.type === "task" && ref.projectSlug !== undefined && ref.number !== undefined) {
+    return displayTaskRef(ref.projectSlug, ref.number, within)
+  }
+  const title = ref.title ?? null
+  if (title === null || ref.projectSlug === undefined || ref.projectSlug === within) return title
+  return ref.type === "project" ? title : itemRef(ref.projectSlug, title)
+}
+
+// --- `@` mentions, continued --------------------------------------------------
+
 /** Search filter for one picker query; no `types` for the "All" tab. */
 export const mentionFilter = (q: string, type: MentionType | null): SearchQuery =>
   type === null ? { q, limit: 10 } : { q, types: type, limit: 10 }
 
-/** A row of the picker: the item it inserts, and a task's key to tell same-named tasks apart. */
+/** A row of the picker: the item it inserts, and a task's ref to tell same-named tasks apart. */
 export interface MentionRow extends MentionItem {
   readonly detail?: string
 }
 
-/** `engineering#12` from a task hit's `/p/engineering/t/12` address. */
-const taskRefOf = (url: string): string | undefined => {
-  const match = /^\/p\/([^/]+)\/t\/(\d+)$/.exec(url)
-  return match === null ? undefined : taskRef(decodeURIComponent(match[1]!), Number(match[2]))
+/** `engineering#12` (`#12` inside `within`) from a task hit's `/p/engineering/t/12` address. */
+const taskDetail = (url: string, within: string | null): string | undefined => {
+  const match = /^\/p\/([^/]+)\/t\/([1-9][0-9]{0,8})$/.exec(url)
+  const slug = match === null ? null : readSlug(decodeURIComponent(match[1]!))
+  return slug === null ? undefined : displayTaskRef(slug, Number(match![2]), within)
 }
 
-/** The search hits a mention can point at, as rows. */
-export const mentionRows = (hits: ReadonlyArray<SearchHit>): ReadonlyArray<MentionRow> =>
+/**
+ * The search hits a mention can point at, as rows; a task shows its ref, short inside the project
+ * `within` (its slug).
+ */
+export const mentionRows = (
+  hits: ReadonlyArray<SearchHit>,
+  within: string | null = null,
+): ReadonlyArray<MentionRow> =>
   hits.flatMap((hit) => {
     if (!isMentionType(hit.type)) return []
-    const detail = hit.type === "task" ? taskRefOf(hit.url) : undefined
+    const detail = hit.type === "task" ? taskDetail(hit.url, within) : undefined
     const item = { id: hit.entityId, type: hit.type, label: hit.title }
     return [detail === undefined ? item : { ...item, detail }]
   })
@@ -116,7 +209,11 @@ export const mentionRows = (hits: ReadonlyArray<SearchHit>): ReadonlyArray<Menti
 /** What a row links to: an entity type, or a heading or block of a doc. */
 export type WikilinkRowKind = WikilinkTarget | "heading" | "block"
 
-/** One row of the menu: a link target, or the offer to create a doc named after the query. */
+/**
+ * One row of the menu: a link target, a project (the one the query names, or one whose name it
+ * starts; choosing it completes the query to `engineering/`), or the offer to create a doc named
+ * after the query.
+ */
 export type WikilinkRow =
   | {
       readonly kind: "target"
@@ -124,6 +221,7 @@ export type WikilinkRow =
       readonly label: string
       readonly type: WikilinkRowKind
     }
+  | { readonly kind: "project"; readonly project: ProjectRow }
   | { readonly kind: "create"; readonly title: string }
 
 /** Search result types a wikilink can point at. */
@@ -143,7 +241,8 @@ const matches = (text: string, needle: string) => text.toLowerCase().includes(ne
  * `[[#text` the current doc's, read from the live editor.
  */
 export const wikilinkSearch = (parsed: WikilinkQuery, docTitle: string) => {
-  const searchText = parsed.kind === "search" ? parsed.text : ""
+  const searchText =
+    parsed.kind === "search" ? parsed.text : parsed.kind === "project" ? parsed.scope.rest : ""
   const anchorDoc = parsed.kind === "anchor" ? parsed.doc : ""
   return {
     searchText,
@@ -186,7 +285,40 @@ export const wikilinkRows = (input: {
   readonly anchorTarget: SearchHit | undefined
   /** The anchors of the doc named (or of the current doc, from the live editor). */
   readonly anchors: ReadonlyArray<DocAnchor>
+  /**
+   * The project a `[[engineering/` or `[[engineering#` query names, once found: `hits` are then
+   * that project's (`scopedFilter`). Not found, the query reads as it would without it.
+   */
+  readonly scope?: ProjectRow | null
+  /** Projects whose name the query starts (`projectRows`), to complete it. */
+  readonly projects?: ReadonlyArray<ProjectRow>
 }): ReadonlyArray<WikilinkRow> => {
+  if (input.parsed.kind === "project") {
+    const scope = input.scope ?? null
+    if (scope === null) return wikilinkRows({ ...input, parsed: input.parsed.otherwise })
+    const alias = input.parsed.alias
+    return [
+      { kind: "project", project: scope },
+      ...input.hits.flatMap((hit): ReadonlyArray<WikilinkRow> =>
+        isLinkable(hit.type, input.files)
+          ? [
+              {
+                kind: "target",
+                type: hit.type,
+                label: hit.title,
+                item: {
+                  targetType: hit.type,
+                  targetId: hit.entityId,
+                  title: hit.title,
+                  anchor: null,
+                  alias,
+                },
+              },
+            ]
+          : [],
+      ),
+    ]
+  }
   const { parsed, hits, aliased } = input
   const alias = parsed.alias
   const { searchText, inCurrentDoc } = wikilinkSearch(parsed, input.docTitle)
@@ -263,6 +395,7 @@ export const wikilinkRows = (input: {
     hits.some((hit) => hit.type === "doc" && hit.title.toLowerCase() === wanted) ||
     aliased.some((hit) => hit.match === "alias" && hit.text.toLowerCase() === wanted)
   return [
+    ...(input.projects ?? []).map((project) => ({ kind: "project" as const, project })),
     ...targetRows,
     ...aliasRows,
     ...anchorRows(),
@@ -291,15 +424,21 @@ const TYPED_TAG = /^#[\p{L}\p{N}_/-]+$/u
 
 /**
  * Opens once `#` and a first tag character are typed after a space or at the start of a line (so
- * `#` alone, `# ` headings and `##` stay text), and closes on any other character. A choice
- * becomes a `tag` node.
+ * `#` alone, `# ` headings and `##` stay text), and closes on any other character. A tag chosen
+ * becomes a `tag` node; inside a project, `#` and digits also offer its tasks (`hashTaskFilter`),
+ * and a task chosen becomes a link to it.
  */
-export const TagPicker: PickerExtension<string> = createPickerExtension<string>({
+export const TagPicker: PickerExtension<string | WikilinkItem> = createPickerExtension<
+  string | WikilinkItem
+>({
   name: "tagPicker",
   char: "#",
   allowSpaces: false,
   allow: (text) => TYPED_TAG.test(text),
-  node: (path) => ({ type: "tag", attrs: { path } }),
+  node: (choice) =>
+    typeof choice === "string"
+      ? { type: "tag", attrs: { path: choice } }
+      : { type: "wikilink", attrs: { ...choice } },
 })
 
 /** Existing tags matching what was typed, then the typed tag itself when it is new. */

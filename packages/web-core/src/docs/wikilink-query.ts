@@ -1,5 +1,6 @@
 import { Extension, InputRule } from "@tiptap/core"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
+import { parseProjectScope, type ProjectScope } from "@audit/domain/projects/refs"
 
 /** What the text typed after `[[` asks for. */
 export type WikilinkQuery =
@@ -20,12 +21,46 @@ export type WikilinkQuery =
       readonly text: string
       readonly alias: string | null
     }
+  /**
+   * `[[engineering/text` (anything in the project) or `[[engineering#3` (its tasks): only that
+   * project is asked once the interface finds it; `otherwise` is what the text asks when no
+   * project the person may see has that slug (`[[Folder/Note`, `[[Doc#Heading`).
+   */
+  | {
+      readonly kind: "project"
+      readonly scope: ProjectScope
+      readonly alias: string | null
+      readonly otherwise: Exclude<WikilinkQuery, { readonly kind: "project" }>
+    }
+
+/**
+ * A picker query that names a project first (`parseProjectScope`): `engineering/onb`, or
+ * `engineering#3` and `engineering#` for its tasks; a `#` followed by more than digits is a
+ * heading (`[[Doc#Goals`), not a task.
+ */
+export const pickerScope = (query: string): ProjectScope | null => {
+  const scope = parseProjectScope(query)
+  return scope === null || (scope.kind === "task" && !/^\d*$/.test(scope.rest)) ? null : scope
+}
 
 /** Reads the text typed after `[[`; `|` starts the alias. */
 export const parseWikilinkQuery = (query: string): WikilinkQuery => {
   const bar = query.indexOf("|")
   const target = bar === -1 ? query : query.slice(0, bar)
   const alias = bar === -1 ? null : query.slice(bar + 1).trim() || null
+  const otherwise = unscopedQuery(target, alias)
+  const scope = pickerScope(target)
+  return scope === null ? otherwise : { kind: "project", scope, alias, otherwise }
+}
+
+/** `parsed` as it reads without a project: what `[[` asks when its project is not found. */
+export const unscoped = (parsed: WikilinkQuery) =>
+  parsed.kind === "project" ? parsed.otherwise : parsed
+
+const unscopedQuery = (
+  target: string,
+  alias: string | null,
+): Exclude<WikilinkQuery, { readonly kind: "project" }> => {
   if (target.startsWith("@")) return { kind: "people", text: target.slice(1).trim(), alias }
   if (target.startsWith("~")) return { kind: "channel", text: target.slice(1).trim(), alias }
   const hash = target.indexOf("#")
@@ -66,7 +101,8 @@ export const WikilinkInput = Extension.create({
         find: /\[\[([^[\]\n]+)\]\]$/,
         handler: ({ state, range, match }) => {
           const { wikilink } = state.schema.nodes
-          const parsed = parseWikilinkQuery(match[1] ?? "")
+          // Typed in full, `[[engineering/Onboarding]]` is a link by name the server resolves.
+          const parsed = unscoped(parseWikilinkQuery(match[1] ?? ""))
           if (wikilink === undefined || parsed.kind === "people" || parsed.kind === "channel") {
             return null
           }
