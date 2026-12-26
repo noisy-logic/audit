@@ -12,7 +12,7 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import * as Y from "yjs"
-import type { Editor, JSONContent, Range } from "@tiptap/core"
+import type { Editor, Range } from "@tiptap/core"
 import type { DocId, EntityId, TaskId } from "@audit/domain/ids"
 import type { ResourceRole } from "@audit/domain/roles"
 import { Button } from "@audit/ui/button.tsx"
@@ -27,7 +27,6 @@ import {
 } from "@audit/ui/dialog.tsx"
 import { callApi } from "@audit/web-core/api"
 import { projectsQuery } from "@audit/web-core/queries"
-import { uploadFile } from "@audit/web-core/upload"
 import { collabExtensions } from "./editor-extensions.ts"
 import type { TextSurface } from "@audit/web-core/docs/text-surface"
 import { UnsavedSourceNotice } from "./unsaved-source.tsx"
@@ -40,8 +39,15 @@ import {
   CommentHighlight,
   type AnchorRange,
 } from "@audit/web-core/editor/comments-anchor"
-import { findTemplate } from "@audit/editor/templates"
-import { applyTemplateVars, type TemplateVars } from "@audit/editor/template-vars"
+import type { TemplateVars } from "@audit/editor/template-vars"
+import {
+  applyDocTemplate,
+  awarenessUsers,
+  dropRange,
+  insertDocFile,
+} from "@audit/web-core/docs/doc-editor"
+import type { CollabUser } from "@audit/web-core/editor/extensions"
+import { filesOf } from "@audit/web-core/file-drops"
 import { MentionShortcuts } from "@audit/web-core/editor/mention-shortcuts"
 import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-menu.tsx"
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
@@ -71,11 +77,6 @@ import {
   useCopyMarkdown,
   useRestrictedClipboard,
 } from "../editor/editor-hooks.ts"
-
-export interface CollabUser {
-  readonly name: string
-  readonly color: string
-}
 
 /** Viewers and commenters only ever see the document; the server enforces this too. */
 const canWrite = (role: ResourceRole) => role === "manager" || role === "editor"
@@ -266,14 +267,7 @@ const LiveEditor = (
 
   const insertFile = async (editor: Editor, range: Range, file: File, accept: "image" | "file") => {
     try {
-      const ref = await uploadFile(file, docId)
-      insertBlock(
-        editor,
-        range,
-        accept === "image" || ref.mime.startsWith("image/")
-          ? { type: "image", attrs: { src: ref.url, alt: ref.name } }
-          : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } },
-      )
+      await insertDocFile(editor, docId, range, file, accept)
       setError(null)
     } catch {
       setError(t`The file could not be uploaded.`)
@@ -347,7 +341,7 @@ const LiveEditor = (
           "aria-multiline": "true",
         },
         handlePaste: (_view, event) => {
-          const files = [...(event.clipboardData?.files ?? [])]
+          const files = filesOf(event.clipboardData)
           if (files.length === 0 || editorRef.current === null) return false
           event.preventDefault()
           const range = editorRef.current.state.selection
@@ -357,14 +351,10 @@ const LiveEditor = (
           return true
         },
         handleDrop: (view, event) => {
-          const files = [...(event.dataTransfer?.files ?? [])]
+          const files = filesOf(event.dataTransfer)
           if (files.length === 0 || editorRef.current === null) return false
           event.preventDefault()
-          const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
-          const range = {
-            from: at?.pos ?? editorRef.current.state.selection.from,
-            to: at?.pos ?? editorRef.current.state.selection.from,
-          }
+          const range = dropRange(view, event, editorRef.current)
           for (const file of files) {
             void insertFile(editorRef.current, range, file, "file")
           }
@@ -387,23 +377,7 @@ const LiveEditor = (
   useEffect(() => {
     const awareness = provider.awareness
     if (awareness === null) return
-    const publish = () => {
-      const users: CollabUser[] = []
-      for (const state of awareness.getStates().values()) {
-        const raw: unknown = state.user
-        if (
-          typeof raw === "object" &&
-          raw !== null &&
-          "name" in raw &&
-          "color" in raw &&
-          typeof raw.name === "string" &&
-          typeof raw.color === "string"
-        ) {
-          users.push({ name: raw.name, color: raw.color })
-        }
-      }
-      report(users)
-    }
+    const publish = () => report(awarenessUsers(awareness.getStates()))
     publish()
     awareness.on("change", publish)
     return () => {
@@ -457,11 +431,7 @@ const LiveEditor = (
     const seed = () => {
       if (appliedTemplate.current) return
       appliedTemplate.current = true
-      const found = editor.isEmpty ? findTemplate(props.template ?? "") : undefined
-      if (found !== undefined)
-        editor.commands.setContent(
-          applyTemplateVars(found.content, readTemplateVars()) as JSONContent,
-        )
+      applyDocTemplate(editor, props.template ?? "", readTemplateVars)
       // Once applied (or not needed) the hint leaves the address, so a reload or a shared link
       // never offers it again.
       templateDone()

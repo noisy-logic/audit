@@ -19,3 +19,8 @@ export const refuseStrayFileDrops = (target: Pick<Window, "addEventListener">): 
   target.addEventListener("dragover", refuse)
   target.addEventListener("drop", refuse)
 }
+
+/** The files a paste or drop carries; empty for text and links. */
+export const filesOf = (transfer: DataTransfer | null | undefined): ReadonlyArray<File> => [
+  ...(transfer?.files ?? []),
+]
