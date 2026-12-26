@@ -28,7 +28,7 @@ Start the component with `host.start(server)` and stop with `host.close()`. Then
 | Run its CLI commands and demo data       | `host.runCommand(name, args)`, `host.runSeeds()`                                                                                                                                       |
 | Read item routes and search              | `host.itemRoutes(type, ids)`, `host.searchProvider()`, `host.ranker()`                                                                                                                 |
 | See what it did                          | `host.sql`, `host.logs`, `host.sentNotifications`, `host.published`, `host.trailEntries`, `host.emitted`, `host.calls`, `host.itemStore`, `host.secretValues`, `host.userSecretValues` |
-| Fake the network                         | `host.dns`, `host.resolved`                                                                                                                                                            |
+| Fake the network                         | `host.dns`, `host.resolved`, `host.remote` (what `host.net.fetch` reaches, by origin)                                                                                                  |
 | Check the manifest against the code      | `host.registered()`, or `checkContributions(manifest, server)`                                                                                                                         |
 | Call its sign-in provider directly       | `host.signInProvider()`: what `host.auth.provider` registered; its `host.auth.fetch` is plain `fetch` here                                                                             |
 
