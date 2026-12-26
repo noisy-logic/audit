@@ -344,10 +344,13 @@ describe("a provider component", () => {
 
   test("an upload can never take the place of the bundled provider", async () => {
     const outside = await mkdtemp(join(tmpdir(), "audit-upload-"))
-    for (const manifest of [
-      { version: "9.0.0" },
-      { version: "9.0.0", phase: "ready", contributes: {} },
-    ]) {
+    for (const [manifest, refusal] of [
+      [{ version: "9.0.0" }, /loads before sign-in/],
+      [
+        { version: "9.0.0", phase: "ready", contributes: {} },
+        /is reserved for a component bundled/,
+      ],
+    ] as const) {
       const zip = await buildGatekeeper(outside, { manifest })
       const form = new FormData()
       form.set("file", new File([await Bun.file(zip).bytes()], "package.zip"))
@@ -360,7 +363,7 @@ describe("a provider component", () => {
         body: form,
       })
       expect(response.status).toBe(422)
-      expect(await response.text()).toMatch(/loads before sign-in/)
+      expect(await response.text()).toMatch(refusal)
     }
     expect((await overview())?.label).toMatchObject({ en: "Gatekeeper" })
   })

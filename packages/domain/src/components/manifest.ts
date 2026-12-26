@@ -18,6 +18,27 @@ export const ComponentId = Schema.String.check(
 )
 export type ComponentId = typeof ComponentId.Type
 
+/**
+ * Ids of the built-in features, whose data their official component takes over once it moves
+ * (`adoptBundledComponents`): the core migration moves their tables into that id's schema.
+ */
+const BUILT_IN_FEATURE_IDS: Readonly<Record<string, true>> = {
+  assistant: true,
+  calendar: true,
+  graph: true,
+}
+
+/** Whether `id` is a built-in feature's: its official component adopts the feature's data. */
+export const isBuiltInFeatureId = (id: string): boolean => Object.hasOwn(BUILT_IN_FEATURE_IDS, id)
+
+/**
+ * Whether only a package bundled with the server may take `id`: a built-in feature's or an
+ * official component's. The ids of the packages in the bundled folder are held the same way, at
+ * install.
+ */
+export const isReservedComponentId = (id: string): boolean =>
+  isBuiltInFeatureId(id) || id === "mail"
+
 /** The Postgres schema of a component's own tables: `component_<id with - as _>`. */
 export const componentSchemaName = (id: ComponentId): string =>
   `component_${id.replaceAll("-", "_")}`

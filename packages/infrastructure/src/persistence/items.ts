@@ -204,7 +204,8 @@ export const ItemTypeStoreLive = Layer.effect(
           .execute<{ component_id: string | null }>(
             sql`select nk.component_id from notification_kinds nk
               left join components c on c.id = nk.component_id
-              where nk.kind = ${kind} and (c.id is null or c.status = 'enabled')`,
+              where nk.kind = ${kind} and (c.id is null or c.status = 'enabled'
+                or not (starts_with(nk.kind, c.id || ':') or c.adopted_at is not null))`,
           )
           .pipe(
             Effect.map((result) => {

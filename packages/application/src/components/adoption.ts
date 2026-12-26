@@ -7,6 +7,11 @@
  * database end in the same schema. It runs under the core migrations' lock, once per component,
  * also with `COMPONENTS=false`: the data is the component's from then on, whether or not it runs.
  * Each adoption leaves a `component.adopted` audit entry by the system.
+ *
+ * The ids of built-in features are reserved for their bundled component. A row of someone else's
+ * package with that id (one installed before the reservation) is refused loudly: it is left
+ * disabled with the reason, an error is logged at every start and an audit entry written once,
+ * and the server starts without the feature.
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { ValidationError } from "@audit/domain/errors"
@@ -53,7 +58,16 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
         enabled: adoption.enabled,
         files: inspected.migrations,
       })
-      if (outcome === "adopted") {
+      if (outcome._tag === "Refused") {
+        yield* Effect.logError(`Adopting ${adoption.componentId} was refused: ${outcome.reason}`)
+        if (outcome.first) {
+          yield* writeTrail({
+            action: "component.adoption_refused",
+            details: { componentId: adoption.componentId, reason: outcome.reason },
+          })
+        }
+      }
+      if (outcome._tag === "Adopted") {
         adopted.push(adoption.componentId)
         yield* writeTrail({
           action: "component.adopted",

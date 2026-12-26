@@ -54,6 +54,11 @@ export const components = pgTable(
     source: text("source").notNull().$type<(typeof componentSources)[number]>(),
     installedBy: uuid("installed_by").references(() => user.id, { onDelete: "set null" }),
     installedAt: timestamptz("installed_at").notNull().defaultNow(),
+    /**
+     * When it took over a built-in feature's data (`adoptBundledComponents`): only then do the
+     * feature's item types and notification kinds, registered under its id, count as its own.
+     */
+    adoptedAt: timestamptz("adopted_at"),
     updatedAt: updatedAt(),
   },
   (t) => [

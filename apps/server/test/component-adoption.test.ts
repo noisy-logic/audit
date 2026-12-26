@@ -163,3 +163,28 @@ test("a component with nothing to take over starts disabled, and one missing its
     await empty.drop()
   }
 }, 120_000)
+
+test("someone else's package holding the id is refused loudly, and the start goes on", async () => {
+  const held = await makeTestDatabase()
+  try {
+    await mkdir(held.config.componentsDir, { recursive: true })
+    const file = await buildMemo(held.config.componentsDir)
+    await held.superuser.unsafe(`create schema component_memo; ${inSchema("component_memo")}`)
+    await held.superuser`
+      insert into public.components (id, version, name, manifest, package, sha256, size, status, source)
+      values ('memo', '0.1.0', 'Memo', '{}', '\\x00', 'x', 1, 'enabled', 'upload')`
+    const memoAdoption = { ...adoption, bundle: file }
+    expect(await adopt(held, [memoAdoption])).toEqual([])
+    expect(await adopt(held, [memoAdoption])).toEqual([])
+    const [row] = await held.superuser`
+      select status, source, adopted_at, last_error from public.components where id = 'memo'`
+    expect(row).toMatchObject({ status: "disabled", source: "upload", adopted_at: null })
+    expect(row?.last_error).toContain("only its bundled component may take over")
+    const entries = await held.superuser`
+      select meta->'details'->>'componentId' as id from trail_events
+      where action = 'component.adoption_refused'`
+    expect(entries).toEqual([{ id: "memo" }])
+  } finally {
+    await held.drop()
+  }
+}, 120_000)

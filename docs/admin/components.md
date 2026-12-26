@@ -17,6 +17,11 @@ as the server itself. See [0004](../decisions/0004-components.md).
 - **Uploaded**: a package (`.zip`, at most 25 MB) you upload. Refused unless the server sets
   `COMPONENT_UPLOADS=true`; leave it off unless you need it.
 
+Some ids are reserved for bundled packages: those of the built-in features (`assistant`,
+`calendar`, `graph`) and of the official components (`mail`), every id a package in the bundled
+folder carries, and the id of a component installed from there. An upload with one of them is
+refused, so it can neither take the place of what the server brings nor its data.
+
 ## Install and update
 
 Installing asks for your password again (an account without a password enters a code from its
@@ -48,13 +53,17 @@ the next server start. The rest of the workspace keeps working.
   hidden, in case you install it again.
 - **Purge** deletes an uninstalled component's schema and secrets for good, with the items it added
   to the workspace (and the comments, links and grants on them), its notifications and everyone's
-  settings for them. Type the component's id to confirm.
+  settings for them. Type the component's id to confirm. The items and notifications of a built-in
+  feature count as a component's only once it took over that feature's data at start.
 
 Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
 `component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. A
 bundled component taking over a built-in feature's data at start leaves `component.adopted`, by
-the system. Entries a component writes
+the system. If an uploaded package already holds that feature's id, the take-over is refused: the
+server starts without the feature, logs an error at every start, leaves that package disabled with
+the reason and records `component.adoption_refused` once. Uninstall and purge that package (its
+schema, which then holds the feature's data, is kept) and restart. Entries a component writes
 itself are named `component.<id>.<action>`.
 
 ## Events a component missed

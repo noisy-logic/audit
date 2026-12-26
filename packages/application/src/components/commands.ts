@@ -20,7 +20,12 @@
  * at their next start.
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
-import type { ComponentId, ComponentManifest } from "@audit/domain/components/manifest"
+import {
+  type ComponentId,
+  type ComponentManifest,
+  isBuiltInFeatureId,
+  isReservedComponentId,
+} from "@audit/domain/components/manifest"
 import type {
   ComponentSource,
   EnabledComponent,
@@ -275,22 +280,21 @@ const requireNotSigningIn = (id: ComponentId, change: string) =>
 
 const appVersion = Effect.map(ComponentRuntime, (runtime) => runtime.version)
 
-/** Whether the bundled folder holds a boot component with this id. */
-const bundledBoot = (id: ComponentId) =>
+/**
+ * Whether only a bundled package may take `id`: a built-in feature's or an official component's
+ * (`isReservedComponentId`), the id of a package in the bundled folder, or of one installed from
+ * there. So an upload never takes the place of what the image brings, nor its data.
+ */
+const reservedId = (id: ComponentId, existing: StoredComponent | undefined) =>
   Effect.gen(function* () {
+    if (isReservedComponentId(id) || existing?.source === "bundled") return true
     const bundles = yield* ComponentBundles
     const version = yield* appVersion
     for (const file of yield* bundles.list()) {
       const zip = yield* bundles.open(file)
       if (zip === undefined) continue
-      const inspected = yield* inspectPackage(zip, version).pipe(Effect.option)
-      if (
-        inspected._tag === "Some" &&
-        inspected.value.manifest.id === id &&
-        inspected.value.manifest.phase === "boot"
-      ) {
-        return true
-      }
+      const inspected = yield* Effect.option(inspectPackage(zip, version))
+      if (inspected._tag === "Some" && inspected.value.manifest.id === id) return true
     }
     return false
   })
@@ -339,9 +343,10 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
     const installedBy = actor._tag === "user" ? actor.userId : null
     const row = { manifest, bytes: inspected.bytes, sha256: inspected.sha256, source, installedBy }
     const existing = yield* store.find(id)
-    // Nor may an upload take the place of one, which would put its code in front of sign-in.
-    if (source !== "bundled" && (existing?.manifest.phase === "boot" || (yield* bundledBoot(id)))) {
-      return yield* failed(`${id} is a bundled component that loads before sign-in`)
+    if (source !== "bundled" && (yield* reservedId(id, existing))) {
+      return yield* failed(
+        `${id} is reserved for a component bundled with the server; only its bundled package may use that id`,
+      )
     }
     const order =
       existing === undefined
@@ -568,8 +573,10 @@ export const purgeComponent = (id: ComponentId, confirm: string) =>
     yield* requireNotSigningIn(id, "purge")
     // Read before its roles go with the purge: their assignments go too.
     const holders = yield* (yield* RoleStore).componentHolders(id)
-    // The purge runs on the owner login; the entry is written once it is done.
-    yield* schemas.purge(id)
+    // The purge runs on the owner login; the entry is written once it is done. Someone else's
+    // package holding a built-in feature's id keeps the schema: the core migration moved the
+    // feature's data there, for its bundled component to adopt at the next start.
+    yield* schemas.purge(id, { keepSchema: isBuiltInFeatureId(id) && row.source !== "bundled" })
     yield* step(
       "component.purged",
       id,

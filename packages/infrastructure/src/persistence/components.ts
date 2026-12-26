@@ -56,7 +56,7 @@ const columns = {
   updatedAt: components.updatedAt,
 }
 
-type Row = Omit<typeof components.$inferSelect, "package">
+type Row = Omit<typeof components.$inferSelect, "package" | "adoptedAt">
 
 const toStored = (row: Row): StoredComponent => ({
   ...row,

@@ -139,13 +139,20 @@ export interface ComponentSchemasShape {
     files: ReadonlyArray<ComponentMigrationFile>,
   ) => Effect.Effect<ReadonlyArray<string>, ComponentMigrationFailed>
   /**
-   * Drops the schema with everything in it, the entities of its registered types, its
-   * notifications and their preferences, its registry rows, and its row, migrations and secrets.
+   * Drops the schema with everything in it (unless `keepSchema`), the entities of the types it
+   * owns, its notifications and their preferences, its registry rows, and its row, migrations and
+   * secrets. It owns the types and kinds named `<id>:…`, and those of the built-in feature
+   * registered under its id only once it adopted that feature's data.
    */
-  readonly purge: (id: ComponentId) => Effect.Effect<void>
+  readonly purge: (
+    id: ComponentId,
+    options: { readonly keepSchema: boolean },
+  ) => Effect.Effect<void>
   /**
    * Takes over a built-in feature's data for its bundled component, once: under the core
-   * migrations' lock, in one transaction, unless the component already has a row. Stores the
+   * migrations' lock, in one transaction, unless the component already has a row (`Present` when
+   * that row is a bundled package's; `Refused` when someone else's package holds the id, which is
+   * then left disabled with the reason, `first` the run that marked it). Stores the
    * package as the system's (bundled, `enabled` where `enabled` answers true), records the
    * `baseline` files as run with their real hashes (the core migration already made what they
    * make, by moving the feature's tables into the component's schema), runs its later files and
@@ -159,8 +166,13 @@ export interface ComponentSchemasShape {
       readonly enabled: boolean | string
       readonly files: ReadonlyArray<ComponentMigrationFile>
     },
-  ) => Effect.Effect<"adopted" | "present", ComponentMigrationFailed>
+  ) => Effect.Effect<AdoptOutcome, ComponentMigrationFailed>
 }
+
+export type AdoptOutcome =
+  | { readonly _tag: "Adopted" }
+  | { readonly _tag: "Present" }
+  | { readonly _tag: "Refused"; readonly reason: string; readonly first: boolean }
 
 export class ComponentSchemas extends Context.Service<ComponentSchemas, ComponentSchemasShape>()(
   "@audit/application/ComponentSchemas",

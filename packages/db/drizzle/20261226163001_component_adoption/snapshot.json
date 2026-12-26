@@ -1,0 +1,50 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f860fcd4-2fbd-4b15-93ad-f6125e486bd4",
+  "prevIds": [
+    "bc2e478a-d978-4597-b1d8-2fccbd312a65",
+    "43afd483-0759-42d0-93d5-03df895afedc",
+    "997a986a-36fd-444f-9043-6a02a8c3d54b",
+    "f2d1b11e-9518-4dd4-b939-e4eb98fd48a2"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "components",
+        "adopted_at"
+      ],
+      "writes": [
+        "s|col|public.components.adopted_at",
+        "n|col|public.components.adopted_at",
+        "e|col|public.components.adopted_at"
+      ],
+      "reads": [
+        "n|tbl|public.components",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "components",
+        "name": "adopted_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
