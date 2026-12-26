@@ -3,7 +3,7 @@
  * ones for the web client, component search results and durable event queues.
  */
 import { Schema } from "effect"
-import { Uuid } from "../ids.ts"
+import { UserId, Uuid } from "../ids.ts"
 import {
   ComponentContributions,
   ComponentId,
@@ -100,12 +100,18 @@ export type EnabledComponent = typeof EnabledComponent.Type
 export const ComponentDelegation = Schema.Struct({
   id: Schema.String,
   componentId: ComponentId,
+  /** Who gave it. */
+  userId: UserId,
   /** What the component said it needs it for. */
   purpose: Schema.String,
   createdAt: Schema.Date,
   revokedAt: Schema.NullOr(Schema.Date),
 })
 export type ComponentDelegation = typeof ComponentDelegation.Type
+
+/** Whose delegations an admin lists: one person's, or everyone's without `userId`. */
+export const DelegationsQuery = Schema.Struct({ userId: Schema.optionalKey(UserId) })
+export type DelegationsQuery = typeof DelegationsQuery.Type
 
 /**
  * The owner proves it is them again: their password, or a current two-factor code for an account

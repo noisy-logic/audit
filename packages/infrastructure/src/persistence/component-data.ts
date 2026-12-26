@@ -205,7 +205,7 @@ export const ComponentDataLive = Layer.effect(
         db
           .select()
           .from(componentDelegations)
-          .where(eq(componentDelegations.userId, userId))
+          .where(userId === null ? undefined : eq(componentDelegations.userId, userId))
           .orderBy(desc(componentDelegations.createdAt))
           .pipe(
             Effect.map((found) =>

@@ -1,9 +1,11 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { ComponentId } from "@audit/domain/components/manifest"
+import { EntityId } from "@audit/domain/ids"
 import {
   ComponentAdminList,
   ComponentDelegation,
+  DelegationsQuery,
   ComponentBacklog,
   EnabledComponent,
   InstallBundledInput,
@@ -105,6 +107,28 @@ export const ComponentsAdminApi = HttpApiGroup.make("componentsAdmin")
       ...idParams,
       payload: RetryComponentEventsInput,
       success: Schema.Struct({ retried: Schema.Int }),
+      error: CommandErrors,
+    }),
+  )
+  .middleware(Authentication)
+
+/**
+ * Delegations of anyone in the workspace, for someone who manages members: one person's
+ * (`userId`) or everyone's, and revoking any of them. People list and revoke their own through
+ * `components` (`/api/delegations`).
+ */
+export const DelegationsAdminApi = HttpApiGroup.make("delegationsAdmin")
+  .add(
+    HttpApiEndpoint.get("list", "/api/admin/delegations", {
+      query: DelegationsQuery,
+      success: Schema.Array(ComponentDelegation),
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("revoke", "/api/admin/delegations/:delegationId/revoke", {
+      params: { delegationId: EntityId },
+      success: Schema.Void,
       error: CommandErrors,
     }),
   )

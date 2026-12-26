@@ -296,8 +296,10 @@ export interface ComponentDataShape {
   ) => Effect.Effect<string>
   readonly findDelegation: (id: string) => Effect.Effect<ComponentDelegationRow | undefined>
   readonly revokeDelegation: (id: string, at: Date) => Effect.Effect<void>
-  /** A person's delegations, live and revoked, newest first. */
-  readonly listDelegations: (userId: UserId) => Effect.Effect<ReadonlyArray<ComponentDelegationRow>>
+  /** A person's delegations (everyone's with `null`), live and revoked, newest first. */
+  readonly listDelegations: (
+    userId: UserId | null,
+  ) => Effect.Effect<ReadonlyArray<ComponentDelegationRow>>
 }
 
 export class ComponentData extends Context.Service<ComponentData, ComponentDataShape>()(

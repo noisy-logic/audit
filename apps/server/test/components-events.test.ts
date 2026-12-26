@@ -3,7 +3,8 @@
  * disabled, failing, blocked or updated gets what it missed in order without holding up the
  * others; an event that fails at every attempt waits for the owner, who sees and retries it;
  * purge drops the queue; a component that starts subscribing gets a `created` event for each
- * existing project. Also `RolesChanged` on lifecycle changes that change rights.
+ * existing project. Also `RolesChanged` on lifecycle changes that change rights, and the admin
+ * side of delegations.
  *
  * The test components run in this process and report what they got through `globalThis`.
  */
@@ -332,5 +333,58 @@ describe("rights", () => {
     // A component holding no one's rights changes nobody's.
     expect((await api.post("/api/admin/components/steady/disable", cookie)).status).toBe(200)
     expect(reports.roles).toHaveLength(seen + 4)
+  })
+})
+
+describe("delegations", () => {
+  test("an admin sees anyone's delegations and revokes them, recorded as theirs; others may not", async () => {
+    const dee = await addPerson(db, owner, "Dee Legate", "member")
+    const deeCookie = await signIn(origin, dee.email)
+    await install(
+      await build(
+        "agent",
+        `export default { activate: async (host) => {
+          host.http.route("POST", "/consent", async ({ person }) =>
+            new Response(await host.delegations.grant(person, "Sync your calendar")))
+        } }`,
+      ),
+    )
+    const grant = async (who: string) =>
+      (await api.post("/api/components/agent/consent", who)).text()
+    const first = await grant(deeCookie)
+    const second = await grant(deeCookie)
+    const owners = await grant(cookie)
+
+    expect((await api.get("/api/admin/delegations", deeCookie)).status).toBe(403)
+    expect((await api.post(`/api/admin/delegations/${owners}/revoke`, deeCookie)).status).toBe(403)
+
+    const ids = async (path: string) =>
+      ((await (await api.get(path, cookie)).json()) as Array<{ id: string }>)
+        .map((row) => row.id)
+        .toSorted()
+    expect(await ids("/api/admin/delegations")).toEqual([first, second, owners].toSorted())
+    expect(await ids(`/api/admin/delegations?userId=${dee.userId}`)).toEqual(
+      [first, second].toSorted(),
+    )
+
+    expect((await api.post(`/api/admin/delegations/${second}/revoke`, cookie)).status).toBe(200)
+    expect(
+      (await api.post(`/api/admin/delegations/${crypto.randomUUID()}/revoke`, cookie)).status,
+    ).toBe(404)
+    const hers = (await (await api.get("/api/delegations", deeCookie)).json()) as Array<{
+      id: string
+      userId: string
+      revokedAt: string | null
+    }>
+    expect(hers.find((row) => row.id === second)).toMatchObject({
+      userId: dee.userId,
+      revokedAt: expect.any(String),
+    })
+    expect(hers.find((row) => row.id === first)?.revokedAt).toBeNull()
+
+    const [entry] = await db.superuser<{ actor_id: string; meta: Record<string, unknown> }[]>`
+      select actor_id, meta from trail_events where action = 'component.delegation.revoke'`
+    expect(entry?.actor_id).toBe(owner.userId)
+    expect(JSON.stringify(entry?.meta)).toContain(dee.userId)
   })
 })

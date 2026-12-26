@@ -1,6 +1,11 @@
-/** Handlers for the `components` and `componentsAdmin` API groups. */
+/** Handlers for the `components`, `componentsAdmin` and `delegationsAdmin` API groups. */
 import * as components from "@audit/application/components/commands"
-import { myDelegations, revokeDelegation } from "@audit/application/components/services"
+import {
+  listDelegations,
+  myDelegations,
+  revokeAnyDelegation,
+  revokeDelegation,
+} from "@audit/application/components/services"
 import { Effect } from "effect"
 import type { GroupHandlers } from "../contract/handlers.ts"
 import type { ServerServices } from "../services.ts"
@@ -23,4 +28,9 @@ export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", ServerSer
     components
       .retryComponentEvents(params.id, payload.eventId ?? null)
       .pipe(Effect.map((retried) => ({ retried }))),
+}
+
+export const delegationsAdminHandlers: GroupHandlers<"delegationsAdmin", ServerServices> = {
+  list: ({ query }) => listDelegations(query.userId ?? null),
+  revoke: ({ params }) => revokeAnyDelegation.execute({ delegationId: params.delegationId }),
 }

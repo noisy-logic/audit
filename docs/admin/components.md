@@ -64,6 +64,15 @@ the queue with its error and the component's list entry says so. Once the compon
 it back (`POST /api/admin/components/<id>/events/retry`, with an `eventId` or for all of them);
 `GET /api/admin/components/<id>/events` lists them. Purging the component drops its queue.
 
+## What components may do for people
+
+A component may ask a person to let it act for them in its background work (for example to sync
+their calendar). Each person lists the ones they gave at `GET /api/delegations` and revokes one with
+`POST /api/delegations/<id>/revoke`. An owner or admin lists everyone's at
+`GET /api/admin/delegations` (`?userId=` for one person) and revokes any with
+`POST /api/admin/delegations/<id>/revoke`. Every revocation is recorded as
+`component.delegation.revoke`, under whoever revoked it.
+
 ## Several server instances
 
 A change takes effect on the instance that handled it; other instances apply it when they restart.
