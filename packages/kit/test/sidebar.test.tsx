@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test"
 import House from "lucide-solid/icons/house"
 import { createSignal } from "solid-js"
 import {
@@ -10,6 +10,11 @@ import {
   SidebarSubItem,
 } from "../src/sidebar.tsx"
 import { render } from "./dom.ts"
+
+// The fake window size below would otherwise reach the test files that run after this one.
+afterEach(() => {
+  mock.restore()
+})
 
 const setup = () => {
   const [collapsed, setCollapsed] = createSignal(false)
@@ -57,10 +62,9 @@ describe("Sidebar", () => {
 
   test("Ctrl+\\ and the footer button collapse it to the rail, where labels stay readable", async () => {
     const { screen, user, collapsed } = setup()
-    window.matchMedia = ((query: string) => ({
-      matches: query.includes("min-width"),
-      media: query,
-    })) as typeof window.matchMedia
+    spyOn(window, "matchMedia").mockImplementation(
+      (query) => ({ matches: query.includes("min-width"), media: query }) as MediaQueryList,
+    )
     await user.keyboard("{Control>}\\{/Control}")
     expect(collapsed()).toBe(true)
     expect(screen.getByRole("link", { name: /Home/ }).textContent).toContain("Home")
