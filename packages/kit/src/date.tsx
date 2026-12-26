@@ -568,15 +568,13 @@ export const DateField = (props: DateFieldProps) => {
           </Popover>
         }
       />
-      <Show
-        when={error()}
-        fallback={
-          <Show when={props.help}>
-            <FieldHelp id={`${id}-help`}>{props.help}</FieldHelp>
+      <Show when={error() ?? props.help}>
+        {/* In a property row the message takes its own line, under the value, not beside it. */}
+        <div class={props.size === "row" ? "-mt-2 basis-full ps-31" : "contents"}>
+          <Show when={error()} fallback={<FieldHelp id={`${id}-help`}>{props.help}</FieldHelp>}>
+            <FieldError id={`${id}-error`}>{error()}</FieldError>
           </Show>
-        }
-      >
-        <FieldError id={`${id}-error`}>{error()}</FieldError>
+        </div>
       </Show>
     </div>
   )

@@ -108,6 +108,8 @@ export const Sidebar = (props: SidebarProps) => {
             "flex shrink-0 items-center gap-1 border-t border-line",
             // The rail stacks the footer's buttons, so none sticks out of it.
             mobile || wide() ? "h-12 px-3" : "flex-col py-2",
+            // The drawer on a touch screen has nothing for it (no rail, no keys): no empty bar.
+            mobile && "pointer-coarse:hidden",
           )}
         >
           {props.footer}

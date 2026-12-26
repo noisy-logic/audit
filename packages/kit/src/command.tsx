@@ -211,12 +211,15 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                     )
                                   }}
                                 </Show>
-                                <span class="min-w-0 truncate">{item.label}</span>
-                                <Show when={item.hint}>
-                                  <span class="max-w-1/2 shrink-0 truncate text-sm text-fg-subtle">
-                                    {item.hint}
-                                  </span>
-                                </Show>
+                                {/* On phones the hint (key, project) goes under the title, which keeps the width. */}
+                                <span class="flex min-w-0 items-baseline gap-3 max-sm:flex-col max-sm:gap-0">
+                                  <span class="max-w-full min-w-0 truncate">{item.label}</span>
+                                  <Show when={item.hint}>
+                                    <span class="max-w-1/2 shrink-0 truncate text-sm text-fg-subtle max-sm:max-w-full">
+                                      {item.hint}
+                                    </span>
+                                  </Show>
+                                </span>
                                 {/* The highlighted row shows ↵ (what Enter runs) in place of its
                                     shortcut; shortcuts are read as aria-keyshortcuts, not as part
                                     of the name, and touch screens show none. */}

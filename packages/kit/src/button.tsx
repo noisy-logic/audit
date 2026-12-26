@@ -31,6 +31,10 @@ export type ButtonProps = Native & {
   collapse?: boolean
 }
 
+// Variants whose edge is a ring, which forced colours drop: they get an outline there instead.
+const hasEdge = (variant: ButtonVariant = "secondary") =>
+  variant === "secondary" || variant === "outline" || variant === "secondary-destructive"
+
 export const Button = (props: ButtonProps) => {
   const [local, rest] = splitProps(props, [
     "variant",
@@ -60,6 +64,7 @@ export const Button = (props: ButtonProps) => {
           cx("max-sm:px-0 max-sm:pointer-coarse:min-w-11", square[local.size ?? "base"]),
         local.class,
       )}
+      data-edge={hasEdge(local.variant) ? "" : undefined}
       aria-busy={local.loading || undefined}
       disabled={rest.disabled || local.loading}
     >
@@ -217,7 +222,11 @@ export type LinkButtonProps = JSX.AnchorHTMLAttributes<HTMLAnchorElement> & {
 export const LinkButton = (props: LinkButtonProps) => {
   const [local, rest] = splitProps(props, ["variant", "size", "icon", "class", "children"])
   return (
-    <a {...rest} class={cx(button(local.variant, local.size), local.class)}>
+    <a
+      {...rest}
+      class={cx(button(local.variant, local.size), local.class)}
+      data-edge={hasEdge(local.variant) ? "" : undefined}
+    >
       {local.icon && <local.icon size={iconSize[local.size ?? "base"]} aria-hidden="true" />}
       <span class="truncate">{local.children}</span>
     </a>

@@ -76,7 +76,9 @@ const AuthLayout = (props: {
           </Show>
         </header>
         <Show when={props.children}>
-          <div class={cx(layer.panel, "flex flex-col gap-4 p-5")}>{props.children}</div>
+          <div data-slot="card" class={cx(layer.panel, "flex flex-col gap-4 p-5")}>
+            {props.children}
+          </div>
         </Show>
         <Show when={props.footer}>
           <div class="flex flex-col items-center gap-1 text-center text-sm text-balance text-fg-subtle">
