@@ -44,6 +44,8 @@ export interface BoardDragOptions {
   readonly collapsed: Accessor<ReadonlySet<string>>
   readonly selected: Accessor<ReadonlySet<string>>
   readonly columnName: (id: string) => string
+  /** How many cards a column holds, the ones not loaded yet included. */
+  readonly columnSize: (id: string) => number
   readonly taskKey: (id: string) => string
   /** The board's horizontal scroll area. */
   readonly board: () => HTMLElement | undefined
@@ -54,6 +56,8 @@ export interface BoardDragOptions {
 const START_DISTANCE = 5
 /** How long a finger rests on a card before it lifts (a quick swipe scrolls instead). */
 const TOUCH_HOLD_MS = 300
+/** How far below the pointer the copy hangs, so the landing line above it stays in sight. */
+const HANG = 8
 /** Width of the band along an edge that scrolls while a card is carried there. */
 const EDGE = 56
 const MAX_SPEED = 18
@@ -94,7 +98,10 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
     const key = options.taskKey(current.ids[0] ?? "")
     const column = options.columnName(over.column)
     const position = index + 1
-    const total = rest.length + 1
+    // The column's real size, not the cards loaded so far; the carried ones count once.
+    const lane = options.lanes()[over.column] ?? []
+    const inside = current.ids.filter((id) => lane.includes(id)).length
+    const total = options.columnSize(over.column) - inside + current.ids.length
     return t`${key} is over ${column}, position ${position} of ${total}.`
   }
 
@@ -102,13 +109,12 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
     for (const [column, handle] of columns) {
       const box = handle.section.getBoundingClientRect()
       if (x < box.left || x > box.right) continue
-      // Several cards land at the end; one card lands between the cards it is over.
+      // Several cards land at the end. One card lands before the card under the pointer (or the
+      // next one below it): the line is always above the pointer, the copy hangs below it.
       if (carried.length > 1) return { column, before: null }
       const area = handle.scroller.getBoundingClientRect()
       const local = y - area.top + handle.scroller.scrollTop
-      const next = handle
-        .items()
-        .find((item) => !carried.includes(item.id) && (item.start + item.end) / 2 > local)
+      const next = handle.items().find((item) => !carried.includes(item.id) && item.end > local)
       return { column, before: next?.id ?? null }
     }
     return null
@@ -188,7 +194,8 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
 
   const lift = (id: string, card: HTMLElement) => {
     const ids = carried(id)
-    // The copy that follows the pointer: the card itself, lifted, with the count of the others.
+    // The copy that follows the pointer: the card itself, lifted and opaque, with the count of
+    // the others. It keeps the pointer's place across the card and hangs just below it.
     const box = card.getBoundingClientRect()
     preview = card.cloneNode(true) as HTMLElement
     preview.removeAttribute("id")
@@ -197,12 +204,11 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
     Object.assign(preview.style, {
       position: "fixed",
       left: `${box.left - pointer.x}px`,
-      top: `${box.top - pointer.y}px`,
+      top: `${HANG}px`,
       width: `${box.width}px`,
       margin: "0",
       pointerEvents: "none",
       zIndex: "60",
-      opacity: "0.95",
     })
     preview.dataset["dragging"] = ""
     preview.querySelector("article")?.setAttribute("data-dragging", "")

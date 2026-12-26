@@ -14,9 +14,9 @@ import type { BoardDrag } from "./drag.ts"
 type Column = BoardView["columns"][number]
 
 /** A card's height before it is measured: a one-line title and its facts. */
-const ESTIMATE = 88
+const ESTIMATE = 66
 /** Space between cards, kept inside each item so the list measures it. */
-const GAP = 8
+const GAP = 6
 /** Cards left before the end of what is loaded when the next page is asked for. */
 const AHEAD = 10
 
@@ -28,6 +28,8 @@ export interface ColumnViewProps {
   readonly onCollapsedChange: (collapsed: boolean) => void
   readonly entries?: ReadonlyArray<MenuEntry>
   readonly editable: boolean
+  /** Filters are on: an empty column only means nothing matched, so it offers no quick add. */
+  readonly filtered: boolean
   readonly drag: BoardDrag
   readonly card: (id: string) => JSX.Element
   /** Scrolls a card into view (it may not be drawn yet in a long column). */
@@ -106,12 +108,17 @@ export const ColumnView = (props: ColumnViewProps) => {
     return last === undefined ? 0 : last.end - GAP / 2 - 1
   }
 
+  const adding = () => props.editable && !(props.filtered && props.ids.length === 0)
+
   return (
     <div
       ref={(element) => (section = element)}
       data-column-id={props.column.id}
       class={cx(
         "flex max-h-full min-h-0 shrink-0 self-stretch rounded-lg",
+        // An open column takes its share of the row, 256 to 288 px; a phone shows one at a time.
+        !props.collapsed &&
+          "max-w-72 grow basis-64 max-md:max-w-none max-md:grow-0 max-md:basis-auto",
         over() !== undefined && over()?.ids.length !== 1 && "ring-2 ring-focus",
       )}
     >
@@ -131,11 +138,11 @@ export const ColumnView = (props: ColumnViewProps) => {
         empty={
           over() !== undefined ? (
             <DropIndicator class="mx-1 my-2" />
-          ) : props.editable ? null : undefined
+          ) : props.editable && !props.filtered ? null : undefined
         }
-        onAdd={props.editable ? () => quickAdd?.focus() : undefined}
+        onAdd={adding() ? () => quickAdd?.focus() : undefined}
         footer={
-          <Show when={props.editable}>
+          adding() ? (
             <QuickAdd
               column={props.column.name}
               onAdd={props.onQuickAdd}
@@ -145,7 +152,7 @@ export const ColumnView = (props: ColumnViewProps) => {
               }}
               onEscape={props.onQuickAddEscape}
             />
-          </Show>
+          ) : undefined
         }
       >
         <ul
@@ -185,7 +192,7 @@ export const ColumnView = (props: ColumnViewProps) => {
         </ul>
         <Show when={props.column.nextCursor !== null}>
           <div class="flex flex-col gap-2" aria-hidden="true">
-            <Skeleton class="h-20 w-full rounded-lg" />
+            <Skeleton class="h-16 w-full rounded-lg" />
           </div>
         </Show>
       </BoardColumn>
@@ -206,8 +213,7 @@ const QuickAdd = (props: {
   return (
     <div
       class={cx(
-        "flex h-9 items-center gap-2 rounded-lg px-2.5 text-fg-subtle hover:bg-tint pointer-coarse:min-h-11",
-        "focus-within:bg-surface focus-within:text-fg focus-within:shadow-[inset_0_0_0_1.5px_var(--focus)]",
+        "flex h-9 items-center gap-2 rounded-lg px-2.5 text-fg-subtle field-quiet focus-within:text-fg pointer-coarse:min-h-11",
       )}
     >
       <Plus size={16} aria-hidden="true" class="shrink-0" />
@@ -216,6 +222,7 @@ const QuickAdd = (props: {
         value={value()}
         aria-label={strings.addTo(props.column)}
         placeholder={t`Add a task`}
+        dir="auto"
         maxLength={300}
         aria-busy={busy() || undefined}
         class={cx(fieldInput, "text-base")}

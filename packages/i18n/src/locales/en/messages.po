@@ -269,6 +269,11 @@ msgstr "{0} board"
 #~ msgid "{0} is no longer over a column."
 #~ msgstr "{0} is no longer over a column."
 
+#. placeholder {0}: taskKey(id)
+#: ../../apps/web/src/board/board-page.tsx
+msgid "{0} is now at position {position} of {total}."
+msgstr "{0} is now at position {position} of {total}."
+
 #. placeholder {0}: keyOf(active)
 #. placeholder {1}: columnName(columnOfActive(active))
 #: ../../apps/web/src/components/board/board-view.tsx
@@ -708,6 +713,14 @@ msgstr "{items, plural, one {Move this item and change who can see it?} other {M
 #: ../../apps/web/src/board/drag.ts
 msgid "{key} is over {column}, position {position} of {total}."
 msgstr "{key} is over {column}, position {position} of {total}."
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "{key} left the board."
+msgstr "{key} left the board."
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "{key} moved to {name}."
+msgstr "{key} moved to {name}."
 
 #: ../../apps/web/src/board/drag.ts
 msgid "{key} was dropped in {column}."
@@ -1236,10 +1249,10 @@ msgstr "Add column"
 #~ msgid "Add to team"
 #~ msgstr "Add to team"
 
-#. placeholder {0}: formatDate(new Date(passkey.createdAt))
-#: ../../apps/web/src/routes/_app.settings.security.tsx
-#~ msgid "Added {0}"
-#~ msgstr "Added {0}"
+#. placeholder {0}: task.key
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Added {0}"
+msgstr "Added {0}"
 
 #. placeholder {0}: task.key
 #. placeholder {1}: task.title
@@ -1688,6 +1701,16 @@ msgstr "Assign to"
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #~ msgid "Assign, label, or move the focused card"
 #~ msgstr "Assign, label, or move the focused card"
+
+#. placeholder {0}: ids.length
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Assigned {0} tasks to {name}."
+msgstr "Assigned {0} tasks to {name}."
+
+#. placeholder {0}: taskKey(ids[0] ?? "")
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Assigned {0} to {name}."
+msgstr "Assigned {0} to {name}."
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 #~ msgid "Assigned labels"
@@ -2188,6 +2211,11 @@ msgstr "Change who may see a project or item without holding a role on it."
 #~ msgid "Changed {0}"
 #~ msgstr "Changed {0}"
 
+#. placeholder {0}: other()
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Changed elsewhere to “{0}”."
+msgstr "Changed elsewhere to “{0}”."
+
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "changed the event"
 #~ msgstr "changed the event"
@@ -2606,8 +2634,8 @@ msgstr "Collapse the sidebar"
 #~ msgstr "Colour of {subject}"
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
-msgid "Column"
-msgstr "Column"
+#~ msgid "Column"
+#~ msgstr "Column"
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 #~ msgid "Column and task keys become short and evenly spaced. Task order does not change."
@@ -2621,9 +2649,9 @@ msgstr "Column"
 #~ msgid "Column type"
 #~ msgstr "Column type"
 
-#: ../../apps/web/src/components/project-settings/board-columns.tsx
-#~ msgid "Columns"
-#~ msgstr "Columns"
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Columns"
+msgstr "Columns"
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
@@ -2900,8 +2928,8 @@ msgid "Could not change language"
 msgstr "Could not change language"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
-msgid "Could not change the status."
-msgstr "Could not change the status."
+#~ msgid "Could not change the status."
+#~ msgstr "Could not change the status."
 
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
@@ -2928,9 +2956,9 @@ msgstr "Could not create the task."
 msgid "Could not create the task. Try again."
 msgstr "Could not create the task. Try again."
 
-#: ../../apps/web/src/components/board/saved-filters.tsx
-#~ msgid "Could not delete the view."
-#~ msgstr "Could not delete the view."
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Could not delete the view."
+msgstr "Could not delete the view."
 
 #: ../web-core/src/board/delete-later.ts
 msgid "Could not delete. The tasks are back on the board."
@@ -3391,6 +3419,11 @@ msgstr "Delete members"
 #~ msgid "Delete the doc or the selection, after asking"
 #~ msgstr "Delete the doc or the selection, after asking"
 
+#. placeholder {0}: currentView()?.name ?? ""
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Delete the view “{0}”?"
+msgstr "Delete the view “{0}”?"
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
 msgid "permission.workspace.delete.title"
@@ -3413,9 +3446,13 @@ msgstr "Delete this message?"
 #~ msgid "Delete this occurrence"
 #~ msgstr "Delete this occurrence"
 
-#: ../../apps/web/src/components/board/saved-filters.tsx
-#~ msgid "Delete view"
-#~ msgstr "Delete view"
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Delete view"
+msgstr "Delete view"
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Delete view…"
+msgstr "Delete view…"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "Delete…"
@@ -3452,6 +3489,11 @@ msgstr "Deleted {label}"
 #: ../../apps/web/src/components/task-panel/activity.tsx
 #~ msgid "Deleted the task"
 #~ msgstr "Deleted the task"
+
+#. placeholder {0}: old.name
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Deleted the view {0}."
+msgstr "Deleted the view {0}."
 
 #: ../../apps/web/src/components/project-settings/lifecycle-section.tsx
 #~ msgid "Deleting removes the project, its boards and tasks. Type the project key to confirm."
@@ -4389,6 +4431,10 @@ msgstr "Filter"
 #~ msgstr "Find a document…"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Find a person"
+msgstr "Find a person"
+
+#: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Find a task by title or key"
 msgstr "Find a task by title or key"
 
@@ -5118,6 +5164,10 @@ msgstr "Invites"
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "It could not be uninstalled. Try again."
 #~ msgstr "It could not be uninstalled. Try again."
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "It goes for everyone on the project. The tasks stay as they are."
+msgstr "It goes for everyone on the project. The tasks stay as they are."
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
@@ -6105,6 +6155,7 @@ msgstr "Move between cards"
 #~ msgid "Move between rows, cards, or inbox items"
 #~ msgstr "Move between rows, cards, or inbox items"
 
+#: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../web-core/src/actions/docs.ts
 msgid "Move down"
@@ -6151,15 +6202,24 @@ msgstr "Move right"
 msgid "Move to"
 msgstr "Move to"
 
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Move to bottom"
+msgstr "Move to bottom"
+
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #~ msgid "Move to column"
 #~ msgstr "Move to column"
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Move to top"
+msgstr "Move to top"
 
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/folders.ts
 msgid "Move to…"
 msgstr "Move to…"
 
+#: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../web-core/src/actions/docs.ts
 msgid "Move up"
@@ -6174,6 +6234,16 @@ msgstr "Move up"
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "Moved {0} documents."
 #~ msgstr "Moved {0} documents."
+
+#. placeholder {0}: ids.length
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Moved {0} tasks to {name}."
+msgstr "Moved {0} tasks to {name}."
+
+#. placeholder {0}: taskKey(ids[0] ?? "")
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Moved {0} to {name}."
+msgstr "Moved {0} to {name}."
 
 #: ../../apps/web/src/kit-strings.ts
 msgid "Moved {label} into {target}"
@@ -6605,6 +6675,7 @@ msgstr "No description yet."
 #~ msgid "No documents yet"
 #~ msgstr "No documents yet"
 
+#: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "No due date"
 msgstr "No due date"
@@ -6992,6 +7063,10 @@ msgstr "No tasks match these filters."
 msgid "Nobody"
 msgstr "Nobody"
 
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Nobody found."
+msgstr "Nobody found."
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Nobody is in this team yet. Add someone below."
 #~ msgstr "Nobody is in this team yet. Add someone below."
@@ -7317,6 +7392,7 @@ msgstr "Only the owner can sign in, with the one-time link the server prints for
 #~ msgid "open"
 #~ msgstr "open"
 
+#: ../../apps/web/src/board/board-page.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -7524,6 +7600,11 @@ msgstr "Open to the side"
 #: ../../apps/web/src/sign-in.tsx
 msgid "Optional."
 msgstr "Optional."
+
+#. placeholder {0}: currentView()?.name ?? ""
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Options for the view {0}"
+msgstr "Options for the view {0}"
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "or"
@@ -7859,6 +7940,10 @@ msgstr "Pinned"
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "PNG, JPEG, GIF or WebP. Shown in the app shell and on the sign-in page."
 #~ msgstr "PNG, JPEG, GIF or WebP. Shown in the app shell and on the sign-in page."
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Position"
+msgstr "Position"
 
 #: ../../apps/web/src/components/task-panel/comments.tsx
 #~ msgid "Post comment"
@@ -8491,6 +8576,7 @@ msgstr "Remove the link to {0}"
 msgid "Removed from saved"
 msgstr "Removed from saved"
 
+#: ../../apps/web/src/board/board-page.tsx
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/folders.ts
 msgid "Rename"
@@ -8514,8 +8600,20 @@ msgstr "Rename {column}"
 #~ msgstr "Rename the doc"
 
 #: ../../apps/web/src/board/board-page.tsx
+msgid "Rename view"
+msgstr "Rename view"
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Rename view…"
+msgstr "Rename view…"
+
+#: ../../apps/web/src/board/board-page.tsx
 msgid "Rename…"
 msgstr "Rename…"
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Renamed the view to {name}."
+msgstr "Renamed the view to {name}."
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
@@ -9731,6 +9829,7 @@ msgstr "Start new projects."
 #~ msgid "Starts"
 #~ msgstr "Starts"
 
+#: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Status"
@@ -10459,6 +10558,10 @@ msgstr "The task could not load. Check your connection."
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "The vault's folders are nested more than {VAULT_MAX_DEPTH} levels deep."
 #~ msgstr "The vault's folders are nested more than {VAULT_MAX_DEPTH} levels deep."
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "The view under its old name could not be removed."
+msgstr "The view under its old name could not be removed."
 
 #: ../../apps/web/src/texts.ts
 #~ msgid "The web interface of this audit server is being replaced by a new one. Until it is ready, this page is all the server shows in a browser."
@@ -11330,6 +11433,10 @@ msgstr "Use camera and microphone"
 #: ../../apps/web/src/components/tags/tag-field.tsx
 #~ msgid "Use letters, digits, _ and -, with / between levels."
 #~ msgstr "Use letters, digits, _ and -, with / between levels."
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Use that title"
+msgstr "Use that title"
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "Use the authenticator app"

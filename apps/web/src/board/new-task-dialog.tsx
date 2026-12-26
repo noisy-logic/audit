@@ -8,17 +8,20 @@ import { Field, Input } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
 import { announce } from "@audit/web-core/announce"
 import { callApi } from "@audit/web-core/api"
+import { formatLongDay } from "@audit/web-core/format"
 import { i18n } from "@audit/web-core/i18n"
 import { fromDayString } from "@audit/web-core/tasks/dates"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
-import { createEffect, createSignal, createUniqueId } from "solid-js"
+import type { TaskCard } from "@audit/domain/tasks/schema"
+import { createEffect, createSignal, createUniqueId, on, onMount } from "solid-js"
 
 /**
- * "New task": a title (Enter creates it), and where and for whom: column, assignee, priority, due
- * date. Short on purpose; everything else is edited on the task once it exists.
+ * "New task": a title (Enter creates it), and where and for whom: status, assignee, priority, due
+ * date. Short on purpose; everything else is edited on the task once it exists. It opens in the
+ * title; a submit without one goes back there, so its error is read.
  */
 export const NewTaskDialog = (props: {
   open: boolean
@@ -28,9 +31,15 @@ export const NewTaskDialog = (props: {
   members: ReadonlyArray<Member>
   /** The column it goes to unless changed (the first one by default). */
   columnId?: string
+  /** The task was created (the board shows it). */
+  onCreated?: (task: TaskCard) => void
 }) => {
   const queryClient = useQueryClient()
   const formId = createUniqueId()
+  let titleField: HTMLInputElement | undefined
+  let dueField: HTMLDivElement | undefined
+  /** The typed due date is a date (or empty). */
+  const [dueValid, setDueValid] = createSignal(true)
   const [title, setTitle] = createSignal("")
   const [column, setColumn] = createSignal("")
   const [assignee, setAssignee] = createSignal("")
@@ -39,22 +48,35 @@ export const NewTaskDialog = (props: {
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal<string>()
 
-  // Each opening starts empty, in the column it was opened for.
-  createEffect(() => {
-    if (!props.open) return
-    setTitle("")
-    setColumn(props.columnId ?? props.columns[0]?.id ?? "")
-    setAssignee("")
-    setPriority("none")
-    setDue("")
-    setError(undefined)
-  })
+  // Each opening starts empty, in the column it was opened for; a refetch of the board while it is
+  // open (new columns, someone's change) leaves what is typed alone.
+  createEffect(
+    on(
+      () => props.open,
+      (open) => {
+        if (!open) return
+        setTitle("")
+        setColumn(props.columnId ?? props.columns[0]?.id ?? "")
+        setAssignee("")
+        setPriority("none")
+        setDue("")
+        setDueValid(true)
+        setError(undefined)
+      },
+    ),
+  )
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     const name = title().trim()
     if (name === "") {
       setError(t`Give the task a title.`)
+      titleField?.focus()
+      return
+    }
+    // A due date that is not one creates nothing: the field shows why, and focus goes there.
+    if (!dueValid()) {
+      dueField?.querySelector("input")?.focus()
       return
     }
     setPending(true)
@@ -75,6 +97,7 @@ export const NewTaskDialog = (props: {
       announce(t`Added ${task.key}: ${task.title}`)
       await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
       props.onOpenChange(false)
+      props.onCreated?.(task)
     } catch {
       setError(t`Could not create the task. Try again.`)
     } finally {
@@ -100,6 +123,13 @@ export const NewTaskDialog = (props: {
       <form id={formId} class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
         <Field label={t`Task title`} error={error()}>
           <Input
+            ref={(element: HTMLInputElement) => {
+              titleField = element
+              // The dialog focuses its first control (Close) a task after it opens; the title
+              // takes focus after that.
+              onMount(() => setTimeout(() => element.focus()))
+            }}
+            dir="auto"
             value={title()}
             maxLength={300}
             autocomplete="off"
@@ -108,7 +138,7 @@ export const NewTaskDialog = (props: {
         </Field>
         <div class="grid gap-4 sm:grid-cols-2">
           <Select
-            label={t`Column`}
+            label={t`Status`}
             value={column()}
             onChange={setColumn}
             options={props.columns.map((candidate) => ({
@@ -120,12 +150,15 @@ export const NewTaskDialog = (props: {
             label={t`Assignee`}
             value={assignee()}
             onChange={setAssignee}
+            placeholder={t`Nobody`}
             options={[
               { value: "", label: t`Nobody` },
-              ...props.members.map((member) => ({
-                value: member.userId,
-                label: member.displayName,
-              })),
+              ...props.members
+                .filter((member) => member.deactivatedAt === null)
+                .map((member) => ({
+                  value: member.userId,
+                  label: member.displayName,
+                })),
             ]}
           />
           <Select
@@ -134,7 +167,17 @@ export const NewTaskDialog = (props: {
             onChange={(value) => setPriority(value as Priority)}
             options={PRIORITY_ORDER.map((value) => ({ value, label: priorityNames()[value] }))}
           />
-          <DateField label={t`Due date`} value={due()} onChange={setDue} locale={i18n.locale} />
+          <div ref={(element) => (dueField = element)} class="contents">
+            <DateField
+              label={t`Due date`}
+              value={due()}
+              onChange={setDue}
+              onValidity={setDueValid}
+              placeholder={t`No due date`}
+              display={(day) => formatLongDay(fromDayString(day))}
+              locale={i18n.locale}
+            />
+          </div>
         </div>
       </form>
     </Dialog>

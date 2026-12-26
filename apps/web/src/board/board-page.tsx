@@ -7,7 +7,7 @@ import { Button, IconButton, LinkButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { FilterBar, type ActiveFilters } from "@audit/kit/filter-bar"
 import { Menu, type MenuEntry } from "@audit/kit/menu"
-import { Dialog } from "@audit/kit/dialog"
+import { ConfirmDialog, Dialog } from "@audit/kit/dialog"
 import { Field, Input } from "@audit/kit/field"
 import { SegmentedControl } from "@audit/kit/choice"
 import { Breadcrumbs } from "@audit/kit/page"
@@ -27,6 +27,7 @@ import {
   taskNumber,
 } from "@audit/web-core/board/model"
 import {
+  bulkActionMutation,
   createTaskMutation,
   loadMoreColumnMutation,
   moveManyMutation,
@@ -50,13 +51,23 @@ import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
 import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { countActiveFilters, PRIORITY_ORDER } from "@audit/web-core/tasks/search"
+import { toast } from "@audit/web-core/toast"
 import { plural, t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
+import ArrowDown from "lucide-solid/icons/arrow-down"
+import ArrowDownToLine from "lucide-solid/icons/arrow-down-to-line"
+import ArrowUp from "lucide-solid/icons/arrow-up"
+import ArrowUpDown from "lucide-solid/icons/arrow-up-down"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
+import ArrowUpToLine from "lucide-solid/icons/arrow-up-to-line"
 import Columns3 from "lucide-solid/icons/columns-3"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
+import Ellipsis from "lucide-solid/icons/ellipsis"
+import Pencil from "lucide-solid/icons/pencil"
 import Plus from "lucide-solid/icons/plus"
+import SquareCheck from "lucide-solid/icons/square-check"
+import SquareX from "lucide-solid/icons/square-x"
 import Trash2 from "lucide-solid/icons/trash"
 import X from "lucide-solid/icons/x"
 import {
@@ -88,6 +99,7 @@ import {
   type BoardSearch,
   type DuePreset,
 } from "./board-search.ts"
+import { boardColumnsQuery } from "./columns-query.ts"
 import { ColumnDialog, type ColumnEdit, type ColumnSave } from "./column-dialog.tsx"
 import { createBoardDrag, type Over } from "./drag.ts"
 import { NewTaskDialog } from "./new-task-dialog.tsx"
@@ -102,7 +114,9 @@ export interface BoardPageProps {
 /** The project's board, or why there is none. */
 export const BoardPage = (props: BoardPageProps) => {
   const project = useProject()
-  usePageTitle(() => t`${project().name} board`)
+  // With a task open, the tab names it, so two tabs of one board can be told apart.
+  const [openTitle, setOpenTitle] = createSignal<string>()
+  usePageTitle(() => openTitle() ?? t`${project().name} board`)
   return (
     <Show
       when={project().defaultBoardId}
@@ -118,7 +132,9 @@ export const BoardPage = (props: BoardPageProps) => {
         </div>
       }
     >
-      {(boardId) => <BoardScreen {...props} project={project()} boardId={boardId} />}
+      {(boardId) => (
+        <BoardScreen {...props} project={project()} boardId={boardId} onTitle={setOpenTitle} />
+      )}
     </Show>
   )
 }
@@ -126,6 +142,10 @@ export const BoardPage = (props: BoardPageProps) => {
 /** The task panel's width on this device. */
 const PANEL_WIDTH_KEY = "audit.taskPanel.width"
 const PANEL_WIDTH = 440
+
+/** How the board scrolls when it moves by itself: at once when motion is reduced. */
+const motion = (): ScrollBehavior =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
 
 /** The address with `patch` merged; `undefined` removes a key. */
 const patched = (search: BoardSearch, patch: Partial<Record<keyof BoardSearch, unknown>>) => {
@@ -137,7 +157,14 @@ const patched = (search: BoardSearch, patch: Partial<Record<keyof BoardSearch, u
   return next as BoardSearch
 }
 
-const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId: BoardId }) => {
+const BoardScreen = (
+  props: BoardPageProps & {
+    project: ProjectSummary
+    boardId: BoardId
+    /** Names the open task for the tab, `undefined` when none is. */
+    onTitle: (title: string | undefined) => void
+  },
+) => {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const online = useOnline()
@@ -159,14 +186,7 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
     placeholderData: (previous: BoardView | undefined) => previous,
   }))
   // The board's size without filters, for "Showing N of M": one card per column is enough.
-  const total = useQuery(() => ({
-    queryKey: ["board", props.boardId, "view", "total"] as const,
-    queryFn: () =>
-      callApi((api) =>
-        api.tasks.board({ params: { boardId: props.boardId }, query: { limit: 1 } }),
-      ),
-    enabled: filtered(),
-  }))
+  const total = useQuery(() => ({ ...boardColumnsQuery(props.boardId), enabled: filtered() }))
   const members = useQuery(() => membersQuery)
   const labels = useQuery(() => labelsQuery(props.project.id))
   const savedViews = useQuery(() => savedFiltersQuery(props.project.id))
@@ -198,6 +218,7 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
   const move = useMutation(() => moveTaskMutation(queryClient, props.boardId))
   const moveMany = useMutation(() => moveManyMutation(queryClient, props.boardId))
   const create = useMutation(() => createTaskMutation(queryClient, props.boardId))
+  const bulk = useMutation(() => bulkActionMutation(queryClient, props.boardId))
   const loadMore = useMutation(() => loadMoreColumnMutation(queryClient, props.boardId, filters()))
   const [loading, setLoading] = createSignal<ReadonlySet<string>>(new Set())
 
@@ -292,29 +313,161 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
     collapsed,
     selected,
     columnName: (id) => columns().find((column) => column.id === id)?.name ?? "",
+    columnSize: (id) => columns().find((column) => column.id === id)?.taskCount ?? 0,
     taskKey,
     board: () => board,
     drop: (ids, over: Over, mode) => {
-      const current = view.data
-      if (current === undefined) return
       if (ids.length > 1) {
         moveMany.mutate({ taskIds: ids as Array<TaskId>, columnId: over.column as ColumnId })
         setSelected(new Set<string>())
         return
       }
       const id = ids[0] as string
-      const from = lanes()
-      const next = moveInLanes(from, id, over.column, over.before === id ? null : over.before)
-      const unchanged =
-        locate(from, id) === over.column &&
-        (from[over.column] ?? []).join() === (next[over.column] ?? []).join()
-      if (!unchanged) {
-        const request = planMove(current, next, id, over.column)
-        if (request !== undefined) move.mutate(request)
-      }
+      place(id, over.column, over.before === id ? null : over.before)
       // The keyboard stays on the card it carried, now in its new column.
       if (mode === "keyboard") focusCard(id, "grip", over.column)
     },
+  })
+
+  /** Moves one card before `before` in `column` (`null`: at its end); `false` when it stays. */
+  const place = (id: string, column: string, before: string | null) => {
+    const current = view.data
+    if (current === undefined) return false
+    const from = lanes()
+    const next = moveInLanes(from, id, column, before)
+    if (locate(from, id) === column && (from[column] ?? []).join() === (next[column] ?? []).join())
+      return false
+    const request = planMove(current, next, id, column)
+    if (request === undefined) return false
+    moving.add(id)
+    move.mutate(request, { onSettled: () => moving.delete(id) })
+    return true
+  }
+
+  /** Up, down, to the top or the bottom of its column: the menu's way to reorder (no drag). */
+  const reorder = (id: string, to: "up" | "down" | "top" | "bottom") => {
+    const column = locate(lanes(), id)
+    const lane = column === undefined ? [] : (lanes()[column] ?? [])
+    const index = lane.indexOf(id)
+    if (column === undefined || index < 0) return
+    const before =
+      to === "top"
+        ? (lane[0] ?? null)
+        : to === "up"
+          ? (lane[index - 1] ?? null)
+          : to === "down"
+            ? (lane[index + 2] ?? null)
+            : null
+    if (!place(id, column, before)) return
+    const position =
+      to === "top" ? 1 : to === "up" ? index : to === "down" ? index + 2 : lane.length
+    const total = columns().find((candidate) => candidate.id === column)?.taskCount ?? lane.length
+    announce(t`${taskKey(id)} is now at position ${position} of ${total}.`)
+  }
+
+  /** A submenu that reorders a card within its column, each entry off where it cannot move. */
+  const reorderMenu = (id: string): MenuEntry => {
+    const column = locate(lanes(), id)
+    const lane = column === undefined ? [] : (lanes()[column] ?? [])
+    const index = lane.indexOf(id)
+    // The bottom of a column not fully loaded is not known here.
+    const end =
+      index === lane.length - 1 ||
+      columns().find((candidate) => candidate.id === column)?.nextCursor !== null
+    return {
+      type: "submenu",
+      label: t`Position`,
+      icon: ArrowUpDown,
+      entries: [
+        {
+          label: t`Move to top`,
+          icon: ArrowUpToLine,
+          disabled: index <= 0,
+          onSelect: () => reorder(id, "top"),
+        },
+        {
+          label: t`Move up`,
+          icon: ArrowUp,
+          disabled: index <= 0,
+          onSelect: () => reorder(id, "up"),
+        },
+        {
+          label: t`Move down`,
+          icon: ArrowDown,
+          disabled: index === lane.length - 1,
+          onSelect: () => reorder(id, "down"),
+        },
+        {
+          label: t`Move to bottom`,
+          icon: ArrowDownToLine,
+          disabled: end,
+          onSelect: () => reorder(id, "bottom"),
+        },
+      ],
+    }
+  }
+
+  // --- Focus on a card that moves ------------------------------------------------------
+  // A card moves away under the keyboard (someone else moved it, or the menu did): focus goes to
+  // the card now at its place in the column, else the board's tab stop, and the move is said.
+  /** Cards this page moved itself; their move already says where they went. */
+  const moving = new Set<string>()
+  /** The card holding focus, where it was. */
+  let focused: { id: string; column: string; index: number } | undefined
+  const notePlace = (id: string) => {
+    const column = locate(lanes(), id)
+    focused =
+      column === undefined ? undefined : { id, column, index: (lanes()[column] ?? []).indexOf(id) }
+  }
+  const onBoardFocusIn = (event: FocusEvent) => {
+    const card =
+      event.target instanceof Element ? event.target.closest<HTMLElement>("[data-task-id]") : null
+    const id = card?.dataset["taskId"]
+    if (id === undefined) focused = undefined
+    else notePlace(id)
+  }
+  const onBoardFocusOut = (event: FocusEvent) => {
+    const card =
+      event.target instanceof Element ? event.target.closest<HTMLElement>("[data-task-id]") : null
+    if (card === null) return
+    const to = event.relatedTarget
+    // Into another card: its focusin notes it. Into the card's menu: focus comes back to the card.
+    // Anywhere else: the person moved on.
+    if (to instanceof Element && to.closest("[data-task-id], [role='menu']") !== null) return
+    if (to !== null) {
+      focused = undefined
+      return
+    }
+    // Focus left for nothing: the person clicked away, unless the card's element just went.
+    queueMicrotask(() => {
+      if (card.isConnected) focused = undefined
+    })
+  }
+  createEffect(
+    on(
+      lanes,
+      (now) => {
+        const was = focused
+        if (was === undefined) return
+        const column = locate(now, was.id)
+        if (column === was.column || moving.has(was.id)) return notePlace(was.id)
+        const active = document.activeElement
+        if (active !== null && active !== document.body) return
+        const lane = now[was.column] ?? []
+        const next = lane[Math.min(was.index, lane.length - 1)] ?? tabStop()
+        const key = taskKey(was.id) || cardKeys.get(was.id) || ""
+        const name = columns().find((candidate) => candidate.id === column)?.name
+        announce(name === undefined ? t`${key} left the board.` : t`${key} moved to ${name}.`)
+        focused = undefined
+        if (next !== undefined) focusCard(next)
+      },
+      { defer: true },
+    ),
+  )
+  /** Keys of the cards last on the board, for a card that has just left it. */
+  const cardKeys = new Map<string, string>()
+  createEffect(() => {
+    for (const [id, task] of tasks()) cardKeys.set(id, task.key)
   })
 
   // --- Search and filters ------------------------------------------------------
@@ -386,6 +539,42 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
     await queryClient.invalidateQueries({ queryKey: keys.savedFilters(props.project.id) })
     update({ view: saved.id }, true)
   }
+  /** The saved view in use, to rename or delete. */
+  const currentView = () =>
+    savedViews.data?.find((candidate) => candidate.id === props.search().view)
+  const [viewEdit, setViewEdit] = createSignal<"rename" | "delete">()
+  // A view keeps its filter under its new name: saved anew, then the old one goes.
+  const renameView = async (name: string) => {
+    const old = currentView()
+    if (old === undefined) return
+    const saved = await callApi((api) =>
+      api.tasks.createSavedFilter({
+        params: { projectId: props.project.id },
+        payload: { name, filter: old.filter },
+      }),
+    )
+    try {
+      await callApi((api) => api.tasks.deleteSavedFilter({ params: { filterId: old.id } }))
+    } catch {
+      toast({ tone: "error", title: t`The view under its old name could not be removed.` })
+    }
+    await queryClient.invalidateQueries({ queryKey: keys.savedFilters(props.project.id) })
+    update({ view: saved.id }, true)
+    announce(t`Renamed the view to ${name}.`)
+  }
+  const deleteView = async () => {
+    const old = currentView()
+    if (old === undefined) return
+    try {
+      await callApi((api) => api.tasks.deleteSavedFilter({ params: { filterId: old.id } }))
+    } catch {
+      toast({ tone: "error", title: t`Could not delete the view.` })
+      return
+    }
+    await queryClient.invalidateQueries({ queryKey: keys.savedFilters(props.project.id) })
+    props.setSearch({})
+    announce(t`Deleted the view ${old.name}.`)
+  }
 
   // --- Menus -------------------------------------------------------------------
   const [menuTick, setMenuTick] = createSignal(0)
@@ -394,6 +583,26 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
       .prefetchQuery(taskDetailQuery(id as TaskId))
       .then(() => setMenuTick((tick) => tick + 1))
   const openTask = (key: string) => update({ task: Number(taskNumber(key)), comment: undefined })
+
+  /**
+   * A task just added comes into view: its column scrolls to it, the board to the column. When
+   * the board does not show it (filtered out, or past what is loaded), a notice offers to open it.
+   */
+  const showAdded = (task: Pick<TaskCard, "id" | "key" | "title">) => {
+    const column = locate(lanes(), task.id)
+    if (column === undefined) {
+      toast({
+        title: t`Added ${task.key}`,
+        description: task.title,
+        action: { label: t`Open`, onClick: () => openTask(task.key) },
+      })
+      return
+    }
+    reveals.get(column)?.(task.id)
+    board
+      ?.querySelector(`[data-column-id="${column}"]`)
+      ?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: motion() })
+  }
   const taskMenu = (task: TaskCard): ReadonlyArray<MenuEntry> => {
     menuTick()
     return actionEntries(
@@ -482,7 +691,7 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
       const name = columns().find((column) => column.id === columnId)?.name ?? ""
       announce(t`Moved the ${name} column`)
     } catch {
-      announce(t`Could not move the column.`)
+      toast({ tone: "error", title: t`Could not move the column.` })
     }
   }
 
@@ -589,31 +798,118 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
   const [panelWidth, setPanelWidth] = createSignal(
     Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_WIDTH,
   )
-  const openKey = () => {
+  // The task the panel shows: the last one opened, kept while the panel slides out, so it does
+  // not empty itself on the way.
+  const [panelTask, setPanelTask] = createSignal(props.search().task)
+  createEffect(() => {
     const number = props.search().task
-    return number === undefined ? undefined : `${props.project.key}-${number}`
-  }
+    if (number !== undefined) setPanelTask(number)
+  })
+  const shownKey = () => `${props.project.key}-${panelTask() ?? ""}`
   const openId = () => {
-    const key = openKey()
+    if (props.search().task === undefined) return undefined
+    const key = shownKey()
     return [...tasks().values()].find((task) => task.key === key)?.id
   }
-  /** The room the board leaves for the panel: from 1280 px, while a task is open. */
-  const panelRoom = () => (wide() && props.search().task !== undefined ? panelWidth() : 0)
-  // The open card scrolls into view beside the panel, sideways too, also when the panel's width
-  // changes. Two frames: the board takes its narrower width only once the panel is laid out.
+  /** The title of the task the panel loaded, for a task the board does not show (filtered out). */
+  const [loadedTitle, setLoadedTitle] = createSignal("")
+  const shownTitle = () => {
+    const key = shownKey()
+    return [...tasks().values()].find((task) => task.key === key)?.title ?? loadedTitle()
+  }
+  createEffect(() =>
+    props.onTitle(
+      props.search().task === undefined || shownTitle() === ""
+        ? undefined
+        : `${shownKey()} ${shownTitle()}`,
+    ),
+  )
+
+  /** Where the board was before it moved for the open card, and where it moved to. */
+  let scrolled: { from: number; to: number } | undefined
+  const restoreScroll = () => {
+    const moved = scrolled
+    scrolled = undefined
+    // Only when the board is still where it was moved to: a board scrolled by hand stays.
+    if (board === undefined || moved === undefined) return
+    // The board has its full width back already, which may have pulled it short of `to`.
+    const reachable = Math.min(moved.to, board.scrollWidth - board.clientWidth)
+    if (Math.abs(board.scrollLeft - reachable) > 1) return
+    // After the board took its full width back, so the way back is not cut short.
+    const area = board
+    requestAnimationFrame(() => area.scrollTo({ left: moved.from, behavior: motion() }))
+  }
+  /** The panel's element, found from its title once it is drawn. */
+  let panelTitle: HTMLElement | undefined
+  /**
+   * Whether the panel finished sliding in. Until then it covers the board, which keeps its full
+   * width: making room at once would leave an empty strip where the panel has not arrived yet.
+   */
+  const [settled, setSettled] = createSignal(false)
+  createEffect(
+    on(
+      () => props.search().task !== undefined,
+      (open) => {
+        if (!open) {
+          setSettled(false)
+          restoreScroll()
+          return
+        }
+        requestAnimationFrame(() => {
+          const panel = panelTitle?.closest<HTMLElement>("[role='dialog']")
+          const moving = panel?.getAnimations() ?? []
+          void Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
+            if (props.search().task !== undefined) setSettled(true)
+          })
+        })
+      },
+    ),
+  )
+  /** The room the board leaves for the panel: from 1280 px, once the panel is in. */
+  const panelRoom = () =>
+    wide() && props.search().task !== undefined && settled() ? panelWidth() : 0
+
+  /**
+   * Brings the open card's column fully into view beside the panel, when it is not: the board
+   * moves by whole columns, so the first one shown starts at the board's edge, never cut mid-word.
+   */
+  const showBeside = (columnId: string) => {
+    if (board === undefined) return
+    const column = board.querySelector<HTMLElement>(`[data-column-id="${columnId}"]`)
+    if (column === null) return
+    const style = getComputedStyle(board)
+    const area = board.getBoundingClientRect()
+    const left = area.left + Number.parseFloat(style.paddingInlineStart)
+    const right = area.right - Number.parseFloat(style.paddingInlineEnd)
+    const box = column.getBoundingClientRect()
+    if (box.left >= left - 1 && box.right <= right + 1) return
+    const current = board.scrollLeft
+    const own = current + box.left - left
+    let target = own
+    if (box.right > right) {
+      const needed = current + box.right - right
+      // The first column start far enough along that the card's column ends inside the view.
+      for (const other of board.querySelectorAll<HTMLElement>("[data-column-id]")) {
+        const start = current + other.getBoundingClientRect().left - left
+        if (start >= needed - 1 && start <= own) {
+          target = start
+          break
+        }
+      }
+    }
+    scrolled = { from: scrolled?.from ?? current, to: target }
+    board.scrollTo({ left: target, behavior: motion() })
+  }
+  // The open card comes into view beside the panel, also when the panel's width changes. The
+  // board moves only when the card would be hidden.
   createEffect(
     on([openId, panelRoom], ([id, room]) => {
       // Below 1280 px the panel covers the board: there is nothing to make visible beside it.
       if (id === undefined || room === 0) return
       const column = locate(lanes(), id)
-      if (column !== undefined) reveals.get(column)?.(id)
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() =>
-          document
-            .getElementById(`board-card-${id}`)
-            ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-        ),
-      )
+      if (column === undefined) return
+      reveals.get(column)?.(id)
+      requestAnimationFrame(() => showBeside(column))
     }),
   )
   // Up and down in the panel open the card above or below in its column.
@@ -648,6 +944,8 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
   return (
     <div
       class="flex min-h-0 flex-1 flex-col"
+      onFocusIn={onBoardFocusIn}
+      onFocusOut={onBoardFocusOut}
       style={{
         "padding-inline-end": panelRoom() === 0 ? undefined : `${panelRoom()}px`,
       }}
@@ -739,6 +1037,28 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
                   ]}
                 />
               </Show>
+              <Show when={currentView() !== undefined && online()}>
+                <Menu
+                  placement="bottom-end"
+                  entries={[
+                    { label: t`Rename view…`, icon: Pencil, onSelect: () => setViewEdit("rename") },
+                    {
+                      label: t`Delete view…`,
+                      icon: Trash2,
+                      danger: true,
+                      onSelect: () => setViewEdit("delete"),
+                    },
+                  ]}
+                  trigger={(trigger) => (
+                    <IconButton
+                      {...trigger}
+                      label={t`Options for the view ${currentView()?.name ?? ""}`}
+                      icon={Ellipsis}
+                      size="sm"
+                    />
+                  )}
+                />
+              </Show>
             </>
           }
           end={
@@ -789,141 +1109,162 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
         }
       >
         <Show when={view.data !== undefined} fallback={<ProjectSkeleton />}>
-          <Show when={filtered() && shown() === 0 && !view.isPlaceholderData}>
-            <p class="px-4 pt-3 text-base text-fg-subtle md:px-8 lg:px-10" role="status">
-              {t`No tasks match these filters.`}{" "}
-              <button
-                type="button"
-                class="rounded-sm font-medium text-link hover:underline"
-                onClick={() => props.setSearch({})}
+          <ColumnStrip
+            columns={columns()}
+            board={() => board}
+            onJump={(columnId) => {
+              const target = board?.querySelector<HTMLElement>(`[data-column-id="${columnId}"]`)
+              target?.scrollIntoView({ inline: "start", block: "nearest", behavior: motion() })
+            }}
+          />
+          <div class="relative flex min-h-0 flex-1 flex-col">
+            {/* Over the empty board, not above it: typing does not push the columns down. */}
+            <Show when={filtered() && shown() === 0 && !view.isPlaceholderData}>
+              <p
+                class="absolute start-1/2 top-16 z-10 -translate-x-1/2 rounded-lg bg-surface px-4 py-3 text-base text-fg-subtle shadow-lg ring-1 ring-line"
+                role="status"
               >
-                {t`Clear filters`}
-              </button>
-            </p>
-          </Show>
-          <Board
-            ref={(element) => (board = element)}
-            label={t`Tasks by column`}
-            class={cx(
-              "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10",
-              view.isPlaceholderData && "opacity-60",
-            )}
-          >
-            {/* Keyed by id: a column keeps its element (and the focus in it) when the board changes. */}
-            <For each={columns().map((column) => column.id)}>
-              {(columnId, index) => {
-                const column = () =>
-                  columns().find(
-                    (candidate) => candidate.id === columnId,
-                  ) as BoardView["columns"][number]
-                return (
-                  <ColumnView
-                    column={column()}
-                    ids={lanes()[column().id] ?? []}
-                    collapsed={collapsed().has(column().id)}
-                    onCollapsedChange={(value) => setColumnCollapsed(column().id, value)}
-                    entries={[
-                      ...(manageable()
-                        ? [...columnMenu(column(), index()), { type: "separator" as const }]
-                        : []),
-                      {
-                        label: t`Collapse`,
-                        onSelect: () => setColumnCollapsed(columnId, true),
-                      },
-                    ]}
-                    editable={editable()}
-                    drag={drag}
-                    exposeReveal={(reveal) => reveals.set(column().id, reveal)}
-                    quickAddRef={(element) => quickAdds.set(column().id, element)}
-                    onQuickAddEscape={() => {
-                      const from = addedFrom
-                      addedFrom = undefined
-                      if (from !== undefined) focusCard(from)
-                    }}
-                    onQuickAdd={(title) =>
-                      create.mutateAsync({ title, columnId: column().id as ColumnId })
-                    }
-                    loadingMore={loading().has(column().id)}
-                    onLoadMore={() => {
-                      const cursor = column().nextCursor
-                      if (cursor === null || loading().has(column().id)) return
-                      setLoading(new Set([...loading(), column().id]))
-                      loadMore.mutate(
-                        { columnId: column().id, cursor },
-                        {
-                          onSettled: () =>
-                            setLoading(new Set([...loading()].filter((id) => id !== column().id))),
-                        },
-                      )
-                    }}
-                    card={(id) => {
-                      const task = () => tasks().get(id)
-                      return (
-                        <Show when={task()}>
-                          {(card) => (
-                            <TaskCardView
-                              task={card()}
-                              people={(ids) =>
-                                ids.map((user) => ({ name: memberNames().get(user) ?? "?" }))
-                              }
-                              labelNames={(ids) =>
-                                ids.flatMap((label) => labelNames().get(label) ?? [])
-                              }
-                              active={tabStop() === id}
-                              selected={selected().has(id)}
-                              selecting={selected().size > 0}
-                              open={props.search().task === Number(taskNumber(card().key))}
-                              carried={drag.state()?.ids.includes(id) === true}
-                              editable={editable()}
-                              menu={() => [
-                                {
-                                  label: selected().has(id) ? t`Deselect` : t`Select`,
-                                  onSelect: () => toggleSelected(id, !selected().has(id)),
-                                },
-                                { type: "separator" as const },
-                                ...taskMenu(card()),
-                              ]}
-                              onMenuOpen={() => prefetchMenu(id)}
-                              onOpen={(event) => {
-                                if (drag.consumedClick()) return
-                                // Ctrl/⌘+click adds a card to the selection, Shift+click the run
-                                // from the last one picked; a plain click opens the task.
-                                if (event.ctrlKey || event.metaKey)
-                                  toggleSelected(id, !selected().has(id))
-                                else if (event.shiftKey) selectRun(id)
-                                else openTask(card().key)
-                              }}
-                              onFocus={() => setActive(id)}
-                              onTitleKey={(event) => titleKey(event, id)}
-                              onSelectedChange={(on) => toggleSelected(id, on)}
-                              onPress={(event, item) => drag.press(event, id, item, false)}
-                              onGripKey={(event) => {
-                                if (drag.gripKey(event, id)) {
-                                  event.preventDefault()
-                                  event.stopPropagation()
-                                }
-                              }}
-                              onGripBlur={() => drag.blur()}
-                            />
-                          )}
-                        </Show>
-                      )
-                    }}
-                  />
-                )
-              }}
-            </For>
-            <Show when={manageable()}>
-              <button
-                type="button"
-                class="flex h-10 w-72 shrink-0 items-center gap-2 rounded-lg border border-dashed border-line px-3 text-sm font-medium text-fg-subtle hover:bg-tint hover:text-fg pointer-coarse:min-h-11"
-                onClick={() => setColumnEdit({ kind: "new" })}
-              >
-                <Plus size={16} aria-hidden="true" />
-                {t`Add column`}
-              </button>
+                {t`No tasks match these filters.`}{" "}
+                <button
+                  type="button"
+                  class="rounded-sm font-medium text-link hover:underline"
+                  onClick={() => props.setSearch({})}
+                >
+                  {t`Clear filters`}
+                </button>
+              </p>
             </Show>
-          </Board>
+            <Board
+              ref={(element) => (board = element)}
+              label={t`Tasks by column`}
+              class={cx(
+                "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10",
+                view.isPlaceholderData && "opacity-60",
+              )}
+            >
+              {/* Keyed by id: a column keeps its element (and the focus in it) when the board changes. */}
+              <For each={columns().map((column) => column.id)}>
+                {(columnId, index) => {
+                  const column = () =>
+                    columns().find(
+                      (candidate) => candidate.id === columnId,
+                    ) as BoardView["columns"][number]
+                  return (
+                    <ColumnView
+                      column={column()}
+                      ids={lanes()[column().id] ?? []}
+                      collapsed={collapsed().has(column().id)}
+                      onCollapsedChange={(value) => setColumnCollapsed(column().id, value)}
+                      entries={[
+                        ...(manageable()
+                          ? [...columnMenu(column(), index()), { type: "separator" as const }]
+                          : []),
+                        {
+                          label: t`Collapse`,
+                          onSelect: () => setColumnCollapsed(columnId, true),
+                        },
+                      ]}
+                      editable={editable()}
+                      filtered={filtered()}
+                      drag={drag}
+                      exposeReveal={(reveal) => reveals.set(column().id, reveal)}
+                      quickAddRef={(element) => quickAdds.set(column().id, element)}
+                      onQuickAddEscape={() => {
+                        const from = addedFrom
+                        addedFrom = undefined
+                        if (from !== undefined) focusCard(from)
+                      }}
+                      onQuickAdd={(title) =>
+                        create
+                          .mutateAsync({ title, columnId: column().id as ColumnId })
+                          .then(showAdded)
+                      }
+                      loadingMore={loading().has(column().id)}
+                      onLoadMore={() => {
+                        const cursor = column().nextCursor
+                        if (cursor === null || loading().has(column().id)) return
+                        setLoading(new Set([...loading(), column().id]))
+                        loadMore.mutate(
+                          { columnId: column().id, cursor },
+                          {
+                            onSettled: () =>
+                              setLoading(
+                                new Set([...loading()].filter((id) => id !== column().id)),
+                              ),
+                          },
+                        )
+                      }}
+                      card={(id) => {
+                        const task = () => tasks().get(id)
+                        return (
+                          <Show when={task()}>
+                            {(card) => (
+                              <TaskCardView
+                                task={card()}
+                                people={(ids) =>
+                                  ids.map((user) => ({ name: memberNames().get(user) ?? "?" }))
+                                }
+                                labelNames={(ids) =>
+                                  ids.flatMap((label) => labelNames().get(label) ?? [])
+                                }
+                                active={tabStop() === id}
+                                selected={selected().has(id)}
+                                selecting={selected().size > 0}
+                                open={props.search().task === Number(taskNumber(card().key))}
+                                carried={drag.state()?.ids.includes(id) === true}
+                                editable={editable()}
+                                menu={() => [
+                                  {
+                                    label: selected().has(id) ? t`Deselect` : t`Select`,
+                                    icon: selected().has(id) ? SquareX : SquareCheck,
+                                    onSelect: () => toggleSelected(id, !selected().has(id)),
+                                  },
+                                  { type: "separator" as const },
+                                  ...(editable() ? [reorderMenu(id)] : []),
+                                  ...taskMenu(card()),
+                                ]}
+                                onMenuOpen={() => prefetchMenu(id)}
+                                onOpen={(event) => {
+                                  if (drag.consumedClick()) return
+                                  // Ctrl/⌘+click adds a card to the selection, Shift+click the run
+                                  // from the last one picked; a plain click opens the task.
+                                  if (event.ctrlKey || event.metaKey)
+                                    toggleSelected(id, !selected().has(id))
+                                  else if (event.shiftKey) selectRun(id)
+                                  else openTask(card().key)
+                                }}
+                                onFocus={() => setActive(id)}
+                                onTitleKey={(event) => titleKey(event, id)}
+                                onSelectedChange={(on) => toggleSelected(id, on)}
+                                onPress={(event, item) => drag.press(event, id, item, false)}
+                                onGripKey={(event) => {
+                                  if (drag.gripKey(event, id)) {
+                                    event.preventDefault()
+                                    event.stopPropagation()
+                                  }
+                                }}
+                                onGripBlur={() => drag.blur()}
+                              />
+                            )}
+                          </Show>
+                        )
+                      }}
+                    />
+                  )
+                }}
+              </For>
+              <Show when={manageable()}>
+                <button
+                  type="button"
+                  class="flex h-10 w-64 shrink-0 items-center gap-2 rounded-lg border border-dashed border-line px-3 text-sm font-medium text-fg-subtle hover:bg-tint hover:text-fg pointer-coarse:min-h-11"
+                  onClick={() => setColumnEdit({ kind: "new" })}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  {t`Add column`}
+                </button>
+              </Show>
+            </Board>
+          </div>
         </Show>
       </Show>
       <BulkBar
@@ -931,19 +1272,37 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
         columns={columns()}
         editable={editable()}
         onMove={(columnId) => {
-          moveMany.mutate({
-            taskIds: [...selected()] as Array<TaskId>,
-            columnId: columnId as ColumnId,
-          })
+          // The bar goes with the selection: focus follows the first moved card, and the move
+          // is said, since nothing else on screen tells a screen reader.
+          const ids = [...selected()]
+          const name = columns().find((column) => column.id === columnId)?.name ?? ""
+          for (const id of ids) moving.add(id)
+          moveMany.mutate(
+            { taskIds: ids as Array<TaskId>, columnId: columnId as ColumnId },
+            { onSettled: () => ids.forEach((id) => moving.delete(id)) },
+          )
           setSelected(new Set<string>())
+          announce(
+            ids.length === 1
+              ? t`Moved ${taskKey(ids[0] ?? "")} to ${name}.`
+              : t`Moved ${ids.length} tasks to ${name}.`,
+          )
+          focusCard(ids[0], "title", columnId)
         }}
         onAssign={(userId) => {
           const ids = [...selected()] as Array<TaskId>
-          void callApi((api) =>
-            api.tasks.bulkAssign({
-              payload: { taskIds: ids, add: [userId as UserId], remove: [] },
-            }),
-          ).then(refreshBoard)
+          const name = memberNames().get(userId) ?? ""
+          bulk.mutate(
+            { _tag: "assign", taskIds: ids, add: [userId as UserId] },
+            {
+              onSuccess: () =>
+                announce(
+                  ids.length === 1
+                    ? t`Assigned ${taskKey(ids[0] ?? "")} to ${name}.`
+                    : t`Assigned ${ids.length} tasks to ${name}.`,
+                ),
+            },
+          )
         }}
         members={(members.data ?? []).map((member) => ({
           value: member.userId,
@@ -969,13 +1328,19 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
           setPanelWidth(width)
           localStorage.setItem(PANEL_WIDTH_KEY, String(width))
         }}
-        title={`${props.project.key}-${props.search().task ?? ""}`}
+        title={
+          // The key shows; the dialog's name carries the title too.
+          <span ref={(element) => (panelTitle = element)}>
+            {shownKey()}
+            <Show when={shownTitle()}>{(title) => <span class="sr-only">: {title()}</span>}</Show>
+          </span>
+        }
         actions={
           <LinkButton
             variant="ghost"
             size="sm"
             icon={ArrowUpRight}
-            href={taskHref(props.project.key, props.search().task ?? 0)}
+            href={taskHref(props.project.key, panelTask() ?? 0)}
           >
             {t`Open as page`}
           </LinkButton>
@@ -984,19 +1349,22 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
         {/* Solid Query suspends while a task first loads: the boundary is here, so the board
             stays on screen behind the panel. */}
         <Suspense fallback={<TaskSkeleton />}>
-          <Show when={props.search().task} keyed>
+          <Show when={panelTask()} keyed>
             {(number) => (
               <TaskLoader project={props.project} number={number}>
-                {(task) => (
-                  <TaskDetailView
-                    task={task()}
-                    projectWritable={rights().write}
-                    members={members.data ?? []}
-                    labels={labels.data ?? []}
-                    columns={columns()}
-                    comment={props.search().comment}
-                  />
-                )}
+                {(task) => {
+                  createEffect(() => setLoadedTitle(task().title))
+                  return (
+                    <TaskDetailView
+                      task={task()}
+                      projectWritable={rights().write}
+                      members={members.data ?? []}
+                      labels={labels.data ?? []}
+                      columns={columns()}
+                      comment={props.search().comment}
+                    />
+                  )
+                }}
               </TaskLoader>
             )}
           </Show>
@@ -1010,6 +1378,7 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
         boardId={props.boardId}
         columns={columns()}
         members={members.data ?? []}
+        onCreated={showAdded}
       />
       <ColumnDialog
         edit={columnEdit()}
@@ -1017,18 +1386,38 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
         onSave={saveColumn}
       />
       <SaveViewDialog open={savingView()} onOpenChange={setSavingView} onSave={saveView} />
+      <SaveViewDialog
+        open={viewEdit() === "rename"}
+        renaming={currentView()?.name}
+        onOpenChange={(open) => setViewEdit(open ? "rename" : undefined)}
+        onSave={renameView}
+      />
+      <ConfirmDialog
+        open={viewEdit() === "delete"}
+        onOpenChange={(open) => setViewEdit(open ? "delete" : undefined)}
+        title={t`Delete the view “${currentView()?.name ?? ""}”?`}
+        description={t`It goes for everyone on the project. The tasks stay as they are.`}
+        confirmLabel={t`Delete view`}
+        danger
+        onConfirm={deleteView}
+      />
     </div>
   )
 }
 
-/** Names the filters shown now as a saved view of the project. */
+/** Names the filters shown now as a saved view of the project, or gives a saved view a new name. */
 const SaveViewDialog = (props: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: (name: string) => Promise<unknown>
+  /** The name of the view being renamed. */
+  renaming?: string
 }) => {
   const formId = createUniqueId()
   const [name, setName] = createSignal("")
+  createEffect(() => {
+    if (props.open) setName(props.renaming ?? "")
+  })
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal<string>()
   const submit = async (event: SubmitEvent) => {
@@ -1056,13 +1445,13 @@ const SaveViewDialog = (props: {
         setError(undefined)
         props.onOpenChange(open)
       }}
-      title={t`Save view`}
+      title={props.renaming === undefined ? t`Save view` : t`Rename view`}
       description={t`Everyone on the project can switch to it from the board.`}
       footer={
         <>
           <Button onClick={() => props.onOpenChange(false)}>{t`Cancel`}</Button>
           <Button type="submit" form={formId} variant="primary" loading={pending()}>
-            {t`Save view`}
+            {props.renaming === undefined ? t`Save view` : t`Rename`}
           </Button>
         </>
       }
@@ -1096,7 +1485,7 @@ const BulkBar = (props: {
     <div
       role="toolbar"
       aria-label={t`Selected tasks`}
-      class="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-max items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion md:bottom-6"
+      class="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-max items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion forced-colors:bg-[Canvas] forced-colors:outline-1 forced-colors:outline-solid md:bottom-6"
     >
       <span class="flex flex-col pe-2">
         <span class="text-base font-medium whitespace-nowrap text-fg-strong tabular-nums">
@@ -1146,3 +1535,75 @@ const BulkBar = (props: {
     </div>
   </Show>
 )
+
+/**
+ * Phones show one column at a time: a strip of the column names with their counts says how many
+ * there are and which one is in view, follows the board as it scrolls, and jumps to a column.
+ */
+const ColumnStrip = (props: {
+  columns: BoardView["columns"]
+  board: () => HTMLElement | undefined
+  onJump: (columnId: string) => void
+}) => {
+  const [current, setCurrent] = createSignal<string>()
+  let strip: HTMLElement | undefined
+  onMount(() => {
+    const board = props.board()
+    if (board === undefined) return
+    let frame = 0
+    // The column whose start is nearest the board's scroll position is the one in view.
+    const follow = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        let best: string | undefined
+        let distance = Number.POSITIVE_INFINITY
+        const start =
+          board.scrollLeft + Number.parseFloat(getComputedStyle(board).scrollPaddingLeft) || 0
+        for (const column of board.querySelectorAll<HTMLElement>("[data-column-id]")) {
+          const gap = Math.abs(column.offsetLeft - start)
+          if (gap < distance) {
+            distance = gap
+            best = column.dataset["columnId"]
+          }
+        }
+        setCurrent(best)
+      })
+    }
+    follow()
+    board.addEventListener("scroll", follow, { passive: true })
+    onCleanup(() => {
+      cancelAnimationFrame(frame)
+      board.removeEventListener("scroll", follow)
+    })
+  })
+  // The strip keeps the current name in sight.
+  createEffect(() => {
+    const id = current()
+    if (id === undefined || strip === undefined) return
+    strip
+      .querySelector(`[data-strip-column="${id}"]`)
+      ?.scrollIntoView({ inline: "nearest", block: "nearest" })
+  })
+  return (
+    <nav
+      ref={(element) => (strip = element)}
+      aria-label={t`Columns`}
+      class="flex shrink-0 gap-1 overflow-x-auto px-4 pt-3 [scrollbar-width:none] md:hidden"
+    >
+      <For each={props.columns}>
+        {(column) => (
+          <button
+            type="button"
+            data-strip-column={column.id}
+            aria-current={current() === column.id ? "true" : undefined}
+            class="flex h-8.5 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap text-fg-subtle hover:bg-tint aria-[current]:bg-tint aria-[current]:font-medium aria-[current]:text-fg-strong pointer-coarse:min-h-11"
+            onClick={() => props.onJump(column.id)}
+          >
+            <span dir="auto">{column.name}</span>
+            <span class="text-xs tabular-nums">{column.taskCount}</span>
+          </button>
+        )}
+      </For>
+    </nav>
+  )
+}

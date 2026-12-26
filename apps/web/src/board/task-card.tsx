@@ -63,6 +63,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
     <ContextMenu entries={props.menu()} class="block">
       <div
         ref={(element) => (item = element)}
+        data-task-id={props.task.id}
         class={cx("rounded-lg", props.carried && "opacity-40")}
         onPointerDown={(event) => {
           if (
@@ -126,7 +127,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               aria-checked={props.selected}
               aria-label={t`Select ${props.task.key}`}
               class={cx(
-                "flex size-5 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-6",
+                "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
                 props.selected ? "bg-checked ring-checked" : "bg-surface ring-control",
               )}
               onClick={() => props.onSelectedChange(!props.selected)}
