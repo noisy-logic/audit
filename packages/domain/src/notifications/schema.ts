@@ -15,6 +15,10 @@ export const CoreNotificationKind = Schema.Literals([
   "task_changed",
   "comment_added",
   "invite_accepted",
+  /** Someone's account was linked to a sign-in by its verified email. */
+  "account_linked",
+  /** A sign-in was linked to someone's account by hand, or such a link was confirmed. */
+  "identity_linked",
   "event_invited",
   "event_changed",
   "event_reminder",

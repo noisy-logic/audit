@@ -12,6 +12,7 @@ import { AppConfig } from "@audit/application/shared/config"
 import { errorStatus } from "@audit/contracts/errors"
 import { CurrentActor } from "@audit/domain/actor"
 import {
+  type AuthUnavailable,
   type Conflict,
   type Forbidden,
   NotFound,
@@ -22,7 +23,7 @@ import {
 import { EntityId, FileId } from "@audit/domain/ids"
 import { Effect, type ManagedRuntime, Schema, Stream } from "effect"
 import type { Context, Hono } from "hono"
-import { Sessions } from "@audit/application/identity/sessions"
+import { CurrentSession, Sessions } from "@audit/application/identity/sessions"
 import { requestMeta } from "../contract/authenticate.ts"
 import type { AppEnv } from "../env.ts"
 import { MULTIPART_OVERHEAD_BYTES, stagingDir } from "../body.ts"
@@ -31,7 +32,14 @@ import { type StagedForm, stageMultipart } from "../multipart.ts"
 import { runResponse } from "../run.ts"
 import type { ServerServices } from "../services.ts"
 
-type RouteError = Conflict | Forbidden | NotFound | RateLimited | Unauthorized | ValidationError
+type RouteError =
+  | AuthUnavailable
+  | Conflict
+  | Forbidden
+  | NotFound
+  | RateLimited
+  | Unauthorized
+  | ValidationError
 
 export const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
@@ -47,7 +55,7 @@ export const route = <E extends RouteError>(
   runtime: ManagedRuntime.ManagedRuntime<ServerServices, unknown>,
   c: Context<AppEnv>,
   span: string,
-  effect: Effect.Effect<Response, E, ServerServices | CurrentActor>,
+  effect: Effect.Effect<Response, E, ServerServices | CurrentActor | CurrentSession>,
 ): Promise<Response> =>
   runResponse(
     runtime,
@@ -59,8 +67,16 @@ export const route = <E extends RouteError>(
       if (resolved.twoFactorRequired) {
         return yield* new Unauthorized({ message: "two_factor_required" })
       }
+      if (resolved.scope === "recovery") {
+        return yield* new Unauthorized({ message: "recovery_session" })
+      }
       return yield* effect.pipe(
         Effect.provideService(CurrentActor, resolved.actor),
+        Effect.provideService(CurrentSession, {
+          id: resolved.sessionId,
+          scope: resolved.scope,
+          twoFactorRequired: resolved.twoFactorRequired,
+        }),
         Effect.provideService(RequestMeta, requestMeta(c)),
       )
     }).pipe(Effect.catch((error: RouteError) => Effect.succeed(errorResponse(error)))),

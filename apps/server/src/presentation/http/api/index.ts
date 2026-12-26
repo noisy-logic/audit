@@ -32,10 +32,20 @@ import {
   linksHandlers,
 } from "./components.ts"
 import { rolesHandlers } from "./roles.ts"
+import {
+  authAdminHandlers,
+  authHandlers,
+  authSessionHandlers,
+  identityLinksHandlers,
+} from "./auth.ts"
 import type { ApiHandlers } from "../contract/handlers.ts"
-import type { ServerServices } from "../services.ts"
+import type { HandlerServices } from "../services.ts"
 
-export const apiHandlers: ApiHandlers<ServerServices> = {
+export const apiHandlers: ApiHandlers<HandlerServices> = {
+  auth: authHandlers,
+  authSession: authSessionHandlers,
+  authAdmin: authAdminHandlers,
+  identityLinks: identityLinksHandlers,
   setup: setupHandlers,
   join: joinHandlers,
   me: meHandlers,

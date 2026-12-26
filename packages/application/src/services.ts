@@ -19,13 +19,8 @@ import type { DevReads } from "./dev/ports.ts"
 import type { DocsReads, DocsStore } from "./docs/ports.ts"
 import type { EntityStore } from "./entities.ts"
 import type { FileReads, FileStore, MediaProcessor } from "./files/ports.ts"
-import type {
-  AuthCipher,
-  IdentityReads,
-  IdentityStore,
-  PasswordHasher,
-  Reauthentication,
-} from "./identity/ports.ts"
+import type { AuthCipher, IdentityReads, IdentityStore, PasswordHasher } from "./identity/ports.ts"
+import type { AuthStore } from "./auth/ports.ts"
 import type { Mailer } from "./notifications/mail.ts"
 import type { NotificationReads, NotificationStore } from "./notifications/ports.ts"
 import type { GraphReads } from "./graph/ports.ts"
@@ -107,6 +102,7 @@ export type PersistencePorts =
   | ItemTypeStore
   | ItemResolvers
   | RoleStore
+  | AuthStore
 
 /**
  * Every port the use cases may require. Entry points provide all of it from infrastructure
@@ -130,7 +126,6 @@ export type ApplicationServices =
   | PasswordHasher
   | AuthCipher
   | PasswordBreaches
-  | Reauthentication
   | ComponentSchemas
   | ComponentBundles
   | InstanceSignals

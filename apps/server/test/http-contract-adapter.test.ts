@@ -23,13 +23,14 @@ const sessions = Layer.succeed(Sessions, {
     if (cookie === "session=ok" || cookie === "session=2fa") {
       return Effect.succeed({
         actor: { _tag: "user", userId, role: "member" } as const,
+        sessionId: "0190a000-0000-7000-8000-0000000000aa",
+        scope: "full" as const,
         twoFactorRequired: cookie === "session=2fa",
       })
     }
     return Effect.fail(new Unauthorized({ message: "Not signed in" }))
   },
   resolveWithoutRefresh: () => Effect.die("unused"),
-  canSignIn: () => Effect.succeed(true),
 })
 
 type Handler = (request: never) => Effect.Effect<unknown, unknown, never>

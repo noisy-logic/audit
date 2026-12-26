@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
+import { setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir, readdir, rm } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { type RunningServer, startServer } from "../src/main.ts"
@@ -45,9 +45,8 @@ afterAll(async () => {
 
 test("an installed component runs again after a restart with an empty data folder", async () => {
   const first = await start()
-  const installed = await first.api.post("/api/admin/components/install", first.cookie, {
+  const installed = await first.api.confirmed("/api/admin/components/install", first.cookie, {
     file: "probe-1.0.0.zip",
-    password: PASSWORD,
   })
   expect(installed.status).toBe(200)
   await first.api.post("/api/components/probe/notes", first.cookie, { text: "kept in postgres" })
@@ -103,9 +102,7 @@ test("safe mode loads nothing, and the list still works", async () => {
   expect(list.installed).toEqual([
     expect.objectContaining({ id: "probe", status: "enabled", active: false }),
   ])
-  const enable = await safe.api.post("/api/admin/components/probe/enable", safe.cookie, {
-    password: PASSWORD,
-  })
+  const enable = await safe.api.confirmed("/api/admin/components/probe/enable", safe.cookie)
   expect(enable.status).toBe(422)
   expect(((await enable.json()) as { message: string }).message).toContain("COMPONENTS=false")
   await stop()

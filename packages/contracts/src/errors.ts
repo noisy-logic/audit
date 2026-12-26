@@ -14,6 +14,7 @@ export const errorStatus = {
   ValidationError: 422,
   RateLimited: 429,
   AiUnavailable: 503,
+  AuthUnavailable: 503,
 } as const
 
 export const Unauthorized = HttpApiSchema.status(errorStatus.Unauthorized)(Domain.Unauthorized)
@@ -25,6 +26,9 @@ export const ValidationError = HttpApiSchema.status(errorStatus.ValidationError)
 )
 export const RateLimited = HttpApiSchema.status(errorStatus.RateLimited)(Domain.RateLimited)
 export const AiUnavailable = HttpApiSchema.status(errorStatus.AiUnavailable)(DomainAiUnavailable)
+export const AuthUnavailable = HttpApiSchema.status(errorStatus.AuthUnavailable)(
+  Domain.AuthUnavailable,
+)
 
 /**
  * The errors any command may fail with. An array, not a union: HttpApi gives each member its own

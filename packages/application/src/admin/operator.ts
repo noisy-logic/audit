@@ -2,6 +2,10 @@
  * Host-side commands behind `audit create-owner`, `audit reset-password`, `audit reindex`, and
  * `audit reembed`. Whoever can run the binary already controls the database, so these run as the
  * system actor and skip sign-in. Every change is still a named command with its own trail entry.
+ *
+ * Password links belong to the built-in provider. While another provider signs people in,
+ * `create-owner` prints the owner a recovery link into the auth settings instead (where they link
+ * their sign-in), and `reset-password` refuses: that provider manages passwords.
  */
 import { reembedAll } from "../ai/reembed.ts"
 import { Authz } from "../authz.ts"
@@ -15,6 +19,10 @@ import { record } from "../trail.ts"
 import type { UserId } from "@audit/domain/ids"
 import { PasswordResetLink } from "@audit/domain/identity/schema"
 import { generateToken } from "../shared/tokens.ts"
+import { issueRecoveryLink } from "../auth/account.ts"
+import { AuthStore } from "../auth/ports.ts"
+import { requireBuiltinActive } from "../auth/state.ts"
+import { BUILTIN_PROVIDER } from "@audit/domain/auth/schema"
 import { AppConfig } from "../shared/config.ts"
 import { Effect, Schema } from "effect"
 
@@ -45,15 +53,26 @@ const issueResetLink = Command.make("member.password_reset_link_created", {
     }),
 })
 
-/** New owner account for an email with no account yet. */
+/**
+ * New owner account for an email with no account yet: with a password nobody knows under the
+ * built-in provider, else with no sign-in until the owner links one.
+ */
 const createOwnerAccount = Command.make("operator.owner_created", {
-  input: Schema.Struct({ name: Schema.String, email: Schema.String, password: Schema.String }),
+  input: Schema.Struct({
+    name: Schema.String,
+    email: Schema.String,
+    password: Schema.NullOr(Schema.String),
+  }),
   output: Schema.String,
   authorize: () => Effect.void,
-  run: (input) =>
-    createAccount({ ...input, role: "owner", invitedBy: null }).pipe(
-      Effect.map((userId) => userId as string),
-    ),
+  run: ({ password, ...input }) =>
+    createAccount({
+      ...input,
+      role: "owner",
+      invitedBy: null,
+      linkedBy: "cli",
+      ...(password === null ? { unlinked: true as const } : { password }),
+    }).pipe(Effect.map((userId) => userId as string)),
 })
 
 /** Gives an existing member the owner role; sessions and password stay as they are. */
@@ -90,6 +109,8 @@ export type OwnerStatus = "setup" | "created" | "promoted" | "unchanged"
 export interface OwnerResult {
   readonly status: OwnerStatus
   readonly email: string
+  /** `password`: a one-time link to set the built-in password; `recovery`: into the auth settings. */
+  readonly link: "password" | "recovery"
   readonly url: string
   readonly expiresAt: Date
 }
@@ -106,6 +127,7 @@ export const createOwner = (input: {
   Effect.gen(function* () {
     const store = yield* IdentityStore
     const email = normalizeEmail(input.email)
+    const builtin = (yield* (yield* AuthStore).state()).provider === BUILTIN_PROVIDER
     let userId: string
     let status: OwnerStatus
     if (!(yield* store.workspaceExists())) {
@@ -123,7 +145,7 @@ export const createOwner = (input: {
         userId = yield* createOwnerAccount.execute({
           name: input.name,
           email,
-          password: unknownPassword(),
+          password: builtin ? unknownPassword() : null,
         })
         status = "created"
       } else {
@@ -135,13 +157,27 @@ export const createOwner = (input: {
         yield* promoteToOwner.execute(account.id)
       }
     }
-    const link = yield* issueResetLink.execute(userId)
-    return { status, email, url: link.url, expiresAt: link.expiresAt } satisfies OwnerResult
+    // Setup runs under the built-in provider, which a new workspace always starts with.
+    const link =
+      builtin || status === "setup"
+        ? yield* issueResetLink.execute(userId)
+        : yield* issueRecoveryLink(userId as UserId)
+    return {
+      status,
+      email,
+      link: builtin || status === "setup" ? "password" : "recovery",
+      url: link.url,
+      expiresAt: link.expiresAt,
+    } satisfies OwnerResult
   })
 
-/** One-time password link for an existing account; null when no account has that email. */
+/**
+ * One-time password link for an existing account; null when no account has that email. Refused
+ * while another provider than the built-in one signs people in.
+ */
 export const resetPassword = (email: string) =>
   Effect.gen(function* () {
+    yield* requireBuiltinActive("reset-password")
     const account = yield* accountByEmail(email)
     if (account === undefined) return null
     const link = yield* issueResetLink.execute(account.id)

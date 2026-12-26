@@ -3,13 +3,16 @@
  *
  * Sockets authenticate once at upgrade. Changes after that (deactivation, role or 2FA changes,
  * project archive, team or channel membership changes, role changes, revoked sessions) must not leave the socket
- * open. Membership and role changes close the affected users' sockets. Other access changes re-check the
+ * open. Membership and role changes and ended sessions (`SessionsEnded`: a provider switch, a
+ * revocation) close the affected users' sockets, everyone's when it names nobody. Other access changes re-check the
  * sockets whose `recheckOn` says the change can affect them. A periodic sweep re-checks every socket
  * and covers session revocation, which emits no domain event. Clients reconnect and re-authorise.
  */
 import { EventBus } from "@audit/application/shared/event-bus"
+import { ACCESS_SIGNAL, type AccessNotice } from "@audit/application/realtime/access-signal"
+import { InstanceSignals, SIGNALS_RECONNECTED } from "@audit/application/shared/signals"
 import { isAccessChange } from "@audit/application/realtime/access-changes"
-import { type DomainEvent, MembersChanged, RolesChanged } from "@audit/domain/events"
+import { type DomainEvent, MembersChanged, RolesChanged, SessionsEnded } from "@audit/domain/events"
 import type { UserId } from "@audit/domain/ids"
 import { Effect, Fiber, type ManagedRuntime, Schema, Stream } from "effect"
 import type { CollabServices } from "../collab/collab.ts"
@@ -101,6 +104,22 @@ export const createSocketTracker = (
     Effect.gen(function* () {
       const bus = yield* EventBus
       const events = yield* bus.subscribe
+      // Other instances' revocations; this instance's own arrive on the bus above.
+      const signals = yield* Effect.serviceOption(InstanceSignals)
+      if (signals._tag === "Some") {
+        yield* signals.value.subscribe(ACCESS_SIGNAL, (data, origin) =>
+          Effect.sync(() => {
+            if (origin === "self") return
+            const notice = data as AccessNotice
+            if (notice.everyone) for (const socket of sockets) closeSocket(socket)
+            else for (const userId of notice.userIds) closeUser(userId)
+          }),
+        )
+        // Notices sent while the listener was away are lost: every socket is checked again.
+        yield* signals.value.subscribe(SIGNALS_RECONNECTED, () =>
+          Effect.promise(() => recheck(() => true)),
+        )
+      }
       ready.resolve()
       yield* events.pipe(
         Stream.runForEach((event) =>
@@ -108,7 +127,10 @@ export const createSocketTracker = (
             if (Schema.is(MembersChanged)(event)) closeUser(event.userId)
             else if (Schema.is(RolesChanged)(event))
               for (const userId of event.userIds) closeUser(userId)
-            else if (isAccessChange(event)) await recheck((socket) => socket.recheckOn(event))
+            else if (Schema.is(SessionsEnded)(event)) {
+              if (event.userIds === null) for (const socket of sockets) closeSocket(socket)
+              else for (const userId of event.userIds) closeUser(userId)
+            } else if (isAccessChange(event)) await recheck((socket) => socket.recheckOn(event))
           }),
         ),
       )

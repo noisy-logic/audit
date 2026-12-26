@@ -551,6 +551,11 @@ msgstr "{actor} mencionou você em {title}"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
+msgid "notify.account_linked"
+msgstr "{actor} agora entra com {title}. A senha antiga, as chaves de acesso e o segundo fator da conta não funcionam mais, e as outras sessões foram encerradas."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
 msgid "notify.task_unassigned"
 msgstr "{actor} removeu você de {title}"
 
@@ -882,6 +887,11 @@ msgstr "Há uma nova versão do aplicativo."
 #: ../../apps/web/src/components/docs/daily-note.tsx
 #~ msgid "A shared note for each day, in the project's Daily notes folder, visible to everyone with access to the project. Personal daily notes stay private either way."
 #~ msgstr "Uma nota compartilhada por dia, na pasta Notas diárias do projeto, visível para todos com acesso ao projeto. As notas diárias pessoais continuam privadas."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.identity_linked"
+msgstr "Um acesso em {title} foi vinculado à conta de {actor}. Se ninguém esperava isso, remova o vínculo nas configurações de segurança."
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "A square image looks best."

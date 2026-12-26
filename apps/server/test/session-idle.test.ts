@@ -28,11 +28,11 @@ const signIn = async (): Promise<string> => {
     .join("; ")
 }
 
-/** Makes every session of the owner look as if it was last used `age` ago (`updated_at`). */
+/** Makes every session of the owner look as if it was last used `age` ago. */
 const lastUsed = (age: string) =>
   db.superuser`
-    update session
-    set updated_at = now() - ${age}::interval
+    update auth_sessions
+    set last_seen_at = now() - ${age}::interval
     where user_id = ${owner.userId}`
 
 beforeAll(async () => {
@@ -55,9 +55,9 @@ describe("session idle timeout", () => {
     const cookie = await signIn()
     expect((await fetch(`${origin}/api/me`, { headers: { cookie, origin } })).status).toBe(200)
     await lastUsed("2 days")
-    // The web client reads its session through Better Auth before calling the API.
-    const read = await fetch(`${origin}/api/auth/get-session`, { headers: { cookie, origin } })
-    await read.body?.cancel()
+    // Its own security pages do not revive it either.
+    const read = await fetch(`${origin}/api/auth/security`, { headers: { cookie, origin } })
+    expect(read.status).toBe(401)
     const response = await fetch(`${origin}/api/me`, { headers: { cookie, origin } })
     expect(response.status).toBe(401)
     expect(await response.json()).toMatchObject({ _tag: "Unauthorized" })
@@ -68,8 +68,8 @@ describe("session idle timeout", () => {
     await lastUsed("2 hours")
     expect((await fetch(`${origin}/api/me`, { headers: { cookie, origin } })).status).toBe(200)
     const [row] = await db.superuser`
-      select max(updated_at) > now() - interval '1 minute' as fresh
-      from session where user_id = ${owner.userId}`
+      select max(last_seen_at) > now() - interval '1 minute' as fresh
+      from auth_sessions where user_id = ${owner.userId}`
     expect(row.fresh).toBe(true)
   })
 })
@@ -79,9 +79,9 @@ describe("last seen", () => {
     const cookie = await signIn()
     await lastUsed("2 hours")
     expect((await fetch(`${origin}/api/me`, { headers: { cookie, origin } })).status).toBe(200)
-    await db.superuser`delete from session where user_id = ${owner.userId}`
+    await db.superuser`delete from auth_sessions where user_id = ${owner.userId}`
     const fresh = await signIn()
-    await db.superuser`update session set updated_at = now() - interval '20 hours' where user_id = ${owner.userId}`
+    await db.superuser`update auth_sessions set last_seen_at = now() - interval '20 hours' where user_id = ${owner.userId}`
     const response = await fetch(`${origin}/api/members`, { headers: { cookie: fresh, origin } })
     expect(response.status).toBe(200)
     const members = (await response.json()) as ReadonlyArray<{

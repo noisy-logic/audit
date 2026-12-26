@@ -11,7 +11,6 @@ import {
   InstallBundledInput,
   InstalledComponent,
   PurgeComponentInput,
-  ReauthProof,
   RetryComponentEventsInput,
 } from "@audit/domain/components/schema"
 import { BacklinkGroup } from "@audit/domain/docs/schema"
@@ -60,7 +59,7 @@ const idParams = { params: { id: ComponentId } }
 
 /**
  * Installing and managing components; the workspace owner only. Installing (or updating) and
- * enabling need the owner's password again. Uploads are a multipart route,
+ * enabling need a `Reauth-Proof` header (`POST /api/auth/reauthenticate`, `components.manage`). Uploads are a multipart route,
  * `POST /api/admin/components/upload`, refused unless the server sets `COMPONENT_UPLOADS=true`.
  */
 export const ComponentsAdminApi = HttpApiGroup.make("componentsAdmin")
@@ -80,7 +79,6 @@ export const ComponentsAdminApi = HttpApiGroup.make("componentsAdmin")
   .add(
     HttpApiEndpoint.post("enable", "/api/admin/components/:id/enable", {
       ...idParams,
-      payload: ReauthProof,
       success: InstalledComponent,
       error: CommandErrors,
     }),

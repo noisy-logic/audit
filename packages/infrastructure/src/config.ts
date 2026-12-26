@@ -58,6 +58,12 @@ export const readAppConfig = Effect.gen(function* () {
     aiAllowPrivateBaseUrl: yield* Config.Boolean("AI_ALLOW_PRIVATE_BASE_URL").pipe(
       Config.withDefault(false),
     ),
+    authAllowPrivateUrls: yield* Config.Boolean("AUTH_ALLOW_PRIVATE_URLS").pipe(
+      Config.withDefault(false),
+    ),
+    authRecovery: Option.isSome(
+      yield* Config.Literals(["builtin"], "AUTH_PROVIDER").pipe(Config.option),
+    ),
     logLevel: yield* Config.String("LOG_LEVEL").pipe(Config.withDefault("info")),
     otelEndpoint: yield* Config.String("OTEL_EXPORTER_OTLP_ENDPOINT").pipe(Config.option),
     webDist: yield* Config.String("WEB_DIST").pipe(Config.withDefault("./apps/web/dist")),

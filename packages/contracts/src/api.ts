@@ -30,14 +30,19 @@ import {
   LinksApi,
 } from "./components/api.ts"
 import { RolesApi } from "./roles/api.ts"
+import { AuthAdminApi, AuthApi, AuthSessionApi, IdentityLinksApi } from "./auth/api.ts"
 
 /** The REST API served under `/api`, shared by the server and the typed web client. */
 export const AuditApi = HttpApi.make("audit")
+  .add(AuthApi)
+  .add(AuthSessionApi)
+  .add(AuthAdminApi)
   .add(SetupApi)
   .add(JoinApi)
   .add(MeApi)
   .add(WorkspaceApi)
   .add(MembersApi)
+  .add(IdentityLinksApi)
   .add(InvitesApi)
   .add(TeamsApi)
   .add(RolesApi)

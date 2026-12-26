@@ -34,7 +34,7 @@ import type { ExternalTarget } from "../references.ts"
 import { EventBus } from "../shared/event-bus.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
 import { Secrets } from "../shared/secrets.ts"
-import { InstanceSignals } from "../shared/signals.ts"
+import { InstanceSignals, SIGNALS_RECONNECTED } from "../shared/signals.ts"
 import { publishComponentRealtime } from "./host.ts"
 
 /** What a provider said of one key for one viewer, already checked by the runtime. */
@@ -523,6 +523,8 @@ export const linkDirectoryLayer = Layer.effect(
         }
       }),
     )
+    // Someone may have lost access while this instance heard nothing: ask the providers again.
+    yield* signals.subscribe(SIGNALS_RECONNECTED, () => directory.forget({ viewer: "*" }))
     return directory
   }),
 )

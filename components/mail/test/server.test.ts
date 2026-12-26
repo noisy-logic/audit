@@ -14,7 +14,7 @@ import { buildComponent } from "@audit/component-sdk/build"
 import { client, eventually, freePort, signIn } from "@audit/server/test/component-helpers.ts"
 import { type RunningServer, startServer } from "@audit/server/src/main.ts"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
+import { addPerson, type Person, setupWorkspace } from "@audit/testkit/fixtures"
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -98,10 +98,7 @@ beforeAll(async () => {
   member = await addPerson(db, owner, "Mia", "member")
   ownerCookie = await signIn(origin, owner.email)
   memberCookie = await signIn(origin, member.email)
-  const installed = await api.post("/api/admin/components/install", ownerCookie, {
-    file,
-    password: PASSWORD,
-  })
+  const installed = await api.confirmed("/api/admin/components/install", ownerCookie, { file })
   expect(installed.status).toBe(200)
 }, 180_000)
 

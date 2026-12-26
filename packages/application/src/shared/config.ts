@@ -40,6 +40,13 @@ export interface AppConfigShape {
   readonly signInPerIpPerMinute: number
   /** Lets AI provider base URLs point at private, loopback or link-local addresses (tests, local gateways). */
   readonly aiAllowPrivateBaseUrl: boolean
+  /** Lets sign-in provider URLs point at private or loopback addresses (never link-local). */
+  readonly authAllowPrivateUrls: boolean
+  /**
+   * `AUTH_PROVIDER=builtin`: recovery mode. The configured provider is not used; only the owner
+   * signs in, through a one-time link from `audit auth recover`, into the auth settings.
+   */
+  readonly authRecovery: boolean
   readonly logLevel: string
   readonly otelEndpoint: Option.Option<string>
   /** Directory of the built web app, served for every path not handled by the server. */

@@ -123,3 +123,37 @@ export const hostAddresses = async (host: string, resolve: Resolve): Promise<rea
     return []
   }
 }
+
+/**
+ * Link-local addresses (169.254.0.0/16, fe80::/10, and IPv4-mapped forms): cloud metadata services
+ * live there, so no setting ever allows them.
+ */
+export const isLinkLocalAddress = (address: string): boolean => {
+  // A scoped address (`fe80::1%eth0`) is link-local by nature, whatever follows the zone.
+  const bare = address.split("%")[0] ?? address
+  if (bare !== address) return true
+  const version = isIP(bare)
+  if (version === 4) {
+    const octets = parseIPv4(bare)
+    return octets !== null && octets[0] === 169 && octets[1] === 254
+  }
+  if (version !== 6) return false
+  const hextets = parseIPv6(bare)
+  if (hextets === null) return false
+  const [first = 0, second = 0] = hextets
+  if ((first & 0xffc0) === 0xfe80) return true
+  // AWS's IPv6 metadata address.
+  if (hextets.join(":") === [0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254].join(":")) return true
+  const linkLocal4 = (high: number) => high >> 8 === 169 && (high & 0xff) === 254
+  // IPv4 inside IPv6: mapped (::ffff:a.b.c.d), compatible (::a.b.c.d), NAT64 (64:ff9b::/96) and
+  // 6to4 (2002:aabb:ccdd::) all reach the IPv4 address they carry.
+  const leadingZero = hextets.slice(0, 5).every((hextet) => hextet === 0)
+  if (leadingZero && (hextets[5] === 0xffff || hextets[5] === 0)) {
+    return linkLocal4(hextets[6] ?? 0)
+  }
+  if (first === 0x64 && second === 0xff9b && hextets.slice(2, 6).every((h) => h === 0)) {
+    return linkLocal4(hextets[6] ?? 0)
+  }
+  if (first === 0x2002) return linkLocal4(second)
+  return false
+}

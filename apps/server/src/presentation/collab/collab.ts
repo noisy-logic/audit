@@ -30,6 +30,8 @@ import type { ServerWebSocket } from "bun"
 import { Cause, Effect, Exit, Fiber, type ManagedRuntime, Schema, Stream } from "effect"
 import * as Y from "yjs"
 import { Sessions } from "@audit/application/identity/sessions"
+import { signedOutActor } from "@audit/application/auth/account"
+import type { AppConfig } from "@audit/application/shared/config"
 import { isAccessChange } from "@audit/application/realtime/access-changes"
 import { type SocketTracker, recheckSession, resolveSession } from "../realtime/socket-tracker.ts"
 
@@ -68,6 +70,7 @@ export type CollabServices =
   | Sessions
   | PersistencePorts
   | LinkDirectory
+  | AppConfig
 
 export interface CollabOptions {
   readonly runtime: ManagedRuntime.ManagedRuntime<CollabServices, unknown>
@@ -148,6 +151,18 @@ const actorOf = (context: unknown): UserActor => {
   throw rejected("unauthenticated")
 }
 
+/**
+ * The session headers a socket's connection authenticated with; none for the server's own
+ * direct connections (restores, link updates), which act for a person already checked.
+ */
+const sessionOf = (context: unknown): Headers | undefined =>
+  typeof context === "object" &&
+  context !== null &&
+  "session" in context &&
+  context.session instanceof Headers
+    ? context.session
+    : undefined
+
 /** Adapts one native socket to the surface Hocuspocus needs. */
 const socketOf = (ws: ServerWebSocket<CollabSocketData>): WebSocketLike => ({
   get readyState() {
@@ -204,6 +219,20 @@ const docAccessChange = (event: DomainEvent): boolean =>
 
 export const createCollab = (options: CollabOptions): Collab => {
   const { runtime, tracker } = options
+
+  /**
+   * The person a store may save as: their live session's actor, or the actor of a session they
+   * signed out of themselves; `retry` while the provider cannot confirm the session.
+   */
+  const sessionNow = (headers: Headers) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const resolved = yield* (yield* Sessions).resolve(headers).pipe(Effect.result)
+        if (resolved._tag === "Success") return resolved.success.actor as UserActor
+        if (resolved.failure._tag === "AuthUnavailable") return "retry" as const
+        return yield* signedOutActor(headers)
+      }),
+    )
   const pendingStores = new Set<Promise<void>>()
   // Documents whose latest store was refused. Hocuspocus keeps a document whose store failed, so
   // shutdown unloads these itself once they have no sockets left.
@@ -215,7 +244,13 @@ export const createCollab = (options: CollabOptions): Collab => {
   /** Re-checks a socket's session and every doc grant. Any mismatch means the socket must close. */
   const socketStillAllowed = async (socket: CollabSocketData) => {
     const session = await recheckSession(runtime, socket.session)
-    if (session._tag === "None" || session.value.twoFactorRequired) return false
+    if (
+      session._tag === "None" ||
+      session.value.twoFactorRequired ||
+      session.value.scope === "recovery"
+    ) {
+      return false
+    }
     for (const [docId, readOnly] of socket.grants) {
       const access = await runtime.runPromise(docAccess(session.value.actor.userId, docId))
       if (access === null || access.readOnly !== readOnly) return false
@@ -235,6 +270,7 @@ export const createCollab = (options: CollabOptions): Collab => {
       if (session._tag === "None") throw rejected("unauthenticated")
       // Two-factor sessions are not complete until the second factor is verified.
       if (session.value.twoFactorRequired) throw rejected("two-factor-required")
+      if (session.value.scope === "recovery") throw rejected("forbidden")
       const { actor } = session.value
 
       const access = await runtime.runPromise(docAccess(actor.userId, docId))
@@ -252,7 +288,7 @@ export const createCollab = (options: CollabOptions): Collab => {
           recheckOn: docAccessChange,
         })
       }
-      return { actor }
+      return { actor, session: socket.session }
     },
 
     async onLoadDocument(data: onLoadDocumentPayload) {
@@ -274,7 +310,7 @@ export const createCollab = (options: CollabOptions): Collab => {
       const state = Y.encodeStateAsUpdate(data.document)
       // The last editor saves. If they may no longer write the doc, another editor still
       // connected saves instead, so one person losing access does not discard everyone's edits.
-      const editors = new Map<UserId, UserActor>()
+      const editors = new Map<UserId, { actor: UserActor; session: Headers | undefined }>()
       for (const context of [
         data.lastContext,
         ...data.document
@@ -283,7 +319,9 @@ export const createCollab = (options: CollabOptions): Collab => {
           .map((connection) => connection.context),
       ]) {
         const actor = actorOf(context)
-        if (!editors.has(actor.userId)) editors.set(actor.userId, actor)
+        if (!editors.has(actor.userId)) {
+          editors.set(actor.userId, { actor, session: sessionOf(context) })
+        }
       }
       const closeSockets = (userId: UserId | undefined) => {
         for (const socket of sockets) {
@@ -293,7 +331,21 @@ export const createCollab = (options: CollabOptions): Collab => {
         }
       }
       const save = async () => {
-        for (const actor of editors.values()) {
+        for (const editor of editors.values()) {
+          let actor = editor.actor
+          // Pending edits are saved with the rights the person has now: revoked, deactivated or
+          // switched away since typing saves nothing. Signing out themselves still saves, with
+          // their current rights; a provider that cannot confirm the session now is a retry.
+          if (editor.session !== undefined) {
+            const current = await sessionNow(editor.session)
+            if (current === "retry")
+              throw new Error(`the session behind ${docId} cannot be checked now`)
+            if (current === null || current.userId !== actor.userId) {
+              closeSockets(actor.userId)
+              continue
+            }
+            actor = current
+          }
           const exit = await runtime.runPromiseExit(
             Effect.provideService(
               saveDocContent.execute({ docId, ydocState: state }),

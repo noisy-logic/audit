@@ -17,7 +17,7 @@ import {
   notificationPrefs,
   projects,
   pushSubscriptions,
-  session,
+  authSessions,
   teamMembers,
   teams,
   twoFactor,
@@ -30,7 +30,6 @@ import {
 import type { FileId, InviteId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
 import type { SignupPolicy, Team, TeamMember } from "@audit/domain/identity/schema"
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
-import { SESSION_EXPIRES_IN_SECONDS } from "../auth/better-auth.ts"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
 import { visibilityCondition } from "./authz.ts"
@@ -119,15 +118,17 @@ export const IdentityStoreLive = Layer.effect(
             .insert(user)
             .values({ id: userId, name: input.name, email: input.email, emailVerified: true })
             .pipe(Effect.catch(uniqueViolation))
-          yield* db
-            .insert(account)
-            .values({
-              accountId: userId,
-              providerId: "credential",
-              userId,
-              password: input.passwordHash,
-            })
-            .pipe(Effect.orDie)
+          if (input.passwordHash !== null) {
+            yield* db
+              .insert(account)
+              .values({
+                accountId: userId,
+                providerId: "credential",
+                userId,
+                password: input.passwordHash,
+              })
+              .pipe(Effect.orDie)
+          }
           yield* db
             .insert(entities)
             .values({ id: userId, type: "user", title: input.name })
@@ -207,33 +208,30 @@ export const IdentityStoreLive = Layer.effect(
           .delete(pushSubscriptions)
           .where(eq(pushSubscriptions.userId, userId))
           .pipe(Effect.asVoid, Effect.orDie),
-      deleteSessions: (userId) =>
-        db.delete(session).where(eq(session.userId, userId)).pipe(Effect.asVoid, Effect.orDie),
-      deleteSession: (sessionId) =>
-        db.delete(session).where(eq(session.id, sessionId)).pipe(Effect.asVoid, Effect.orDie),
-      // Also the person's "Last seen": written with the session, so at most once an interval.
-      touchSession: (sessionId) =>
-        Effect.gen(function* () {
-          const touched = yield* db
-            .update(session)
-            .set({
-              updatedAt: sql`now()`,
-              expiresAt: sql`now() + make_interval(secs => ${SESSION_EXPIRES_IN_SECONDS})`,
-            })
-            .where(eq(session.id, sessionId))
-            .returning({ userId: session.userId })
-          const userId = touched[0]?.userId
-          if (userId === undefined) return
-          yield* db
-            .update(userProfiles)
-            .set({ lastSeenAt: sql`now()` })
-            .where(eq(userProfiles.userId, userId))
-        }).pipe(Effect.orDie),
       deleteTwoFactor: (userId) =>
         Effect.gen(function* () {
           yield* db.delete(twoFactor).where(eq(twoFactor.userId, userId))
           yield* db.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, userId))
+          // A device trusted after the old factor must not skip the new one.
+          yield* db
+            .delete(verification)
+            .where(
+              and(
+                sql`${verification.identifier} like 'trust-device-%'`,
+                eq(verification.value, userId),
+              ),
+            )
         }).pipe(Effect.orDie),
+      deleteResetTokens: (userId) =>
+        db
+          .delete(verification)
+          .where(
+            and(
+              sql`${verification.identifier} like 'reset-password:%'`,
+              eq(verification.value, userId),
+            ),
+          )
+          .pipe(Effect.asVoid, Effect.orDie),
       insertResetToken: ({ identifier, userId, expiresAt }) =>
         db
           .insert(verification)
@@ -315,6 +313,25 @@ export const IdentityStoreLive = Layer.effect(
           .select()
           .from(invites)
           .where(eq(invites.tokenHash, tokenHash))
+          .for("update")
+          .pipe(
+            Effect.map((rows) => (rows[0] === undefined ? undefined : toInviteRecord(rows[0]))),
+            Effect.orDie,
+          ),
+      lockActiveInviteByEmail: (email) =>
+        db
+          .select()
+          .from(invites)
+          .where(
+            and(
+              eq(invites.email, email),
+              isNull(invites.revokedAt),
+              lt(invites.useCount, invites.maxUses),
+              gt(invites.expiresAt, new Date()),
+            ),
+          )
+          .orderBy(desc(invites.createdAt))
+          .limit(1)
           .for("update")
           .pipe(
             Effect.map((rows) => (rows[0] === undefined ? undefined : toInviteRecord(rows[0]))),
@@ -537,7 +554,7 @@ export const IdentityReadsLive = Layer.effect(
             // The last recorded use of any of their sessions (a sign-in counts), or of one since
             // signed out.
             lastSeenAt:
-              sql<Date | null>`greatest(${userProfiles.lastSeenAt}, (select max(${session.updatedAt}) from ${session} where ${session.userId} = ${user.id}))`.mapWith(
+              sql<Date | null>`greatest(${userProfiles.lastSeenAt}, (select max(${authSessions.lastSeenAt}) from ${authSessions} where ${authSessions.userId} = ${user.id}))`.mapWith(
                 userProfiles.lastSeenAt,
               ),
             deactivatedAt: userProfiles.deactivatedAt,

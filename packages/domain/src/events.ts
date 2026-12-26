@@ -49,6 +49,14 @@ export const RolesChanged = Schema.TaggedStruct("RolesChanged", {
   ...base,
   userIds: Schema.Array(UserId),
 })
+/**
+ * Sessions ended at once (a provider switch, a recovery, a revocation): the live connections of
+ * `userIds`, or of everyone when null, close and must sign in again. Never sent to clients.
+ */
+export const SessionsEnded = Schema.TaggedStruct("SessionsEnded", {
+  ...base,
+  userIds: Schema.NullOr(Schema.Array(UserId)),
+})
 export const WorkspaceUpdated = Schema.TaggedStruct("WorkspaceUpdated", base)
 export const ProfileUpdated = Schema.TaggedStruct("ProfileUpdated", { ...base, userId: UserId })
 /**
@@ -288,6 +296,7 @@ export const DomainEvent = Schema.Union([
   InvitesChanged,
   TeamsChanged,
   RolesChanged,
+  SessionsEnded,
   WorkspaceUpdated,
   ProfileUpdated,
   BacklinksChanged,

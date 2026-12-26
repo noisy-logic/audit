@@ -4,6 +4,7 @@ import { type UserId, UserId as UserIdSchema } from "@audit/domain/ids"
 import { PersonalExport, TransferOwnershipInput } from "@audit/domain/people/schema"
 import type { WorkspaceCapability } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
+import { endProposedLinks } from "../auth/links.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
@@ -93,6 +94,7 @@ export const transferOwnership = Command.make("people.transferOwnership", {
       yield* store.updateMemberRole(actorId, "admin")
       yield* authz.rebuild({ userId })
       yield* authz.rebuild({ userId: actorId })
+      yield* endProposedLinks([userId])
       yield* record({
         action: "workspace.ownership_transferred",
         entityId: userId,

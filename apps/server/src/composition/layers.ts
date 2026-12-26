@@ -27,7 +27,6 @@ import { pgBossLayer } from "@audit/infrastructure/jobs"
 import { Layer, Option, Redacted } from "effect"
 import { jobDefinitions } from "@audit/application/jobs"
 import { observabilityLayer } from "@audit/infrastructure/observability"
-import { reauthenticationLayer } from "@audit/infrastructure/auth/reauthentication"
 import { componentBundlesLayer } from "@audit/infrastructure/components/bundles"
 import { componentSchemasLayer } from "@audit/infrastructure/components/schemas"
 
@@ -58,7 +57,6 @@ export const makeInfrastructureLayer = (config: AppConfigShape) => {
     hibpPasswordBreaches,
     argon2PasswordHasher,
     authCipherLayer,
-    reauthenticationLayer.pipe(Layer.provide(authCipherLayer)),
     componentSchemasLayer,
     componentBundlesLayer,
     linkImagesLayer(),

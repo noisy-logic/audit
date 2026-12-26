@@ -18,6 +18,16 @@ export const notifyMessages = [
   msg({ id: "notify.direct_message", message: "New message from {actor}" }),
   msg({ id: "notify.thread_reply", message: "New reply from {actor}" }),
   msg({ id: "notify.invite_accepted", message: "{actor} accepted their invitation" }),
+  msg({
+    id: "notify.account_linked",
+    message:
+      "{actor} now signs in with {title}. The account's old password, passkeys and second factor no longer work, and its other sessions were ended.",
+  }),
+  msg({
+    id: "notify.identity_linked",
+    message:
+      "A sign-in at {title} was linked to the account of {actor}. If nobody expected it, remove the link in the security settings.",
+  }),
   msg({ id: "notify.fallback", message: "You have a new notification" }),
   // What a notification calls an outside thing its recipient may not see.
   msg({ id: "notify.hiddenLink", message: "a linked item" }),

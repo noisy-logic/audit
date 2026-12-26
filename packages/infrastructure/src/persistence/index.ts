@@ -39,6 +39,7 @@ import { ComponentEventsLive } from "./component-events.ts"
 import { ComponentStoreLive } from "./components.ts"
 import { ItemResolversLive, ItemTypeStoreLive } from "./items.ts"
 import { RoleStoreLive } from "./roles.ts"
+import { AuthStoreLive } from "./auth.ts"
 
 export const PersistenceLive = Layer.mergeAll(
   TransactionsLive,
@@ -88,4 +89,5 @@ export const PersistenceLive = Layer.mergeAll(
   ItemTypeStoreLive,
   ItemResolversLive,
   RoleStoreLive,
+  AuthStoreLive,
 )

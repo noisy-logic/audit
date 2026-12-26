@@ -9,7 +9,7 @@
  * - enable (migrate, enable, activate), disable, uninstall (code goes, data stays) and purge
  *   (schema and secrets go, confirmed by typing the id).
  *
- * Installing, updating and enabling need the owner's password (or a two-factor code) again. Each
+ * Installing, updating and enabling need a fresh proof that it is the owner (`consumeProof`). Each
  * step is its own command with its own audit entry, since migrations and activation happen
  * outside the database transaction. A lifecycle change on one instance takes effect on the others
  * at their next start.
@@ -20,7 +20,6 @@ import type {
   ComponentSource,
   EnabledComponent,
   InstalledComponent,
-  ReauthProof,
 } from "@audit/domain/components/schema"
 import { missingRequirement } from "@audit/domain/components/requirements"
 import { compareVersions, parseVersion } from "@audit/domain/components/semver"
@@ -30,10 +29,9 @@ import { Effect, Schema, Semaphore } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
-import { Reauthentication } from "../identity/ports.ts"
+import { consumeProof } from "../auth/reauth.ts"
 import { AppConfig } from "../shared/config.ts"
 import { RoleStore } from "../roles/ports.ts"
-import { RateLimiter } from "../shared/rate-limiter.ts"
 import { emit, record } from "../trail.ts"
 import { queueLinkBackfill } from "./link-backfill.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
@@ -63,9 +61,6 @@ const lifecycle = Semaphore.makeUnsafe(1)
 const exclusively = <A, E, R>(change: Effect.Effect<A, E, R>) =>
   lifecycle.withPermit(Effect.uninterruptible(Effect.ensuring(change, blockDependants)))
 
-/** Refused confirmations allowed per person; past them, no credential is even checked. */
-const REAUTH_BUCKET = "reauth"
-
 const requireLoading = Effect.gen(function* () {
   const config = yield* AppConfig
   if (!config.components) {
@@ -76,63 +71,14 @@ const requireLoading = Effect.gen(function* () {
   }
 })
 
-const refused = (message: string) => new Forbidden({ action: "components.manage", message })
-
-/** An audit entry for a refused confirmation, as failed sign-ins have. */
-const recordRefusal = (reason: string) =>
-  Command.make("component.confirmation_failed", {
-    input: Schema.Struct({}),
-    output: Schema.Void,
-    idempotent: false,
-    authorize: () => Effect.void,
-    run: () => record({ action: "component.confirmation_failed", details: { reason } }),
-  }).execute({})
-
-/** Checks the proof itself; `null` when it is accepted, else why not. */
-const checkProof = (userId: UserId, proof: ReauthProof) =>
-  Effect.gen(function* () {
-    const reauth = yield* Reauthentication
-    // A code stands in for the password only where there is no password: with one, it would
-    // trade the password for a six-digit search.
-    if (yield* reauth.hasPassword(userId)) {
-      if (proof.password === undefined || proof.password.length === 0) return "missing" as const
-      const outcome = yield* reauth.password(userId, proof.password)
-      return outcome === "ok" ? null : "The password is not correct"
-    }
-    if (proof.totpCode === undefined) {
-      return "This account has no password; confirm with a code from your authenticator app instead"
-    }
-    const outcome = yield* reauth.totp(userId, proof.totpCode)
-    if (outcome === "ok") return null
-    return outcome === "wrong"
-      ? "The two-factor code is not correct"
-      : "This account has neither a password nor an authenticator app to confirm with; set a password first"
-  })
-
 /**
- * The owner proves it is them again: their password, or for an account without one, a current
- * code from their authenticator app. Passkeys cannot be checked here without a browser ceremony.
- * Runs inside the lifecycle lock, so parallel attempts are counted one after the other: once 10
- * were refused within 15 minutes, the next is refused without checking anything. Each refusal is
- * recorded in the audit trail.
+ * The owner proved it is them again for this (`POST /api/auth/reauthenticate` with the action
+ * `components.manage`); the proof is good once, in the session that asked for it.
  */
-const confirmOwner = (proof: ReauthProof) =>
-  Effect.gen(function* () {
-    const userId = yield* currentUser("components.manage")
-    const limiter = yield* RateLimiter
-    yield* limiter.peek(REAUTH_BUCKET, userId)
-    const problem = yield* checkProof(userId, proof)
-    if (problem === null) return
-    if (problem === "missing") {
-      return yield* new ValidationError({
-        message: "Enter your password to confirm",
-        field: "password",
-      })
-    }
-    yield* limiter.check(REAUTH_BUCKET, userId).pipe(Effect.ignore)
-    yield* recordRefusal(problem)
-    return yield* refused(problem)
-  })
+const confirmOwner = (proof: string | undefined) =>
+  Effect.asVoid(
+    Effect.andThen(currentUser("components.manage"), consumeProof(proof, "components.manage")),
+  )
 
 /** Tells the open connections of whoever holds the component's permissions to check again. */
 const rightsChanged = (userIds: ReadonlyArray<UserId>) =>
@@ -338,7 +284,7 @@ const describe = (id: ComponentId) =>
   })
 
 /** Installs or updates from a package the owner chose; the password check comes first. */
-const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) =>
+const installPackage = (zip: Blob, source: ComponentSource, proof: string | undefined) =>
   Effect.gen(function* () {
     yield* requireManage
     yield* requireLoading
@@ -451,7 +397,7 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
   }).pipe(exclusively)
 
 /** Installs (or updates to) a package from the bundled components folder. */
-export const installBundled = (file: string, proof: ReauthProof) =>
+export const installBundled = (file: string, proof: string | undefined) =>
   Effect.gen(function* () {
     yield* requireManage
     const bundles = yield* ComponentBundles
@@ -461,7 +407,7 @@ export const installBundled = (file: string, proof: ReauthProof) =>
   })
 
 /** Installs (or updates to) an uploaded package; refused unless the server allows uploads. */
-export const installUpload = (zip: Blob, proof: ReauthProof) =>
+export const installUpload = (zip: Blob, proof: string | undefined) =>
   Effect.gen(function* () {
     yield* requireUploads
     return yield* installPackage(zip, "upload", proof)
@@ -480,7 +426,7 @@ export const requireUploads = Effect.gen(function* () {
   }
 })
 
-export const enableComponent = (id: ComponentId, proof: ReauthProof) =>
+export const enableComponent = (id: ComponentId, proof: string | undefined) =>
   Effect.gen(function* () {
     yield* requireManage
     yield* requireLoading

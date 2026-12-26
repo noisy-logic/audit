@@ -3,7 +3,7 @@
  * way Effect's own HttpApi server does: a request that does not decode is a 400 with an empty body,
  * a declared error answers its status with its JSON encoding, and anything else is a defect.
  */
-import { Unauthorized } from "@audit/contracts/errors"
+import { AuthUnavailable, Unauthorized } from "@audit/contracts/errors"
 import { Data, Effect, Schema, SchemaAST } from "effect"
 import { HttpApiSchema } from "effect/http-api"
 import type { Context } from "hono"
@@ -153,11 +153,15 @@ export const makeSuccessEncoder = (row: RouteRow) => {
 
 /**
  * Builds the error encoder for one route: the declared error the value is an instance of, plus the
- * authentication middleware's `Unauthorized`. An undeclared error is a defect.
+ * authentication middleware's `Unauthorized` and `AuthUnavailable`. An undeclared error is a defect.
  */
 export const makeErrorEncoder = (row: RouteRow) => {
   const declared = row.needsAuth
-    ? [...row.errors, { status: 401, schema: Unauthorized as Schema.Top }]
+    ? [
+        ...row.errors,
+        { status: 401, schema: Unauthorized as Schema.Top },
+        { status: 503, schema: AuthUnavailable as Schema.Top },
+      ]
     : row.errors
   const entries = declared.map(({ status, schema }) => ({
     status,

@@ -545,6 +545,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
+msgid "notify.account_linked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
 msgid "notify.task_unassigned"
 msgstr ""
 
@@ -864,6 +869,11 @@ msgstr ""
 #: ../../apps/web/src/components/docs/daily-note.tsx
 #~ msgid "A shared note for each day, in the project's Daily notes folder, visible to everyone with access to the project. Personal daily notes stay private either way."
 #~ msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.identity_linked"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "A square image looks best."

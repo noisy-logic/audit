@@ -17,6 +17,7 @@ import { Context, Effect, Option, Schema } from "effect"
 import { DurableOutbox } from "./components/hooks.ts"
 import { RequestIdempotencyKey } from "./request.ts"
 import { EventBus } from "./shared/event-bus.ts"
+import { relayAccess } from "./realtime/access-signal.ts"
 import type { Secrets } from "./shared/secrets.ts"
 import { Transactions } from "./shared/transactions.ts"
 import { CommandScope, TrailStore, writeTrail } from "./trail.ts"
@@ -245,7 +246,11 @@ export const make = <
               restore(work).pipe(Effect.tap(() => outbox.write(scope.events))),
             ),
           ).pipe(
-            Effect.tap((result) => (published(result) ? bus.publish(scope.events) : Effect.void)),
+            Effect.tap((result) =>
+              published(result)
+                ? Effect.andThen(bus.publish(scope.events), relayAccess(scope.events))
+                : Effect.void,
+            ),
           ),
         )
 

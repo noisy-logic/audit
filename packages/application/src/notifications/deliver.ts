@@ -29,6 +29,8 @@ const KNOWN_KINDS: Record<string, true> = {
   direct_message: true,
   thread_reply: true,
   invite_accepted: true,
+  account_linked: true,
+  identity_linked: true,
 }
 
 interface Rendered {

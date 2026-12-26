@@ -1,11 +1,12 @@
 /**
- * Sessions through the real server: the browser holds a JWT bound to its network and user agent
- * (better-auth-scjwt, `dynamic`), and every entry point must see the same signals for one browser.
+ * Sessions through the real server: core's session is bound to the browser's network and user
+ * agent with better-auth-scjwt's `dynamic` rule, the built-in provider's own cookie keeps its
+ * scjwt binding, and every entry point must see the same signals for one browser.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
-import { CLIENT_IP_HEADER } from "../src/presentation/http/middleware/client-ip.ts"
+import { CLIENT_IP_HEADER } from "@audit/application/auth/cookies"
 import { type RunningServer, startServer } from "../src/main.ts"
 
 const HOME = "203.0.113.10"
@@ -72,8 +73,12 @@ const signIn = async (device: Device) => {
     body: JSON.stringify({ email: owner.email, password: PASSWORD }),
   })
   expect(response.status).toBe(200)
-  const body = (await response.json()) as { token: string }
-  return { cookie: cookieOf(response), nativeToken: body.token }
+  const cookie = cookieOf(response)
+  const providerCookie = cookie
+    .split("; ")
+    .filter((pair) => !pair.startsWith("audit_session="))
+    .join("; ")
+  return { cookie, providerCookie }
 }
 
 const me = async (cookie: string, device: Device, extra: Record<string, string> = {}) =>
@@ -113,7 +118,8 @@ const subscribes = async (cookie: string, device: Device) => {
 describe("device-bound sessions", () => {
   test("a sign-in works on fetches, sockets and downloads, which send different headers", async () => {
     const { cookie } = await signIn(laptop)
-    // A signed JWT: three dot-separated parts.
+    // Core's own cookie, an opaque token; the built-in provider keeps its signed JWT.
+    expect(cookie).toMatch(/(^|; )audit_session=[\w-]{43}(;|$)/)
     expect(cookie).toMatch(/session_token=[\w-]+\.[\w-]+\.[\w-]+/)
     expect(await me(cookie, laptop, { "sec-ch-ua-platform": '"Linux"' })).toBe(200)
     // Service worker requests and downloads leave the platform out.
@@ -126,19 +132,13 @@ describe("device-bound sessions", () => {
     expect(file.status).toBe(404)
   })
 
-  test("moving to another network keeps the session and re-binds the cookie to it", async () => {
+  test("moving to another network keeps the session and re-binds it there", async () => {
     const { cookie } = await signIn(laptop)
     const onTrain = { ...laptop, ip: TRAIN }
     expect(await me(cookie, onTrain)).toBe(200)
     expect(await subscribes(cookie, onTrain)).toBe("hello")
-
-    const read = await fetch(`${origin}/api/auth/get-session`, {
-      headers: { ...deviceHeaders(onTrain), cookie },
-    })
-    const rebound = cookieOf(read)
-    expect(rebound).toContain("session_token=")
     // Bound to the new network now, so the browser may update there.
-    expect(await me(rebound, { ip: TRAIN, userAgent: NEXT_CHROME })).toBe(200)
+    expect(await me(cookie, { ip: TRAIN, userAgent: NEXT_CHROME })).toBe(200)
   })
 
   test("a cookie replayed from another network and browser is refused, and the owner stays in", async () => {
@@ -155,21 +155,31 @@ describe("device-bound sessions", () => {
     expect(await me(cookie, thief, { [CLIENT_IP_HEADER]: HOME })).toBe(401)
   })
 
-  test("the session token in the sign-in response is not a credential", async () => {
-    const { nativeToken } = await signIn(laptop)
-    expect(await me(`better-auth.session_token=${nativeToken}`, laptop)).toBe(401)
-    expect(await me("", laptop, { authorization: `Bearer ${nativeToken}` })).toBe(401)
+  test("the provider's own cookie is no session for the app, nor a bearer token", async () => {
+    const { providerCookie } = await signIn(laptop)
+    expect(await me(providerCookie, laptop)).toBe(401)
+    const jwt = providerCookie.match(/session_token=([^;]+)/)?.[1] ?? ""
+    expect(await me("", laptop, { authorization: `Bearer ${jwt}` })).toBe(401)
+  })
+
+  test("the provider's pages refuse a copied cookie pair from another device", async () => {
+    const { cookie } = await signIn(laptop)
+    const page = (device: Device) =>
+      fetch(`${origin}/api/auth/builtin/passkey/list-user-passkeys`, {
+        headers: { ...deviceHeaders(device), cookie },
+      }).then((response) => response.status)
+    expect(await page(laptop)).toBe(200)
+    expect(await page({ ip: TRAIN, userAgent: "curl/8.9.1" })).toBe(401)
   })
 
   test("revoking other sessions refuses their cookies at once", async () => {
     const other = await signIn({ ip: TRAIN, userAgent: NEXT_CHROME })
     const { cookie } = await signIn(laptop)
-    const revoked = await fetch(`${origin}/api/auth/revoke-other-sessions`, {
+    const revoked = await fetch(`${origin}/api/auth/sessions/revoke-others`, {
       method: "POST",
-      headers: { ...deviceHeaders(laptop), cookie, "content-type": "application/json" },
-      body: "{}",
+      headers: { ...deviceHeaders(laptop), cookie },
     })
-    expect(revoked.status).toBe(200)
+    expect(revoked.status).toBe(204)
     expect(await me(other.cookie, { ip: TRAIN, userAgent: NEXT_CHROME })).toBe(401)
     expect(await me(cookie, laptop)).toBe(200)
   })

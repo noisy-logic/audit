@@ -26,7 +26,6 @@ const loggedUrls = async (paths: ReadonlyArray<string>): Promise<ReadonlyArray<s
   const sessions = Layer.succeed(Sessions, {
     resolve: () => Effect.die("unused"),
     resolveWithoutRefresh: () => Effect.die("unused"),
-    canSignIn: () => Effect.succeed(true),
   })
   const runtime = ManagedRuntime.make(Layer.merge(sessions, Logger.layer([capture])))
   const handlers = new Proxy(
