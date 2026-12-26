@@ -1,9 +1,10 @@
 /**
  * `bun run test:component-binary`: the compiled server runs components. Compiles `audit` with
- * `bun build --compile`, builds the probe test component, Mail and Calendar into a COMPONENTS_DIR, starts
- * the binary on a throwaway database (which adopts Calendar), sets the owner's password through the
- * one-time link `create-owner` prints, installs the probe and Mail through the API, enables
- * Calendar and calls one route of each. Everything is removed afterwards. Exits 0 when the routes answer as expected, 1 otherwise.
+ * `bun build --compile`, builds the probe test component, Mail, Calendar and the assistant into a
+ * COMPONENTS_DIR, starts the binary on a throwaway database (which adopts Calendar and the
+ * assistant), sets the owner's password through the one-time link `create-owner` prints, installs
+ * the probe and Mail through the API, enables Calendar and the assistant and calls one route of
+ * each: the assistant, with no provider, answers that there is no AI. Everything is removed afterwards. Exits 0 when the routes answer as expected, 1 otherwise.
  */
 import { buildComponent, type BuiltPackage } from "../packages/component-sdk/src/build.ts"
 import { basename, join } from "node:path"
@@ -57,13 +58,14 @@ try {
   )
   if (compiled.exitCode !== 0) throw new Error("bun build --compile failed")
 
-  step("build the probe, mail and calendar components")
+  step("build the probe, mail, calendar and assistant components")
   const probe = await buildComponent({
     dir: join(root, "apps/server/test/fixtures/components/probe"),
     outDir: components,
   })
   const mail = await buildComponent({ dir: join(root, "components/mail"), outDir: components })
   await buildComponent({ dir: join(root, "components/calendar"), outDir: components })
+  await buildComponent({ dir: join(root, "components/assistant"), outDir: components })
 
   await createDatabase(database)
   const port = freePort()
@@ -197,7 +199,24 @@ try {
   )
   const calendars = await call("calendar", "/calendars")
   if (calendars !== "[]") throw new Error(`unexpected answer: ${calendars}`)
-  console.log("probe, mail and calendar answered from the compiled binary")
+  // Adopted at start and disabled, as on any workspace that never used AI; on, it has no provider.
+  step("enable the adopted assistant and ask whether there is AI")
+  await expectStatus(
+    await fetch(`${origin}/api/admin/components/assistant/enable`, {
+      method: "POST",
+      headers: { origin, cookie, "reauth-proof": await proof() },
+    }),
+    200,
+    "enabling the assistant",
+  )
+  const availability = JSON.parse(await call("assistant", "/availability")) as {
+    available?: unknown
+    reason?: unknown
+  }
+  if (availability.available !== false || availability.reason !== "off") {
+    throw new Error(`unexpected answer: ${JSON.stringify(availability)}`)
+  }
+  console.log("probe, mail, calendar and the assistant answered from the compiled binary")
 } catch (error) {
   failed = true
   console.error(error instanceof Error ? error.message : String(error))
