@@ -35,7 +35,21 @@ const shoot = async (page: Page, name: string) => {
 const post = (page: Page, path: string, data?: unknown) =>
   page.request.fetch(path, { method: "POST", data: data ?? {}, headers: { origin: BASE_URL } })
 
-const sidebarEntry = (page: Page) => page.locator('[data-nav-key="component:probe:/"]')
+const sidebarEntry = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("link", { name: "Probe", exact: true })
+
+/** A package the image ships, in the admin page's list of bundled components. */
+const bundled = (page: Page, name: string) =>
+  page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) })
+
+/** A component's row in the table of installed components. */
+const installed = (page: Page, name: string) =>
+  page
+    .getByRole("table", { name: "Installed components" })
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name, exact: true }) })
 
 test.describe.configure({ mode: "serial" })
 
@@ -50,7 +64,7 @@ test("the owner installs components through the admin page, after a plain warnin
   ).toBeVisible()
   await shoot(page, "admin-empty")
 
-  const probe = page.locator('[data-bundle="probe-1.0.0.zip"]')
+  const probe = bundled(page, "Probe")
   await expect(probe.getByText("Contacts other servers")).toBeVisible()
   await probe.getByRole("button", { name: "Install" }).click()
   const dialog = page.getByRole("dialog", { name: "Install Probe 1.0.0" })
@@ -65,9 +79,7 @@ test("the owner installs components through the admin page, after a plain warnin
   await dialog.getByLabel("Your password").fill(OWNER.password)
   await dialog.getByRole("button", { name: "Install" }).click()
   await expect(dialog).toBeHidden()
-  const row = page
-    .getByRole("table", { name: "Installed components" })
-    .locator('tr[data-component="probe"]')
+  const row = installed(page, "Probe")
   await expect(row.getByText("Running")).toBeVisible()
   // At 768 px the permissions move under the description instead of squeezing it.
   const width = page.viewportSize()
@@ -78,17 +90,14 @@ test("the owner installs components through the admin page, after a plain warnin
   await expect(row.getByText("Contacts other servers").filter({ visible: true })).toHaveCount(1)
   if (width !== null) await page.setViewportSize(width)
 
-  await page
-    .locator('[data-bundle="broken-1.0.0.zip"]')
-    .getByRole("button", { name: "Install" })
-    .click()
+  await bundled(page, "Broken").getByRole("button", { name: "Install" }).click()
   const second = page.getByRole("dialog", { name: "Install Broken 1.0.0" })
   await second.getByLabel("Your password").fill(OWNER.password)
   await second.getByRole("button", { name: "Install" }).click()
   // It installed but did not start: the dialog says why, the list shows it failed.
   await expect(second.getByText(/broken on purpose/)).toBeVisible()
   await second.getByRole("button", { name: "Cancel" }).click()
-  const broken = page.locator('tr[data-component="broken"]')
+  const broken = installed(page, "Broken")
   await expect(broken.getByText("Failed")).toBeVisible()
   await expect(broken.getByText(/Last error: .*broken on purpose/)).toBeVisible()
   await shoot(page, "admin-installed-and-failed")
@@ -217,5 +226,5 @@ test("turned off while its page is open, it says so, and its places are gone", a
   await page.goto("/search?q=probe")
   await expect(page.getByRole("region", { name: "Probe notes" })).toBeHidden()
   await page.goto("/admin/components")
-  await expect(page.locator('tr[data-component="probe"]').getByText("Turned off")).toBeVisible()
+  await expect(installed(page, "Probe").getByText("Turned off")).toBeVisible()
 })

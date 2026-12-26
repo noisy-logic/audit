@@ -15,7 +15,7 @@ import { client, eventually, freePort, signIn } from "@audit/server/test/compone
 import { type RunningServer, startServer } from "@audit/server/src/main.ts"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
-import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -52,11 +52,6 @@ const buildMail = async (outDir: string, ports: Record<number, number>): Promise
   await mkdir(join(dir, "src"), { recursive: true })
   await cp(join(MAIL_DIR, "audit-component.json"), join(dir, "audit-component.json"))
   await cp(join(MAIL_DIR, "migrations"), join(dir, "migrations"), { recursive: true })
-  // The pages as they are; only the server entry is replaced.
-  await cp(join(MAIL_DIR, "src/web.tsx"), join(dir, "src/web.tsx"))
-  await cp(join(MAIL_DIR, "src/web"), join(dir, "src/web"), { recursive: true })
-  await cp(join(MAIL_DIR, "src/style.css"), join(dir, "src/style.css"))
-  await symlink(join(MAIL_DIR, "node_modules"), join(dir, "node_modules"))
   const dns = { "imap.mail.test": [MAIL_ADDRESS], "smtp.mail.test": [MAIL_ADDRESS] }
   await Bun.write(
     join(dir, "src/server.ts"),

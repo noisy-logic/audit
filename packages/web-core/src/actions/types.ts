@@ -1,0 +1,184 @@
+import type { ColumnId } from "@audit/domain/ids"
+import type { ChannelSummary, Message } from "@audit/domain/chat/schema"
+import type { EventOccurrence, CalendarSummary } from "@audit/domain/calendar/schema"
+import type { EntityRef, DocNode } from "@audit/domain/docs/schema"
+import type { Member } from "@audit/domain/identity/schema"
+import type { Notification } from "@audit/domain/notifications/schema"
+import type { ProjectSummary } from "@audit/domain/projects/schema"
+import type { TaskCard } from "@audit/domain/tasks/schema"
+
+/** The icons actions name (Lucide's names); the interface maps each to its icon component. */
+export type ActionIcon =
+  | "archive"
+  | "archive-restore"
+  | "arrow-down"
+  | "arrow-up"
+  | "bell-off"
+  | "bookmark"
+  | "bookmark-x"
+  | "calendar-check"
+  | "check"
+  | "circle-check"
+  | "copy"
+  | "corner-down-right"
+  | "corner-up-left"
+  | "external-link"
+  | "file-up"
+  | "key-round"
+  | "link-2"
+  | "link-2-off"
+  | "list-plus"
+  | "log-out"
+  | "mail"
+  | "mail-open"
+  | "message-square"
+  | "pencil"
+  | "pin"
+  | "pin-off"
+  | "refresh-cw"
+  | "rotate-ccw"
+  | "settings"
+  | "shield"
+  | "shield-check"
+  | "shield-off"
+  | "trash-2"
+  | "user-cog"
+
+/** Text shown in the shared confirm dialog before a destructive action runs. */
+export interface ActionConfirm {
+  readonly title: string
+  readonly description: string
+  readonly confirmLabel: string
+  /** When set, the user must type this exact text (e.g. a project key) before confirming. */
+  readonly typeToConfirm?: string | undefined
+}
+
+export interface EntityAction {
+  readonly id: string
+  readonly label: string
+  readonly icon?: ActionIcon | undefined
+  readonly shortcut?: string | undefined
+  readonly variant?: "default" | "destructive" | undefined
+  readonly disabled?: boolean | undefined
+  /** Shown as a trailing description when `disabled` is set. */
+  readonly disabledReason?: string | undefined
+  /** Data this action depends on is still loading; the item shows a spinner and is disabled. */
+  readonly pending?: boolean | undefined
+  readonly run?: (() => void) | undefined
+  /** Destructive actions set this; the menu runs `run` only after the confirm dialog. */
+  readonly confirm?: ActionConfirm | undefined
+  readonly children?: ReadonlyArray<EntityAction> | undefined
+}
+
+/** A group renders separated from the next one. */
+export type ActionGroup = ReadonlyArray<EntityAction>
+
+/** A board column the card may move to. */
+export interface MoveColumn {
+  readonly id: ColumnId
+  readonly name: string
+}
+
+/**
+ * What a menu acts on. Callbacks exist only where the dialog that the action opens is owned by
+ * the view showing the menu; the actions never open dialogs themselves.
+ */
+export type EntityTarget =
+  | {
+      readonly kind: "task"
+      readonly task: TaskCard
+      /** Columns of the card's board, for "Move to". Omitted when the caller has no board. */
+      readonly columns?: ReadonlyArray<MoveColumn> | undefined
+    }
+  | {
+      readonly kind: "doc"
+      readonly doc: DocNode
+      readonly projectKey?: string | undefined
+      readonly onRename?: (() => void) | undefined
+      readonly onNewSubDoc?: (() => void) | undefined
+      readonly onImportVault?: (() => void) | undefined
+      readonly onOpenSide?: (() => void) | undefined
+      readonly onOpenTab?: (() => void) | undefined
+      readonly onOpenProperties?: (() => void) | undefined
+      /** Opens the doc in a second tab group below the main one. Docs workspace only. */
+      readonly onOpenBelow?: (() => void) | undefined
+      /** Adds or removes the doc from the reader's bookmarks; `bookmarked` says which. */
+      readonly onToggleBookmark?: (() => void) | undefined
+      readonly bookmarked?: boolean | undefined
+      /** Pins or unpins the doc's tab; `pinned` says which. Tab menus only. */
+      readonly onTogglePin?: (() => void) | undefined
+      readonly pinned?: boolean | undefined
+      /** Closes the doc's tab, or every other tab of its group. Tab menus only. */
+      readonly onCloseTab?: (() => void) | undefined
+      readonly onCloseOthers?: (() => void) | undefined
+      /** Shows and selects the doc in the file tree. */
+      readonly onReveal?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "project"
+      readonly project: ProjectSummary
+      /** Runs after a successful delete, so the view can navigate away. */
+      readonly onDeleted?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "channel"
+      readonly channel: ChannelSummary
+      readonly onSettings?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "message"
+      readonly message: Message
+      readonly channelId: string
+      readonly canPin: boolean
+      readonly onReply?: (() => void) | undefined
+      readonly onCreateTask?: (() => void) | undefined
+      readonly onEdit?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "event"
+      readonly event: EventOccurrence
+      readonly onOpen?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "member"
+      readonly member: Member
+      readonly onOpenChannel?: (() => void) | undefined
+      readonly onOpenNotes?: (() => void) | undefined
+      readonly onResetLink?: ((url: string) => void) | undefined
+    }
+  | {
+      readonly kind: "notification"
+      readonly notification: Notification
+      /** Bulk selection: when set, the group applies to every item. */
+      readonly items?: ReadonlyArray<Notification> | undefined
+      readonly onOpen?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "calendar"
+      readonly calendar: CalendarSummary
+      readonly onEdit?: (() => void) | undefined
+      readonly onImport?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "entity"
+      readonly ref: EntityRef
+      /** Fallback link for refs that carry no route data, e.g. search hits (`url`). */
+      readonly href?: string | undefined
+      /** The link exactly as shown, e.g. a wikilink to a heading; wins over the ref's own route. */
+      readonly linkHref?: string | undefined
+    }
+  | {
+      /** A page that is no entity, e.g. a tag: Open and Copy link. */
+      readonly kind: "link"
+      readonly href: string
+    }
+
+/** The target of one kind. */
+export type TargetOf<Kind extends EntityTarget["kind"]> = Extract<EntityTarget, { kind: Kind }>
+
+/** Data an action list reads, as the interface's query for it has it. */
+export interface Loaded<T> {
+  readonly data: T | undefined
+  /** The query is loading now (a query that is not running is not pending). */
+  readonly pending: boolean
+}

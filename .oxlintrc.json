@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "jsx-a11y"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -8,7 +8,6 @@
   "rules": {
     "typescript/no-explicit-any": "error",
     "import/no-cycle": "error",
-    "react/react-in-jsx-scope": "off",
     "no-underscore-dangle": [
       "warn",
       {
@@ -19,10 +18,5 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": [
-    ".claude/**",
-    "**/dist/**",
-    "packages/db/drizzle/**",
-    "apps/web/src/routeTree.gen.ts"
-  ]
+  "ignorePatterns": [".claude/**", "**/dist/**", "packages/db/drizzle/**"]
 }

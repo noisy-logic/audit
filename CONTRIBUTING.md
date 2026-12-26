@@ -23,7 +23,7 @@ bun run typecheck
 bun run lint
 bun run fmt:check
 bun test
-bun run test:web-coverage   # web tests again, failing below the components coverage floor
+bun run test:web-coverage   # web tests again, failing below the web-core coverage floor
 bun run build:web && bun run check:bundle   # the app shell stays under 280 KB gzipped, each language under 45 KB
 ```
 
@@ -37,7 +37,9 @@ bun run build:web && bun run check:bundle   # the app shell stays under 280 KB g
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with a short body
   describing the change.
 - User-visible changes add a changeset (`bun changeset`).
-- New user-facing strings go through Lingui and need entries in every catalog.
+- New user-facing strings go through Lingui and need entries in every catalog. Never run
+  `lingui extract --clean` while the interface is rebuilt: see
+  [0005](docs/decisions/0005-interface-rebuild.md).
 
 ## Pull requests
 

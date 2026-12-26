@@ -1,59 +1,60 @@
-@import "@audit/ui/styles.css";
-@source "../../../packages/ui/src";
-@source "../../../packages/i18n/src";
-
-/* Popups (Base UI portals) stack above the app without z-index contests. */
-#root {
-  isolation: isolate;
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --fg: #27272a;
+  --fg-strong: #09090b;
+  --link: #4338ca;
+  --focus: #4f46e5;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  background: var(--surface);
+  color: var(--fg);
 }
 
-/* Remote caret from @tiptap/extension-collaboration-caret: a thin bar with a small name tag. */
-.collaboration-carets__caret {
-  position: relative;
-  display: inline;
-  margin-left: -1px;
-  margin-right: -1px;
-  border-left: 1px solid;
-  border-right: 1px solid;
-  word-break: normal;
-  pointer-events: none;
-}
-.collaboration-carets__label {
-  position: absolute;
-  top: -1.4em;
-  left: -1px;
-  display: block;
-  padding: 0 0.3rem;
-  border-radius: 3px 3px 3px 0;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-  user-select: none;
-  pointer-events: none;
+/* `theme-init.js` sets `dark` from the stored choice, or from the system when there is none. */
+:root.dark {
+  color-scheme: dark;
+  --surface: #18181b;
+  --fg: #d4d4d8;
+  --fg-strong: #fafafa;
+  --link: #a5b4fc;
+  --focus: #a5b4fc;
 }
 
-/* Default focus indicator for elements without their own focus style. Layered so utilities
-   (for example outline-hidden on the palette input) can override it. */
-@layer base {
-  :focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
+body {
+  margin: 0;
 }
 
-/* Respect the OS "reduce motion" setting: keep state changes, drop the animation and smooth scroll. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    /* 0s, not 0.01ms: every element has `transition-property: all` by default, so any duration turns
-       every style change (a virtual row's transform, a list's height) into a transition that shows
-       the old value for a frame, while a scroll position written with it moves at once. */
-    transition-duration: 0s !important;
-    scroll-behavior: auto !important;
-  }
+main {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 4rem 1.5rem;
+}
+
+h1 {
+  margin: 1.5rem 0 1rem;
+  color: var(--fg-strong);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+ul {
+  margin: 1.5rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
 }

@@ -184,7 +184,7 @@ test("open to the side shows two editors, and close split leaves one", async ({ 
   await page.goto(`/p/${project.key}/docs/${main.id}`)
   await expect(page.locator(".ProseMirror").first()).toBeVisible()
   await page
-    .getByTestId("docs-tree")
+    .getByRole("tree", { name: "Documents", exact: true })
     .getByRole("button", { name: `Actions for ${side.title}`, exact: true })
     .click()
   await page.getByRole("menuitem", { name: /^Open to the side/ }).click()
