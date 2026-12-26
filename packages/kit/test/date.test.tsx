@@ -33,6 +33,16 @@ describe("parseDate", () => {
     expect(parseDate("2026-02-30")).toBeNull()
     expect(parseDate("tomorrow")).toBeNull()
   })
+
+  test("reads a day and a month name in the locale's words, the year optional", () => {
+    const year = new Date().getFullYear()
+    expect(parseDate("30 January 2027", "en")).toBe("2027-01-30")
+    expect(parseDate("Jan 30, 2027", "en-US")).toBe("2027-01-30")
+    expect(parseDate("30 de jan. de 2027", "pt-BR")).toBe("2027-01-30")
+    expect(parseDate("30 enero 2027", "es")).toBe("2027-01-30")
+    expect(parseDate("30 January", "en")).toBe(`${year}-01-30`)
+    expect(parseDate("30 Smarch", "en")).toBeNull()
+  })
 })
 
 describe("TimeField", () => {
