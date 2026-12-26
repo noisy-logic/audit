@@ -36,3 +36,31 @@ longer lets you connect one, your linked account stays but is not used until it 
 
 The link picker in the editor searches issues and pull requests by title, among the ones your own
 GitHub account can see on the accounts where the app is installed.
+
+## Tasks that track issues and pull requests
+
+A task can track one or more issues or pull requests: add one by its address on the task, or from a
+card's action. You can add only items your own GitHub account sees, on tasks you may move.
+
+From then on the task follows them, as your project's managers chose in the project's GitHub
+settings:
+
+- When an item is closed or merged, the task moves to the chosen column, or to the first column of
+  the done category. When it is reopened, the task moves back to where it was. This is the default.
+- Optionally, only once every tracked item is finished.
+- Optionally, the task's title and assignees follow the first item. Assignees are people who linked
+  their GitHub account.
+
+These changes are made by the GitHub component on behalf of the person who added the item, and
+appear so in the task's history. If you move the task yourself after an item changed, your move
+stands until the item changes again.
+
+Tracking pauses, and the task says why, when the person who added an item can no longer see its
+repository or the task, disconnects GitHub, or is deactivated. It resumes once they can again, and
+then acts on what changed meanwhile.
+
+Everyone who can see the task sees it move. An automatic move therefore tells them that the item
+was closed or reopened, even when they cannot see the item itself.
+
+An issue or pull request that names the task's key (such as `ENG-142`) is offered on the task as a
+suggestion, to people who can see it. It is never tracked unless someone adds it.

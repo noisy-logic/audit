@@ -252,7 +252,8 @@ export class Sync {
       `select distinct r.id, r.etag, r.installation, i.account_login from repositories r
        join installations i on i.app = r.app and i.id = r.installation
        where r.app = $1 and i.confirmed_at is not null and not i.suspended
-         and exists (select 1 from cards c where c.host = r.host and c.repository = r.id)`,
+         and (exists (select 1 from cards c where c.host = r.host and c.repository = r.id)
+           or exists (select 1 from tracked t where t.host = r.host and t.repository = r.id))`,
       [app.id],
     )
     const api = endpoints(app.host).api
@@ -278,7 +279,7 @@ export class Sync {
       if (reply.status === 200 && Array.isArray(reply.body)) {
         const items = reply.body as ReadonlyArray<{ number: number; updated_at: string }>
         const numbers = items.map((item) => item.number)
-        if (numbers.length > 0) await this.events.stale(app.host, id, { numbers })
+        if (numbers.length > 0) await this.events.itemsChanged(app.host, id, numbers)
         const newest = items.reduce(
           (at, item) => Math.max(at, Date.parse(item.updated_at)),
           since.getTime(),

@@ -43,6 +43,7 @@ export interface FakeItem {
   checks: "SUCCESS" | "FAILURE" | "PENDING" | null
   review: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null
   updatedAt: string
+  closedAt: string | null
 }
 
 export interface FakeRepo {
@@ -282,6 +283,7 @@ export class FakeGitHub {
       checks: null,
       review: null,
       updatedAt: new Date().toISOString(),
+      closedAt: null,
       ...fields,
     }
     repo.items.set(number, item)
@@ -290,9 +292,13 @@ export class FakeGitHub {
 
   /** Changes an item as someone on GitHub would. */
   touch(item: FakeItem, change: Partial<FakeItem>) {
-    Object.assign(item, change, {
-      updatedAt: new Date(Math.max(Date.now(), Date.parse(item.updatedAt) + 1000)).toISOString(),
-    })
+    const updatedAt = new Date(
+      Math.max(Date.now(), Date.parse(item.updatedAt) + 1000),
+    ).toISOString()
+    const closing = change.state === "CLOSED" && item.state !== "CLOSED"
+    Object.assign(item, change, { updatedAt })
+    if (closing) item.closedAt = updatedAt
+    if (item.state === "OPEN") item.closedAt = null
   }
 
   rename(repo: FakeRepo, owner: string, name: string) {
@@ -901,9 +907,16 @@ export class FakeGitHub {
       return Response.json({
         number: item.number,
         title: item.title,
+        body: item.body,
         state: item.state.toLowerCase(),
+        state_reason:
+          item.state === "CLOSED" ? (item.stateReason ?? "completed").toLowerCase() : null,
+        html_url: `${this.webBase()}/${repo.owner}/${repo.name}/${item.pull ? "pull" : "issues"}/${item.number}`,
         repository_url: `${this.apiBase()}/repos/${repo.owner}/${repo.name}`,
         updated_at: item.updatedAt,
+        closed_at: item.closedAt,
+        assignees: item.assignees.map((login) => ({ login })),
+        ...(item.pull ? { pull_request: { merged_at: item.merged ? item.closedAt : null } } : {}),
       })
     }
     return notFound()

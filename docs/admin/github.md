@@ -172,3 +172,16 @@ it is deleted with them. A second copy, sealed for the component, exists only so
 still revoke the grant at GitHub after the person was deactivated or deleted, or when GitHub could
 not be reached on disconnect; it is deleted as soon as the grant is revoked. `audit rotate-secret`
 re-encrypts both.
+
+## Tasks that track issues and pull requests
+
+Project managers choose, in the project's GitHub settings, what tracked items change: moving the
+task when an item is closed or merged (to a chosen column, or the first done column), moving it back
+when reopened, waiting until every item is finished, and whether the title and assignees follow the
+first item. By default only the moves on close and reopen are on. If the chosen column is deleted
+or changes category, the first column of its former category is used; if the board has none,
+tracking pauses with that reason.
+
+Changes are made by the component on behalf of the person who added the item, through a delegation
+they give when they first track something; they can revoke it like any other. Automatic moves show
+everyone who sees the task that the item was closed or reopened.
