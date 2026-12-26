@@ -29,6 +29,27 @@ const OPENROUTER_REFERRER = "https://github.com/audit"
 /** A model call that cannot be made or failed; its message is safe to show. */
 export class ModelUnavailable extends Error {}
 
+const fieldOf = (value: unknown, field: string): unknown =>
+  typeof value === "object" && value !== null && field in value
+    ? (Reflect.get(value, field) as unknown)
+    : undefined
+
+/**
+ * What went wrong with a model call, safe to show and to store: for a provider's refusal its kind
+ * and HTTP status, never the body it answered (which may echo the key, the prompt or internals).
+ */
+const failureMessage = (error: unknown): string => {
+  const reason = fieldOf(error, "reason")
+  if (fieldOf(error, "_tag") === "AiError" && reason !== undefined) {
+    const tag = String(fieldOf(reason, "_tag") ?? "AiError")
+    const kind = fieldOf(reason, "kind")
+    const status = fieldOf(fieldOf(fieldOf(reason, "http"), "response"), "status")
+    return `The provider refused the call: ${tag}${typeof kind === "string" ? ` (${kind})` : ""}${typeof status === "number" ? `, HTTP ${status}` : ""}`
+  }
+  const message = fieldOf(error, "message")
+  return message === undefined ? "The model call failed" : String(message).slice(0, 500)
+}
+
 /** A tool the model may call, as it is told about it. */
 export interface ModelTool {
   readonly name: string
@@ -167,12 +188,7 @@ export const createModels = (host: ServerHost): Models => {
     }
   }
 
-  const failure = (error: unknown) =>
-    new ModelUnavailable(
-      typeof error === "object" && error !== null && "message" in error
-        ? String(error.message).slice(0, 500)
-        : "The model call failed",
-    )
+  const failure = (error: unknown) => new ModelUnavailable(failureMessage(error))
 
   const stream: Models["stream"] = (config, request) => {
     const toolkit = Toolkit.make(

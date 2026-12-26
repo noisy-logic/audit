@@ -91,6 +91,22 @@ const hashOf = (text: string) => new Bun.CryptoHasher("sha256").update(text).dig
 
 const vectorLiteral = (vector: ReadonlyArray<number>) => `[${vector.join(",")}]`
 
+/**
+ * Reciprocal rank fusion of rankings of keys (by meaning, by words), best first: each ranking
+ * gives a key `1 / (60 + rank)`, so a key both rank well beats one only one ranks first.
+ */
+export const fuse = (
+  rankings: ReadonlyArray<ReadonlyArray<string>>,
+): ReadonlyArray<readonly [string, number]> => {
+  const scores = new Map<string, number>()
+  for (const ranking of rankings) {
+    for (const [position, key] of ranking.entries()) {
+      scores.set(key, (scores.get(key) ?? 0) + 1 / (60 + position + 1))
+    }
+  }
+  return [...scores].toSorted((a, b) => b[1] - a[1])
+}
+
 interface PassageRow {
   readonly entity_id: string
   readonly chunk: number
@@ -316,17 +332,6 @@ export const createRetrieval = (
        limit ${POOL}`,
       [query],
     )
-
-  /** Reciprocal rank fusion of rankings of keys, best first. */
-  const fuse = (rankings: ReadonlyArray<ReadonlyArray<string>>) => {
-    const scores = new Map<string, number>()
-    for (const ranking of rankings) {
-      for (const [position, key] of ranking.entries()) {
-        scores.set(key, (scores.get(key) ?? 0) + 1 / (60 + position + 1))
-      }
-    }
-    return [...scores].toSorted((a, b) => b[1] - a[1])
-  }
 
   const search: Retrieval["search"] = async (userId, query, limit) => {
     const vector = await queryVector(userId, query)

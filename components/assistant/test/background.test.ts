@@ -396,6 +396,32 @@ describe("doc upkeep", () => {
     expect(await comments(mine)).toHaveLength(1)
   })
 
+  test("a passage across paragraphs stays a comment, never an edit", async () => {
+    const span = await doc(
+      mia.person,
+      "Span plan",
+      "Sprint 12 is due Friday.\n\nThe launch follows on Tuesday. See [[UPK-1]].",
+    )
+    const pending = (await upkeepProposals(mia.cookie)).length
+    await as(server.owner)(updateTask.execute({ taskId: deadline, title: "Sprint 12 deadline." }))
+    model.script.push({
+      text: JSON.stringify({
+        findings: [
+          {
+            quote: "due Friday. The launch",
+            replacement: "due Monday. The launch",
+            reason: "The deadline moved.",
+          },
+        ],
+      }),
+    })
+    await runReviews(span)
+    const shown = await comments(span)
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({ assisted_by: "assistant", resolved: false })
+    expect(await upkeepProposals(mia.cookie)).toHaveLength(pending)
+  })
+
   test("a source a reader of the doc cannot read is never sent to the model", async () => {
     const quiet = await project("QUI", "restricted")
     const hidden = await task(quiet.board, "Quiet deadline")
