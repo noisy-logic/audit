@@ -24,6 +24,7 @@ const member: Me = {
     editorSourceMode: false,
   },
   editor: { sourceMode: false, vimKeys: false },
+  permissions: { workspace: [], projects: [] },
 }
 
 const runSession = () => sessionQuery.queryFn!({} as never) as Promise<unknown>

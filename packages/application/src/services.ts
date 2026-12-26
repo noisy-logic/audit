@@ -49,6 +49,7 @@ import type { VaultImportStore } from "./vault/ports.ts"
 import type { ZipArchive } from "./shared/zip.ts"
 import type { ComponentBundles, ComponentSchemas, ComponentStore } from "./components/ports.ts"
 import type { ItemResolvers, ItemTypeStore } from "./items.ts"
+import type { RoleStore } from "./roles/ports.ts"
 
 /** Every persistence port; the Postgres adapters' `PersistenceLive` provides them. */
 export type PersistencePorts =
@@ -95,6 +96,7 @@ export type PersistencePorts =
   | ComponentStore
   | ItemTypeStore
   | ItemResolvers
+  | RoleStore
 
 /**
  * Every port the use cases may require. Entry points provide all of it from infrastructure

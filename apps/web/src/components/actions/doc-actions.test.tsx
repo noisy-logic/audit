@@ -59,6 +59,7 @@ const makeMe = (): Me => ({
     editorSourceMode: false,
   },
   editor: { sourceMode: false, vimKeys: false },
+  permissions: { workspace: [], projects: [] },
 })
 
 const Probe = ({ target }: { readonly target: DocTarget }) => {
