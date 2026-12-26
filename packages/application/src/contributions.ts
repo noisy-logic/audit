@@ -29,11 +29,7 @@ import type { CommandScope } from "./trail.ts"
 export type ContributionServices =
   | Exclude<
       ApplicationServices,
-      | ComponentSchemas
-      | ComponentBundles
-      | PasswordHasher
-      | AuthCipher
-      | PasswordBreaches
+      ComponentSchemas | ComponentBundles | PasswordHasher | AuthCipher | PasswordBreaches
     >
   | CurrentActor
 
