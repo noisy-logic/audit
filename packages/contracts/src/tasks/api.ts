@@ -3,9 +3,11 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import { BoardId, ColumnId, CommentId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
+import { ProjectKey } from "@audit/domain/projects/schema"
 import {
   BoardColumnPage,
   BoardColumnQuery,
+  BoardPage,
   BoardView,
   BoardViewQuery,
   BulkAssignInput,
@@ -39,6 +41,14 @@ export const TasksApi = HttpApiGroup.make("tasks")
       ...boardParams,
       query: BoardViewQuery,
       success: BoardView,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("boardPage", "/api/projects/key/:key/board", {
+      params: { key: ProjectKey },
+      query: BoardViewQuery,
+      success: BoardPage,
       error: CommandErrors,
     }),
   )

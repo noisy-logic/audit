@@ -1,4 +1,5 @@
 import { createQueryClient } from "@audit/web-core/query-client"
+import { discardPreloaded } from "@audit/web-core/preload"
 import { createRouter } from "@tanstack/solid-router"
 import { NotFoundPage, RouteError } from "./shell/route-states.tsx"
 import { routeTree } from "./routeTree.gen.ts"
@@ -20,6 +21,12 @@ export const router = createRouter({
   defaultNotFoundComponent: NotFoundPage,
   scrollRestoration: true,
   scrollToTopSelectors: ["#main"],
+})
+
+// The boot script's answers serve the first page load only: what it did not use goes with it.
+const stopDiscarding = router.subscribe("onResolved", () => {
+  stopDiscarding()
+  discardPreloaded()
 })
 
 declare module "@tanstack/solid-router" {

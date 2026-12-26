@@ -42,8 +42,31 @@ const bundle = Object.fromEntries(
 
 const files = (table: PreloadTable, pathname: string, locale = "en") => {
   const added: string[] = []
-  preload(table, pathname, locale, (file) => added.push(file))
+  preload(
+    table,
+    pathname,
+    "",
+    locale,
+    false,
+    (file) => added.push(file),
+    () => undefined,
+  )
   return added.toSorted()
+}
+
+const reads = (table: PreloadTable, address: string, signedIn = true) => {
+  const url = new URL(address, "https://audit.test")
+  const requested: string[] = []
+  preload(
+    table,
+    url.pathname,
+    url.search,
+    "en",
+    signedIn,
+    () => undefined,
+    (request) => requested.push(request),
+  )
+  return requested
 }
 
 describe("route preloading", () => {
@@ -75,5 +98,33 @@ describe("route preloading", () => {
 
   test("the reader's catalog comes with it", () => {
     expect(files(table, "/login", "es")).toEqual(["/assets/locale-es.js", "/assets/login.js"])
+  })
+})
+
+describe("API reads", () => {
+  const table = preloadTable(bundle, {
+    _app: { urls: ["/api/me", "/api/members"] },
+    "_app.p.$key.board": {
+      urls: ["/api/projects/key/$key/board", "/api/members"],
+      search: ["task"],
+    },
+  })
+
+  test("a page starts its layouts' reads and its own, each once, with the address's parameters", () => {
+    expect(reads(table, "/p/ENG/board")).toEqual([
+      "/api/me",
+      "/api/members",
+      "/api/projects/key/ENG/board",
+    ])
+    expect(reads(table, "/p/ENG/board?task=4")).toContain("/api/projects/key/ENG/board")
+  })
+
+  test("a search parameter the reads do not allow leaves the page's own reads to the page", () => {
+    expect(reads(table, "/p/ENG/board?assigneeId=1&task=4")).toEqual(["/api/me", "/api/members"])
+  })
+
+  test("nothing is asked for while nobody is remembered signed in, nor on a page without reads", () => {
+    expect(reads(table, "/p/ENG/board", false)).toEqual([])
+    expect(reads(table, "/login")).toEqual([])
   })
 })

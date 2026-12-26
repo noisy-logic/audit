@@ -1,3 +1,4 @@
+import { loadProjectsPage } from "@audit/web-core/route-data"
 import { createFileRoute } from "@tanstack/solid-router"
 import { ProjectsPage } from "../projects/projects-page.tsx"
 
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/_app/projects/")({
   staticData: { screen: true },
   validateSearch: (search: Record<string, unknown>): ProjectsSearch =>
     search["new"] === true || search["new"] === 1 || search["new"] === "1" ? { new: true } : {},
+  loader: ({ context }) => loadProjectsPage(context.queryClient),
   component: () => {
     const search = Route.useSearch()
     const navigate = Route.useNavigate()

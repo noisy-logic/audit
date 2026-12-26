@@ -1,10 +1,14 @@
+import { loadBoard } from "@audit/web-core/route-data"
 import { createFileRoute } from "@tanstack/solid-router"
 import { BoardPage } from "../board/board-page.tsx"
-import { validateSearch } from "../board/board-search.ts"
+import { filtersOf, validateSearch } from "../board/board-search.ts"
 
 export const Route = createFileRoute("/_app/p/$key/board")({
   staticData: { screen: true, opens: ["project", "board"] },
   validateSearch,
+  // The filters of the address it opens with; later changes are the page's own requests.
+  loader: ({ context, params, location }) =>
+    loadBoard(context.queryClient, params.key, filtersOf(validateSearch(location.search))),
   component: () => {
     const search = Route.useSearch()
     const navigate = Route.useNavigate()

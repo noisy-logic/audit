@@ -10,7 +10,7 @@ import {
   UserId,
 } from "../ids.ts"
 import { ResourceRole } from "../roles.ts"
-import { ColumnCategory, ProjectKey } from "../projects/schema.ts"
+import { ColumnCategory, Label, ProjectKey } from "../projects/schema.ts"
 import { MAX_ENTITY_TAGS, TagPath } from "../tags/schema.ts"
 
 export const Priority = Schema.Literals(["none", "low", "medium", "high", "urgent"])
@@ -328,6 +328,19 @@ export const SavedFilter = Schema.Struct({
   filter: ListTasksQuery,
 })
 export type SavedFilter = typeof SavedFilter.Type
+
+/**
+ * The board page of a project found by its key: what the page shows first, in one answer, for a
+ * page that knows the key from its address but not yet the project's or the board's id. `view` is
+ * the project's default board, `null` when it has none.
+ */
+export const BoardPage = Schema.Struct({
+  projectId: ProjectId,
+  view: Schema.NullOr(BoardView),
+  labels: Schema.Array(Label),
+  savedFilters: Schema.Array(SavedFilter),
+})
+export type BoardPage = typeof BoardPage.Type
 
 export const CreateSavedFilterInput = Schema.Struct({
   name: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(80)),

@@ -1,9 +1,9 @@
 import { isOnline } from "@audit/web-core/connection"
 import { setStoragePerson } from "@audit/web-core/person-storage"
-import { projectsQuery, sessionQuery } from "@audit/web-core/queries"
+import { sessionQuery } from "@audit/web-core/queries"
 import { registerBuiltInRealtime } from "@audit/web-core/realtime/builtin"
 import { startRealtime } from "@audit/web-core/realtime/connection"
-import { quickFindQuery } from "@audit/web-core/search"
+import { loadShell } from "@audit/web-core/route-data"
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createFileRoute, Outlet, redirect } from "@tanstack/solid-router"
 import { createEffect, onCleanup, onMount } from "solid-js"
@@ -33,12 +33,9 @@ const firstLoad = async (
   location: { readonly pathname: string; readonly href: string },
 ) => {
   // The sidebar's lists, alongside the session: in before the shell first renders, so the
-  // groups under them never move down when they arrive. Tried once: the sidebar asks again.
-  const sidebar = Promise.all([
-    queryClient.ensureQueryData({ ...quickFindQuery(""), retry: false }).catch(() => undefined),
-    queryClient.ensureQueryData({ ...projectsQuery, retry: false }).catch(() => undefined),
-  ])
-  const me = await queryClient.fetchQuery(sessionQuery).catch(() => null)
+  // groups under them never move down when they arrive.
+  const { session, sidebar } = loadShell(queryClient)
+  const me = await session
   if (me === null) {
     throw redirect({
       to: "/sign-in",

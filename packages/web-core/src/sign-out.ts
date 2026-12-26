@@ -4,7 +4,7 @@
  */
 
 /** The person whose sign-out this browser has not got the server to confirm yet. */
-const PENDING_SIGN_OUT_KEY = "audit.signOutPending"
+export const PENDING_SIGN_OUT_KEY = "audit.signOutPending"
 
 /** Who signed out on this browser while the server could not be reached, if anyone. */
 export const pendingSignOut = (): string | null => {

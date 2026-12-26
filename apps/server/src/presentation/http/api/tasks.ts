@@ -6,6 +6,7 @@ import type { ServerServices } from "../services.ts"
 
 export const tasksHandlers: GroupHandlers<"tasks", ServerServices> = {
   board: ({ params, query }) => taskQueries.boardView(params.boardId, query),
+  boardPage: ({ params, query }) => taskQueries.boardPage(params.key, query),
   boardColumn: ({ params, query }) =>
     taskQueries.boardColumnTasks(params.boardId, params.columnId, query),
   list: ({ params, query }) => taskQueries.listTasks(params.projectId, query),

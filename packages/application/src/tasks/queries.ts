@@ -2,6 +2,7 @@ import { CurrentActor } from "@audit/domain/actor"
 import type { BoardId, ColumnId, ProjectId, TaskId } from "@audit/domain/ids"
 import {
   type BoardColumnQuery,
+  type BoardViewQuery,
   ListTasksQuery,
   type ListTasksPageQuery,
   type Relation,
@@ -18,6 +19,9 @@ import { currentUser } from "../current-user.ts"
 import { readReasons } from "../notifications/links.ts"
 import { maskRichFields, maskRichText } from "../references.ts"
 import { NotFound, ValidationError } from "@audit/domain/errors"
+import { ProjectReads } from "../projects/ports.ts"
+import { projectLabels } from "../projects/queries.ts"
+import { projectSummary } from "../projects/read.ts"
 import { filterConditions, taskRows, toCards } from "./cards.ts"
 import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./ports.ts"
 
@@ -333,4 +337,29 @@ export const savedFiltersOf = (projectId: ProjectId) =>
         Effect.orDie,
       ),
     )
+  })
+
+/**
+ * The board page of the project with this key among those the caller sees in the sidebar: its
+ * default board with the first page of each column, its labels and the caller's saved filters.
+ * Projects seen as metadata only are not found, as on the page.
+ */
+export const boardPage = (key: string, query: BoardViewQuery) =>
+  Effect.gen(function* () {
+    const reads = yield* ProjectReads
+    const visible = yield* reads.listProjects(
+      yield* reads.listVisibleProjectIds(yield* CurrentActor),
+    )
+    const row = visible.find((candidate) => candidate.key === key)
+    const project = row === undefined ? undefined : yield* projectSummary(row.id)
+    if (project === undefined || project.metadataOnly) {
+      return yield* new NotFound({ entity: "project", id: key })
+    }
+    return {
+      projectId: project.id,
+      view:
+        project.defaultBoardId === null ? null : yield* boardView(project.defaultBoardId, query),
+      labels: yield* projectLabels(project.id),
+      savedFilters: yield* savedFiltersOf(project.id),
+    }
   })

@@ -1,14 +1,29 @@
 /**
- * Starts the current route's files and the reader's catalog downloading with the page. Without
- * it they wait for the app shell to download and run, then for the session check, before the
- * router asks for them. The build writes a small classic script (`assets/route-preload-*.js`) that
- * `index.html` runs first: it matches the address against the routes and adds a `modulepreload`
- * link for each file the route needs that the page does not already load.
+ * Starts the current route's files, the reader's catalog and the route's first API reads
+ * downloading with the page. Without it they wait for the app shell to download and run, then for
+ * the session check, before the router asks for them. The build writes a small classic script
+ * (`assets/route-preload-*.js`) that `index.html` runs first: it matches the address against the
+ * routes, adds a `modulepreload` link for each file the route needs that the page does not already
+ * load, and starts the route's reads (`ROUTE_REQUESTS` in web-core's `preload.ts`) when this
+ * browser remembers someone signed in.
  */
+import { LAST_PERSON_KEY } from "@audit/web-core/person-storage"
+import { ROUTE_REQUESTS } from "@audit/web-core/preload"
+import { PENDING_SIGN_OUT_KEY } from "@audit/web-core/sign-out"
 import type { Plugin } from "vite"
 
-/** One route file: its URL segments (`$param`, `$` for the rest) and the files it needs. */
-export type PreloadRoute = readonly [segments: ReadonlyArray<string>, files: ReadonlyArray<string>]
+/**
+ * One API read: its URL (`$param` from the address) and the search parameters the address may
+ * carry for it to be the page's read, `null` for any.
+ */
+export type PreloadRequest = readonly [url: string, search: ReadonlyArray<string> | null]
+
+/** One route file: its URL segments (`$param`, `$` for the rest), its files and its reads. */
+export type PreloadRoute = readonly [
+  segments: ReadonlyArray<string>,
+  files: ReadonlyArray<string>,
+  requests: ReadonlyArray<PreloadRequest>,
+]
 
 export interface PreloadTable {
   readonly routes: ReadonlyArray<PreloadRoute>
@@ -27,13 +42,17 @@ export const routeSegments = (file: string): ReadonlyArray<string> =>
  * Runs in the page, as the script's body: written without anything from outside, since it is
  * serialized. Picks the most specific route for `pathname` (a fixed segment beats a parameter, a
  * parameter beats the end of a route, which beats a catch-all), adds its files (the table lists
- * them with its layouts'), and the catalog for `locale`.
+ * them with its layouts'), and the catalog for `locale`. When `signedIn`, it also starts the
+ * route's reads whose search parameters allow those of `search`.
  */
 export const preload = (
   table: PreloadTable,
   pathname: string,
+  search: string,
   locale: string,
+  signedIn: boolean,
   add: (file: string) => void,
+  request: (url: string) => void,
 ): void => {
   const parts = pathname.split("/").filter((part) => part !== "")
   let best: PreloadRoute | undefined
@@ -75,6 +94,26 @@ export const preload = (
   if (best !== undefined) for (const file of best[1]) addOnce(file)
   const catalog = table.catalogs[locale]
   if (catalog !== undefined) addOnce(catalog)
+  if (best === undefined || !signedIn) return
+  const params: Record<string, string> = {}
+  for (let index = 0; index < best[0].length; index++) {
+    const segment = best[0][index] ?? ""
+    if (segment.startsWith("$") && segment !== "$") params[segment.slice(1)] = parts[index] ?? ""
+  }
+  const keys: Array<string> = []
+  new URLSearchParams(search).forEach((_value, key) => {
+    keys.push(key)
+  })
+  const requested: Record<string, true> = {}
+  for (const [url, allowed] of best[2]) {
+    if (allowed !== null && keys.some((key) => allowed.indexOf(key) < 0)) continue
+    const filled = url.replace(/\$(\w+)/g, (_match, name: string) =>
+      encodeURIComponent(params[name] ?? ""),
+    )
+    if (requested[filled] === true) continue
+    requested[filled] = true
+    request(filled)
+  }
 }
 
 /** The reader's locale as the app picks it first: the remembered one, else the browser's. */
@@ -92,14 +131,36 @@ const SCRIPT_LOCALE = `(function () {
   return "en"
 })()`
 
-/** The script `index.html` runs before the app. */
+/**
+ * Whether this browser remembers someone signed in (`sessionQuery` keeps them) with no sign-out
+ * waiting for the server: only then are the reads worth starting, the session among them.
+ */
+const SCRIPT_SIGNED_IN = `(function () {
+  try {
+    return localStorage.getItem(${JSON.stringify(LAST_PERSON_KEY)}) !== null &&
+      localStorage.getItem(${JSON.stringify(PENDING_SIGN_OUT_KEY)}) === null
+  } catch (e) {
+    return false
+  }
+})()`
+
+/**
+ * The script `index.html` runs before the app. Each read's response waits on
+ * `window.auditPreloaded` for the app's first request of the same URL (web-core's `preload.ts`).
+ */
 export const preloadScript = (table: PreloadTable): string =>
-  `(${preload.toString()})(${JSON.stringify(table)}, location.pathname, ${SCRIPT_LOCALE}, function (file) {
+  `(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, ${SCRIPT_SIGNED_IN}, function (file) {
   var link = document.createElement("link")
   link.rel = "modulepreload"
   link.crossOrigin = ""
   link.href = file
   document.head.appendChild(link)
+}, function (url) {
+  var waiting = window.auditPreloaded || (window.auditPreloaded = {})
+  var response = fetch(url, { credentials: "same-origin" })
+  // A failure is the app's to see when it takes the response, not an unhandled rejection.
+  response.catch(function () {})
+  waiting[url] = response
 })\n`
 
 interface Chunk {
@@ -121,6 +182,7 @@ const CATALOG = /[\\/]locales[\\/]([^\\/]+)[\\/]messages\.ts$/
  */
 export const preloadTable = (
   bundle: Readonly<Record<string, { readonly type: string }>>,
+  requests: typeof ROUTE_REQUESTS = ROUTE_REQUESTS,
 ): PreloadTable => {
   const chunks = Object.values(bundle).filter((file): file is Chunk => file.type === "chunk")
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
@@ -149,12 +211,15 @@ export const preloadTable = (
   const names = [...ownFiles.keys()].toSorted((a, b) => a.split(".").length - b.split(".").length)
   const routes = names.map((name): PreloadRoute => {
     const files = new Set<string>()
+    const reads: Array<PreloadRequest> = []
     for (const layout of names) {
       if (layout === name || name.startsWith(`${layout}.`)) {
         for (const file of ownFiles.get(layout) ?? []) files.add(`/${file}`)
+        const own = requests[layout]
+        for (const url of own?.urls ?? []) reads.push([url, own?.search ?? null])
       }
     }
-    return [routeSegments(name), [...files]]
+    return [routeSegments(name), [...files], reads]
   })
   return { routes, catalogs }
 }

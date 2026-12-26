@@ -12,6 +12,12 @@ import { errorKind } from "./errors.ts"
 const decodeMe = Schema.decodeUnknownOption(Me)
 
 /**
+ * How long a read a route's loader made counts as current. Realtime events invalidate what
+ * changes, so this only keeps the page that mounts right after its loader from asking again.
+ */
+export const LOADED_STALE_TIME = 30_000
+
+/**
  * Query keys. Realtime events invalidate these by prefix (see `realtime.ts`): every project-scoped
  * key starts with its feature name so a single prefix covers all of it.
  */
@@ -119,6 +125,7 @@ export const workspaceQuery = queryOptions({
 export const membersQuery = queryOptions({
   queryKey: keys.members,
   queryFn: () => callApi((api) => api.members.list()),
+  staleTime: LOADED_STALE_TIME,
 })
 
 /** Admin dashboard counts, storage and sign-up posture. Owners and admins only. */
@@ -197,12 +204,14 @@ export const labelsQuery = (projectId: ProjectId) =>
   queryOptions({
     queryKey: keys.labels(projectId),
     queryFn: () => callApi((api) => api.boards.labels({ params: { projectId } })),
+    staleTime: LOADED_STALE_TIME,
   })
 
 export const savedFiltersQuery = (projectId: ProjectId) =>
   queryOptions({
     queryKey: keys.savedFilters(projectId),
     queryFn: () => callApi((api) => api.tasks.savedFilters({ params: { projectId } })),
+    staleTime: LOADED_STALE_TIME,
   })
 
 // --- Tasks ------------------------------------------------------------------
@@ -256,6 +265,7 @@ export const boardViewQuery = (boardId: BoardId, query: ListTasksQuery) =>
       }
       return view
     },
+    staleTime: LOADED_STALE_TIME,
   })
 
 /** The first page of a list query, for pickers that search tasks by text. */
