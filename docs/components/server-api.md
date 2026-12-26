@@ -280,7 +280,11 @@ In `register`, `host.auth.provider(definition)` registers it once, under the com
   `{ kind: "redirect", label }`) and the second steps it may ask for.
 - `signIn`, `secondFactor`, `redirect: { authorizationUrl, callback }`: each answers a step,
   `proven` with an identity (`issuer`, `subject` never the address, `email`, `emailVerified`,
-  `name`, `mfaAt`, `sessionRef`), `second_factor` with a `state`, `invalid` or `limited`. Core
+  `name`, `mfaAt`, `sessionRef`), `second_factor` with a `state` and, when the provider knows
+  whose password it was, its `subject`, `invalid` or `limited`. Core answers a `second_factor`
+  like a wrong password when it would not sign that person in afterwards (no account or open
+  invite here, a deactivated account, a link someone removed), so a right password tells nobody
+  anything; without a `subject` it can go only by the address typed. Core
   keeps a second step's `state` in a sealed cookie of its own for 10 minutes, with the account
   whose password opened it, and counts wrong codes against that account; the host seals
   `sessionRef` before it is stored, so a token of another server can go in either.

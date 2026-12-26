@@ -459,6 +459,8 @@ export const makeBuiltinProvider = (options: BuiltinOptions): BuiltinProvider =>
             _tag: "SecondFactor",
             methods: ["totp", "backup_code"],
             state: step.split(";")[0]!,
+            // Its accounts are this app's: the address typed already names the person.
+            subject: null,
           } as SignInStep
         }
         // A device trusted after a second factor skips the step: the factor still counts.

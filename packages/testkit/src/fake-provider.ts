@@ -171,7 +171,12 @@ export const makeFakeProvider = (options: FakeOptions = {}): FakeProvider => {
                 return { _tag: "Invalid" }
               }
               if (account.totp !== undefined) {
-                return { _tag: "SecondFactor", methods: ["totp"], state: account.subject }
+                return {
+                  _tag: "SecondFactor",
+                  methods: ["totp"],
+                  state: account.subject,
+                  subject: account.subject,
+                }
               }
               return {
                 _tag: "Proven",

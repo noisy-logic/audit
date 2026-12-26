@@ -133,14 +133,19 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
             setCookies: [],
           } satisfies SignInStep
         case "second_factor":
-          if (typeof step.state !== "string") {
-            options.warn("Sign-in provider answered a second step without a state")
+          if (
+            typeof step.state !== "string" ||
+            (step.subject !== undefined &&
+              (typeof step.subject !== "string" || step.subject === ""))
+          ) {
+            options.warn("Sign-in provider answered a second step without a state or subject")
             return yield* new AuthUnavailable({ message: UNAVAILABLE })
           }
           return {
             _tag: "SecondFactor",
             methods: step.methods,
             state: step.state,
+            subject: step.subject ?? null,
           } satisfies SignInStep
         case "invalid":
           return { _tag: "Invalid" } satisfies SignInStep

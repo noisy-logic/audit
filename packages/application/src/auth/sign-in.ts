@@ -20,7 +20,7 @@ import { Context, Effect, Layer, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { normalizeEmail } from "../identity/accounts.ts"
-import { IdentityReads } from "../identity/ports.ts"
+import { IdentityReads, IdentityStore } from "../identity/ports.ts"
 import { makeResetRequestLimit, type ResetRequestLimit } from "../identity/reset-request-limit.ts"
 import { issueSession } from "../identity/sessions.ts"
 import { makeSignInLockout, type SignInLockout } from "../identity/signin-lockout.ts"
@@ -426,15 +426,54 @@ export const signInWithCredentials = (input: CredentialsSignInInput, request: Si
       request,
     )
     const attempt: Attempt = { email: input.email, by: "password" }
-    // A second step would tell a deactivated person's right password from a wrong one: they get
-    // the same answer as a wrong password, before any second step.
-    if (step._tag === "SecondFactor") {
-      const member = yield* (yield* AuthStore).findCandidateByEmail(normalizeEmail(input.email))
-      if (member !== undefined && member.deactivatedAt !== null) {
-        return yield* completeStep(provider, state, { _tag: "Invalid" }, request, attempt)
-      }
+    // A second step would tell a right password from a wrong one: for someone this app would not
+    // sign in after it, it is answered (and counted, and recorded) as a wrong password.
+    if (
+      step._tag === "SecondFactor" &&
+      !(yield* mayContinue(provider.id, state, input.email, step.subject))
+    ) {
+      return yield* completeStep(provider, state, { _tag: "Invalid" }, request, attempt)
     }
     return yield* completeStep(provider, state, step, request, attempt)
+  })
+
+/**
+ * Whether the person whose password opened a second step is someone this app could sign in after
+ * it. By the provider's subject when it gave one: its link (confirmed, to an active account), or,
+ * unlinked and never unlinked by anyone, an active account for the address typed that linking by
+ * email could reach, or an open invite for it. Without a subject (a provider that cannot tell
+ * before the step) by the address alone: a deactivated account there refuses, anything else goes
+ * on and is decided after the step.
+ */
+const mayContinue = (
+  provider: string,
+  state: AuthStateRecord,
+  typed: string,
+  subject: string | null,
+) =>
+  Effect.gen(function* () {
+    const store = yield* AuthStore
+    if (subject !== null) {
+      const link = yield* store.findLinkBySubject(provider, state.issuer, subject)
+      if (link !== undefined) {
+        const person = (yield* store.listCandidates()).find(
+          (candidate) => candidate.userId === link.userId,
+        )
+        return link.confirmedAt !== null && person !== undefined && person.deactivatedAt === null
+      }
+      if (yield* store.linkRemoved(provider, state.issuer, subject)) return false
+    }
+    const email = normalizeEmail(typed)
+    const member = yield* store.findCandidateByEmail(email)
+    if (subject === null) return member === undefined || member.deactivatedAt === null
+    if (member !== undefined) {
+      return (
+        member.deactivatedAt === null &&
+        (yield* store.providerSettings(provider)).linkByEmail &&
+        (yield* store.findLinkByUser(provider, state.issuer, member.userId)) === undefined
+      )
+    }
+    return (yield* (yield* IdentityStore).lockActiveInviteByEmail(email)) !== undefined
   })
 
 /**

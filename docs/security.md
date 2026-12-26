@@ -218,7 +218,10 @@ so nobody else can lock a person out. Core keeps the pending step, and the accou
 sealed in its own cookie for 10 minutes, for every provider, together with the auth epoch and the
 provider's settings it began under: ending every session, a switch or a settings change ends it
 too. A wrong password, an unknown address, a deactivated person and an
-identity nobody is linked to all get the same answer. Sign-ins, failures, sign-outs, revocations,
+identity nobody is linked to all get the same answer, recorded as a failure, also when the
+password is right and the provider asks for a second step: core checks the person the provider
+names before the step (the password service names them; Better Auth cannot before the step, so
+there core goes by the address typed, and its own site answers the same question). Sign-ins, failures, sign-outs, revocations,
 resets, links, recovery links and switches are recorded.
 
 ### Second factor

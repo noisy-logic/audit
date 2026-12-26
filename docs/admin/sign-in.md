@@ -157,7 +157,8 @@ unavailable, never as a wrong password or an ended session.
   would read as the same person. Your test sign-in during the switch shows it.
 - With `id` in `/check`, someone is confirming it is them: check that person's password, whatever
   their address is now. A `second_step` answer names the person whose password it was in `id`;
-  it confirms nobody else.
+  it confirms nobody else. For someone this app would not sign in (no account or invite here,
+  deactivated), the app answers a right password with a second step like a wrong one.
 - `status` is text. Left out, an answer with an `id` means `ok`; any other value that is not text
   (`false`, `0`, `null`) makes the answer one outside the contract, so do not map `status` to a
   yes/no field of your own.

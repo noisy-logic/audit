@@ -272,7 +272,13 @@ const stepOf = (config: Config, answer: Answer, secondStepDone: boolean): AuthSt
         Array.isArray(offered) && offered.includes("backup_code")
           ? (["totp", "backup_code"] as const)
           : (["totp"] as const)
-      return { kind: "second_factor", methods, state: challenge }
+      const subject = subjectOf(config, id)
+      return {
+        kind: "second_factor",
+        methods,
+        state: challenge,
+        ...(subject === null ? {} : { subject }),
+      }
     }
     case "ok": {
       const subject = subjectOf(config, id)
@@ -531,10 +537,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       )
       const step = stepOf(config, answer, false)
       // A second step means the password was right; it confirms only the person it names.
-      if (step.kind === "second_factor") {
-        const subject = subjectOf(config, at(parse(answer.response), config.fields.id))
-        return subject === person.subject ? "ok" : "wrong"
-      }
+      if (step.kind === "second_factor") return step.subject === person.subject ? "ok" : "wrong"
       if (step.kind !== "proven") return "wrong"
       if (step.identity.sessionRef !== null) {
         const ref = JSON.parse(step.identity.sessionRef) as SessionRef

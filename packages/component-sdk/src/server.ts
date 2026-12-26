@@ -938,12 +938,16 @@ export type AuthStep =
   /**
    * A second step is needed. `state` is what the provider needs to finish it (such as its
    * challenge cookie): the host keeps it sealed in a cookie of its own for 10 minutes and hands
-   * it to `secondFactor`; the browser never sees it in the clear.
+   * it to `secondFactor`; the browser never sees it in the clear. `subject`, when the provider
+   * knows whose password it was: the host then answers like a wrong password for someone it
+   * would not sign in (no account here, deactivated), so a right password tells nobody anything.
+   * Without it the host can go only by the address typed.
    */
   | {
       readonly kind: "second_factor"
       readonly methods: ReadonlyArray<AuthSecondFactor>
       readonly state: string
+      readonly subject?: string
     }
   /** Wrong credentials, an unknown person or an expired challenge: always the same answer. */
   | { readonly kind: "invalid" }

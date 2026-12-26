@@ -19,3 +19,7 @@ test sign-in and a dry run (see the admin guide's "Sign-in" page):
 
 `POST /api/auth/sign-out` now answers `200 { location }`: where the browser goes to end the
 provider's own session too, or `null`. Components get `signOutUrl` for it.
+
+A component's `second_factor` step may name the `subject` whose password it was. Core then
+answers a right password like a wrong one for someone it would not sign in afterwards (no account
+or invite here, deactivated), and records it.

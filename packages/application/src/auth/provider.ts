@@ -62,6 +62,8 @@ export type SignInStep =
        * cookie, bound to the account whose password was right, and hands it to `secondFactor`.
        */
       readonly state: string
+      /** Whose password it was, when the provider can tell before the step: core checks it first. */
+      readonly subject: string | null
     }
   /** Wrong credentials, unknown person, expired challenge: always the same answer. */
   | { readonly _tag: "Invalid" }
