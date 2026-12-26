@@ -224,20 +224,23 @@ export const ContextMenu = (props: ContextMenuProps) => {
         onPointerDown={() => {
           fromKeyboard = false
         }}
-        onContextMenu={() => {
-          if (!fromKeyboard) return
-          // After the menu has mounted and placed its own focus.
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-              content?.querySelector<HTMLElement>("[role^=menuitem]")?.focus(),
-            ),
-          )
-        }}
       >
         {props.children}
       </ContextBase.Trigger>
       <ContextBase.Portal>
-        <ContextBase.Content ref={(element) => (content = element)} class={popup}>
+        {/* Kobalte opens a context menu with focus on the menu itself, and puts it back there after
+            the first item takes it; from the keyboard each such return goes on to the first item. */}
+        <ContextBase.Content
+          ref={(element) => (content = element)}
+          class={popup}
+          onFocusIn={(event: FocusEvent) => {
+            if (fromKeyboard && event.target === content)
+              content.querySelector<HTMLElement>("[role^=menuitem]")?.focus()
+          }}
+          onKeyDown={(event: KeyboardEvent) => {
+            if (event.key !== "Shift" && event.key !== "F10") fromKeyboard = false
+          }}
+        >
           <Entries parts={ContextBase} entries={props.entries} />
         </ContextBase.Content>
       </ContextBase.Portal>

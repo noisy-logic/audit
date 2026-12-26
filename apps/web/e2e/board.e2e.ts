@@ -255,11 +255,10 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   await expect(one).toBeFocused()
   await expect(add).toHaveValue("")
 
-  // Tab goes from the focused card to its own grip, checkbox and menu, then leaves the cards.
+  // Tab goes from the focused card to its own grip and menu, then leaves the cards. The select
+  // box joins them only while a selection is being made.
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Drag [A-Z]+-\d+$/)
-  await page.keyboard.press("Tab")
-  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Select [A-Z]+-\d+$/)
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Actions for [A-Z]+-\d+$/)
   await page.keyboard.press("Tab")

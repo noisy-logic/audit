@@ -73,7 +73,7 @@ export const FilterBar = (props: FilterBarProps) => {
         }))
   const applied = () => props.filters.filter((filter) => (props.active[filter.id] ?? []).length > 0)
   const pillHeight = () =>
-    props.size === "base" ? "h-9 pointer-coarse:min-h-11" : "h-6.5 pointer-coarse:min-h-11"
+    props.size === "base" ? "h-9 touch-hit" : "h-6.5 pointer-coarse:h-7 touch-hit"
   return (
     <div class={cx("flex flex-wrap items-center gap-2", props.class)} role="search">
       <Show when={props.views}>
@@ -120,7 +120,7 @@ export const FilterBar = (props: FilterBarProps) => {
               />
               <button
                 type="button"
-                class="flex h-full items-center justify-center rounded-e-full ps-1 pe-2 text-fg-subtle hover:bg-fill hover:text-fg pointer-coarse:min-w-11"
+                class="flex h-full items-center justify-center rounded-e-full ps-1 pe-2 text-fg-subtle hover:bg-fill hover:text-fg touch-hit"
                 aria-label={strings.remove(`${filter.label}: ${labels()}`)}
                 onClick={() => set(filter.id, [])}
               >
@@ -150,7 +150,7 @@ export const FilterBar = (props: FilterBarProps) => {
       <Show when={applied().length > 1}>
         <button
           type="button"
-          class="rounded-sm px-1 text-sm text-fg-subtle hover:text-fg hover:underline pointer-coarse:min-h-11"
+          class="rounded-sm px-1 text-sm text-fg-subtle hover:text-fg hover:underline touch-hit"
           onClick={() => props.onActiveChange({})}
         >
           {strings.clearFilters}

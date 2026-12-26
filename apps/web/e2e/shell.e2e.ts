@@ -97,7 +97,7 @@ test("opening a project slides to its view; Back returns to the workspace page",
   await page.getByRole("link", { name: "Back to workspace" }).click()
   await expect(page).toHaveURL(/\/projects$/)
   await expect(
-    view(page, "Workspace").getByRole("link", { name: "All projects", exact: true }),
+    view(page, "Workspace").getByRole("link", { name: "Projects", exact: true }),
   ).toHaveAttribute("aria-current", "page")
   await expect(view(page, "Project views")).toHaveCount(0)
 
@@ -111,7 +111,7 @@ test("a reload keeps the view of every section", async ({ page }) => {
   const project = await createProject(page, "Reload project")
   const cases: ReadonlyArray<readonly [string, string, string]> = [
     [`/p/${project.key}/board`, "Project views", "Board"],
-    ["/projects", "Workspace", "All projects"],
+    ["/projects", "Workspace", "Projects"],
   ]
   for (const [path, name, current] of cases) {
     await page.goto(path)

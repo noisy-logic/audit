@@ -35,6 +35,13 @@ export interface ProjectRecord {
   readonly deletedAt: Date | null
 }
 
+export interface ProjectTaskActivity {
+  readonly projectId: ProjectId
+  readonly openTaskCount: number
+  readonly overdueTaskCount: number
+  readonly lastChangedAt: Date
+}
+
 export interface ProjectTaskCounts {
   readonly taskCount: number
   readonly openTaskCount: number
@@ -201,6 +208,15 @@ export interface ProjectReadsShape {
     viewer: Actor,
     projectIds: ReadonlyArray<ProjectId>,
   ) => Effect.Effect<ReadonlyArray<ProjectDefaultBoard>>
+  /**
+   * Per project, over the live tasks the viewer can read: open ones, open ones due before `today`,
+   * and the last change to any; projects without such tasks are absent.
+   */
+  readonly listTaskActivity: (
+    viewer: Actor,
+    projectIds: ReadonlyArray<ProjectId>,
+    today: Date,
+  ) => Effect.Effect<ReadonlyArray<ProjectTaskActivity>>
   /** Live tasks of the project the viewer can read, and how many of them are not completed. */
   readonly countTasks: (viewer: Actor, projectId: ProjectId) => Effect.Effect<ProjectTaskCounts>
   /** These boards, soft-deleted ones included; unknown ids are absent. */

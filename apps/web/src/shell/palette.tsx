@@ -72,7 +72,11 @@ export const Palette = (props: PaletteProps) => {
     }))
     const keep = (item: CommandItem) => matchesQuery([item.label, ...(item.keywords ?? [])], words)
     return {
-      commands: [...pageSources().flatMap((source) => source()), ...props.commands()].filter(keep),
+      /** What the page offers (inside a project: that project's actions). */
+      page: pageSources()
+        .flatMap((source) => source())
+        .filter(keep),
+      commands: props.commands().filter(keep),
       places: [...props.places(), ...projectItems].filter(keep),
     }
   })
@@ -93,22 +97,24 @@ export const Palette = (props: PaletteProps) => {
     })),
   )
 
-  // With nothing typed: what was opened lately, the places, a few commands (rare ones such as
-  // signing out wait to be searched for). Typed: commands, places, then what the search found.
+  // With nothing typed: the page's own actions first (in a project, "Create task"), what was
+  // opened lately, the places, a few workspace commands (rare ones such as signing out wait to be
+  // searched for). Typed: commands, places, then what the search found.
   const groups = createMemo((): ReadonlyArray<CommandGroup> =>
     query().trim() === ""
       ? [
+          { label: t`Actions`, items: local().page },
           { label: t`Recent`, items: hitItems().slice(0, 5) },
           { label: t`Go to`, items: local().places.slice(0, 6) },
           {
             label: t`Commands`,
             items: local()
               .commands.filter((item) => !SEARCHED_ONLY.has(item.id))
-              .slice(0, 4),
+              .slice(0, 3),
           },
         ]
       : [
-          { label: t`Commands`, items: local().commands },
+          { label: t`Commands`, items: [...local().page, ...local().commands] },
           { label: t`Go to`, items: local().places },
           { label: t`Results`, items: searched() === query().trim() ? hitItems() : [] },
         ],

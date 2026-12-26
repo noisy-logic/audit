@@ -33,6 +33,7 @@ import {
   moveTaskMutation,
 } from "@audit/web-core/board/mutations"
 import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
+import { modKey } from "@audit/web-core/platform"
 import { registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { taskHref } from "@audit/web-core/entity-links"
 import {
@@ -68,6 +69,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  Suspense,
   type Accessor,
 } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
@@ -77,7 +79,7 @@ import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { TaskDetailView } from "../tasks/task-detail.tsx"
-import { TaskLoader } from "../tasks/task-loader.tsx"
+import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
 import { ColumnView } from "./board-column.tsx"
 import {
   duePresetOf,
@@ -247,10 +249,26 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
     requestAnimationFrame(attempt)
   }
 
+  /** The card last added to the selection, where a Shift+click run starts. */
+  let anchor: string | undefined
   const toggleSelected = (id: string, on: boolean) => {
     const next = new Set(selected())
     if (on) next.add(id)
     else next.delete(id)
+    if (on) anchor = id
+    setSelected(next)
+    announce(plural(next.size, { one: "# task selected", other: "# tasks selected" }))
+  }
+
+  /** Selects the cards between the anchor and `id` when they share a column, else just `id`. */
+  const selectRun = (id: string) => {
+    const column = locate(lanes(), id)
+    const lane = column === undefined ? undefined : lanes()[column]
+    const from = anchor === undefined ? -1 : (lane?.indexOf(anchor) ?? -1)
+    const to = lane?.indexOf(id) ?? -1
+    if (lane === undefined || from < 0 || to < 0) return toggleSelected(id, true)
+    const next = new Set(selected())
+    for (const card of lane.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(card)
     setSelected(next)
     announce(plural(next.size, { one: "# task selected", other: "# tasks selected" }))
   }
@@ -579,16 +597,21 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
     const key = openKey()
     return [...tasks().values()].find((task) => task.key === key)?.id
   }
-  // The open card scrolls into view beside the panel, sideways too.
+  /** The room the board leaves for the panel: from 1280 px, while a task is open. */
+  const panelRoom = () => (wide() && props.search().task !== undefined ? panelWidth() : 0)
+  // The open card scrolls into view beside the panel, sideways too, also when the panel's width
+  // changes. Two frames: the board takes its narrower width only once the panel is laid out.
   createEffect(
-    on(openId, (id) => {
+    on([openId, panelRoom], ([id]) => {
       if (id === undefined) return
       const column = locate(lanes(), id)
       if (column !== undefined) reveals.get(column)?.(id)
       requestAnimationFrame(() =>
-        document
-          .getElementById(`board-card-${id}`)
-          ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+        requestAnimationFrame(() =>
+          document
+            .getElementById(`board-card-${id}`)
+            ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+        ),
       )
     }),
   )
@@ -625,8 +648,7 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
     <div
       class="flex min-h-0 flex-1 flex-col"
       style={{
-        "padding-inline-end":
-          wide() && props.search().task !== undefined ? `${panelWidth()}px` : undefined,
+        "padding-inline-end": panelRoom() === 0 ? undefined : `${panelRoom()}px`,
       }}
     >
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
@@ -861,8 +883,14 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
                                 ...taskMenu(card()),
                               ]}
                               onMenuOpen={() => prefetchMenu(id)}
-                              onOpen={() => {
-                                if (!drag.consumedClick()) openTask(card().key)
+                              onOpen={(event) => {
+                                if (drag.consumedClick()) return
+                                // Ctrl/⌘+click adds a card to the selection, Shift+click the run
+                                // from the last one picked; a plain click opens the task.
+                                if (event.ctrlKey || event.metaKey)
+                                  toggleSelected(id, !selected().has(id))
+                                else if (event.shiftKey) selectRun(id)
+                                else openTask(card().key)
                               }}
                               onFocus={() => setActive(id)}
                               onTitleKey={(event) => titleKey(event, id)}
@@ -933,6 +961,8 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
         onOpenChange={(open) => {
           if (!open) update({ task: undefined, comment: undefined })
         }}
+        // A comment link focuses that comment once it is drawn, not the panel's first control.
+        focusOnOpen={props.search().comment === undefined}
         width={panelWidth()}
         onWidthChange={(width) => {
           setPanelWidth(width)
@@ -950,22 +980,26 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
           </LinkButton>
         }
       >
-        <Show when={props.search().task} keyed>
-          {(number) => (
-            <TaskLoader project={props.project} number={number}>
-              {(task) => (
-                <TaskDetailView
-                  task={task()}
-                  projectWritable={rights().write}
-                  members={members.data ?? []}
-                  labels={labels.data ?? []}
-                  columns={columns()}
-                  comment={props.search().comment}
-                />
-              )}
-            </TaskLoader>
-          )}
-        </Show>
+        {/* Solid Query suspends while a task first loads: the boundary is here, so the board
+            stays on screen behind the panel. */}
+        <Suspense fallback={<TaskSkeleton />}>
+          <Show when={props.search().task} keyed>
+            {(number) => (
+              <TaskLoader project={props.project} number={number}>
+                {(task) => (
+                  <TaskDetailView
+                    task={task()}
+                    projectWritable={rights().write}
+                    members={members.data ?? []}
+                    labels={labels.data ?? []}
+                    columns={columns()}
+                    comment={props.search().comment}
+                  />
+                )}
+              </TaskLoader>
+            )}
+          </Show>
+        </Suspense>
       </SidePanel>
       <NewTaskDialog
         open={props.search().new === "task" && editable()}
@@ -1063,8 +1097,14 @@ const BulkBar = (props: {
       aria-label={t`Selected tasks`}
       class="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-max items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion md:bottom-6"
     >
-      <span class="pe-2 text-base font-medium text-fg-strong tabular-nums">
-        {plural(props.count, { one: "# selected", other: "# selected" })}
+      <span class="flex flex-col pe-2">
+        <span class="text-base font-medium text-fg-strong tabular-nums">
+          {plural(props.count, { one: "# selected", other: "# selected" })}
+        </span>
+        {/* How to add more: the board shows no boxes until a selection starts. */}
+        <span class="text-xs text-fg-subtle max-md:hidden">
+          {t`${modKey()}+click or X adds a card, Shift+click a run`}
+        </span>
       </span>
       <Show when={props.editable}>
         <Menu

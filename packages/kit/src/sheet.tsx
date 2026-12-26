@@ -22,6 +22,8 @@ export type SidePanelProps = {
   width?: number
   /** Called while it is resized, so the page can keep room for it and remember the width. */
   onWidthChange?: (width: number) => void
+  /** Whether opening it focuses its first control; `false` when the page focuses a part of it. */
+  focusOnOpen?: boolean
 }
 
 /**
@@ -45,6 +47,9 @@ export const SidePanel = (props: SidePanelProps) => {
         <Base.Content
           id={id}
           ref={drag.surface}
+          onOpenAutoFocus={(event) => {
+            if (props.focusOnOpen === false) event.preventDefault()
+          }}
           onCloseAutoFocus={returnFocus}
           onInteractOutside={(event) => event.preventDefault()}
           class={cx(

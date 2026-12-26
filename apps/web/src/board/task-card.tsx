@@ -27,7 +27,7 @@ export interface TaskCardViewProps {
   readonly editable: boolean
   readonly menu: () => ReadonlyArray<MenuEntry>
   readonly onMenuOpen: () => void
-  readonly onOpen: () => void
+  readonly onOpen: (event: MouseEvent) => void
   readonly onFocus: () => void
   readonly onTitleKey: (event: KeyboardEvent) => void
   readonly onSelectedChange: (selected: boolean) => void
@@ -91,7 +91,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             "aria-current": props.open ? "true" : undefined,
             onFocus: () => props.onFocus(),
             onKeyDown: (event) => props.onTitleKey(event),
-            onClick: () => props.onOpen(),
+            onClick: (event: MouseEvent) => props.onOpen(event),
           }}
           selecting={props.selecting}
           grip={

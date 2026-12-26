@@ -10,24 +10,23 @@ import { entityActions } from "@audit/web-core/actions/entity"
 import {
   membersQuery,
   projectAccessQuery,
-  projectQuery,
   projectsQuery,
   sessionQuery,
 } from "@audit/web-core/queries"
-import { callApi } from "@audit/web-core/api"
-import { Avatar, AvatarGroup } from "@audit/kit/avatar"
-import { Skeleton } from "@audit/kit/skeleton"
-import type { BoardId } from "@audit/domain/ids"
+import { AvatarGroup } from "@audit/kit/avatar"
+import { formatDateTime } from "@audit/web-core/format"
+import { relativeTime } from "@audit/web-core/inbox"
+import Users from "lucide-solid/icons/users"
 import Lock from "lucide-solid/icons/lock"
 import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
-import { t } from "@lingui/core/macro"
+import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate, useRouter } from "@tanstack/solid-router"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Pin from "lucide-solid/icons/pin"
 import PinOff from "lucide-solid/icons/pin-off"
 import Plus from "lucide-solid/icons/plus"
-import { createMemo, createSignal, Show } from "solid-js"
+import { createMemo, createSignal, Show, Suspense } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
 import { fromStore } from "../lib/reactive.ts"
 import { hasScreen } from "../shell/nav.ts"
@@ -48,6 +47,7 @@ export const ProjectsPage = (props: {
   const router = useRouter()
   const navigate = useNavigate()
   const projects = useQuery(() => projectsQuery)
+  const members = useQuery(() => membersQuery)
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
   const pinned = fromStore(pinnedProjects)
   const [search, setSearch] = createSignal("")
@@ -213,7 +213,9 @@ export const ProjectsPage = (props: {
                     width: "w-28",
                     align: "end",
                     phone: "labelled",
-                    cell: (project) => <OpenTasks project={project} />,
+                    cell: (project) => (
+                      <span class="tabular-nums">{project.activity?.openTaskCount ?? "—"}</span>
+                    ),
                   },
                   {
                     id: "overdue",
@@ -221,21 +223,55 @@ export const ProjectsPage = (props: {
                     width: "w-24",
                     align: "end",
                     phone: "labelled",
-                    cell: (project) => <Overdue project={project} />,
+                    cell: (project) => {
+                      const count = project.activity?.overdueTaskCount ?? 0
+                      return (
+                        <span
+                          class={cx(
+                            "tabular-nums",
+                            count > 0 ? "font-medium text-danger" : "text-fg-subtle",
+                          )}
+                        >
+                          {count}
+                        </span>
+                      )
+                    },
                   },
                   {
                     id: "lead",
                     header: t`Lead`,
                     width: "w-44",
                     phone: "hidden",
-                    cell: (project) => <Lead project={project} />,
+                    cell: (project) => <Lead project={project} members={members.data ?? []} />,
                   },
                   {
                     id: "people",
                     header: t`People`,
                     width: "w-32",
                     phone: "hidden",
-                    cell: (project) => <People project={project} />,
+                    cell: (project) => <People project={project} members={members.data ?? []} />,
+                  },
+                  {
+                    id: "activity",
+                    header: t`Last activity`,
+                    width: "w-32",
+                    phone: "hidden",
+                    cell: (project) => (
+                      <Show
+                        when={project.activity}
+                        fallback={<span class="text-fg-subtle">—</span>}
+                      >
+                        {(activity) => (
+                          <time
+                            class="text-fg-subtle"
+                            datetime={activity().lastActivityAt.toISOString()}
+                            title={formatDateTime(activity().lastActivityAt)}
+                          >
+                            {relativeTime(activity().lastActivityAt, new Date(), "short")}
+                          </time>
+                        )}
+                      </Show>
+                    ),
                   },
                 ]}
                 rowMenu={menu}
@@ -260,60 +296,16 @@ export const ProjectsPage = (props: {
   )
 }
 
-/** "Today" as the server's date filters read it: the UTC calendar day. */
-const today = () => new Date().toISOString().slice(0, 10)
+type Member = { readonly userId: string; readonly displayName: string }
 
-const OpenTasks = (props: { project: ProjectSummary }) => {
-  const detail = useQuery(() => ({ ...projectQuery(props.project.id), staleTime: 60_000 }))
-  return (
-    <span class="tabular-nums">
-      <Show when={detail.data} fallback={<Skeleton class="ms-auto h-3 w-6" />}>
-        {(found) => found().openTaskCount}
-      </Show>
-    </span>
-  )
-}
-
-/** Open tasks past their due date, red when there are any. */
-const Overdue = (props: { project: ProjectSummary }) => {
-  const boardId = () => props.project.defaultBoardId
-  const counts = useQuery(() => ({
-    queryKey: ["board", boardId(), "view", "overdue", today()] as const,
-    queryFn: () =>
-      callApi((api) =>
-        api.tasks.board({
-          params: { boardId: boardId() as BoardId },
-          query: { dueBefore: today(), completed: false, limit: 1 },
-        }),
-      ),
-    enabled: boardId() !== null,
-    staleTime: 60_000,
-  }))
-  const count = () => counts.data?.columns.reduce((sum, column) => sum + column.taskCount, 0)
-  return (
-    <Show when={count() !== undefined} fallback={<Skeleton class="ms-auto h-3 w-6" />}>
-      <span
-        class={cx(
-          "tabular-nums",
-          (count() ?? 0) > 0 ? "font-medium text-danger" : "text-fg-subtle",
-        )}
-      >
-        {count()}
-      </span>
-    </Show>
-  )
-}
-
-const Lead = (props: { project: ProjectSummary }) => {
-  const detail = useQuery(() => ({ ...projectQuery(props.project.id), staleTime: 60_000 }))
-  const members = useQuery(() => membersQuery)
+const Lead = (props: { project: ProjectSummary; members: ReadonlyArray<Member> }) => {
   const name = () =>
-    members.data?.find((member) => member.userId === detail.data?.leadUserId)?.displayName
+    props.members.find((member) => member.userId === props.project.leadUserId)?.displayName
   return (
     <Show when={name()} fallback={<span class="text-fg-subtle">—</span>}>
       {(lead) => (
         <span class="inline-flex min-w-0 items-center gap-2">
-          <Avatar name={lead()} size="xs" />
+          <AvatarGroup people={[{ name: lead() }]} size="xs" />
           <span class="truncate">{lead()}</span>
         </span>
       )}
@@ -321,23 +313,43 @@ const Lead = (props: { project: ProjectSummary }) => {
   )
 }
 
-/** The people given access to the project by name (teams and roles count for more). */
-const People = (props: { project: ProjectSummary }) => {
-  const access = useQuery(() => ({ ...projectAccessQuery(props.project.id), staleTime: 60_000 }))
+/**
+ * Who works on the project besides its lead: a project open to the workspace counts its members;
+ * a restricted one shows the people added to it, four faces and then a number.
+ */
+/** Solid Query suspends while the access list first loads: only this cell waits for it. */
+const People = (props: { project: ProjectSummary; members: ReadonlyArray<Member> }) => (
+  <Suspense fallback={<span class="text-fg-subtle">—</span>}>
+    <PeopleNow project={props.project} members={props.members} />
+  </Suspense>
+)
+
+const PeopleNow = (props: { project: ProjectSummary; members: ReadonlyArray<Member> }) => {
+  const restricted = () => props.project.visibility === "restricted"
+  const access = useQuery(() => ({
+    ...projectAccessQuery(props.project.id),
+    enabled: restricted() && !props.project.metadataOnly,
+    staleTime: 60_000,
+  }))
   const people = () =>
     (access.data ?? [])
-      .filter((entry) => entry.principalType === "user")
+      .filter(
+        (entry) => entry.principalType === "user" && entry.principalId !== props.project.leadUserId,
+      )
       .map((entry) => ({ name: entry.principalName }))
   return (
     <Show
-      when={people().length > 0}
+      when={restricted()}
       fallback={
-        <span class="text-fg-subtle">
-          {props.project.visibility === "workspace" ? t`Everyone` : "—"}
+        <span class="inline-flex items-center gap-1.5 text-fg-subtle tabular-nums">
+          <Users size={14} aria-hidden="true" />
+          <span>{plural(props.members.length, { one: "# member", other: "# members" })}</span>
         </span>
       }
     >
-      <AvatarGroup people={people()} max={4} size="xs" />
+      <Show when={people().length > 0} fallback={<span class="text-fg-subtle">—</span>}>
+        <AvatarGroup people={people()} max={4} size="xs" />
+      </Show>
     </Show>
   )
 }

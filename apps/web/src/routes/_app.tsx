@@ -4,7 +4,7 @@ import { projectsQuery, sessionQuery } from "@audit/web-core/queries"
 import { registerBuiltInRealtime } from "@audit/web-core/realtime/builtin"
 import { startRealtime } from "@audit/web-core/realtime/connection"
 import { quickFindQuery } from "@audit/web-core/search"
-import { useQuery, useQueryClient } from "@tanstack/solid-query"
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createFileRoute, Outlet, redirect } from "@tanstack/solid-router"
 import { createEffect, onCleanup, onMount } from "solid-js"
 import { followLocale } from "../lib/locale.ts"
@@ -13,38 +13,48 @@ import { AppShell } from "../shell/app-shell.tsx"
 /** The longest the shell waits for the sidebar's projects and recents after the session. */
 const SIDEBAR_WAIT_MS = 400
 
-/** Every page under it needs a session; without one the person signs in first. */
+/**
+ * Every page under it needs a session; without one the person signs in first. It runs on every
+ * navigation, a change of the address's search included: once the session is in the cache it
+ * answers at once, without a promise, so the page stays on screen instead of waiting for it.
+ */
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async ({ context, location }) => {
-    // The sidebar's lists, alongside the session: in before the shell first renders, so the
-    // groups under them never move down when they arrive. Tried once: the sidebar asks again.
-    const sidebar = Promise.all([
-      context.queryClient
-        .ensureQueryData({ ...quickFindQuery(""), retry: false })
-        .catch(() => undefined),
-      context.queryClient
-        .ensureQueryData({ ...projectsQuery, retry: false })
-        .catch(() => undefined),
-    ])
-    const me = await context.queryClient.fetchQuery(sessionQuery).catch(() => null)
-    if (me === null) {
-      throw redirect({
-        to: "/sign-in",
-        search: location.pathname === "/" ? {} : { redirect: location.href },
-      })
-    }
-    // Before anything renders: the stores read this person's pins and layout.
-    setStoragePerson(me.userId)
-    // Never longer than a moment after the session, and not at all offline.
-    if (isOnline()) {
-      const waited = Promise.withResolvers<void>()
-      window.setTimeout(waited.resolve, SIDEBAR_WAIT_MS)
-      await Promise.race([sidebar, waited.promise])
-    }
-    return { me }
+  beforeLoad: ({ context, location }) => {
+    const known = context.queryClient.getQueryData(sessionQuery.queryKey)
+    if (known !== undefined && known !== null) return { me: known }
+    return firstLoad(context.queryClient, location)
   },
   component: AppLayout,
 })
+
+/** The first load: the session, and the sidebar's lists when they come quickly. */
+const firstLoad = async (
+  queryClient: QueryClient,
+  location: { readonly pathname: string; readonly href: string },
+) => {
+  // The sidebar's lists, alongside the session: in before the shell first renders, so the
+  // groups under them never move down when they arrive. Tried once: the sidebar asks again.
+  const sidebar = Promise.all([
+    queryClient.ensureQueryData({ ...quickFindQuery(""), retry: false }).catch(() => undefined),
+    queryClient.ensureQueryData({ ...projectsQuery, retry: false }).catch(() => undefined),
+  ])
+  const me = await queryClient.fetchQuery(sessionQuery).catch(() => null)
+  if (me === null) {
+    throw redirect({
+      to: "/sign-in",
+      search: location.pathname === "/" ? {} : { redirect: location.href },
+    })
+  }
+  // Before anything renders: the stores read this person's pins and layout.
+  setStoragePerson(me.userId)
+  // Never longer than a moment after the session, and not at all offline.
+  if (isOnline()) {
+    const waited = Promise.withResolvers<void>()
+    window.setTimeout(waited.resolve, SIDEBAR_WAIT_MS)
+    await Promise.race([sidebar, waited.promise])
+  }
+  return { me }
+}
 
 function AppLayout() {
   const queryClient = useQueryClient()

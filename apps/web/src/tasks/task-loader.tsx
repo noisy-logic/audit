@@ -6,13 +6,24 @@ import { keys, taskDetailQuery } from "@audit/web-core/queries"
 import { taskByNumberQuery } from "@audit/web-core/tasks/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
-import { createEffect, Match, Switch, type Accessor, type JSX } from "solid-js"
+import { createEffect, For, Match, Switch, type Accessor, type JSX } from "solid-js"
 
 /**
  * Loads the task numbered `number` in the project and keeps it current: the number finds it
  * once, then the task's own entry follows realtime changes. A task that does not exist, or is
  * hidden from the person, says so at once instead of asking again.
  */
+/** A task while it loads: its title and property rows, in their places. */
+export const TaskSkeleton = () => (
+  <div aria-busy="true" class="flex flex-col gap-5">
+    <Skeleton class="h-7 w-3/4" />
+    <div class="flex flex-col gap-px">
+      <For each={[0, 1, 2, 3, 4]}>{() => <Skeleton class="h-8.5" />}</For>
+    </div>
+    <SkeletonText lines={4} />
+  </div>
+)
+
 export const TaskLoader = (props: {
   project: ProjectSummary
   number: number
@@ -46,16 +57,7 @@ export const TaskLoader = (props: {
         </p>
       </Match>
       <Match when={true}>
-        <div aria-busy="true" class="flex flex-col gap-5">
-          <Skeleton class="h-7 w-3/4" />
-          <div class="grid grid-cols-2 gap-3">
-            <Skeleton class="h-14" />
-            <Skeleton class="h-14" />
-            <Skeleton class="h-14" />
-            <Skeleton class="h-14" />
-          </div>
-          <SkeletonText lines={4} />
-        </div>
+        <TaskSkeleton />
       </Match>
     </Switch>
   )

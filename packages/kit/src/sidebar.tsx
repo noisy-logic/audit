@@ -8,9 +8,11 @@ import {
   createContext,
   createSignal,
   createUniqueId,
+  Match,
   onCleanup,
   onMount,
   Show,
+  Switch,
   useContext,
   type Accessor,
   type JSX,
@@ -240,11 +242,17 @@ export type SidebarItemProps = {
   onOpenChange?: (open: boolean) => void
 }
 
-/** A 34 px row: 16 px icon, 12 px gap, 13 px medium label; `tint` on hover and when current. */
+/**
+ * A 34 px row: 16 px icon, 12 px gap, 13 px medium label; `tint` on hover and when current. With
+ * sub-rows and `href` the row is a link and a chevron at its end opens and closes them; with
+ * sub-rows only, the whole row does.
+ */
 export const SidebarItem = (props: SidebarItemProps) => {
   const sidebar = useSidebar()
+  const strings = useStrings()
   const subId = createUniqueId()
-  const content = () => (
+  const nested = () => props.children !== undefined
+  const content = (chevron: boolean) => (
     <>
       {props.icon && <props.icon size={16} aria-hidden="true" class={navIcon} />}
       <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
@@ -255,7 +263,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
           {props.badge}
         </Badge>
       </Show>
-      <Show when={sidebar.wide() && props.children !== undefined}>
+      <Show when={chevron && sidebar.wide() && nested()}>
         <ChevronRight
           size={16}
           aria-hidden="true"
@@ -264,37 +272,62 @@ export const SidebarItem = (props: SidebarItemProps) => {
       </Show>
     </>
   )
+  const link = (withToggle: boolean) => (
+    <a
+      href={props.href}
+      class={cx(navRow, withToggle && "pe-9")}
+      aria-current={props.current ? "page" : undefined}
+      onClick={() => props.onClick?.()}
+    >
+      {content(false)}
+    </a>
+  )
   return (
     <li>
-      <Show
-        when={props.children === undefined && props.href !== undefined}
-        fallback={
+      <Switch>
+        <Match when={props.href !== undefined && !nested()}>{link(false)}</Match>
+        <Match when={props.href !== undefined && nested()}>
+          <div class="relative">
+            {link(sidebar.wide())}
+            <Show when={sidebar.wide()}>
+              <button
+                type="button"
+                class={cx(
+                  iconButton("ghost", "xs"),
+                  "absolute end-1.5 top-1/2 -translate-y-1/2 text-fg-subtle",
+                )}
+                aria-label={
+                  props.open
+                    ? strings.collapseColumn(props.label)
+                    : strings.expandColumn(props.label)
+                }
+                aria-expanded={props.open === true}
+                aria-controls={props.open ? subId : undefined}
+                onClick={() => props.onOpenChange?.(!props.open)}
+              >
+                <ChevronRight
+                  size={16}
+                  aria-hidden="true"
+                  class={cx("shrink-0", props.open && "rotate-90")}
+                />
+              </button>
+            </Show>
+          </div>
+        </Match>
+        <Match when={true}>
           <button
             type="button"
             class={navRow}
             aria-current={props.current ? "page" : undefined}
-            aria-expanded={props.children !== undefined ? props.open === true : undefined}
-            aria-controls={
-              props.children !== undefined && props.open && sidebar.wide() ? subId : undefined
-            }
-            onClick={() =>
-              props.children !== undefined ? props.onOpenChange?.(!props.open) : props.onClick?.()
-            }
+            aria-expanded={nested() ? props.open === true : undefined}
+            aria-controls={nested() && props.open && sidebar.wide() ? subId : undefined}
+            onClick={() => (nested() ? props.onOpenChange?.(!props.open) : props.onClick?.())}
           >
-            {content()}
+            {content(true)}
           </button>
-        }
-      >
-        <a
-          href={props.href}
-          class={navRow}
-          aria-current={props.current ? "page" : undefined}
-          onClick={() => props.onClick?.()}
-        >
-          {content()}
-        </a>
-      </Show>
-      <Show when={props.children !== undefined && props.open && sidebar.wide()}>
+        </Match>
+      </Switch>
+      <Show when={nested() && props.open && sidebar.wide()}>
         <ul
           id={subId}
           class="relative mt-px flex flex-col gap-px ps-7 before:absolute before:inset-y-0 before:left-4.5 before:w-px before:bg-line"

@@ -76,3 +76,31 @@ describe("restricted boards in project reads", () => {
     expect(ownerDetail.taskCount).toBe(4)
   })
 })
+
+describe("project activity in the project list", () => {
+  test("counts open and overdue tasks the caller can read, and dates the last change", async () => {
+    const longAgo = new Date("2020-01-15T00:00:00Z")
+    await runAs(
+      database,
+      owner.actor,
+    )(createTask.execute({ boardId: openBoardId, title: "Late", dueAt: longAgo }))
+    await runAs(
+      database,
+      owner.actor,
+    )(createTask.execute({ boardId: secretBoardId, title: "Late secret", dueAt: longAgo }))
+    const before = Date.now() - 60_000
+
+    const forMember = (await runAs(database, member.actor)(sidebarProjects())).find(
+      (item) => item.id === projectId,
+    )
+    expect(forMember?.activity?.openTaskCount).toBe(2)
+    expect(forMember?.activity?.overdueTaskCount).toBe(1)
+    expect(forMember?.activity?.lastActivityAt.getTime()).toBeGreaterThan(before)
+
+    const forOwner = (await runAs(database, owner.actor)(sidebarProjects())).find(
+      (item) => item.id === projectId,
+    )
+    expect(forOwner?.activity?.openTaskCount).toBe(6)
+    expect(forOwner?.activity?.overdueTaskCount).toBe(2)
+  })
+})

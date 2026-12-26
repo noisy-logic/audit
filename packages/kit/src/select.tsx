@@ -291,13 +291,11 @@ export const MultiSelect = (props: MultiSelectProps) => {
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5">
               <For each={state.selectedOptions()}>
                 {(option) => (
-                  <span
-                    class={cx(badge("neutral"), "pe-0.5 pointer-coarse:h-11 pointer-coarse:ps-3")}
-                  >
+                  <span class={cx(badge("neutral"), "pe-0.5")}>
                     {option.label}
                     <button
                       type="button"
-                      class="inline-flex size-4 items-center justify-center rounded-full hover:bg-fill pointer-coarse:size-11"
+                      class="inline-flex size-4 items-center justify-center rounded-full hover:bg-fill touch-hit"
                       aria-label={strings.remove(option.label)}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={() => state.remove(option)}

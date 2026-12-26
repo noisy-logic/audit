@@ -333,3 +333,21 @@
     color: SelectedItemText;
   }
 }
+
+/* A 44 px touch target around a smaller control (a 28 px pill, a chip's ×) on touch screens: the
+   control keeps its look and an invisible box takes the tap. */
+@utility touch-hit {
+  @media (pointer: coarse) {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}

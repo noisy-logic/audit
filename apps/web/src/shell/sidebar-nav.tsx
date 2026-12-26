@@ -120,6 +120,7 @@ const EntryGroups = (props: {
                         {(rows) => (
                           <NestedItem
                             label={entry.label()}
+                            href={entryPath(entry, props.projectKey)}
                             icon={navIcon(entry.icon)}
                             current={isEntryActive(entry, props.pathname, props.projectKey)}
                           >
@@ -157,18 +158,20 @@ const ItemRow = (props: { href: string; title: string; area: string; current: bo
 /** How many projects the sidebar lists under Projects; the rest are one click away. */
 const SHOWN_PROJECTS = 8
 
-/** An entry with sub-rows: a 34 px row that opens and closes them, remembered on this device. */
+/** An entry with sub-rows: its link, and a chevron that shows or hides them, remembered here. */
 const NestedItem = (props: {
   label: string
+  href: string
   icon: Icon
   current: boolean
   children: JSX.Element
 }) => {
-  const key = `audit.sidebar.open.${props.label}`
+  const key = `audit.sidebar.open.${props.href}`
   const [open, setOpen] = createSignal(localStorage.getItem(key) !== "false")
   return (
     <SidebarItem
       label={props.label}
+      href={props.href}
       icon={props.icon}
       current={props.current}
       open={open()}
@@ -204,11 +207,10 @@ const ProjectRows = (props: {
           />
         )}
       </For>
-      <SidebarSubItem
-        label={t`All projects`}
-        href="/projects"
-        current={props.pathname === "/projects"}
-      />
+      {/* Projects itself is the full list; this row only says some are not shown above. */}
+      <Show when={ordered().length > SHOWN_PROJECTS}>
+        <SidebarSubItem label={t`All projects`} href="/projects" />
+      </Show>
     </>
   )
 }

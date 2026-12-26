@@ -233,40 +233,33 @@ export const BoardCard = (props: BoardCardProps) => {
         props.class,
       )}
     >
-      <h3 class="text-base font-medium text-fg-strong">
-        {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
-        <Show
-          when={props.titleButton}
-          fallback={
-            <a href={props.href} class={cardTitle}>
-              {props.title}
-            </a>
-          }
-        >
-          {(attributes) => (
-            <button type="button" {...attributes()} class={cx(cardTitle, "text-start")}>
-              {props.title}
-            </button>
-          )}
+      <div class="flex items-start gap-2">
+        <h3 class="min-w-0 flex-1 text-base font-medium text-fg-strong">
+          {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
+          <Show
+            when={props.titleButton}
+            fallback={
+              <a href={props.href} class={cardTitle}>
+                {props.title}
+              </a>
+            }
+          >
+            {(attributes) => (
+              <button type="button" {...attributes()} class={cx(cardTitle, "text-start")}>
+                {props.title}
+              </button>
+            )}
+          </Show>
+        </h3>
+        {/* While a selection is being made every card shows its box, before the title (after it
+            in the tab order: the title stays the card's first stop). */}
+        <Show when={props.selecting && props.select}>
+          <div class="relative z-10 order-first flex h-5 shrink-0 items-center">{props.select}</div>
         </Show>
-      </h3>
+      </div>
       <Show when={props.grip}>
         <div class="absolute end-1.5 top-1.5 z-10 has-focus-visible:rounded-md has-focus-visible:bg-surface has-focus-visible:shadow-lg has-focus-visible:ring-1 has-focus-visible:ring-line">
           {props.grip}
-        </div>
-      </Show>
-      <Show when={props.select}>
-        <div
-          class={cx(
-            "group/edge absolute inset-y-0 -start-2.5 z-10 flex w-5 items-start pt-3",
-            "[&>*]:opacity-0 hover:[&>*]:opacity-100 has-focus-visible:[&>*]:opacity-100",
-            // Touch has no hover: the box waits until something is selected (from a card's menu).
-            props.selecting || props.selected
-              ? "[&>*]:opacity-100"
-              : "pointer-coarse:pointer-events-none",
-          )}
-        >
-          {props.select}
         </div>
       </Show>
       <Show when={props.tags?.length}>
@@ -313,12 +306,22 @@ export const BoardCard = (props: BoardCardProps) => {
             </span>
           )}
         </Show>
-        <span class="ms-auto flex items-center gap-1">
+        {/* The people sit flush at the end; under the pointer or with focus the "…" takes their
+            place, so nothing on the line moves. Touch has no hover: there the menu sits beside them. */}
+        <span class="relative ms-auto flex items-center gap-1">
           <Show when={props.people?.length}>
-            <AvatarGroup people={props.people ?? []} max={3} size="xs" />
+            <span
+              class={cx(
+                "flex transition-opacity duration-150",
+                props.menu !== undefined &&
+                  "group-hover/card:opacity-0 group-focus-within/card:opacity-0 group-has-[[aria-expanded=true]]/card:opacity-0 pointer-coarse:opacity-100!",
+              )}
+            >
+              <AvatarGroup people={props.people ?? []} max={3} size="xs" />
+            </span>
           </Show>
           <Show when={props.menu}>
-            <span class="flex opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100">
+            <span class="absolute end-0 top-1/2 flex -translate-y-1/2 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:static pointer-coarse:translate-y-0 pointer-coarse:opacity-100">
               {props.menu}
             </span>
           </Show>
