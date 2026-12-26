@@ -618,12 +618,14 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                   body: notification.body ?? null,
                   path: notification.path,
                   groupKey: notification.groupKey ?? randomUUID(),
-                }),
+                  kind: null,
+                  entityId: null,
+                }).pipe(Effect.asVoid),
               ),
           },
           realtime: {
             publish: (userId, topic, data) =>
-              run(publishComponentRealtime(id, userId, topic, data)),
+              run(publishComponentRealtime(id, { to: "user", userId }, topic, data)),
           },
           search: {
             provide: (provider) => register("search provider", () => (entry.search = provider)),

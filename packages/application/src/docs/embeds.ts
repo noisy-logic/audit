@@ -11,6 +11,7 @@ import { sliceSection } from "@audit/editor/section"
 import { jsonToText } from "@audit/editor/text"
 import { Effect } from "effect"
 import { FileReads } from "../files/ports.ts"
+import { itemRoutes } from "../items.ts"
 import { maskRichText, ReferenceStore } from "../references.ts"
 import { DocsReads } from "./ports.ts"
 
@@ -33,12 +34,7 @@ export const readEmbeds = (targets: ReadonlyArray<EmbedTarget>) =>
     const live = new Map(
       rows.filter((row) => row.deletedAt === null && visible.has(row.id)).map((r) => [r.id, r]),
     )
-    const routes = new Map(
-      (live.size === 0 ? [] : yield* store.findRoutes([...live.keys()])).map((route) => [
-        route.id,
-        route,
-      ]),
-    )
+    const routes = yield* itemRoutes([...live.values()])
     const contents = new Map<EntityId, unknown>()
     return yield* Effect.forEach(targets, (target) =>
       Effect.gen(function* () {
@@ -75,7 +71,8 @@ export const readEmbeds = (targets: ReadonlyArray<EmbedTarget>) =>
           targetId,
           anchor,
           type: row.type,
-          title: row.title,
+          title: route?.title ?? row.title,
+          ...(route?.href == null ? {} : { href: route.href }),
           ...(key === undefined ? {} : { key }),
           ...(route?.projectKey == null ? {} : { projectKey: route.projectKey }),
           ...(route?.number == null ? {} : { number: route.number }),

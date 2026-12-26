@@ -8,6 +8,7 @@ import type { NotificationId } from "@audit/domain/ids"
 import { translate } from "@audit/i18n/server"
 import { Effect } from "effect"
 import { Authz } from "../authz.ts"
+import { ItemTypeStore } from "../items.ts"
 import { channelEnabled, type NotificationChannel } from "./notify.ts"
 import { Mailer } from "./mail.ts"
 import { NotificationStore } from "./ports.ts"
@@ -90,10 +91,19 @@ export const deliverNotification = (input: {
     }
     const enabled = yield* channelEnabled(userId, row.kind, input.channel)
     if (!enabled) return
+    // A component's kind goes quiet while its component is not enabled.
+    if (
+      row.kind.includes(":") &&
+      (yield* (yield* ItemTypeStore).findActiveNotificationKind(row.kind)) === undefined
+    ) {
+      return
+    }
     const locale = yield* recipientLocale(userId)
     const account = yield* store.findAccount(userId)
     const actor = row.actorId ? ((yield* store.findAccount(row.actorId))?.name ?? "") : ""
-    const component = row.kind === "component" ? componentMessage(row.payload) : null
+    // `component` and a component's own kinds (`<component>:<kind>`) carry their text and page.
+    const component =
+      row.kind === "component" || row.kind.includes(":") ? componentMessage(row.payload) : null
     const message = component ?? render(row.kind, row.payload, actor, locale)
     if (input.channel === "push") {
       const subscriptions = yield* store.listPushSubscriptions(userId)

@@ -1,3 +1,4 @@
+import type { EntityType } from "@audit/domain/entity"
 import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
 import { ReindexResult, ReindexStatus } from "@audit/domain/search/schema"
 import { isJsonNode } from "@audit/editor/json"
@@ -9,6 +10,7 @@ import { embeddingSyncJob, writeChunks } from "../ai/sync.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { syncDocLinks, syncDocReferences } from "../docs/links.ts"
+import { ItemResolvers } from "../items.ts"
 import { syncContentReferences } from "../references.ts"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Transactions } from "../shared/transactions.ts"
@@ -52,6 +54,8 @@ const searchText = (source: IndexSource): string => {
       return source.bodyText
     case "doc":
       return jsonToSharedText(isJsonNode(source.content) ? source.content : null)
+    case "component":
+      return source.text
   }
 }
 
@@ -64,6 +68,7 @@ const CHUNKED: Readonly<Record<IndexSource["kind"], boolean>> = {
   comment: false,
   project: false,
   channel: false,
+  component: false,
 }
 
 /**
@@ -80,7 +85,8 @@ export const rederiveSource = (source: IndexSource, index = false) =>
     const store = yield* SearchStore
     const id = source.id as EntityId
     const text = searchText(source)
-    yield* store.updateSearchText(source.id, text)
+    if (source.kind === "component") yield* store.updateTitleAndText(source.id, source.title, text)
+    else yield* store.updateSearchText(source.id, text)
     switch (source.kind) {
       case "doc": {
         const json = isJsonNode(source.content) ? source.content : EMPTY_DOC
@@ -121,22 +127,70 @@ const rederiveAll = (sources: ReadonlyArray<IndexSource>) =>
     )
   })
 
+/**
+ * What the reindex walks: core's kinds, then each component type whose resolver indexes its items
+ * on this instance.
+ */
+const sourceKinds = Effect.gen(function* () {
+  const resolvers = yield* ItemResolvers
+  const componentTypes = resolvers.indexing().flatMap((resolver) => resolver.types)
+  return [...INDEX_SOURCE_KINDS, ...componentTypes]
+})
+
+/**
+ * One page of sources of `kind` after `afterId`, and the id to continue after (`null` once the
+ * page was the last). A component type's page is its ids, with the title and text its resolver
+ * gives them; ids it skips keep what they had.
+ */
+const pageSources = (
+  kind: (typeof INDEX_SOURCE_KINDS)[number] | EntityType,
+  afterId: string | null,
+  limit: number,
+  projectId?: ProjectId,
+) =>
+  Effect.gen(function* () {
+    const store = yield* SearchStore
+    const core = INDEX_SOURCE_KINDS.find((known) => known === kind)
+    if (core !== undefined) {
+      const sources = yield* store.listIndexSources(core, afterId, limit, projectId)
+      return { sources, next: sources.length < limit ? null : sources.at(-1)!.id }
+    }
+    const ids = yield* store.listEntityIds(kind, afterId, limit, projectId)
+    const index = (yield* ItemResolvers).forType(kind)?.index
+    const items = ids.length === 0 || index === undefined ? [] : yield* index(ids)
+    const sources = items.map((item): IndexSource => ({
+      kind: "component",
+      id: item.id,
+      title: item.title,
+      text: item.text,
+    }))
+    return { sources, next: ids.length < limit ? null : ids.at(-1)! }
+  })
+
+/**
+ * A component's items indexed again from what their type's resolver gives now: the call a
+ * component makes after it changes them, inside its own transaction.
+ */
+export const indexItems = (type: EntityType, ids: ReadonlyArray<EntityId>) =>
+  Effect.gen(function* () {
+    const index = (yield* ItemResolvers).forType(type)?.index
+    if (index === undefined || ids.length === 0) return
+    for (const item of yield* index(ids)) {
+      yield* rederiveSource({ kind: "component", id: item.id, title: item.title, text: item.text })
+    }
+  })
+
 /** Every entity `projectId` holds, derived again: a restored project comes back up to date. */
 export const rederiveProject = (projectId: ProjectId) =>
   Effect.gen(function* () {
-    const store = yield* SearchStore
-    for (const kind of INDEX_SOURCE_KINDS) {
+    for (const kind of yield* sourceKinds) {
       let afterId: string | null = null
       while (true) {
-        const sources: ReadonlyArray<IndexSource> = yield* store.listIndexSources(
-          kind,
-          afterId,
-          REINDEX_BATCH_SIZE,
-          projectId,
-        )
-        for (const source of sources) yield* rederiveSource(source, true)
-        if (sources.length < REINDEX_BATCH_SIZE) break
-        afterId = sources.at(-1)!.id
+        const page: { readonly sources: ReadonlyArray<IndexSource>; readonly next: string | null } =
+          yield* pageSources(kind, afterId, REINDEX_BATCH_SIZE, projectId)
+        for (const source of page.sources) yield* rederiveSource(source, true)
+        if (page.next === null) break
+        afterId = page.next
       }
     }
   })
@@ -179,14 +233,12 @@ export const reindexSearchInBatches = (
     let updated = 0
     let failed = 0
     let retryable = 0
-    for (const kind of INDEX_SOURCE_KINDS) {
+    for (const kind of yield* sourceKinds) {
       let afterId: string | null = null
       while (true) {
-        const sources: ReadonlyArray<IndexSource> = yield* store.listIndexSources(
-          kind,
-          afterId,
-          batchSize,
-        )
+        const page: { readonly sources: ReadonlyArray<IndexSource>; readonly next: string | null } =
+          yield* pageSources(kind, afterId, batchSize)
+        const sources = page.sources
         const batch = yield* Effect.exit(rederiveAll(sources))
         if (Exit.isSuccess(batch)) updated += sources.length
         else {
@@ -205,8 +257,8 @@ export const reindexSearchInBatches = (
             )
           }
         }
-        if (sources.length < batchSize) break
-        afterId = sources.at(-1)!.id
+        if (page.next === null) break
+        afterId = page.next
       }
     }
     if (retryable > 0 && !lastTry) return yield* new ReindexIncomplete({ failed: retryable })

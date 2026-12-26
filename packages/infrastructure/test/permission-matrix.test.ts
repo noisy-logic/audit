@@ -1,10 +1,13 @@
 /**
  * Generated permission matrix: workspace roles and grant paths × project visibility × restricted
- * container × restricted item × node depth × action. The expected outcome comes from an oracle that
- * implements the plan's rules directly, independent of the SQL in `access.ts`.
+ * container × restricted item × node depth × action, for core's board and task and for a component's
+ * container and item type (`test:box`, `test:note`), registered through the item type registry. The
+ * expected outcome comes from an oracle that implements the plan's rules directly, independent of
+ * the SQL in `access.ts`.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { Authz } from "@audit/application/authz"
+import { registerComponentItemTypes } from "@audit/application/items"
 import type { EntityId } from "@audit/domain/ids"
 import { Db } from "@audit/infrastructure/database"
 import { visibilityCondition } from "@audit/infrastructure/persistence/authz"
@@ -30,7 +33,8 @@ type Principal =
   | "guestGranted"
   | "teamMember"
   | "boardManager"
-type Node = "project" | "board" | "task" | "subtask"
+type Node = "project" | "board" | "task" | "subtask" | "box" | "note"
+const NODES: ReadonlyArray<Node> = ["project", "board", "task", "subtask", "box", "note"]
 
 interface Case {
   readonly visibility: "workspace" | "restricted"
@@ -58,8 +62,10 @@ const ownGrants = (c: Case, node: Node, principal: Principal): ResourceRole | nu
       return role
     }
     case "board":
+    case "box":
       return principal === "boardManager" ? "manager" : null
     case "task":
+    case "note":
       return c.taskRestricted && principal === "member" ? "commenter" : null
     case "subtask":
       return null
@@ -75,9 +81,12 @@ const expectedRole = (c: Case, node: Node, principal: Principal): ResourceRole |
     case "project":
       return own
     case "board":
+    case "box":
       return c.boardRestricted ? own : maxRole(own, expectedRole(c, "project", principal))
     case "task":
       return c.taskRestricted ? own : maxRole(own, expectedRole(c, "board", principal))
+    case "note":
+      return c.taskRestricted ? own : maxRole(own, expectedRole(c, "box", principal))
     case "subtask":
       return maxRole(own, expectedRole(c, "task", principal))
   }
@@ -89,6 +98,16 @@ const actions: ReadonlyArray<ResourceAction> = [
   "task.update",
   "task.delete",
 ]
+
+/** A component type's actions carry its component and split at their last dot. */
+const componentActions: ReadonlyArray<ResourceAction> = [
+  "test:note.read",
+  "test:note.comment",
+  "test:note.update",
+  "test:note.delete",
+]
+
+const actionsOn = (node: Node) => (node === "box" || node === "note" ? componentActions : actions)
 
 let database: TestDatabase
 const people = {} as Record<Principal, Person>
@@ -104,6 +123,15 @@ beforeAll(async () => {
   people.guestGranted = await addPerson(database, owner, "Granted Guest", "guest")
   people.teamMember = await addPerson(database, owner, "Team Member", "member")
   people.boardManager = await addPerson(database, owner, "Board Manager", "member")
+  await runAs(
+    database,
+    system,
+  )(
+    registerComponentItemTypes("test", [
+      { name: "box", container: true, linkable: true, searchable: true },
+      { name: "note", container: false, linkable: true, searchable: true },
+    ]),
+  )
 
   const db = database.superuser
   for (const c of cases) {
@@ -116,6 +144,11 @@ beforeAll(async () => {
       values ('task', 'T', ${board.id}, ${project.id}, ${c.taskRestricted}) returning id`
     const [subtask] = await db`insert into entities (type, title, parent_id, project_id)
       values ('task', 'S', ${task.id}, ${project.id}) returning id`
+    // The component's container and item sit where the board and the task do.
+    const [box] = await db`insert into entities (type, title, parent_id, project_id, restricted)
+      values ('test:box', 'X', ${project.id}, ${project.id}, ${c.boardRestricted}) returning id`
+    const [note] = await db`insert into entities (type, title, parent_id, project_id, restricted)
+      values ('test:note', 'N', ${box.id}, ${project.id}, ${c.taskRestricted}) returning id`
     const key = `P${nodes.length}`.replace(/\d/g, (d) => "ABCDEFGHIJ"[Number(d)]!)
     await db`insert into projects (id, key, name, visibility) values (${project.id}, ${`X${key}`}, 'P', ${c.visibility})`
     await db`insert into teams (id, name, slug, kind, project_id) values (${team.id}, 'T', ${`t-${nodes.length}`}, 'project', ${project.id})`
@@ -130,15 +163,26 @@ beforeAll(async () => {
       values (${project.id}, 'team', ${team.id}, 'editor')`
     await db`insert into access_entries (resource_id, principal_type, principal_id, role)
       values (${project.id}, 'user', ${people.guestGranted.userId}, 'viewer')`
-    await db`insert into access_entries (resource_id, principal_type, principal_id, role)
-      values (${board.id}, 'user', ${people.boardManager.userId}, 'manager')`
-    if (c.taskRestricted) {
+    for (const container of [board.id, box.id]) {
       await db`insert into access_entries (resource_id, principal_type, principal_id, role)
-        values (${task.id}, 'user', ${people.member.userId}, 'commenter')`
+        values (${container}, 'user', ${people.boardManager.userId}, 'manager')`
+    }
+    if (c.taskRestricted) {
+      for (const item of [task.id, note.id]) {
+        await db`insert into access_entries (resource_id, principal_type, principal_id, role)
+          values (${item}, 'user', ${people.member.userId}, 'commenter')`
+      }
     }
     nodes.push({
       c,
-      ids: { project: project.id, board: board.id, task: task.id, subtask: subtask.id },
+      ids: {
+        project: project.id,
+        board: board.id,
+        task: task.id,
+        subtask: subtask.id,
+        box: box.id,
+        note: note.id,
+      },
     })
   }
   await runAs(
@@ -172,9 +216,9 @@ describe("permission matrix", () => {
       const failures: Array<string> = []
       for (const principal of Object.keys(people) as Array<Principal>) {
         const person = people[principal]
-        for (const node of ["project", "board", "task", "subtask"] as const) {
+        for (const node of NODES) {
           const expected = expectedRole(c, node, principal)
-          for (const action of actions) {
+          for (const action of actionsOn(node)) {
             const exit = await exitAs(
               database,
               person.actor,
@@ -212,13 +256,14 @@ describe("permission matrix", () => {
           const db = yield* Db
           const condition = visibilityCondition(person.actor, sql`e.id`)
           const result = yield* db.execute<{ id: string }>(
-            sql`select e.id from entities e where e.type in ('project', 'board', 'task') and ${condition}`,
+            sql`select e.id from entities e
+              where e.type in ('project', 'board', 'task', 'test:box', 'test:note') and ${condition}`,
           )
           return new Set(result.rows.map((r) => r.id))
         }),
       )
       for (const { c, ids } of nodes) {
-        for (const node of ["project", "board", "task", "subtask"] as const) {
+        for (const node of NODES) {
           const want = expectedRole(c, node, principal) !== null
           if (visibleIds.has(ids[node]) !== want) {
             failures.push(`${principal} ${node} in ${label(c)}: visible=${!want}, want ${want}`)
@@ -227,5 +272,63 @@ describe("permission matrix", () => {
       }
     }
     expect(failures).toEqual([])
+  })
+
+  test("a component's items are hidden from everyone while it is installed but not enabled", async () => {
+    const ids = nodes[0]!.ids
+    const outcomes = async () => {
+      const out: Array<string> = []
+      for (const principal of ["owner", "boardManager"] as const) {
+        for (const node of ["box", "note", "task"] as const) {
+          const exit = await exitAs(
+            database,
+            people[principal].actor,
+          )(
+            Effect.gen(function* () {
+              const authz = yield* Authz
+              yield* authz.requireOn(actionsOn(node)[0]!, ids[node])
+            }),
+          )
+          out.push(`${principal} ${node} ${Exit.isSuccess(exit) ? "ok" : failureTag(exit)}`)
+        }
+      }
+      return out
+    }
+    const db = database.superuser
+    await db`insert into components (id, version, name, manifest, package, sha256, size, status, source)
+      values ('test', '1.0.0', 'Test', '{}'::jsonb, '\\x00'::bytea, 'x', 1, 'disabled', 'upload')`
+    expect(await outcomes()).toEqual([
+      "owner box NotFound",
+      "owner note NotFound",
+      "owner task ok",
+      "boardManager box NotFound",
+      "boardManager note NotFound",
+      "boardManager task ok",
+    ])
+    await db`update components set status = 'enabled' where id = 'test'`
+    expect(await outcomes()).toEqual([
+      "owner box ok",
+      "owner note ok",
+      "owner task ok",
+      "boardManager box ok",
+      "boardManager note ok",
+      "boardManager task ok",
+    ])
+    await db`delete from components where id = 'test'`
+  })
+
+  test("a type that holds entities cannot stop or start being a container", async () => {
+    const exit = await exitAs(
+      database,
+      system,
+    )(
+      registerComponentItemTypes("test", [
+        { name: "box", container: false, linkable: true, searchable: true },
+      ]),
+    )
+    expect(failureTag(exit)).toBe("ItemTypeConflict")
+    const [row] = await database.superuser<{ is_container: boolean }[]>`
+      select bool_and(is_container) as is_container from entities where type = 'test:box'`
+    expect(row?.is_container).toBe(true)
   })
 })

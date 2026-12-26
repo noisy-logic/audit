@@ -218,12 +218,22 @@ export const CalendarChanged = Schema.TaggedStruct("CalendarChanged", {
 })
 
 /**
- * A component told one person's open tabs that `topic` changed. Sent to that person's `inbox`
- * only; `data` is small and carries ids, never private content.
+ * Who a component's realtime push reaches: one person (`userId`, through their `inbox`), everyone
+ * who can read an item (`entityId`, through `workspace` and `entity:<id>`), or every member
+ * (through `workspace`).
+ */
+export const ComponentAudience = Schema.Literals(["user", "readers", "workspace"])
+export type ComponentAudience = typeof ComponentAudience.Type
+
+/**
+ * A component told open tabs that `topic` changed, for its `audience`. `data` is small and carries
+ * ids, never private content.
  */
 export const ComponentRealtime = Schema.TaggedStruct("ComponentRealtime", {
   ...base,
-  userId: UserId,
+  audience: ComponentAudience,
+  /** The person, for `user`; `null` otherwise. */
+  userId: Schema.NullOr(UserId),
   componentId: Schema.String,
   topic: Schema.String,
   data: Schema.Unknown,

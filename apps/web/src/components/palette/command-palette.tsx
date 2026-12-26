@@ -16,7 +16,6 @@ import {
 import { useTheme, type ThemeMode } from "@audit/ui/theme.tsx"
 import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { isWorkspaceAdmin } from "@audit/domain/roles"
-import type { SearchHit } from "@audit/domain/search/schema"
 import { modKey } from "../../lib/platform.ts"
 import type { Me } from "@audit/domain/identity/schema"
 import { LOCALE_NAMES, LOCALES, useChangeLocale } from "../../lib/locale.ts"
@@ -30,6 +29,7 @@ import {
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { useHitTitle } from "../chat/hit-title.ts"
 import { setQuickSwitcherOpen } from "../docs/quick-switcher.tsx"
+import { useEntityTypeLabel } from "../search/entity-type.tsx"
 import { ComponentPaletteResults } from "../extensions/palette-results.tsx"
 import { todayIn, useOpenDailyNote } from "../docs/daily-note.tsx"
 import {
@@ -298,24 +298,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
     }
   }
 
-  const hitTypeLabel = (type: SearchHit["type"]): string => {
-    const labels: Record<SearchHit["type"], string> = {
-      task: t`Task`,
-      doc: t`Doc`,
-      message: t`Message`,
-      channel: t`Channel`,
-      event: t`Event`,
-      user: t`Person`,
-      team: t`Team`,
-      project: t`Project`,
-      board: t`Board`,
-      calendar: t`Calendar`,
-      comment: t`Comment`,
-      file: t`File`,
-      space: t`Space`,
-    }
-    return labels[type]
-  }
+  const hitTypeLabel = useEntityTypeLabel()
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title={t`Command palette`}>
       <Command

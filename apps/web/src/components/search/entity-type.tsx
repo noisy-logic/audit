@@ -1,12 +1,15 @@
 import { useLingui } from "@lingui/react/macro"
 import { FileText } from "lucide-react"
-import type { EntityType } from "@audit/domain/entity"
+import type { CoreEntityType, EntityType } from "@audit/domain/entity"
 import { ICON_BY_TYPE } from "../mentions/entity-chip.tsx"
 
-/** The singular, translated name of an entity type ("Task", "Doc"), for result rows and lists. */
+/**
+ * The singular, translated name of an entity type ("Task", "Doc"), for result rows and lists. A
+ * component's type (`mail:thread`) reads "Item".
+ */
 export const useEntityTypeLabel = (): ((type: EntityType) => string) => {
   const { t } = useLingui()
-  const labels: Record<EntityType, string> = {
+  const labels: Record<CoreEntityType, string> = {
     user: t`Person`,
     team: t`Team`,
     project: t`Project`,
@@ -20,8 +23,10 @@ export const useEntityTypeLabel = (): ((type: EntityType) => string) => {
     event: t`Event`,
     file: t`File`,
     space: t`Space`,
+    folder: t`Folder`,
   }
-  return (type) => labels[type]
+  const item = t`Item`
+  return (type) => (Object.hasOwn(labels, type) ? labels[type as CoreEntityType] : item)
 }
 
 /** The type's icon, as entity chips show it; decorative, the type is named in text beside it. */

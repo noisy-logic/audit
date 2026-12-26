@@ -10,6 +10,7 @@ import { extractAnchors, extractLinks, mapLinks } from "@audit/editor/links"
 import { extractMentions, unlinkMentions } from "@audit/editor/mentions"
 import { Effect } from "effect"
 import {
+  findNamedTargets,
   type NamedTarget,
   type NamedTargetType,
   ReferenceStore,
@@ -219,7 +220,6 @@ const linkText = (title: string, anchor: string | null) =>
 export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
-    const store = yield* ReferenceStore
     const actor = yield* CurrentActor
     const open = sources.map((source) =>
       extractLinks(source.json).filter(
@@ -257,7 +257,7 @@ export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
       ),
     )
     const named = new Map<string, NamedTarget | null>()
-    for (const target of names.length === 0 ? [] : yield* store.listNamedTargets(actor, names)) {
+    for (const target of names.length === 0 ? [] : yield* findNamedTargets(actor, names)) {
       const key = nameKey(target.type, target.name)
       const seen = named.get(key)
       named.set(key, seen === undefined || seen?.id === target.id ? target : null)

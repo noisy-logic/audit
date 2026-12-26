@@ -22,7 +22,7 @@ import type { Notification } from "@audit/domain/notifications/schema"
 import { and, desc, eq, gte, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
-import { visibleTo } from "./access.ts"
+import { hiddenKinds, visibleTo } from "./access.ts"
 
 /** Ids per `clearPreviews` statement, well under Postgres's bind-parameter limit. */
 const PREVIEW_CHUNK = 1000
@@ -324,14 +324,21 @@ export const NotificationStoreLive = Layer.effect(
 /** The notifications the inbox lists, newest first: the badge counts the unread among these. */
 const INBOX_SIZE = 100
 
-/** The viewer's open inbox or archive, on entities they can still see. */
+/**
+ * The viewer's open inbox or archive, on entities they can still see, of kinds whose component (if
+ * any) is enabled.
+ */
 const inboxRows = (viewer: UserId, archived: boolean) =>
   and(
     eq(notifications.userId, viewer),
     archived ? isNotNull(notifications.archivedAt) : isNull(notifications.archivedAt),
-    // A component notification has no entity; every other kind needs a visible one.
+    sql`${notifications.kind} <> all(${hiddenKinds})`,
+    // A component notification may have no entity; every other kind needs a visible one.
     or(
-      and(isNull(notifications.entityId), eq(notifications.kind, "component")),
+      and(
+        isNull(notifications.entityId),
+        sql`(${notifications.kind} = 'component' or strpos(${notifications.kind}, ':') > 0)`,
+      ),
       visibleTo(viewer, sql`${notifications.entityId}`),
     ),
   )

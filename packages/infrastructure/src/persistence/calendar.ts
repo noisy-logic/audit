@@ -2,6 +2,7 @@
  * Calendars, events, attendees and reminders over Postgres. Drizzle rows carry plain strings for
  * ids; `eventRow` and `calendarRow` brand the ids the calendar use cases expect.
  */
+import type { ItemResolver, ItemRoute, NamedItem } from "@audit/application/items"
 import {
   CalendarReads,
   type CalendarRow,
@@ -17,14 +18,15 @@ import {
   events,
   messages,
   notifications,
+  projects,
   references,
   userProfiles,
 } from "@audit/db/schema"
 import type * as S from "@audit/domain/calendar/schema"
-import type { CalendarId, EventId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
+import type { CalendarId, EntityId, EventId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
 import { and, eq, gte, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
-import { Db } from "../database.ts"
+import { type Database, Db } from "../database.ts"
 import { visibleTo } from "./access.ts"
 
 type EventDbRow = typeof events.$inferSelect
@@ -547,3 +549,66 @@ export const CalendarReadsLive = Layer.effect(
     })
   }),
 )
+
+/**
+ * Calendar's item resolver: an event opens on its day in the calendar (UTC, as `EntityRef.startsAt`)
+ * and a calendar on the calendar page showing it (its project's for a project calendar). `[[name]]`
+ * names an event series. Calendar is still in core; once it is a component it supplies this itself.
+ */
+export const calendarItemResolver = (db: Database): ItemResolver => ({
+  types: ["calendar", "event"],
+  routes: (ids) =>
+    db
+      .select({
+        id: entities.id,
+        type: entities.type,
+        projectKey: projects.key,
+        startsAt: events.startsAt,
+      })
+      .from(entities)
+      .leftJoin(projects, eq(projects.id, entities.projectId))
+      .leftJoin(events, eq(events.id, entities.id))
+      .where(inArray(entities.id, [...ids]))
+      .pipe(
+        Effect.map((rows) =>
+          rows.map((row): ItemRoute => {
+            const date = row.startsAt?.toISOString().slice(0, 10)
+            return {
+              id: row.id as EntityId,
+              href:
+                row.type === "event"
+                  ? `/calendar?event=${row.id}${date === undefined ? "" : `&date=${date}`}`
+                  : row.projectKey === null
+                    ? "/calendar"
+                    : `/p/${row.projectKey}/calendar`,
+              title: null,
+              projectKey: row.projectKey,
+              number: null,
+              channelId: null,
+              startsAt: row.startsAt,
+            }
+          }),
+        ),
+        Effect.orDie,
+      ),
+  named: (type, names) =>
+    type !== "event"
+      ? Effect.succeed([])
+      : db
+          .select({ id: entities.id, name: entities.title, title: entities.title })
+          .from(entities)
+          .innerJoin(events, eq(events.id, entities.id))
+          .where(
+            and(
+              isNull(events.recurrenceParentId),
+              isNull(entities.deletedAt),
+              inArray(sql`lower(${entities.title})`, [...names]),
+            ),
+          )
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row): NamedItem => ({ ...row, id: row.id as EntityId })),
+            ),
+            Effect.orDie,
+          ),
+})

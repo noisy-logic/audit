@@ -246,6 +246,7 @@ describe("realtime events for components", () => {
     })
     deliver(queryClient, {
       _tag: "ComponentRealtime",
+      audience: "user",
       userId: "00000000-0000-4000-8000-0000000000e1" as UserId,
       componentId: "mail",
       topic: "inbox",

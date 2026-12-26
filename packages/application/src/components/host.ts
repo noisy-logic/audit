@@ -18,6 +18,7 @@ import {
   userSearchProblem,
 } from "@audit/domain/components/host-rules"
 import { Locale } from "@audit/domain/identity/schema"
+import { ComponentNotificationKind } from "@audit/domain/notifications/schema"
 import { EntityId, UserId } from "@audit/domain/ids"
 import { isResourceAction } from "@audit/domain/permissions"
 import type { WorkspaceRole } from "@audit/domain/roles"
@@ -26,7 +27,7 @@ import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { IdentityReads } from "../identity/ports.ts"
 import { recipientLocale, workspaceLocale } from "../notifications/locale.ts"
-import { notifyComponent } from "../notifications/notify.ts"
+import { notifyComponent, notifyComponentKind } from "../notifications/notify.ts"
 import { EventBus } from "../shared/event-bus.ts"
 import { defineJob } from "../shared/jobs.ts"
 import { Secrets } from "../shared/secrets.ts"
@@ -172,43 +173,87 @@ export interface ComponentNotification {
   readonly body: string | null
   readonly path: string
   readonly groupKey: string
+  /**
+   * One of the component's registered notification kinds, by its own name (`ping` for
+   * `<id>:ping`), so each person's switches for it apply; `null` sends a plain `component` one.
+   */
+  readonly kind: string | null
+  /** The item a kind's notification is about; its recipient must be able to read it. */
+  readonly entityId: string | null
 }
 
-/** A notification from a component to one member, through the usual inbox, push and email. */
+/**
+ * A notification from a component to one member, through the usual inbox, push and email.
+ * Returns whether it was written (a recipient who cannot read its item gets none).
+ */
 export const sendComponentNotification = (id: ComponentId, notification: ComponentNotification) =>
   Effect.gen(function* () {
-    const { userId, title, body, path, groupKey } = notification
+    const { userId, title, body, path, groupKey, kind, entityId } = notification
     yield* check(notificationProblem(notification))
     if (!Schema.is(UserId)(userId)) return yield* invalid("userId is not a member id")
-    yield* Command.make("component.notify", {
+    const fullKind = kind === null ? null : `${id}:${kind}`
+    if (fullKind !== null && !Schema.is(ComponentNotificationKind)(fullKind)) {
+      return yield* invalid(`${kind} is not a notification kind name`)
+    }
+    if (entityId !== null && (fullKind === null || !Schema.is(EntityId)(entityId))) {
+      return yield* invalid("Only a notification of a registered kind names an entity id")
+    }
+    return yield* Command.make("component.notify", {
       input: Schema.Struct({}),
-      output: Schema.Void,
+      output: Schema.Boolean,
       idempotent: false,
       authorize: () => Effect.void,
       run: () =>
         Effect.gen(function* () {
-          const sent = yield* notifyComponent({
-            componentId: id,
-            userId,
-            title,
-            body,
-            path,
-            groupKey,
+          const input = { componentId: id, userId, title, body, path, groupKey }
+          const sent =
+            fullKind === null
+              ? yield* notifyComponent(input)
+              : yield* notifyComponentKind({
+                  ...input,
+                  kind: fullKind,
+                  entityId: entityId as EntityId | null,
+                  projectId: null,
+                  actorId: null,
+                })
+          yield* record({
+            action: "component.notify",
+            ...(entityId === null ? {} : { entityId: entityId as EntityId }),
+            details: {
+              componentId: id,
+              userId,
+              sent,
+              ...(fullKind === null ? {} : { kind: fullKind }),
+            },
           })
-          yield* record({ action: "component.notify", details: { componentId: id, userId, sent } })
+          return sent
         }),
     }).execute({})
   }).pipe(Effect.provideService(CurrentActor, componentActor(id)))
 
-/** Tells one member's open tabs that `topic` changed; only that member receives it. */
+/** Whose open tabs a component's realtime push reaches. */
+export type ComponentRealtimeTarget =
+  /** One member. */
+  | { readonly to: "user"; readonly userId: string }
+  /** Everyone who can read the item, checked per subscriber. */
+  | { readonly to: "readers"; readonly entityId: string }
+  /** Every member. */
+  | { readonly to: "workspace" }
+
+/** Tells `target`'s open tabs that `topic` changed; nobody outside it receives it. */
 export const publishComponentRealtime = (
   id: ComponentId,
-  userId: string,
+  target: ComponentRealtimeTarget,
   topic: string,
   data: unknown,
 ) =>
   Effect.gen(function* () {
-    if (!Schema.is(UserId)(userId)) return yield* invalid("userId is not a member id")
+    if (target.to === "user" && !Schema.is(UserId)(target.userId)) {
+      return yield* invalid("userId is not a member id")
+    }
+    if (target.to === "readers" && !Schema.is(EntityId)(target.entityId)) {
+      return yield* invalid("entityId is not an entity id")
+    }
     yield* check(topicProblem(topic))
     yield* check(realtimeDataProblem(data))
     const json = data === undefined ? "null" : JSON.stringify(data)
@@ -216,11 +261,12 @@ export const publishComponentRealtime = (
     yield* bus.publish([
       {
         _tag: "ComponentRealtime",
-        userId,
+        audience: target.to,
+        userId: target.to === "user" ? (target.userId as UserId) : null,
         componentId: id,
         topic,
         data: JSON.parse(json) as unknown,
-        entityId: null,
+        entityId: target.to === "readers" ? (target.entityId as EntityId) : null,
         projectId: null,
         actorId: null,
         version: null,

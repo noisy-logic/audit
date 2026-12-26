@@ -2,26 +2,29 @@
  * Effective-access SQL. A user's role on an item is the highest role granted to them, their teams
  * or their workspace role, on that item or its ancestors up to the nearest restricted boundary.
  *
- * Containers (projects, boards, channels, calendars) have their effective roles materialised in
- * `container_access`. Every entity carries `entities.access_path`, its chain up to that boundary,
- * kept current by triggers, so both checks are a key lookup plus an array overlap.
+ * Containers (the types the `entity_types` registry marks so, copied to `entities.is_container`)
+ * have their effective roles materialised in `container_access`. Every entity carries
+ * `entities.access_path`, its chain up to that boundary, kept current by triggers, so both checks
+ * are a key lookup plus an array overlap. Entities of a component that is installed but not enabled
+ * are hidden from every check (`hiddenTypes`).
  *
  * Owners and admins manage all project content and every doc: `adminManaged` is evaluated at query
  * time, so it needs no materialised rows and takes effect as soon as a role changes.
  */
 import type { RebuildScope } from "@audit/application/authz"
-import type { ContainerType } from "@audit/domain/entity"
 import type { EntityId, UserId } from "@audit/domain/ids"
 import { type SQL, sql } from "drizzle-orm"
 
-export const containerTypes: ReadonlyArray<ContainerType> = [
-  "project",
-  "board",
-  "channel",
-  "calendar",
-  "space",
-]
-const containers = sql.raw(containerTypes.map((t) => `'${t}'`).join(", "))
+/**
+ * The entity types of components that are installed but not enabled, as one array: an uncorrelated
+ * scalar subquery over `audit_hidden_entity_types()`, so Postgres reads it once per statement however
+ * many rows it filters, and the access checks stay small for the planner and JIT. A type whose
+ * component has no row (`calendar`, `event`, not extracted yet) is not hidden.
+ */
+export const hiddenTypes = sql`(select audit_hidden_entity_types())::text[]`
+
+/** `hiddenTypes` for notification kinds (`notification_kinds`). */
+export const hiddenKinds = sql`(select audit_hidden_notification_kinds())::text[]`
 
 /**
  * True when the entity under `alias` is in the directory every workspace member can see: a person
@@ -62,12 +65,12 @@ const activeUser = (userId: SQL) => sql`exists (
 const grantedNodes = (userId: SQL) => sql`(
   select coalesce(array_agg(g.id), '{}') from (
     select ca.container_id as id from container_access ca
-    join entities k on k.id = ca.container_id and k.type in (${containers})
+    join entities k on k.id = ca.container_id and k.is_container
     where ca.user_id = ${userId}
     union
     select ae.resource_id as id from access_entries ae
     join entities r on r.id = ae.resource_id
-    where r.type not in (${containers}) and ${entryMatchesUser(userId)}
+    where not r.is_container and ${entryMatchesUser(userId)}
   ) g
 )`
 
@@ -124,7 +127,7 @@ export const rolesOnEntities = (
   return sql`
   with targets as (
     select e.id, e.access_path, e.type, e.project_id from entities e
-    where e.id in (${uuidList(entityIds)})
+    where e.id in (${uuidList(entityIds)}) and e.type <> all(${hiddenTypes})
   ),
   people as (
     select p.user_id from user_profiles p where p.user_id in (${uuidList(userIds)})
@@ -141,12 +144,12 @@ export const rolesOnEntities = (
     union all
     select p.user_id, t.id, ca.role from people p cross join targets t
     join container_access ca on ca.container_id = any(t.access_path) and ca.user_id = p.user_id
-    join entities k on k.id = ca.container_id and k.type in (${containers})
+    join entities k on k.id = ca.container_id and k.is_container
     union all
     select p.user_id, t.id, ae.role from people p cross join targets t
     join access_entries ae on ae.resource_id = any(t.access_path)
     join entities r on r.id = ae.resource_id
-    where r.type not in (${containers}) and ${entryMatchesUser(sql`p.user_id`)}
+    where not r.is_container and ${entryMatchesUser(sql`p.user_id`)}
   )
   select distinct on (r.user_id, r.id) r.user_id, r.id as entity_id, r.role from roles r
   where ${activeUser(sql`r.user_id`)}
@@ -175,6 +178,7 @@ export const visibleTo = (
   and exists (
     select 1 from entities vis_e
     where vis_e.id = ${idColumn} and ${options.includeDeleted === true ? sql`true` : sql`vis_e.deleted_at is null`}
+      and vis_e.type <> all(${hiddenTypes})
       and (vis_e.access_path && ${grantedNodes(sql`${userId}`)}
         or ${adminManaged(sql`${userId}`, "vis_e")}
         or ${visibleProjectTeam(sql`${userId}`, "vis_e")}
@@ -225,7 +229,7 @@ export const rebuildContainerAccess = (scope: RebuildScope): ReadonlyArray<SQL> 
       from entities c
       cross join workspace_members m
       cross join lateral (select ${ownGrant} as role) g
-      where c.type in (${containers}) and c.deleted_at is null
+      where c.is_container and c.deleted_at is null
         and (c.parent_id is null or c.type = 'project')
         and g.role is not null and ${userFilter} and ${containerFilter}
       on conflict (user_id, container_id) do update set role = excluded.role`,
@@ -244,7 +248,7 @@ export const rebuildContainerAccess = (scope: RebuildScope): ReadonlyArray<SQL> 
         ) r where r.role is not null
         order by ${roleRank(sql`r.role`)} desc limit 1
       ) g
-      where c.type in (${containers}) and c.type <> 'project' and c.deleted_at is null
+      where c.is_container and c.type <> 'project' and c.deleted_at is null
         and ${userFilter} and ${containerFilter}
       on conflict (user_id, container_id) do update set role = excluded.role`,
   ]
