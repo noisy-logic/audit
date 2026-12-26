@@ -1,6 +1,6 @@
 import type { Me } from "@audit/domain/identity/schema"
 import { isWorkspaceAdmin, roleAtLeast } from "@audit/domain/roles"
-import { IconButton } from "@audit/kit/button"
+import { cx, iconButton } from "@audit/kit/recipes.ts"
 import type { CommandItem } from "@audit/kit/command"
 import { Sidebar, SidebarCollapse } from "@audit/kit/sidebar"
 import {
@@ -219,13 +219,15 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           footer={
             <>
               <SidebarCollapse />
-              <IconButton
-                label={t`Keyboard shortcuts`}
-                icon={CircleHelp}
-                size="sm"
-                shortcut="?"
+              <button
+                type="button"
+                class={cx(iconButton("ghost", "sm"), "text-fg-subtle hover:text-fg")}
+                aria-label={t`Keyboard shortcuts`}
+                aria-keyshortcuts="?"
                 onClick={openShortcutsHelp}
-              />
+              >
+                <CircleHelp size={16} aria-hidden="true" />
+              </button>
             </>
           }
         >

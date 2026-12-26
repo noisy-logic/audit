@@ -27,6 +27,9 @@ export const usePaletteCommands = (commands: Accessor<ReadonlyArray<CommandItem>
 
 const HIT = "hit:"
 
+/** Commands offered only once searched for: too rare, or too final, to sit in the first view. */
+const SEARCHED_ONLY: ReadonlySet<string> = new Set(["sign-out", "sidebar"])
+
 export interface PaletteProps {
   /** Workspace commands: new project, theme, shortcuts, sign out. */
   readonly commands: Accessor<ReadonlyArray<CommandItem>>
@@ -90,14 +93,26 @@ export const Palette = (props: PaletteProps) => {
     })),
   )
 
-  const groups = createMemo((): ReadonlyArray<CommandGroup> => [
-    { label: t`Commands`, items: local().commands },
-    { label: t`Go to`, items: local().places },
-    {
-      label: query().trim() === "" ? t`Recent` : t`Results`,
-      items: searched() === query().trim() ? hitItems() : [],
-    },
-  ])
+  // With nothing typed: what was opened lately, the places, a few commands (rare ones such as
+  // signing out wait to be searched for). Typed: commands, places, then what the search found.
+  const groups = createMemo((): ReadonlyArray<CommandGroup> =>
+    query().trim() === ""
+      ? [
+          { label: t`Recent`, items: hitItems().slice(0, 5) },
+          { label: t`Go to`, items: local().places.slice(0, 6) },
+          {
+            label: t`Commands`,
+            items: local()
+              .commands.filter((item) => !SEARCHED_ONLY.has(item.id))
+              .slice(0, 4),
+          },
+        ]
+      : [
+          { label: t`Commands`, items: local().commands },
+          { label: t`Go to`, items: local().places },
+          { label: t`Results`, items: searched() === query().trim() ? hitItems() : [] },
+        ],
+  )
 
   return (
     <CommandPalette
@@ -121,11 +136,6 @@ export const Palette = (props: PaletteProps) => {
         local().commands.map((item) => ({ value: item.id, label: item.label })),
         hitItems()[0]?.id,
       )}
-      tips={
-        <p class="px-2 pt-3 pb-1 text-sm text-fg-subtle">
-          {t`Type a task's title or key, a project, or a command.`}
-        </p>
-      }
     />
   )
 }

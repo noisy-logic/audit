@@ -1,14 +1,16 @@
 import type { Me } from "@audit/domain/identity/schema"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { SearchHit } from "@audit/domain/search/schema"
+import type { Icon } from "@audit/kit/button"
 import { Menu, type MenuEntry } from "@audit/kit/menu"
-import { cx, iconButton, navRow } from "@audit/kit/recipes.ts"
+import { cx, navRow } from "@audit/kit/recipes.ts"
 import {
   SidebarBack,
   SidebarContent,
   SidebarGroup,
   SidebarItem,
   SidebarSearch,
+  SidebarSubItem,
   SidebarViews,
   useSidebar,
 } from "@audit/kit/sidebar"
@@ -25,13 +27,11 @@ import {
 import { openCommandPalette } from "@audit/web-core/palette/store"
 import { modKey } from "@audit/web-core/platform"
 import { notificationUnreadCountQuery } from "@audit/web-core/queries"
-import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
+import { pinnedProjects } from "@audit/web-core/sidebar"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
-import Pin from "lucide-solid/icons/pin"
-import PinOff from "lucide-solid/icons/pin-off"
-import { createMemo, For, from, Show, type Accessor, type JSX } from "solid-js"
+import { createMemo, createSignal, For, from, Show, type Accessor, type JSX } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 import { navIcon } from "./nav.ts"
 import { WorkspaceMark } from "./workspace-mark.tsx"
@@ -85,8 +85,10 @@ const EntryGroups = (props: {
   entries: Accessor<ReadonlyArray<NavEntry>>
   pathname: string
   projectKey: string | undefined
-  /** Rendered after the group of that name (pins and recents after the workspace group). */
+  /** Rendered after the group of that name (recents after the workspace group). */
   after?: Partial<Record<string, JSX.Element>>
+  /** Sub-rows under an entry, by entry id (the projects under Projects). */
+  nested?: Partial<Record<string, () => JSX.Element>>
 }) => (
   <For each={VIEW_GROUPS[props.view]}>
     {(group, index) => {
@@ -94,18 +96,37 @@ const EntryGroups = (props: {
       return (
         <>
           <Show when={rows().length > 0}>
-            <SidebarGroup label={navGroupLabel(group)} first={index() === 0}>
+            {/* A project's own view is titled by the project above it, not by a group name. */}
+            <SidebarGroup
+              label={props.view === "project" ? undefined : navGroupLabel(group)}
+              first={index() === 0}
+            >
               <For each={rows()}>
                 {(entry) => (
                   <EntryBadge entry={entry}>
                     {(count) => (
-                      <SidebarItem
-                        label={entry.label()}
-                        icon={navIcon(entry.icon)}
-                        href={entryPath(entry, props.projectKey)}
-                        current={isEntryActive(entry, props.pathname, props.projectKey)}
-                        badge={count > 0 ? count : undefined}
-                      />
+                      <Show
+                        when={props.nested?.[entry.id]}
+                        fallback={
+                          <SidebarItem
+                            label={entry.label()}
+                            icon={navIcon(entry.icon)}
+                            href={entryPath(entry, props.projectKey)}
+                            current={isEntryActive(entry, props.pathname, props.projectKey)}
+                            badge={count > 0 ? count : undefined}
+                          />
+                        }
+                      >
+                        {(rows) => (
+                          <NestedItem
+                            label={entry.label()}
+                            icon={navIcon(entry.icon)}
+                            current={isEntryActive(entry, props.pathname, props.projectKey)}
+                          >
+                            {rows()()}
+                          </NestedItem>
+                        )}
+                      </Show>
                     )}
                   </EntryBadge>
                 )}
@@ -119,106 +140,116 @@ const EntryGroups = (props: {
   </For>
 )
 
-/** A two-line row: the item, then where it lives, muted; a pin control on hover. */
-const ItemRow = (props: {
-  href: string
-  title: string
-  area: string
-  current: boolean
-  pin?: { pinned: boolean; toggle: () => void }
-}) => (
-  <li class="group/item relative">
+/** A two-line row: the item, then where it lives, muted. */
+const ItemRow = (props: { href: string; title: string; area: string; current: boolean }) => (
+  <li>
     <a
       href={props.href}
-      class={cx(navRow, "h-auto min-h-11 flex-col items-start justify-center gap-0 py-1.5 pe-9")}
+      class={cx(navRow, "h-auto min-h-11 flex-col items-start justify-center gap-0 py-1.5")}
       aria-current={props.current ? "page" : undefined}
     >
       <span class="w-full truncate">{props.title}</span>
       <span class="w-full truncate text-xs font-normal text-fg-subtle">{props.area}</span>
     </a>
-    <Show when={props.pin}>
-      {(pin) => (
-        <button
-          type="button"
-          class={cx(
-            iconButton("ghost", "xs"),
-            "absolute end-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
-          )}
-          aria-label={pin().pinned ? t`Unpin ${props.title}` : t`Pin ${props.title}`}
-          onClick={() => pin().toggle()}
-        >
-          {pin().pinned ? (
-            <PinOff size={12} aria-hidden="true" />
-          ) : (
-            <Pin size={12} aria-hidden="true" />
-          )}
-        </button>
-      )}
-    </Show>
   </li>
 )
 
-/** Pinned projects and recently opened items, in the expanded sidebar only. */
-const PinsAndRecents = (props: {
+/** How many projects the sidebar lists under Projects; the rest are one click away. */
+const SHOWN_PROJECTS = 8
+
+/** An entry with sub-rows: a 34 px row that opens and closes them, remembered on this device. */
+const NestedItem = (props: {
+  label: string
+  icon: Icon
+  current: boolean
+  children: JSX.Element
+}) => {
+  const key = `audit.sidebar.open.${props.label}`
+  const [open, setOpen] = createSignal(localStorage.getItem(key) !== "false")
+  return (
+    <SidebarItem
+      label={props.label}
+      icon={props.icon}
+      current={props.current}
+      open={open()}
+      onOpenChange={(next) => {
+        setOpen(next)
+        localStorage.setItem(key, String(next))
+      }}
+    >
+      {props.children}
+    </SidebarItem>
+  )
+}
+
+/** The projects under Projects: pinned ones first, then the rest, and the full list. */
+const ProjectRows = (props: {
+  projects: Accessor<ReadonlyArray<ProjectSummary>>
+  pathname: string
+}) => {
+  const pinned = fromStore(pinnedProjects)
+  const ordered = createMemo(() => {
+    const active = props.projects().filter((project) => project.status === "active")
+    const first = pinned().flatMap((id) => active.filter((project) => project.id === id))
+    return [...first, ...active.filter((project) => !pinned().includes(project.id))]
+  })
+  return (
+    <>
+      <For each={ordered().slice(0, SHOWN_PROJECTS)}>
+        {(project) => (
+          <SidebarSubItem
+            label={project.name}
+            href={`/p/${project.key}/board`}
+            current={props.pathname.startsWith(`/p/${project.key}/`)}
+          />
+        )}
+      </For>
+      <SidebarSubItem
+        label={
+          ordered().length > SHOWN_PROJECTS
+            ? t`All projects (${ordered().length})`
+            : t`All projects`
+        }
+        href="/projects"
+        current={props.pathname === "/projects"}
+      />
+    </>
+  )
+}
+
+/** Recently opened items, in the expanded sidebar only. */
+const Recents = (props: {
   projects: Accessor<ReadonlyArray<ProjectSummary>>
   recents: Accessor<ReadonlyArray<SearchHit>>
   pathname: string
 }) => {
   const sidebar = useSidebar()
-  const pinned = fromStore(pinnedProjects)
-  const pinnedRows = createMemo(() =>
-    pinned().flatMap((id) => props.projects().filter((project) => project.id === id)),
-  )
-  const recentRows = createMemo(() =>
+  const rows = createMemo(() =>
     props
       .recents()
-      .filter((hit) => !pinned().includes(hit.entityId))
+      .filter((hit) => hit.type !== "project")
       .slice(0, 5),
   )
   const projectOf = (hit: SearchHit) =>
     props.projects().find((project) => project.id === hit.projectId)
   return (
-    <Show when={sidebar.wide()}>
-      <Show when={pinnedRows().length > 0}>
-        <SidebarGroup label={t`Pinned`}>
-          <For each={pinnedRows()}>
-            {(project) => (
-              <ItemRow
-                href={`/p/${project.key}/board`}
-                title={project.name}
-                area={t`Project · ${project.key}`}
-                current={props.pathname.startsWith(`/p/${project.key}/`)}
-                pin={{ pinned: true, toggle: () => setPinned(project.id, false) }}
-              />
-            )}
-          </For>
-        </SidebarGroup>
-      </Show>
-      <Show when={recentRows().length > 0}>
-        <SidebarGroup label={t`Recent`}>
-          <For each={recentRows()}>
-            {(hit) => (
-              <ItemRow
-                href={hit.url}
-                title={hit.title}
-                area={
-                  hit.type === "project"
-                    ? t`Project`
-                    : hit.type === "task"
-                      ? t`Task · ${projectOf(hit)?.key ?? ""}`
-                      : (projectOf(hit)?.name ?? "")
-                }
-                current={props.pathname === hit.url}
-                pin={
-                  hit.type === "project"
-                    ? { pinned: false, toggle: () => setPinned(hit.entityId, true) }
-                    : undefined
-                }
-              />
-            )}
-          </For>
-        </SidebarGroup>
-      </Show>
+    <Show when={sidebar.wide() && rows().length > 0}>
+      <SidebarGroup label={t`Recent`}>
+        <For each={rows()}>
+          {(hit) => (
+            <ItemRow
+              href={hit.url}
+              title={hit.title}
+              area={
+                hit.type === "task"
+                  ? t`Task · ${projectOf(hit)?.key ?? ""}`
+                  : (projectOf(hit)?.name ?? "")
+              }
+              current={props.pathname === hit.url}
+            />
+          )}
+        </For>
+      </SidebarGroup>
     </Show>
   )
 }
@@ -267,9 +298,14 @@ export const SidebarNav = (props: SidebarNavProps) => {
                   entries={workspaceEntries}
                   pathname={props.pathname}
                   projectKey={undefined}
+                  nested={{
+                    projects: () => (
+                      <ProjectRows projects={props.projects} pathname={props.pathname} />
+                    ),
+                  }}
                   after={{
                     workspace: (
-                      <PinsAndRecents
+                      <Recents
                         projects={props.projects}
                         recents={props.recents}
                         pathname={props.pathname}

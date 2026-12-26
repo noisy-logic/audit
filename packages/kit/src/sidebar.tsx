@@ -403,7 +403,7 @@ export const SidebarCollapse = () => {
   return (
     <button
       type="button"
-      class={iconButton("ghost", "sm")}
+      class={cx(iconButton("ghost", "sm"), "text-fg-subtle hover:text-fg")}
       aria-label={sidebar.collapsed() ? strings.expandSidebar : strings.collapseSidebar}
       aria-keyshortcuts="Control+\\"
       onClick={() => sidebar.toggle()}

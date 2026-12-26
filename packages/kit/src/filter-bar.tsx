@@ -93,7 +93,7 @@ export const FilterBar = (props: FilterBarProps) => {
         aria-label={props.searchLabel}
         placeholder={props.searchLabel}
         class={
-          props.searchWidth === "fixed" ? "w-70 max-w-full flex-none" : "min-w-40 flex-1 basis-48"
+          props.searchWidth === "fixed" ? "w-70! max-w-full flex-none" : "min-w-40 flex-1 basis-48"
         }
       />
       <For each={applied()}>
