@@ -100,10 +100,18 @@ doc or task) and the GitHub thing:
   account can read that repository. Others see the plain address; people without a linked account
   are offered to connect one.
 
-The content of a card is fetched with the installation's token and cached once for everyone; whether
-a person may see it is decided with their own token and kept for at most 10 minutes (one minute when
-events do not arrive). Membership, repository and installation events drop those answers at once.
-When anything fails, the card is hidden.
+Whether a person may see a card is decided before anything of it is fetched: from what Audit knows
+to be public, and otherwise with the person's own token alone. Only then is the content fetched,
+with the installation's token, and cached once for everyone. A person's answer is kept for at most
+10 minutes (one minute when events do not arrive); membership, repository and installation events
+drop those answers at once. When anything fails, the card is hidden.
+
+A private item and one that does not exist look the same to someone who cannot see them: the same
+answer (the plain address, or the offer to connect an account), at the same cost. People without a
+linked account get the offer to connect for every repository Audit does not know to be public,
+without GitHub being asked; Audit looks such a repository up in the background, and if it is public
+its cards appear a moment later. Keys stored with messages and docs name a repository by its id only
+once it is known to be public; others keep the name that was written.
 
 ### What a private card reveals, and to whom
 

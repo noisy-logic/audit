@@ -263,7 +263,7 @@ test("a secondary rate limit holds requests back for its retry-after", async () 
   expect(fake.calls.length).toBe(before)
 })
 
-test("a person's repository list is asked again with its ETag: 304 costs nothing", async () => {
+test("a person's answer about a repository is asked again with its ETag: 304 costs nothing", async () => {
   await stop()
   await host.close()
   fake.stop()
@@ -287,7 +287,16 @@ test("addresses keep working after a rename, a transfer of the repository and of
   const nameKey = key(oldAddress)
   expect(nameKey).toBe("github:item:github.com/someone/lib/issue/1")
   fake.rename(outside, "someone-else", "library")
-  // The old name redirects; once known, both names give the same key by id.
+  // Not known here yet: Bo, without an account, is answered at once and the repository is
+  // looked up behind the answer; public, it then shows. The old name redirects; once known, both
+  // names give the same key by id.
+  expect(await view(bo, oldAddress)).toMatchObject({ state: "connect" })
+  await host.runJobs()
+  expect(host.invalidations).toContainEqual({
+    link: "item",
+    viewer: null,
+    keys: ["github.com/someone/lib/issue/1"],
+  })
   expect(await view(bo, oldAddress)).toMatchObject({
     state: "visible",
     card: { subtitle: "someone-else/library #1" },
@@ -330,6 +339,8 @@ test("a repository that takes over a known name never shows under the old one's 
   const site = fake.repo("octo", "site")
   fake.item(site, { title: "Old public page" })
   const address = "https://github.com/octo/site/issues/1"
+  await view(bo, address)
+  await host.runJobs()
   expect(await view(bo, address)).toMatchObject({
     state: "visible",
     card: { title: "Old public page" },
@@ -342,6 +353,51 @@ test("a repository that takes over a known name never shows under the old one's 
   fake.installations.get(fake.installationOf(api))!.repos.add(taken.id)
   await host.sql.unsafe("update cards set stale = true")
   expect((await host.resolveLinks(bo.id, [oldKey]))[oldKey]).toEqual({ state: "hidden" })
+})
+
+test("addresses of a repository not known to be public keep its name in their key", async () => {
+  expect(host.linkKey("https://github.com/octo/vault/issues/1")).toBe(
+    "github:item:github.com/octo/vault/issue/1",
+  )
+  expect(host.linkKey("https://github.com/octo/nothing/issues/1")).toBe(
+    "github:item:github.com/octo/nothing/issue/1",
+  )
+})
+
+test("without an account, a private item and one that does not exist get the same answer, without asking GitHub", async () => {
+  fake.item(vault, { title: "Private plan" })
+  const keys = [
+    key("https://github.com/octo/vault/issues/1"),
+    key("https://github.com/octo/nothing/issues/1"),
+    `github:item:github.com/@${vault.id}/blob/main/.env`,
+    "github:item:github.com/@99999999/issue/45",
+  ]
+  const before = fake.calls.length
+  const views = await host.resolveLinks(bo.id, keys)
+  expect(fake.calls.length).toBe(before)
+  expect(views[keys[0]!]).toMatchObject({ state: "connect" })
+  for (const one of keys) expect(views[one]).toEqual(views[keys[0]!]!)
+  // Looked up behind the answers, they stay the same.
+  await host.runJobs()
+  const again = await host.resolveLinks(bo.id, keys)
+  for (const one of keys) expect(again[one]).toEqual(views[keys[0]!]!)
+})
+
+test("with an account that does not see it, a private item and one that does not exist get the same answer at the same cost", async () => {
+  fake.item(vault, { title: "Private plan" })
+  await connect(host, fake, bo, fake.user("bo-gh"), appId)
+  const cost = async (one: string) => {
+    const before = fake.calls.length
+    const seen = (await host.resolveLinks(bo.id, [one]))[one]
+    return { seen, calls: fake.calls.length - before }
+  }
+  const existing = key("https://github.com/octo/vault/issues/1")
+  const missing = key("https://github.com/octo/nothing/issues/1")
+  expect(await cost(existing)).toEqual({ seen: { state: "hidden" }, calls: 1 })
+  expect(await cost(missing)).toEqual({ seen: { state: "hidden" }, calls: 1 })
+  // Both answers are kept alike.
+  expect(await cost(existing)).toEqual({ seen: { state: "hidden" }, calls: 0 })
+  expect(await cost(missing)).toEqual({ seen: { state: "hidden" }, calls: 0 })
 })
 
 test("only https addresses are GitHub addresses, also where tracking parses them", () => {

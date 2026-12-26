@@ -1,8 +1,9 @@
 /**
  * Addresses and keys. A key names what an address points at, by the repository's numeric id once
- * the repository is known (`github.com/@1296269/issue/12`), so it stays the same when the
- * repository is renamed or transferred; an address of a repository not seen yet is keyed by its
- * name (`github.com/octo/repo/issue/12`), which keeps resolving through GitHub's redirects.
+ * the repository is known to be public (`github.com/@1296269/issue/12`), so it stays the same when
+ * the repository is renamed or transferred; an address of any other repository is keyed by its
+ * name (`github.com/octo/repo/issue/12`), which keeps resolving through every name it had here and
+ * GitHub's redirects, and tells nobody whether it exists.
  * Parsing is synchronous and reads only memory, as the host requires.
  */
 

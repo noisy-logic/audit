@@ -1,8 +1,10 @@
 /**
  * The link provider: addresses of issues, pull requests, repositories, commits, files (with line
  * ranges), releases and comments become keys; a key becomes a card for a person who may see it.
- * Content comes from the shared cache, the decision from the person's own access; anything that
- * fails is hidden and nothing about it is kept.
+ * Whether they may is decided first, from what is known to be public and otherwise from the
+ * person's own token, and only then is content fetched, from the shared cache. Every answer that
+ * is not a card is the same whether the thing is private or does not exist. Anything that fails
+ * is hidden and nothing about it is kept.
  */
 import type {
   LinkCard,
@@ -16,7 +18,7 @@ import type { Cards } from "./cards.ts"
 import { issueCard } from "./cards.ts"
 import type { GqlIssue, GqlPull } from "./graphql.ts"
 import { SEARCH } from "./graphql.ts"
-import { formatKey, parseAddress, parseKey, type Target } from "./keys.ts"
+import { formatKey, parseAddress, parseKey, repoPart, type RepoName, type Target } from "./keys.ts"
 import type { Policy } from "./policy.ts"
 import type { Repositories } from "./repositories.ts"
 import type { Seen, Visibility } from "./visibility.ts"
@@ -30,6 +32,16 @@ const CONNECT_LABEL: Readonly<Record<string, string>> = {
 /** Seconds a person's answer is reused by the host. Events drop it sooner. */
 const MAX_AGE_WITH_EVENTS = 300
 const MAX_AGE = 60
+
+/** Looks up repositories not known here for people without an account, after answering them. */
+export const LOOKUP_JOB = "lookup"
+
+export interface Lookup {
+  readonly host: string
+  readonly repo: RepoName
+  /** The key that asked, whose open tabs are told when the repository turns out public. */
+  readonly key: string
+}
 
 export interface LinkDeps {
   readonly host: ServerHost
@@ -45,55 +57,88 @@ export interface LinkDeps {
 export const linkProvider = (deps: LinkDeps): LinkProvider => ({
   parse: (url) => {
     const target = parseAddress(url, deps.policy.hosts, (host, owner, name) =>
-      deps.repositories.idOf(host, owner, name),
+      deps.repositories.publicIdOf(host, owner, name),
     )
     return target === null ? null : formatKey(target)
   },
 
   resolve: async (keys, userId, signal) => {
-    const targets = new Map<string, Target>()
-    for (const key of keys) {
-      const target = parseKey(key)
-      if (target !== null && deps.policy.hosts.has(target.host)) targets.set(key, target)
-    }
-    const contents = await deps.cards.get(targets, signal)
     const person = await deps.host.people.get(userId)
     if (person === null) return {}
     const mayConnect = await deps.policy.mayConnect(person)
-    const seen = new Map<string, Seen | null>()
+    // Per repository in this call; `public` is decided again if fetching finds it closed, and
+    // `null` means it failed.
+    const decided = new Map<string, Seen | null>()
+    const decide = async (host: string, repo: RepoName): Promise<Seen | null> => {
+      const id = "id" in repo ? repo.id : deps.repositories.idOf(host, repo.owner, repo.name)
+      const ref = `${host}/${repoPart(id === undefined ? repo : { id })}`
+      const earlier = decided.get(ref)
+      if (earlier !== undefined) return earlier
+      let seen: Seen | null
+      try {
+        seen = await deps.visibility.decide(userId, host, repo, signal)
+      } catch (error) {
+        deps.host.log.warn("Checking what a person may see on GitHub failed", {
+          error: String(error),
+        })
+        seen = null
+      }
+      decided.set(ref, seen)
+      return seen
+    }
+    const maxAgeSeconds = async (host: string) =>
+      (await deps.eventsFlow(host)) ? MAX_AGE_WITH_EVENTS : MAX_AGE
+    // Private, missing, or not known here: the same answer, with nothing naming the repository.
+    const notShown = async (seen: Seen, host: string): Promise<LinkResolution> =>
+      seen === "connect" && mayConnect
+        ? {
+            state: "connect",
+            label: CONNECT_LABEL[person.locale] ?? CONNECT_LABEL.en!,
+            path: `/connect?host=${encodeURIComponent(host)}`,
+          }
+        : { state: "hidden", maxAgeSeconds: await maxAgeSeconds(host) }
     const answers: Record<string, LinkResolution> = {}
-    for (const [key, content] of contents) {
-      const repository = content.repository
-      const resource = `${repository.host}/@${repository.id}`
-      if (content.card === null) {
-        // Nothing by that address: hidden, without marking the repository for this person.
-        answers[key] = { state: "hidden", maxAgeSeconds: MAX_AGE }
+    const allowed = new Map<string, Target>()
+    for (const key of keys) {
+      const target = parseKey(key)
+      if (target === null || !deps.policy.hosts.has(target.host)) continue
+      const seen = await decide(target.host, target.repo)
+      if (seen === null) continue
+      if (seen === "visible" || seen === "public") {
+        allowed.set(key, target)
         continue
       }
-      if (!seen.has(resource)) {
-        try {
-          seen.set(resource, await deps.visibility.of(userId, repository, signal))
-        } catch (error) {
-          deps.host.log.warn("Checking what a person may see on GitHub failed", {
-            error: String(error),
-          })
-          seen.set(resource, null)
-        }
+      answers[key] = await notShown(seen, target.host)
+      if (seen === "connect") {
+        // A public repository nobody here knew yet shows once looked up, behind the answer.
+        const lookup: Lookup = { host: target.host, repo: target.repo, key }
+        await deps.host.jobs.enqueue(LOOKUP_JOB, lookup, {
+          singletonKey: `${LOOKUP_JOB}:${target.host}/${repoPart(target.repo)}`,
+        })
       }
-      const answer = seen.get(resource)
-      if (answer === null || answer === undefined) continue
-      const maxAgeSeconds = (await deps.eventsFlow(repository.host)) ? MAX_AGE_WITH_EVENTS : MAX_AGE
-      if (answer === "visible") {
-        answers[key] = { state: "visible", card: content.card, resource, maxAgeSeconds }
-      } else if (answer === "connect" && mayConnect) {
-        answers[key] = {
-          state: "connect",
-          label: CONNECT_LABEL[person.locale] ?? CONNECT_LABEL.en!,
-          path: `/connect?host=${encodeURIComponent(repository.host)}`,
-        }
-      } else {
-        answers[key] = { state: "hidden", resource, maxAgeSeconds }
+    }
+    for (const [key, content] of await deps.cards.get(allowed, signal)) {
+      const repository = content.repository
+      if (content.card === null) {
+        answers[key] = { state: "hidden", maxAgeSeconds: await maxAgeSeconds(repository.host) }
+        continue
       }
+      // Moved to another repository, or found closed while fetching: decided where it is now.
+      let seen = await decide(repository.host, repository)
+      if (seen === "public" && repository.private !== false) {
+        decided.delete(`${repository.host}/@${repository.id}`)
+        seen = await decide(repository.host, repository)
+      }
+      if (seen === null) continue
+      answers[key] =
+        seen === "visible" || seen === "public"
+          ? {
+              state: "visible",
+              card: content.card,
+              resource: `${repository.host}/@${repository.id}`,
+              maxAgeSeconds: await maxAgeSeconds(repository.host),
+            }
+          : await notShown(seen, repository.host)
     }
     return answers
   },

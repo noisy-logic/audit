@@ -15,7 +15,7 @@ import { GitHubClient, networkTransport } from "./client.ts"
 import { Deliveries, PROCESS_JOB, signatureMatches } from "./deliveries.ts"
 import { Events, LINK } from "./events.ts"
 import { Installations } from "./installations.ts"
-import { linkProvider } from "./links.ts"
+import { linkProvider, LOOKUP_JOB, type Lookup } from "./links.ts"
 import { DEFAULT_TIMINGS, type GitHubOptions } from "./options.ts"
 import { Policy } from "./policy.ts"
 import { Repositories } from "./repositories.ts"
@@ -46,7 +46,7 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
       await visibility.forget({ userId })
       await host.links.invalidateViewer(userId, LINK)
     })
-    const visibility = new Visibility(host, apps, accounts, timings, now, eventsFlow)
+    const visibility = new Visibility(host, apps, accounts, repositories, timings, now, eventsFlow)
     const cards = new Cards(
       host,
       apps,
@@ -112,6 +112,12 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
 
     host.jobs.handle(PROCESS_JOB, async (_data, { signal }) => {
       await deliveries.drain((delivery) => events.handle(delivery), signal)
+    })
+    host.jobs.handle(LOOKUP_JOB, async (data) => {
+      const lookup = data as Lookup
+      if (!policy.hosts.has(lookup.host)) return
+      if (await repositories.lookUpPublic(lookup.host, lookup.repo, timings.visibilityMs))
+        await host.links.invalidate(LINK, [lookup.key])
     })
     host.jobs.handle(SYNC_JOB, async (_data, { signal }) => sync.run(signal), {
       timeLimitMs: 5 * 60_000,

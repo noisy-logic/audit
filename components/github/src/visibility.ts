@@ -1,25 +1,30 @@
 /**
- * Whether one person may see a repository's things. Public repositories: everyone who can read
- * the place the address is written in. Private and internal ones: only a person whose own GitHub
- * token sees the repository, through the repositories of the installation their token lists or,
- * for one it does not list, the repository itself. A person without a linked account is asked to
- * connect one. Answers are kept per person and repository for a few minutes; events about
- * membership, repositories and installations drop them.
+ * Whether one person may see a repository's things, decided before any of its content is fetched.
+ * Public repositories, as far as the component knows: everyone who can read the place the address
+ * is written in. Anything else (private, internal, or not known here) is decided with the person's
+ * own token alone, one conditional request per repository, so a private repository they cannot
+ * see and one that does not exist cost the same and get the same answer; a person without a
+ * linked account is asked to connect one, without GitHub being asked at all. Answers are kept per
+ * person and repository for a few minutes; events about membership, repositories and
+ * installations drop them.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
 import type { Accounts } from "./accounts.ts"
 import type { App, Apps } from "./apps.ts"
-import { type Credential, endpoints, nextPage } from "./client.ts"
+import { type Credential, endpoints } from "./client.ts"
+import { repoPart, type RepoName } from "./keys.ts"
 import type { GitHubTimings } from "./options.ts"
-import type { Repository } from "./repositories.ts"
+import { pathOf, type Repositories, type Repository, type RestRepository } from "./repositories.ts"
 
-export type Seen = "visible" | "hidden" | "connect"
+/** `public`: anyone may see it; `visible`: the person's own token sees it. */
+export type Seen = "public" | "visible" | "hidden" | "connect"
 
 export class Visibility {
   constructor(
     private readonly host: ServerHost,
     private readonly apps: Apps,
     private readonly accounts: Accounts,
+    private readonly repositories: Repositories,
     private readonly timings: GitHubTimings,
     private readonly now: () => number,
     private readonly eventsFlow: (host: string) => Promise<boolean>,
@@ -32,118 +37,86 @@ export class Visibility {
       : this.timings.cardWithoutEventsMs
   }
 
-  /** Throws on errors; the caller answers hidden and keeps nothing. */
+  /**
+   * What the person may see of a repository named by a key, known here or not. Throws on errors;
+   * the caller answers hidden and keeps nothing.
+   */
+  async decide(userId: string, host: string, repo: RepoName, signal: AbortSignal): Promise<Seen> {
+    const id = "id" in repo ? repo.id : this.repositories.idOf(host, repo.owner, repo.name)
+    const known = id === undefined ? null : await this.repositories.byId(host, id)
+    if (known !== null) return this.of(userId, known, signal)
+    return this.ask(userId, host, repo, signal)
+  }
+
+  /** What the person may see of a repository known here. Throws on errors. */
   async of(userId: string, repository: Repository, signal: AbortSignal): Promise<Seen> {
-    if (repository.private === false) return "visible"
-    const [kept] = await this.host.db.query<{ visible: boolean; checked_at: Date }>(
-      "select visible, checked_at from visibility where user_id = $1 and host = $2 and repository = $3",
-      [userId, repository.host, repository.id],
+    if (repository.private === false) return "public"
+    return this.ask(userId, repository.host, { id: repository.id }, signal)
+  }
+
+  /** The person's own token's answer, kept a few minutes whatever it was. */
+  private async ask(
+    userId: string,
+    host: string,
+    repo: RepoName,
+    signal: AbortSignal,
+  ): Promise<Seen> {
+    const credentials: Array<{ readonly app: App; readonly credential: Credential }> = []
+    for (const app of await this.apps.onHost(host)) {
+      const credential = await this.accounts.credential(userId, app, signal)
+      if (credential !== null) credentials.push({ app, credential })
+    }
+    if (credentials.length === 0) return "connect"
+    const ref = repoPart(repo)
+    const [kept] = await this.host.db.query<{
+      visible: boolean
+      checked_at: Date
+      etag: string | null
+    }>(
+      "select visible, checked_at, etag from visibility where user_id = $1 and host = $2 and ref = $3",
+      [userId, host, ref],
     )
-    if (
-      kept !== undefined &&
-      kept.checked_at.getTime() + (await this.keepMs(repository.host)) > this.now()
-    ) {
+    if (kept !== undefined && kept.checked_at.getTime() + (await this.keepMs(host)) > this.now()) {
       return kept.visible ? "visible" : "hidden"
     }
-    const apps = (await this.apps.onHost(repository.host)).toSorted(
-      (a, b) => Number(b.id === repository.app) - Number(a.id === repository.app),
-    )
-    let linked = false
     let visible = false
-    for (const app of apps) {
-      const credential = await this.accounts.credential(userId, app, signal)
-      if (credential === null) continue
-      linked = true
-      if (await this.sees(userId, app, credential, repository, signal)) {
+    let etag: string | null = null
+    let keptAs = ref
+    for (const { credential } of credentials) {
+      const reply = await this.apps.client.request(`${endpoints(host).api}${pathOf(repo)}`, {
+        credential,
+        signal,
+        etag: kept?.visible === true ? kept.etag : null,
+      })
+      if (reply.status === 304) {
         visible = true
+        etag = kept?.etag ?? null
         break
       }
+      if (reply.status === 200) {
+        // What their token says of it is true for everyone: whether it is public, its names.
+        // Known now, it is looked up by id from here on.
+        const learned = await this.repositories.learn(
+          host,
+          reply.body as RestRepository,
+          undefined,
+          "id" in repo ? undefined : repo,
+        )
+        visible = true
+        etag = reply.etag
+        keptAs = repoPart({ id: learned.id })
+        break
+      }
+      if (reply.status !== 404 && reply.status !== 403)
+        throw new Error(`GitHub answered ${reply.status} for a repository`)
     }
-    if (!linked) return "connect"
     await this.host.db.query(
-      `insert into visibility (user_id, host, repository, visible, checked_at) values ($1, $2, $3, $4, $5)
-       on conflict (user_id, host, repository) do update set visible = excluded.visible, checked_at = excluded.checked_at`,
-      [userId, repository.host, repository.id, visible, new Date(this.now())],
+      `insert into visibility (user_id, host, ref, visible, checked_at, etag) values ($1, $2, $3, $4, $5, $6)
+       on conflict (user_id, host, ref) do update set visible = excluded.visible,
+         checked_at = excluded.checked_at, etag = excluded.etag`,
+      [userId, host, keptAs, visible, new Date(this.now()), etag],
     )
     return visible ? "visible" : "hidden"
-  }
-
-  private async sees(
-    userId: string,
-    app: App,
-    credential: Credential,
-    repository: Repository,
-    signal: AbortSignal,
-  ): Promise<boolean> {
-    if (repository.app === app.id && repository.installation !== null) {
-      const listed = await this.listed(userId, app, repository.installation, credential, signal)
-      if (listed?.includes(repository.id)) return true
-    }
-    // Not listed (no explicit permission there, or another installation): ask for it directly.
-    const reply = await this.apps.client.request(
-      `${endpoints(app.host).api}/repositories/${repository.id}`,
-      {
-        credential,
-        signal,
-      },
-    )
-    return reply.status === 200
-  }
-
-  /** The repositories of an installation the person's token lists, with a conditional request. */
-  private async listed(
-    userId: string,
-    app: App,
-    installation: number,
-    credential: Credential,
-    signal: AbortSignal,
-  ): Promise<ReadonlyArray<number> | null> {
-    const [kept] = await this.host.db.query<{
-      repositories: ReadonlyArray<string>
-      etag: string | null
-      fetched_at: Date
-    }>(
-      "select repositories, etag, fetched_at from user_repositories where user_id = $1 and app = $2 and installation = $3",
-      [userId, app.id, installation],
-    )
-    if (
-      kept !== undefined &&
-      kept.fetched_at.getTime() + (await this.keepMs(app.host)) > this.now()
-    ) {
-      return kept.repositories.map(Number)
-    }
-    const api = endpoints(app.host).api
-    let url: string | null = `${api}/user/installations/${installation}/repositories?per_page=100`
-    const ids: Array<number> = []
-    let etag: string | null = null
-    for (let page = 0; url !== null && page < 50; page++) {
-      const reply = await this.apps.client.request(url, {
-        credential,
-        signal,
-        ...(page === 0 && kept !== undefined ? { etag: kept.etag } : {}),
-      })
-      if (reply.status === 304 && kept !== undefined) {
-        await this.host.db.query(
-          "update user_repositories set fetched_at = $4 where user_id = $1 and app = $2 and installation = $3",
-          [userId, app.id, installation, new Date(this.now())],
-        )
-        return kept.repositories.map(Number)
-      }
-      // 403 or 404: the person cannot see this installation at all.
-      if (reply.status !== 200) return null
-      if (page === 0) etag = reply.etag
-      const body = reply.body as { repositories?: ReadonlyArray<{ id: number }> }
-      ids.push(...(body.repositories ?? []).map((repository) => repository.id))
-      url = nextPage(reply.link)
-    }
-    await this.host.db.query(
-      `insert into user_repositories (user_id, app, installation, repositories, etag, fetched_at)
-       values ($1, $2, $3, $4::bigint[], $5, $6)
-       on conflict (user_id, app, installation) do update set repositories = excluded.repositories,
-         etag = excluded.etag, fetched_at = excluded.fetched_at`,
-      [userId, app.id, installation, ids, etag, new Date(this.now())],
-    )
-    return ids
   }
 
   /** Drops what people may see of some repositories, or everything one person may see. */
@@ -154,16 +127,14 @@ export class Visibility {
   ) {
     if ("userId" in scope) {
       await this.host.db.query("delete from visibility where user_id = $1", [scope.userId])
-      await this.host.db.query("delete from user_repositories where user_id = $1", [scope.userId])
       return
     }
     await this.host.db.query(
-      "delete from visibility where host = $1 and ($2::bigint[] is null or repository = any($2::bigint[]))",
-      [scope.host, scope.repositories ?? null],
+      "delete from visibility where host = $1 and ($2::text[] is null or ref = any($2::text[]))",
+      [scope.host, scope.repositories?.map((id) => repoPart({ id })) ?? null],
     )
-    await this.host.db.query(
-      "delete from user_repositories where app in (select id from apps where host = $1)",
-      [scope.host],
-    )
+    // Installations or access changed: a repository missed before may be readable now.
+    if (scope.repositories === undefined)
+      await this.host.db.query("delete from lookups where host = $1", [scope.host])
   }
 }

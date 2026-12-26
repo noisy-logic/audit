@@ -100,7 +100,9 @@ const resolve = async (person: { cookie: string }, keys: ReadonlyArray<string>) 
   return (await response.json()) as Views
 }
 
-const key = (repo: FakeRepo, number: number) => `github:item:github.com/@${repo.id}/issue/${number}`
+/** Public repositories are keyed by id; private ones keep their name. */
+const key = (repo: FakeRepo, number: number) =>
+  `github:item:github.com/${repo.private ? `${repo.owner}/${repo.name}` : `@${repo.id}`}/issue/${number}`
 
 const eventually = async <A>(check: () => Promise<A | undefined>, ms = 15_000) => {
   const until = Date.now() + ms

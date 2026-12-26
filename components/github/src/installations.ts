@@ -107,10 +107,6 @@ export class Installations {
       "update repositories set app = null, installation = null where app = $1 and installation = $2",
       [app.id, id],
     )
-    await this.host.db.query("delete from user_repositories where app = $1 and installation = $2", [
-      app.id,
-      id,
-    ])
     this.apps.forget(app.id, id)
     await this.changed(app.host)
     if (as !== null && removed.length > 0) {

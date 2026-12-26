@@ -76,6 +76,15 @@ create table repositories (
   primary key (host, id)
 );
 
+-- Repositories looked up with an installation's token for people without an account, by id
+-- (`@123`) or lower-case name, that were private or missing: not asked for again for a while.
+create table lookups (
+  host text not null,
+  ref text not null,
+  checked_at timestamptz not null,
+  primary key (host, ref)
+);
+
 -- Every name a repository was known by, lower case: old addresses keep resolving after a rename
 -- or a transfer.
 create table repository_names (
@@ -111,25 +120,18 @@ create table accounts (
   unique (app, github_id)
 );
 
--- What one person may see, from their own token: the repositories of one installation their
--- token lists, and single repositories checked on their own.
-create table user_repositories (
-  user_id text not null,
-  app uuid not null references apps (id) on delete cascade,
-  installation bigint not null,
-  repositories bigint[] not null,
-  etag text,
-  fetched_at timestamptz not null,
-  primary key (user_id, app, installation)
-);
-
+-- What one person's own token said of a repository that is not known to be public: by id
+-- (`@123`) or, for one not known here, by its lower-case name (`owner/name`). Kept whatever the
+-- answer, so a repository they may not see and one that does not exist cost the same.
 create table visibility (
   user_id text not null,
   host text not null,
-  repository bigint not null,
+  ref text not null,
   visible boolean not null,
   checked_at timestamptz not null,
-  primary key (user_id, host, repository)
+  -- of a visible answer: the next look is a conditional request
+  etag text,
+  primary key (user_id, host, ref)
 );
 
 -- The content cache: one card per key, fetched with the installation's token.

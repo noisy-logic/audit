@@ -410,10 +410,6 @@ export class Accounts {
     await this.host.secrets.forUser(userId).delete(tokenName(app))
     await this.host.secrets.delete(copyName(app, userId))
     await this.host.db.query("delete from accounts where user_id = $1 and app = $2", [userId, app])
-    await this.host.db.query("delete from user_repositories where user_id = $1 and app = $2", [
-      userId,
-      app,
-    ])
     await this.host.db.query("delete from visibility where user_id = $1", [userId])
     await this.changed(userId)
   }

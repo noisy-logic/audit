@@ -112,7 +112,11 @@
       }
     ],
     "events": { "subscribe": [{ "type": "MembersChanged", "durable": true }] },
-    "jobs": [{ "name": "process" }, { "name": "sync", "schedule": "* * * * *" }],
+    "jobs": [
+      { "name": "process" },
+      { "name": "sync", "schedule": "* * * * *" },
+      { "name": "lookup" }
+    ],
     "personalData": [{ "table": "accounts", "column": "user_id" }]
   }
 }

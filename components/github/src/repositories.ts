@@ -2,11 +2,15 @@
  * What the component knows of repositories: id, current name, every name it was known by,
  * whether it is private, and which installation reads it. Names live in memory too, so `parse`
  * can key an address by the repository's id without I/O; every instance reloads them each minute.
+ *
+ * Only public repositories are keyed by id. Keying a private one by id would tell anyone who
+ * writes its address (and reads back the key, through backlinks for instance) that it exists
+ * here; its addresses keep their name, which resolves through every name it had.
  */
 import type { ServerHost } from "@audit/component-sdk/server"
 import type { Apps } from "./apps.ts"
 import { endpoints, nextPage } from "./client.ts"
-import type { RepoName } from "./keys.ts"
+import { repoPart, type RepoName } from "./keys.ts"
 
 export interface Repository {
   readonly host: string
@@ -52,12 +56,20 @@ const repositoryOf = (row: Row): Repository => ({
 const nameKey = (host: string, owner: string, name: string) =>
   `${host}/${owner.toLowerCase()}/${name.toLowerCase()}`
 
+/** A repository's REST address below the API's base. */
+export const pathOf = (repo: RepoName) =>
+  "id" in repo
+    ? `/repositories/${repo.id}`
+    : `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`
+
 /** Private and internal repositories are both closed to people outside them. */
 export const isClosed = (repository: RestRepository) =>
   repository.private || (repository.visibility !== undefined && repository.visibility !== "public")
 
 export class Repositories {
   private names = new Map<string, number>()
+  /** `host/id` of the repositories known to be public. */
+  private open = new Set<string>()
 
   constructor(
     private readonly host: ServerHost,
@@ -69,13 +81,28 @@ export class Repositories {
     return this.names.get(nameKey(host, owner, name))
   }
 
+  /** The id a key may name a repository by: only one known to be public has one. */
+  publicIdOf(host: string, owner: string, name: string): number | undefined {
+    const id = this.idOf(host, owner, name)
+    return id !== undefined && this.open.has(`${host}/${id}`) ? id : undefined
+  }
+
+  private remember(host: string, id: number, closed: boolean | null) {
+    if (closed === false) this.open.add(`${host}/${id}`)
+    else this.open.delete(`${host}/${id}`)
+  }
+
   async load(): Promise<void> {
     const rows = await this.host.db.query<{ host: string; full_name: string; repository: string }>(
       "select host, full_name, repository from repository_names",
     )
+    const open = await this.host.db.query<{ host: string; id: string }>(
+      "select host, id from repositories where private = false",
+    )
     this.names = new Map(
       rows.map((row) => [`${row.host}/${row.full_name}`, Number(row.repository)]),
     )
+    this.open = new Set(open.map((row) => `${row.host}/${row.id}`))
   }
 
   async byId(host: string, id: number): Promise<Repository | null> {
@@ -126,6 +153,7 @@ export class Repositories {
       )
       this.names.set(`${host}/${full}`, repository.id)
     }
+    this.remember(host, repository.id, row!.private)
     return repositoryOf(row!)
   }
 
@@ -136,6 +164,7 @@ export class Repositories {
       id,
       closed,
     ])
+    this.remember(host, id, closed)
   }
 
   /** GitHub was asked about it now; `etag` makes the next look a conditional request. */
@@ -151,10 +180,7 @@ export class Repositories {
    * without us hearing. Its names go, and it counts as closed until GitHub answers for its id.
    */
   async lostName(host: string, id: number): Promise<void> {
-    await this.host.db.query("update repositories set private = true where host = $1 and id = $2", [
-      host,
-      id,
-    ])
+    await this.setPrivate(host, id, true)
     const gone = await this.host.db.query<{ full_name: string }>(
       "delete from repository_names where host = $1 and repository = $2 returning full_name",
       [host, id],
@@ -163,8 +189,47 @@ export class Repositories {
   }
 
   /**
+   * Looks up a repository not known here with an installation's token, for people without a
+   * GitHub account: kept only when it is public. A private one is not kept, and neither answer is
+   * asked for again within `missMs`, so this tells nobody whether a private one exists.
+   */
+  async lookUpPublic(host: string, repo: RepoName, missMs: number): Promise<boolean> {
+    const id = "id" in repo ? repo.id : this.idOf(host, repo.owner, repo.name)
+    if (id !== undefined && (await this.byId(host, id)) !== null) return false
+    const ref = repoPart(repo)
+    const [missed] = await this.host.db.query(
+      "select 1 from lookups where host = $1 and ref = $2 and checked_at > $3",
+      [host, ref, new Date(Date.now() - missMs)],
+    )
+    if (missed !== undefined) return false
+    const reader = await this.apps.readerFor(host, null)
+    if (reader === null) return false
+    const reply = await this.apps.client.request(`${endpoints(host).api}${pathOf(repo)}`, {
+      credential: reader.credential,
+    })
+    if (reply.status === 200 && !isClosed(reply.body as RestRepository)) {
+      await this.learn(
+        host,
+        reply.body as RestRepository,
+        undefined,
+        "id" in repo ? undefined : repo,
+      )
+      return true
+    }
+    if (reply.status !== 200 && reply.status !== 404 && reply.status !== 403)
+      throw new Error(`GitHub answered ${reply.status} for a repository`)
+    await this.host.db.query(
+      `insert into lookups (host, ref, checked_at) values ($1, $2, now())
+       on conflict (host, ref) do update set checked_at = now()`,
+      [host, ref],
+    )
+    return false
+  }
+
+  /**
    * The repository a key names, asking GitHub (with an installation's token) when it is not
-   * known yet. `null` when it does not exist or nobody here can read it.
+   * known yet. `null` when it does not exist or nobody here can read it. Only for repositories
+   * someone was already allowed to see things of: issues moved there, items tracked.
    */
   async find(host: string, repo: RepoName, signal?: AbortSignal): Promise<Repository | null> {
     const id = "id" in repo ? repo.id : this.idOf(host, repo.owner, repo.name)
@@ -174,14 +239,13 @@ export class Repositories {
     }
     const reader = await this.apps.readerFor(host, null, signal)
     if (reader === null) return null
-    const path =
-      id !== undefined
-        ? `/repositories/${id}`
-        : `/repos/${encodeURIComponent("owner" in repo ? repo.owner : "")}/${encodeURIComponent("name" in repo ? repo.name : "")}`
-    const reply = await this.apps.client.request(`${endpoints(host).api}${path}`, {
-      credential: reader.credential,
-      ...(signal === undefined ? {} : { signal }),
-    })
+    const reply = await this.apps.client.request(
+      `${endpoints(host).api}${pathOf(id === undefined ? repo : { id })}`,
+      {
+        credential: reader.credential,
+        ...(signal === undefined ? {} : { signal }),
+      },
+    )
     if (reply.status !== 200) return null
     return this.learn(
       host,
