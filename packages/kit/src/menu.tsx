@@ -1,0 +1,220 @@
+import { ContextMenu as ContextBase } from "@kobalte/core/context-menu"
+import { DropdownMenu } from "@kobalte/core/dropdown-menu"
+import Check from "lucide-solid/icons/check"
+import ChevronRight from "lucide-solid/icons/chevron-right"
+import { Index, Match, Show, Switch, type JSX } from "solid-js"
+import type { Icon } from "./button.tsx"
+import type { TriggerRender } from "./polymorphic.ts"
+import { cx, groupLabel, item, popup, separator, shortcut } from "./recipes.ts"
+
+/**
+ * Every menu (dropdown, context menu, row menu, split button) is described by the same entries
+ * and drawn by the same code, so they cannot drift apart in spacing, icons or danger styling.
+ */
+export type MenuEntry =
+  | {
+      type?: "item"
+      label: string
+      icon?: Icon
+      shortcut?: string
+      /** Red text, for destructive actions; place them last, after a separator. */
+      danger?: boolean
+      disabled?: boolean
+      onSelect: () => void
+    }
+  | {
+      type: "checkbox"
+      label: string
+      checked: boolean
+      onChange: (checked: boolean) => void
+      disabled?: boolean
+    }
+  | {
+      type: "radio"
+      value: string
+      options: ReadonlyArray<{ value: string; label: string }>
+      onChange: (value: string) => void
+    }
+  | { type: "group"; label: string; entries: ReadonlyArray<MenuEntry> }
+  | { type: "submenu"; label: string; icon?: Icon; entries: ReadonlyArray<MenuEntry> }
+  | { type: "separator" }
+
+// Context menus are built from the same parts as dropdown menus; the namespaces differ only by root.
+type Parts = typeof DropdownMenu | typeof ContextBase
+
+// Checks and radio dots sit in the icon column, so every label of a menu starts at the same x.
+const slot = "flex size-4 shrink-0 items-center justify-center"
+
+/** Whether a menu has an icon column: any item with an icon, a check or a radio, at any depth. */
+const hasSlot = (entries: ReadonlyArray<MenuEntry>): boolean =>
+  entries.some((entry) =>
+    entry.type === "checkbox" || entry.type === "radio"
+      ? true
+      : entry.type === "group"
+        ? hasSlot(entry.entries)
+        : entry.type === "separator"
+          ? false
+          : entry.icon !== undefined,
+  )
+
+/** The entry as the given kind, or nothing; keeps the narrowing across `Match`. */
+const kind = <K extends "group" | "checkbox" | "radio" | "submenu">(entry: MenuEntry, type: K) =>
+  entry.type === type ? (entry as Extract<MenuEntry, { type: K }>) : undefined
+
+const action = (entry: MenuEntry) =>
+  entry.type === undefined || entry.type === "item" ? entry : undefined
+
+// Entries are rebuilt whenever the state they show changes (a check, a radio value); `Index` keeps
+// each item's element, so the item the keyboard is on keeps its focus.
+const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?: boolean }) => {
+  const P = props.parts
+  // Items without an icon line up with the labels of items that have one.
+  const indent = () => props.slot ?? hasSlot(props.entries)
+  return (
+    <Index each={props.entries}>
+      {(entry) => (
+        <Switch>
+          <Match when={entry().type === "separator"}>
+            <P.Separator class={separator} />
+          </Match>
+          <Match when={kind(entry(), "group")}>
+            {(group) => (
+              <P.Group>
+                <P.GroupLabel class={groupLabel}>{group().label}</P.GroupLabel>
+                <Entries parts={P} entries={group().entries} slot={indent()} />
+              </P.Group>
+            )}
+          </Match>
+          <Match when={kind(entry(), "checkbox")}>
+            {(box) => (
+              <P.CheckboxItem
+                class={item}
+                checked={box().checked}
+                onChange={(checked: boolean) => box().onChange(checked)}
+                disabled={box().disabled}
+                closeOnSelect={false}
+              >
+                <span class={slot}>
+                  <P.ItemIndicator class={slot}>
+                    <Check size={16} aria-hidden="true" />
+                  </P.ItemIndicator>
+                </span>
+                <span class="min-w-0 flex-1 truncate">{box().label}</span>
+              </P.CheckboxItem>
+            )}
+          </Match>
+          <Match when={kind(entry(), "radio")}>
+            {(radio) => (
+              <P.RadioGroup
+                value={radio().value}
+                onChange={(value: string) => radio().onChange(value)}
+              >
+                <Index each={radio().options}>
+                  {(option) => (
+                    <P.RadioItem class={item} value={option().value} closeOnSelect={false}>
+                      <span class={slot}>
+                        <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
+                      </span>
+                      <span class="min-w-0 flex-1 truncate">{option().label}</span>
+                    </P.RadioItem>
+                  )}
+                </Index>
+              </P.RadioGroup>
+            )}
+          </Match>
+          <Match when={kind(entry(), "submenu")}>
+            {(sub) => (
+              <P.Sub overlap gutter={4}>
+                <P.SubTrigger class={cx(item, "data-expanded:bg-tint")}>
+                  <Show when={sub().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
+                    {(icon) => {
+                      const Glyph = icon()
+                      return <Glyph size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                    }}
+                  </Show>
+                  <span class="min-w-0 flex-1 truncate">{sub().label}</span>
+                  <ChevronRight size={16} aria-hidden="true" class="ms-auto opacity-40" />
+                </P.SubTrigger>
+                <P.Portal>
+                  <P.SubContent class={popup}>
+                    <Entries parts={P} entries={sub().entries} />
+                  </P.SubContent>
+                </P.Portal>
+              </P.Sub>
+            )}
+          </Match>
+          <Match when={action(entry())}>
+            {(action) => (
+              <P.Item
+                class={cx(item, action().danger && "text-danger data-highlighted:bg-danger-tint")}
+                disabled={action().disabled}
+                onSelect={() => action().onSelect()}
+              >
+                <Show when={action().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
+                  {(icon) => {
+                    const Glyph = icon()
+                    return (
+                      <Glyph
+                        size={16}
+                        aria-hidden="true"
+                        class={cx("shrink-0", !action().danger && "text-fg-subtle")}
+                      />
+                    )
+                  }}
+                </Show>
+                <span class="min-w-0 flex-1 truncate">{action().label}</span>
+                <Show when={action().shortcut}>
+                  <kbd class={cx(shortcut, "font-sans")}>{action().shortcut}</kbd>
+                </Show>
+              </P.Item>
+            )}
+          </Match>
+        </Switch>
+      )}
+    </Index>
+  )
+}
+
+export type MenuProps = {
+  entries: ReadonlyArray<MenuEntry>
+  trigger: TriggerRender
+  placement?: "bottom-start" | "bottom-end" | "top-start" | "top-end" | "right-start"
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}
+
+/** A dropdown menu opened by a button. */
+export const Menu = (props: MenuProps) => (
+  <DropdownMenu
+    placement={props.placement ?? "bottom-start"}
+    gutter={4}
+    open={props.open}
+    onOpenChange={props.onOpenChange}
+  >
+    <DropdownMenu.Trigger as={(trigger: object) => props.trigger(trigger)} />
+    <DropdownMenu.Portal>
+      <DropdownMenu.Content class={popup}>
+        <Entries parts={DropdownMenu} entries={props.entries} />
+      </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  </DropdownMenu>
+)
+
+export type ContextMenuProps = {
+  entries: ReadonlyArray<MenuEntry>
+  /** The area that opens the menu on right click, long press or Shift+F10. */
+  children: JSX.Element
+  class?: string
+}
+
+/** The same menu, opened on the area it wraps. */
+export const ContextMenu = (props: ContextMenuProps) => (
+  <ContextBase>
+    <ContextBase.Trigger class={props.class}>{props.children}</ContextBase.Trigger>
+    <ContextBase.Portal>
+      <ContextBase.Content class={popup}>
+        <Entries parts={ContextBase} entries={props.entries} />
+      </ContextBase.Content>
+    </ContextBase.Portal>
+  </ContextBase>
+)

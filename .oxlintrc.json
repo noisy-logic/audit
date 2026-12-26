@@ -18,5 +18,42 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": [".claude/**", "**/dist/**", "packages/db/drizzle/**"]
+  "ignorePatterns": [".claude/**", "**/dist/**", "packages/db/drizzle/**"],
+  "overrides": [
+    {
+      "files": ["packages/kit/**/*.tsx"],
+      "jsPlugins": ["eslint-plugin-solid"],
+      "plugins": ["typescript", "unicorn", "oxc", "import", "jsx-a11y"],
+      "rules": {
+        "solid/reactivity": "warn",
+        "solid/no-destructure": "error",
+        "solid/jsx-no-undef": "error",
+        "solid/no-innerhtml": "error",
+        "solid/prefer-for": "warn",
+        "solid/self-closing-comp": "off",
+        "solid/components-return-once": "error",
+        "solid/event-handlers": "error",
+        "solid/imports": "error",
+        "solid/no-react-deps": "error",
+        "solid/no-react-specific-props": "error",
+        "solid/no-unknown-namespaces": "error",
+        "solid/jsx-no-duplicate-props": "error",
+        "solid/jsx-no-script-url": "error",
+        "solid/jsx-uses-vars": "error",
+        "solid/style-prop": "error",
+        "jsx-a11y/prefer-tag-over-role": "off"
+      }
+    },
+    {
+      "files": ["packages/kit/test/**"],
+      "rules": {
+        "solid/reactivity": "off"
+      }
+    }
+  ],
+  "settings": {
+    "solid": {
+      "version": 1
+    }
+  }
 }

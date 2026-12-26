@@ -1,0 +1,453 @@
+import CalendarDays from "lucide-solid/icons/calendar-days"
+import ChevronLeft from "lucide-solid/icons/chevron-left"
+import ChevronRight from "lucide-solid/icons/chevron-right"
+import Clock from "lucide-solid/icons/clock"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+  type JSX,
+} from "solid-js"
+import { FieldError, FieldHelp, FieldLabel, Input } from "./field.tsx"
+import { Popover } from "./popover.tsx"
+import { cx, iconButton } from "./recipes.ts"
+import { useStrings } from "./strings.tsx"
+
+const pad = (value: number) => String(value).padStart(2, "0")
+
+/**
+ * Reads a typed time: "14:37", "1437", "9", "930", "2:37pm", "2.37 p.m.". Every minute is valid;
+ * nothing snaps to a grid. Returns "HH:MM" or null.
+ */
+export const parseTime = (text: string): string | null => {
+  const match = /^\s*(\d{1,2})(?:[:.h]?(\d{2}))?\s*([ap])?\.?\s*m?\.?\s*$/i.exec(text)
+  if (match === null) return null
+  let hours = Number(match[1])
+  const minutes = match[2] === undefined ? 0 : Number(match[2])
+  const meridiem = match[3]?.toLowerCase()
+  if (meridiem !== undefined) {
+    if (hours < 1 || hours > 12) return null
+    hours = (hours % 12) + (meridiem === "p" ? 12 : 0)
+  }
+  if (hours > 23 || minutes > 59) return null
+  return `${pad(hours)}:${pad(minutes)}`
+}
+
+/** Reads a typed date: ISO "2026-03-14", or day, month and year in the locale's order. */
+export const parseDate = (text: string, locale?: string): string | null => {
+  const trimmed = text.trim()
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed)
+  const parts = iso
+    ? [iso[1], iso[2], iso[3]]
+    : /^(\d{1,4})[./ -](\d{1,2})[./ -](\d{1,4})$/.exec(trimmed)?.slice(1)
+  if (parts === undefined) return null
+  let year: number
+  let month: number
+  let day: number
+  if (iso) [year, month, day] = parts.map(Number) as [number, number, number]
+  else {
+    const order = new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(new Date(2000, 0, 2))
+      .filter((part) => part.type !== "literal")
+      .map((part) => part.type)
+    const values = Object.fromEntries(order.map((type, index) => [type, Number(parts[index])]))
+    year = values.year ?? Number.NaN
+    month = values.month ?? Number.NaN
+    day = values.day ?? Number.NaN
+    if (year < 100) year += 2000
+  }
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  )
+    return null
+  return `${year}-${pad(month)}-${pad(day)}`
+}
+
+const isoOf = (date: Date) =>
+  `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
+const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`)
+const shift = (iso: string, days: number) => {
+  const date = dateOf(iso)
+  date.setUTCDate(date.getUTCDate() + days)
+  return isoOf(date)
+}
+const today = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+type TextFieldBase = {
+  label: JSX.Element
+  help?: JSX.Element
+  /** An error from outside (a range that ends before it starts). */
+  error?: JSX.Element
+  disabled?: boolean
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
+  class?: string
+}
+
+export type TimeFieldProps = TextFieldBase & {
+  /** "HH:MM", or empty. */
+  value: string
+  onChange: (value: string) => void
+}
+
+/** A time typed in any form; ↑/↓ change it by a minute, Shift+↑/↓ by 15. Shown as HH:MM. */
+export const TimeField = (props: TimeFieldProps) => {
+  const strings = useStrings()
+  const id = createUniqueId()
+  const [text, setText] = createSignal(props.value)
+  const [invalid, setInvalid] = createSignal(false)
+  createEffect(() => setText(props.value))
+  const commit = () => {
+    if (text().trim() === "") {
+      setInvalid(false)
+      props.onChange("")
+      return
+    }
+    const parsed = parseTime(text())
+    setInvalid(parsed === null)
+    if (parsed !== null) {
+      setText(parsed)
+      props.onChange(parsed)
+    }
+  }
+  const step = (minutes: number) => {
+    const [hours, mins] = (parseTime(text()) ?? "00:00").split(":").map(Number) as [number, number]
+    const total = (((hours * 60 + mins + minutes) % 1440) + 1440) % 1440
+    const next = `${pad(Math.floor(total / 60))}:${pad(total % 60)}`
+    setText(next)
+    setInvalid(false)
+    props.onChange(next)
+  }
+  const error = () => props.error ?? (invalid() ? strings.invalidTime : undefined)
+  return (
+    <div class={cx("flex min-w-0 flex-col gap-1.5", props.class)}>
+      <FieldLabel for={id}>{props.label}</FieldLabel>
+      <Input
+        id={id}
+        icon={Clock}
+        inputMode="text"
+        autocomplete="off"
+        placeholder="14:30"
+        value={text()}
+        disabled={props.disabled}
+        readOnly={props.readOnly}
+        invalid={error() !== undefined}
+        aria-describedby={error() ? `${id}-error` : props.help ? `${id}-help` : undefined}
+        onInput={(event) => setText(event.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit()
+          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+            event.preventDefault()
+            step((event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 15 : 1))
+          }
+        }}
+        class="w-32"
+      />
+      <Show
+        when={error()}
+        fallback={
+          <Show when={props.help}>
+            <FieldHelp id={`${id}-help`}>{props.help}</FieldHelp>
+          </Show>
+        }
+      >
+        <FieldError id={`${id}-error`}>{error()}</FieldError>
+      </Show>
+    </div>
+  )
+}
+
+export type CalendarProps = {
+  /** ISO date, or empty. */
+  value: string
+  onSelect: (value: string) => void
+  locale?: string
+  /** First day of the week, 0 = Sunday. */
+  weekStart?: 0 | 1
+}
+
+/**
+ * A month grid (WAI-ARIA date picker dialog): arrows move a day or a week, Page Up/Down a month,
+ * Home/End to the week's ends, Enter or Space picks.
+ */
+export const Calendar = (props: CalendarProps) => {
+  const strings = useStrings()
+  const [active, setActive] = createSignal(props.value || today())
+  const cells = new Map<string, HTMLButtonElement>()
+  const month = createMemo(() => active().slice(0, 7))
+  const weekStart = () => props.weekStart ?? 1
+  const days = createMemo(() => {
+    const first = dateOf(`${month()}-01`)
+    const offset = (first.getUTCDay() - weekStart() + 7) % 7
+    const start = shift(`${month()}-01`, -offset)
+    return Array.from({ length: 42 }, (_, index) => shift(start, index))
+  })
+  const weeks = createMemo(() =>
+    Array.from({ length: 6 }, (_, week) => days().slice(week * 7, week * 7 + 7)),
+  )
+  const title = () =>
+    new Intl.DateTimeFormat(props.locale, {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(dateOf(`${month()}-01`))
+  const weekdays = () =>
+    days()
+      .slice(0, 7)
+      .map((iso) => ({
+        short: new Intl.DateTimeFormat(props.locale, { weekday: "narrow", timeZone: "UTC" }).format(
+          dateOf(iso),
+        ),
+        long: new Intl.DateTimeFormat(props.locale, { weekday: "long", timeZone: "UTC" }).format(
+          dateOf(iso),
+        ),
+      }))
+  const label = (iso: string) =>
+    new Intl.DateTimeFormat(props.locale, { dateStyle: "full", timeZone: "UTC" }).format(
+      dateOf(iso),
+    )
+  const addMonths = (iso: string, count: number) => {
+    const date = dateOf(iso)
+    const day = date.getUTCDate()
+    date.setUTCDate(1)
+    date.setUTCMonth(date.getUTCMonth() + count)
+    const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
+    date.setUTCDate(Math.min(day, last))
+    return isoOf(date)
+  }
+  const go = (iso: string) => {
+    setActive(iso)
+    queueMicrotask(() => cells.get(iso)?.focus())
+  }
+  return (
+    <div class="w-64 pointer-coarse:w-auto">
+      <div class="mb-2 flex items-center justify-between">
+        <button
+          type="button"
+          class={iconButton("ghost", "sm")}
+          aria-label={strings.previousMonth}
+          onClick={() => setActive(addMonths(active(), -1))}
+        >
+          <ChevronLeft size={14} aria-hidden="true" />
+        </button>
+        <p class="text-base font-medium text-fg-strong" aria-live="polite">
+          {title()}
+        </p>
+        <button
+          type="button"
+          class={iconButton("ghost", "sm")}
+          aria-label={strings.nextMonth}
+          onClick={() => setActive(addMonths(active(), 1))}
+        >
+          <ChevronRight size={14} aria-hidden="true" />
+        </button>
+      </div>
+      {/* The APG date picker: a grid of day buttons. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role */}
+      <table role="grid" aria-label={title()} class="w-full border-collapse text-center">
+        <thead>
+          <tr>
+            <For each={weekdays()}>
+              {(day) => (
+                <th scope="col" abbr={day.long} class="pb-1 text-xs font-medium text-fg-subtle">
+                  {day.short}
+                </th>
+              )}
+            </For>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={weeks()}>
+            {(week) => (
+              <tr>
+                <For each={week}>
+                  {(iso) => (
+                    <td class="p-0">
+                      <button
+                        ref={(element) => cells.set(iso, element)}
+                        type="button"
+                        tabIndex={iso === active() ? 0 : -1}
+                        aria-label={label(iso)}
+                        aria-pressed={iso === props.value}
+                        aria-current={iso === today() ? "date" : undefined}
+                        class={cx(
+                          "inline-flex size-9 items-center justify-center rounded-md text-base tabular-nums hover:bg-tint pointer-coarse:size-11",
+                          iso.slice(0, 7) !== month() ? "text-fg-subtle" : "text-fg",
+                          iso === today() && "font-semibold text-link",
+                          iso === props.value &&
+                            "bg-checked font-medium text-checked-fg hover:bg-checked",
+                        )}
+                        onClick={() => props.onSelect(iso)}
+                        onKeyDown={(event) => {
+                          const moves: Record<string, () => string> = {
+                            ArrowLeft: () => shift(iso, -1),
+                            ArrowRight: () => shift(iso, 1),
+                            ArrowUp: () => shift(iso, -7),
+                            ArrowDown: () => shift(iso, 7),
+                            PageUp: () => addMonths(iso, -1),
+                            PageDown: () => addMonths(iso, 1),
+                            Home: () =>
+                              shift(iso, -((dateOf(iso).getUTCDay() - weekStart() + 7) % 7)),
+                            End: () =>
+                              shift(iso, 6 - ((dateOf(iso).getUTCDay() - weekStart() + 7) % 7)),
+                          }
+                          const next = moves[event.key]
+                          if (next === undefined) return
+                          event.preventDefault()
+                          go(next())
+                        }}
+                      >
+                        {Number(iso.slice(8))}
+                      </button>
+                    </td>
+                  )}
+                </For>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export type DateFieldProps = TextFieldBase & {
+  /** ISO date, or empty. */
+  value: string
+  onChange: (value: string) => void
+  locale?: string
+}
+
+/** A date typed (ISO or the locale's order) or picked from a calendar. */
+export const DateField = (props: DateFieldProps) => {
+  const strings = useStrings()
+  const id = createUniqueId()
+  const [text, setText] = createSignal(props.value)
+  const [invalid, setInvalid] = createSignal(false)
+  const [open, setOpen] = createSignal(false)
+  createEffect(() => setText(props.value))
+  const commit = () => {
+    if (text().trim() === "") {
+      setInvalid(false)
+      props.onChange("")
+      return
+    }
+    const parsed = parseDate(text(), props.locale)
+    setInvalid(parsed === null)
+    if (parsed !== null) {
+      setText(parsed)
+      props.onChange(parsed)
+    }
+  }
+  const error = () => props.error ?? (invalid() ? strings.invalidDate : undefined)
+  return (
+    <div class={cx("flex min-w-0 flex-col gap-1.5", props.class)}>
+      <FieldLabel for={id}>{props.label}</FieldLabel>
+      <Input
+        id={id}
+        autocomplete="off"
+        placeholder="2026-03-14"
+        value={text()}
+        disabled={props.disabled}
+        readOnly={props.readOnly}
+        invalid={error() !== undefined}
+        aria-describedby={error() ? `${id}-error` : props.help ? `${id}-help` : undefined}
+        onInput={(event) => setText(event.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(event) => event.key === "Enter" && commit()}
+        class="w-44 pe-1"
+        end={
+          <Popover
+            open={open()}
+            onOpenChange={setOpen}
+            placement="bottom-end"
+            label={strings.openCalendar}
+            class="pointer-coarse:p-1.5"
+            trigger={(trigger) => (
+              <button
+                {...trigger}
+                type="button"
+                class={iconButton("ghost", "sm")}
+                aria-label={strings.openCalendar}
+                disabled={props.disabled}
+              >
+                <CalendarDays size={14} aria-hidden="true" />
+              </button>
+            )}
+          >
+            <Calendar
+              value={props.value}
+              locale={props.locale}
+              onSelect={(iso) => {
+                setInvalid(false)
+                props.onChange(iso)
+                setOpen(false)
+              }}
+            />
+          </Popover>
+        }
+      />
+      <Show
+        when={error()}
+        fallback={
+          <Show when={props.help}>
+            <FieldHelp id={`${id}-help`}>{props.help}</FieldHelp>
+          </Show>
+        }
+      >
+        <FieldError id={`${id}-error`}>{error()}</FieldError>
+      </Show>
+    </div>
+  )
+}
+
+export type DateRangeFieldProps = {
+  label: JSX.Element
+  value: { start: string; end: string }
+  onChange: (value: { start: string; end: string }) => void
+  /** Shown when the end comes before the start. */
+  orderError: string
+  locale?: string
+  class?: string
+}
+
+/** Two dates as one field, from and to; an end before the start is an error on the end. */
+export const DateRangeField = (props: DateRangeFieldProps) => {
+  const strings = useStrings()
+  const reversed = () =>
+    props.value.start !== "" && props.value.end !== "" && props.value.end < props.value.start
+  return (
+    <fieldset class={cx("flex min-w-0 flex-col gap-1.5", props.class)}>
+      <legend class="mb-1.5 text-base font-medium text-fg">{props.label}</legend>
+      <div class="flex flex-wrap items-start gap-3">
+        <DateField
+          label={<span class="text-sm font-normal text-fg-subtle">{strings.from}</span>}
+          value={props.value.start}
+          locale={props.locale}
+          onChange={(start) => props.onChange({ ...props.value, start })}
+        />
+        <DateField
+          label={<span class="text-sm font-normal text-fg-subtle">{strings.to}</span>}
+          value={props.value.end}
+          locale={props.locale}
+          error={reversed() ? props.orderError : undefined}
+          onChange={(end) => props.onChange({ ...props.value, end })}
+        />
+      </div>
+    </fieldset>
+  )
+}

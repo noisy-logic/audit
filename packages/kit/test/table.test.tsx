@@ -1,0 +1,153 @@
+import { describe, expect, test } from "bun:test"
+import { createSignal } from "solid-js"
+import { DataTable, type Column, type Sort } from "../src/table.tsx"
+import { expectFocus, focused, render, settle } from "./dom.ts"
+
+type Row = { id: string; title: string; points: number }
+const rows: ReadonlyArray<Row> = [
+  { id: "1", title: "Pricing table", points: 3 },
+  { id: "2", title: "Redirects", points: 1 },
+]
+const columns: ReadonlyArray<Column<Row>> = [
+  { id: "title", header: "Task", sortable: true, cell: (row) => row.title },
+  { id: "points", header: "Points", align: "end", cell: (row) => row.points },
+]
+
+describe("DataTable", () => {
+  test("sort buttons in the headers set aria-sort and flip the direction", async () => {
+    const [sort, setSort] = createSignal<Sort>({ column: "title", direction: "ascending" })
+    const { screen, user } = render(() => (
+      <DataTable
+        label="Tasks"
+        columns={columns}
+        rows={rows}
+        rowId={(row) => row.id}
+        rowLabel={(row) => row.title}
+        sort={sort()}
+        onSortChange={setSort}
+      />
+    ))
+    expect(screen.getByRole("table", { name: "Tasks" })).toBeTruthy()
+    const header = screen.getByRole("columnheader", { name: /Task/ })
+    expect(header.getAttribute("aria-sort")).toBe("ascending")
+    expect(screen.getByRole("columnheader", { name: "Points" }).hasAttribute("aria-sort")).toBe(
+      false,
+    )
+    await user.tab()
+    expectFocus(screen.getByRole("button", { name: "Task" }))
+    await user.keyboard("{Enter}")
+    expect(sort().direction).toBe("descending")
+    expect(header.getAttribute("aria-sort")).toBe("descending")
+  })
+
+  test("selection: one checkbox per row named after it, and a select-all that becomes mixed", async () => {
+    const [selected, setSelected] = createSignal<Set<string>>(new Set())
+    const { screen, user } = render(() => (
+      <DataTable
+        label="Tasks"
+        columns={columns}
+        rows={rows}
+        rowId={(row) => row.id}
+        rowLabel={(row) => row.title}
+        selected={selected()}
+        onSelectedChange={setSelected}
+      />
+    ))
+    await user.click(screen.getByRole("checkbox", { name: "Select Redirects" }))
+    expect([...selected()]).toEqual(["2"])
+    const all = screen.getByRole("checkbox", { name: "Select all rows" }) as HTMLInputElement
+    expect(all.indeterminate).toBe(true)
+    await user.click(all)
+    expect([...selected()].toSorted()).toEqual(["1", "2"])
+    expect(screen.getAllByRole("row")[2]?.hasAttribute("data-selected")).toBe(true)
+  })
+
+  test("each row's menu opens from the keyboard and is named after the row", async () => {
+    const ran: Array<string> = []
+    const { screen, user } = render(() => (
+      <DataTable
+        label="Tasks"
+        columns={columns}
+        rows={rows}
+        rowId={(row) => row.id}
+        rowLabel={(row) => row.title}
+        rowMenu={(row) => [{ label: "Delete", onSelect: () => ran.push(row.id) }]}
+      />
+    ))
+    const button = screen.getByRole("button", { name: "More actions: Redirects" })
+    button.focus()
+    await user.keyboard("{Enter}")
+    await settle()
+    expect(focused()?.textContent).toBe("Delete")
+    await user.keyboard("{Enter}")
+    expect(ran).toEqual(["2"])
+  })
+
+  test("loading is busy with skeleton rows; no rows shows the empty state", () => {
+    const { screen } = render(() => (
+      <>
+        <DataTable
+          label="Loading"
+          columns={columns}
+          rows={undefined}
+          rowId={(row) => row.id}
+          rowLabel={(row) => row.title}
+        />
+        <DataTable
+          label="Empty"
+          columns={columns}
+          rows={[]}
+          rowId={(row) => row.id}
+          rowLabel={(row) => row.title}
+          empty={<p>No tasks match</p>}
+        />
+      </>
+    ))
+    expect(screen.getByRole("table", { name: "Loading" }).getAttribute("aria-busy")).toBe("true")
+    expect(screen.getByText("No tasks match")).toBeTruthy()
+  })
+})
+
+describe("DataTable on phones", () => {
+  test("a stacked table also lists each row as key and title, then its other values; labelled ones say what they are", () => {
+    type Task = {
+      id: string
+      key: string
+      title: string
+      status: string
+      points: number
+      hidden: string
+    }
+    const tasks: ReadonlyArray<Task> = [
+      {
+        id: "1",
+        key: "WEB-128",
+        title: "Pricing table",
+        status: "In progress",
+        points: 3,
+        hidden: "secret",
+      },
+    ]
+    const { screen } = render(() => (
+      <DataTable
+        label="Tasks"
+        phone="stack"
+        rows={tasks}
+        rowId={(task) => task.id}
+        rowLabel={(task) => task.key}
+        columns={[
+          { id: "key", header: "Key", kind: "key", cell: (task) => task.key },
+          { id: "title", header: "Task", cell: (task) => task.title },
+          { id: "status", header: "Status", cell: (task) => task.status },
+          { id: "points", header: "Points", phone: "labelled", cell: (task) => task.points },
+          { id: "hidden", header: "Hidden", phone: "hidden", cell: (task) => task.hidden },
+        ]}
+      />
+    ))
+    const item = screen.getByRole("list", { name: "Tasks" }).querySelector("li")
+    expect(item?.querySelector("p")?.textContent).toBe("WEB-128Pricing table")
+    expect(item?.textContent).toContain("In progress")
+    expect(item?.textContent).toContain("Points3")
+    expect(item?.textContent).not.toContain("secret")
+  })
+})

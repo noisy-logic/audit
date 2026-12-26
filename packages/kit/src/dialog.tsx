@@ -1,0 +1,213 @@
+// Named parts, not the `Dialog` and `AlertDialog` namespaces: Kobalte builds `AlertDialog` by assigning
+// its parts onto the dialog's own root function, so after alert-dialog loads `Dialog.Content` is the
+// alert one. The modules' named exports stay distinct.
+import { Content as AlertContent } from "@kobalte/core/alert-dialog"
+import * as Base from "@kobalte/core/dialog"
+import X from "lucide-solid/icons/x"
+import { createSignal, createUniqueId, Show, type JSX } from "solid-js"
+import { Dynamic } from "solid-js/web"
+import { Button, IconButton } from "./button.tsx"
+import { Input } from "./field.tsx"
+import { cx } from "./recipes.ts"
+import { createReturnFocus } from "./return-focus.ts"
+import { createSheetDrag } from "./sheet-drag.ts"
+import { useStrings } from "./strings.tsx"
+
+export type DialogSize = "sm" | "md" | "lg" | "xl"
+
+const widths: Record<DialogSize, string> = {
+  sm: "md:max-w-dialog-sm",
+  md: "md:max-w-dialog-md",
+  lg: "md:max-w-dialog-lg",
+  xl: "md:max-w-dialog-xl",
+}
+
+type FrameProps = {
+  /** An alert dialog (confirmations): read at once by screen readers. */
+  alert?: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: JSX.Element
+  description?: JSX.Element
+  size?: DialogSize
+  children?: JSX.Element
+  footer?: JSX.Element
+  /** Hides the header's close button (confirmations close through their own buttons). */
+  closeButton?: boolean
+}
+
+/**
+ * The dialog build: an `elevated` 12 px tray with a 6 px frame around a white panel (header,
+ * body, footer). Centred at 768 px and wider; below, a bottom sheet with a handle that can be
+ * swiped down. Kobalte keeps it mounted while it animates out, so callers drive it with `open`.
+ */
+const Frame = (props: FrameProps) => {
+  const strings = useStrings()
+  const drag = createSheetDrag("y", () => props.onOpenChange(false))
+  const returnFocus = createReturnFocus(() => props.open)
+  return (
+    <Base.Root open={props.open} onOpenChange={props.onOpenChange}>
+      <Base.Portal>
+        <Base.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion" />
+        <div class="fixed inset-0 z-50 flex items-end justify-center md:items-start md:p-6 md:pt-(--dialog-top)">
+          <Dynamic
+            component={props.alert ? AlertContent : Base.Content}
+            ref={drag.surface}
+            onCloseAutoFocus={returnFocus}
+            class={cx(
+              "relative flex max-h-(--sheet-max) w-full flex-col bg-elevated p-1.5 shadow-dialog ring-1 ring-line outline-none",
+              "rounded-t-xl pb-(--safe-bottom) max-md:sheet-motion md:max-h-(--dialog-max) md:rounded-xl md:pb-1.5 md:dialog-motion",
+              widths[props.size ?? "sm"],
+            )}
+          >
+            <div
+              class="flex h-5 shrink-0 cursor-grab touch-none items-center justify-center md:hidden"
+              onPointerDown={drag.onPointerDown}
+              onPointerMove={drag.onPointerMove}
+              onPointerUp={drag.onPointerUp}
+              onPointerCancel={drag.onPointerCancel}
+              aria-hidden="true"
+            >
+              <span class="h-1 w-10 rounded-full bg-fill" />
+            </div>
+            <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface ring-1 ring-fill">
+              <header class="flex shrink-0 items-start gap-3 px-4.5 pt-4 pb-2">
+                <div class="min-w-0 flex-1">
+                  <Base.Title class="text-xl font-semibold text-fg-strong">
+                    {props.title}
+                  </Base.Title>
+                  <Show when={props.description}>
+                    <Base.Description class="mt-1 text-base text-fg-subtle">
+                      {props.description}
+                    </Base.Description>
+                  </Show>
+                </div>
+                <Show when={props.closeButton !== false}>
+                  <Base.CloseButton
+                    as={(close: object) => (
+                      <IconButton
+                        {...close}
+                        label={strings.close}
+                        icon={X}
+                        size="sm"
+                        tooltip={false}
+                        class="-me-1.5"
+                      />
+                    )}
+                  />
+                </Show>
+              </header>
+              <Show when={props.children}>
+                <div class="min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-4.5">
+                  {props.children}
+                </div>
+              </Show>
+              <Show when={props.footer}>
+                <footer class="flex shrink-0 flex-col-reverse gap-2 border-t border-hairline p-4 sm:flex-row sm:justify-end">
+                  {props.footer}
+                </footer>
+              </Show>
+            </div>
+          </Dynamic>
+        </div>
+      </Base.Portal>
+    </Base.Root>
+  )
+}
+
+export type DialogProps = Omit<FrameProps, "alert">
+
+/** A short, single-step task: create with five fields or fewer, rename, confirm. */
+export const Dialog = (props: DialogProps) => <Frame {...props} />
+
+export type ConfirmDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: JSX.Element
+  description: JSX.Element
+  confirmLabel: string
+  onConfirm: () => void | Promise<void>
+  /** Red confirm button, for actions that destroy something. */
+  danger?: boolean
+  /** Extra content between the text and the buttons. */
+  children?: JSX.Element
+  /** Keeps the confirm button disabled (the typed-name check). */
+  blocked?: boolean
+}
+
+/** Asks before an action; an alert dialog, so screen readers read it at once. */
+export const ConfirmDialog = (props: ConfirmDialogProps) => {
+  const strings = useStrings()
+  const [busy, setBusy] = createSignal(false)
+  const confirm = async () => {
+    setBusy(true)
+    try {
+      await props.onConfirm()
+      props.onOpenChange(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Frame
+      alert
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      title={props.title}
+      description={props.description}
+      closeButton={false}
+      footer={
+        <>
+          <Button onClick={() => props.onOpenChange(false)}>{strings.cancel}</Button>
+          <Button
+            variant={props.danger ? "destructive" : "primary"}
+            loading={busy()}
+            disabled={props.blocked}
+            onClick={() => void confirm()}
+          >
+            {props.confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      {props.children}
+    </Frame>
+  )
+}
+
+export type TypedConfirmDialogProps = Omit<
+  ConfirmDialogProps,
+  "children" | "blocked" | "danger"
+> & {
+  /** The object's name, which the person types to confirm. */
+  name: string
+}
+
+/** Deleting something that cannot come back: confirm by typing its name. */
+export const TypedConfirmDialog = (props: TypedConfirmDialogProps) => {
+  const strings = useStrings()
+  const [typed, setTyped] = createSignal("")
+  const id = createUniqueId()
+  return (
+    <ConfirmDialog
+      {...props}
+      danger
+      blocked={typed() !== props.name}
+      onOpenChange={(open) => {
+        if (!open) setTyped("")
+        props.onOpenChange(open)
+      }}
+    >
+      <label for={id} class="mb-1.5 block text-base text-fg">
+        {strings.typeToConfirm(props.name)}
+      </label>
+      <Input
+        id={id}
+        value={typed()}
+        onInput={(event) => setTyped(event.currentTarget.value)}
+        autocomplete="off"
+        spellcheck={false}
+      />
+    </ConfirmDialog>
+  )
+}
