@@ -190,6 +190,26 @@ describe("claims", () => {
     })
     expect(await (await fetch(`${server.origin}/r/42`)).text()).toBe("rooms-a 42")
   }, 60_000)
+
+  test("a second component claiming a link pattern is refused, naming the first", async () => {
+    const claim = await custom(
+      "rooms-cards",
+      `${SDK}export default defineComponent({ register: (host) => {
+host.links.provide("room", { parse: (url) => url.pathname, resolve: async () => ({}) })
+} })
+`,
+      {
+        contributes: {
+          links: [{ id: "room", title: "Room", patterns: ["https://rooms.example/r/:id"] }],
+        },
+      },
+    )
+    expect((await server.install(claim)).status).toBe(422)
+    expect(await statusOf("rooms-cards")).toEqual({
+      status: "failed",
+      lastError: "Its link pattern https://rooms.example/r/:id is already claimed by rooms",
+    })
+  }, 60_000)
 })
 
 describe("one broken component", () => {

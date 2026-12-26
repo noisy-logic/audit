@@ -100,6 +100,7 @@ export interface Requests {
   readonly get: (path: string) => Promise<Response>
   readonly post: (path: string, body?: unknown) => Promise<Response>
   readonly patch: (path: string, body?: unknown) => Promise<Response>
+  readonly put: (path: string, body?: unknown) => Promise<Response>
   readonly delete: (path: string) => Promise<Response>
 }
 
@@ -108,6 +109,7 @@ export const as = (server: TestServer, cookie: string | null): Requests => ({
   get: (path: string) => server.fetch("GET", path, cookie),
   post: (path: string, body?: unknown) => server.fetch("POST", path, cookie, body),
   patch: (path: string, body?: unknown) => server.fetch("PATCH", path, cookie, body),
+  put: (path: string, body?: unknown) => server.fetch("PUT", path, cookie, body),
   delete: (path: string) => server.fetch("DELETE", path, cookie),
 })
 
