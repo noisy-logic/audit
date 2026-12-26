@@ -71,4 +71,40 @@ describe("Toast", () => {
     await settle()
     expect(screen.queryByText("Task archived")).toBeNull()
   })
+
+  test("stays while hovered for as long as it was given, and expires only when it goes", async () => {
+    let expired = 0
+    let undone = 0
+    const { screen, user } = render(() => <Toaster />)
+    toast({
+      title: "Deleted ENG-409",
+      duration: 150,
+      action: { label: "Undo", onClick: () => undone++ },
+      onExpire: () => expired++,
+    })
+    await settle()
+    await user.hover(screen.getByText("Deleted ENG-409"))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy()
+    expect(expired).toBe(0)
+    await user.unhover(screen.getByText("Deleted ENG-409"))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByText("Deleted ENG-409")).toBeNull()
+    expect([expired, undone]).toEqual([1, 0])
+  })
+
+  test("an action used is not an expiry", async () => {
+    let expired = 0
+    const { screen, user } = render(() => <Toaster />)
+    toast({
+      title: "Deleted",
+      action: { label: "Undo", onClick: () => {} },
+      onExpire: () => expired++,
+    })
+    await settle()
+    await user.click(screen.getByRole("button", { name: "Undo" }))
+    await settle()
+    expect(screen.queryByText("Deleted")).toBeNull()
+    expect(expired).toBe(0)
+  })
 })

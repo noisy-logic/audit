@@ -28,6 +28,8 @@ setToaster((notice) => {
     tone: notice.tone === "error" ? "danger" : notice.tone,
     action: notice.action,
     persistent: notice.duration === Number.POSITIVE_INFINITY,
+    duration: notice.duration,
+    onExpire: notice.onExpire,
   })
   if (notice.id !== undefined) shown.set(notice.id, id)
 })

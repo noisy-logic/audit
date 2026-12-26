@@ -1,6 +1,7 @@
 /**
  * Deleting tasks with Undo instead of a confirmation: the cards leave every cached board view at
- * once, a notice offers Undo, and the delete is sent only when the notice has had its time. Undo
+ * once, a notice offers Undo, and the delete is sent only when the notice goes away: its time ran
+ * out (paused while it is hovered or focused) or it was closed. Undo
  * puts the cards back where they were; nothing reached the server. Closing the page sends what is
  * still waiting.
  */
@@ -12,7 +13,7 @@ import { callApi } from "../api.ts"
 import { invalidateTasks } from "../actions/run.ts"
 import { toast } from "../toast.ts"
 
-/** How long Undo is offered before the delete is sent. */
+/** How long Undo is offered, at least, before the delete is sent. */
 export const UNDO_MS = 8000
 
 /** The view without `ids`, each column's count and over-limit flag following. */
@@ -64,7 +65,6 @@ export const deleteTasksLater = (
     if (settled) return
     settled = true
     waiting.delete(send)
-    window.clearTimeout(timer)
     void callApi((api) => api.tasks.bulkDelete({ payload: { taskIds: [...taskIds] } })).then(
       () => invalidateTasks(queryClient),
       () => {
@@ -77,20 +77,20 @@ export const deleteTasksLater = (
     if (settled) return
     settled = true
     waiting.delete(send)
-    window.clearTimeout(timer)
     for (const [key, view] of snapshot) {
       if (view !== undefined) queryClient.setQueryData(key, view)
     }
     // Anything that changed on the board meanwhile comes back with the refetch.
     void queryClient.invalidateQueries({ queryKey: viewsKey })
   }
-  const timer = window.setTimeout(send, UNDO_MS)
   waiting.add(send)
   toast({
     title:
       taskIds.length === 1
         ? t`Deleted ${label}`
         : plural(taskIds.length, { one: "Deleted # task", other: "Deleted # tasks" }),
+    duration: UNDO_MS,
     action: { label: t`Undo`, onClick: undo },
+    onExpire: send,
   })
 }
