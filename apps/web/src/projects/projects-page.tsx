@@ -4,7 +4,7 @@ import { Button } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { FilterBar, type ActiveFilters } from "@audit/kit/filter-bar"
 import { PageHeader } from "@audit/kit/page"
-import { cx, layer, link, page } from "@audit/kit/recipes.ts"
+import { cx, layer, page } from "@audit/kit/recipes.ts"
 import { DataTable } from "@audit/kit/table"
 import { entityActions } from "@audit/web-core/actions/entity"
 import { projectsQuery, sessionQuery } from "@audit/web-core/queries"
@@ -184,7 +184,7 @@ export const ProjectsPage = (props: {
                     cell: (project) => (
                       <a
                         href={`/p/${project.key}/board`}
-                        class={cx(link, "text-fg-strong no-underline hover:underline")}
+                        class="rounded-sm font-medium text-fg-strong underline-offset-2 hover:underline"
                       >
                         {project.name}
                       </a>
