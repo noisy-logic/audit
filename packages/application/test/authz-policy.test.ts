@@ -74,7 +74,14 @@ const storeFor = (world: World) =>
   )
 
 const user = (role: WorkspaceRole): Actor => ({ _tag: "user", userId: ana, role })
-const ai = (role: WorkspaceRole): Actor => ({ _tag: "ai", onBehalfOf: ana, role })
+/** The assistant component writing for ana (`person.assistant()`). */
+const assistant = (role: WorkspaceRole): Actor => ({
+  _tag: "component",
+  componentId: "assistant",
+  onBehalfOf: ana,
+  role,
+  assistant: true,
+})
 const system: Actor = { _tag: "system", reason: "test" }
 
 const run = <A, E>(
@@ -162,10 +169,10 @@ describe("requireOn", () => {
     expect(requireOn(world, user("owner"), "task.read", missing)).toBe("NotFound")
   })
 
-  test("the AI acts with the role of the person it acts for", () => {
+  test("the assistant acts with the role of the person it acts for", () => {
     const world = { workspaceRole: "member", role: "editor" } as const
-    expect(requireOn(world, ai("member"), "task.update")).toBe("ok")
-    expect(requireOn(world, ai("member"), "task.delete")).toBe("Forbidden")
+    expect(requireOn(world, assistant("member"), "task.update")).toBe("ok")
+    expect(requireOn(world, assistant("member"), "task.delete")).toBe("Forbidden")
   })
 
   test("the system may act on any live entity but still gets NotFound for a gone one", () => {
@@ -228,12 +235,12 @@ describe("requireCapability", () => {
     )
   })
 
-  test("the AI may use only its listed capabilities, whatever the person's role", () => {
+  test("the assistant may use only its listed capabilities, whatever the person's role", () => {
     const world = { workspaceRole: "owner", role: null } as const
-    expect(requireCapability(world, ai("owner"), "projects.create")).toBe("ok")
-    expect(requireCapability(world, ai("owner"), "channels.create_public")).toBe("ok")
-    expect(requireCapability(world, ai("owner"), "invites.create")).toBe("Forbidden")
-    expect(requireCapability(world, ai("owner"), "workspace.settings")).toBe("Forbidden")
+    expect(requireCapability(world, assistant("owner"), "projects.create")).toBe("ok")
+    expect(requireCapability(world, assistant("owner"), "channels.create_public")).toBe("ok")
+    expect(requireCapability(world, assistant("owner"), "invites.create")).toBe("Forbidden")
+    expect(requireCapability(world, assistant("owner"), "workspace.settings")).toBe("Forbidden")
   })
 
   test("members invite only when membersCanInvite is on; admins always may", () => {
@@ -311,13 +318,13 @@ describe("roles", () => {
     expect(requirePermission(world, user("member"), "test:publish")).toBe("Forbidden")
   })
 
-  test("the AI never uses a component's permission", () => {
+  test("the assistant never uses a component's permission", () => {
     const world = {
       workspaceRole: "owner",
       role: null,
       assigned: [assigned("test:publish", null)],
     } as const
-    expect(requirePermission(world, ai("owner"), "test:publish")).toBe("Forbidden")
+    expect(requirePermission(world, assistant("owner"), "test:publish")).toBe("Forbidden")
     expect(requirePermission(world, user("owner"), "test:publish")).toBe("ok")
   })
 

@@ -32,7 +32,7 @@ export const randomProjectKey = () =>
 /** Calls the JSON API as the signed-in user of `request`'s context. Throws on a non-2xx status. */
 export const api = async <T>(
   request: APIRequestContext,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   data?: unknown,
 ): Promise<T> => {
