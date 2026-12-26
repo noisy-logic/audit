@@ -39,7 +39,7 @@ export const kitStrings = (): KitStrings => ({
   openCalendar: t`Choose date`,
   previousMonth: t`Previous month`,
   nextMonth: t`Next month`,
-  invalidDate: t`Enter a date like 2026-03-14`,
+  invalidDate: (example) => t`Enter a date like ${example}`,
   invalidTime: t`Enter a time like 14:30`,
   from: t`From`,
   to: t`To`,

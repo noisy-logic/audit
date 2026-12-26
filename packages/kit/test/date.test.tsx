@@ -3,6 +3,7 @@ import { createSignal } from "solid-js"
 import {
   Calendar,
   DateField,
+  dateExample,
   DateRangeField,
   parseDate,
   parseTime,
@@ -29,19 +30,56 @@ describe("parseDate", () => {
   test("reads ISO dates and the locale's day order, and refuses impossible dates", () => {
     expect(parseDate("2026-3-14")).toBe("2026-03-14")
     expect(parseDate("14/03/2026", "pt-BR")).toBe("2026-03-14")
+    expect(parseDate("30/01/2027", "es")).toBe("2027-01-30")
     expect(parseDate("03/14/2026", "en-US")).toBe("2026-03-14")
+    expect(parseDate("3/14/27", "en-US")).toBe("2027-03-14")
     expect(parseDate("2026-02-30")).toBeNull()
-    expect(parseDate("tomorrow")).toBeNull()
+    expect(parseDate("soon")).toBeNull()
   })
 
-  test("reads a day and a month name in the locale's words, the year optional", () => {
-    const year = new Date().getFullYear()
+  test("a day without a year is the next time it comes, never a past one", () => {
+    const today = "2026-12-26"
+    expect(parseDate("Jan 30", "en-US", today)).toBe("2027-01-30")
+    expect(parseDate("30 January", "en", today)).toBe("2027-01-30")
+    expect(parseDate("26 December", "en", today)).toBe("2026-12-26")
+    expect(parseDate("31 dic", "es", today)).toBe("2026-12-31")
+    expect(parseDate("30/01", "pt-BR", today)).toBe("2027-01-30")
+    expect(parseDate("1/30", "en-US", today)).toBe("2027-01-30")
+    expect(parseDate("29/02", "es", today)).toBe("2028-02-29")
+  })
+
+  test("reads a day and a month name in the locale's words, with a year", () => {
     expect(parseDate("30 January 2027", "en")).toBe("2027-01-30")
     expect(parseDate("Jan 30, 2027", "en-US")).toBe("2027-01-30")
     expect(parseDate("30 de jan. de 2027", "pt-BR")).toBe("2027-01-30")
     expect(parseDate("30 enero 2027", "es")).toBe("2027-01-30")
-    expect(parseDate("30 January", "en")).toBe(`${year}-01-30`)
     expect(parseDate("30 Smarch", "en")).toBeNull()
+  })
+
+  test("reads days named from today in en, es and pt-BR, and English everywhere", () => {
+    const today = "2026-12-26" // a Saturday
+    expect(parseDate("tomorrow", "en", today)).toBe("2026-12-27")
+    expect(parseDate("Today", "en-US", today)).toBe("2026-12-26")
+    expect(parseDate("yesterday", "en", today)).toBe("2026-12-25")
+    expect(parseDate("mañana", "es", today)).toBe("2026-12-27")
+    expect(parseDate("manana", "es", today)).toBe("2026-12-27")
+    expect(parseDate("pasado mañana", "es", today)).toBe("2026-12-28")
+    expect(parseDate("amanhã", "pt-BR", today)).toBe("2026-12-27")
+    expect(parseDate("depois de amanhã", "pt-BR", today)).toBe("2026-12-28")
+    expect(parseDate("tomorrow", "pt-BR", today)).toBe("2026-12-27")
+    expect(parseDate("in 3 days", "en", today)).toBe("2026-12-29")
+    expect(parseDate("dentro de 2 semanas", "es", today)).toBe("2027-01-09")
+    expect(parseDate("em 10 dias", "pt-BR", today)).toBe("2027-01-05")
+    expect(parseDate("friday", "en", today)).toBe("2027-01-01")
+    expect(parseDate("Sat", "en", today)).toBe("2027-01-02")
+    expect(parseDate("viernes", "es", today)).toBe("2027-01-01")
+    expect(parseDate("sexta", "pt-BR", today)).toBe("2027-01-01")
+  })
+
+  test("the example a refused date offers is today's, in the locale's numbers", () => {
+    expect(dateExample("en-US", "2026-12-26")).toBe("12/26/2026")
+    expect(dateExample("pt-BR", "2026-12-26")).toBe("26/12/2026")
+    expect(parseDate(dateExample("es", "2027-01-30"), "es")).toBe("2027-01-30")
   })
 })
 

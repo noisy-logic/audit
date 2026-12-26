@@ -3880,8 +3880,12 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/kit-strings.ts
-msgid "Enter a date like 2026-03-14"
+msgid "Enter a date like {example}"
 msgstr ""
+
+#: ../../apps/web/src/kit-strings.ts
+#~ msgid "Enter a date like 2026-03-14"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/versions-panel.tsx
 #~ msgid "Enter a name to enable Save version."

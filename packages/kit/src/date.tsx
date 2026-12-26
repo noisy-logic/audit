@@ -36,78 +36,32 @@ export const parseTime = (text: string): string | null => {
   return `${pad(hours)}:${pad(minutes)}`
 }
 
+/** Lower case, without accents or repeated spaces, so "Mañana" and "manana" read the same. */
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\.$/, "")
+
+/** The reader's language first, English always understood too. */
+const tagsOf = (locale?: string) => (locale === undefined ? ["en"] : [locale, "en"])
+
 /** The month (1–12) a word names in `locale` or English, long or short ("Jan", "janeiro"). */
 const monthOf = (word: string, locale?: string): number | undefined => {
-  const wanted = word.toLowerCase().replace(/\.$/, "")
-  for (const tag of [locale, "en"]) {
+  const wanted = fold(word)
+  for (const tag of tagsOf(locale)) {
     for (const style of ["long", "short"] as const) {
       const format = new Intl.DateTimeFormat(tag, { month: style, timeZone: "UTC" })
       for (let month = 0; month < 12; month++) {
-        const name = format
-          .format(new Date(Date.UTC(2000, month, 1)))
-          .toLowerCase()
-          .replace(/\.$/, "")
+        const name = fold(format.format(new Date(Date.UTC(2000, month, 1))))
         if (name === wanted || (wanted.length >= 3 && name.startsWith(wanted))) return month + 1
       }
     }
   }
   return undefined
-}
-
-/** A day written with its month's name ("30 January", "Jan 30, 2027", "30 de jan."). */
-const parseNamedDate = (text: string, locale?: string): string | null => {
-  const match =
-    /^(\d{1,2})\.?\s+(?:de\s+)?([\p{L}.]+)\.?(?:\s+(?:de\s+)?(\d{4}))?$/u.exec(text) ??
-    /^([\p{L}.]+)\s+(\d{1,2}),?(?:\s+(\d{4}))?$/u.exec(text)
-  if (match === null) return null
-  const [day, word] = /^\d/.test(match[1] ?? "") ? [match[1], match[2]] : [match[2], match[1]]
-  const month = monthOf(word ?? "", locale)
-  if (month === undefined) return null
-  const year = match[3] === undefined ? new Date().getFullYear() : Number(match[3])
-  return `${year}-${pad(month)}-${pad(Number(day))}`
-}
-
-/**
- * Reads a typed date: ISO "2026-03-14", day, month and year in the locale's order, or the month by
- * its name ("30 January", "Jan 30").
- */
-export const parseDate = (text: string, locale?: string): string | null => {
-  const trimmed = text.trim()
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed)
-  const parts = iso
-    ? [iso[1], iso[2], iso[3]]
-    : /^(\d{1,4})[./ -](\d{1,2})[./ -](\d{1,4})$/.exec(trimmed)?.slice(1)
-  if (parts === undefined) {
-    const named = parseNamedDate(trimmed, locale)
-    return named === null ? null : parseDate(named)
-  }
-  let year: number
-  let month: number
-  let day: number
-  if (iso) [year, month, day] = parts.map(Number) as [number, number, number]
-  else {
-    const order = new Intl.DateTimeFormat(locale, {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date(2000, 0, 2))
-      .filter((part) => part.type !== "literal")
-      .map((part) => part.type)
-    const values = Object.fromEntries(order.map((type, index) => [type, Number(parts[index])]))
-    year = values.year ?? Number.NaN
-    month = values.month ?? Number.NaN
-    day = values.day ?? Number.NaN
-    if (year < 100) year += 2000
-  }
-  const date = new Date(Date.UTC(year, month - 1, day))
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  )
-    return null
-  return `${year}-${pad(month)}-${pad(day)}`
 }
 
 const isoOf = (date: Date) =>
@@ -118,10 +72,136 @@ const shift = (iso: string, days: number) => {
   date.setUTCDate(date.getUTCDate() + days)
   return isoOf(date)
 }
-const today = () => {
+/** Today where the reader is, as an ISO date. */
+const todayIso = () => {
   const now = new Date()
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+/** The ISO date, or null when the day does not exist in that month and year. */
+const validIso = (year: number, month: number, day: number): string | null => {
+  const date = new Date(Date.UTC(year, month - 1, day))
+  date.setUTCFullYear(year)
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+    ? isoOf(date)
+    : null
+}
+
+/** A day and month without a year mean the next time they come: today or later (29 February waits for a leap year). */
+const nextOccurrence = (month: number, day: number, today: string): string | null => {
+  const year = Number(today.slice(0, 4))
+  for (let offset = 0; offset <= 8; offset++) {
+    const iso = validIso(year + offset, month, day)
+    if (iso !== null && iso >= today) return iso
+  }
+  return null
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * A day named relative to today in `locale` or English: "today", "tomorrow", "yesterday",
+ * "pasado mañana", "in 3 days", "em 2 semanas", or a weekday ("friday", "sexta"), which means the
+ * next one after today.
+ */
+const parseRelativeDay = (text: string, locale: string | undefined, today: string) => {
+  const wanted = fold(text)
+  if (wanted === "") return null
+  for (const tag of tagsOf(locale)) {
+    const named = new Intl.RelativeTimeFormat(tag, { numeric: "auto" })
+    for (let days = -1; days <= 2; days++) {
+      if (fold(named.format(days, "day")) === wanted) return shift(today, days)
+    }
+    const counted = new Intl.RelativeTimeFormat(tag, { numeric: "always" })
+    for (const [unit, size] of [
+      ["day", 1],
+      ["week", 7],
+    ] as const) {
+      for (const count of [1, 37]) {
+        const pattern = escapeRegExp(fold(counted.format(count, unit))).replace(
+          String(count),
+          "(\\d{1,3})",
+        )
+        const match = new RegExp(`^${pattern}$`).exec(wanted)
+        if (match !== null) return shift(today, Number(match[1]) * size)
+      }
+    }
+    if (wanted.length >= 3) {
+      for (const style of ["long", "short"] as const) {
+        const format = new Intl.DateTimeFormat(tag, { weekday: style, timeZone: "UTC" })
+        for (let days = 1; days <= 7; days++) {
+          const name = fold(format.format(dateOf(shift(today, days))))
+          if (name === wanted || name.startsWith(wanted)) return shift(today, days)
+        }
+      }
+    }
+  }
+  return null
+}
+
+/** A day written with its month's name ("30 January", "Jan 30, 2027", "30 de jan."). */
+const parseNamedDate = (text: string, locale: string | undefined, today: string) => {
+  const match =
+    /^(\d{1,2})\.?\s+(?:de\s+)?([\p{L}.]+)\.?(?:,?\s+(?:de\s+)?(\d{4}))?$/u.exec(text) ??
+    /^([\p{L}.]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?(?:\s+(\d{4}))?$/u.exec(text)
+  if (match === null) return null
+  const [day, word] = /^\d/.test(match[1] ?? "") ? [match[1], match[2]] : [match[2], match[1]]
+  const month = monthOf(word ?? "", locale)
+  if (month === undefined) return null
+  return match[3] === undefined
+    ? nextOccurrence(month, Number(day), today)
+    : validIso(Number(match[3]), month, Number(day))
+}
+
+/** The order the locale writes day, month and year in numbers ("en-US": month, day, year). */
+const numericOrder = (locale?: string) =>
+  new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date(2000, 0, 2))
+    .filter((part) => part.type !== "literal")
+    .map((part) => part.type)
+
+/**
+ * Reads a typed date. Understood: ISO "2026-03-14"; numbers in the locale's order, the year
+ * optional ("14/03", "3/14/27"); the month by its name ("30 January", "Jan 30", "30 de jan."); and
+ * days named from today ("tomorrow", "mañana", "sexta", "in 3 days"), in `locale` or English.
+ * Without a year, the next time that day comes is meant. `today` is an ISO date, the reader's
+ * today by default.
+ */
+export const parseDate = (
+  text: string,
+  locale?: string,
+  today: string = todayIso(),
+): string | null => {
+  const trimmed = text.trim()
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed)
+  if (iso) return validIso(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+  const numbers = /^(\d{1,4})[./ -](\d{1,2})(?:[./ -](\d{1,4}))?\.?$/.exec(trimmed)
+  if (numbers === null) {
+    return parseNamedDate(trimmed, locale, today) ?? parseRelativeDay(trimmed, locale, today)
+  }
+  const order = numericOrder(locale)
+  if (numbers[3] === undefined) {
+    // Day and month only, in the order the locale writes them.
+    const [first, second] = order.filter((type) => type !== "year")
+    const values = { [first ?? "day"]: Number(numbers[1]), [second ?? "month"]: Number(numbers[2]) }
+    return nextOccurrence(values.month ?? Number.NaN, values.day ?? Number.NaN, today)
+  }
+  const values = Object.fromEntries(order.map((type, index) => [type, Number(numbers[index + 1])]))
+  let year = values.year ?? Number.NaN
+  if (year < 100) year += 2000
+  return validIso(year, values.month ?? Number.NaN, values.day ?? Number.NaN)
+}
+
+/** A date the reader would type, in the locale's numbers: today's, so it is never a stale one. */
+export const dateExample = (locale?: string, today: string = todayIso()) =>
+  new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(dateOf(today))
 
 type TextFieldBase = {
   label: JSX.Element
@@ -223,7 +303,7 @@ export type CalendarProps = {
  */
 export const Calendar = (props: CalendarProps) => {
   const strings = useStrings()
-  const [active, setActive] = createSignal(props.value || today())
+  const [active, setActive] = createSignal(props.value || todayIso())
   const cells = new Map<string, HTMLButtonElement>()
   const month = createMemo(() => active().slice(0, 7))
   const weekStart = () => props.weekStart ?? 1
@@ -320,11 +400,11 @@ export const Calendar = (props: CalendarProps) => {
                         tabIndex={iso === active() ? 0 : -1}
                         aria-label={label(iso)}
                         aria-pressed={iso === props.value}
-                        aria-current={iso === today() ? "date" : undefined}
+                        aria-current={iso === todayIso() ? "date" : undefined}
                         class={cx(
                           "inline-flex size-9 items-center justify-center rounded-md text-base tabular-nums hover:bg-tint pointer-coarse:size-11",
                           iso.slice(0, 7) !== month() ? "text-fg-subtle" : "text-fg",
-                          iso === today() && "font-semibold text-link",
+                          iso === todayIso() && "font-semibold text-link",
                           iso === props.value &&
                             "bg-checked font-medium text-checked-fg hover:bg-checked",
                         )}
@@ -379,7 +459,7 @@ export type DateFieldProps = TextFieldBase & {
   onValidity?: (valid: boolean) => void
 }
 
-/** A date typed (ISO or the locale's order) or picked from a calendar. */
+/** A date typed in any form `parseDate` reads ("tomorrow", "30/01", "Jan 30") or picked from a calendar. */
 export const DateField = (props: DateFieldProps) => {
   const strings = useStrings()
   const id = createUniqueId()
@@ -420,7 +500,8 @@ export const DateField = (props: DateFieldProps) => {
       props.onChange(parsed)
     }
   }
-  const error = () => props.error ?? (invalid() ? strings.invalidDate : undefined)
+  const error = () =>
+    props.error ?? (invalid() ? strings.invalidDate(dateExample(props.locale)) : undefined)
   return (
     <div
       class={cx(
@@ -437,7 +518,7 @@ export const DateField = (props: DateFieldProps) => {
         id={id}
         size={props.size === "row" ? "row" : "base"}
         autocomplete="off"
-        placeholder={props.placeholder ?? "2026-03-14"}
+        placeholder={props.placeholder}
         value={shown()}
         disabled={props.disabled}
         readOnly={props.readOnly}

@@ -63,9 +63,6 @@ export const formatLocalDay = (locale: string, day: string): string => {
   return formatterFor(locale, false, undefined).format(new Date(year, month - 1, date))
 }
 
-/** About six months: a day nearer than this is named without its year. */
-const NEAR_MS = 183 * 86_400_000
-
 const dayFormats = new Map<string, Intl.DateTimeFormat>()
 
 const dayFormat = (locale: string, month: "short" | "long", year: boolean) => {
@@ -85,12 +82,15 @@ const dayFormat = (locale: string, month: "short" | "long", year: boolean) => {
 }
 
 /**
- * A calendar day as lists and cards name it: "Jan 15" / "15 Jan", with the year only when the day
- * is more than about six months away.
+ * Whether a day needs its year to be read right: always when it falls in another year than the
+ * reader's current one, so "January 30" is never next January and last January at once.
  */
-export const formatShortDay = (date: Date, now: Date = new Date()): string =>
-  dayFormat(i18n.locale, "short", Math.abs(date.getTime() - now.getTime()) > NEAR_MS).format(date)
+const otherYear = (date: Date, now: Date) => date.getUTCFullYear() !== now.getFullYear()
 
-/** A calendar day in words, as a task's field reads: "30 January", the year when far away. */
+/** A calendar day as lists and cards name it: "Jan 15" / "15 Jan", with the year when it is not this year's. */
+export const formatShortDay = (date: Date, now: Date = new Date()): string =>
+  dayFormat(i18n.locale, "short", otherYear(date, now)).format(date)
+
+/** A calendar day in words, as a task's field reads: "30 January", the year when it is not this year's. */
 export const formatLongDay = (date: Date, now: Date = new Date()): string =>
-  dayFormat(i18n.locale, "long", Math.abs(date.getTime() - now.getTime()) > NEAR_MS).format(date)
+  dayFormat(i18n.locale, "long", otherYear(date, now)).format(date)

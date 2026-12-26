@@ -40,7 +40,7 @@ export const defaultStrings = {
   openCalendar: "Choose date",
   previousMonth: "Previous month",
   nextMonth: "Next month",
-  invalidDate: "Enter a date like 2026-03-14",
+  invalidDate: (example: string) => `Enter a date like ${example}`,
   invalidTime: "Enter a time like 14:30",
   from: "From",
   to: "To",
