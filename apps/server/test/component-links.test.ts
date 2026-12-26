@@ -63,6 +63,15 @@ export default {
         { url: "https://elsewhere.example/1", card: { kind: "issue", title: "not ours", url: "https://elsewhere.example/1" } },
       ],
     })
+    host.http.route("GET", "/item/:id", async ({ params, person }) =>
+      Response.json(await host.items.get(person.userId, params.id)))
+    host.http.route("POST", "/delegate", async ({ person }) =>
+      Response.json({ id: await host.delegations.grant(person, "Watch issues") }))
+    host.http.route("GET", "/delegations", async () =>
+      Response.json((await host.delegations.list()).map((d) => ({ userId: d.userId, revoked: d.revokedAt !== null }))))
+    host.delegations.onRevoked(async ({ delegationId, userId }) => {
+      await host.db.query("insert into changes (scope, keys) values ($1, $2)", ["revoked", delegationId + ":" + userId])
+    })
     host.settings.onChange(async (change) => {
       await host.db.query("insert into changes (scope, keys) values ($1, $2)", [change.scope, change.keys.join(",")])
     })
@@ -538,6 +547,35 @@ test("a card's title and labels, and secret values, are stored nowhere", async (
     if ((row?.n ?? 0) > 0) found.push(`${table_schema}.${table_name}.${column_name}`)
   }
   expect(found).toEqual([])
+})
+
+test("items.get answers what the person may see; a revoked delegation reaches the component", async () => {
+  expect(
+    await json(await api.get(`/api/components/git/item/${projectId}`, ownerCookie)),
+  ).toMatchObject({
+    id: projectId,
+    type: "project",
+    projectId,
+  })
+  expect(
+    await json(await api.get(`/api/components/git/item/${privateChannelId}`, strangerCookie)),
+  ).toBeNull()
+  const { id } = await json<{ id: string }>(
+    await api.post("/api/components/git/delegate", ownerCookie),
+  )
+  expect(await json(await api.get("/api/components/git/delegations", ownerCookie))).toEqual([
+    { userId: owner.userId, revoked: false },
+  ])
+  expect((await api.post(`/api/delegations/${id}/revoke`, ownerCookie)).status).toBe(200)
+  expect(
+    await eventually(async () => {
+      const rows = await sql("select keys from component_git.changes where scope = 'revoked'")
+      return rows.length > 0 ? rows : undefined
+    }),
+  ).toEqual([{ keys: `${id}:${owner.userId}` }])
+  expect(await json(await api.get("/api/components/git/delegations", ownerCookie))).toEqual([
+    { userId: owner.userId, revoked: true },
+  ])
 })
 
 test("deleting a person deletes their secrets and their rows, with the component disabled", async () => {
