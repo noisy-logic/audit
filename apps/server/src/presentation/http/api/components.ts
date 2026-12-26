@@ -1,6 +1,7 @@
 /** Handlers for the `components` and `componentsAdmin` API groups. */
 import * as components from "@audit/application/components/commands"
 import { myDelegations, revokeDelegation } from "@audit/application/components/services"
+import { Effect } from "effect"
 import type { GroupHandlers } from "../contract/handlers.ts"
 import type { ServerServices } from "../services.ts"
 
@@ -17,4 +18,9 @@ export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", ServerSer
   disable: ({ params }) => components.disableComponent(params.id),
   uninstall: ({ params }) => components.uninstallComponent(params.id),
   purge: ({ params, payload }) => components.purgeComponent(params.id, payload.confirm),
+  events: ({ params }) => components.componentBacklog(params.id),
+  retryEvents: ({ params, payload }) =>
+    components
+      .retryComponentEvents(params.id, payload.eventId ?? null)
+      .pipe(Effect.map((retried) => ({ retried }))),
 }

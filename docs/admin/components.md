@@ -51,8 +51,17 @@ the next server start. The rest of the workspace keeps working.
 
 Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
-`component.disabled`, `component.uninstalled` or `component.purged`. Entries a component writes
+`component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. Entries a component writes
 itself are named `component.<id>.<action>`.
+
+## Events a component missed
+
+Components can ask for app events (a project created, a task changed) to be kept for them. Those
+wait in a queue per component while it is disabled, failed or blocked, and it gets them once it
+runs again. An event its code fails on is tried again for about two hours; after that it stays in
+the queue with its error and the component's list entry says so. Once the component is fixed, put
+it back (`POST /api/admin/components/<id>/events/retry`, with an `eventId` or for all of them);
+`GET /api/admin/components/<id>/events` lists them. Purging the component drops its queue.
 
 ## Several server instances
 

@@ -4,11 +4,13 @@ import { ComponentId } from "@audit/domain/components/manifest"
 import {
   ComponentAdminList,
   ComponentDelegation,
+  ComponentBacklog,
   EnabledComponent,
   InstallBundledInput,
   InstalledComponent,
   PurgeComponentInput,
   ReauthProof,
+  RetryComponentEventsInput,
 } from "@audit/domain/components/schema"
 import { CommandErrors, Forbidden } from "../errors.ts"
 import { Authentication } from "../http.ts"
@@ -88,6 +90,21 @@ export const ComponentsAdminApi = HttpApiGroup.make("componentsAdmin")
       ...idParams,
       payload: PurgeComponentInput,
       success: Schema.Void,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("events", "/api/admin/components/:id/events", {
+      ...idParams,
+      success: ComponentBacklog,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("retryEvents", "/api/admin/components/:id/events/retry", {
+      ...idParams,
+      payload: RetryComponentEventsInput,
+      success: Schema.Struct({ retried: Schema.Int }),
       error: CommandErrors,
     }),
   )

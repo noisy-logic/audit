@@ -15,7 +15,7 @@
  * at their next start.
  */
 import { CurrentActor } from "@audit/domain/actor"
-import type { ComponentId } from "@audit/domain/components/manifest"
+import type { ComponentId, ComponentManifest } from "@audit/domain/components/manifest"
 import type {
   ComponentSource,
   EnabledComponent,
@@ -37,6 +37,7 @@ import { emit, record } from "../trail.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
 import {
   ComponentBundles,
+  ComponentEvents,
   ComponentRuntime,
   ComponentSchemas,
   ComponentStore,
@@ -162,6 +163,12 @@ const step = <E = never, R = never>(
   }).execute({})
 
 const failed = (message: string) => new ValidationError({ message, field: "component" })
+
+/** The event types `manifest` subscribes to durably. */
+const durableTypes = (manifest: ComponentManifest | undefined) =>
+  (manifest?.contributes?.events?.subscribe ?? [])
+    .filter((subscription) => subscription.durable === true)
+    .map((subscription) => subscription.type)
 
 /** Marks a component that could not start, keeping it wanted running (it is retried at start). */
 const markFailed = (id: ComponentId, status: "failed" | "disabled", message: string) =>
@@ -330,12 +337,16 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
       )
     }
 
+    const events = yield* ComponentEvents
     if (existing === undefined || existing.status === "uninstalled") {
+      // Nothing was queued for it while it was not installed: what exists is caught up on.
       yield* step(
         "component.installed",
         id,
         { version: manifest.version, source, sha256: inspected.sha256 },
-        store.savePackage(row, "disabled"),
+        store
+          .savePackage(row, "disabled")
+          .pipe(Effect.andThen(events.catchUp(id, durableTypes(manifest)))),
       )
       yield* migrate(id, inspected).pipe(
         Effect.catchTag("ComponentMigrationFailed", (error) =>
@@ -385,11 +396,19 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
     }
     const ran = migration.success
     if (ran.length > 0) yield* step("component.migrated", id, { version: manifest.version, ran })
+    const subscribed = new Set(durableTypes(existing.manifest))
     yield* step(
       "component.updated",
       id,
       { from: existing.version, to: manifest.version, source, sha256: inspected.sha256 },
-      store.savePackage(row, "enabled"),
+      store.savePackage(row, "enabled").pipe(
+        Effect.andThen(
+          events.catchUp(
+            id,
+            durableTypes(manifest).filter((type) => !subscribed.has(type)),
+          ),
+        ),
+      ),
     )
     const running = yield* activateOrMark(
       yield* installed(id),
@@ -511,8 +530,42 @@ export const purgeComponent = (id: ComponentId, confirm: string) =>
     }
     // The purge runs on the owner login; the entry is written once it is done.
     yield* schemas.purge(id)
-    yield* step("component.purged", id, { version: row.version })
+    yield* step("component.purged", id, { version: row.version }, (yield* ComponentEvents).drop(id))
   }).pipe(exclusively)
+
+/** The durable events waiting for a component, and those that failed for good. */
+export const componentBacklog = (id: ComponentId) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    yield* asRow(yield* (yield* ComponentStore).find(id), id)
+    return yield* (yield* ComponentEvents).backlog(id)
+  })
+
+/** Puts failed durable events back in the component's queue: one, or all without `eventId`. */
+export const retryComponentEvents = (id: ComponentId, eventId: string | null) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    yield* installed(id)
+    const events = yield* ComponentEvents
+    return yield* Command.make("component.events.retried", {
+      input: Schema.Struct({}),
+      output: Schema.Number,
+      idempotent: false,
+      authorize: () => requireManage,
+      run: () =>
+        Effect.gen(function* () {
+          const count = yield* events.retry(id, eventId)
+          if (count === 0) {
+            return yield* new NotFound({ entity: "failed event", id: eventId ?? id })
+          }
+          yield* record({
+            action: "component.events.retried",
+            details: { componentId: id, eventId, count },
+          })
+          return count
+        }),
+    }).execute({})
+  })
 
 /** Installed and bundled components, for the owner. */
 export const listComponents = Effect.gen(function* () {
