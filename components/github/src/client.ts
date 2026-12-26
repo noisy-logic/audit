@@ -1,8 +1,9 @@
 /**
  * Requests to GitHub: github.com and Enterprise Server hosts, REST and GraphQL, with conditional
- * requests, rate limits and back-off. A credential's bucket is what GitHub counts its limit on
- * (an installation, a person, the app); once GitHub says a bucket is spent, its requests are
- * refused here until the reset time, without reaching GitHub.
+ * requests, rate limits and back-off. A credential's bucket is what GitHub counts its limits on
+ * (an installation, a person, the app), one limit per resource: REST, GraphQL points, search.
+ * Once GitHub says a bucket's resource is spent, requests counting against it are refused here
+ * until its reset time, without reaching GitHub; a secondary limit holds back the whole bucket.
  */
 import type { ComponentNet } from "@audit/component-sdk/server"
 import type { Transport } from "./options.ts"
@@ -97,8 +98,13 @@ export interface Reply {
   readonly link: string | null
 }
 
+/** What GitHub counts a request against, as its `x-ratelimit-resource` header names it. */
+export type Resource = "core" | "graphql" | "search"
+
 export interface RequestOptions {
   readonly credential: Credential
+  /** The limits the request counts against; REST's by default. */
+  readonly resources?: ReadonlyArray<Resource>
   readonly method?: "GET" | "POST" | "DELETE" | "PATCH"
   readonly json?: unknown
   /** A form body (the OAuth endpoints). */
@@ -123,19 +129,26 @@ export class GitHubClient {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** When the bucket may be used again, if it is spent now. */
-  blockedUntil(bucket: string): number | null {
-    const until = this.blocked.get(bucket)
-    if (until === undefined) return null
-    if (until > this.now()) return until
-    this.blocked.delete(bucket)
-    return null
+  /** When a request counting against `resources` may be sent again, if one is spent now. */
+  private blockedUntil(bucket: string, resources: ReadonlyArray<string>): number | null {
+    let latest: number | null = null
+    for (const key of [bucket, ...resources.map((resource) => `${bucket} ${resource}`)]) {
+      const until = this.blocked.get(key)
+      if (until === undefined) continue
+      if (until <= this.now()) this.blocked.delete(key)
+      else latest = Math.max(latest ?? 0, until)
+    }
+    return latest
+  }
+
+  private block(key: string, until: number) {
+    this.blocked.set(key, Math.max(this.blocked.get(key) ?? 0, until))
   }
 
   async request(url: string, options: RequestOptions): Promise<Reply> {
     const bucket = options.credential?.bucket
     if (bucket !== undefined) {
-      const until = this.blockedUntil(bucket)
+      const until = this.blockedUntil(bucket, options.resources ?? ["core"])
       if (until !== null) throw new RateLimited(until)
     }
     let address = url
@@ -198,7 +211,7 @@ export class GitHubClient {
     const secondary =
       (response.status === 403 || response.status === 429) &&
       /secondary rate limit/i.test(String((parsed as { message?: unknown } | null)?.message ?? ""))
-    this.noteLimits(credential?.bucket, response, secondary)
+    this.noteLimits(credential?.bucket, options.resources ?? ["core"], response, secondary)
     if (response.status === 401) throw new GitHubError(401, "GitHub refused the credential")
     if (response.status >= 500)
       throw new GitHubError(response.status, `GitHub answered ${response.status}`)
@@ -211,23 +224,33 @@ export class GitHubClient {
     }
   }
 
-  /** Records a spent bucket; throws for a refusal that is a rate limit. */
-  private noteLimits(bucket: string | undefined, response: Response, secondary: boolean) {
+  /**
+   * Records a spent resource of the bucket (or, for a secondary limit, the whole bucket); throws
+   * for a refusal that is a rate limit.
+   */
+  private noteLimits(
+    bucket: string | undefined,
+    resources: ReadonlyArray<Resource>,
+    response: Response,
+    secondary: boolean,
+  ) {
     const remaining = response.headers.get("x-ratelimit-remaining")
     const reset = Number(response.headers.get("x-ratelimit-reset"))
     const retryAfter = Number(response.headers.get("retry-after"))
+    const resource = response.headers.get("x-ratelimit-resource") ?? resources[0] ?? "core"
     const refused = response.status === 403 || response.status === 429
     let until: number | null = null
+    let key = bucket
     if (refused && Number.isFinite(retryAfter) && retryAfter > 0) {
       until = this.now() + retryAfter * 1000
     } else if (remaining === "0" && Number.isFinite(reset) && reset > 0) {
       until = Math.max(reset * 1000, this.now() + 1000)
+      key = bucket === undefined ? undefined : `${bucket} ${resource}`
     } else if (response.status === 429 || secondary) {
       until = this.now() + SECONDARY_WAIT_MS
     }
     if (until === null) return
-    if (bucket !== undefined)
-      this.blocked.set(bucket, Math.max(this.blocked.get(bucket) ?? 0, until))
+    if (key !== undefined) this.block(key, until)
     if (refused) throw new RateLimited(until)
   }
 
@@ -237,11 +260,14 @@ export class GitHubClient {
     query: string,
     variables: Readonly<Record<string, unknown>>,
     signal?: AbortSignal,
+    /** A search counts against the search limit too. */
+    resources: ReadonlyArray<Resource> = ["graphql"],
   ): Promise<{ readonly data: A | null; readonly errors: ReadonlyArray<GraphQLError> }> {
     const reply = await this.request(endpoints(host).graphql, {
       credential,
       method: "POST",
       json: { query, variables },
+      resources,
       ...(signal === undefined ? {} : { signal }),
     })
     if (reply.status !== 200)
@@ -249,8 +275,14 @@ export class GitHubClient {
     const body = (reply.body ?? {}) as { data?: A | null; errors?: ReadonlyArray<GraphQLError> }
     const errors = body.errors ?? []
     if (errors.some((error) => error.type === "RATE_LIMITED")) {
-      const until = this.now() + SECONDARY_WAIT_MS
-      if (credential !== null) this.blocked.set(credential.bucket, until)
+      // A spent limit answers 200 with its reset in the headers, recorded already; without
+      // them, it is a secondary limit and the whole bucket waits a minute.
+      if (credential === null) throw new RateLimited(this.now() + SECONDARY_WAIT_MS)
+      let until = this.blockedUntil(credential.bucket, resources)
+      if (until === null) {
+        until = this.now() + SECONDARY_WAIT_MS
+        this.block(credential.bucket, until)
+      }
       throw new RateLimited(until)
     }
     return { data: body.data ?? null, errors }

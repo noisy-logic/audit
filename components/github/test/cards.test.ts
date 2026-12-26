@@ -255,20 +255,79 @@ test("states, checks and reviews of issues and pull requests; repositories, comm
   expect(fake.queries.filter((query) => query.includes("query Cards"))).toHaveLength(1)
 })
 
-test("cards are fetched once and reused; stale while GitHub's limit is spent", async () => {
+const graphqlCalls = () => fake.calls.filter((call) => call.path.endsWith("/graphql")).length
+
+/**
+ * Waits past a reset GitHub announced, in epoch seconds. A real wait: the reset travels as a
+ * wall-clock time between two processes (the fake's server and the client's `Date.now`).
+ */
+const pastReset = (reset: number) => Bun.sleep(Math.max(0, reset * 1000 - Date.now()) + 50)
+
+test("our own requests spend GitHub's limit: cached cards still show, nothing public stays hidden, nothing is asked until the reset", async () => {
+  const bucket = `installation:${fake.installationOf(api)}`
+  fake.windows.graphql = 3
+  fake.limits.graphql = 2
   fake.item(api, { title: "Cached" })
+  fake.item(api, { title: "Later" })
+  api.comments.set(7, { id: 7, body: "Over REST", author: "octo", number: 1, review: false })
+  const first = "https://github.com/octo/api/issues/1"
+  expect(await view(bo, first)).toMatchObject({ state: "visible", card: { title: "Cached" } })
+  await view(mia, first)
+  expect(graphqlCalls()).toBe(1)
+  // An event marks it stale; fetching it again spends the last point.
+  await host.sql.unsafe("update cards set stale = true")
+  expect(await view(bo, first)).toMatchObject({ state: "visible", card: { title: "Cached" } })
+  const sent = graphqlCalls()
+  await host.sql.unsafe("update cards set stale = true")
+  // Spent: the stale card shows; one never fetched is not answered, and nothing of it is kept.
+  expect(await view(bo, first)).toMatchObject({ state: "visible", card: { title: "Cached" } })
+  const later = "https://github.com/octo/api/issues/2"
+  expect(await view(bo, later)).toEqual({ state: "hidden" })
+  expect(
+    await host.sql`select key from cards where key = ${key(later).split(":").at(-1)!}`,
+  ).toEqual([])
+  expect(graphqlCalls()).toBe(sent)
+  // REST is counted apart and goes on.
+  expect(await view(bo, `${first}#issuecomment-7`)).toMatchObject({
+    state: "visible",
+    card: { title: "Over REST" },
+  })
+  await pastReset(fake.resetOf(bucket, "graphql"))
+  expect(await view(bo, later)).toMatchObject({ state: "visible", card: { title: "Later" } })
+}, 15_000)
+
+test("a limit spent elsewhere is held to its reset, then cards are fetched again", async () => {
+  const bucket = `installation:${fake.installationOf(api)}`
+  const item = fake.item(api, { title: "Cached" })
   const address = "https://github.com/octo/api/issues/1"
   await view(bo, address)
-  await view(mia, address)
-  expect(fake.queries.filter((query) => query.includes("query Cards"))).toHaveLength(1)
-  // An event marks it stale; GitHub's limit for the installation is spent meanwhile.
   await host.sql.unsafe("update cards set stale = true")
-  fake.spent.set(`installation:${fake.installationOf(api)}`, Math.floor(Date.now() / 1000) + 3600)
-  const before = fake.calls.length
+  fake.spend(bucket, "graphql", 2)
+  const before = graphqlCalls()
   expect(await view(bo, address)).toMatchObject({ state: "visible", card: { title: "Cached" } })
-  // The refusal is remembered: the next look sends nothing until the reset.
-  await view(bo, address)
-  expect(fake.calls.length).toBe(before + 1)
+  // GitHub's answer said until when: the next look sends nothing.
+  expect(await view(bo, address)).toMatchObject({ state: "visible", card: { title: "Cached" } })
+  expect(graphqlCalls()).toBe(before + 1)
+  await pastReset(fake.resetOf(bucket, "graphql"))
+  fake.touch(item, { title: "Fresh" })
+  expect(await view(bo, address)).toMatchObject({ state: "visible", card: { title: "Fresh" } })
+}, 15_000)
+
+test("a person's spent search limit stops only their searches", async () => {
+  fake.limits.search = 1
+  fake.item(vault, { title: "Search me private" })
+  const collaborator = fake.user("mia-gh")
+  vault.collaborators.add(collaborator.id)
+  await connect(host, fake, mia, collaborator, appId)
+  expect(await host.searchLinks("item", mia.id, "search me")).toHaveLength(1)
+  const before = fake.calls.length
+  expect(await host.searchLinks("item", mia.id, "search me")).toEqual([])
+  expect(fake.calls.length).toBe(before)
+  // Their token still answers what they may see.
+  expect(await view(mia, "https://github.com/octo/vault/issues/1")).toMatchObject({
+    state: "visible",
+    card: { title: "Search me private" },
+  })
 })
 
 test("a secondary rate limit holds requests back for its retry-after", async () => {

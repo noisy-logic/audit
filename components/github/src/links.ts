@@ -184,6 +184,7 @@ export const linkProvider = (deps: LinkDeps): LinkProvider => ({
         SEARCH,
         { q: `${words} in:title ${owners.join(" ")}`.trim(), n: Math.min(limit, 20) },
         signal,
+        ["graphql", "search"],
       )
       for (const node of answer.data?.search.nodes ?? []) {
         // Empty nodes are results of other types, or ones the token may not read.

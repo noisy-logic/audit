@@ -3,7 +3,8 @@
  * GitHub Enterprise Server (the API below `/api/v3`, GraphQL at `/api/graphql`). It implements
  * what the component uses: the app manifest conversion, app JWTs (checked against the key it
  * issued), installation and user tokens with single-use refresh tokens and PKCE, the REST and
- * GraphQL calls, conditional requests (304), rate limits, renamed repositories and transferred
+ * GraphQL calls, conditional requests (304), rate limits spent per request (REST, GraphQL points,
+ * search) and answered as GitHub does once spent, renamed repositories and transferred
  * issues (redirects), private repositories seen per user, webhooks signed with the app's secret,
  * the delivery log and redelivery.
  *
@@ -88,6 +89,12 @@ export interface FakeCall {
   readonly auth: string
 }
 
+/**
+ * What GitHub counts a request against: REST (`core`), GraphQL points, and search. The fake
+ * counts a GraphQL search against the search limit as well as against GraphQL points.
+ */
+export type Resource = "core" | "graphql" | "search"
+
 const color = "d73a4a"
 
 const notFound = () => Response.json({ message: "Not Found" }, { status: 404 })
@@ -104,8 +111,12 @@ export class FakeGitHub {
   readonly oldNames = new Map<string, number>()
   readonly moved = new Map<string, { repo: number; number: number }>()
   readonly log: Array<LogEntry> = []
-  /** Buckets whose limit is spent until a time (epoch seconds), and secondary limits. */
-  readonly spent = new Map<string, number>()
+  /** Each credential's limit per window, and how long a window lasts, in seconds. */
+  readonly limits: Record<Resource, number> = { core: 5000, graphql: 5000, search: 30 }
+  readonly windows: Record<Resource, number> = { core: 3600, graphql: 3600, search: 60 }
+  /** What each bucket used of each resource in its current window, by `bucket resource`. */
+  private readonly usage = new Map<string, { used: number; reset: number }>()
+  /** Buckets under a secondary limit. */
   readonly secondary = new Set<string>()
   /** Whether webhooks reach the app (the server is reachable). */
   reachable = true
@@ -168,6 +179,30 @@ export class FakeGitHub {
 
   stop() {
     this.server.stop(true)
+  }
+
+  /** A bucket's use of a resource in its current window, started now when none runs. */
+  private window(bucket: string, resource: Resource) {
+    const key = `${bucket} ${resource}`
+    let window = this.usage.get(key)
+    if (window === undefined || window.reset <= Date.now() / 1000) {
+      window = { used: 0, reset: Math.floor(Date.now() / 1000) + this.windows[resource] }
+      this.usage.set(key, window)
+    }
+    return window
+  }
+
+  /** Spends the rest of a bucket's limit, as requests from elsewhere would, until `seconds` from now. */
+  spend(bucket: string, resource: Resource, seconds: number) {
+    this.usage.set(`${bucket} ${resource}`, {
+      used: this.limits[resource],
+      reset: Math.floor(Date.now() / 1000) + seconds,
+    })
+  }
+
+  /** When a bucket's window for a resource ends, in epoch seconds. */
+  resetOf(bucket: string, resource: Resource): number {
+    return this.window(bucket, resource).reset
   }
 
   /** Sends the component's requests for this host here; others fail as unreachable. */
@@ -436,25 +471,55 @@ export class FakeGitHub {
         { status: 403, headers: { "retry-after": "60" } },
       )
     }
-    const reset = bucket === null ? undefined : this.spent.get(bucket)
-    if (reset !== undefined && reset > Date.now() / 1000) {
-      return Response.json(
-        { message: "API rate limit exceeded" },
-        {
-          status: 403,
-          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) },
-        },
-      )
+    // Requests to the API with a credential count; the OAuth endpoints and anonymous ones do not.
+    const resources: Array<Resource> = []
+    if (bucket !== null && graphql) {
+      resources.push("graphql")
+      if (/\bsearch\(/.test(await request.clone().text())) resources.push("search")
+    } else if (bucket !== null && api) {
+      resources.push(path.startsWith("/search/") ? "search" : "core")
+    }
+    const windows = resources.map((resource) => ({
+      resource,
+      window: this.window(bucket!, resource),
+    }))
+    const spent = windows.find(({ resource, window }) => window.used >= this.limits[resource])
+    if (spent !== undefined) {
+      // REST refuses with 403; GraphQL answers 200 with a `RATE_LIMITED` error.
+      const message = `API rate limit exceeded for ${bucket}.`
+      const answer = graphql
+        ? Response.json({ errors: [{ type: "RATE_LIMITED", message }] })
+        : Response.json({ message }, { status: 403 })
+      this.limitHeaders(answer, spent.resource, spent.window)
+      return answer
     }
     const answer = graphql
       ? await this.graphql(request, credential)
       : api
         ? await this.api(request, path, url, credential)
         : await this.web(request, path)
-    answer.headers.set("x-ratelimit-remaining", "4999")
-    answer.headers.set("x-ratelimit-reset", String(Math.floor(Date.now() / 1000) + 3600))
+    // A conditional request answered 304 costs nothing.
+    if (answer.status !== 304) for (const { window } of windows) window.used++
+    // The headers tell of the scarcest one: a search that spends the search limit says so.
+    const counted = windows.toSorted(
+      (a, b) => this.limits[a.resource] - a.window.used - (this.limits[b.resource] - b.window.used),
+    )[0]
+    if (counted !== undefined) this.limitHeaders(answer, counted.resource, counted.window)
     await this.gate?.(path)
     return answer
+  }
+
+  private limitHeaders(
+    answer: Response,
+    resource: Resource,
+    window: { readonly used: number; readonly reset: number },
+  ) {
+    const limit = this.limits[resource]
+    answer.headers.set("x-ratelimit-limit", String(limit))
+    answer.headers.set("x-ratelimit-remaining", String(Math.max(0, limit - window.used)))
+    answer.headers.set("x-ratelimit-used", String(window.used))
+    answer.headers.set("x-ratelimit-reset", String(window.reset))
+    answer.headers.set("x-ratelimit-resource", resource)
   }
 
   private credential(
