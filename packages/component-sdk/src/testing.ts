@@ -1960,6 +1960,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     registered,
     close: async () => {
       if (admin === null) return
+      // People added just before are still being written.
+      await Promise.allSettled([mirrored])
       await sql.close()
       await admin.unsafe(`drop database if exists ${name} with (force)`)
       await admin.close()
