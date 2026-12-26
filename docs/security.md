@@ -303,7 +303,10 @@ refused before any token endpoint sees it, whether or not the issuer sends `iss`
 Requests to the URLs an owner configures for a provider connect to an address checked once and
 pinned, follow no redirect, and are limited in time (10 s) and size (1 MiB). Private and loopback
 addresses need `AUTH_ALLOW_PRIVATE_URLS=true`; link-local addresses (cloud metadata) are always
-refused. Failures only say the provider could not be reached.
+refused. The endpoints an OpenID Connect issuer's discovery names (token, keys, userinfo) may be
+private only when the issuer itself answered from a private address, so an issuer on the open
+network cannot point the server at the private network that setting opened. Failures only say
+the provider could not be reached.
 
 ### Provider components
 

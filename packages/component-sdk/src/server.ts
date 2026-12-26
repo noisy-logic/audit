@@ -1100,12 +1100,15 @@ export interface AuthFetchResponse {
   readonly status: number
   readonly headers: Headers
   readonly body: string
+  /** Whether it came from a private or loopback address (allowed by `AUTH_ALLOW_PRIVATE_URLS`). */
+  readonly private: boolean
 }
 
 /**
  * Why `host.auth.fetch` could not get an answer: `invalid_url`, `unresolved`, `link_local`,
- * `private` (a private address while `AUTH_ALLOW_PRIVATE_URLS` is off), `plain_http` (`http:` to a
- * public address), `redirect` (never followed), `too_large`, `timeout` or `network`.
+ * `private` (a private address while `AUTH_ALLOW_PRIVATE_URLS` is off, or asked `publicOnly`),
+ * `plain_http` (`http:` to a public address), `redirect` (never followed), `too_large`, `timeout`
+ * or `network`.
  */
 export interface AuthFetchError extends Error {
   readonly code:
@@ -1127,6 +1130,8 @@ export interface ComponentAuth {
    * A request to a URL the owner configured, through the client every provider uses: the address
    * is checked once and pinned, redirects are refused, an answer is limited to 10 seconds and
    * 1 MiB. Private addresses need `AUTH_ALLOW_PRIVATE_URLS=true`; link-local ones never pass.
+   * `publicOnly` refuses them even so: for an address a server on the open network named (an
+   * issuer's endpoints, when the issuer's own answer was not `private`).
    * Rejects with an `AuthFetchError`; an HTTP error status is an answer, not a rejection.
    */
   readonly fetch: (
@@ -1135,6 +1140,7 @@ export interface ComponentAuth {
       readonly method?: "GET" | "POST"
       readonly headers?: Readonly<Record<string, string>>
       readonly body?: string
+      readonly publicOnly?: boolean
     },
   ) => Promise<AuthFetchResponse>
 }

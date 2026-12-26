@@ -77,14 +77,20 @@ export const makeProviderHttp = (options: ProviderHttpOptions) => {
           if (addresses.length === 0) throw new Refused("unresolved")
           for (const address of addresses) {
             if (isLinkLocalAddress(address)) throw new Refused("link_local")
-            if (!options.allowPrivate && !isPublicAddress(address)) throw new Refused("private")
+            if (
+              (!options.allowPrivate || request.publicOnly === true) &&
+              !isPublicAddress(address)
+            ) {
+              throw new Refused("private")
+            }
             // Plain HTTP only to a private address the server allowed: on the open network anyone
             // on the path could read the passwords or answer as the provider.
             if (target.protocol === "http:" && isPublicAddress(address)) {
               throw new Refused("plain_http")
             }
           }
-          const response = await pinnedFetch(addresses[0] ?? "", options.base)(target, {
+          const pinned = addresses[0] ?? ""
+          const response = await pinnedFetch(pinned, options.base)(target, {
             method: request.method ?? "GET",
             headers: request.headers ?? {},
             ...(request.body === undefined ? {} : { body: request.body }),
@@ -97,7 +103,12 @@ export const makeProviderHttp = (options: ProviderHttpOptions) => {
           }
           const body = await readLimited(response, maxBytes)
           if (body === null) throw new Refused("too_large")
-          return { status: response.status, headers: response.headers, body }
+          return {
+            status: response.status,
+            headers: response.headers,
+            body,
+            private: !isPublicAddress(pinned),
+          }
         },
         catch: (error) =>
           new ProviderUnreachable({

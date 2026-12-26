@@ -94,6 +94,11 @@ interface Discovery {
   readonly signingAlgorithms: ReadonlyArray<string> | null
   readonly tokenAuthMethods: ReadonlyArray<string> | null
   readonly issParameter: boolean
+  /**
+   * Whether the issuer answered from a private address. Only then may its endpoints be private:
+   * a public issuer must not point this server at the network `AUTH_ALLOW_PRIVATE_URLS` opened.
+   */
+  readonly private: boolean
 }
 
 /** An issuer's JWKS as fetched, and when. */
@@ -291,12 +296,20 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
   /** The fetch of a JWKS under way, which every sign-in needing it waits for. */
   const fetching = new Map<string, Promise<KeySet>>()
 
-  const getJson = async (url: string, headers: Record<string, string> = {}) => {
-    const response = await auth.fetch(url, { headers: { accept: "application/json", ...headers } })
+  /** A JSON object from `url`; `publicOnly` for an endpoint a public issuer named. */
+  const getJson = async (
+    url: string,
+    publicOnly: boolean,
+    headers: Record<string, string> = {},
+  ) => {
+    const response = await auth.fetch(url, {
+      headers: { accept: "application/json", ...headers },
+      publicOnly,
+    })
     if (response.status !== 200) throw new Error(`${url} answered ${response.status}`)
     const body = parse(response)
     if (typeof body !== "object" || body === null) throw new Error(`${url} answered no JSON object`)
-    return body
+    return { body, private: response.private }
   }
 
   /** The issuer's discovery document, kept an hour; its issuer must be exactly the configured one. */
@@ -305,8 +318,9 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
     if (!fresh && cached !== undefined && Date.now() - cached.at < DISCOVERY_MS) {
       return cached.discovery
     }
-    const body = await getJson(
+    const { body, private: privateIssuer } = await getJson(
       `${config.issuer.replace(/\/+$/, "")}/.well-known/openid-configuration`,
+      false,
     )
     const named = field(body, "issuer")
     if (typeof named === "string" && multiTenant(named) !== null)
@@ -327,17 +341,19 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       signingAlgorithms: strings(field(body, "id_token_signing_alg_values_supported")),
       tokenAuthMethods: strings(field(body, "token_endpoint_auth_methods_supported")),
       issParameter: field(body, "authorization_response_iss_parameter_supported") === true,
+      private: privateIssuer,
     }
     discoveries.set(config.issuer, { at: Date.now(), discovery })
     return discovery
   }
 
   /** The issuer's keys, fetched now; a fetch already under way is shared. */
-  const fetchKeys = (jwksUri: string): Promise<KeySet> => {
+  const fetchKeys = (discovery: Discovery): Promise<KeySet> => {
+    const { jwksUri } = discovery
     const running = fetching.get(jwksUri)
     if (running !== undefined) return running
-    const started = getJson(jwksUri)
-      .then((body) => {
+    const started = getJson(jwksUri, !discovery.private)
+      .then(({ body }) => {
         if (!Array.isArray(field(body, "keys"))) throw new Error(`${jwksUri} lists no keys`)
         const keys = body as JSONWebKeySet
         const entry: KeySet = { at: Date.now(), keys, set: createLocalJWKSet(keys) }
@@ -378,16 +394,14 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
     }
     const kept = keySets.get(discovery.jwksUri)
     const keys =
-      kept !== undefined && Date.now() - kept.at < KEYS_MS
-        ? kept
-        : await fetchKeys(discovery.jwksUri)
+      kept !== undefined && Date.now() - kept.at < KEYS_MS ? kept : await fetchKeys(discovery)
     const claims = await verifyWith(keys)
     if (claims !== "stale") return claims
     // Keys fetched for this very token have nothing newer to say.
     if (keys !== kept) return null
     // The issuer may have rotated its keys, with or without key ids. Tokens come only from its
     // token endpoint, so nobody else can make this fetch happen.
-    const again = await verifyWith(await fetchKeys(discovery.jwksUri))
+    const again = await verifyWith(await fetchKeys(discovery))
     return again === "stale" ? null : again
   }
 
@@ -417,6 +431,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
       method: "POST",
       headers,
       body: form.toString(),
+      publicOnly: !discovery.private,
     })
     const body = parse(response)
     const error = text(field(body, "error"))
@@ -438,7 +453,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
     subject: string,
   ): Promise<Readonly<Record<string, unknown>>> => {
     if (discovery.userinfoEndpoint === null || accessToken === null) return {}
-    const body = await getJson(discovery.userinfoEndpoint, {
+    const { body } = await getJson(discovery.userinfoEndpoint, !discovery.private, {
       authorization: `Bearer ${accessToken}`,
     })
     return field(body, "sub") === subject ? (body as Readonly<Record<string, unknown>>) : {}
@@ -771,7 +786,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
         (algorithm) => offered === null || offered.includes(algorithm),
       )
       try {
-        const { keys } = await fetchKeys(discovery.jwksUri)
+        const { keys } = await fetchKeys(discovery)
         const types = new Set(usable.map((algorithm) => KEY_TYPES[algorithm.slice(0, 2)]))
         const matching = keys.keys.filter((key) => types.has(key.kty ?? "")).length
         checks.push(

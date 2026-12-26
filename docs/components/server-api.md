@@ -306,7 +306,10 @@ tokens out of them. The `request` a call gets has the browser's `ip`, `userAgent
 provider uses: the address is checked and pinned, redirects are refused, an answer is limited to
 10 seconds and 1 MiB, private addresses need `AUTH_ALLOW_PRIVATE_URLS=true` and link-local ones
 never pass. It rejects with a `code` (`unresolved`, `private`, `plain_http`, `redirect`,
-`timeout`, …) a connection test can explain; an HTTP error status is an answer.
+`timeout`, …) a connection test can explain; an HTTP error status is an answer. An answer says
+whether it came from a `private` address. Pass `publicOnly: true` for an address a server on the
+open network named (an issuer's endpoints, when the issuer's own answer was not `private`): it
+refuses private addresses even where the setting allows them.
 
 While a provider signs people in, its component cannot be disabled, uninstalled or purged. Its
 updates are stored at once and take effect at the next start, migrations included.

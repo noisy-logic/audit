@@ -17,7 +17,9 @@ every change asks them to confirm it is them.
 All three components ship with the server (in `COMPONENTS_DIR`). Install the one you want under
 **Admin → Components**; uploads can never be a sign-in provider. A provider whose address is on
 your own network (a private or loopback address) also needs `AUTH_ALLOW_PRIVATE_URLS=true` on this
-server; link-local addresses never work.
+server; link-local addresses never work. The setting opens private addresses only to what you
+configure: an OpenID Connect issuer on the open network may not name private ones for its token,
+key or userinfo endpoints, so put the issuer itself on your network when they are.
 
 ## The steps for every provider
 

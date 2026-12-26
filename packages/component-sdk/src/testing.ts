@@ -1406,7 +1406,13 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           ...(init?.body === undefined ? {} : { body: init.body }),
           redirect: "manual",
         })
-        return { status: response.status, headers: response.headers, body: await response.text() }
+        // The test host checks no address: nothing counts as private, and `publicOnly` is moot.
+        return {
+          status: response.status,
+          headers: response.headers,
+          body: await response.text(),
+          private: false,
+        }
       },
     },
     signInProvider: () => signIn,
