@@ -9,6 +9,8 @@ import { createEffect, onCleanup, onMount, untrack, type Accessor } from "solid-
  * yet, with the element that had focus when it started (the sidebar link, the palette's input).
  */
 let pending: { readonly opener: Element | null } | undefined
+/** Stops waiting for the heading of the page that claimed the last navigation. */
+let stopWatching = () => {}
 
 /**
  * Whether focus is where the navigation left it: on the page itself, on an element the old page
@@ -31,13 +33,30 @@ const claimNavigation = (name: string) => {
   const navigation = pending
   if (navigation === undefined) return
   pending = undefined
-  if (focusLeftBehind(navigation.opener)) {
-    const target =
-      document.querySelector<HTMLElement>("#main [data-route-focus]") ??
-      document.getElementById("main")
-    target?.focus({ preventScroll: true })
-  }
+  if (focusLeftBehind(navigation.opener)) focusHeading()
   announce(name)
+}
+
+/**
+ * Focuses the page's heading, or the main area until the heading is drawn. A page whose data is
+ * still on its way draws its heading a moment later, or draws it again once the data is in; until
+ * the next navigation, a heading drawn while focus is on the main area or lost to the page takes
+ * it. Focus the person moved elsewhere stays there.
+ */
+const focusHeading = () => {
+  const main = document.getElementById("main")
+  if (main === null) return
+  const claim = () => {
+    const heading = main.querySelector<HTMLElement>("[data-route-focus]")
+    const active = document.activeElement
+    const lost = active === null || active === document.body || active === main
+    if (heading !== null && heading !== active && lost) heading.focus({ preventScroll: true })
+    else if (heading === null && lost) main.focus({ preventScroll: true })
+  }
+  claim()
+  const observer = new MutationObserver(claim)
+  observer.observe(main, { childList: true, subtree: true })
+  stopWatching = () => observer.disconnect()
 }
 
 /**
@@ -64,6 +83,7 @@ export const followNavigation = () => {
   onMount(() => {
     const stop = router.subscribe("onBeforeNavigate", (event) => {
       if (!event.pathChanged || event.fromLocation === undefined) return
+      stopWatching()
       pending = { opener: document.activeElement }
     })
     onCleanup(stop)
