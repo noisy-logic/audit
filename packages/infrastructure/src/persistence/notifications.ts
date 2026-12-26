@@ -326,13 +326,17 @@ const INBOX_SIZE = 100
 
 /**
  * The viewer's open inbox or archive, on entities they can still see, of kinds whose component (if
- * any) is enabled.
+ * any) is enabled; a plain `component` one only while its component is.
  */
 const inboxRows = (viewer: UserId, archived: boolean) =>
   and(
     eq(notifications.userId, viewer),
     archived ? isNotNull(notifications.archivedAt) : isNull(notifications.archivedAt),
     sql`${notifications.kind} <> all(${hiddenKinds})`,
+    // A plain component notification hides with its component, like its registered kinds.
+    sql`not (${notifications.kind} = 'component' and exists (
+      select 1 from components nc
+      where nc.id = ${notifications.payload} ->> 'componentId' and nc.status <> 'enabled'))`,
     // A component notification may have no entity; every other kind needs a visible one.
     or(
       and(

@@ -740,6 +740,11 @@ describe("disabling, uninstalling and purging", () => {
     expect(await json(response)).toMatchObject({ status: "disabled", active: false })
     expect((await api.get("/api/components/probe/me", memberCookie)).status).toBe(404)
     expect(await json<unknown>(await api.get("/api/components", memberCookie))).toEqual([])
+    // Its notifications leave the inbox while it is off.
+    const inbox = await json<ReadonlyArray<{ kind: string }>>(
+      await api.get("/api/notifications", memberCookie),
+    )
+    expect(inbox.some((item) => item.kind === "component")).toBe(false)
     expect(await probeSql("select key from pgboss.schedule where name = 'component.job'")).toEqual(
       [],
     )
