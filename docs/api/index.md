@@ -40,8 +40,12 @@ up to 2 MiB), `POST /api/admin/export` (NDJSON workspace export), `POST /api/vau
 import, which `GET /api/vault/imports/:importId` follows) and
 `POST /api/vault/export?rootId=&mode=portable|lossless` (a vault `.zip`; without `rootId`, the
 workspace). Uploads are checked for
-permission before their body is read. Files are served under `/files/*`, calendar feeds under
-`/ical/*`, and the realtime endpoints are `/rpc` (WebSocket) and `/collab` (WebSocket).
+permission before their body is read. Files are served under `/files/*`, and the realtime endpoints are
+`/rpc` (WebSocket) and `/collab` (WebSocket).
+
+Components answer under `/api/components/<id>/…` and their own public paths, which this document
+leaves out. The calendar's routes are listed in its [component page](../components/calendar.md) and
+its code (`components/calendar/src/routes.ts`); its feed is at `/ical/<token>.ics`.
 
 ## Limits
 

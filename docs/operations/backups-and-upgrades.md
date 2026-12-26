@@ -102,3 +102,7 @@ connected (both name their connections `audit`), so it cannot refuse a switch fo
 instance links, when it starts, the accounts an older instance created meanwhile (a built-in
 password and no link at all); an account someone unlinked from the built-in provider has no
 password left and is not linked again.
+
+The version where the calendar becomes a component moves its tables into the schema
+`component_calendar`: an older instance still running would look for them where they were. See
+[Calendar for admins](../admin/calendar.md#upgrading-from-a-version-with-the-built-in-calendar).

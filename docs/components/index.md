@@ -20,6 +20,9 @@ shows one small, complete component, then lists everything a component can use.
    mean.
 7. [Interface kit](kit.md): the components the app's screens are made of.
 
+For a complete example, read [Calendar](calendar.md): an official component, with its server and
+browser halves, on the same API.
+
 The web half of a component (its own pages and panels) is not described yet: it is being written
 together with the new interface, and this guide will gain a page for it then.
 

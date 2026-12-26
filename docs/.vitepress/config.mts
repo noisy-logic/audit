@@ -32,6 +32,7 @@ export default defineConfig({
           { text: "Admin console", link: "/admin/" },
           { text: "Components", link: "/admin/components" },
           { text: "Sign-in", link: "/admin/sign-in" },
+          { text: "Calendar", link: "/admin/calendar" },
         ],
       },
       {
@@ -52,6 +53,7 @@ export default defineConfig({
         text: "Developers",
         items: [
           { text: "Writing a component", link: "/components/" },
+          { text: "Example: Calendar", link: "/components/calendar" },
           { text: "Interface kit", link: "/components/kit" },
         ],
       },

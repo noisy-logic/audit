@@ -92,5 +92,5 @@ Core's events by name: `MembersChanged`, `InvitesChanged`, `TeamsChanged`, `Role
 `WorkspaceUpdated`, `ProfileUpdated`, `BacklinksChanged`, `TagsChanged`, `ProjectChanged`,
 `BoardChanged`, `TaskChanged`, `CommentChanged`, `DocChanged`, `ChannelChanged`, `MessageChanged`,
 `ComponentsChanged` (all of `SUBSCRIBABLE_EVENTS` in `@audit/domain/components/hooks`). Another
-component's events as `<component id>:<name>`, and the built-in calendar's as `calendar:event.changed`
-and `calendar:calendar.changed` (`data.kind` says what changed).
+component's events as `<component id>:<name>`, such as the [calendar](calendar.md)'s
+`calendar:event.changed` and `calendar:calendar.changed` (`data.kind` says what changed).
