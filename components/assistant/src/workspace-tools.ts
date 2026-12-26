@@ -449,6 +449,8 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
           boardId: value("boardId"),
           title: value("title"),
           ...(fields.description === undefined ? {} : { markdown: value("description") }),
+          // A board action's subtask goes into its parent's column.
+          ...(fields.columnId === undefined ? {} : { columnId: value("columnId") }),
         })
         return { output: { taskId: task.id, key: task.key, title: task.title }, itemIds: [task.id] }
       }

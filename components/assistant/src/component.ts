@@ -7,6 +7,7 @@
 import type { ComponentServer, ServerHost } from "@audit/component-sdk/server"
 import { serviceRef } from "@audit/component-sdk/server"
 import { createAccess } from "./access.ts"
+import { createActions } from "./actions.ts"
 import { createChat } from "./chat.ts"
 import { createConfig } from "./config.ts"
 import { createConversations } from "./conversations.ts"
@@ -54,6 +55,7 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       async (userId) => (await config.preferences(userId)).autoApproveTools,
     )
     const chat = createChat({ host, access, models, conversations, proposals, toolbox })
+    const actions = createActions({ host, access, models, conversations, proposals, toolbox })
 
     /** Whether AI is there changed: for everyone, or for one person. */
     const announce = (userId?: string) =>
@@ -70,6 +72,8 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       conversations,
       proposals,
       chat,
+      actions,
+      toolbox,
       announce,
       reembed: {
         request: async () => {

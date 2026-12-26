@@ -59,10 +59,10 @@ export interface Models {
       readonly signal: AbortSignal
     },
   ) => AsyncIterable<ModelPart>
-  /** One answer, whole. */
+  /** One answer, whole: to a prompt, or to messages (a system prompt and the text). */
   readonly generate: (
     config: ProviderConfig,
-    prompt: string,
+    prompt: string | ReadonlyArray<ModelMessage>,
   ) => Promise<{
     readonly text: string
     readonly inputTokens: number
@@ -213,7 +213,9 @@ export const createModels = (host: ServerHost): Models => {
 
   const generate: Models["generate"] = (config, prompt) =>
     Effect.runPromise(
-      LanguageModel.generateText({ prompt }).pipe(
+      LanguageModel.generateText({
+        prompt: typeof prompt === "string" ? prompt : [...prompt],
+      }).pipe(
         Effect.map((response) => ({
           text: response.text,
           inputTokens: tokensOf(response.usage.inputTokens),

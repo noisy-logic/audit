@@ -13,7 +13,7 @@ import {
   type ProviderConfig,
   type Settings,
 } from "./config.ts"
-import { unavailable } from "./http.ts"
+import { Refused, unavailable } from "./http.ts"
 
 /** What the interface asks before it shows anything of AI to a person. */
 export interface Availability {
@@ -69,10 +69,32 @@ export interface Access {
 
 const startOfMonth = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 
+/** Provider calls one person may start per minute, with or without a budget. */
+const CALLS_PER_MINUTE = 60
+const RATE_WINDOW_MS = 60_000
+
 /** About four characters per token, for a reservation before the provider reports its count. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4)
 
 export const createAccess = (host: ServerHost, config: Config): Access => {
+  /** Calls per person in the current minute, in this process's memory. */
+  const windows = new Map<string, { count: number; resetAt: number }>()
+  const checkRate = (userId: string) => {
+    const now = Date.now()
+    const current = windows.get(userId)
+    if (current === undefined || current.resetAt <= now) {
+      if (windows.size > 10_000) {
+        for (const [id, window] of windows) if (window.resetAt <= now) windows.delete(id)
+      }
+      windows.set(userId, { count: 1, resetAt: now + RATE_WINDOW_MS })
+      return
+    }
+    current.count += 1
+    if (current.count > CALLS_PER_MINUTE) {
+      const seconds = Math.ceil((current.resetAt - now) / 1000)
+      throw new Refused(429, "rate_limited", `Too many AI calls; try again in ${seconds} s`)
+    }
+  }
   const usedTokens = async (userId: string, now = new Date()) => {
     const [row] = await host.db.query<{ used: number }>(
       `select coalesce(sum(input_tokens + output_tokens), 0)::int as used from ai_usage
@@ -136,11 +158,27 @@ export const createAccess = (host: ServerHost, config: Config): Access => {
 
   const reserve: Access["reserve"] = async (entry) => {
     const id = crypto.randomUUID()
-    await host.db.query(
-      `insert into ai_usage (id, user_id, provider_id, feature, model, input_tokens)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [id, entry.userId, entry.providerId, entry.feature, entry.model, entry.estimate],
-    )
+    const userId = entry.userId
+    if (userId !== null) checkRate(userId)
+    const budget = userId === null ? null : (await config.settings()).monthlyTokenBudget
+    await host.db.transaction(async (tx) => {
+      if (userId !== null && budget !== null) {
+        // One person's reservations one at a time: concurrent turns cannot together pass the
+        // budget, since each counts the estimates the others reserved.
+        await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`ai_usage:${userId}`])
+        const [row] = await tx.query<{ used: number }>(
+          `select coalesce(sum(input_tokens + output_tokens), 0)::int as used from ai_usage
+           where user_id = $1 and created_at >= $2`,
+          [userId, startOfMonth(new Date())],
+        )
+        if ((row?.used ?? 0) >= budget) throw unavailable("Your monthly AI budget is used up")
+      }
+      await tx.query(
+        `insert into ai_usage (id, user_id, provider_id, feature, model, input_tokens)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [id, userId, entry.providerId, entry.feature, entry.model, entry.estimate],
+      )
+    })
     return {
       settle: async (tokens) => {
         await host.db.query(

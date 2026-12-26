@@ -7,6 +7,7 @@
 import type { ComponentUserRequest, ServerHost } from "@audit/component-sdk/server"
 import { Schema } from "effect"
 import type { Access } from "./access.ts"
+import { ActionInput, type Actions } from "./actions.ts"
 import type { Chat } from "./chat.ts"
 import {
   type Config,
@@ -16,9 +17,10 @@ import {
   SettingsInput,
 } from "./config.ts"
 import type { Conversations } from "./conversations.ts"
-import { body, forbidden, guarded, json, messageOf } from "./http.ts"
+import { body, forbidden, guarded, invalid, json, messageOf } from "./http.ts"
 import type { Models } from "./models.ts"
 import type { Proposals, ProposalStatus } from "./proposals.ts"
+import type { Toolbox } from "./toolbox.ts"
 
 const ConversationInput = Schema.Struct({
   title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
@@ -50,6 +52,8 @@ export interface RouteDeps {
   readonly conversations: Conversations
   readonly proposals: Proposals
   readonly chat: Chat
+  readonly actions: Actions
+  readonly toolbox: Toolbox
   /** Tells open tabs that whether AI is there changed: for everyone, or one person. */
   readonly announce: (userId?: string) => Promise<void>
   /** Embedding everything again: asking for it, and how the latest request went. */
@@ -84,7 +88,16 @@ export const assistantRoutes = (deps: RouteDeps) => {
 
   route("GET", "/preferences", async ({ user }) => json(await config.preferences(user.id)))
   route("PATCH", "/preferences", async ({ request, user }) => {
-    const saved = await config.savePreferences(user.id, await body(request, PreferencesInput))
+    const input = await body(request, PreferencesInput)
+    // Only a low-risk tool may act without asking.
+    if (input.autoApproveTools !== undefined) {
+      const allowed = new Set(
+        (await deps.toolbox.list()).flatMap((tool) => (tool.autoApprovable ? [tool.fullName] : [])),
+      )
+      const refused = input.autoApproveTools.find((name) => !allowed.has(name))
+      if (refused !== undefined) throw invalid(`${refused} cannot run without asking`)
+    }
+    const saved = await config.savePreferences(user.id, input)
     await announce(user.id)
     return json(saved)
   })
@@ -117,6 +130,10 @@ export const assistantRoutes = (deps: RouteDeps) => {
       headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
     })
   })
+
+  route("POST", "/actions", async ({ request, person, user }) =>
+    json(await deps.actions.run(person, user.locale, await body(request, ActionInput))),
+  )
 
   route("GET", "/proposals", async ({ query, user }) => {
     const status = query.get("status")

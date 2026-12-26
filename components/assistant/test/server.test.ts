@@ -7,13 +7,15 @@
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { importDoc } from "@audit/application/docs/commands"
+import { postMessage } from "@audit/application/chat/commands"
 import { createProject } from "@audit/application/projects/commands"
+import { boardFor } from "@audit/application/projects/queries"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { createTask } from "@audit/application/tasks/commands"
 import { taskDetail } from "@audit/application/tasks/queries"
 import { startTestServer, type TestServer } from "@audit/component-sdk/testing/server"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import type { EntityId, TaskId } from "@audit/domain/ids"
+import type { BoardId, ChannelId, EntityId, TaskId } from "@audit/domain/ids"
 import { extractLinks } from "@audit/editor/links"
 import { markdownToJson } from "@audit/editor/markdown"
 import { type Person, runAs } from "@audit/testkit/fixtures"
@@ -362,6 +364,173 @@ describe("the task and doc tools, on core", () => {
     )
     expect(targets["Ship it"]).toBe(ship)
     expect(targets["Runbook"]).toBe(notesId)
+  })
+})
+
+describe("editor, chat and board actions", () => {
+  let boardId: string
+  let columnIds: ReadonlyArray<string>
+  let parent: { id: string; columnId: string }
+  let pageId: string
+  let channelId: string
+
+  const action = (body: unknown, cookie = server.ownerCookie) =>
+    server.fetch("POST", `${BASE}/actions`, cookie, body)
+
+  beforeAll(async () => {
+    const project = await runAs(
+      server.db,
+      server.owner.actor,
+    )(createProject.execute({ key: "BRD", name: "Board" }))
+    boardId = (await runAs(server.db, server.owner.actor)(defaultBoardId(project.id)))!
+    columnIds = (
+      await runAs(server.db, server.owner.actor)(boardFor(boardId as BoardId))
+    ).columns.map((column) => column.id)
+    const created = await runAs(
+      server.db,
+      server.owner.actor,
+    )(createTask.execute({ boardId: boardId as BoardId, title: "Release" }))
+    parent = { id: created.id, columnId: created.columnId }
+    const [channel] = await server.db.superuser<Array<{ id: string }>>`
+      select id from channels where project_id = ${project.id} and kind = 'public'`
+    channelId = channel!.id
+    pageId = (
+      await runAs(
+        server.db,
+        server.owner.actor,
+      )(
+        importDoc.execute({
+          parentId: WORKSPACE_SPACE_ID as EntityId,
+          title: "Page",
+          markdown: "Draft text.",
+        }),
+      )
+    ).id
+  })
+
+  test("an editor action answers the model's text, and refuses without a selection", async () => {
+    model.script.push({ text: "Clearer text." })
+    const sent = model.prompts.length
+    expect(
+      await json(
+        await action({ surface: "editor", action: "rewrite", docId: pageId, selection: "Draft." }),
+      ),
+    ).toEqual({ text: "Clearer text.", proposals: [] })
+    expect(model.prompts.slice(sent).join()).toContain("Draft.")
+    expect(
+      (await action({ surface: "editor", action: "summarize", docId: pageId, selection: " " }))
+        .status,
+    ).toBe(400)
+    expect(model.prompts.length).toBe(sent + 1)
+  })
+
+  test("a chat action reads the channel as the person sees it", async () => {
+    const sent = model.prompts.length
+    // Nothing said yet: no model call.
+    expect(
+      await json(await action({ surface: "chat", action: "summarize_channel", channelId })),
+    ).toEqual({ text: null, proposals: [] })
+    expect(model.prompts.length).toBe(sent)
+    await runAs(
+      server.db,
+      server.owner.actor,
+    )(
+      postMessage.execute({
+        channelId: channelId as ChannelId,
+        body: markdownToJson("We ship on Friday.") as never,
+      }),
+    )
+    model.script.push({ text: "You could say: sounds good." })
+    expect(await json(await action({ surface: "chat", action: "draft_reply", channelId }))).toEqual(
+      { text: "You could say: sounds good.", proposals: [] },
+    )
+    expect(model.prompts.slice(sent).join()).toContain("We ship on Friday.")
+  })
+
+  test("triage proposes only moves that match the board, as pending proposals", async () => {
+    const target = columnIds.find((id) => id !== parent.columnId)!
+    model.script.push({
+      text: JSON.stringify({
+        summary: "Board is busy.",
+        suggestions: [
+          { type: "move", taskId: parent.id, columnId: target },
+          { type: "move", taskId: "not-a-task", columnId: target },
+          { type: "move", taskId: parent.id, columnId: "not-a-column" },
+        ],
+      }),
+    })
+    const result = await json<{ text: string; proposals: ReadonlyArray<string> }>(
+      await action({ surface: "board", action: "triage", boardId }),
+    )
+    expect(result.text).toBe("Board is busy.")
+    expect(result.proposals).toHaveLength(1)
+    const pending = await json<ReadonlyArray<{ id: string }>>(
+      await owner("GET", `${BASE}/proposals?status=pending`),
+    )
+    expect(pending.map((one) => one.id)).toContain(String(result.proposals[0]))
+    expect(String((await detail(server.owner, parent.id)).columnId)).toBe(parent.columnId)
+  })
+
+  test("break down proposes tasks in the parent's column; accepting makes one there", async () => {
+    model.script.push({
+      text: `\`\`\`json\n${JSON.stringify({
+        summary: "Two steps.",
+        suggestions: [
+          { type: "subtask", title: "Draft notes", description: "Outline the changes" },
+          { type: "subtask", title: "   " },
+          { type: "move", taskId: parent.id, columnId: columnIds[0] },
+        ],
+      })}\n\`\`\``,
+    })
+    const result = await json<{ text: string; proposals: ReadonlyArray<string> }>(
+      await action({ surface: "board", action: "break_down", boardId, taskId: parent.id }),
+    )
+    expect(result).toMatchObject({ text: "Two steps." })
+    expect(result.proposals).toHaveLength(1)
+    const accepted = await json<{ result: { output: { taskId: string } } }>(
+      await owner("POST", `${BASE}/proposals/${result.proposals[0]}/accept`),
+    )
+    const made = await detail(server.owner, accepted.result.output.taskId)
+    expect(made).toMatchObject({ title: "Draft notes", columnId: parent.columnId })
+  })
+
+  test("unparseable output keeps its text; a task not on the board is refused", async () => {
+    model.script.push({ text: "Sorry, no JSON here." })
+    expect(await json(await action({ surface: "board", action: "triage", boardId }))).toEqual({
+      text: "Sorry, no JSON here.",
+      proposals: [],
+    })
+    const sent = model.prompts.length
+    expect(
+      (
+        await action({
+          surface: "board",
+          action: "break_down",
+          boardId,
+          taskId: crypto.randomUUID(),
+        })
+      ).status,
+    ).toBe(404)
+    expect(model.prompts.length).toBe(sent)
+  })
+
+  test("a board action needs only the board feature, and none runs with it off", async () => {
+    const settings = await json<Record<string, unknown>>(
+      await owner("GET", `${BASE}/admin/settings`),
+    )
+    const features = settings.features as Record<string, boolean>
+    const save = (changed: Record<string, boolean>) =>
+      owner("PUT", `${BASE}/admin/settings`, { ...settings, features: { ...features, ...changed } })
+    await json(await save({ assistant: false }))
+    model.script.push({ text: JSON.stringify({ summary: "Fine.", suggestions: [] }) })
+    expect(await json(await action({ surface: "board", action: "triage", boardId }))).toMatchObject(
+      { text: "Fine." },
+    )
+    await json(await save({ assistant: true, board: false }))
+    const sent = model.prompts.length
+    expect((await action({ surface: "board", action: "triage", boardId })).status).toBe(409)
+    expect(model.prompts.length).toBe(sent)
+    await json(await save({}))
   })
 })
 
