@@ -19,7 +19,7 @@ import {
   type GqlRepository,
   withFragments,
 } from "./graphql.ts"
-import { fileSplits, type Target } from "./keys.ts"
+import { fileSplits, isRepoName, type Target } from "./keys.ts"
 import type { Repositories, Repository } from "./repositories.ts"
 
 export interface Content {
@@ -549,7 +549,13 @@ export class Cards {
     const to =
       /\/repositories\/(\d+)$/.exec(body?.repository_url ?? "") ??
       /\/repos\/([^/]+)\/([^/]+)$/.exec(body?.repository_url ?? "")
-    if (moved.status !== 200 || typeof body?.number !== "number" || to === null) return false
+    if (
+      moved.status !== 200 ||
+      typeof body?.number !== "number" ||
+      to === null ||
+      (to.length === 3 && !isRepoName(to[1]!, to[2]!))
+    )
+      return false
     const repository =
       to.length === 2
         ? await this.repositories.find(item.repository.host, { id: Number(to[1]) }, signal)

@@ -558,6 +558,15 @@ test("only https addresses are GitHub addresses, also where tracking parses them
   ).not.toBeNull()
 })
 
+test("an issue GitHub says moved to a repository named `..` is not looked for there", async () => {
+  fake.item(api, { title: "Moving" })
+  const odd = fake.repo("octo", "..")
+  fake.installations.get(fake.installationOf(api))!.repos.add(odd.id)
+  fake.transfer(api, 1, odd)
+  expect(await view(bo, "https://github.com/octo/api/issues/1")).toEqual({ state: "hidden" })
+  expect(fake.calls.filter((call) => /\/repos\/?(\?|$)|\/\.\.(\/|$)/.test(call.path))).toEqual([])
+})
+
 test("`.` and `..` are never an owner or a repository, in addresses or keys", () => {
   const hosts = new Set(["github.com"])
   // `..git` and `...git` name `.` and `..` once `.git` is taken off.

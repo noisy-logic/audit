@@ -72,6 +72,10 @@ const SHA = /^[0-9a-f]{7,40}$/
 const LINES = /^L([1-9][0-9]{0,6})(?:-L([1-9][0-9]{0,6}))?$/
 const MAX_KEY = 300
 
+/** Whether an owner and a name can be a repository's, as an address of ours or GitHub's names it. */
+export const isRepoName = (owner: string, name: string): boolean =>
+  OWNER.test(owner) && NAME.test(name)
+
 export const repoPart = (repo: RepoName) =>
   "id" in repo ? `@${repo.id}` : `${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}`
 
@@ -109,7 +113,7 @@ export const parseAddress = (
   const [owner, rawName, ...rest] = segments
   if (owner === undefined || rawName === undefined) return null
   const name = rawName.endsWith(".git") ? rawName.slice(0, -4) : rawName
-  if (!OWNER.test(owner) || !NAME.test(name) || RESERVED.has(owner.toLowerCase())) return null
+  if (!isRepoName(owner, name) || RESERVED.has(owner.toLowerCase())) return null
   const ref = refOf(rest, url.hash)
   if (ref === null) return null
   const id = repositoryId(host, owner.toLowerCase(), name.toLowerCase())
@@ -167,7 +171,7 @@ export const parseKey = (key: string): Target | null => {
     tail = rest
   } else {
     const [name, ...after] = rest
-    if (name === undefined || !OWNER.test(first) || !NAME.test(name)) return null
+    if (name === undefined || !isRepoName(first, name)) return null
     repo = { owner: first, name }
     tail = after
   }
