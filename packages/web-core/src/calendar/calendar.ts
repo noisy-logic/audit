@@ -7,13 +7,6 @@ export const occurrenceKey = (occurrence: EventOccurrence): string =>
 
 const pad = (value: number) => String(value).padStart(2, "0")
 
-/** Local calendar date (`YYYY-MM-DD`) of an instant in a time zone. */
-export const localDate = (instant: Date, timeZone: string): string =>
-  Temporal.Instant.fromEpochMilliseconds(instant.getTime())
-    .toZonedDateTimeISO(timeZone)
-    .toPlainDate()
-    .toString()
-
 /** Local wall-clock `date` (`YYYY-MM-DD`) and `time` (`HH:MM`) of an instant in a time zone. */
 export const toWall = (instant: Date, timeZone: string): { date: string; time: string } => {
   const zoned = Temporal.Instant.fromEpochMilliseconds(instant.getTime()).toZonedDateTimeISO(

@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/query-core"
 import { keys } from "../queries.ts"
 import type { RealtimeFeature } from "../realtime/cache.ts"
 import { linkedEntityKeys } from "../realtime/linked.ts"
+import { taskViewKeys } from "./queries.ts"
 
 type TaskChangedEvent = Extract<DomainEvent, { _tag: "TaskChanged" }>
 
@@ -83,7 +84,7 @@ const patchBoardViews = (queryClient: QueryClient, event: TaskChangedEvent) => {
   }
 }
 
-/** Boards, task lists, task details and the task calendars. */
+/** Boards, task lists, task details and the features' views of tasks (`taskViewKeys`). */
 export const tasksRealtime: RealtimeFeature = {
   events: {
     BoardChanged: {
@@ -91,7 +92,7 @@ export const tasksRealtime: RealtimeFeature = {
         ["boards"],
         ["board"],
         ["tasks"],
-        ["calendar"],
+        ...taskViewKeys(),
         ["mine"],
         ...(event.kind === "label_changed" ? [["labels"]] : []),
       ],
@@ -101,7 +102,7 @@ export const tasksRealtime: RealtimeFeature = {
       apply: patchBoardViews,
       invalidate: (event) => [
         ["tasks"],
-        ["calendar"],
+        ...taskViewKeys(),
         ["mine"],
         ["task", event.entityId],
         // The project's open task count changes when a task is added, removed, opened or closed.
@@ -113,5 +114,7 @@ export const tasksRealtime: RealtimeFeature = {
     },
     CommentChanged: { invalidate: (event) => [["task", event.taskId]] },
   },
-  liveKeys: [["boards"], ["board"], ["tasks"], ["task"], ["calendar"], ["mine"], ["labels"]],
+  get liveKeys() {
+    return [["boards"], ["board"], ["tasks"], ["task"], ...taskViewKeys(), ["mine"], ["labels"]]
+  },
 }

@@ -17,11 +17,11 @@ describe("status bar counts", () => {
 describe("workspace layout", () => {
   test("a stored layout keeps valid fields and defaults the rest", () => {
     const parsed = parseLayout(
-      JSON.stringify({ leftOpen: false, leftSize: 90, rightView: "graph", treeSort: "nope" }),
+      JSON.stringify({ leftOpen: false, leftSize: 90, rightView: "outline", treeSort: "nope" }),
     )
     expect(parsed.leftOpen).toBe(false)
     expect(parsed.leftSize).toBe(DEFAULT_LAYOUT.leftSize)
-    expect(parsed.rightView).toBe("graph")
+    expect(parsed.rightView).toBe("outline")
     expect(parsed.treeSort).toBe("manual")
     expect(parseLayout("{")).toEqual(DEFAULT_LAYOUT)
   })

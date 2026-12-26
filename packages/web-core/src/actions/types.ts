@@ -1,6 +1,5 @@
 import type { ColumnId } from "@audit/domain/ids"
 import type { ChannelSummary, Message } from "@audit/domain/chat/schema"
-import type { EventOccurrence, CalendarSummary } from "@audit/domain/calendar/schema"
 import type { EntityRef, DocNode, FolderNode } from "@audit/domain/docs/schema"
 import type { AccessConfirmation } from "../docs/explorer-mutations.ts"
 import type { Member } from "@audit/domain/identity/schema"
@@ -84,10 +83,20 @@ export interface MoveColumn {
 }
 
 /**
+ * The targets features add, by kind: a feature declares its own by augmenting this interface
+ * (`declare module ".../actions/types.ts"`) and registers their actions with `registerWebFeature`
+ * (`actions`). Each value carries its `kind`.
+ */
+export interface FeatureTargets {}
+
+/**
  * What a menu acts on. Callbacks exist only where the dialog that the action opens is owned by
  * the view showing the menu; the actions never open dialogs themselves.
  */
-export type EntityTarget =
+export type EntityTarget = CoreTarget | FeatureTargets[keyof FeatureTargets]
+
+/** The targets of the core's own kinds. */
+type CoreTarget =
   | {
       readonly kind: "task"
       readonly task: TaskCard
@@ -159,11 +168,6 @@ export type EntityTarget =
       readonly onEdit?: (() => void) | undefined
     }
   | {
-      readonly kind: "event"
-      readonly event: EventOccurrence
-      readonly onOpen?: (() => void) | undefined
-    }
-  | {
       readonly kind: "member"
       readonly member: Member
       readonly onOpenChannel?: (() => void) | undefined
@@ -176,12 +180,6 @@ export type EntityTarget =
       /** Bulk selection: when set, the group applies to every item. */
       readonly items?: ReadonlyArray<Notification> | undefined
       readonly onOpen?: (() => void) | undefined
-    }
-  | {
-      readonly kind: "calendar"
-      readonly calendar: CalendarSummary
-      readonly onEdit?: (() => void) | undefined
-      readonly onImport?: (() => void) | undefined
     }
   | {
       readonly kind: "entity"

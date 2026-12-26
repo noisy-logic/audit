@@ -1213,7 +1213,7 @@ msgstr "Admins manage members, invites and workspace settings, and can read priv
 #~ msgid "Agenda"
 #~ msgstr "Agenda"
 
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/ai-feature.ts
 msgid "AI"
 msgstr "AI"
 
@@ -1606,7 +1606,7 @@ msgstr "Assign to"
 #~ msgid "Assignments"
 #~ msgstr "Assignments"
 
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/ai-feature.ts
 msgid "Assistant"
 msgstr "Assistant"
 
@@ -1926,8 +1926,7 @@ msgstr "Bulleted list"
 #~ msgid "By provider"
 #~ msgstr "By provider"
 
-#: ../web-core/src/actions/projects.ts
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/calendar/feature.ts
 msgid "Calendar"
 msgstr "Calendar"
 
@@ -4308,7 +4307,7 @@ msgstr "Going"
 #~ msgid "graph"
 #~ msgstr "graph"
 
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/graph/feature.ts
 msgid "Graph"
 msgstr "Graph"
 

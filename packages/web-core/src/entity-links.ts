@@ -27,6 +27,32 @@ export const channelHref = (channelId: string) => `/c/${channelId}`
 export const messageHref = (channelId: string, messageId: string) =>
   `/c/${channelId}/t/${messageId}`
 
+/** Where a feature's item type opens (`registerWebFeature`, `items`). */
+export interface ItemRoute {
+  /** The item's page; `startsAt` is there when the reference has it (a dated item's day). */
+  readonly href: (item: { readonly id: string; readonly startsAt?: string | undefined }) => string
+  /** A note that links to the item follows its changes live (`linkedEntityScope`). */
+  readonly live?: boolean
+}
+
+const itemRoutes = new Map<string, ItemRoute>()
+
+/** The route a feature registered for an item type, if any. */
+export const itemRouteOf = (type: string | undefined): ItemRoute | undefined =>
+  type === undefined ? undefined : itemRoutes.get(type)
+
+/**
+ * Adds a feature's item routes by type until the returned function is called.
+ * `registerWebFeature` calls it.
+ */
+export const registerItemRoutes = (routes: Readonly<Record<string, ItemRoute>>): (() => void) => {
+  const added = Object.entries(routes)
+  for (const [type, route] of added) itemRoutes.set(type, route)
+  return () => {
+    for (const [type, route] of added) if (itemRoutes.get(type) === route) itemRoutes.delete(type)
+  }
+}
+
 /**
  * Route for an entity reference, or `undefined` when it has no page
  * (restricted, deleted, or a type without a route such as teams).
@@ -49,14 +75,10 @@ export const entityHref = (ref: EntityRef): string | undefined => {
       return channelHref(ref.id)
     case "message":
       return ref.channelId !== undefined ? messageHref(ref.channelId, ref.id) : undefined
-    case "event":
-      return ref.startsAt !== undefined
-        ? `/calendar?event=${ref.id}&date=${ref.startsAt.slice(0, 10)}`
-        : `/calendar?event=${ref.id}`
     case "user":
       return `/dm/${ref.id}`
     default:
-      return undefined
+      return itemRouteOf(ref.type)?.href(ref)
   }
 }
 
@@ -70,7 +92,7 @@ export const docLocation = (
 }
 
 /**
- * Link props for an app-relative href that may carry a query (`/calendar?event=…`): the router
+ * Link props for an app-relative href that may carry a query (`/docs?folder=…`): the router
  * matches `to` against route paths only, so the query goes in `search`.
  */
 export const linkTo = (
@@ -81,9 +103,9 @@ export const linkTo = (
 }
 
 /**
- * Where a backlink's source opens: a doc, a task, an event, a message in its thread, and a comment
- * on the task or doc it is on (`?comment=` names it, for the page to scroll to). `undefined` for a
- * source without a page.
+ * Where a backlink's source opens: a doc, a task, a message in its thread, a feature's item, and a
+ * comment on the task or doc it is on (`?comment=` names it, for the page to scroll to).
+ * `undefined` for a source without a page.
  */
 export const backlinkHref = (item: Backlink): string | undefined => {
   switch (item.sourceType) {
@@ -95,8 +117,6 @@ export const backlinkHref = (item: Backlink): string | undefined => {
         : undefined
     case "message":
       return item.channelId !== undefined ? messageHref(item.channelId, item.sourceId) : undefined
-    case "event":
-      return `/calendar?event=${item.sourceId}`
     case "comment": {
       const comment = `comment=${item.sourceId}`
       if (item.parentType === "task" && item.projectKey !== undefined && item.number !== undefined)
@@ -106,7 +126,7 @@ export const backlinkHref = (item: Backlink): string | undefined => {
       return undefined
     }
     default:
-      return undefined
+      return itemRouteOf(item.sourceType)?.href({ id: item.sourceId })
   }
 }
 

@@ -4,8 +4,8 @@ import { createStore, type Readable } from "./store.ts"
 /**
  * The navigation registry: every destination of the app, defined once. The sidebar views, the
  * phone tab bar, the phone drawer (the same sidebar views), the command palette, the `g` shortcuts
- * and the shortcuts help all render from it. Installed components add their pages at runtime with
- * `registerNavigationEntry`.
+ * and the shortcuts help all render from it. Built-in features add theirs with `registerWebFeature`
+ * (`navigation`), installed components at runtime with `registerNavigationEntry`.
  */
 
 /** Icons an entry may name (lucide names); each interface draws them. Installed components pick
@@ -179,15 +179,6 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     goKey: "d",
   },
   {
-    id: "calendar",
-    group: "workspace",
-    label: () => t`Calendar`,
-    icon: "calendar",
-    path: "/calendar",
-    keywords: ["events"],
-    places: everywhere,
-  },
-  {
     id: "projects",
     group: "workspace",
     label: () => t`Projects`,
@@ -202,15 +193,6 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     label: () => t`Tags`,
     icon: "hash",
     path: "/tags",
-    places: everywhere,
-  },
-  {
-    id: "graph",
-    group: "knowledge",
-    label: () => t`Graph`,
-    icon: "waypoints",
-    path: "/graph",
-    keywords: ["links"],
     places: everywhere,
   },
   {
@@ -239,27 +221,11 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     places: everywhere,
   },
   {
-    id: "project-calendar",
-    group: "project",
-    label: () => t`Calendar`,
-    icon: "calendar",
-    path: "/p/$key/calendar",
-    places: everywhere,
-  },
-  {
     id: "project-docs",
     group: "project",
     label: () => t`Docs`,
     icon: "file-text",
     path: "/p/$key/docs",
-    places: everywhere,
-  },
-  {
-    id: "project-graph",
-    group: "project",
-    label: () => t`Graph`,
-    icon: "waypoints",
-    path: "/p/$key/graph",
     places: everywhere,
   },
   {
@@ -399,16 +365,6 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     places: everywhere,
   },
   {
-    id: "admin-ai",
-    group: "admin-infrastructure",
-    label: () => t`AI`,
-    icon: "sparkles",
-    path: "/admin/ai",
-    role: "admin",
-    keywords: ["assistant"],
-    places: everywhere,
-  },
-  {
     id: "admin-components",
     group: "admin-components",
     label: () => t`Components`,
@@ -440,15 +396,6 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     label: () => t`Editor`,
     icon: "pen-line",
     path: "/settings/editor",
-    places: everywhere,
-  },
-  {
-    id: "settings-assistant",
-    group: "account",
-    label: () => t`Assistant`,
-    icon: "sparkles",
-    path: "/settings/assistant",
-    keywords: ["ai"],
     places: everywhere,
   },
   {
@@ -596,15 +543,48 @@ const COMPONENT_GROUPS = {
   admin: "admin-components",
 } as const satisfies Record<NonNullable<ComponentNavEntry["view"]>, NavGroup>
 
+/** A destination a feature adds (`registerWebFeature`), placed among the built-in ones. */
+export interface FeatureNavEntry extends NavEntry {
+  /** Listed right after the entry with this id; at the end of its group without one. */
+  readonly after?: string
+}
+
+let featureEntries: ReadonlyArray<FeatureNavEntry> = []
 let runtimeEntries: ReadonlyArray<NavEntry> = []
 const allEntries = createStore<ReadonlyArray<NavEntry>>(BUILT_IN_ENTRIES)
 
-/** Every entry, built-in and registered at runtime. */
+/** Every entry: built-in, of the features, and registered at runtime. */
 export const navigationEntries: Readable<ReadonlyArray<NavEntry>> = allEntries
 
-const publish = (next: ReadonlyArray<NavEntry>) => {
-  runtimeEntries = next
-  allEntries.set([...BUILT_IN_ENTRIES, ...runtimeEntries])
+/** The built-in entries with the features' placed among them. */
+const withFeatures = (): ReadonlyArray<NavEntry> => {
+  const entries: Array<NavEntry> = [...BUILT_IN_ENTRIES]
+  for (const entry of featureEntries) {
+    const { after, ...navEntry } = entry
+    const anchor = after === undefined ? -1 : entries.findIndex((other) => other.id === after)
+    const lastOfGroup = entries.findLastIndex((other) => other.group === entry.group)
+    const at = anchor === -1 ? lastOfGroup : anchor
+    entries.splice(at === -1 ? entries.length : at + 1, 0, navEntry)
+  }
+  return entries
+}
+
+const publish = () => {
+  allEntries.set([...withFeatures(), ...runtimeEntries])
+}
+
+/**
+ * Adds a feature's destinations, each after its anchor. Returns a function that removes them again.
+ * `registerWebFeature` calls it.
+ */
+export const registerFeatureEntries = (entries: ReadonlyArray<FeatureNavEntry>): (() => void) => {
+  featureEntries = [...featureEntries, ...entries]
+  publish()
+  return () => {
+    if (!entries.some((entry) => featureEntries.includes(entry))) return
+    featureEntries = featureEntries.filter((entry) => !entries.includes(entry))
+    publish()
+  }
 }
 
 /**
@@ -627,10 +607,12 @@ export function registerNavigationEntry(entry: ComponentNavEntry): () => void {
     ...(view === "admin" ? { role: "admin" as const } : {}),
     ...(entry.badge === undefined ? {} : { liveBadge: entry.badge }),
   }
-  publish([...runtimeEntries.filter((candidate) => candidate.id !== id), navEntry])
+  runtimeEntries = [...runtimeEntries.filter((candidate) => candidate.id !== id), navEntry]
+  publish()
   return () => {
     if (runtimeEntries.includes(navEntry)) {
-      publish(runtimeEntries.filter((candidate) => candidate !== navEntry))
+      runtimeEntries = runtimeEntries.filter((candidate) => candidate !== navEntry)
+      publish()
     }
   }
 }

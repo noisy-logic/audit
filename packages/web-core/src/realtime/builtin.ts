@@ -1,4 +1,3 @@
-import { calendarRealtime } from "../calendar/realtime.ts"
 import { chatRealtime } from "../chat/realtime.ts"
 import { docsRealtime } from "../docs/realtime.ts"
 import { componentsRealtime } from "../extensions/realtime.ts"
@@ -7,13 +6,15 @@ import { tasksRealtime } from "../tasks/realtime.ts"
 import { registerRealtimeFeature } from "./cache.ts"
 import { coreRealtime } from "./core.ts"
 
-/** The app's own parts: the workspace core and each built-in feature. */
+/**
+ * The app's own parts: the workspace core, tasks, docs, chat, the inbox and components. Features
+ * bring theirs with `registerWebFeature` (`realtime`).
+ */
 export const BUILT_IN_REALTIME = [
   coreRealtime,
   tasksRealtime,
   docsRealtime,
   chatRealtime,
-  calendarRealtime,
   inboxRealtime,
   componentsRealtime,
 ]
