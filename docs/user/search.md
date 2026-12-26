@@ -12,12 +12,17 @@ Press `Ctrl+K` (or `⌘K` on macOS) to open the palette.
 
 Results are limited to what you can see.
 
+Naming a project first limits a query to it, here and in the `[[`, `@` and `#` pickers: `ops/run`
+finds what is in the project `ops`, `ops#4` its tasks by number, and an exact `ops#42` finds the task
+first. In the pickers the project's own row comes first; on a project's row, Tab or `/` completes
+its name. Inside a project, `#` and a number offer its tasks.
+
 ## Search page
 
 Open **Search** for full results. Filter by type (task, doc, message, channel, event, person, team,
 project), project, author, updated date range, and "mentions me". Results load in pages of up to 50.
 
-Searchable content: task numbers and descriptions, project names, channel names and topics,
+Searchable content: task numbers and descriptions, project names and addresses, channel names and topics,
 event descriptions and locations, messages, comments, document text, people, teams, and file names.
 
 A result opens the item: an event opens its details on its day, a person the conversation with them,
