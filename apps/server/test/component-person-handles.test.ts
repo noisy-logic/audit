@@ -35,6 +35,14 @@ export default {
       return Response.json({ id, before: await tryGrant(host, delegated) })
     })
     host.http.route("POST", "/use-delegated", async () => Response.json(await tryGrant(host, delegated)))
+    host.http.route("POST", "/revoke", async ({ request }) => {
+      try {
+        await host.delegations.revoke((await request.json()).id)
+        return Response.json({ ok: true })
+      } catch (error) {
+        return Response.json({ error: String(error.message ?? error) })
+      }
+    })
     host.http.route("GET", "/stream", async ({ person, signal }) => {
       kept = person
       streamSignal = signal
@@ -95,6 +103,23 @@ test("a delegation's handle is refused once the delegation is revoked", async ()
   ).toBeLessThan(300)
   const used = await body(await api.post("/api/components/handles/use-delegated", ownerCookie))
   expect(String(used.error)).toContain("revoked")
+})
+
+test("the component revokes a delegation it holds, and only one it holds", async () => {
+  const given = await body(await api.post("/api/components/handles/delegate", memberCookie))
+  expect(
+    await body(await api.post("/api/components/handles/revoke", ownerCookie, { id: given.id })),
+  ).toEqual({ ok: true })
+  const used = await body(await api.post("/api/components/handles/use-delegated", ownerCookie))
+  expect(String(used.error)).toContain("revoked")
+  const listed = await body(await api.get("/api/delegations", memberCookie))
+  expect(listed).toContainEqual(
+    expect.objectContaining({ id: given.id, revokedAt: expect.any(String) }),
+  )
+  const unknown = await body(
+    await api.post("/api/components/handles/revoke", ownerCookie, { id: crypto.randomUUID() }),
+  )
+  expect(String(unknown.error)).toContain("No such delegation")
 })
 
 test("a stream's signal fires and its handle ends when the person loses access", async () => {
