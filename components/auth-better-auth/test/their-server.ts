@@ -49,7 +49,13 @@ export const startTheirServer = (options: TheirOptions = {}) => {
   }
   let handler: (request: Request) => Promise<Response> = async () =>
     new Response(null, { status: 503 })
-  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => handler(request) })
+  /** What answers in Better Auth's place, as a proxy, a firewall or a maintenance page would. */
+  let instead: ((request: Request) => Response) | null = null
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (request) => (instead === null ? handler(request) : instead(request)),
+  })
   const url = `http://127.0.0.1:${server.port}`
   const basePath = options.basePath ?? "/api/auth"
   const auth = betterAuth({
@@ -123,6 +129,10 @@ export const startTheirServer = (options: TheirOptions = {}) => {
       const ctx = await context()
       await ctx.internalAdapter.deleteUserSessions(userId)
       await ctx.internalAdapter.deleteUser(userId)
+    },
+    /** Something else answers every request until called with null. */
+    answerInstead: (answer: ((request: Request) => Response) | null) => {
+      instead = answer
     },
     sessionsOf: (userId: string) =>
       (tables.session ?? []).filter((row) => row.userId === userId).length,

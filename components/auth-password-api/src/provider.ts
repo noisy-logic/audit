@@ -14,12 +14,13 @@
  * - a request carries `Audit-Timestamp`, `Audit-Request-Id` and `Audit-Signature: v1=<hex>`,
  *   HMAC-SHA256 of `<timestamp>\n<request id>\n<path>\n<body>`; the service refuses one more
  *   than 5 minutes off or with a request id it has seen, with `401 {"error":"signature"}`;
- * - a 200 answer carries `Audit-Signature: v1=<hex>`, HMAC-SHA256 of `<request id>\n<body>`.
- *   Refusals (401, 403, 423, 429) may come by status alone.
+ * - every answer carries `Audit-Signature: v1=<hex>`, HMAC-SHA256 of `<request id>\n<body>`,
+ *   refusals too (401, 403, 423); only a 429 may come by status alone.
  *
- * Field names can be mapped for a service that already exists. Anything else the service does
- * (no answer, a slow or broken one, a status outside the contract) is "unavailable": sign-in
- * answers 503 and nobody is signed out for it.
+ * Field names can be mapped for a service that already exists. Anything else (no answer, a slow
+ * or broken one, a status outside the contract, a refusal or a 404 that is not signed, as a
+ * proxy or a firewall answers) is "unavailable": sign-in answers 503, counts against nobody, and
+ * nobody is signed out for it.
  */
 import type { LocalizedText } from "@audit/component-sdk/manifest"
 import type {
@@ -235,10 +236,17 @@ const stepOf = (config: Config, answer: Answer, secondStepDone: boolean): AuthSt
   if (response.status === 401 && at(body, "error") === "signature") {
     throw new Error("The service refused the signature: check the shared secret and the clocks")
   }
-  if (response.status === 423 || response.status === 429) {
-    return { kind: "limited", retryAfterSeconds: retryAfter() }
+  // A proxy's rate limit means "later" as much as the service's; it counts against nobody.
+  if (response.status === 429) return { kind: "limited", retryAfterSeconds: retryAfter() }
+  // A refusal counts against the account, so only the service's own, signed, is one.
+  if (response.status === 401 || response.status === 403 || response.status === 423) {
+    if (!answer.signed) {
+      throw new Error(`A ${response.status} not signed with the shared secret: is it the service?`)
+    }
+    return response.status === 423
+      ? { kind: "limited", retryAfterSeconds: retryAfter() }
+      : { kind: "invalid" }
   }
-  if (response.status === 401 || response.status === 403) return { kind: "invalid" }
   signedBody(answer)
   const id = field("id")
   const given = field("status")
@@ -552,8 +560,11 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
         "/session",
         named(config, { id: ref.id, session: ref.session }),
       )
-      if (answer.response.status === 404 || answer.response.status === 410) return "revoked"
-      return text(at(signedBody(answer), config.fields.status)) === "active" ? "valid" : "revoked"
+      // Only the service's signed word ends a session; a proxy's 404 is no answer.
+      const status = text(at(signedBody(answer), config.fields.status))
+      if (status === "active") return "valid"
+      if (status === "ended") return "revoked"
+      throw new Error(`The answer's ${config.fields.status} is not one of the contract's`)
     },
 
     endSession: async (sessionRef, settings) => {
@@ -684,10 +695,7 @@ export const createProvider = (auth: ComponentAuth): AuthProviderDefinition => {
             "/session",
             named(config, { id: "connection-test", session: null }),
           )
-          status =
-            asked.response.status === 404 || asked.response.status === 410
-              ? "ended"
-              : text(at(signedBody(asked), config.fields.status))
+          status = text(at(signedBody(asked), config.fields.status))
         } catch (error) {
           status = error instanceof Error ? error.message : "no answer"
         }

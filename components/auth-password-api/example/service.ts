@@ -10,7 +10,8 @@
  * What it must do, all of it here:
  * 1. Check every request's signature, its time (5 minutes either way) and that its request id is
  *    new; otherwise answer `401 {"error":"signature"}` and nothing else.
- * 2. Sign every 200 answer, so the app knows the yes came from here.
+ * 2. Sign every answer, so the app knows the yes, the no and the `ended` came from here; an
+ *    unsigned refusal or 404 is what a proxy would send, and the app takes it as unavailable.
  * 3. Answer `/check` with a stable `id` that never changes for the person (not the address).
  * 4. Limit the second step itself: a challenge ends after 5 wrong codes, and each code is
  *    accepted once. The app also locks the account after 5 wrong codes, from any address; these

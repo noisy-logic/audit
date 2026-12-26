@@ -285,6 +285,38 @@ describe("without better-auth-scjwt", () => {
     expect((await new Browser(origin).signIn(removed.email, THEIRS)).status).toBe(401)
   })
 
+  test("a proxy, a firewall or a maintenance page in their place signs nobody out and locks nobody out", async () => {
+    const browser = new Browser(origin)
+    expect((await browser.signIn(member.email, THEIRS)).status).toBe(200)
+    const failures = async () =>
+      (
+        await db.superuser`select count(*)::int as n from trail_events
+          where action = 'auth.sign_in_failed' and meta->'details'->>'email' = ${member.email}`
+      )[0].n as number
+    const failedBefore = await failures()
+    const impostors: Array<() => Response> = [
+      () => Response.json({ message: "Forbidden" }, { status: 403 }),
+      () => new Response("Unauthorized", { status: 401 }),
+      () => Response.json({ error: "bad request" }, { status: 400 }),
+      () => new Response(null, { status: 404 }),
+      () => new Response("<h1>Back soon</h1>", { headers: { "content-type": "text/html" } }),
+      () => Response.json({}),
+    ]
+    for (const impostor of impostors) {
+      their.answerInstead(impostor)
+      await dueForRevalidation()
+      expect(await browser.me()).toBe(503)
+      expect((await new Browser(origin).signIn(member.email, THEIRS)).status).toBe(503)
+    }
+    their.answerInstead(null)
+    expect(await failures()).toBe(failedBefore)
+    await dueForRevalidation()
+    expect(await browser.me()).toBe(200)
+    // Their own refusal still counts as one.
+    expect((await new Browser(origin).signIn(member.email, "not-it")).status).toBe(401)
+    expect(await failures()).toBe(failedBefore + 1)
+  })
+
   test("an address they have not verified links nobody", async () => {
     const person = unverified
     await their.addPerson(person.email, THEIRS, false)

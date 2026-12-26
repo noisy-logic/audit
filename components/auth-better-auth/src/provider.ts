@@ -209,6 +209,26 @@ const codeOf = (response: AuthFetchResponse) => {
 const isUser = (value: unknown): value is TheirUser =>
   typeof value === "object" && value !== null && "id" in value && typeof value.id === "string"
 
+/**
+ * Their codes (Better Auth 1.7, its two-factor and admin plugins) for a refused sign-in or
+ * second step: wrong or unknown credentials, an address not verified, a banned person, a wrong,
+ * used-up or expired code, a step that ended. A 400, 401 or 403 without one of them comes from
+ * something else in their place, such as a proxy or a firewall, and is no wrong password.
+ */
+const REFUSAL_CODES: Readonly<Record<string, true>> = {
+  INVALID_EMAIL_OR_PASSWORD: true,
+  INVALID_EMAIL: true,
+  EMAIL_NOT_VERIFIED: true,
+  BANNED_USER: true,
+  INVALID_CODE: true,
+  INVALID_BACKUP_CODE: true,
+  INVALID_TWO_FACTOR_COOKIE: true,
+  OTP_HAS_EXPIRED: true,
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: true,
+  TOTP_NOT_ENABLED: true,
+  BACKUP_CODES_NOT_ENABLED: true,
+}
+
 export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProviderDefinition => {
   const origin = new URL(appUrl).origin
 
@@ -240,11 +260,21 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
     const response = await ask(`${api}/get-session?disableCookieCache=true`, {
       headers: { ...credentialHeaders(cookie, token), ...browserHeaders(signals) },
     })
-    if (response.status === 401 || response.status === 403) return null
+    // Only their explicit answers end a session: `null` for none, or their code for one deleted
+    // while it was read. Anything else (a proxy's 403, a maintenance page) is unavailable.
+    if (response.status === 401 && codeOf(response) === "FAILED_TO_GET_SESSION") return null
     if (response.status !== 200) throw new Error(`get-session answered ${response.status}`)
     const body = json(response)
-    if (typeof body !== "object" || body === null || !("user" in body) || !isUser(body.user)) {
-      return null
+    if (body === null) return null
+    if (
+      typeof body !== "object" ||
+      !("user" in body) ||
+      !isUser(body.user) ||
+      !("session" in body) ||
+      typeof body.session !== "object" ||
+      body.session === null
+    ) {
+      throw new Error("get-session answered with something that is not a session")
     }
     return body.user.banned === true ? null : (body as TheirSession)
   }
@@ -314,8 +344,10 @@ export const createProvider = (auth: ComponentAuth, appUrl: string): AuthProvide
     if (response.status === 403 && /ORIGIN/.test(codeOf(response))) {
       throw new Error(`Their server does not trust ${origin}: add it to trustedOrigins`)
     }
-    // Wrong password, unknown address, address not verified, banned, a wrong or used-up code.
-    if (response.status === 400 || response.status === 401 || response.status === 403) {
+    if (
+      (response.status === 400 || response.status === 401 || response.status === 403) &&
+      REFUSAL_CODES[codeOf(response)] === true
+    ) {
       return { kind: "invalid" }
     }
     if (response.status !== 200) throw new Error(`Their server answered ${response.status}`)

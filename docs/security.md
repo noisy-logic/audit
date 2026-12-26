@@ -155,7 +155,10 @@ password service and an OpenID Connect identity provider (see
 ### Provider down, recovery
 
 - A provider that is down or not loaded answers `503 AuthUnavailable`, never `401`: sign-in is
-  refused, and existing sessions keep working until `revalidate_after`.
+  refused without counting against anyone, and existing sessions keep working until
+  `revalidate_after`. The same when a proxy, a firewall or a maintenance page answers in the
+  provider's place: a session ends, and a password or code counts as wrong, only on the
+  provider's own explicit answer.
 - **Recovery** happens only from the server. `audit auth recover [--email <owner>]` prints a one-time
   link (valid 15 minutes) that signs the owner into a session limited to the sign-in settings,
   once they press Continue on the page it opens (fetching the link alone, as previews do, uses
@@ -301,7 +304,10 @@ relayed. Each call is limited to 20 seconds; one that fails or times out is a 50
 - **Better Auth server** (`auth-better-auth`): mail and password go to their `/sign-in/email`
   and the second step to their two-factor routes. Only the configured session cookie of theirs is
   ever read or forwarded. Every session is checked with `get-session?disableCookieCache=true`
-  every 5 minutes, so a ban or a deletion there ends it here. Requests made for a browser carry its
+  every 5 minutes, so a ban or a deletion there ends it here. Only their explicit answers end it
+  (`null`, `FAILED_TO_GET_SESSION`, a banned or other person) or refuse a sign-in (a `400`, `401`
+  or `403` with one of their refusal codes); any other answer is unavailable. Requests made for a
+  browser carry its
   user agent, `Sec-CH-UA-Platform` and address, which their better-auth-scjwt binding checks.
   Their site's session is a cookie on the parent domain, which any host of that domain can set,
   for a longer path too. When it comes more than once it is refused, and when it comes once the
@@ -311,9 +317,10 @@ relayed. Each call is limited to 20 seconds; one that fails or times out is a 50
   person has to notice on that page.
 - **Password service** (`auth-password-api`): every request is signed with a shared secret
   (HMAC-SHA256 over the time, a request id, the route and the body); the service refuses old,
-  wrongly signed or repeated requests. Every `200` answer is signed back over the request id and
-  the body, so nothing else on the way can say yes. Anything outside the contract (no answer, a
-  slow, oversized, broken or unsigned one) is unavailable, never a refusal. The subject is the
+  wrongly signed or repeated requests. Every answer, refusals and `ended` included, is signed back
+  over the request id and the body, so nothing else on the way can say yes, refuse a password or
+  end a session. Anything outside the contract (no answer, a slow, oversized, broken or unsigned
+  one, only a `429` excepted) is unavailable, never a refusal. The subject is the
   service's stable id, never the address; confirming it is you sends that id.
 - **OpenID Connect** (`auth-oidc`): authorization code flow with PKCE (S256) and the nonce and
   state core makes. The issuer must match exactly in discovery, in the `iss` sent back with the

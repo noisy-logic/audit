@@ -68,6 +68,19 @@ For a company that runs [Better Auth](https://www.better-auth.com) for its own s
 Sessions are checked at their server every 5 minutes (`get-session`, never from a cache), so
 someone they ban or delete is out here within that time. Signing out here signs out there.
 
+Only Better Auth's own answers sign anyone out or count as a wrong password, never a proxy, a
+firewall or a maintenance page answering in its place:
+
+- A session ends when `get-session` answers `200` with `null` (no session), `401` with
+  `FAILED_TO_GET_SESSION`, or a person who is banned or not the one it signed in. Any other
+  answer, a `401`, `403`, `404` or a page that is not a session, means their server is unavailable.
+- A sign-in or a code is refused when a `400`, `401` or `403` carries one of their codes:
+  `INVALID_EMAIL_OR_PASSWORD`, `INVALID_EMAIL`, `EMAIL_NOT_VERIFIED`, `BANNED_USER` (admin
+  plugin), `INVALID_CODE`, `INVALID_BACKUP_CODE`, `INVALID_TWO_FACTOR_COOKIE`, `OTP_HAS_EXPIRED`,
+  `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, `TOTP_NOT_ENABLED` or `BACKUP_CODES_NOT_ENABLED` (Better
+  Auth 1.7). Only these count against the account. A `403` whose code names the origin means this
+  app is missing from `trustedOrigins`.
+
 Limits: the app counts wrong passwords and wrong codes as described under the password service
 below. Better Auth has its own limits on sign-in and on each two-factor attempt; keep them on.
 
@@ -124,15 +137,18 @@ The service must refuse, with `401 {"error":"signature"}`, a request whose signa
 whose time is more than 5 minutes off, or whose request id it has seen in the last 10 minutes.
 Compare signatures in constant time.
 
-Every `200` answer carries `Audit-Signature: v1=<hex HMAC-SHA256 of "<request id>\n<body>">`, so
-the app knows the yes came from your service. A refusal may come by status alone: `401` or `403`
-for wrong credentials, `423` or `429` (with `Retry-After`) for a locked account.
+Every answer carries `Audit-Signature: v1=<hex HMAC-SHA256 of "<request id>\n<body>">`, so the
+app knows it came from your service, refusals too: a signed `401` or `403` (any body, empty
+included) means wrong credentials, a signed `423` a locked account. Only `429` (with
+`Retry-After`) may come unsigned, since it counts against nobody. An unsigned `401`, `403`, `404`
+or `423` is what a proxy or a firewall in front of the service answers: the app takes it as
+unavailable, never as a wrong password or an ended session.
 
 | Route                     | Body                          | Answers (`status`)                                                                                                                                                     |
 | ------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/check`                  | `{ email, password, id? }`    | `ok` with `id`, `email`, `emailVerified`, `name`, `mfa`, `session`; `second_step` with `id`, `challenge` and `methods`; `invalid`; `ended`; `locked` with `retryAfter` |
 | `/second-step` (optional) | `{ challenge, method, code }` | The same as `/check`; `method` is `totp` or `backup_code`                                                                                                              |
-| `/session` (optional)     | `{ id, session }`             | `active` or `ended` (or `404`), asked every 5 minutes per session                                                                                                      |
+| `/session` (optional)     | `{ id, session }`             | `active` or `ended`, signed, asked every 5 minutes per session                                                                                                         |
 | `/sign-out` (optional)    | `{ id, session }`             | Anything; told when a session here ends                                                                                                                                |
 
 - `id` is your **stable id** for the person: it never changes and is never reused. Never the
@@ -162,7 +178,7 @@ over at a restart, and the service may be called by more than this app.
 
 Anything else (no answer within 10 seconds, an answer over 1 MiB, a broken or unsigned answer, a
 status outside the contract) means the service is unavailable: people see that sign-in is
-unavailable, never "wrong password", and nobody is signed out for it.
+unavailable, never "wrong password", it counts against nobody, and nobody is signed out for it.
 
 ## OpenID Connect
 
@@ -237,7 +253,9 @@ hand before you activate, or have them use an invite. The dry run shows who fall
 
 ## When their server is down
 
-- Signing in answers **unavailable** (503), never "wrong password". Nobody is signed out for it.
+- Signing in answers **unavailable** (503), never "wrong password", and counts against nobody.
+  Nobody is signed out for it. The same holds while a proxy, a firewall or a maintenance page
+  answers in its place: only the provider's own answer ends a session or refuses a password.
 - People already signed in keep working until their session must be checked again (5 minutes after
   the last check for the Better Auth server and a password service with the session check on);
   then their requests answer unavailable until the server is back. OpenID Connect sessions are not

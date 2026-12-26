@@ -22,7 +22,9 @@ const TOTP_SECRET = "JBSWY3DPEHPK3PXP"
 /** The component's time limit per call, shortened so a slow service fails fast. */
 const AUTH_MS = 2_000
 
-type Mode = "normal" | "slow" | "broken" | "huge" | "unsigned" | "error"
+type Mode = "normal" | "slow" | "broken" | "huge" | "unsigned" | "error" | Impostor
+/** Something that answers in the service's place by status alone: a proxy, a firewall. */
+type Impostor = 401 | 403 | 404 | 410 | 423
 
 let db: TestDatabase
 let running: RunningServer
@@ -79,8 +81,10 @@ const theirs = Bun.serve({
         const answer = await service.fetch(request)
         return new Response(await answer.text(), { status: answer.status })
       }
-      default:
+      case "normal":
         return service.fetch(request)
+      default:
+        return new Response("Not here", { status: mode })
     }
   },
 })
@@ -423,6 +427,31 @@ describe("the example service", () => {
     }
     expect(await signedIn.me()).toBe(200)
   })
+
+  test("a proxy or firewall in the service's place signs nobody out and locks nobody out", async () => {
+    const signedIn = new Browser(origin)
+    expect((await signedIn.signIn(member.email, THEIRS)).status).toBe(200)
+    const failures = async () =>
+      (
+        await db.superuser`select count(*)::int as n from trail_events
+          where action = 'auth.sign_in_failed' and meta->'details'->>'email' = ${member.email}`
+      )[0].n as number
+    const failedBefore = await failures()
+    try {
+      for (const status of [401, 403, 404, 410, 423] as const) {
+        mode = status
+        const answer = await new Browser(origin).signIn(member.email, THEIRS)
+        expect({ status, answer: answer.status }).toEqual({ status, answer: 503 })
+        await dueForRevalidation()
+        expect({ status, session: await signedIn.me() }).toEqual({ status, session: 503 })
+      }
+    } finally {
+      mode = "normal"
+    }
+    expect(await failures()).toBe(failedBefore)
+    await dueForRevalidation()
+    expect(await signedIn.me()).toBe(200)
+  })
 })
 
 describe("a service that already existed", () => {
@@ -453,7 +482,11 @@ describe("a service that already existed", () => {
         const uuid = typeof user === "object" && user !== null && "uuid" in user ? user.uuid : null
         answer = { result: uuid === "legacy-member" ? "active" : "ended" }
       } else if (known === undefined || body.pass !== "legacy-password") {
-        return new Response(null, { status: 403 })
+        // A refusal by status, signed like every answer.
+        return new Response(null, {
+          status: 403,
+          headers: { "audit-signature": answerSignature(legacySecret, requestId, "") },
+        })
       } else {
         answer = {
           result: "ok",
