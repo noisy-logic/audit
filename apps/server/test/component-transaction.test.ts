@@ -188,11 +188,7 @@ test("connections the app reuses afterwards keep core's search path", async () =
     ),
   )
   for (const answer of answers) expect(answer.status).toBe(200)
-  const listed = await json<{ messages?: ReadonlyArray<unknown> } | ReadonlyArray<unknown>>(
-    answers[0]!,
-  )
-  const messages = Array.isArray(listed) ? listed : (listed.messages ?? [])
-  expect(messages.length).toBeGreaterThanOrEqual(2)
+  expect(await answers[0]!.text()).toContain("from the component")
   const own = await json<{ path: string }>(
     await api.get("/api/components/txprobe/counts", ownerCookie),
   )

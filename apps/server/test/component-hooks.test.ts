@@ -23,6 +23,7 @@ export default {
       // Ids and anything but the editable fields are ignored.
       return { markdown: input.markdown.replace("cat", "dog"), channelId: "00000000-0000-7000-8000-000000000000" }
     })
+    host.http.hook("GET", "/feeds/:file", async ({ params }) => new Response("feed " + params.file))
     host.hooks.before("invite.beforeCreate", async (input) => {
       if (input.email.startsWith("broken")) throw new Error("cannot check")
       return {}
@@ -81,7 +82,10 @@ beforeAll(async () => {
     SERVER,
     {
       migrations: "migrations",
-      contributes: { hooks: ["message.beforeCreate", "invite.beforeCreate"] },
+      contributes: {
+        hooks: ["message.beforeCreate", "invite.beforeCreate"],
+        aliases: [{ path: "/feeds/:file" }],
+      },
     },
     {
       "migrations/0001_calls.sql":
@@ -183,4 +187,12 @@ test("an invite hook that breaks refuses the invite (fail closed)", async () => 
     "select count(*)::int as n from invites where email = 'broken@example.test'",
   )
   expect(invites?.n).toBe(0)
+})
+
+test("a declared alias is served at its own path by the component's hook", async () => {
+  const response = await fetch(`${origin}/feeds/team.ics`)
+  expect(response.status).toBe(200)
+  expect(await response.text()).toBe("feed team.ics")
+  // Paths no component claims still reach the app.
+  expect((await fetch(`${origin}/readyz`)).status).toBeLessThan(500)
 })
