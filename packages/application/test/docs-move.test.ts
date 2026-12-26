@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createDoc, moveDoc } from "@audit/application/docs/commands"
 import { createDocComment, listDocComments } from "@audit/application/docs/comments"
+import { createFolder, moveFolder } from "@audit/application/docs/folders"
 import { getDoc } from "@audit/application/docs/queries"
 import { uploadFile } from "@audit/application/files/commands"
 import { openFile } from "@audit/application/files/queries"
 import { createProject, deleteProject } from "@audit/application/projects/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
+import type { DocId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 
@@ -28,8 +29,8 @@ beforeAll(async () => {
 
 afterAll(() => database.drop())
 
-describe("moving a doc out of a project", () => {
-  test("its comments, files and child docs leave the project with it", async () => {
+describe("moving out of a project", () => {
+  test("a doc's comments and files leave the project with it", async () => {
     const project = await runAs(
       database,
       owner.actor,
@@ -40,10 +41,6 @@ describe("moving a doc out of a project", () => {
       owner.actor,
     )(createDoc.execute({ parentId: projectId as EntityId, title: "Handbook" }))
     const docId = doc.id as DocId
-    const child = await runAs(
-      database,
-      owner.actor,
-    )(createDoc.execute({ parentId: docId as EntityId, title: "Chapter" }))
     const comment = await runAs(
       database,
       owner.actor,
@@ -77,11 +74,37 @@ describe("moving a doc out of a project", () => {
 
     const comments = await runAs(database, member.actor)(listDocComments(docId))
     expect(comments.map((row) => row.id)).toEqual([comment.id])
-    const chapter = await runAs(database, member.actor)(getDoc(child.id as DocId))
-    expect(chapter.projectId).toBeNull()
     for (const file of [docFile, commentFile]) {
       const opened = await runAs(database, member.actor)(openFile(file.id, "original"))
       expect(opened.name).toBe(file.name)
     }
+  })
+
+  test("a folder's docs and folders, at any depth, leave the project with it", async () => {
+    const project = await runAs(
+      database,
+      owner.actor,
+    )(createProject.execute({ key: "MOVB", name: "Leaving too", visibility: "workspace" }))
+    const projectId = project.id as ProjectId
+    const as = runAs(database, owner.actor)
+    const folder = await as(createFolder.execute({ parentId: projectId, title: "Handbook" }))
+    const inner = await as(createFolder.execute({ parentId: folder.id, title: "Chapters" }))
+    const chapter = await as(createDoc.execute({ parentId: inner.id, title: "Chapter" }))
+
+    await as(
+      moveFolder.execute({
+        folderId: folder.id as FolderId,
+        parentId: WORKSPACE_SPACE_ID as EntityId,
+        acceptAccessChange: true,
+      }),
+    )
+    await as(deleteProject.execute({ projectId, confirm: "MOVB" }))
+
+    const read = await runAs(database, member.actor)(getDoc(chapter.id as DocId))
+    expect(read.projectId).toBeNull()
+    expect(read.path).toEqual([
+      { id: folder.id, title: "Handbook" },
+      { id: inner.id, title: "Chapters" },
+    ])
   })
 })

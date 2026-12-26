@@ -317,6 +317,7 @@ export const switchDocs = (query: DocSwitchQuery) =>
       projectKey: row.projectKey,
       match: row.match,
       text: row.text,
+      folderPath: row.folderPath,
       updatedAt: row.updatedAt,
     }))
   }).pipe(Effect.withSpan("search.switchDocs"))

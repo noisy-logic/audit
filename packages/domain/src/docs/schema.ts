@@ -1,11 +1,14 @@
 import { Schema } from "effect"
 import { ResourceRole } from "../roles.ts"
 import { PrincipalInput, RevokeAccessInput } from "../projects/schema.ts"
-import { CommentId, DocId, DocVersionId, EntityId, ProjectId, UserId } from "../ids.ts"
+import { CommentId, DocId, DocVersionId, EntityId, FolderId, ProjectId, UserId } from "../ids.ts"
 import { RichDoc } from "../tasks/schema.ts"
 import { ReferenceKind } from "../entity.ts"
 
-/** The workspace-wide doc space: one `space` entity, created by migration. Parent of space docs. */
+/**
+ * The workspace-wide doc space: one `space` entity, created by migration. Parent of the space's
+ * top-level docs and folders.
+ */
 export const WORKSPACE_SPACE_ID = "018f0000-0000-7000-8000-000000000001" as EntityId
 
 /** Longest doc title, in UTF-16 code units. */
@@ -73,7 +76,7 @@ export type SetDocPropertiesInput = typeof SetDocPropertiesInput.Type
 /** One doc in a tree listing; the client nests them by `parentId`. */
 export const DocNode = Schema.Struct({
   id: DocId,
-  /** A project id, the space id, or the parent doc id. */
+  /** The folder holding the doc, or its project or the space at the top level. */
   parentId: EntityId,
   projectId: Schema.NullOr(ProjectId),
   title: Schema.String,
@@ -97,6 +100,114 @@ export const DocNode = Schema.Struct({
   aliases: Schema.Array(Schema.String),
 })
 export type DocNode = typeof DocNode.Type
+
+/**
+ * A folder of the explorer, as in Obsidian. It holds docs and folders, ordered together by
+ * `position`; its restriction and grants flow down to what is inside.
+ */
+export const FolderNode = Schema.Struct({
+  id: FolderId,
+  /** The folder holding it, or its project or the space at the top level. */
+  parentId: EntityId,
+  projectId: Schema.NullOr(ProjectId),
+  title: Schema.String,
+  position: Schema.String,
+  restricted: Schema.Boolean,
+  /** A person's private folder (their daily notes): admins cannot reach it. */
+  personal: Schema.Boolean,
+  /** The "Daily notes" folder of a person or a project. */
+  daily: Schema.Boolean,
+  createdBy: Schema.NullOr(UserId),
+  createdAt: Schema.Date,
+  updatedAt: Schema.Date,
+  version: Schema.Int,
+})
+export type FolderNode = typeof FolderNode.Type
+
+/** The docs and folders of a project or of the space the caller may see; nest by `parentId`. */
+export const DocTree = Schema.Struct({
+  folders: Schema.Array(FolderNode),
+  docs: Schema.Array(DocNode),
+})
+export type DocTree = typeof DocTree.Type
+
+/**
+ * One folder above an item, for breadcrumbs: its title, or `null` when the caller cannot see it
+ * (an item shared on its own inside a folder they are not granted).
+ */
+export const FolderCrumb = Schema.Struct({
+  id: FolderId,
+  title: Schema.NullOr(Schema.String),
+})
+export type FolderCrumb = typeof FolderCrumb.Type
+
+/** A folder with the caller's role on it and the folders above it, outermost first. */
+export const FolderDetail = Schema.Struct({
+  ...FolderNode.fields,
+  myRole: ResourceRole,
+  path: Schema.Array(FolderCrumb),
+})
+export type FolderDetail = typeof FolderDetail.Type
+
+/** Place after this sibling (a doc or a folder); `null` puts it first; omitted puts it last. */
+const AfterSibling = Schema.optionalKey(Schema.NullOr(EntityId))
+
+/**
+ * A move that changes who can see the moved item is refused with a `Conflict` whose `current` is
+ * `{ accessChange }`: how many people would start and stop seeing it. Sent again with
+ * `acceptAccessChange: true`, it goes ahead.
+ */
+export const AccessChange = Schema.Struct({
+  gain: Schema.Int,
+  lose: Schema.Int,
+})
+export type AccessChange = typeof AccessChange.Type
+
+export const CreateFolderInput = Schema.Struct({
+  parentId: EntityId,
+  title: DocTitle,
+  afterId: AfterSibling,
+})
+export type CreateFolderInput = typeof CreateFolderInput.Type
+
+export const RenameFolderInput = Schema.Struct({
+  title: DocTitle,
+  version: Schema.optionalKey(Schema.Int),
+})
+export type RenameFolderInput = typeof RenameFolderInput.Type
+
+export const MoveFolderInput = Schema.Struct({
+  parentId: EntityId,
+  afterId: AfterSibling,
+  version: Schema.optionalKey(Schema.Int),
+  acceptAccessChange: Schema.optionalKey(Schema.Boolean),
+})
+export type MoveFolderInput = typeof MoveFolderInput.Type
+
+export const DeleteFolderInput = Schema.Struct({ version: Schema.optionalKey(Schema.Int) })
+export type DeleteFolderInput = typeof DeleteFolderInput.Type
+
+export const SetFolderRestrictedInput = Schema.Struct({
+  restricted: Schema.Boolean,
+  version: Schema.optionalKey(Schema.Int),
+})
+export type SetFolderRestrictedInput = typeof SetFolderRestrictedInput.Type
+
+/** What deleting a folder removed with it, for the confirmation and its undo. */
+export const DeletedFolder = Schema.Struct({
+  folderId: FolderId,
+  /** Docs and folders inside that went with it. */
+  removed: Schema.Int,
+})
+export type DeletedFolder = typeof DeletedFolder.Type
+
+/** A folder and everything inside it the caller may see, copied after it as "Title 1". */
+export const DuplicatedFolder = Schema.Struct({
+  folder: FolderNode,
+  /** Docs and folders copied inside it. */
+  copied: Schema.Int,
+})
+export type DuplicatedFolder = typeof DuplicatedFolder.Type
 
 /** A calendar day, `YYYY-MM-DD`. */
 export const DayDate = Schema.String.check(
@@ -141,6 +252,8 @@ export const DocDetail = Schema.Struct({
   ...DocNode.fields,
   /** The caller's effective role on this doc. */
   myRole: ResourceRole,
+  /** The folders above the doc, outermost first. */
+  path: Schema.Array(FolderCrumb),
 })
 export type DocDetail = typeof DocDetail.Type
 
@@ -148,8 +261,7 @@ export const CreateDocInput = Schema.Struct({
   parentId: EntityId,
   title: DocTitle,
   icon: Schema.optionalKey(DocIcon),
-  /** Place after this sibling; `null` puts it first; omitted puts it last. */
-  afterId: Schema.optionalKey(Schema.NullOr(DocId)),
+  afterId: AfterSibling,
 })
 export type CreateDocInput = typeof CreateDocInput.Type
 
@@ -180,21 +292,32 @@ export type SetDocIconInput = typeof SetDocIconInput.Type
 
 export const MoveDocInput = Schema.Struct({
   parentId: EntityId,
-  /** Place after this sibling; `null` puts it first; omitted puts it last. */
-  afterId: Schema.optionalKey(Schema.NullOr(DocId)),
+  afterId: AfterSibling,
   version: Schema.optionalKey(Schema.Int),
+  acceptAccessChange: Schema.optionalKey(Schema.Boolean),
 })
 export type MoveDocInput = typeof MoveDocInput.Type
 
-/** Several docs placed under one parent, in this order, after `afterId` (omitted: last). */
-export const MoveDocsInput = Schema.Struct({
-  docs: Schema.Array(
-    Schema.Struct({ docId: DocId, version: Schema.optionalKey(Schema.Int) }),
+/**
+ * Several docs and folders placed in one folder, project or the space, in this order, after
+ * `afterId` (omitted: last), as one change.
+ */
+export const MoveItemsInput = Schema.Struct({
+  items: Schema.Array(
+    Schema.Struct({ id: EntityId, version: Schema.optionalKey(Schema.Int) }),
   ).check(Schema.isMinLength(1), Schema.isMaxLength(500)),
   parentId: EntityId,
-  afterId: Schema.optionalKey(Schema.NullOr(DocId)),
+  afterId: AfterSibling,
+  acceptAccessChange: Schema.optionalKey(Schema.Boolean),
 })
-export type MoveDocsInput = typeof MoveDocsInput.Type
+export type MoveItemsInput = typeof MoveItemsInput.Type
+
+/** A moved doc or folder, as the tree lists it. */
+export const MovedItem = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("doc"), doc: DocNode }),
+  Schema.Struct({ type: Schema.Literal("folder"), folder: FolderNode }),
+])
+export type MovedItem = typeof MovedItem.Type
 
 export const DeleteDocInput = Schema.Struct({ version: Schema.optionalKey(Schema.Int) })
 export type DeleteDocInput = typeof DeleteDocInput.Type
@@ -362,6 +485,8 @@ export const DocSwitchHit = Schema.Struct({
   match: DocSwitchMatch,
   /** The title, alias or heading text that matched. */
   text: Schema.String,
+  /** The folders the doc is in, outermost first; `null` for one the caller cannot see. */
+  folderPath: Schema.Array(Schema.NullOr(Schema.String)),
   updatedAt: Schema.Date,
 })
 export type DocSwitchHit = typeof DocSwitchHit.Type

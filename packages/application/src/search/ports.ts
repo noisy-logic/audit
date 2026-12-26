@@ -195,6 +195,8 @@ export interface DocSwitchRow {
   readonly projectKey: string | null
   readonly match: "title" | "alias" | "heading"
   readonly text: string
+  /** The folders the doc is in, outermost first; `null` for one the viewer cannot see. */
+  readonly folderPath: ReadonlyArray<string | null>
   readonly updatedAt: Date
 }
 

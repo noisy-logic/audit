@@ -5,7 +5,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { createDoc, moveDoc, moveDocs } from "@audit/application/docs/commands"
+import { createDoc, moveDoc } from "@audit/application/docs/commands"
+import { createFolder, moveItems } from "@audit/application/docs/folders"
 import { projectTree, spaceTree } from "@audit/application/docs/queries"
 import { createProject } from "@audit/application/projects/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
@@ -42,11 +43,23 @@ const newProject = async () => {
 const newDoc = async (parentId: string, title: string) =>
   (await as()(createDoc.execute({ parentId: parentId as EntityId, title }))).id as DocId
 
-/** Titles of the live docs directly under `parentId`, in the order the tree shows them. */
-const childTitles = async (projectId: ProjectId, parentId: string) =>
-  (await as()(projectTree(projectId)))
-    .filter((doc) => doc.parentId === parentId)
-    .map((doc) => doc.title)
+const newFolder = async (parentId: string, title: string) =>
+  (await as()(createFolder.execute({ parentId: parentId as EntityId, title }))).id
+
+/** Byte order, as keys compare; ties by id. */
+const byPosition = (
+  a: { readonly position: string; readonly id: string },
+  b: { readonly position: string; readonly id: string },
+) => (a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1)
+
+/** Titles of the live docs and folders directly under `parentId`, in the order the tree shows them. */
+const childTitles = async (projectId: ProjectId, parentId: string) => {
+  const tree = await as()(projectTree(projectId))
+  return [...tree.folders, ...tree.docs]
+    .filter((item) => item.parentId === parentId)
+    .toSorted(byPosition)
+    .map((item) => item.title)
+}
 
 const positionsUnder = async (parentId: string) =>
   (
@@ -67,7 +80,7 @@ describe("sibling order", () => {
   test("moving A into B, A1 after A, then A2 after A1 keeps that order", async () => {
     const projectId = await newProject()
     const a = await newDoc(projectId, "A")
-    const b = await newDoc(projectId, "B")
+    const b = await newFolder(projectId, "B")
     const a1 = await newDoc(projectId, "A1")
     const a2 = await newDoc(projectId, "A2")
     await as()(moveDoc.execute({ docId: a, parentId: b }))
@@ -93,7 +106,7 @@ describe("sibling order", () => {
 
   test("concurrent creates and moves into one parent never share a key", async () => {
     const projectId = await newProject()
-    const folder = await newDoc(projectId, "Folder")
+    const folder = await newFolder(projectId, "Folder")
     const loose = await Promise.all(
       Array.from({ length: 6 }, (_, at) => newDoc(projectId, `Loose ${at}`)),
     )
@@ -107,28 +120,24 @@ describe("sibling order", () => {
   })
 })
 
-describe("moving several docs", () => {
+describe("moving several docs and folders", () => {
   test("they land in the given order after the target", async () => {
     const projectId = await newProject()
-    const target = await newDoc(projectId, "Target")
+    const target = await newFolder(projectId, "Target")
     const anchor = await newDoc(target, "Anchor")
     await newDoc(target, "Tail")
     const x = await newDoc(projectId, "X")
-    const y = await newDoc(projectId, "Y")
+    const y = await newFolder(projectId, "Y")
     await as()(
-      moveDocs.execute({
-        docs: [{ docId: y }, { docId: x }],
-        parentId: target,
-        afterId: anchor,
-      }),
+      moveItems.execute({ items: [{ id: y }, { id: x }], parentId: target, afterId: anchor }),
     )
     expect(await childTitles(projectId, target)).toEqual(["Anchor", "Y", "X", "Tail"])
   })
 
   test("two moves of the same docs in opposite orders wait for each other, never deadlock", async () => {
     const projectId = await newProject()
-    const left = await newDoc(projectId, "Left")
-    const right = await newDoc(projectId, "Right")
+    const left = await newFolder(projectId, "Left")
+    const right = await newFolder(projectId, "Right")
     const docs = await Promise.all(["A", "B", "C", "D", "E", "F"].map((t) => newDoc(projectId, t)))
     const deadlocks = async () =>
       Number(
@@ -143,13 +152,13 @@ describe("moving several docs", () => {
         exitAs(
           database,
           owner.actor,
-        )(moveDocs.execute({ docs: docs.map((docId) => ({ docId })), parentId: left })),
+        )(moveItems.execute({ items: docs.map((id) => ({ id })), parentId: left })),
         exitAs(
           database,
           owner.actor,
         )(
-          moveDocs.execute({
-            docs: docs.toReversed().map((docId) => ({ docId })),
+          moveItems.execute({
+            items: docs.toReversed().map((id) => ({ id })),
             parentId: right,
           }),
         ),
@@ -163,18 +172,13 @@ describe("moving several docs", () => {
 
   test("one stale doc leaves every doc where it was", async () => {
     const projectId = await newProject()
-    const target = await newDoc(projectId, "Target")
+    const target = await newFolder(projectId, "Target")
     const x = await newDoc(projectId, "X")
     const y = await newDoc(projectId, "Y")
     const exit = await exitAs(
       database,
       owner.actor,
-    )(
-      moveDocs.execute({
-        docs: [{ docId: x }, { docId: y, version: 99 }],
-        parentId: target,
-      }),
-    )
+    )(moveItems.execute({ items: [{ id: x }, { id: y, version: 99 }], parentId: target }))
     expect(Exit.isFailure(exit)).toBe(true)
     if (Exit.isFailure(exit)) {
       expect(Cause.squash(exit.cause)).toMatchObject({ _tag: "Conflict" })
@@ -207,11 +211,12 @@ describe("the position re-key migration", () => {
     const root = ["Alpha", "Beta", "Gamma", "Delta"]
     const rootIds: DocId[] = []
     for (const title of root) rootIds.push(await newDoc(projectId, title))
-    const folder = rootIds[1]!
+    const folder = await newFolder(projectId, "Folder")
     const nested: DocId[] = []
     for (const title of ["N1", "N2", "N3"]) nested.push(await newDoc(folder, title))
+    const sub = await newFolder(projectId, "Sub")
     const deeper: DocId[] = []
-    for (const title of ["D1", "D2"]) deeper.push(await newDoc(nested[0]!, title))
+    for (const title of ["D1", "D2"]) deeper.push(await newDoc(sub, title))
     const sound = await newProject()
     for (const title of ["S1", "S2", "S3"]) await newDoc(sound, title)
     const spaceTitles = ["Space one", "Space two", "Space three"]
@@ -232,12 +237,16 @@ describe("the position re-key migration", () => {
 
     await sql.unsafe(await migration())
 
-    expect(await childTitles(projectId, projectId)).toEqual(["Gamma", "Alpha", "Beta", "Delta"])
-    expect(await childTitles(projectId, folder)).toEqual(["N1", "N2", "N3"])
-    expect(await childTitles(projectId, nested[0]!)).toEqual(["D1", "D2"])
-    const space = (await as()(spaceTree())).filter((doc) => spaceTitles.includes(doc.title))
+    const docTitles = async (parentId: string) =>
+      (await as()(projectTree(projectId))).docs
+        .filter((doc) => doc.parentId === parentId)
+        .map((doc) => doc.title)
+    expect(await docTitles(projectId)).toEqual(["Gamma", "Alpha", "Beta", "Delta"])
+    expect(await docTitles(folder)).toEqual(["N1", "N2", "N3"])
+    expect(await docTitles(sub)).toEqual(["D1", "D2"])
+    const space = (await as()(spaceTree())).docs.filter((doc) => spaceTitles.includes(doc.title))
     expect(space.map((doc) => doc.title)).toEqual(spaceTitles)
-    for (const parentId of [projectId, folder, nested[0]!, WORKSPACE_SPACE_ID]) {
+    for (const parentId of [projectId, folder, sub, WORKSPACE_SPACE_ID]) {
       const keys = [...(await keysUnder(parentId)).values()]
       expect(new Set(keys).size).toBe(keys.length)
       for (const key of keys) expect(key).toMatch(/^[0-9A-Za-z]*[1-9A-Za-z]$/)

@@ -194,7 +194,6 @@ export const AdminStoreLive = Layer.effect(
             union all select project_id, id from entities where project_id is not null
             union all select target_id, id from comments
             union all select parent_comment_id, id from comments where parent_comment_id is not null
-            union all select parent_doc_id, id from docs where parent_doc_id is not null
             union all select thread_root_id, id from messages where thread_root_id is not null
             union all select recurrence_parent_id, id from events where recurrence_parent_id is not null
             union all select board_id, id from tasks

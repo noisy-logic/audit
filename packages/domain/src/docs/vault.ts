@@ -3,7 +3,7 @@
  * report) and exporting a folder, project or the workspace as one.
  */
 import { Schema } from "effect"
-import { DocId, EntityId, Uuid } from "../ids.ts"
+import { EntityId, FolderId, Uuid } from "../ids.ts"
 import { ImportIssue, MarkdownMode } from "./schema.ts"
 
 export const VaultImportId = Uuid.pipe(Schema.brand("VaultImportId"))
@@ -78,7 +78,7 @@ export type VaultImportReport = typeof VaultImportReport.Type
 /** A vault import as its importer sees it while it runs and after. */
 export const VaultImport = Schema.Struct({
   id: VaultImportId,
-  /** The folder (a project, the space or a doc) the vault is imported under. */
+  /** Where the vault is imported: a folder, a project or the space. */
   parentId: EntityId,
   /** The uploaded zip's file name, without `.zip`. */
   name: Schema.String,
@@ -87,8 +87,8 @@ export const VaultImport = Schema.Struct({
   /** Steps done of `total` in the current phase. */
   done: Schema.Int,
   total: Schema.Int,
-  /** The doc the vault was imported as, once done. */
-  rootDocId: Schema.NullOr(DocId),
+  /** The folder the vault was imported as, once done. */
+  rootFolderId: Schema.NullOr(FolderId),
   report: Schema.NullOr(VaultImportReport),
   failure: Schema.NullOr(VaultImportFailure),
   createdAt: Schema.Date,
@@ -96,7 +96,7 @@ export const VaultImport = Schema.Struct({
 })
 export type VaultImport = typeof VaultImport.Type
 
-/** `POST /api/vault/export`: a folder (doc), project or, without `rootId`, the workspace. */
+/** `POST /api/vault/export`: a folder, a doc, a project or, without `rootId`, the workspace. */
 export const VaultExportQuery = Schema.Struct({
   rootId: Schema.optional(EntityId),
   mode: Schema.optional(MarkdownMode),

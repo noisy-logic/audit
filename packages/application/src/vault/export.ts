@@ -9,7 +9,7 @@ import { CurrentActor } from "@audit/domain/actor"
 import { type MarkdownMode, WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import { VAULT_MAX_EXPORT_BYTES } from "@audit/domain/docs/vault"
 import { NotFound, ValidationError } from "@audit/domain/errors"
-import type { DocId, EntityId, FileId } from "@audit/domain/ids"
+import type { DocId, EntityId, FileId, FolderId } from "@audit/domain/ids"
 import { type FrontMatterValue, writeFrontMatter } from "@audit/editor/frontmatter"
 import { childrenOf, isJsonNode, type JsonNode, stringAttr } from "@audit/editor/json"
 import { extractAnchors, extractLinks } from "@audit/editor/links"
@@ -21,7 +21,7 @@ import * as Command from "../command.ts"
 import { liveLinkText } from "../docs/content.ts"
 import { currentUser } from "../current-user.ts"
 import { AUDIT_ID_KEY, AUDIT_TITLE_KEY, exportFrontMatter } from "../docs/front-matter.ts"
-import { type DocRow, DocsReads } from "../docs/ports.ts"
+import { type DocRow, DocsReads, type FolderRow } from "../docs/ports.ts"
 import { FileReads } from "../files/ports.ts"
 import { ProjectReads } from "../projects/ports.ts"
 import { HIDDEN_TITLE, maskRichText, ReferenceStore, resolveEntities } from "../references.ts"
@@ -35,34 +35,19 @@ const ATTACHMENTS = "attachments"
 
 const MEGABYTE = 1024 * 1024
 
-/** What a vault export is of: the docs it holds and the name of its top folder. */
+/** What a vault export is of: the folders and docs it holds and the name of its top folder. */
 interface VaultScope {
   readonly name: string
-  /** The doc whose own text is the vault folder's note, when exporting a folder. */
-  readonly rootDoc: DocRow | null
+  /** Every live folder in scope the requester can read. */
+  readonly folders: ReadonlyArray<FolderRow>
   /** Every live doc in scope the requester can read. */
   readonly docs: ReadonlyArray<DocRow>
 }
 
-/** The live docs below `docId` the actor can read, `docId` itself excluded. */
-const visibleSubtree = (docId: DocId) =>
-  Effect.gen(function* () {
-    const reads = yield* DocsReads
-    const references = yield* ReferenceStore
-    const ids = (yield* reads.listSubtreeIds(docId)).filter((id) => id !== docId)
-    const visible = yield* references.filterVisible(yield* CurrentActor, ids as EntityId[])
-    const rows: DocRow[] = []
-    for (const id of visible) {
-      const row = yield* reads.findDoc(id as DocId)
-      if (row !== undefined) rows.push(row)
-    }
-    return rows
-  })
-
 /**
- * The docs a vault of `rootId` holds: a doc and its subtree, a project's docs, the space's docs,
- * or (without `rootId`) the space and every project the actor can see. A root they cannot read
- * is not found.
+ * The folders and docs a vault of `rootId` holds: what is inside a folder, one doc, a project's
+ * tree, the space's tree, or (without `rootId`) the space and every project the actor can see. A
+ * root they cannot read is not found.
  */
 const vaultScope = (rootId: EntityId | undefined) =>
   Effect.gen(function* () {
@@ -71,34 +56,39 @@ const vaultScope = (rootId: EntityId | undefined) =>
     const actor = yield* CurrentActor
     if (rootId === undefined) {
       const projects = yield* (yield* ProjectReads).listVisibleProjectIds(actor)
+      const folders = [...(yield* reads.listSpaceFolders(actor))]
       const docs = [...(yield* reads.listSpaceDocs(actor))]
-      for (const projectId of projects)
+      for (const projectId of projects) {
+        folders.push(...(yield* reads.listProjectFolders(actor, projectId)))
         docs.push(...(yield* reads.listProjectDocs(actor, projectId)))
-      return { name: "Workspace", rootDoc: null, docs } satisfies VaultScope
+      }
+      return { name: "Workspace", folders, docs } satisfies VaultScope
     }
     if (rootId === WORKSPACE_SPACE_ID) {
       return {
         name: "Space",
-        rootDoc: null,
+        folders: yield* reads.listSpaceFolders(actor),
         docs: yield* reads.listSpaceDocs(actor),
       } satisfies VaultScope
     }
     if (!(yield* authz.can("entity.read", rootId))) {
       return yield* new NotFound({ entity: "entity", id: rootId })
     }
-    const doc = yield* reads.findDoc(rootId as DocId)
-    if (doc !== undefined) {
+    const folder = yield* reads.findFolder(rootId as FolderId)
+    if (folder !== undefined) {
       return {
-        name: doc.title,
-        rootDoc: doc,
-        docs: yield* visibleSubtree(doc.id),
+        name: folder.title,
+        folders: yield* reads.listFolderFolders(actor, folder.id),
+        docs: yield* reads.listFolderDocs(actor, folder.id),
       } satisfies VaultScope
     }
+    const doc = yield* reads.findDoc(rootId as DocId)
+    if (doc !== undefined) return { name: doc.title, folders: [], docs: [doc] } satisfies VaultScope
     const ref = (yield* resolveEntities([rootId]))[rootId]
     if (ref?.type !== "project") return yield* new NotFound({ entity: "entity", id: rootId })
     return {
       name: ref.title ?? "Project",
-      rootDoc: null,
+      folders: yield* reads.listProjectFolders(actor, rootId as never),
       docs: yield* reads.listProjectDocs(actor, rootId as never),
     } satisfies VaultScope
   })
@@ -150,11 +140,11 @@ export interface PreparedVaultExport {
 }
 
 /**
- * Builds the vault of `rootId` (see `vaultScope`) in `mode`: each doc a note at a path that
- * mirrors the tree (a doc with children is a folder holding its own note, `Doc/Doc.md`), front
- * matter with its aliases and properties (lossless adds `audit.id`, and `audit.title` when the
- * file name differs from the title), readable attachments under `attachments/`, and links rewritten
- * to the vault's paths. Fails before anything is streamed when the vault would pass
+ * Builds the vault of `rootId` (see `vaultScope`) in `mode`: each folder a folder and each doc a
+ * note in its folder, as the tree holds them, so importing it gives the same tree; front matter
+ * with its aliases and properties (lossless adds `audit.id`, and `audit.title` when the file name
+ * differs from the title), readable attachments under `attachments/`, and links rewritten to the
+ * vault's paths. Fails before anything is streamed when the vault would pass
  * `VAULT_MAX_EXPORT_BYTES`.
  */
 export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownMode) =>
@@ -167,40 +157,46 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
     const scope = yield* vaultScope(rootId)
     const top = vaultName(scope.name)
 
-    // The tree: children under their nearest visible parent, in position order.
-    const inScope = new Set<string>(scope.docs.map((doc) => doc.id))
-    const childrenOfDoc = new Map<string, DocRow[]>()
-    const topLevel: DocRow[] = []
-    for (const doc of scope.docs) {
-      if (inScope.has(doc.parentId)) {
-        const list = childrenOfDoc.get(doc.parentId) ?? []
-        list.push(doc)
-        childrenOfDoc.set(doc.parentId, list)
-      } else topLevel.push(doc)
+    // The tree, as Obsidian holds it: each folder a folder (empty ones too), each doc a note in
+    // its folder, in position order. What sits in a folder the requester cannot read goes to the
+    // top. A folder and a note may share a name, as in Obsidian; two notes or two folders may not.
+    type Item = { readonly folder: FolderRow } | { readonly doc: DocRow }
+    const inScope = new Set<string>(scope.folders.map((folder) => folder.id))
+    const inside = new Map<string, Item[]>()
+    const topLevel: Item[] = []
+    const add = (parentId: string, item: Item) => {
+      if (!inScope.has(parentId)) topLevel.push(item)
+      else inside.set(parentId, [...(inside.get(parentId) ?? []), item])
     }
-    const byPosition = (a: DocRow, b: DocRow) =>
-      a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1
+    for (const folder of scope.folders) add(folder.parentId, { folder })
+    for (const doc of scope.docs) add(doc.parentId, { doc })
+    const rowOf = (item: Item) => ("folder" in item ? item.folder : item.doc)
+    const byPosition = (a: Item, b: Item) => {
+      const left = rowOf(a)
+      const right = rowOf(b)
+      return left.position < right.position
+        ? -1
+        : left.position > right.position
+          ? 1
+          : left.id < right.id
+            ? -1
+            : 1
+    }
     const placed: Placed[] = []
-    const topTaken = new Set<string>([ATTACHMENTS])
-    if (scope.rootDoc !== null) {
-      topTaken.add(`${top}.md`.toLowerCase())
-      placed.push({ row: scope.rootDoc, path: `${top}.md`, folder: "" })
-    }
-    const lay = (docs: ReadonlyArray<DocRow>, folder: string, taken: Set<string>): void => {
-      for (const doc of [...docs].sort(byPosition)) {
-        const kids = childrenOfDoc.get(doc.id) ?? []
-        const name = uniqueName(vaultName(doc.title), "", taken)
-        taken.add(`${name}.md`.toLowerCase())
-        if (kids.length === 0) {
-          placed.push({ row: doc, path: joinPath(folder, `${name}.md`), folder })
+    const folderPaths: string[] = []
+    const lay = (items: ReadonlyArray<Item>, folder: string, taken: Set<string>): void => {
+      for (const item of items.toSorted(byPosition)) {
+        if ("folder" in item) {
+          const path = joinPath(folder, uniqueName(vaultName(item.folder.title), "", taken))
+          folderPaths.push(path)
+          lay(inside.get(item.folder.id) ?? [], path, new Set())
           continue
         }
-        const inner = joinPath(folder, name)
-        placed.push({ row: doc, path: joinPath(inner, `${name}.md`), folder: inner })
-        lay(kids, inner, new Set([`${name}.md`.toLowerCase()]))
+        const name = uniqueName(vaultName(item.doc.title), ".md", taken)
+        placed.push({ row: item.doc, path: joinPath(folder, name), folder })
       }
     }
-    lay(topLevel, "", topTaken)
+    lay(topLevel, "", new Set([ATTACHMENTS]))
 
     // Content (links and mentions of targets hidden from the requester masked), and the files it
     // uses that the requester may read.
@@ -261,7 +257,11 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
     }
 
     const encoder = new TextEncoder()
-    const entries: ZipFile[] = []
+    const entries: ZipFile[] = folderPaths.map((path) => ({
+      path: `${top}/${path}/`,
+      content: new Uint8Array(0),
+      compress: false,
+    }))
     let total = 0
     for (const doc of placed) {
       const own = contents.get(doc.row.id)!

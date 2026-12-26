@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm"
 import {
-  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -26,16 +25,43 @@ const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
 export const docVersionKinds = ["auto", "named", "restore"] as const
 
 /**
- * A doc is an item: its `entities` row carries the tree (`parent_id` = project, space or parent
- * doc), grants and restriction. `position` orders siblings (fractional index).
+ * A folder of the docs explorer, as in Obsidian: an item, not a container. Its `entities` row
+ * carries its title, its place (`parent_id` = folder, project or space), restriction and grants,
+ * which flow down to what is inside along `access_path`. `position` shares one fractional-index
+ * key space with the docs and folders beside it.
+ */
+export const folders = pgTable(
+  "folders",
+  {
+    id: entityPk().references(() => entities.id, { onDelete: "cascade" }),
+    position: text("position").notNull(),
+    /**
+     * Set on a person's private folder (their daily notes folder): only they are granted, and
+     * workspace admins reach what is inside only through the recorded admin read.
+     */
+    personalOwnerId: uuid("personal_owner_id").references(() => user.id),
+    /** The "Daily notes" folder of a person or a project. */
+    dailyFolder: boolean("daily_folder").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("folders_personal_idx")
+      .on(t.personalOwnerId)
+      .where(sql`${t.personalOwnerId} is not null`),
+    index("folders_daily_idx")
+      .on(t.id)
+      .where(sql`${t.dailyFolder}`),
+  ],
+)
+
+/**
+ * A doc is an item: its `entities` row carries the tree (`parent_id` = folder, project or space),
+ * grants and restriction. `position` orders it among the docs and folders beside it.
  */
 export const docs = pgTable(
   "docs",
   {
     id: entityPk().references(() => entities.id, { onDelete: "cascade" }),
-    parentDocId: uuid("parent_doc_id").references((): AnyPgColumn => docs.id, {
-      onDelete: "cascade",
-    }),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
     position: text("position").notNull(),
     icon: text("icon"),
@@ -55,14 +81,12 @@ export const docs = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     /**
-     * Set on a person's private docs (their daily notes folder and notes): only they are granted,
-     * and workspace admins reach them only through the recorded admin read.
+     * Set on a person's private docs (their daily notes): only they are granted, and workspace
+     * admins reach them only through the recorded admin read.
      */
     personalOwnerId: uuid("personal_owner_id").references(() => user.id),
     /** The day of a daily note (personal or project); null for other docs. */
     dailyDate: date("daily_date", { mode: "string" }),
-    /** The "Daily notes" folder of a person or a project. */
-    dailyFolder: boolean("daily_folder").notNull().default(false),
     /** Typed properties (Obsidian front matter): key → `{ type, value }`, validated by the app. */
     properties: jsonb("properties").notNull().$type<Record<string, unknown>>().default({}),
     createdAt: createdAt(),
@@ -73,8 +97,7 @@ export const docs = pgTable(
       .where(sql`${t.personalOwnerId} is not null`),
     index("docs_project_daily_idx")
       .on(t.projectId, t.dailyDate)
-      .where(sql`${t.dailyDate} is not null or ${t.dailyFolder}`),
-    index("docs_parent_idx").on(t.parentDocId, t.position),
+      .where(sql`${t.dailyDate} is not null`),
     index("docs_project_idx").on(t.projectId),
     /** Compaction looks for docs whose stored Yjs state is over a size. */
     index("docs_ydoc_bytes_idx").on(sql`octet_length(${t.ydoc})`),
@@ -160,7 +183,8 @@ export const vaultImports = pgTable(
     phase: text("phase").notNull().$type<(typeof vaultImportPhases)[number]>(),
     done: integer("done").notNull().default(0),
     total: integer("total").notNull().default(0),
-    rootDocId: uuid("root_doc_id").references(() => docs.id, { onDelete: "set null" }),
+    /** The folder the vault was imported as. */
+    rootFolderId: uuid("root_folder_id").references(() => folders.id, { onDelete: "set null" }),
     report: jsonb("report").$type<Record<string, unknown>>(),
     failure: text("failure"),
     createdAt: createdAt(),

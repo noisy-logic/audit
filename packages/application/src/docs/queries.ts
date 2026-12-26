@@ -1,16 +1,20 @@
 /**
- * Doc reads: project and space trees, one doc with the caller's role, versions and export.
- * Single-item reads check `doc.read` on the doc; lists return only the docs the caller may see.
+ * Doc reads: project and space trees of docs and folders, one doc or folder with the caller's role
+ * and the folders above it, versions and export. Single-item reads check `doc.read` or
+ * `folder.read`; lists return only the docs and folders the caller may see.
  */
 import type {
   AdminDocRead,
   AdminPersonalDocListing,
+  DocDetail,
+  DocTree,
   ExportFormat,
+  FolderDetail,
   MarkdownMode,
 } from "@audit/domain/docs/schema"
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound } from "@audit/domain/errors"
-import type { DocId, DocVersionId, EntityId, ProjectId, UserId } from "@audit/domain/ids"
+import type { DocId, DocVersionId, EntityId, FolderId, ProjectId, UserId } from "@audit/domain/ids"
 import { RichDoc } from "@audit/domain/tasks/schema"
 import { sliceSection } from "@audit/editor/section"
 import { EMPTY_DOC } from "@audit/editor/ydoc"
@@ -20,23 +24,27 @@ import { maskRichFields, maskRichText } from "../references.ts"
 import { writeTrail } from "../trail.ts"
 import { exportDoc as exportContent } from "./content.ts"
 import { DocsReads } from "./ports.ts"
-import { loadDoc, toNode } from "./read.ts"
+import { loadDoc, loadFolder, toFolderNode, toNode } from "./read.ts"
 import { toVersion, toVersionContent } from "./versions.ts"
 
-/** Live docs of one project the caller may see, in tree order. */
+/** Live docs and folders of one project the caller may see, in tree order. */
 export const projectTree = (projectId: ProjectId) =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
-    const rows = yield* reads.listProjectDocs(yield* CurrentActor, projectId)
-    return rows.map(toNode)
+    const actor = yield* CurrentActor
+    const folders = yield* reads.listProjectFolders(actor, projectId)
+    const docs = yield* reads.listProjectDocs(actor, projectId)
+    return { folders: folders.map(toFolderNode), docs: docs.map(toNode) } satisfies DocTree
   })
 
-/** Live workspace-space docs the caller may see, in tree order. */
+/** Live workspace-space docs and folders the caller may see, in tree order. */
 export const spaceTree = () =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
-    const rows = yield* reads.listSpaceDocs(yield* CurrentActor)
-    return rows.map(toNode)
+    const actor = yield* CurrentActor
+    const folders = yield* reads.listSpaceFolders(actor)
+    const docs = yield* reads.listSpaceDocs(actor)
+    return { folders: folders.map(toFolderNode), docs: docs.map(toNode) } satisfies DocTree
   })
 
 /** One doc with the caller's role on it (null for system and AI actors). */
@@ -51,7 +59,27 @@ export const getDoc = (docId: DocId) =>
     }
     const myRole = yield* authz.roleOn(userId, docId)
     if (myRole === null) return yield* new NotFound({ entity: "doc", id: docId })
-    return { ...toNode(doc), myRole }
+    const path = yield* (yield* DocsReads).folderPath(yield* CurrentActor, docId)
+    return { ...toNode(doc), myRole, path } satisfies DocDetail
+  })
+
+/** One folder with the caller's role on it and the folders above it, for breadcrumbs. */
+export const getFolder = (folderId: FolderId) =>
+  Effect.gen(function* () {
+    const authz = yield* Authz
+    yield* authz.requireOn("folder.read", folderId)
+    const folder = yield* loadFolder(folderId)
+    const userId = actorUserId(yield* CurrentActor)
+    if (userId === null) {
+      return yield* new Forbidden({
+        action: "folder.read",
+        message: "Only users have a folder role",
+      })
+    }
+    const myRole = yield* authz.roleOn(userId, folderId)
+    if (myRole === null) return yield* new NotFound({ entity: "folder", id: folderId })
+    const path = yield* (yield* DocsReads).folderPath(yield* CurrentActor, folderId)
+    return { ...toFolderNode(folder), myRole, path } satisfies FolderDetail
   })
 
 /** Version history of a doc, newest first. */
@@ -128,7 +156,6 @@ export const adminMemberDocs = (userId: UserId) =>
     const reads = yield* DocsReads
     const rows = yield* reads.listPersonalDocs(userId)
     const listing: ReadonlyArray<AdminPersonalDocListing> = rows
-      .filter((row) => !row.dailyFolder)
       .map((row) => ({
         id: row.id,
         title: row.title,

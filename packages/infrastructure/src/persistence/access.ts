@@ -8,8 +8,9 @@
  * are a key lookup plus an array overlap. Entities of a component that is installed but not enabled
  * are hidden from every check (`hiddenTypes`).
  *
- * Owners and admins manage all project content and every doc: `adminManaged` is evaluated at query
- * time, so it needs no materialised rows and takes effect as soon as a role changes.
+ * Owners and admins manage all project content and every doc and folder: `adminManaged` is
+ * evaluated at query time, so it needs no materialised rows and takes effect as soon as a role
+ * changes.
  */
 import type { RebuildScope } from "@audit/application/authz"
 import type { EntityId, UserId } from "@audit/domain/ids"
@@ -80,31 +81,34 @@ const workspaceAdmin = (userId: SQL) => sql`exists (select 1 from workspace_memb
 
 /**
  * True when the user is a workspace owner or admin and an entity of `type` in project `projectId`
- * is project content (a project, or anything carrying `project_id`) or a doc, restricted or not.
- * DMs, non-project channels and personal calendars carry no `project_id` and are not docs, so they
- * stay private, and so do a person's private docs, which `meta` (a trail row's) marks `personal`.
- * For rows whose entity is gone (purged trail subjects): live entities use `adminManaged`, which
- * also covers what sits under a doc.
+ * is project content (a project, or anything carrying `project_id`), a doc or a folder, restricted
+ * or not. DMs, non-project channels and personal calendars carry no `project_id` and are neither,
+ * so they stay private, and so do a person's private docs and folders, which `meta` (a trail
+ * row's) marks `personal`. For rows whose entity is gone (purged trail subjects): live entities use
+ * `adminManaged`, which also covers what sits in a folder or under a doc.
  */
 export const adminManagedKind = (userId: SQL, type: SQL, projectId: SQL, meta: SQL) => sql`(
   ${workspaceAdmin(userId)}
-  and (${type} = 'project' or ${projectId} is not null or ${type} = 'doc')
+  and (${type} = 'project' or ${projectId} is not null or ${type} in ('doc', 'folder'))
   and (${meta} ->> 'personal') is distinct from 'true'
 )`
 
 /**
- * `adminManagedKind` for the entity under `alias`, where "a doc" is any entity whose access path
- * holds one: the doc itself and its comments and files, under a restricted space doc too. A
- * person's private docs (daily notes) are the exception: admins reach them only through the
- * recorded admin read, never through this rule.
+ * `adminManagedKind` for the entity under `alias`, where "a doc or folder" is any entity whose
+ * access path holds one: the doc or folder itself, what is inside a folder, and a doc's comments
+ * and files, in a restricted space folder too. A person's private docs and folders (daily notes)
+ * are the exception: admins reach them only through the recorded admin read, never through this
+ * rule.
  */
 const adminManaged = (userId: SQL, alias: string) => sql`(
   ${workspaceAdmin(userId)}
   and (${sql.raw(alias)}.type = 'project' or ${sql.raw(alias)}.project_id is not null
     or exists (select 1 from entities adm_d
-      where adm_d.id = any(${sql.raw(alias)}.access_path) and adm_d.type = 'doc'))
+      where adm_d.id = any(${sql.raw(alias)}.access_path) and adm_d.type in ('doc', 'folder')))
   and not exists (select 1 from docs adm_p
     where adm_p.id = any(${sql.raw(alias)}.access_path) and adm_p.personal_owner_id is not null)
+  and not exists (select 1 from folders adm_f
+    where adm_f.id = any(${sql.raw(alias)}.access_path) and adm_f.personal_owner_id is not null)
 )`
 
 /** A uuid `in (…)` list; `null` (matching nothing) when empty. */
@@ -117,21 +121,12 @@ const uuidList = (values: ReadonlyArray<string>) =>
       )
 
 /**
- * Each user's role on each entity, one row (`user_id`, `entity_id`, `role`) per pair that has one.
- * Soft-deleted entities keep the roles their grants gave.
+ * Each person's role on each target, one row (`user_id`, `entity_id`, `role`) per pair that has
+ * one. `targets` selects `id`, `access_path`, `type` and `project_id`; `people` selects `user_id`.
  */
-export const rolesOnEntities = (
-  userIds: ReadonlyArray<UserId>,
-  entityIds: ReadonlyArray<EntityId>,
-) => {
-  return sql`
-  with targets as (
-    select e.id, e.access_path, e.type, e.project_id from entities e
-    where e.id in (${uuidList(entityIds)}) and e.type <> all(${hiddenTypes})
-  ),
-  people as (
-    select p.user_id from user_profiles p where p.user_id in (${uuidList(userIds)})
-  ),
+const rolesOn = (people: SQL, targets: SQL) => sql`
+  with targets as (${targets}),
+  people as (${people}),
   roles as (
     select p.user_id, t.id, 'viewer' as role from people p cross join targets t
     where exists (select 1 from entities d where d.id = any(t.access_path) and ${inDirectory("d")})
@@ -155,6 +150,49 @@ export const rolesOnEntities = (
   where ${activeUser(sql`r.user_id`)}
   order by r.user_id, r.id, ${roleRank(sql`r.role`)} desc
 `
+
+/**
+ * Each user's role on each entity, one row (`user_id`, `entity_id`, `role`) per pair that has one.
+ * Soft-deleted entities keep the roles their grants gave.
+ */
+export const rolesOnEntities = (
+  userIds: ReadonlyArray<UserId>,
+  entityIds: ReadonlyArray<EntityId>,
+) =>
+  rolesOn(
+    sql`select p.user_id from user_profiles p where p.user_id in (${uuidList(userIds)})`,
+    sql`select e.id, e.access_path, e.type, e.project_id from entities e
+      where e.id in (${uuidList(entityIds)}) and e.type <> all(${hiddenTypes})`,
+  )
+
+/**
+ * How many active workspace members would start (`gain`) and stop (`lose`) seeing the entity `id`
+ * were it placed under `parentId`: its roles now against its roles on the access path it would
+ * get there (the same path when it is restricted), with the project that place belongs to. What is
+ * inside it inherits along that path, so its audience changes exactly as the entity's does.
+ */
+export const accessChange = (id: EntityId, parentId: EntityId) => {
+  const members = sql`select m.user_id from workspace_members m`
+  const before = rolesOn(
+    members,
+    sql`select e.id, e.access_path, e.type, e.project_id from entities e where e.id = ${id}`,
+  )
+  const after = rolesOn(
+    members,
+    sql`select e.id,
+        case when e.restricted or e.is_container then e.access_path
+          else array[e.id] || p.access_path end as access_path,
+        e.type,
+        case when p.type = 'project' then p.id else p.project_id end as project_id
+      from entities e, entities p where e.id = ${id} and p.id = ${parentId}`,
+  )
+  return sql`
+    with before as (${before}), after as (${after})
+    select
+      (select count(*)::int from after a where not exists (
+        select 1 from before b where b.user_id = a.user_id)) as gain,
+      (select count(*)::int from before b where not exists (
+        select 1 from after a where a.user_id = b.user_id)) as lose`
 }
 
 /** The user's role on one entity, or no row when they have none. */

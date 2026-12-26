@@ -101,9 +101,10 @@ export const GraphReadsLive = Layer.effect(
         if (scope.folder !== null) {
           conditions.push(sql`e.id in (
             with recursive subtree(id) as (
-              select d.id from docs d where d.id = ${scope.folder}
+              select f.id from entities f where f.id = ${scope.folder} and f.type = 'folder'
               union all
-              select d.id from docs d join subtree s on d.parent_doc_id = s.id
+              select c.id from entities c join subtree s on c.parent_id = s.id
+              where c.type in ('folder', 'doc')
             ) select id from subtree)`)
         }
         if (scope.tag !== null) {

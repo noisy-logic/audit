@@ -2,7 +2,15 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
-import { CommentId, DocId, DocVersionId, EntityId, ProjectId, UserId } from "@audit/domain/ids"
+import {
+  CommentId,
+  DocId,
+  DocVersionId,
+  EntityId,
+  FolderId,
+  ProjectId,
+  UserId,
+} from "@audit/domain/ids"
 import {
   AdminDocRead,
   AdminPersonalDocListing,
@@ -11,8 +19,11 @@ import {
   BacklinkGroup,
   CreateDocCommentInput,
   CreateDocInput,
+  CreateFolderInput,
   CreateVersionInput,
+  DeletedFolder,
   DeleteDocInput,
+  DeleteFolderInput,
   DocAccessInput,
   DocAnchor,
   DocComment,
@@ -21,6 +32,10 @@ import {
   DocDetail,
   DocNode,
   DocRevokeInput,
+  DocTree,
+  DuplicatedFolder,
+  FolderDetail,
+  FolderNode,
   DocVersion,
   DocVersionContent,
   EmbedContent,
@@ -28,9 +43,12 @@ import {
   ImportedDoc,
   ImportMarkdownInput,
   MarkdownMode,
+  MovedItem,
   MoveDocInput,
-  MoveDocsInput,
+  MoveFolderInput,
+  MoveItemsInput,
   RenameDocInput,
+  RenameFolderInput,
   ReadEmbedsInput,
   ResolveDocLinkInput,
   ResolvedDocLink,
@@ -40,11 +58,13 @@ import {
   SetDocReviewInput,
   SetDocPropertiesInput,
   SetDocAliasesInput,
+  SetFolderRestrictedInput,
   UpdateDocCommentInput,
 } from "@audit/domain/docs/schema"
 import { VaultImport, VaultImportId } from "@audit/domain/docs/vault"
 
 const docParams = { params: { docId: DocId } }
+const folderParams = { params: { folderId: FolderId } }
 const projectParams = { params: { projectId: ProjectId } }
 const versionParams = { params: { docId: DocId, versionId: DocVersionId } }
 const commentParams = { params: { commentId: CommentId } }
@@ -54,15 +74,17 @@ const html = HttpApiSchema.asText({ contentType: "text/html; charset=utf-8" })
 /** Doc tree, doc content metadata, versions, doc comments, import/export. */
 export const DocsApi = HttpApiGroup.make("docs")
   .add(
+    /** The project's docs and folders the caller may see, in one answer. */
     HttpApiEndpoint.get("projectTree", "/api/projects/:projectId/docs", {
       ...projectParams,
-      success: Schema.Array(DocNode),
+      success: DocTree,
       error: CommandErrors,
     }),
   )
   .add(
+    /** The workspace space's docs and folders the caller may see, in one answer. */
     HttpApiEndpoint.get("spaceTree", "/api/docs/space", {
-      success: Schema.Array(DocNode),
+      success: DocTree,
       error: CommandErrors,
     }),
   )
@@ -124,9 +146,14 @@ export const DocsApi = HttpApiGroup.make("docs")
     }),
   )
   .add(
-    HttpApiEndpoint.post("moveMany", "/api/docs/bulk/move", {
-      payload: MoveDocsInput,
-      success: Schema.Array(DocNode),
+    /**
+     * Moves several docs and folders into one folder, project or the space, in order, as one
+     * change. A move that changes who can see an item answers `Conflict` with `accessChange`
+     * until `acceptAccessChange` is sent.
+     */
+    HttpApiEndpoint.post("moveItems", "/api/docs/items/move", {
+      payload: MoveItemsInput,
+      success: Schema.Array(MovedItem),
       error: CommandErrors,
     }),
   )
@@ -331,6 +358,97 @@ export const DocsApi = HttpApiGroup.make("docs")
       ...docParams,
       payload: ResolveDocLinkInput,
       success: ResolvedDocLink,
+      error: CommandErrors,
+    }),
+  )
+  .middleware(Authentication)
+
+/**
+ * Folders of the docs explorer, as in Obsidian: what holds docs and folders, with restriction and
+ * grants that flow down to what is inside.
+ */
+export const FoldersApi = HttpApiGroup.make("folders")
+  .add(
+    HttpApiEndpoint.post("create", "/api/folders", {
+      payload: CreateFolderInput,
+      success: FolderNode,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /** The folder with the caller's role and the folders above it, for breadcrumbs. */
+    HttpApiEndpoint.get("get", "/api/folders/:folderId", {
+      ...folderParams,
+      success: FolderDetail,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("rename", "/api/folders/:folderId/rename", {
+      ...folderParams,
+      payload: RenameFolderInput,
+      success: FolderNode,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /**
+     * Moves the folder with what is inside. A folder never moves into itself; a move that changes
+     * who can see it answers `Conflict` with `accessChange` until `acceptAccessChange` is sent.
+     */
+    HttpApiEndpoint.post("move", "/api/folders/:folderId/move", {
+      ...folderParams,
+      payload: MoveFolderInput,
+      success: FolderNode,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /** Deletes the folder and everything inside it the caller can see, into the trash. */
+    HttpApiEndpoint.post("delete", "/api/folders/:folderId/delete", {
+      ...folderParams,
+      payload: DeleteFolderInput,
+      success: DeletedFolder,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /** Brings a deleted folder back with what was deleted with it. */
+    HttpApiEndpoint.post("restore", "/api/folders/:folderId/restore", {
+      ...folderParams,
+      success: FolderNode,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /** Copies the folder and what the caller can see inside it, right after it. */
+    HttpApiEndpoint.post("duplicate", "/api/folders/:folderId/duplicate", {
+      ...folderParams,
+      success: DuplicatedFolder,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("setRestricted", "/api/folders/:folderId/restricted", {
+      ...folderParams,
+      payload: SetFolderRestrictedInput,
+      success: FolderNode,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("grant", "/api/folders/:folderId/access", {
+      ...folderParams,
+      payload: DocAccessInput,
+      success: Schema.Void,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("revoke", "/api/folders/:folderId/access/revoke", {
+      ...folderParams,
+      payload: DocRevokeInput,
+      success: Schema.Void,
       error: CommandErrors,
     }),
   )

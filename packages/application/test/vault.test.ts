@@ -6,6 +6,7 @@ import {
   setDocRestricted,
 } from "@audit/application/docs/commands"
 import { saveDocContent } from "@audit/application/docs/content"
+import { createFolder, setFolderRestricted } from "@audit/application/docs/folders"
 import { uploadFile } from "@audit/application/files/commands"
 import { createProject } from "@audit/application/projects/commands"
 import { exportVault, prepareVaultExport, vaultZip } from "@audit/application/vault/export"
@@ -14,7 +15,7 @@ import { ZipArchive } from "@audit/application/shared/zip"
 import type { MarkdownMode } from "@audit/domain/docs/schema"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { VaultImport, VaultImportFailure } from "@audit/domain/docs/vault"
-import type { DocId, EntityId } from "@audit/domain/ids"
+import type { DocId, EntityId, FolderId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToState } from "@audit/editor/ydoc"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
@@ -122,6 +123,27 @@ const exportZip = (person: Person, rootId: EntityId | undefined, mode: MarkdownM
 const newDoc = (parentId: EntityId, title: string) =>
   runAs(database, owner.actor)(createDoc.execute({ parentId, title })).then((doc) => doc.id)
 
+const newFolder = (parentId: EntityId, title: string) =>
+  runAs(
+    database,
+    owner.actor,
+  )(createFolder.execute({ parentId, title })).then((folder) => folder.id as FolderId)
+
+/** Every folder and doc under `rootId`, as `folder path/` and `folder path/title`, sorted. */
+const treeUnder = async (rootId: string) =>
+  (
+    await database.superuser<Array<{ path: string }>>`
+      with recursive tree(id, type, path) as (
+        select e.id, e.type, e.title from entities e
+        where e.parent_id = ${rootId} and e.deleted_at is null and e.type in ('doc', 'folder')
+        union all
+        select e.id, e.type, t.path || '/' || e.title from entities e join tree t on e.parent_id = t.id
+        where e.deleted_at is null and e.type in ('doc', 'folder'))
+      select case when type = 'folder' then path || '/' else path end as path from tree`
+  )
+    .map((row) => row.path)
+    .toSorted()
+
 const save = (docId: DocId, content: ReadonlyArray<JsonNode>) =>
   runAs(
     database,
@@ -165,13 +187,14 @@ describe("vault import", () => {
       unresolvedLinks: 0,
       moreIssues: 0,
     })
-    const rootId = done.rootDocId!
+    const rootId = done.rootFolderId!
 
     // Every wikilink and embed stored for the imported docs has a target.
     const [links] = await database.superuser`
         with recursive tree(id) as (
           select ${rootId}::uuid union all
-          select e.id from entities e join tree t on e.parent_id = t.id where e.type = 'doc')
+          select e.id from entities e join tree t on e.parent_id = t.id
+          where e.type in ('doc', 'folder'))
         select count(*)::int as total,
           count(*) filter (where r.target_id is null)::int as unresolved
         from "references" r join tree t on r.source_id = t.id
@@ -235,13 +258,16 @@ describe("vault import", () => {
     expect(done.report!.unresolvedLinks).toBe(2)
     const [linked] = await database.superuser`
       select d.content from docs d join entities e on e.id = d.id
-      where e.title = 'Linked' and e.parent_id = ${done.rootDocId}`
+      where e.title = 'Linked' and e.parent_id = ${done.rootFolderId}`
     expect(JSON.stringify(linked.content)).toContain(existing)
   })
 
   test("malicious and oversized zips are refused and leave nothing behind", async () => {
     const count = async () =>
-      (await database.superuser`select count(*)::int as n from entities where type = 'doc'`)[0].n
+      (
+        await database.superuser`
+          select count(*)::int as n from entities where type in ('doc', 'folder')`
+      )[0].n
     const before = await count()
     const cases: Array<[Record<string, string>, VaultImportFailure]> = [
       [{ "../escape.md": "x" }, "unsafe_path"],
@@ -320,7 +346,7 @@ describe("vault import", () => {
     expect(done.status).toBe("done")
     const rows = await database.superuser`
       select d.content, d.properties from docs d join entities e on e.id = d.id
-      where e.parent_id = ${done.rootDocId}`
+      where e.parent_id = ${done.rootFolderId}`
     expect(JSON.stringify(rows)).not.toContain(hidden)
     const [refs] = await database.superuser`
       select count(*)::int as n from "references" where target_id = ${hidden}`
@@ -333,19 +359,18 @@ describe("vault import", () => {
 
 describe("vault export", () => {
   test("includes only what the requester can read, and no hidden title", async () => {
-    const folder = await newDoc(space, "Handbook")
-    const open = await newDoc(folder as EntityId, "Onboarding")
-    const secret = await newDoc(folder as EntityId, "Secret plan")
-    const below = await newDoc(secret as EntityId, "Visible below hidden")
+    const folder = await newFolder(space, "Handbook")
+    const open = await newDoc(folder, "Onboarding")
+    const secret = await newFolder(folder, "Secret plan")
+    await newDoc(secret, "Inside the plan")
     await save(open, [paragraph("p1", text("Welcome"))])
     await runAs(
       database,
       owner.actor,
-    )(setDocRestricted.execute({ docId: secret, restricted: true }))
+    )(setFolderRestricted.execute({ folderId: secret, restricted: true }))
 
-    const asMember = await unzip(await exportZip(member, folder as EntityId, "portable"))
+    const asMember = await unzip(await exportZip(member, folder, "portable"))
     const names = Object.keys(asMember)
-    expect(names).toContain("Handbook/Handbook.md")
     expect(names).toContain("Handbook/Onboarding.md")
     const all =
       names.join("\n") +
@@ -353,39 +378,39 @@ describe("vault export", () => {
         .map((bytes) => decoder.decode(bytes))
         .join("\n")
     expect(all).not.toContain("Secret plan")
-    // Visible to the member only if its own access allows; never under the hidden doc's name.
     for (const name of names) expect(name).not.toContain("Secret")
-    void below
 
-    const asOwner = Object.keys(await unzip(await exportZip(owner, folder as EntityId, "portable")))
-    expect(asOwner).toContain("Handbook/Secret plan/Secret plan.md")
+    const asOwner = Object.keys(await unzip(await exportZip(owner, folder, "portable")))
+    expect(asOwner).toContain("Handbook/Secret plan/")
+    expect(asOwner).toContain("Handbook/Secret plan/Inside the plan.md")
 
     // A hidden root answers like a missing one.
-    const exit = await exitAs(
-      database,
-      member.actor,
-    )(prepareVaultExport(secret as EntityId, "portable"))
+    const exit = await exitAs(database, member.actor)(prepareVaultExport(secret, "portable"))
     expect(Exit.isFailure(exit)).toBe(true)
     const [row] = await database.superuser`
       select count(*)::int as n from trail_events where action = 'vault.exported' and entity_id = ${folder}`
     expect(row.n).toBe(2)
   })
 
-  test("a lossless export imports back to the same docs", async () => {
+  test("a lossless export imports back to the same tree and docs", async () => {
     const project = await runAs(
       database,
       owner.actor,
     )(createProject.execute({ key: "RTP", name: "Round trip" }))
-    const root = await newDoc(space, "Guide")
-    const child = await newDoc(root as EntityId, "Setup / install")
-    const grandchild = await newDoc(child as EntityId, "Details")
-    const sibling = await newDoc(root as EntityId, "FAQ")
+    const root = await newFolder(space, "Guide")
+    // `Guide/Guide.md` is an ordinary note of the folder, as in Obsidian.
+    const guide = await newDoc(root, "Guide")
+    const setup = await newFolder(root, "Setup")
+    const child = await newDoc(setup, "Setup / install")
+    const grandchild = await newDoc(setup, "Details")
+    const sibling = await newDoc(root, "FAQ")
+    await newFolder(root, "Empty for now")
     const image = await runAs(
       database,
       owner.actor,
     )(
       uploadFile.execute({
-        parentId: root as EntityId,
+        parentId: guide as EntityId,
         name: "diagram one.png",
         content: new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2])]),
       }),
@@ -400,7 +425,7 @@ describe("vault export", () => {
         content: new Blob([encoder.encode("%PDF-1.4\n")]),
       }),
     )
-    await save(root, [
+    await save(guide, [
       heading("h1root", "Overview"),
       paragraph("p1root", text("See "), link(child, "Setup / install", "h1setup"), text(".")),
       { type: "image", attrs: { id: null, src: `/files/${image.id}`, alt: "Diagram", width: 300 } },
@@ -420,11 +445,11 @@ describe("vault export", () => {
       },
     ])
     await save(grandchild, [
-      paragraph("p1det", link(child, "Setup / install", "^blk001"), link(root, "Guide")),
+      paragraph("p1det", link(child, "Setup / install", "^blk001"), link(guide, "Guide")),
     ])
     await save(sibling, [
       { type: "fileAttachment", attrs: { id: null, fileId: pdf.id, name: "manual.pdf", size: 9 } },
-      paragraph("p1faq", link(root, "", "h1root")),
+      paragraph("p1faq", link(guide, "", "h1root")),
     ])
     const asOwner = runAs(database, owner.actor)
     await asOwner(setDocAliases.execute({ docId: child, aliases: ["Install guide"] }))
@@ -433,17 +458,26 @@ describe("vault export", () => {
         docId: sibling,
         properties: {
           tags: { type: "list", value: ["faq"] },
-          owner: { type: "link", value: root as EntityId },
+          owner: { type: "link", value: guide as EntityId },
           due: { type: "date", value: "2027-01-31" },
         },
       }),
     )
 
-    const first = await exportZip(owner, root as EntityId, "lossless")
+    const first = await exportZip(owner, root, "lossless")
     const done = await importZip(owner, project.id as EntityId, first, "guide.zip")
     expect(done.report?.issues).toEqual([])
     expect(done.report?.unresolvedLinks).toBe(0)
-    const second = await exportZip(owner, done.rootDocId as EntityId, "lossless")
+    expect(await treeUnder(done.rootFolderId!)).toEqual(await treeUnder(root))
+    expect(await treeUnder(root)).toEqual([
+      "Empty for now/",
+      "FAQ",
+      "Guide",
+      "Setup/",
+      "Setup/Details",
+      "Setup/Setup / install",
+    ])
+    const second = await exportZip(owner, done.rootFolderId as EntityId, "lossless")
 
     // Same files, same text, ids aside: map every old id to the new one by title or file name.
     const before = await unzip(first)
@@ -452,13 +486,14 @@ describe("vault export", () => {
     const ids = new Map<string, string>()
     const titled = async (id: string) =>
       (await database.superuser`select title from entities where id = ${id}`)[0].title as string
-    for (const old of [root, child, grandchild, sibling, image.id, pdf.id]) {
+    for (const old of [guide, child, grandchild, sibling, image.id, pdf.id]) {
       const title = await titled(old)
       const [fresh] = await database.superuser`
         with recursive tree(id) as (
-          select ${done.rootDocId}::uuid union all
+          select ${done.rootFolderId}::uuid union all
           select e.id from entities e join tree t on e.parent_id = t.id)
-        select e.id from entities e join tree t on t.id = e.id where e.title = ${title}`
+        select e.id from entities e join tree t on t.id = e.id
+        where e.title = ${title} and e.type <> 'folder'`
       ids.set(old, fresh.id)
     }
     for (const [path, bytes] of Object.entries(before)) {
@@ -467,8 +502,58 @@ describe("vault export", () => {
       expect(decoder.decode(after[path]!)).toBe(expected)
     }
     expect(decoder.decode(before["Guide/Guide.md"]!)).toContain("](attachments/diagram%20one.png")
-    expect(decoder.decode(before["Guide/Setup - install/Setup - install.md"]!)).toContain(
+    expect(decoder.decode(before["Guide/Setup/Setup - install.md"]!)).toContain(
       "audit.title: Setup / install",
     )
+    expect(before["Guide/Empty for now/"]).toEqual(new Uint8Array(0))
+  })
+
+  test("the generated vault exports and imports back to the same tree", async () => {
+    const done = await importZip(owner, space, await zipOf(sampleVault()), "again.zip")
+    const tree = await treeUnder(done.rootFolderId!)
+    const back = await importZip(
+      owner,
+      space,
+      await exportZip(owner, done.rootFolderId as EntityId, "lossless"),
+      "back.zip",
+    )
+    expect(back.report?.issues).toEqual([])
+    expect(await treeUnder(back.rootFolderId!)).toEqual(tree)
+  }, 300_000)
+})
+
+describe("vault folders", () => {
+  test("folders stay folders, empty ones too; a note named like its folder is a note in it", async () => {
+    const zip = await zipOf({
+      "Projects/": new Uint8Array(0),
+      "Projects/Projects.md": "the folder's own note\n",
+      "Projects/Alpha/Alpha.md": "alpha\n",
+      "Projects.md": "beside the folder\n",
+      "Empty/": new Uint8Array(0),
+      "Empty/Nested/": new Uint8Array(0),
+      "assets/logo.png": new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]),
+      "Home.md": "![[logo.png]] [[Projects/Alpha/Alpha]] [[Projects/Projects]]\n",
+    })
+    const done = await importZip(owner, space, zip, "folders.zip")
+    expect(done.report?.issues).toEqual([])
+    expect(done.report).toMatchObject({ notes: 4, folders: 4, attachments: 1, unresolvedLinks: 0 })
+    expect(await treeUnder(done.rootFolderId!)).toEqual([
+      "Empty/",
+      "Empty/Nested/",
+      "Home",
+      "Projects",
+      "Projects/",
+      "Projects/Alpha/",
+      "Projects/Alpha/Alpha",
+      "Projects/Projects",
+    ])
+    const [home] = await database.superuser`
+      select d.content from docs d join entities e on e.id = d.id
+      where e.title = 'Home' and e.parent_id = ${done.rootFolderId}`
+    const [alpha] = await database.superuser`
+      select e.id from entities e join entities f on f.id = e.parent_id
+      where e.title = 'Alpha' and e.type = 'doc' and f.title = 'Alpha'
+        and f.parent_id in (select id from entities where parent_id = ${done.rootFolderId})`
+    expect(JSON.stringify(home.content)).toContain(alpha.id)
   })
 })

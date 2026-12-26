@@ -199,7 +199,7 @@ const globalGraph = (query: GraphQuery, types: ReadonlyArray<GraphNodeType>, lim
     // A project or folder the caller cannot see answers exactly like a missing one.
     for (const [id, entity] of [
       [query.projectId, "project"],
-      [query.folder, "doc"],
+      [query.folder, "folder"],
     ] as const) {
       if (id === undefined) continue
       const [row] = yield* reads.listEntities(actor, [id])

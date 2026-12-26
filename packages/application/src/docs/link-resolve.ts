@@ -17,9 +17,9 @@ import { currentUser } from "../current-user.ts"
 import { ReferenceStore } from "../references.ts"
 import { emit, nothingChanged, record } from "../trail.ts"
 import { insertNewDoc } from "./commands.ts"
-import { closeness, headingAnchor, syncDocLinks } from "./links.ts"
+import { answersTo, compareCloseness, headingAnchor, lookupTitles, syncDocLinks } from "./links.ts"
 import { LiveDocuments } from "./live-documents.ts"
-import { DocsReads, DocsStore, type DocRow } from "./ports.ts"
+import { DocsReads, DocsStore, type DocRow, type TitledDocRow } from "./ports.ts"
 import { loadDoc } from "./read.ts"
 
 /** Points every unresolved doc link titled `title` (any case) at `doc`, heading text → heading id. */
@@ -41,15 +41,19 @@ const resolveTo =
         }
       : target
 
-/** The doc an unresolved `[[title]]` in `source` names (by title or alias): the closest one the actor can see. */
+/**
+ * The doc an unresolved `[[title]]` in `source` names (by title, alias or path): the closest one
+ * the actor can see.
+ */
 const findTitled = (source: DocRow, title: string) =>
   Effect.gen(function* () {
     const reads = yield* DocsReads
-    const named = yield* reads.listVisibleDocsTitled(yield* CurrentActor, [title])
+    const named = yield* reads.listVisibleDocsTitled(yield* CurrentActor, lookupTitles([title]))
     const placement = { parentId: source.parentId, projectId: source.projectId }
-    let best: DocRow | undefined
+    let best: TitledDocRow | undefined
     for (const doc of named) {
-      if (best === undefined || closeness(doc, placement) < closeness(best, placement)) best = doc
+      if (!answersTo(doc, title)) continue
+      if (best === undefined || compareCloseness(doc, best, placement) < 0) best = doc
     }
     return best
   })

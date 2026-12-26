@@ -74,6 +74,12 @@ export interface EntityStoreShape {
    * docs, comments, files), stamping all of them with `at` and bumping their versions.
    */
   readonly softDeleteTree: (id: EntityId, at: Date) => Effect.Effect<void>
+  /**
+   * Undoes `softDeleteTree(id, at)`: the entity and everything below it stamped with `at` come
+   * back (what was deleted on its own before stays deleted), with their versions bumped. Returns
+   * how many came back.
+   */
+  readonly restoreTree: (id: EntityId, at: Date) => Effect.Effect<number>
 }
 
 export class EntityStore extends Context.Service<EntityStore, EntityStoreShape>()(
@@ -125,4 +131,11 @@ export const softDeleteTree = (id: EntityId, at: Date) =>
   Effect.gen(function* () {
     const store = yield* EntityStore
     yield* store.softDeleteTree(id, at)
+  })
+
+/** Brings back what `softDeleteTree(id, at)` deleted; returns how many entities came back. */
+export const restoreTree = (id: EntityId, at: Date) =>
+  Effect.gen(function* () {
+    const store = yield* EntityStore
+    return yield* store.restoreTree(id, at)
   })

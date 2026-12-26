@@ -1,13 +1,13 @@
 /**
- * Shared doc reads for commands and queries: one live doc, the public node shape and sibling
- * ordering.
+ * Shared doc and folder reads for commands and queries: one live doc or folder, their public node
+ * shapes and sibling ordering.
  */
-import type { DocNode } from "@audit/domain/docs/schema"
+import type { DocNode, FolderNode } from "@audit/domain/docs/schema"
 import { NotFound } from "@audit/domain/errors"
-import type { DocId, EntityId } from "@audit/domain/ids"
+import type { DocId, EntityId, FolderId } from "@audit/domain/ids"
 import { keyBetween } from "@audit/domain/ordering"
 import { Effect } from "effect"
-import { type DocRow, DocsReads, DocsStore } from "./ports.ts"
+import { type DocRow, DocsReads, DocsStore, type FolderRow } from "./ports.ts"
 
 /** Loads one live doc or fails with NotFound. */
 export const loadDoc = (docId: DocId) =>
@@ -15,6 +15,15 @@ export const loadDoc = (docId: DocId) =>
     const reads = yield* DocsReads
     const row = yield* reads.findDoc(docId)
     if (row === undefined) return yield* new NotFound({ entity: "doc", id: docId })
+    return row
+  })
+
+/** Loads one live folder or fails with NotFound. */
+export const loadFolder = (folderId: FolderId) =>
+  Effect.gen(function* () {
+    const reads = yield* DocsReads
+    const row = yield* reads.findFolder(folderId)
+    if (row === undefined) return yield* new NotFound({ entity: "folder", id: folderId })
     return row
   })
 
@@ -40,17 +49,34 @@ export const toNode = (row: DocRow): DocNode => ({
   aliases: row.aliases,
 })
 
+/** The public node shape of a folder row. */
+export const toFolderNode = (row: FolderRow): FolderNode => ({
+  id: row.id,
+  parentId: row.parentId,
+  projectId: row.projectId,
+  title: row.title,
+  position: row.position,
+  restricted: row.restricted,
+  personal: row.personalOwnerId !== null,
+  daily: row.dailyFolder,
+  createdBy: row.createdBy,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+  version: row.version,
+})
+
 /**
- * Fractional position for a doc placed after `afterId` under `parentId`. `afterId` omitted puts it
- * last, `null` first. Takes the parent's sibling lock (`DocsStore.lockChildren`) for the rest of
- * the transaction, so a concurrent placement waits and then sees this one.
+ * Fractional position for a doc or folder placed after `afterId` (a doc or folder) under
+ * `parentId`. `afterId` omitted puts it last, `null` first. Docs and folders share one list. Takes
+ * the parent's sibling lock (`DocsStore.lockChildren`) for the rest of the transaction, so a
+ * concurrent placement waits and then sees this one.
  */
-export const positionAmong = (parentId: EntityId, afterId: DocId | null | undefined) =>
+export const positionAmong = (parentId: EntityId, afterId: EntityId | null | undefined) =>
   Effect.gen(function* () {
     const store = yield* DocsStore
     const reads = yield* DocsReads
     yield* store.lockChildren([parentId])
-    const siblings = yield* reads.listDocsUnder(parentId)
+    const siblings = yield* reads.listSiblings(parentId)
     const first = siblings[0]?.position ?? null
     const last = siblings.at(-1)?.position ?? null
     if (afterId === undefined) return keyBetween(last, null)

@@ -2,7 +2,7 @@
  * What a vault `.zip` imports as, decided from its directory alone, before any entry is read:
  * every entry name is checked (one unsafe path refuses the whole vault), the limits are applied to
  * the declared sizes, hidden and unsupported entries are left out, and the folders, notes and
- * attachments are laid out as the doc tree.
+ * attachments are laid out as the doc tree: folders as folders, every note as a doc in its folder.
  */
 import type { ImportIssue } from "@audit/domain/docs/schema"
 import {
@@ -11,7 +11,7 @@ import {
   VAULT_MAX_UNCOMPRESSED_BYTES,
   type VaultImportFailure,
 } from "@audit/domain/docs/vault"
-import { baseName, entryPath, folderOf, isHiddenEntry, isNotePath, joinPath } from "./paths.ts"
+import { entryPath, folderOf, isHiddenEntry, isNotePath } from "./paths.ts"
 import type { ZipEntry } from "../shared/zip.ts"
 
 /** A file of the vault and the zip entry holding it. */
@@ -24,17 +24,15 @@ export interface PlannedFile {
 export interface VaultPlan {
   /** The vault's name: its single top folder, or the zip's name. */
   readonly name: string
-  /** Every folder below the root holding a note (in it or below), parents first. */
+  /**
+   * Every folder below the root holding a note (in it or below) or no file at all, parents first.
+   * A folder of attachments alone is no folder.
+   */
   readonly folders: ReadonlyArray<string>
   readonly notes: ReadonlyArray<PlannedFile>
   readonly attachments: ReadonlyArray<PlannedFile>
   /** The folders and notes directly in each folder (`""` is the root), in zip order. */
   readonly children: ReadonlyMap<string, ReadonlyArray<string>>
-  /**
-   * The note holding a folder's own text: `Folder/Folder.md` inside it, else `Folder.md` beside
-   * it (the root's is the note named like the vault). It is the folder's doc, not a child.
-   */
-  readonly folderNotes: ReadonlyMap<string, string>
   readonly issues: ReadonlyArray<ImportIssue>
 }
 
@@ -103,33 +101,39 @@ export const planVault = (
 
   const notes: PlannedFile[] = []
   const attachments: PlannedFile[] = []
-  const folders: string[] = []
-  const folderSet = new Set<string>()
-  const children = new Map<string, string[]>([["", []]])
-  const addFolder = (path: string): void => {
-    if (path === "" || folderSet.has(path)) return
-    addFolder(folderOf(path))
-    folderSet.add(path)
-    folders.push(path)
-    children.set(path, [])
-    children.get(folderOf(path))!.push(path)
+  /** Every directory of the vault, explicit or implied by a file's path, in zip order. */
+  const directories: string[] = []
+  const directorySet = new Set<string>()
+  const addDirectory = (path: string): void => {
+    if (path === "" || directorySet.has(path)) return
+    addDirectory(folderOf(path))
+    directorySet.add(path)
+    directories.push(path)
   }
+  /** Paths of every file kept or left out (a note or an attachment), to tell empty folders. */
+  const files: string[] = []
+  /** Folders and notes in zip order, as they first appear. */
+  const order: string[] = []
   for (const item of kept) {
     const segments = item.segments.slice(strip)
     if (segments.length === 0) continue
     const path = segments.join("/")
-    // Folders become docs only when a note sits in them or below them: an attachments folder,
-    // or an empty one, is no doc.
-    if (item.directory) continue
+    if (item.directory) {
+      addDirectory(path)
+      order.push(path)
+      continue
+    }
+    addDirectory(folderOf(path))
+    order.push(folderOf(path))
+    files.push(path)
     if (isNotePath(path)) {
       if (item.entry.size > VAULT_MAX_NOTE_BYTES) {
         issue("note_too_large", path)
         continue
       }
       if (notes.length >= VAULT_MAX_NOTES) return { ok: false, failure: "too_many_notes" }
-      addFolder(folderOf(path))
       notes.push({ path, entry: item.entry })
-      children.get(folderOf(path))!.push(path)
+      order.push(path)
       continue
     }
     if (item.entry.size > options.uploadLimitBytes) {
@@ -143,22 +147,44 @@ export const planVault = (
     attachments.push({ path, entry: item.entry })
   }
 
-  const notePaths = new Map(notes.map((note) => [note.path.toLowerCase(), note.path]))
-  const folderNotes = new Map<string, string>()
-  const used = new Set<string>()
-  for (const folder of ["", ...folders]) {
-    const base = folder === "" ? name : baseName(folder)
-    const inside = notePaths.get(joinPath(folder, `${base}.md`).toLowerCase())
-    const beside =
-      folder === ""
-        ? undefined
-        : notePaths.get(joinPath(folderOf(folder), `${base}.md`).toLowerCase())
-    const note = inside ?? (beside !== undefined && !used.has(beside) ? beside : undefined)
-    if (note === undefined) continue
-    used.add(note)
-    folderNotes.set(folder, note)
-    const siblings = children.get(folderOf(note))!
-    siblings.splice(siblings.indexOf(note), 1)
+  // A folder is a folder when a note sits in it or below it, or when it holds no file at all (an
+  // empty folder, as Obsidian shows it). One holding only attachments (`attachments/`) is not:
+  // its files are imported, and an export writes them back there.
+  const ancestors = (paths: ReadonlyArray<string>) => {
+    const found = new Set<string>()
+    for (const path of paths) {
+      for (
+        let folder = folderOf(path);
+        folder !== "" && !found.has(folder);
+        folder = folderOf(folder)
+      ) {
+        found.add(folder)
+      }
+    }
+    return found
   }
-  return { ok: true, plan: { name, folders, notes, attachments, children, folderNotes, issues } }
+  const notePaths = notes.map((note) => note.path)
+  const holdsNote = ancestors(notePaths)
+  const holdsFile = ancestors(files)
+  const folderSet = new Set<string>()
+  for (const directory of directories) {
+    if (!holdsNote.has(directory) && holdsFile.has(directory)) continue
+    for (let path = directory; path !== "" && !folderSet.has(path); path = folderOf(path)) {
+      folderSet.add(path)
+    }
+  }
+  const folders = directories.filter((directory) => folderSet.has(directory))
+  const children = new Map<string, string[]>([["", []]])
+  for (const folder of folders) children.set(folder, [])
+  const placed = new Set<string>()
+  const place = (path: string): void => {
+    if (path === "" || placed.has(path)) return
+    const parent = folderOf(path)
+    place(parent)
+    placed.add(path)
+    children.get(parent)!.push(path)
+  }
+  const isNote = new Set(notePaths)
+  for (const path of order) if (folderSet.has(path) || isNote.has(path)) place(path)
+  return { ok: true, plan: { name, folders, notes, attachments, children, issues } }
 }

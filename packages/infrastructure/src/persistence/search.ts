@@ -34,6 +34,7 @@ import type { PgColumn } from "drizzle-orm/pg-core"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
 import { visibilityCondition } from "./authz.ts"
+import { folderTitles } from "./docs.ts"
 import { carriesTags } from "./tags.ts"
 
 const HEADLINE = `StartSel=${SNIPPET_MARK_START}, StopSel=${SNIPPET_MARK_END}, MaxFragments=1, MaxWords=24, MinWords=5`
@@ -77,6 +78,7 @@ interface SwitchRow {
   readonly project_key: string | null
   readonly match: "title" | "alias" | "heading"
   readonly text: string
+  readonly folder_path: ReadonlyArray<string | null>
   readonly updated_at: Date | string
 }
 
@@ -449,7 +451,8 @@ export const SearchReadsLive = Layer.effect(
               and d.content_text ilike ${contains} and h.text ilike ${contains}
           )
           select c.id as doc_id, e.title, d.icon, d.project_id, p.key as project_key,
-            c.match, c.text, e.updated_at
+            c.match, c.text, e.updated_at,
+            ${folderTitles(viewer, sql`c.id`, sql`null`)} as folder_path
           from candidates c
           join docs d on d.id = c.id
           join entities e on e.id = c.id
@@ -474,6 +477,7 @@ export const SearchReadsLive = Layer.effect(
                 projectKey: row.project_key,
                 match: row.match,
                 text: row.text,
+                folderPath: row.folder_path,
                 updatedAt: new Date(row.updated_at),
               })),
             ),

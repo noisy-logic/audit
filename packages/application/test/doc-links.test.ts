@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createDoc, importDoc, setDocRestricted } from "@audit/application/docs/commands"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
+import { createFolder } from "@audit/application/docs/folders"
 import { listAnchors } from "@audit/application/docs/queries"
 import { createProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
@@ -292,7 +293,12 @@ describe("doc links and anchors", () => {
   })
 
   test("import resolves links by title, nearest doc first, and heading text to the heading's id", async () => {
-    const folder = await newDoc(owner, "Folder")
+    const folder = (
+      await runAs(
+        database,
+        owner.actor,
+      )(createFolder.execute({ parentId: spaceId, title: "Folder" }))
+    ).id as EntityId
     const near = await newDoc(owner, "Glossary", folder)
     await newDoc(owner, "Glossary")
     await save(owner, near, [heading("terms1", "Terms"), paragraph(text("words"))])
@@ -319,6 +325,36 @@ describe("doc links and anchors", () => {
       [near, "Glossary", "terms1"],
       [null, "Twice", null],
       [null, "Nowhere", null],
+    ])
+  })
+
+  test("a name several docs share goes to the shortest path; a path names the folders", async () => {
+    const folder = async (title: string, parentId: EntityId = spaceId) =>
+      (await runAs(database, owner.actor)(createFolder.execute({ parentId, title }))).id as EntityId
+    const deep = await folder("Deep")
+    const deeper = await folder("Deeper", deep)
+    const far = await newDoc(owner, "Shared note", deeper)
+    const top = await folder("Top")
+    const near = await newDoc(owner, "Shared note", top)
+
+    const imported = await runAs(
+      database,
+      owner.actor,
+    )(
+      importDoc.execute({
+        parentId: spaceId,
+        title: "Paths",
+        markdown:
+          "[[Shared note]] [[Deeper/Shared note]] [[deep/deeper/shared note]] [[Nope/Shared note]]\n",
+      }),
+    )
+    expect(
+      (await storedLinks(imported.id as DocId)).map((node) => [node["targetId"], node["title"]]),
+    ).toEqual([
+      [near, "Shared note"],
+      [far, "Shared note"],
+      [far, "Shared note"],
+      [null, "Nope/Shared note"],
     ])
   })
 

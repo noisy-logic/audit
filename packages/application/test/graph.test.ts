@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createDoc, grantDocAccess, setDocRestricted } from "@audit/application/docs/commands"
+import { createFolder, setFolderRestricted } from "@audit/application/docs/folders"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
 import { graph } from "@audit/application/graph/queries"
 import { linkUnlinkedMention, unlinkedMentions } from "@audit/application/graph/unlinked"
@@ -9,7 +10,7 @@ import { backlinks } from "@audit/application/references"
 import { createTask } from "@audit/application/tasks/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { Graph, GraphQuery } from "@audit/domain/graph/schema"
-import type { BoardId, DocId, EntityId, ProjectId } from "@audit/domain/ids"
+import type { BoardId, DocId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToState } from "@audit/editor/ydoc"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
@@ -27,6 +28,12 @@ const newDoc = (person: Person, title: string, parentId: EntityId = spaceId) =>
     database,
     person.actor,
   )(createDoc.execute({ parentId, title })).then((doc) => doc.id as DocId)
+
+const newFolder = (person: Person, title: string, parentId: EntityId = spaceId) =>
+  runAs(
+    database,
+    person.actor,
+  )(createFolder.execute({ parentId, title })).then((folder) => folder.id as FolderId)
 
 const save = (person: Person, docId: DocId, content: ReadonlyArray<JsonNode>) =>
   runAs(
@@ -152,7 +159,7 @@ describe("graph", () => {
       owner.actor,
     )(createProject.execute({ key: "GLB", name: "Global" }))
     const projectId = project.id as EntityId
-    const folder = await newDoc(owner, "Folder", projectId)
+    const folder = await newFolder(owner, "Folder", projectId)
     const inside = await newDoc(owner, "Inside", folder)
     const outside = await newDoc(owner, "Outside", projectId)
     const hidden = await newDoc(owner, "Hidden in project", projectId)
@@ -163,13 +170,13 @@ describe("graph", () => {
     await tag(hidden, "topic/sub")
 
     const all = await graphAs(member, { projectId: project.id as ProjectId })
-    expect(ids(all)).toEqual([folder, inside, outside, member.userId, "tag:topic"].toSorted())
+    expect(ids(all)).toEqual([inside, outside, member.userId, "tag:topic"].toSorted())
     expect(all.truncated).toBe(false)
     expect(JSON.stringify(all)).not.toContain(hidden)
     expect(JSON.stringify(all)).not.toContain("topic/sub")
 
     const inFolder = await graphAs(member, { projectId: project.id as ProjectId, folder })
-    expect(ids(inFolder)).toEqual([folder, inside, member.userId, "tag:topic"].toSorted())
+    expect(ids(inFolder)).toEqual([inside, member.userId, "tag:topic"].toSorted())
 
     const tagged = await graphAs(member, {
       projectId: project.id as ProjectId,
@@ -187,16 +194,16 @@ describe("graph", () => {
       to: today,
       types: "doc",
     })
-    expect(ids(recent)).toEqual([folder, inside, outside].toSorted())
+    expect(ids(recent)).toEqual([inside, outside].toSorted())
 
     const capped = await graphAs(member, { projectId: project.id as ProjectId, limit: 2 })
     expect(capped.nodes).toHaveLength(2)
     expect(capped.truncated).toBe(true)
-    // Hidden docs never count toward the cap: three visible docs, so a cap of three is enough.
+    // Hidden docs never count toward the cap: two visible docs, so a cap of two is enough.
     const exact = await graphAs(member, {
       projectId: project.id as ProjectId,
       types: "doc",
-      limit: 3,
+      limit: 2,
     })
     expect(exact.truncated).toBe(false)
   })
@@ -211,10 +218,13 @@ describe("graph", () => {
       const exit = await exitAs(database, member.actor)(graph({ projectId }))
       expect(failureTag(exit)).toMatchObject({ _tag: "NotFound", entity: "project" })
     }
-    const folder = await newDoc(owner, "Hidden folder")
-    await restrict(folder)
+    const folder = await newFolder(owner, "Hidden folder")
+    await runAs(
+      database,
+      owner.actor,
+    )(setFolderRestricted.execute({ folderId: folder, restricted: true }))
     const exit = await exitAs(database, member.actor)(graph({ folder }))
-    expect(failureTag(exit)).toMatchObject({ _tag: "NotFound", entity: "doc" })
+    expect(failureTag(exit)).toMatchObject({ _tag: "NotFound", entity: "folder" })
   })
 
   test("unknown node types are refused", async () => {

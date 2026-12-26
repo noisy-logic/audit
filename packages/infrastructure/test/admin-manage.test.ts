@@ -115,7 +115,7 @@ describe("owners and admins manage all project content and docs", () => {
     await restrict(doc.id as DocId)
 
     const tree = await runAs(database, admin.actor)(spaceTree())
-    expect(tree.some((node) => node.id === doc.id)).toBe(true)
+    expect(tree.docs.some((node) => node.id === doc.id)).toBe(true)
     const read = await runAs(database, admin.actor)(getDoc(doc.id as DocId))
     expect(read.id).toBe(doc.id)
   })

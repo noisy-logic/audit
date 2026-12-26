@@ -1,6 +1,6 @@
 /**
  * Daily notes: one doc per day per person, created from the daily template in the person's
- * "Daily notes" folder. Personal notes and their folder are restricted docs granted only to their
+ * "Daily notes" folder. Personal notes and their folder are restricted, granted only to their
  * owner and marked personal, so workspace admins reach them only through `adminReadDoc` (recorded).
  * A project can also keep a shared daily note, visible with the project's access.
  */
@@ -12,7 +12,7 @@ import {
 } from "@audit/domain/docs/schema"
 import type { DocChanged } from "@audit/domain/events"
 import { Forbidden } from "@audit/domain/errors"
-import { DocId, type EntityId, ProjectId, type UserId } from "@audit/domain/ids"
+import { DocId, type EntityId, FolderId, ProjectId, type UserId } from "@audit/domain/ids"
 import { withBlockIds } from "@audit/editor/links"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToSharedText } from "@audit/editor/text"
@@ -28,7 +28,7 @@ import { assertWritable } from "../projects/read.ts"
 import { diff, emit, record } from "../trail.ts"
 import { type DailyScope, type DocRow, DocsReads, DocsStore } from "./ports.ts"
 import { syncDocLinks } from "./links.ts"
-import { loadDoc, positionAmong, toNode } from "./read.ts"
+import { loadDoc, loadFolder, positionAmong, toNode } from "./read.ts"
 
 const FOLDER_TITLE = "Daily notes"
 
@@ -46,60 +46,83 @@ const announce = (doc: DocRow, userId: UserId, kind: DocChangeKind) =>
   })
 
 /**
- * Creates a doc of the daily scope under `parentId`. Personal docs are restricted and granted to
- * their owner only (manager), so nobody else, admins included, inherits a role on them.
+ * Personal items are granted to their owner only (manager), so nobody else, admins included,
+ * inherits a role on them.
+ */
+const grantOwner = (id: EntityId, userId: UserId) =>
+  Effect.gen(function* () {
+    const store = yield* DocsStore
+    yield* store.insertAccess({
+      resourceId: id,
+      principal: { principalType: "user", principalId: userId, principalRole: null },
+      role: "manager",
+      grantedBy: userId,
+    })
+  })
+
+/** Creates the "Daily notes" folder of the scope; a person's is restricted and personal. */
+const createDailyFolder = (scope: DailyScope, userId: UserId) =>
+  Effect.gen(function* () {
+    const store = yield* DocsStore
+    const personal = scope.ownerId !== undefined
+    const parentId: EntityId = scope.projectId ?? WORKSPACE_SPACE_ID
+    const id = yield* createEntity<FolderId>({
+      type: "folder",
+      title: FOLDER_TITLE,
+      parentId,
+      projectId: scope.projectId ?? null,
+      restricted: personal,
+    })
+    yield* store.insertFolder({
+      id,
+      position: yield* positionAmong(parentId, undefined),
+      personalOwnerId: personal ? userId : null,
+      dailyFolder: true,
+    })
+    if (personal) yield* grantOwner(id, userId)
+    return yield* loadFolder(id)
+  })
+
+/**
+ * Creates the daily note of `date` in the scope's folder `folderId`. A personal note is restricted
+ * and granted to its owner too, so it stays private wherever it is moved.
  */
 const createDailyDoc = (args: {
   readonly scope: DailyScope
-  readonly parentId: EntityId
-  readonly parentDocId: DocId | null
-  readonly title: string
+  readonly folderId: FolderId
   readonly userId: UserId
-  readonly date: string | null
-  readonly content: Record<string, unknown> | null
+  readonly date: string
+  readonly content: Record<string, unknown>
 }) =>
   Effect.gen(function* () {
     const store = yield* DocsStore
     const projectId = args.scope.projectId ?? null
     const personal = args.scope.ownerId !== undefined
-    const text = args.content === null ? "" : jsonToSharedText(args.content)
+    const text = jsonToSharedText(args.content)
     const id = yield* createEntity<DocId>({
       type: "doc",
-      title: args.title,
+      title: args.date,
       searchText: text,
-      parentId: args.parentId,
+      parentId: args.folderId,
       projectId,
       restricted: personal,
     })
     yield* store.insertDoc({
       id,
-      parentDocId: args.parentDocId,
       projectId,
-      position: yield* positionAmong(args.parentId, undefined),
+      position: yield* positionAmong(args.folderId, undefined),
       ownerUserId: args.userId,
       personalOwnerId: personal ? args.userId : null,
       dailyDate: args.date,
-      dailyFolder: args.date === null,
-      ...(args.content === null
-        ? {}
-        : {
-            ydoc: jsonToState(args.content),
-            content: args.content,
-            contentText: text,
-            lastEditedBy: args.userId,
-            lastEditedAt: new Date(),
-          }),
+      ydoc: jsonToState(args.content),
+      content: args.content,
+      contentText: text,
+      lastEditedBy: args.userId,
+      lastEditedAt: new Date(),
     })
-    if (personal) {
-      yield* store.insertAccess({
-        docId: id,
-        principal: { principalType: "user", principalId: args.userId, principalRole: null },
-        role: "manager",
-        grantedBy: args.userId,
-      })
-    }
+    if (personal) yield* grantOwner(id, args.userId)
     // Content stored here bypasses the editor save, so its links, anchors and tags sync here.
-    if (args.content !== null) yield* syncDocLinks(id, args.content as JsonNode)
+    yield* syncDocLinks(id, args.content as JsonNode)
     return yield* loadDoc(id)
   })
 
@@ -144,25 +167,24 @@ export const createDailyNote = Command.make("doc.daily.create", {
         return toNode(existing)
       }
 
-      const parentId: EntityId = projectId ?? WORKSPACE_SPACE_ID
       let folder = yield* reads.findDailyFolder(scope)
       if (folder === undefined) {
-        folder = yield* createDailyDoc({
-          scope,
-          parentId,
-          parentDocId: null,
-          title: FOLDER_TITLE,
-          userId,
-          date: null,
-          content: null,
-        })
+        folder = yield* createDailyFolder(scope, userId)
         yield* record({
           action: "doc.daily.folder",
           entityId: folder.id,
-          entityType: "doc",
+          entityType: "folder",
           projectId: folder.projectId,
         })
-        yield* announce(folder, userId, "created")
+        yield* emit({
+          _tag: "FolderChanged",
+          kind: "created",
+          folderId: folder.id,
+          entityId: folder.id,
+          projectId: folder.projectId,
+          actorId: userId,
+          version: folder.version,
+        })
       }
 
       const timezone = yield* reads.findTimezone(userId)
@@ -177,9 +199,7 @@ export const createDailyNote = Command.make("doc.daily.create", {
       ) as Record<string, unknown>
       const note = yield* createDailyDoc({
         scope,
-        parentId: folder.id,
-        parentDocId: folder.id,
-        title: input.date,
+        folderId: folder.id,
         userId,
         date: input.date,
         content,

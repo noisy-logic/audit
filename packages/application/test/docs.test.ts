@@ -84,17 +84,17 @@ describe("space docs", () => {
     expect(failureTag(exit)).not.toBe("success")
     const docId = await createSpaceDoc(member, "Member doc")
     const tree = await runAs(database, member.actor)(spaceTree())
-    expect(tree.some((node) => node.id === docId)).toBe(true)
+    expect(tree.docs.some((node) => node.id === docId)).toBe(true)
   })
 
   test("restricted docs are hidden from members without a grant", async () => {
     const docId = await createSpaceDoc(owner, "Secret")
     await restrict(docId)
     const memberTree = await runAs(database, member.actor)(spaceTree())
-    expect(memberTree.some((node) => node.id === docId)).toBe(false)
+    expect(memberTree.docs.some((node) => node.id === docId)).toBe(false)
     const ownerTree = await runAs(database, owner.actor)(spaceTree())
     // owners/admins manage all project content
-    expect(ownerTree.some((node) => node.id === docId)).toBe(true)
+    expect(ownerTree.docs.some((node) => node.id === docId)).toBe(true)
   })
 
   test("reading a restricted doc fails for members", async () => {

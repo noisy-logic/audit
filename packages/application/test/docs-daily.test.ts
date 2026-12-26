@@ -49,8 +49,13 @@ describe("personal daily notes", () => {
     expect(first.restricted).toBe(true)
 
     const tree = await runAs(database, member.actor)(spaceTree())
-    const folder = tree.find((doc) => doc.id === first.parentId)
-    expect(folder).toMatchObject({ title: "Daily notes", personal: true, restricted: true })
+    const folder = tree.folders.find((candidate) => candidate.id === first.parentId)
+    expect(folder).toMatchObject({
+      title: "Daily notes",
+      personal: true,
+      restricted: true,
+      daily: true,
+    })
     const next = await runAs(database, member.actor)(openDailyNote({ date: "2026-11-30" }))
     expect(next.parentId).toBe(first.parentId)
 
@@ -69,8 +74,8 @@ describe("personal daily notes", () => {
     for (const person of [other, admin, owner]) {
       expect(failureTag(await exitAs(database, person.actor)(getDoc(note.id)))).toBe("NotFound")
       const tree = await runAs(database, person.actor)(spaceTree())
-      expect(tree.map((doc) => doc.id)).not.toContain(note.id)
-      expect(tree.map((doc) => doc.id)).not.toContain(note.parentId)
+      expect(tree.docs.map((doc) => doc.id)).not.toContain(note.id)
+      expect(tree.folders.map((folder) => folder.id)).not.toContain(note.parentId)
       const hits = await runAs(database, person.actor)(switchDocs({ q: "2026-12-01" }))
       expect(hits.map((hit) => hit.docId)).not.toContain(note.id)
     }

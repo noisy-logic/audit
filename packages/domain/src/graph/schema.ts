@@ -4,7 +4,7 @@
  */
 import { Schema } from "effect"
 import { EntityRef } from "../docs/schema.ts"
-import { DocId, EntityId, ProjectId } from "../ids.ts"
+import { DocId, EntityId, FolderId, ProjectId } from "../ids.ts"
 
 /** What a graph node stands for: an entity type, or a tag (not an entity). */
 export const GraphNodeType = Schema.Literals([
@@ -37,8 +37,8 @@ const IsoDate = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/))
  * With `root`, the local graph: the root and everything within `depth` links of it (1 or 2).
  * Without, the global graph of a project (`projectId`) or the whole workspace. `types` is a
  * comma-separated list of node types. `tag` keeps docs and tasks carrying the tag (or a sub-tag),
- * `folder` keeps docs inside that doc, `from`/`to` keep docs, tasks and events last updated in
- * those days (inclusive, UTC). `limit` caps the nodes.
+ * `folder` keeps what is inside that folder at any depth, `from`/`to` keep docs, tasks and events
+ * last updated in those days (inclusive, UTC). `limit` caps the nodes.
  */
 export const GraphQuery = Schema.Struct({
   root: Schema.optionalKey(EntityId),
@@ -48,7 +48,7 @@ export const GraphQuery = Schema.Struct({
   types: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
   projectId: Schema.optionalKey(ProjectId),
   tag: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
-  folder: Schema.optionalKey(DocId),
+  folder: Schema.optionalKey(FolderId),
   from: Schema.optionalKey(IsoDate),
   to: Schema.optionalKey(IsoDate),
   limit: Schema.optionalKey(
