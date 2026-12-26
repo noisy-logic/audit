@@ -69,10 +69,8 @@ beforeAll(async () => {
   issuer.add({ email: other.email })
   ownerBrowser = new Browser(origin)
   expect((await ownerBrowser.signIn(owner.email, PASSWORD)).status).toBe(200)
-  const installed = await ownerBrowser.json(
-    "POST",
-    "/api/admin/components/install",
-    { file: built.file.slice(built.file.lastIndexOf("/") + 1) },
+  const installed = await ownerBrowser.installBundled(
+    built.file,
     await ownerBrowser.proof("components.manage", { password: PASSWORD }),
   )
   expect(installed.status).toBe(200)

@@ -78,9 +78,7 @@ test("a bundled package with the feature's id that did not adopt it neither hide
       owner.actor,
     )(calendar.createCalendar.execute({ name: "Team", color: "#336699" }))
   ).id
-  const installed = await api.confirmed("/api/admin/components/install", cookie, {
-    file: bundledCalendar,
-  })
+  const installed = await api.install(bundledCalendar, cookie)
   expect(installed.status).toBe(200)
   expect((await api.post("/api/admin/components/calendar/disable", cookie)).status).toBe(200)
   const [hidden] = await db.superuser`select audit_hidden_entity_types() as types`

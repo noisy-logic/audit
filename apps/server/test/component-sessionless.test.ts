@@ -51,9 +51,7 @@ afterAll(async () => {
 })
 
 test("deactivating a person deletes their feed token, while the component is disabled too", async () => {
-  expect(
-    (await api.confirmed("/api/admin/components/install", ownerCookie, { file: bundle })).status,
-  ).toBe(200)
+  expect((await api.install(bundle, ownerCookie)).status).toBe(200)
   await db.superuser`
     insert into component_feeds.feed_tokens (user_id, token_hash)
     values (${member.userId}, 'mia'), (${owner.userId}, 'owner')`

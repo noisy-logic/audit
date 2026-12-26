@@ -46,7 +46,7 @@ beforeAll(async () => {
   const owner = await setupWorkspace(db)
   const cookie = await signIn(origin, owner.email)
   const api = client(origin)
-  expect((await api.confirmed("/api/admin/components/install", cookie, { file })).status).toBe(200)
+  expect((await api.install(file, cookie)).status).toBe(200)
   Object.assign(globalThis, { api, cookie })
 }, 120_000)
 

@@ -104,10 +104,8 @@ const settings = (key = KEY) => ({
 })
 
 const install = async (file: string) =>
-  ownerBrowser.json(
-    "POST",
-    "/api/admin/components/install",
-    { file: file.slice(file.lastIndexOf("/") + 1) },
+  ownerBrowser.installBundled(
+    file,
     await ownerBrowser.proof("components.manage", { password: currentPassword }),
   )
 

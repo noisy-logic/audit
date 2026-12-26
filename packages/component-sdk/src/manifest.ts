@@ -10,8 +10,9 @@ import type { BeforeHookName, SubscribableEvent, TransformerName } from "./serve
 export type LocalizedText = string | ({ readonly en: string } & Readonly<Record<string, string>>)
 
 /**
- * What a component says it does, shown to the owner before it is installed. A component runs with
- * the server's full rights: this list informs, it does not restrict.
+ * What a component asks for, explained to the owner, who accepts it before the package runs.
+ * Checked by the host API, not a sandbox: `content.read_all`, `assistant` and `network` guard host
+ * calls; the others describe. The component runs with the server's full rights.
  */
 export type ComponentPermission =
   /** Reads names, emails and roles of members. */

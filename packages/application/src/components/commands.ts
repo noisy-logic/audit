@@ -14,6 +14,11 @@
  * take effect at the next start, migrations included, so sign-in never changes under people
  * mid-flight; the component signing people in can be neither disabled, uninstalled nor purged.
  *
+ * Before a package runs the owner inspects it (`inspectBundled`, `inspectUpload`): its manifest, its
+ * hash and each permission it asks for, explained. Installing and updating need that hash and the
+ * permissions the owner accepted; an update asking for more is refused, and the installed version
+ * keeps running, until the owner accepts them. The audit entries name the permissions.
+ *
  * Installing, updating and enabling need a fresh proof that it is the owner (`consumeProof`). Each
  * step is its own command with its own audit entry, since migrations and activation happen
  * outside the database transaction. A lifecycle change on one instance takes effect on the others
@@ -27,6 +32,7 @@ import {
   isReservedComponentId,
 } from "@audit/domain/components/manifest"
 import type {
+  ComponentConsent,
   ComponentSource,
   EnabledComponent,
   InstalledComponent,
@@ -45,6 +51,7 @@ import { AppConfig } from "../shared/config.ts"
 import { RoleStore } from "../roles/ports.ts"
 import { emit, record } from "../trail.ts"
 import { queueLinkBackfill } from "./link-backfill.ts"
+import { type Consent, enforcementText, permissionInfo, requireConsent } from "./consent.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
 import {
   ComponentBundles,
@@ -306,10 +313,11 @@ const toInstalled = (row: StoredComponent, active: ReadonlySet<string>): Install
   description: row.manifest.description,
   author: row.manifest.author ?? null,
   homepage: row.manifest.homepage ?? null,
-  permissions: row.manifest.permissions,
+  permissions: permissionInfo(row.manifest.permissions),
   status: row.status,
   lastError: row.lastError,
   source: row.source,
+  adoptedAt: row.adoptedAt,
   active: active.has(row.id),
   installedAt: row.installedAt,
   updatedAt: row.updatedAt,
@@ -324,8 +332,53 @@ const describe = (id: ComponentId) =>
     return toInstalled(row, active)
   })
 
+/** What the owner reviews before installing or updating to `zip`. */
+const consentFor = (zip: Blob) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    const inspected = yield* inspectPackage(zip, yield* appVersion)
+    const { manifest } = inspected
+    const existing = yield* (yield* ComponentStore).find(manifest.id)
+    const before = existing === undefined || existing.status === "uninstalled" ? null : existing
+    const consent: ComponentConsent = {
+      manifest,
+      sha256: inspected.sha256,
+      permissions: permissionInfo(manifest.permissions),
+      installed:
+        before === null
+          ? null
+          : { version: before.version, permissions: before.manifest.permissions },
+      added: manifest.permissions.filter(
+        (permission) => before !== null && !before.manifest.permissions.includes(permission),
+      ),
+      enforcement: enforcementText(),
+    }
+    return consent
+  })
+
+/** Inspects a package of the bundled folder: what installing it would ask the owner to accept. */
+export const inspectBundled = (file: string) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    const zip = yield* (yield* ComponentBundles).open(file)
+    if (zip === undefined) return yield* new NotFound({ entity: "bundled component", id: file })
+    return yield* consentFor(zip)
+  })
+
+/** Inspects an uploaded package without keeping it; refused unless uploads are on. */
+export const inspectUpload = (zip: Blob) =>
+  Effect.gen(function* () {
+    yield* requireUploads
+    return yield* consentFor(zip)
+  })
+
 /** Installs or updates from a package the owner chose; the password check comes first. */
-const installPackage = (zip: Blob, source: ComponentSource, proof: string | undefined) =>
+const installPackage = (
+  zip: Blob,
+  source: ComponentSource,
+  proof: string | undefined,
+  consent: Consent,
+) =>
   Effect.gen(function* () {
     yield* requireManage
     yield* requireLoading
@@ -348,6 +401,17 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
         `${id} is reserved for a component bundled with the server; only its bundled package may use that id`,
       )
     }
+    const current = existing === undefined || existing.status === "uninstalled" ? null : existing
+    // Nothing changes, and an installed version keeps running, until the owner accepted it all.
+    yield* requireConsent(
+      consent,
+      { sha256: inspected.sha256, permissions: manifest.permissions },
+      current?.version ?? null,
+    )
+    const permissions = manifest.permissions
+    const added = permissions.filter(
+      (permission) => current !== null && !current.manifest.permissions.includes(permission),
+    )
     const order =
       existing === undefined
         ? 1
@@ -365,7 +429,7 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
       yield* step(
         "component.installed",
         id,
-        { version: manifest.version, source, sha256: inspected.sha256 },
+        { version: manifest.version, source, sha256: inspected.sha256, permissions },
         store
           .savePackage(row, "disabled")
           .pipe(Effect.andThen(events.catchUp(id, durableTypes(manifest)))),
@@ -411,6 +475,8 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
           to: manifest.version,
           source,
           sha256: inspected.sha256,
+          permissions,
+          added,
           atRestart: true,
         },
         store.savePackage(row, existing.status === "disabled" ? "disabled" : "enabled"),
@@ -440,7 +506,14 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
     yield* step(
       "component.updated",
       id,
-      { from: existing.version, to: manifest.version, source, sha256: inspected.sha256 },
+      {
+        from: existing.version,
+        to: manifest.version,
+        source,
+        sha256: inspected.sha256,
+        permissions,
+        added,
+      },
       store.savePackage(row, "enabled").pipe(
         Effect.andThen(
           events.catchUp(
@@ -460,21 +533,21 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: string | unde
     return yield* describe(id)
   }).pipe(exclusively)
 
-/** Installs (or updates to) a package from the bundled components folder. */
-export const installBundled = (file: string, proof: string | undefined) =>
+/** Installs (or updates to) a package from the bundled components folder the owner inspected. */
+export const installBundled = (file: string, proof: string | undefined, consent: Consent) =>
   Effect.gen(function* () {
     yield* requireManage
     const bundles = yield* ComponentBundles
     const zip = yield* bundles.open(file)
     if (zip === undefined) return yield* new NotFound({ entity: "bundled component", id: file })
-    return yield* installPackage(zip, "bundled", proof)
+    return yield* installPackage(zip, "bundled", proof, consent)
   })
 
-/** Installs (or updates to) an uploaded package; refused unless the server allows uploads. */
-export const installUpload = (zip: Blob, proof: string | undefined) =>
+/** Installs (or updates to) an uploaded package the owner inspected; refused unless uploads are on. */
+export const installUpload = (zip: Blob, proof: string | undefined, consent: Consent) =>
   Effect.gen(function* () {
     yield* requireUploads
-    return yield* installPackage(zip, "upload", proof)
+    return yield* installPackage(zip, "upload", proof, consent)
   })
 
 /** Checked before an upload's body is read. */
@@ -643,7 +716,7 @@ export const listComponents = Effect.gen(function* () {
         name: manifest.name,
         version: manifest.version,
         description: manifest.description,
-        permissions: manifest.permissions,
+        permissions: permissionInfo(manifest.permissions),
         problem: null,
       }
     }).pipe(

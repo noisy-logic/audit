@@ -6,7 +6,9 @@ manages them, under **Admin → Components**.
 ::: danger An installed component can do anything the server can
 A component runs inside the server with its full rights: it can read and change every project,
 doc, chat and account, read the server's secrets, and contact any host. The permissions it lists
-are what its author says it does; they are not enforced. Install only components you trust as much
+are checked by the host API, not a sandbox: without `content.read_all`, `assistant` or `network` the host
+refuses those calls, the others say what its author says it does, and its code can still do anything
+the server can. Install only components you trust as much
 as the server itself. See [0004](../decisions/0004-components.md).
 :::
 
@@ -24,6 +26,15 @@ folder carries, and the id of a component installed from there. An upload with o
 refused, so it can neither take the place of what the server brings nor its data.
 
 ## Install and update
+
+First you review the package: its name, version, hash and each permission it asks for, explained
+in your language. Installing or updating takes exactly that package (by its hash) and the
+permissions you accepted. An update asking for a permission the installed version did not have is
+refused until you accept it, and the installed version keeps running meanwhile. The audit entries
+`component.installed` and `component.updated` name the permissions, and an update the new ones
+(`added`). A bundled component the server took over from a built-in feature at an upgrade shows
+when (`adoptedAt`) and its permissions in the component list: review them there. Once a component
+started, its code cannot register anything its manifest does not declare.
 
 Installing asks for your password again (an account without a password enters a code from its
 authenticator app instead). The server then:

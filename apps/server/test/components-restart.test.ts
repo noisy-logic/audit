@@ -45,9 +45,7 @@ afterAll(async () => {
 
 test("an installed component runs again after a restart with an empty data folder", async () => {
   const first = await start()
-  const installed = await first.api.confirmed("/api/admin/components/install", first.cookie, {
-    file: "probe-1.0.0.zip",
-  })
+  const installed = await first.api.install("probe-1.0.0.zip", first.cookie)
   expect(installed.status).toBe(200)
   await first.api.post("/api/components/probe/notes", first.cookie, { text: "kept in postgres" })
   await stop()

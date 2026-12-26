@@ -7,7 +7,9 @@ import {
   ComponentDelegation,
   DelegationsQuery,
   ComponentBacklog,
+  ComponentConsent,
   EnabledComponent,
+  InspectBundledInput,
   InstallBundledInput,
   InstalledComponent,
   PurgeComponentInput,
@@ -58,15 +60,26 @@ export const ComponentsApi = HttpApiGroup.make("components")
 const idParams = { params: { id: ComponentId } }
 
 /**
- * Installing and managing components; the workspace owner only. Installing (or updating) and
- * enabling need a `Reauth-Proof` header (`POST /api/auth/reauthenticate`, `components.manage`). Uploads are a multipart route,
- * `POST /api/admin/components/upload`, refused unless the server sets `COMPONENT_UPLOADS=true`.
+ * Installing and managing components; the workspace owner only. A package is inspected first
+ * (`inspect`): its manifest, hash and permissions, each explained. Installing (or updating) then
+ * takes that `sha256` and the `permissions` the owner accepted, and with enabling needs a
+ * `Reauth-Proof` header (`POST /api/auth/reauthenticate`, `components.manage`). Uploads are
+ * multipart routes, `POST /api/admin/components/upload/inspect` (`file`) and
+ * `POST /api/admin/components/upload` (`file`, `sha256`, `permissions` comma-separated), refused
+ * unless the server sets `COMPONENT_UPLOADS=true`.
  */
 export const ComponentsAdminApi = HttpApiGroup.make("componentsAdmin")
   .add(
     HttpApiEndpoint.get("list", "/api/admin/components", {
       success: ComponentAdminList,
       error: [Forbidden],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("inspect", "/api/admin/components/inspect", {
+      payload: InspectBundledInput,
+      success: ComponentConsent,
+      error: CommandErrors,
     }),
   )
   .add(

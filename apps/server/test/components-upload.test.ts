@@ -33,16 +33,57 @@ afterAll(async () => {
   await db?.drop()
 })
 
-/** Uploads with a fresh proof, or with `proof` when given (an empty one sends none). */
-const upload = async (bytes: Uint8Array, proof?: Record<string, string>) => {
+/**
+ * Uploads with a fresh proof, or with `proof` when given (an empty one sends none), and the
+ * `consent` the owner gave after inspecting it, if any.
+ */
+const upload = async (
+  bytes: Uint8Array,
+  proof?: Record<string, string>,
+  consent?: { readonly sha256: string; readonly permissions: ReadonlyArray<string> },
+) => {
   const form = new FormData()
   form.set("file", new File([bytes], "package.zip"))
+  if (consent !== undefined) {
+    form.set("sha256", consent.sha256)
+    form.set("permissions", consent.permissions.join(","))
+  }
   return fetch(`${origin}/api/admin/components/upload`, {
     method: "POST",
     headers: { cookie, origin, ...(proof ?? (await proofHeader(origin, cookie))) },
     body: form,
   })
 }
+
+interface Inspected {
+  readonly manifest: { readonly id: string; readonly version: string }
+  readonly sha256: string
+  readonly permissions: ReadonlyArray<{
+    readonly permission: string
+    readonly title: Record<string, string>
+    readonly description: Record<string, string>
+  }>
+  readonly installed: { readonly version: string } | null
+  readonly added: ReadonlyArray<string>
+  readonly enforcement: Record<string, string>
+}
+
+const inspect = async (bytes: Uint8Array): Promise<Inspected> => {
+  const form = new FormData()
+  form.set("file", new File([bytes], "package.zip"))
+  const response = await fetch(`${origin}/api/admin/components/upload/inspect`, {
+    method: "POST",
+    headers: { cookie, origin },
+    body: form,
+  })
+  expect(response.status).toBe(200)
+  return (await response.json()) as Inspected
+}
+
+const accepted = (inspected: Inspected) => ({
+  sha256: inspected.sha256,
+  permissions: inspected.permissions.map((entry) => entry.permission),
+})
 
 /** A stored zip of `names`, each holding one byte, written by hand. */
 const zipOf = (names: ReadonlyArray<string>): Uint8Array => {
@@ -96,14 +137,92 @@ test("an upload over 25 MB is refused while it streams in", async () => {
   )
 })
 
-test("a good package uploads and runs, after the owner confirmed it is them", async () => {
+test("a good package uploads and runs, after the owner reviewed it and confirmed it is them", async () => {
   const out = await mkdtemp(join(tmpdir(), "audit-upload-"))
   const bytes = await Bun.file(join(out, await buildProbe(out))).bytes()
-  expect((await upload(bytes, {})).status).toBe(403)
-  expect((await upload(bytes, { "reauth-proof": "a guess" })).status).toBe(403)
-  const response = await upload(bytes)
+  const inspected = await inspect(bytes)
+  expect(inspected).toMatchObject({ manifest: { id: "probe", version: "1.0.0" }, installed: null })
+  expect(inspected.sha256).toBe(new Bun.CryptoHasher("sha256").update(bytes).digest("hex"))
+  // Each permission explained in every language, and how they are enforced.
+  const network = inspected.permissions.find((entry) => entry.permission === "network")
+  expect(network?.title).toMatchObject({
+    en: "Contact other servers",
+    es: expect.any(String),
+    "pt-BR": expect.any(String),
+  })
+  expect(network?.title.es).not.toBe(network?.title.en)
+  expect(network?.description["pt-BR"]).not.toBe(network?.description.en)
+  expect(inspected.enforcement.en).toContain("checked by the host API, not a sandbox")
+
+  expect((await upload(bytes, {}, accepted(inspected))).status).toBe(403)
+  expect((await upload(bytes, { "reauth-proof": "a guess" }, accepted(inspected))).status).toBe(403)
+  // Not without the hash it reviewed, nor with a permission it did not accept.
+  const unreviewed = await upload(bytes)
+  expect(unreviewed.status).toBe(422)
+  expect(await unreviewed.text()).toContain("not the package you reviewed")
+  const partly = await upload(bytes, undefined, {
+    sha256: inspected.sha256,
+    permissions: accepted(inspected).permissions.filter((name) => name !== "network"),
+  })
+  expect(partly.status).toBe(422)
+  expect(await partly.text()).toContain("did not accept: network")
+  const [none] = await db.superuser`select count(*)::int as n from public.components`
+  expect(none.n).toBe(0)
+
+  const response = await upload(bytes, undefined, accepted(inspected))
   expect(response.status).toBe(200)
-  expect(await response.json()).toMatchObject({ id: "probe", source: "upload", active: true })
+  expect(await response.json()).toMatchObject({
+    id: "probe",
+    source: "upload",
+    active: true,
+    adoptedAt: null,
+    permissions: expect.arrayContaining([
+      expect.objectContaining({ permission: "network", title: network?.title }),
+    ]),
+  })
   const me = await fetch(`${origin}/api/components/probe/info`, { headers: { cookie } })
   expect(await me.json()).toMatchObject({ version: "1.0.0" })
+  const [entry] = await db.superuser`
+    select meta from trail_events where action = 'component.installed'`
+  expect(entry.meta.details.permissions).toEqual(accepted(inspected).permissions)
+})
+
+test("an update that asks for more waits for the owner, and the old version keeps running", async () => {
+  const out = await mkdtemp(join(tmpdir(), "audit-upload-"))
+  const bytes = await Bun.file(
+    join(
+      out,
+      await buildProbe(out, {
+        manifest: {
+          version: "1.1.0",
+          permissions: [
+            "members.read",
+            "content.read",
+            "network",
+            "secrets",
+            "notifications",
+            "assistant",
+          ],
+        },
+      }),
+    ),
+  ).bytes()
+  const inspected = await inspect(bytes)
+  expect(inspected.installed).toMatchObject({ version: "1.0.0" })
+  expect(inspected.added).toEqual(["assistant"])
+
+  const before = accepted(inspected).permissions.filter((name) => name !== "assistant")
+  const waiting = await upload(bytes, undefined, { sha256: inspected.sha256, permissions: before })
+  expect(waiting.status).toBe(422)
+  expect(await waiting.text()).toContain("Version 1.0.0 keeps running until you accept them")
+  const still = await fetch(`${origin}/api/components/probe/info`, { headers: { cookie } })
+  expect(await still.json()).toMatchObject({ version: "1.0.0" })
+
+  expect((await upload(bytes, undefined, accepted(inspected))).status).toBe(200)
+  const now = await fetch(`${origin}/api/components/probe/info`, { headers: { cookie } })
+  expect(await now.json()).toMatchObject({ version: "1.1.0" })
+  const [entry] = await db.superuser`
+    select meta from trail_events where action = 'component.updated'`
+  expect(entry.meta.details).toMatchObject({ added: ["assistant"], from: "1.0.0", to: "1.1.0" })
+  expect(entry.meta.details.permissions).toContain("assistant")
 })

@@ -91,9 +91,7 @@ beforeAll(async () => {
   memberCookie = await signIn(origin, member.email)
   reader2Cookie = await signIn(origin, reader2.email)
   demotedCookie = await signIn(origin, demoted.email)
-  expect(
-    (await api.confirmed("/api/admin/components/install", ownerCookie, { file: bundle })).status,
-  ).toBe(200)
+  expect((await api.install(bundle, ownerCookie)).status).toBe(200)
 }, 120_000)
 
 afterAll(async () => {

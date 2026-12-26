@@ -187,8 +187,11 @@ export interface HostEntry extends Registrations {
   readonly id: ComponentId
   readonly version: string
   readonly manifest: ComponentManifest
-  /** `register`: only registrations; `active`: everything. */
-  phase: "register" | "active"
+  /**
+   * `register`: only registrations; `active`: everything, while `activate` runs; `running`: its
+   * registrations matched the manifest, and a later one must be declared there too.
+   */
+  phase: "register" | "active" | "running"
   /** Set when it stops or fails to start: every host call from then on is refused. */
   closed: boolean
 }
@@ -294,8 +297,16 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       : entry.phase === "register"
         ? Promise.reject(registering())
         : runEffect(effect)
-  const register = (what: string, add: () => void) => {
+  /**
+   * Adds a registration. Once `activate` is done its registrations were checked against the
+   * manifest, so a later one the manifest does not declare (`declaredInManifest`) is refused: the
+   * owner accepted the manifest, not what the code adds afterwards.
+   */
+  const register = (what: string, add: () => void, declaredInManifest = true) => {
     if (entry.closed) throw new Error(`${what} after the component stopped`)
+    if (entry.phase === "running" && !declaredInManifest) {
+      throw new Error(`${what} after activate is not declared in its manifest`)
+    }
     add()
   }
   /** Refuses a call its manifest did not ask for: what the owner agreed to at install. */
@@ -815,13 +826,21 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         typeOrRef: string | EventRef<object>,
         handler: EventHandler,
         options?: ComponentEventOptions,
-      ) =>
-        register("event handler", () => {
-          const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
-          const handlers = entry.events.get(type) ?? []
-          handlers.push({ handler: handler as EventHandler, durable: options?.durable === true })
-          entry.events.set(type, handlers)
-        }),
+      ) => {
+        const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
+        const durable = options?.durable === true
+        register(
+          `Event handler for ${type}`,
+          () => {
+            const handlers = entry.events.get(type) ?? []
+            handlers.push({ handler: handler as EventHandler, durable })
+            entry.events.set(type, handlers)
+          },
+          (contributes.events?.subscribe ?? []).some(
+            (event) => event.type === type && (event.durable ?? false) === durable,
+          ),
+        )
+      },
       emit: (name, data) =>
         run(
           Effect.gen(function* () {
@@ -863,8 +882,14 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         ),
     },
     search: {
-      provide: (provider) => register("search provider", () => (entry.search = provider)),
-      rank: (ranker) => register("search ranker", () => (entry.ranker = ranker)),
+      provide: (provider) =>
+        register(
+          "A search provider",
+          () => (entry.search = provider),
+          contributes.search !== undefined,
+        ),
+      rank: (ranker) =>
+        register("A search ranker", () => (entry.ranker = ranker), contributes.ranker === true),
     },
     trail: {
       record: ({ action, as: acting, details }) =>
@@ -910,23 +935,34 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     },
     hooks: {
       before: (name, handler, options) =>
-        register("hook", () =>
-          entry.beforeHooks.push({
-            name,
-            priority: options?.priority ?? 0,
-            handler: handler as BeforeHookEntry["handler"],
-          }),
+        register(
+          `Hook ${name}`,
+          () =>
+            entry.beforeHooks.push({
+              name,
+              priority: options?.priority ?? 0,
+              handler: handler as BeforeHookEntry["handler"],
+            }),
+          (contributes.hooks ?? []).includes(name),
         ),
       transform: (name, transformer) =>
-        register("transformer", () =>
-          entry.transformers.set(
-            name,
-            transformer as (value: never, context: never) => Promise<unknown>,
-          ),
+        register(
+          `Transformer ${name}`,
+          () =>
+            entry.transformers.set(
+              name,
+              transformer as (value: never, context: never) => Promise<unknown>,
+            ),
+          (contributes.transformers ?? []).includes(name),
         ),
     },
     items: {
-      define: (type, impl) => register("item type", () => entry.itemTypes.set(type, impl)),
+      define: (type, impl) =>
+        register(
+          `Item type ${type}`,
+          () => entry.itemTypes.set(type, impl),
+          (contributes.itemTypes ?? []).some((declared) => declared.name === type),
+        ),
       readableSql: (userId, column) => readableCondition(userId as never, column),
       ...itemsService(direct),
     },
@@ -958,7 +994,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         register("revocation handler", () => entry.revokedHandlers.push(handler)),
     },
     cli: {
-      command: (name, handler) => register("command", () => entry.cli.set(name, handler)),
+      command: (name, handler) =>
+        register(
+          `Command ${name}`,
+          () => entry.cli.set(name, handler),
+          (contributes.cli ?? []).some((declared) => declared.name === name),
+        ),
     },
     auth: {
       provider: (definition) =>
@@ -987,7 +1028,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
                 },
               ),
     },
-    seed: (handler) => register("demo data", () => entry.seeds.push(handler)),
+    seed: (handler) =>
+      register("Demo data", () => entry.seeds.push(handler), contributes.seed === true),
   }
 }
 

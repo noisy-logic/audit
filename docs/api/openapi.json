@@ -17095,6 +17095,16 @@
                               }
                             ]
                           },
+                          "assistedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -17114,6 +17124,7 @@
                           "parentCommentId",
                           "resolvedAt",
                           "editedAt",
+                          "assistedBy",
                           "createdAt",
                           "version"
                         ],
@@ -17963,6 +17974,16 @@
                               }
                             ]
                           },
+                          "assistedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -17982,6 +18003,7 @@
                           "parentCommentId",
                           "resolvedAt",
                           "editedAt",
+                          "assistedBy",
                           "createdAt",
                           "version"
                         ],
@@ -20330,6 +20352,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -20349,6 +20381,7 @@
                     "parentCommentId",
                     "resolvedAt",
                     "editedAt",
+                    "assistedBy",
                     "createdAt",
                     "version"
                   ],
@@ -20569,6 +20602,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -20588,6 +20631,7 @@
                     "parentCommentId",
                     "resolvedAt",
                     "editedAt",
+                    "assistedBy",
                     "createdAt",
                     "version"
                   ],
@@ -39419,6 +39463,16 @@
                               }
                             ]
                           },
+                          "assistedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "reactions": {
                             "type": "array",
                             "items": {
@@ -39466,6 +39520,7 @@
                           "deletedAt",
                           "replyCount",
                           "lastReplyAt",
+                          "assistedBy",
                           "reactions",
                           "pinned",
                           "saved",
@@ -39677,6 +39732,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -39724,6 +39789,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -39952,6 +40018,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -39999,6 +40075,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -40220,6 +40297,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -40267,6 +40354,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -40466,6 +40554,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -40513,6 +40611,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -40729,6 +40828,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -40776,6 +40885,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -40982,6 +41092,16 @@
                           }
                         ]
                       },
+                      "assistedBy": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "reactions": {
                         "type": "array",
                         "items": {
@@ -41029,6 +41149,7 @@
                       "deletedAt",
                       "replyCount",
                       "lastReplyAt",
+                      "assistedBy",
                       "reactions",
                       "pinned",
                       "saved",
@@ -41229,6 +41350,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -41276,6 +41407,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -41475,6 +41607,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -41522,6 +41664,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -41721,6 +41864,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -41768,6 +41921,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -41967,6 +42121,16 @@
                         }
                       ]
                     },
+                    "assistedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -42014,6 +42178,7 @@
                     "deletedAt",
                     "replyCount",
                     "lastReplyAt",
+                    "assistedBy",
                     "reactions",
                     "pinned",
                     "saved",
@@ -42346,6 +42511,16 @@
                           }
                         ]
                       },
+                      "assistedBy": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "reactions": {
                         "type": "array",
                         "items": {
@@ -42393,6 +42568,7 @@
                       "deletedAt",
                       "replyCount",
                       "lastReplyAt",
+                      "assistedBy",
                       "reactions",
                       "pinned",
                       "saved",
@@ -42612,6 +42788,16 @@
                             }
                           ]
                         },
+                        "assistedBy": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "reactions": {
                           "type": "array",
                           "items": {
@@ -42659,6 +42845,7 @@
                         "deletedAt",
                         "replyCount",
                         "lastReplyAt",
+                        "assistedBy",
                         "reactions",
                         "pinned",
                         "saved",
@@ -42753,6 +42940,16 @@
                                   }
                                 ]
                               },
+                              "assistedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "reactions": {
                                 "type": "array",
                                 "items": {
@@ -42800,6 +42997,7 @@
                               "deletedAt",
                               "replyCount",
                               "lastReplyAt",
+                              "assistedBy",
                               "reactions",
                               "pinned",
                               "saved",
@@ -43014,6 +43212,16 @@
                               }
                             ]
                           },
+                          "assistedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "reactions": {
                             "type": "array",
                             "items": {
@@ -43061,6 +43269,7 @@
                           "deletedAt",
                           "replyCount",
                           "lastReplyAt",
+                          "assistedBy",
                           "reactions",
                           "pinned",
                           "saved",
@@ -43385,6 +43594,16 @@
                             }
                           ]
                         },
+                        "assistedBy": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "reactions": {
                           "type": "array",
                           "items": {
@@ -43432,6 +43651,7 @@
                         "deletedAt",
                         "replyCount",
                         "lastReplyAt",
+                        "assistedBy",
                         "reactions",
                         "pinned",
                         "saved",
@@ -43526,6 +43746,16 @@
                                   }
                                 ]
                               },
+                              "assistedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "reactions": {
                                 "type": "array",
                                 "items": {
@@ -43573,6 +43803,7 @@
                               "deletedAt",
                               "replyCount",
                               "lastReplyAt",
+                              "assistedBy",
                               "reactions",
                               "pinned",
                               "saved",
@@ -43808,6 +44039,16 @@
                             }
                           ]
                         },
+                        "assistedBy": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "reactions": {
                           "type": "array",
                           "items": {
@@ -43855,6 +44096,7 @@
                         "deletedAt",
                         "replyCount",
                         "lastReplyAt",
+                        "assistedBy",
                         "reactions",
                         "pinned",
                         "saved",
@@ -43949,6 +44191,16 @@
                                   }
                                 ]
                               },
+                              "assistedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "reactions": {
                                 "type": "array",
                                 "items": {
@@ -43996,6 +44248,7 @@
                               "deletedAt",
                               "replyCount",
                               "lastReplyAt",
+                              "assistedBy",
                               "reactions",
                               "pinned",
                               "saved",
@@ -44231,6 +44484,16 @@
                             }
                           ]
                         },
+                        "assistedBy": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "reactions": {
                           "type": "array",
                           "items": {
@@ -44278,6 +44541,7 @@
                         "deletedAt",
                         "replyCount",
                         "lastReplyAt",
+                        "assistedBy",
                         "reactions",
                         "pinned",
                         "saved",
@@ -44372,6 +44636,16 @@
                                   }
                                 ]
                               },
+                              "assistedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "reactions": {
                                 "type": "array",
                                 "items": {
@@ -44419,6 +44693,7 @@
                               "deletedAt",
                               "replyCount",
                               "lastReplyAt",
+                              "assistedBy",
                               "reactions",
                               "pinned",
                               "saved",
@@ -45118,6 +45393,16 @@
                               }
                             ]
                           },
+                          "assistedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "reactions": {
                             "type": "array",
                             "items": {
@@ -45165,6 +45450,7 @@
                           "deletedAt",
                           "replyCount",
                           "lastReplyAt",
+                          "assistedBy",
                           "reactions",
                           "pinned",
                           "saved",
@@ -47822,9 +48108,26 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "assistedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["id", "targetId", "bodyText", "createdAt", "editedAt"],
+                        "required": [
+                          "id",
+                          "targetId",
+                          "bodyText",
+                          "createdAt",
+                          "editedAt",
+                          "assistedBy"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -47854,9 +48157,26 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "assistedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "required": ["id", "channelId", "bodyText", "createdAt", "editedAt"],
+                        "required": [
+                          "id",
+                          "channelId",
+                          "bodyText",
+                          "createdAt",
+                          "editedAt",
+                          "assistedBy"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -50430,6 +50750,23 @@
                             },
                             "maxItems": 30
                           },
+                          "sessionlessAccess": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "table": {
+                                  "type": "string"
+                                },
+                                "column": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["table", "column"],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 10
+                          },
                           "itemLinks": {
                             "type": "array",
                             "items": {
@@ -50788,18 +51125,59 @@
                           "permissions": {
                             "type": "array",
                             "items": {
-                              "type": "string",
-                              "enum": [
-                                "members.read",
-                                "content.read",
-                                "content.write",
-                                "content.read_all",
-                                "assistant",
-                                "network",
-                                "secrets",
-                                "notifications",
-                                "media"
-                              ]
+                              "type": "object",
+                              "properties": {
+                                "permission": {
+                                  "type": "string",
+                                  "enum": [
+                                    "members.read",
+                                    "content.read",
+                                    "content.write",
+                                    "content.read_all",
+                                    "assistant",
+                                    "network",
+                                    "secrets",
+                                    "notifications",
+                                    "media"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["en"],
+                                  "allOf": [
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "description": {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["en"],
+                                  "allOf": [
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["permission", "title", "description"],
+                              "additionalProperties": false
                             }
                           },
                           "status": {
@@ -50819,6 +51197,16 @@
                           "source": {
                             "type": "string",
                             "enum": ["bundled", "upload"]
+                          },
+                          "adoptedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "active": {
                             "type": "boolean"
@@ -50841,6 +51229,7 @@
                           "status",
                           "lastError",
                           "source",
+                          "adoptedAt",
                           "active",
                           "installedAt",
                           "updatedAt"
@@ -50905,18 +51294,59 @@
                           "permissions": {
                             "type": "array",
                             "items": {
-                              "type": "string",
-                              "enum": [
-                                "members.read",
-                                "content.read",
-                                "content.write",
-                                "content.read_all",
-                                "assistant",
-                                "network",
-                                "secrets",
-                                "notifications",
-                                "media"
-                              ]
+                              "type": "object",
+                              "properties": {
+                                "permission": {
+                                  "type": "string",
+                                  "enum": [
+                                    "members.read",
+                                    "content.read",
+                                    "content.write",
+                                    "content.read_all",
+                                    "assistant",
+                                    "network",
+                                    "secrets",
+                                    "notifications",
+                                    "media"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["en"],
+                                  "allOf": [
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "description": {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["en"],
+                                  "allOf": [
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["permission", "title", "description"],
+                              "additionalProperties": false
                             }
                           },
                           "problem": {
@@ -50988,10 +51418,10 @@
         }
       }
     },
-    "/api/admin/components/install": {
+    "/api/admin/components/inspect": {
       "post": {
         "tags": ["componentsAdmin"],
-        "operationId": "componentsAdmin.install",
+        "operationId": "componentsAdmin.inspect",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -51015,49 +51445,1149 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "version": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "anyOf": [
-                        {
+                    "manifest": {
+                      "type": "object",
+                      "properties": {
+                        "manifestVersion": {
+                          "type": "number",
+                          "enum": [2]
+                        },
+                        "id": {
                           "type": "string"
                         },
-                        {
+                        "name": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        },
+                        "author": {
+                          "type": "string"
+                        },
+                        "homepage": {
+                          "type": "string"
+                        },
+                        "license": {
+                          "type": "string"
+                        },
+                        "icon": {
+                          "type": "string"
+                        },
+                        "engines": {
                           "type": "object",
+                          "properties": {
+                            "audit": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["audit"],
+                          "additionalProperties": false
+                        },
+                        "phase": {
+                          "type": "string",
+                          "enum": ["boot", "ready"]
+                        },
+                        "server": {
+                          "type": "string"
+                        },
+                        "web": {
+                          "type": "string"
+                        },
+                        "style": {
+                          "type": "string"
+                        },
+                        "migrations": {
+                          "type": "string"
+                        },
+                        "permissions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "members.read",
+                              "content.read",
+                              "content.write",
+                              "content.read_all",
+                              "assistant",
+                              "network",
+                              "secrets",
+                              "notifications",
+                              "media"
+                            ]
+                          }
+                        },
+                        "requires": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
                           "additionalProperties": {
                             "type": "string"
                           }
-                        }
-                      ]
-                    },
-                    "author": {
-                      "anyOf": [
-                        {
-                          "type": "string"
                         },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "homepage": {
-                      "anyOf": [
-                        {
-                          "type": "string"
+                        "optional": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         },
-                        {
-                          "type": "null"
+                        "provides": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "contributes": {
+                          "type": "object",
+                          "properties": {
+                            "navigation": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "page": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "icon": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["page", "label", "icon"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 20
+                            },
+                            "pages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "layout": {
+                                    "type": "string",
+                                    "enum": ["page", "full"]
+                                  }
+                                },
+                                "required": ["path", "title"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 100
+                            },
+                            "settings": {
+                              "type": "object",
+                              "properties": {
+                                "workspace": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "help": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "boolean",
+                                          "string",
+                                          "text",
+                                          "number",
+                                          "select",
+                                          "multiselect",
+                                          "url",
+                                          "secret",
+                                          "member",
+                                          "project",
+                                          "channel"
+                                        ]
+                                      },
+                                      "default": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "string",
+                                            "enum": ["Infinity", "-Infinity", "NaN"]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          },
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "options": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "value": {
+                                              "type": "string"
+                                            },
+                                            "label": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string"
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "additionalProperties": {
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": ["value", "label"],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 50
+                                      },
+                                      "required": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": ["key", "label", "type"],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 50
+                                },
+                                "user": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "help": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "boolean",
+                                          "string",
+                                          "text",
+                                          "number",
+                                          "select",
+                                          "multiselect",
+                                          "url",
+                                          "secret",
+                                          "member",
+                                          "project",
+                                          "channel"
+                                        ]
+                                      },
+                                      "default": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "string",
+                                            "enum": ["Infinity", "-Infinity", "NaN"]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          },
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "options": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "value": {
+                                              "type": "string"
+                                            },
+                                            "label": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string"
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "additionalProperties": {
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": ["value", "label"],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 50
+                                      },
+                                      "required": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": ["key", "label", "type"],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 50
+                                },
+                                "project": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "help": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "boolean",
+                                          "string",
+                                          "text",
+                                          "number",
+                                          "select",
+                                          "multiselect",
+                                          "url",
+                                          "secret",
+                                          "member",
+                                          "project",
+                                          "channel"
+                                        ]
+                                      },
+                                      "default": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "string",
+                                            "enum": ["Infinity", "-Infinity", "NaN"]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          },
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "options": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "value": {
+                                              "type": "string"
+                                            },
+                                            "label": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string"
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "additionalProperties": {
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": ["value", "label"],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 50
+                                      },
+                                      "required": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": ["key", "label", "type"],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 50
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            "commands": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "keywords": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": ["id", "title"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "slashCommands": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "keywords": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": ["id", "title"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "docBlocks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["type", "title"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "search": {
+                              "type": "object",
+                              "properties": {
+                                "title": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["title"],
+                              "additionalProperties": false
+                            },
+                            "ranker": {
+                              "type": "boolean"
+                            },
+                            "itemTypes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "icon": {
+                                    "type": "string"
+                                  },
+                                  "container": {
+                                    "type": "boolean"
+                                  },
+                                  "linkable": {
+                                    "type": "boolean"
+                                  },
+                                  "searchable": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": ["name", "title", "icon"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 20
+                            },
+                            "notifications": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["kind", "title"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 30
+                            },
+                            "permissions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "scope": {
+                                    "type": "string",
+                                    "enum": ["workspace", "project"]
+                                  },
+                                  "grantable": {
+                                    "type": "boolean"
+                                  },
+                                  "defaultRoles": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "enum": ["owner", "admin", "member", "guest"]
+                                    }
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["name", "scope", "grantable", "defaultRoles", "title"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "roles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "permissions": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": ["name", "title", "permissions"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 20
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "patterns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 20
+                                  }
+                                },
+                                "required": ["id", "title", "patterns"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 10
+                            },
+                            "hooks": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "message.beforeCreate",
+                                  "message.beforeUpdate",
+                                  "task.beforeCreate",
+                                  "task.beforeUpdate",
+                                  "doc.beforeCreate",
+                                  "doc.beforeUpdate",
+                                  "file.beforeStore",
+                                  "invite.beforeCreate",
+                                  "auth.beforeSignIn"
+                                ]
+                              }
+                            },
+                            "transformers": {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": ["search.results"]
+                                  }
+                                ]
+                              }
+                            },
+                            "events": {
+                              "type": "object",
+                              "properties": {
+                                "subscribe": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "durable": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": ["type"],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 50
+                                },
+                                "emit": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "maxItems": 50
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            "jobs": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "schedule": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["name"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "cli": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["name", "description"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 20
+                            },
+                            "seed": {
+                              "type": "boolean"
+                            },
+                            "signIn": {
+                              "type": "boolean"
+                            },
+                            "aliases": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["path"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 5
+                            },
+                            "personalData": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "table": {
+                                    "type": "string"
+                                  },
+                                  "column": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["table", "column"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 30
+                            },
+                            "sessionlessAccess": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "table": {
+                                    "type": "string"
+                                  },
+                                  "column": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["table", "column"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 10
+                            },
+                            "itemLinks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "table": {
+                                    "type": "string"
+                                  },
+                                  "parent": {
+                                    "type": "string"
+                                  },
+                                  "child": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["table", "parent", "child"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 20
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "csp": {
+                          "type": "object",
+                          "properties": {
+                            "connect-src": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 20
+                            },
+                            "img-src": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 20
+                            },
+                            "media-src": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 20
+                            },
+                            "frame-src": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 20
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "permissionsPolicy": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": ["camera", "microphone", "display-capture"]
+                          }
                         }
-                      ]
+                      },
+                      "required": [
+                        "manifestVersion",
+                        "id",
+                        "name",
+                        "version",
+                        "description",
+                        "engines",
+                        "permissions"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "sha256": {
+                      "type": "string"
                     },
                     "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "permission": {
+                            "type": "string",
+                            "enum": [
+                              "members.read",
+                              "content.read",
+                              "content.write",
+                              "content.read_all",
+                              "assistant",
+                              "network",
+                              "secrets",
+                              "notifications",
+                              "media"
+                            ]
+                          },
+                          "title": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          },
+                          "description": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["permission", "title", "description"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "installed": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "string"
+                            },
+                            "permissions": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "members.read",
+                                  "content.read",
+                                  "content.write",
+                                  "content.read_all",
+                                  "assistant",
+                                  "network",
+                                  "secrets",
+                                  "notifications",
+                                  "media"
+                                ]
+                              }
+                            }
+                          },
+                          "required": ["version", "permissions"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "added": {
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -51074,48 +52604,31 @@
                         ]
                       }
                     },
-                    "status": {
-                      "type": "string",
-                      "enum": ["enabled", "disabled", "failed", "blocked", "uninstalled"]
-                    },
-                    "lastError": {
-                      "anyOf": [
-                        {
+                    "enforcement": {
+                      "type": "object",
+                      "properties": {
+                        "en": {
                           "type": "string"
-                        },
+                        }
+                      },
+                      "required": ["en"],
+                      "allOf": [
                         {
-                          "type": "null"
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       ]
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": ["bundled", "upload"]
-                    },
-                    "active": {
-                      "type": "boolean"
-                    },
-                    "installedAt": {
-                      "type": "string"
-                    },
-                    "updatedAt": {
-                      "type": "string"
                     }
                   },
                   "required": [
-                    "id",
-                    "name",
-                    "version",
-                    "description",
-                    "author",
-                    "homepage",
+                    "manifest",
+                    "sha256",
                     "permissions",
-                    "status",
-                    "lastError",
-                    "source",
-                    "active",
-                    "installedAt",
-                    "updatedAt"
+                    "installed",
+                    "added",
+                    "enforcement"
                   ],
                   "additionalProperties": false
                 }
@@ -51212,6 +52725,302 @@
         }
       }
     },
+    "/api/admin/components/install": {
+      "post": {
+        "tags": ["componentsAdmin"],
+        "operationId": "componentsAdmin.install",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "homepage": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "permission": {
+                            "type": "string",
+                            "enum": [
+                              "members.read",
+                              "content.read",
+                              "content.write",
+                              "content.read_all",
+                              "assistant",
+                              "network",
+                              "secrets",
+                              "notifications",
+                              "media"
+                            ]
+                          },
+                          "title": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          },
+                          "description": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["permission", "title", "description"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["enabled", "disabled", "failed", "blocked", "uninstalled"]
+                    },
+                    "lastError": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": ["bundled", "upload"]
+                    },
+                    "adoptedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "installedAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "version",
+                    "description",
+                    "author",
+                    "homepage",
+                    "permissions",
+                    "status",
+                    "lastError",
+                    "source",
+                    "adoptedAt",
+                    "active",
+                    "installedAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AuthUnavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUnavailableEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string"
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "members.read",
+                        "content.read",
+                        "content.write",
+                        "content.read_all",
+                        "assistant",
+                        "network",
+                        "secrets",
+                        "notifications",
+                        "media"
+                      ]
+                    }
+                  }
+                },
+                "required": ["file", "sha256", "permissions"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/admin/components/{id}/enable": {
       "post": {
         "tags": ["componentsAdmin"],
@@ -51292,18 +53101,59 @@
                     "permissions": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "members.read",
-                          "content.read",
-                          "content.write",
-                          "content.read_all",
-                          "assistant",
-                          "network",
-                          "secrets",
-                          "notifications",
-                          "media"
-                        ]
+                        "type": "object",
+                        "properties": {
+                          "permission": {
+                            "type": "string",
+                            "enum": [
+                              "members.read",
+                              "content.read",
+                              "content.write",
+                              "content.read_all",
+                              "assistant",
+                              "network",
+                              "secrets",
+                              "notifications",
+                              "media"
+                            ]
+                          },
+                          "title": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          },
+                          "description": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["permission", "title", "description"],
+                        "additionalProperties": false
                       }
                     },
                     "status": {
@@ -51323,6 +53173,16 @@
                     "source": {
                       "type": "string",
                       "enum": ["bundled", "upload"]
+                    },
+                    "adoptedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "active": {
                       "type": "boolean"
@@ -51345,6 +53205,7 @@
                     "status",
                     "lastError",
                     "source",
+                    "adoptedAt",
                     "active",
                     "installedAt",
                     "updatedAt"
@@ -51507,18 +53368,59 @@
                     "permissions": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "members.read",
-                          "content.read",
-                          "content.write",
-                          "content.read_all",
-                          "assistant",
-                          "network",
-                          "secrets",
-                          "notifications",
-                          "media"
-                        ]
+                        "type": "object",
+                        "properties": {
+                          "permission": {
+                            "type": "string",
+                            "enum": [
+                              "members.read",
+                              "content.read",
+                              "content.write",
+                              "content.read_all",
+                              "assistant",
+                              "network",
+                              "secrets",
+                              "notifications",
+                              "media"
+                            ]
+                          },
+                          "title": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          },
+                          "description": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["permission", "title", "description"],
+                        "additionalProperties": false
                       }
                     },
                     "status": {
@@ -51538,6 +53440,16 @@
                     "source": {
                       "type": "string",
                       "enum": ["bundled", "upload"]
+                    },
+                    "adoptedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "active": {
                       "type": "boolean"
@@ -51560,6 +53472,7 @@
                     "status",
                     "lastError",
                     "source",
+                    "adoptedAt",
                     "active",
                     "installedAt",
                     "updatedAt"
@@ -51722,18 +53635,59 @@
                     "permissions": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "members.read",
-                          "content.read",
-                          "content.write",
-                          "content.read_all",
-                          "assistant",
-                          "network",
-                          "secrets",
-                          "notifications",
-                          "media"
-                        ]
+                        "type": "object",
+                        "properties": {
+                          "permission": {
+                            "type": "string",
+                            "enum": [
+                              "members.read",
+                              "content.read",
+                              "content.write",
+                              "content.read_all",
+                              "assistant",
+                              "network",
+                              "secrets",
+                              "notifications",
+                              "media"
+                            ]
+                          },
+                          "title": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          },
+                          "description": {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["en"],
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["permission", "title", "description"],
+                        "additionalProperties": false
                       }
                     },
                     "status": {
@@ -51753,6 +53707,16 @@
                     "source": {
                       "type": "string",
                       "enum": ["bundled", "upload"]
+                    },
+                    "adoptedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "active": {
                       "type": "boolean"
@@ -51775,6 +53739,7 @@
                     "status",
                     "lastError",
                     "source",
+                    "adoptedAt",
                     "active",
                     "installedAt",
                     "updatedAt"

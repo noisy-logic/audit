@@ -98,10 +98,8 @@ beforeAll(async () => {
   }
   ownerBrowser = await signedIn(owner.email, PASSWORD)
   const { file } = await buildComponent({ dir: GATEKEEPER_DIR, outDir: db.config.componentsDir })
-  const installed = await ownerBrowser.json(
-    "POST",
-    "/api/admin/components/install",
-    { file: file.slice(file.lastIndexOf("/") + 1) },
+  const installed = await ownerBrowser.installBundled(
+    file,
     await ownerBrowser.proof("components.manage", { password: PASSWORD }),
   )
   expect(installed.status).toBe(200)

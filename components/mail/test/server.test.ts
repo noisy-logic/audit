@@ -98,7 +98,7 @@ beforeAll(async () => {
   member = await addPerson(db, owner, "Mia", "member")
   ownerCookie = await signIn(origin, owner.email)
   memberCookie = await signIn(origin, member.email)
-  const installed = await api.confirmed("/api/admin/components/install", ownerCookie, { file })
+  const installed = await api.install(file, ownerCookie)
   expect(installed.status).toBe(200)
 }, 180_000)
 

@@ -78,7 +78,7 @@ const install = async (file: string, proof?: Record<string, string>) =>
   api.post(
     "/api/admin/components/install",
     ownerCookie,
-    { file },
+    { file, ...(await api.consentFor(file, ownerCookie)) },
     proof ?? (await proofHeader(origin, ownerCookie)),
   )
 
@@ -160,9 +160,7 @@ describe("managing components", () => {
   test("only the owner may list or install components", async () => {
     for (const cookie of [adminCookie, memberCookie]) {
       expect((await api.get("/api/admin/components", cookie)).status).toBe(403)
-      const refused = await api.confirmed("/api/admin/components/install", cookie, {
-        file: probeV1,
-      })
+      const refused = await api.install(probeV1, cookie)
       expect(refused.status).toBe(403)
     }
     expect(await installedOf("probe")).toBeUndefined()

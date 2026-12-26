@@ -56,7 +56,7 @@ const build = (id: string, server: string, manifest: Record<string, unknown> = {
   buildCustom(db.config.componentsDir, id, server, manifest)
 
 const install = async (file: string) => {
-  const response = await api.confirmed("/api/admin/components/install", cookie, { file })
+  const response = await api.install(file, cookie)
   expect(response.status).toBe(200)
   return (await response.json()) as { status: string }
 }

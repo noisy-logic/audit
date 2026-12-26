@@ -958,6 +958,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         if (problems.length > 0) {
           throw new Error(`Its code does not match its manifest: it ${problems.join("; it ")}`)
         }
+        entry.phase = "running"
         // Its sign-in provider, under its id, until it stops; an id taken (`builtin`) refuses it.
         if (entry.signIn !== undefined) {
           await runEffect(

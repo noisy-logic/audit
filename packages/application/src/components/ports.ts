@@ -38,6 +38,8 @@ export interface StoredComponent {
   readonly installedBy: UserId | null
   readonly installedAt: Date
   readonly updatedAt: Date
+  /** When it was taken over from a built-in feature at an upgrade; `null` when the owner installed it. */
+  readonly adoptedAt: Date | null
 }
 
 /** A checked package as it is stored. */

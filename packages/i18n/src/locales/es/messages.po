@@ -951,6 +951,11 @@ msgstr "Cuenta"
 #~ msgid "Account menu"
 #~ msgstr "Menú de cuenta"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.assistant.title"
+msgstr "Actuar como el asistente"
+
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Action"
 #~ msgstr "Acción"
@@ -2013,6 +2018,11 @@ msgstr "Cancelada"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.write.title"
+msgstr "Cambiar contenido"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
 msgid "permission.members.manage.description"
 msgstr "Cambiar el rol de los miembros, desactivarlos, cerrar sus sesiones y restablecer su contraseña o segundo factor."
 
@@ -2588,6 +2598,11 @@ msgstr "Configurar la IA"
 #~ msgid "Connection works ({0} ms)"
 #~ msgstr "La conexión funciona ({0} ms)"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.network.title"
+msgstr "Contactar otros servidores"
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Contacts other servers"
 #~ msgstr "Se comunica con otros servidores"
@@ -2920,6 +2935,11 @@ msgstr "Crear tarea"
 #: ../../apps/web/src/components/task-panel/activity.tsx
 #~ msgid "Created the task"
 #~ msgstr "Creó la tarea"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.write.description"
+msgstr "Crea y cambia proyectos, tareas, documentos, chats y eventos para la persona que lo usa."
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Creates or changes projects, tasks, docs, chats or events"
@@ -4892,6 +4912,11 @@ msgstr "Sus eventos se eliminan con él."
 #~ msgid "Keep AI conversations for (days)"
 #~ msgstr "Conservar las conversaciones con la IA durante (días)"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.secrets.title"
+msgstr "Guardar secretos"
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Keeps passwords or tokens, encrypted"
 #~ msgstr "Guarda contraseñas o tokens, cifrados"
@@ -5326,6 +5351,11 @@ msgstr "Hacer administrador"
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Make member"
 #~ msgstr "Hacer miembro"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.assistant.description"
+msgstr "Hace cambios como la IA en nombre de una persona. El historial y el registro de auditoría los muestran como de la IA; no puede dar acceso, eliminar ni editar mensajes de nadie."
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Manage access"
@@ -7249,6 +7279,11 @@ msgstr "Personas"
 #~ msgid "Permissions"
 #~ msgstr "Permisos"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permissions.enforcement"
+msgstr "Los permisos los comprueba la API del host, no un sandbox. Sin “Leer todo”, “Actuar como el asistente” o “Contactar otros servidores”, el host rechaza esas llamadas; los demás describen lo que el componente dice que hace. Su código se ejecuta dentro del servidor y puede hacer todo lo que el servidor puede: instala solo lo que confíes tanto como el propio servidor."
+
 #: ../web-core/src/graph/canvas.ts
 msgid "Person"
 msgstr "Persona"
@@ -7629,6 +7664,21 @@ msgstr "Reactivar"
 #~ msgid "Read"
 #~ msgstr "Leídas"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read.title"
+msgstr "Leer contenido"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read_all.title"
+msgstr "Leer todo"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.members.read.title"
+msgstr "Leer miembros"
+
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "read or unread"
 #~ msgstr "leída o sin leer"
@@ -7670,6 +7720,21 @@ msgstr "Leer el registro de auditoría"
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Reads projects, tasks, docs, chats or events"
 #~ msgstr "Lee proyectos, tareas, documentos, chats o eventos"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.members.read.description"
+msgstr "Lee los nombres, direcciones de correo y roles de los miembros del espacio de trabajo."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read.description"
+msgstr "Lee los proyectos, tareas, documentos, chats y eventos de la persona que lo usa."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read_all.description"
+msgstr "Lee el texto de cada elemento del espacio de trabajo, incluidos los privados, y se entera cuando cambian, para responder a cada persona solo con lo que puede leer."
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 #~ msgid "Rebalance all boards"
@@ -8558,6 +8623,11 @@ msgstr "Solo ve lo que se comparte con él; nunca tiene roles en todo el espacio
 #~ msgid "Send invite links so people can join {0}."
 #~ msgstr "Envía enlaces de invitación para que la gente se una a {0}."
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.notifications.title"
+msgstr "Enviar notificaciones"
+
 #: ../../apps/web/src/routes/forgot-password.tsx
 #~ msgid "Send reset link"
 #~ msgstr "Enviar enlace de restablecimiento"
@@ -8575,6 +8645,16 @@ msgstr "Solo ve lo que se comparte con él; nunca tiene roles en todo el espacio
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Sends notifications"
 #~ msgstr "Envía notificaciones"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.notifications.description"
+msgstr "Envía notificaciones a los miembros."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.network.description"
+msgstr "Envía solicitudes a servidores de internet y a las direcciones privadas que el operador del servidor le asignó."
 
 #: ../../apps/web/src/components/ai/generated/library.tsx
 #~ msgid "Sends: “{message}”"
@@ -9053,6 +9133,11 @@ msgstr "Almacenamiento"
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 #~ msgid "Stored on this device only."
 #~ msgstr "Guardado solo en este dispositivo."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.secrets.description"
+msgstr "Guarda contraseñas o tokens de otros servicios, cifrados."
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Storing attachments"
@@ -10460,6 +10545,11 @@ msgstr "Urgente"
 #~ msgid "Use at most {max} characters."
 #~ msgstr "Usa como máximo {max} caracteres."
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.media.title"
+msgstr "Usar cámara y micrófono"
+
 #: ../../apps/web/src/components/tags/tag-field.tsx
 #~ msgid "Use letters, digits, _ and -, with / between levels."
 #~ msgstr "Usa letras, dígitos, _ y -, con / entre niveles."
@@ -10496,6 +10586,11 @@ msgstr "Usa este enlace para restablecer tu contraseña: {url}"
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Uses the camera, microphone or screen in the browser"
 #~ msgstr "Usa la cámara, el micrófono o la pantalla en el navegador"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.media.description"
+msgstr "Usa la cámara, el micrófono o compartir pantalla en el navegador, cuando una persona lo permite."
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Vault .zip file"

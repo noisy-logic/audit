@@ -521,7 +521,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     })
   }
 
-  let phase: "register" | "active" = "active"
+  /** `running` once `start` checked its registrations against the manifest. */
+  let phase: "register" | "active" | "running" = "active"
+  /** After `start`, a registration the manifest does not declare is refused, as on the server. */
+  const lateUndeclared = (what: string, declared: boolean) => {
+    if (phase === "running" && !declared) {
+      throw new Error(`${what} after activate is not declared in its manifest`)
+    }
+  }
   let signIn: AuthProviderDefinition | undefined
   const users = new Map<string, ComponentUser>()
   const secretValues = new Map<string, string>()
@@ -1340,10 +1347,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         eventOptions?: ComponentEventOptions,
       ) => {
         const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
+        const durable = eventOptions?.durable === true
+        lateUndeclared(
+          `Event handler for ${type}`,
+          (contributes.events?.subscribe ?? []).some(
+            (event) => event.type === type && (event.durable ?? false) === durable,
+          ),
+        )
         const list = eventHandlers.get(type) ?? []
         list.push({
           handler: handler as (event: ComponentEvent<never>) => Promise<void>,
-          durable: eventOptions?.durable === true,
+          durable,
         })
         eventHandlers.set(type, list)
       },
@@ -1386,8 +1400,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     search: {
-      provide: (search) => void (provider = search),
-      rank: (ranker) => void (rankFn = ranker),
+      provide: (search) => {
+        lateUndeclared("A search provider", contributes.search !== undefined)
+        provider = search
+      },
+      rank: (ranker) => {
+        lateUndeclared("A search ranker", contributes.ranker === true)
+        rankFn = ranker
+      },
     },
     trail: {
       record: async (entry) => {
@@ -1453,21 +1473,34 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     hooks: {
-      before: (hookName, handler, hookOptions) =>
-        void beforeHooks.push({
+      before: (hookName, handler, hookOptions) => {
+        lateUndeclared(`Hook ${hookName}`, (contributes.hooks ?? []).includes(hookName))
+        beforeHooks.push({
           name: hookName,
           priority: hookOptions?.priority ?? 0,
           handler: handler as (input: never, context: never) => Promise<unknown>,
-        }),
-      transform: (transformerName, transformer) =>
-        void transformers.set(
+        })
+      },
+      transform: (transformerName, transformer) => {
+        lateUndeclared(
+          `Transformer ${transformerName}`,
+          (contributes.transformers ?? []).includes(transformerName),
+        )
+        transformers.set(
           transformerName,
           transformer as (value: never, context: never) => Promise<unknown>,
-        ),
+        )
+      },
     },
     items: {
       ...items,
-      define: (type, impl) => void itemTypes.set(type, impl),
+      define: (type, impl) => {
+        lateUndeclared(
+          `Item type ${type}`,
+          (contributes.itemTypes ?? []).some((declared) => declared.name === type),
+        )
+        itemTypes.set(type, impl)
+      },
       readableSql: () => "true",
     },
     references: {
@@ -1529,7 +1562,15 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       onRevoked: (handler) => void revokedHandlers.push(handler),
     },
     revokeDelegation,
-    cli: { command: (commandName, handler) => void cli.set(commandName, handler) },
+    cli: {
+      command: (commandName, handler) => {
+        lateUndeclared(
+          `Command ${commandName}`,
+          (contributes.cli ?? []).some((declared) => declared.name === commandName),
+        )
+        cli.set(commandName, handler)
+      },
+    },
     auth: {
       provider: (definition) => {
         if (contributes.signIn !== true || manifest.phase !== "boot") {
@@ -1558,7 +1599,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     signInProvider: () => signIn,
-    seed: (handler) => void seeds.push(handler),
+    seed: (handler) => {
+      lateUndeclared("Demo data", contributes.seed === true)
+      seeds.push(handler)
+    },
     secretValues,
     logs,
     published,
@@ -1740,6 +1784,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         await stop()
         throw new Error(`Its code does not match its manifest: it ${problems.join("; it ")}`)
       }
+      phase = "running"
       return stop
     },
     registered,

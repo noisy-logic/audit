@@ -68,7 +68,7 @@ test("an unhandled rejection in a component's background work does not end the s
   }
   const api = client(origin)
   const cookie = await signIn(origin, email)
-  expect((await api.confirmed("/api/admin/components/install", cookie, { file })).status).toBe(200)
+  expect((await api.install(file, cookie)).status).toBe(200)
   expect((await api.post("/api/components/loose-ends/fail-later", cookie)).status).toBe(202)
   // The errors fire 10 and 20 ms later; give the process time to have ended, were it to.
   await Bun.sleep(500)

@@ -300,7 +300,7 @@ beforeAll(async () => {
       reminders: [],
     }),
   )
-  const installed = await api.confirmed("/api/admin/components/install", ownerCookie, { file })
+  const installed = await api.install(file, ownerCookie)
   expect(installed.status).toBe(200)
   // Cards are answered only for keys written where the person reads: these are, for everyone.
   await json(

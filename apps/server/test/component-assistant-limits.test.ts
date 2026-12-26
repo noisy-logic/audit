@@ -55,9 +55,7 @@ beforeAll(async () => {
   running = await startServer({ ...db.config, port, url: new URL(origin) }, { gracefulStopMs: 500 })
   owner = await setupWorkspace(db)
   cookie = await signIn(origin, owner.email)
-  expect(
-    (await api.confirmed("/api/admin/components/install", cookie, { file: bundle })).status,
-  ).toBe(200)
+  expect((await api.install(bundle, cookie)).status).toBe(200)
 }, 120_000)
 
 afterAll(async () => {

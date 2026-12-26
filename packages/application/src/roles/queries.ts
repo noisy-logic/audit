@@ -27,7 +27,7 @@ import { Authz } from "../authz.ts"
 import { RoleStore } from "./ports.ts"
 
 /** A catalog message in every locale: core's titles and descriptions live in the catalogs. */
-const catalogText = (id: string): LocalizedText => {
+export const catalogText = (id: string): LocalizedText => {
   const text: Record<string, string> = {}
   for (const locale of LOCALES) text[locale] = translate(locale, { id })
   return text as LocalizedText

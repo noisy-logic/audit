@@ -131,11 +131,22 @@ export const startTestServer = async (
   const install = async (dir: string) => {
     const built = await buildComponent({ dir, outDir: db.config.componentsDir })
     const file = built.file.slice(built.file.lastIndexOf("/") + 1)
+    // As the owner does: reviewed first, then installed with every permission it asks for.
+    const inspected = await fetchAs("POST", "/api/admin/components/inspect", ownerCookie, { file })
+    if (inspected.status !== 200) return inspected
+    const consent = (await inspected.json()) as {
+      sha256: string
+      permissions: ReadonlyArray<{ permission: string }>
+    }
     return fetchAs(
       "POST",
       "/api/admin/components/install",
       ownerCookie,
-      { file },
+      {
+        file,
+        sha256: consent.sha256,
+        permissions: consent.permissions.map((entry) => entry.permission),
+      },
       await proof(ownerCookie, "components.manage"),
     )
   }

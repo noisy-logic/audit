@@ -131,11 +131,28 @@ try {
       "confirming it is the owner",
     )
     const { proof } = (await confirmed.json()) as { proof: string }
+    const inspected = await expectStatus(
+      await fetch(`${origin}/api/admin/components/inspect`, {
+        method: "POST",
+        headers: { ...json, cookie },
+        body: JSON.stringify({ file }),
+      }),
+      200,
+      `inspecting ${id}`,
+    )
+    const consent = (await inspected.json()) as {
+      sha256: string
+      permissions: ReadonlyArray<{ permission: string }>
+    }
     await expectStatus(
       await fetch(`${origin}/api/admin/components/install`, {
         method: "POST",
         headers: { ...json, cookie, "reauth-proof": proof },
-        body: JSON.stringify({ file }),
+        body: JSON.stringify({
+          file,
+          sha256: consent.sha256,
+          permissions: consent.permissions.map((entry) => entry.permission),
+        }),
       }),
       200,
       `installing ${id}`,
