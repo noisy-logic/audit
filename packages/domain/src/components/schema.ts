@@ -95,6 +95,17 @@ export const EnabledComponent = Schema.Struct({
 })
 export type EnabledComponent = typeof EnabledComponent.Type
 
+/** A person's consent that a component acts for them in its jobs, for them to review and revoke. */
+export const ComponentDelegation = Schema.Struct({
+  id: Schema.String,
+  componentId: ComponentId,
+  /** What the component said it needs it for. */
+  purpose: Schema.String,
+  createdAt: Schema.Date,
+  revokedAt: Schema.NullOr(Schema.Date),
+})
+export type ComponentDelegation = typeof ComponentDelegation.Type
+
 /**
  * The owner proves it is them again: their password, or a current two-factor code for an account
  * without one.

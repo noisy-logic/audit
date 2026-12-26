@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { ComponentId } from "@audit/domain/components/manifest"
 import {
   ComponentAdminList,
+  ComponentDelegation,
   EnabledComponent,
   InstallBundledInput,
   InstalledComponent,
@@ -13,14 +14,28 @@ import { CommandErrors, Forbidden } from "../errors.ts"
 import { Authentication } from "../http.ts"
 
 /**
- * The components running on the server, as the web client loads them. A component's own routes
- * live under `/api/components/<id>/…`, outside this contract.
+ * The components running on the server, as the web client loads them, and the signed-in person's
+ * delegations to them. A component's own routes live under `/api/components/<id>/…`, outside this
+ * contract.
  */
 export const ComponentsApi = HttpApiGroup.make("components")
   .add(
     HttpApiEndpoint.get("enabled", "/api/components", {
       success: Schema.Array(EnabledComponent),
       error: [Forbidden],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("delegations", "/api/delegations", {
+      success: Schema.Array(ComponentDelegation),
+      error: [Forbidden],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("revokeDelegation", "/api/delegations/:delegationId/revoke", {
+      params: { delegationId: Schema.String },
+      success: Schema.Void,
+      error: CommandErrors,
     }),
   )
   .middleware(Authentication)

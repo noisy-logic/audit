@@ -23,6 +23,7 @@ import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { editMessage, postMessage } from "../chat/commands.ts"
 import * as Command from "../command.ts"
+import { currentUser } from "../current-user.ts"
 import { createDoc, importDoc, renameDoc } from "../docs/commands.ts"
 import { getDoc } from "../docs/queries.ts"
 import { IdentityReads } from "../identity/ports.ts"
@@ -429,9 +430,8 @@ export const useDelegation = (componentId: ComponentId, delegationId: string) =>
 
 /** The signed-in person's delegations, for them to review and revoke. */
 export const myDelegations = Effect.gen(function* () {
-  const actor = yield* CurrentActor
-  if (actor._tag !== "user") return []
-  const rows = yield* (yield* ComponentData).listDelegations(actor.userId)
+  const userId = yield* currentUser("component.delegation.list")
+  const rows = yield* (yield* ComponentData).listDelegations(userId)
   return rows.map((row) => ({
     id: row.id,
     componentId: row.componentId,
