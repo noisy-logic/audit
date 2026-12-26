@@ -1,0 +1,114 @@
+import type { ProjectSummary } from "@audit/domain/projects/schema"
+import { roleAtLeast } from "@audit/domain/roles"
+import { LinkButton } from "@audit/kit/button"
+import { EmptyState, ErrorState } from "@audit/kit/empty"
+import { page } from "@audit/kit/recipes.ts"
+import { Skeleton } from "@audit/kit/skeleton"
+import { projectsQuery } from "@audit/web-core/queries"
+import { subscribeScopes } from "@audit/web-core/realtime/scopes"
+import { recordRecentLater } from "@audit/web-core/search"
+import { t } from "@lingui/core/macro"
+import { useQuery } from "@tanstack/solid-query"
+import FolderX from "lucide-solid/icons/folder-x"
+import {
+  createContext,
+  createEffect,
+  Match,
+  onCleanup,
+  Switch,
+  useContext,
+  type Accessor,
+  type JSX,
+} from "solid-js"
+import { usePageTitle } from "../shell/page-title.ts"
+
+const ProjectContext = createContext<Accessor<ProjectSummary>>()
+
+/** The project of the page (`/p/<key>/…`); only pages under a project layout call it. */
+export const useProject = (): Accessor<ProjectSummary> => {
+  const project = useContext(ProjectContext)
+  if (project === undefined) throw new Error("useProject outside a project page")
+  return project
+}
+
+/** What the person may do in the project: write tasks (editor and up), manage it (manager). */
+export const projectRights = (project: ProjectSummary) => ({
+  write: project.status === "active" && roleAtLeast(project.myRole ?? "viewer", "editor"),
+  manage: roleAtLeast(project.myRole ?? "viewer", "manager"),
+})
+
+/**
+ * Resolves the key in the address to one of the person's projects, keeps the project's events
+ * coming while it is open and lists it under the sidebar's recent items.
+ */
+export const ProjectScope = (props: { projectKey: string; children: JSX.Element }) => {
+  const projects = useQuery(() => projectsQuery)
+  const project = () =>
+    projects.data?.find(
+      (candidate) => candidate.key === props.projectKey && !candidate.metadataOnly,
+    )
+  createEffect(() => onCleanup(subscribeScopes([`project:${props.projectKey}`])))
+  createEffect(() => {
+    const id = project()?.id
+    if (id !== undefined) onCleanup(recordRecentLater(id))
+  })
+  return (
+    <Switch>
+      <Match when={projects.isPending}>
+        <ProjectSkeleton />
+      </Match>
+      <Match when={projects.isError && projects.data === undefined}>
+        <div class={page.frame}>
+          <ErrorState
+            page
+            title={t`The project could not load`}
+            description={t`Check your connection and try again.`}
+            onRetry={() => void projects.refetch()}
+          />
+        </div>
+      </Match>
+      <Match when={project()}>
+        {(found) => (
+          <ProjectContext.Provider value={found}>{props.children}</ProjectContext.Provider>
+        )}
+      </Match>
+      <Match when={true}>
+        <ProjectNotFound />
+      </Match>
+    </Switch>
+  )
+}
+
+const ProjectNotFound = () => {
+  usePageTitle(() => t`Project not found`)
+  return (
+    <div class={page.frame}>
+      <EmptyState
+        page
+        icon={FolderX}
+        title={t`Project not found`}
+        description={t`It may have been deleted, or you were not added to it.`}
+        actions={<LinkButton href="/projects">{t`All projects`}</LinkButton>}
+      />
+    </div>
+  )
+}
+
+/** The board's frame while the projects load: toolbar and columns where they will be. */
+export const ProjectSkeleton = () => (
+  <div aria-busy="true" class="flex min-h-0 flex-1 flex-col">
+    <div class="flex h-14.5 items-center gap-2 border-b border-line px-6 lg:px-10">
+      <Skeleton class="h-6.5 w-64" />
+      <Skeleton class="h-6.5 w-20 rounded-full" />
+    </div>
+    <div class="flex gap-3 px-6 py-4 lg:px-10">
+      {[0, 1, 2, 3].map(() => (
+        <div class="flex w-72 shrink-0 flex-col gap-2 rounded-lg bg-elevated p-2 ring-1 ring-hairline">
+          <Skeleton class="m-1 h-4 w-24" />
+          <Skeleton class="h-20 w-full rounded-lg" />
+          <Skeleton class="h-16 w-full rounded-lg" />
+        </div>
+      ))}
+    </div>
+  </div>
+)

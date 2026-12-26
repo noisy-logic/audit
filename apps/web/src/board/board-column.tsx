@@ -1,0 +1,239 @@
+import type { BoardView } from "@audit/domain/tasks/schema"
+import { BoardColumn, DropIndicator } from "@audit/kit/board"
+import type { MenuEntry } from "@audit/kit/menu"
+import { cx, fieldInput } from "@audit/kit/recipes.ts"
+import { Skeleton } from "@audit/kit/skeleton"
+import { useStrings } from "@audit/kit/strings"
+import { t } from "@lingui/core/macro"
+import { createVirtualizer } from "@tanstack/solid-virtual"
+import Plus from "lucide-solid/icons/plus"
+import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js"
+import type { BoardDrag } from "./drag.ts"
+
+type Column = BoardView["columns"][number]
+
+/** A card's height before it is measured: a one-line title and its facts. */
+const ESTIMATE = 88
+/** Space between cards, kept inside each item so the list measures it. */
+const GAP = 8
+/** Cards left before the end of what is loaded when the next page is asked for. */
+const AHEAD = 10
+
+export interface ColumnViewProps {
+  readonly column: Column
+  /** The column's card ids in order. */
+  readonly ids: ReadonlyArray<string>
+  readonly collapsed: boolean
+  readonly onCollapsedChange: (collapsed: boolean) => void
+  readonly entries?: ReadonlyArray<MenuEntry>
+  readonly editable: boolean
+  readonly drag: BoardDrag
+  readonly card: (id: string) => JSX.Element
+  /** Scrolls a card into view (it may not be drawn yet in a long column). */
+  readonly exposeReveal: (reveal: (id: string) => void) => void
+  readonly onQuickAdd: (title: string) => Promise<unknown>
+  /** The quick add field, for the `c` key. */
+  readonly quickAddRef: (element: HTMLInputElement) => void
+  readonly onQuickAddEscape: () => void
+  readonly onLoadMore: () => void
+  readonly loadingMore: boolean
+}
+
+/**
+ * A column of the board: the kit's tray with its count and limit, collapse, the column menu, the
+ * cards as a list that draws only what is in view (thousands of cards stay fast), and the quick
+ * add field at the bottom. While a card is carried over it, a line shows where it will land.
+ */
+export const ColumnView = (props: ColumnViewProps) => {
+  const strings = useStrings()
+  let scroller: HTMLDivElement | undefined
+  let section: HTMLDivElement | undefined
+  const virtualizer = createVirtualizer({
+    get count() {
+      return props.ids.length
+    },
+    getScrollElement: () => scroller ?? null,
+    estimateSize: () => ESTIMATE + GAP,
+    getItemKey: (index) => props.ids[index] ?? index,
+    overscan: 6,
+  })
+
+  onMount(() => {
+    if (section === undefined || scroller === undefined) return
+    const stop = props.drag.registerColumn(props.column.id, {
+      section,
+      scroller,
+      items: () =>
+        virtualizer.measurementsCache.map((item) => ({
+          id: String(item.key),
+          start: item.start,
+          end: item.end - GAP,
+        })),
+    })
+    onCleanup(stop)
+  })
+  props.exposeReveal((id) => {
+    const index = props.ids.indexOf(id)
+    if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
+  })
+
+  // The next page loads before the last loaded card comes into view.
+  createEffect(() => {
+    const last = virtualizer.getVirtualItems().at(-1)
+    if (last === undefined || props.column.nextCursor === null || props.loadingMore) return
+    if (last.index >= props.ids.length - AHEAD) props.onLoadMore()
+  })
+
+  const over = () => {
+    const state = props.drag.state()
+    return state?.over?.column === props.column.id ? state : undefined
+  }
+  /** Where the landing line sits: above the card it is before, else under the last card. */
+  const lineTop = () => {
+    const state = over()
+    if (state === undefined || state.ids.length > 1) return undefined
+    const items = virtualizer.measurementsCache.filter(
+      (item) => !state.ids.includes(String(item.key)),
+    )
+    const before = state.over?.before
+    if (before !== null && before !== undefined) {
+      const item = virtualizer.measurementsCache.find((candidate) => candidate.key === before)
+      return item === undefined ? undefined : Math.max(0, item.start - GAP / 2 - 1)
+    }
+    const last = items.at(-1)
+    return last === undefined ? 0 : last.end - GAP / 2 - 1
+  }
+
+  return (
+    <div
+      ref={section}
+      data-column-id={props.column.id}
+      class={cx(
+        "flex max-h-full min-h-0 shrink-0 rounded-lg",
+        over() !== undefined && over()?.ids.length !== 1 && "ring-2 ring-focus",
+      )}
+    >
+      <BoardColumn
+        title={props.column.name}
+        count={props.column.taskCount}
+        limit={props.column.wipLimit ?? undefined}
+        collapsed={props.collapsed}
+        onCollapsedChange={props.onCollapsedChange}
+        entries={props.entries}
+        class="max-h-full"
+        scrollRef={(element) => (scroller = element)}
+        empty={
+          <Show when={over() === undefined} fallback={<DropIndicator class="mx-1 my-3" />}>
+            <p class="rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-fg-subtle">
+              {props.editable ? t`No tasks. Drop one here or add one below.` : strings.noTasks}
+            </p>
+          </Show>
+        }
+        footer={
+          <Show when={props.editable}>
+            <QuickAdd
+              column={props.column.name}
+              onAdd={props.onQuickAdd}
+              ref={props.quickAddRef}
+              onEscape={props.onQuickAddEscape}
+            />
+          </Show>
+        }
+      >
+        <ul
+          class="relative w-full shrink-0"
+          style={{ height: `${virtualizer.getTotalSize()}px` }}
+          aria-label={props.column.name}
+        >
+          {/* Rows are keyed by card, not by the virtualizer's item objects (new on every
+              measure): a card keeps its element, and the focus in it, while the list moves. */}
+          <For each={virtualizer.getVirtualItems().map((row) => String(row.key))}>
+            {(id) => {
+              const row = () => virtualizer.getVirtualItems().find((item) => item.key === id)
+              return (
+                <li
+                  data-index={row()?.index}
+                  ref={(element) => queueMicrotask(() => virtualizer.measureElement(element))}
+                  aria-setsize={props.column.taskCount}
+                  aria-posinset={(row()?.index ?? 0) + 1}
+                  class="absolute inset-x-0 top-0"
+                  style={{
+                    transform: `translateY(${row()?.start ?? 0}px)`,
+                    "padding-bottom": `${GAP}px`,
+                  }}
+                >
+                  {props.card(id)}
+                </li>
+              )
+            }}
+          </For>
+          <Show when={lineTop()}>
+            {(top) => (
+              <li aria-hidden="true" class="absolute inset-x-0" style={{ top: `${top()}px` }}>
+                <DropIndicator />
+              </li>
+            )}
+          </Show>
+        </ul>
+        <Show when={props.column.nextCursor !== null}>
+          <div class="flex flex-col gap-2" aria-hidden="true">
+            <Skeleton class="h-20 w-full rounded-lg" />
+          </div>
+        </Show>
+      </BoardColumn>
+    </div>
+  )
+}
+
+/** "Add a task" at the bottom of a column: Enter adds, the field stays for the next one. */
+const QuickAdd = (props: {
+  column: string
+  onAdd: (title: string) => Promise<unknown>
+  ref: (element: HTMLInputElement) => void
+  onEscape: () => void
+}) => {
+  const strings = useStrings()
+  const [value, setValue] = createSignal("")
+  const [busy, setBusy] = createSignal(false)
+  return (
+    <div
+      class={cx(
+        "flex h-9 items-center gap-2 rounded-lg px-2.5 text-fg-subtle hover:bg-tint pointer-coarse:min-h-11",
+        "focus-within:bg-surface focus-within:text-fg focus-within:shadow-[inset_0_0_0_1.5px_var(--focus)]",
+      )}
+    >
+      <Plus size={16} aria-hidden="true" class="shrink-0" />
+      <input
+        ref={props.ref}
+        value={value()}
+        aria-label={strings.addTo(props.column)}
+        placeholder={t`Add a task`}
+        maxLength={300}
+        aria-busy={busy() || undefined}
+        class={cx(fieldInput, "text-base")}
+        onInput={(event) => setValue(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault()
+            setValue("")
+            props.onEscape()
+            return
+          }
+          if (event.key !== "Enter" || event.isComposing) return
+          event.preventDefault()
+          const title = value().trim()
+          if (title === "" || busy()) return
+          setBusy(true)
+          setValue("")
+          void props.onAdd(title).then(
+            () => setBusy(false),
+            () => {
+              setBusy(false)
+              setValue(title)
+            },
+          )
+        }}
+      />
+    </div>
+  )
+}

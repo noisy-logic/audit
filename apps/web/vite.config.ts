@@ -1,7 +1,10 @@
 import { lingui } from "@lingui/vite-plugin"
+import tailwindcss from "@tailwindcss/vite"
+import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import { fileURLToPath, URL } from "node:url"
 import { defineConfig, type Plugin, type ProxyOptions } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
+import solid from "vite-plugin-solid"
 import { heavyPageFiles, lazyLibraryFiles, type BuiltFile } from "./precache.ts"
 import { routePreload } from "./route-preload.ts"
 
@@ -56,7 +59,12 @@ const proxy = {
 
 export default defineConfig({
   plugins: [
+    // Each page is its own chunk (`?tsr-split=component`), which `route-preload.ts` reads.
+    tanstackRouter({ target: "solid", autoCodeSplitting: true }),
+    // Macros are expanded before Solid compiles the JSX.
     ...lingui({ macroTransform: true, configPath: linguiConfigPath }),
+    solid(),
+    tailwindcss(),
     findLazyFiles,
     routePreload(),
     VitePWA({

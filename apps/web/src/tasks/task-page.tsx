@@ -1,0 +1,55 @@
+import { Breadcrumbs } from "@audit/kit/page"
+import { cx, page } from "@audit/kit/recipes.ts"
+import { boardViewQuery, labelsQuery, membersQuery } from "@audit/web-core/queries"
+import { t } from "@lingui/core/macro"
+import { useQuery } from "@tanstack/solid-query"
+import FolderKanban from "lucide-solid/icons/folder-kanban"
+import { projectRights, useProject } from "../projects/project-context.tsx"
+import { usePageTitle } from "../shell/page-title.ts"
+import { useTopBar } from "../shell/top-bar.tsx"
+import { TaskDetailView } from "./task-detail.tsx"
+import { TaskLoader } from "./task-loader.tsx"
+
+/** A task on a page of its own: the address to share; the board opens it in its side panel. */
+export const TaskPage = (props: { number: number; comment?: string }) => {
+  const project = useProject()
+  const members = useQuery(() => membersQuery)
+  const labels = useQuery(() => labelsQuery(project().id))
+  const board = useQuery(() => ({
+    ...boardViewQuery(project().defaultBoardId ?? ("" as never), {}),
+    enabled: project().defaultBoardId !== null,
+  }))
+  const key = () => `${project().key}-${props.number}`
+  usePageTitle(() => key())
+  useTopBar({
+    crumbs: () => (
+      <Breadcrumbs
+        label={t`Breadcrumb`}
+        type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
+        object={`${project().key} ${project().name}`}
+        objectHref={`/p/${project().key}/board`}
+        page={key()}
+      />
+    ),
+    phone: { title: key(), back: { label: t`Board`, href: `/p/${project().key}/board` } },
+  })
+  return (
+    <div class={cx(page.frame, page.form, "flex flex-col gap-4")}>
+      <h1 class="sr-only" tabIndex={-1} data-route-focus="">
+        {key()}
+      </h1>
+      <TaskLoader project={project()} number={props.number}>
+        {(task) => (
+          <TaskDetailView
+            task={task()}
+            projectWritable={projectRights(project()).write}
+            members={members.data ?? []}
+            labels={labels.data ?? []}
+            columns={board.data?.columns ?? []}
+            comment={props.comment}
+          />
+        )}
+      </TaskLoader>
+    </div>
+  )
+}

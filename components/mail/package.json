@@ -6,7 +6,7 @@
   "type": "module",
   "dependencies": {
     "@audit/component-sdk": "workspace:*",
-    "@tanstack/query-core": "5.108.0",
+    "@tanstack/query-core": "5.108.10",
     "htmlparser2": "12.0.0",
     "imapflow": "2.15.2",
     "nodemailer": "11.1.0",

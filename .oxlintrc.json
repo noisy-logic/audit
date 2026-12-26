@@ -18,10 +18,15 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": [".claude/**", "**/dist/**", "packages/db/drizzle/**"],
+  "ignorePatterns": [
+    ".claude/**",
+    "**/dist/**",
+    "packages/db/drizzle/**",
+    "apps/web/src/routeTree.gen.ts"
+  ],
   "overrides": [
     {
-      "files": ["packages/kit/**/*.tsx"],
+      "files": ["packages/kit/**/*.tsx", "apps/web/src/**/*.tsx"],
       "jsPlugins": ["eslint-plugin-solid"],
       "plugins": ["typescript", "unicorn", "oxc", "import", "jsx-a11y"],
       "rules": {
@@ -45,7 +50,7 @@
       }
     },
     {
-      "files": ["packages/kit/test/**"],
+      "files": ["packages/kit/test/**", "apps/web/src/**/*.test.tsx"],
       "rules": {
         "solid/reactivity": "off"
       }

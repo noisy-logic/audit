@@ -20,11 +20,11 @@
   "exclude": [
     "**/node_modules",
     "**/dist",
-    // Browser code: checked with apps/web.
+    // Browser code: checked with its own tsconfig.
     "packages/web-core",
     // Solid JSX and the DOM: checked with its own tsconfig.
     "packages/kit",
-    // The components' browser modules: checked with apps/web.
+    // The components' browser modules: checked with packages/web-core.
     "components/mail/src/web",
     "components/mail/test/web",
     "components/calendar/src/web",

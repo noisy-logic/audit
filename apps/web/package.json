@@ -11,16 +11,28 @@
     "e2e": "bunx --bun playwright test"
   },
   "dependencies": {
+    "@audit/domain": "workspace:*",
     "@audit/i18n": "workspace:*",
+    "@audit/kit": "workspace:*",
     "@audit/web-core": "workspace:*",
-    "@lingui/core": "6.12.0"
+    "@lingui/core": "6.13.0",
+    "@tanstack/query-core": "5.108.10",
+    "@tanstack/solid-query": "5.108.10",
+    "@tanstack/solid-router": "1.171.1",
+    "@tanstack/solid-virtual": "3.14.4",
+    "lucide-solid": "1.96.0",
+    "solid-js": "1.9.21"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@lingui/vite-plugin": "6.12.0",
+    "@axe-core/playwright": "4.14.0",
+    "@lingui/vite-plugin": "6.13.0",
     "@playwright/test": "1.65.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/router-plugin": "1.170.3",
+    "tailwindcss": "4.3.5",
     "vite": "8.3.8",
     "vite-plugin-pwa": "2.0.0",
+    "vite-plugin-solid": "2.11.17",
     "workbox-expiration": "7.4.1",
     "workbox-precaching": "7.4.1",
     "workbox-routing": "7.4.1",

@@ -2,18 +2,15 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "bun"]
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "types": ["vite/client", "bun"],
+    // Solid components forward optional props as `undefined` (`disabled={props.disabled}`), and
+    // Kobalte's prop types (through the kit) do not accept it under this flag.
+    "exactOptionalPropertyTypes": false
   },
   "include": [
     "src",
-    "../../packages/web-core/src",
-    "../../packages/web-core/test",
-    "../../packages/i18n/src",
-    "../../components/mail/src/web",
-    "../../components/mail/test/web",
-    "../../components/calendar/src/web",
-    "../../components/calendar/test/web",
-    "../../components/mail/test/support/hoodiecrow.d.ts",
     "vite.config.ts",
     "compress.ts",
     "compress.test.ts",
@@ -22,6 +19,7 @@
     "route-preload.ts",
     "route-preload.test.ts",
     "playwright.config.ts",
-    "e2e"
+    "e2e",
+    "../../components/mail/test/support/hoodiecrow.d.ts"
   ]
 }

@@ -12,6 +12,8 @@
     "../i18n/src",
     "../../components/mail/src/web",
     "../../components/mail/test/web",
+    "../../components/calendar/src/web",
+    "../../components/calendar/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts"
   ]
 }

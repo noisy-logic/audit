@@ -1,0 +1,26 @@
+import { createQueryClient } from "@audit/web-core/query-client"
+import { createRouter } from "@tanstack/solid-router"
+import { NotFoundPage, RouteError } from "./shell/route-states.tsx"
+import { routeTree } from "./routeTree.gen.ts"
+
+/** The app's one query cache: realtime events, the board and every page share it. */
+export const queryClient = createQueryClient()
+
+export const router = createRouter({
+  routeTree,
+  context: { queryClient },
+  // Hovering or focusing a link starts its page's code and data downloading.
+  defaultPreload: "intent",
+  // The query cache decides what is fresh; the router keeps no loader data of its own.
+  defaultPreloadStaleTime: 0,
+  defaultErrorComponent: RouteError,
+  defaultNotFoundComponent: NotFoundPage,
+  scrollRestoration: true,
+  scrollToTopSelectors: ["#main"],
+})
+
+declare module "@tanstack/solid-router" {
+  interface Register {
+    router: typeof router
+  }
+}

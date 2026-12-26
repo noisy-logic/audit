@@ -1,0 +1,160 @@
+import type { TaskCard } from "@audit/domain/tasks/schema"
+import { BoardCard } from "@audit/kit/board"
+import { ContextMenu, Menu, type MenuEntry } from "@audit/kit/menu"
+import { cx, iconButton } from "@audit/kit/recipes.ts"
+import { t } from "@lingui/core/macro"
+import Ellipsis from "lucide-solid/icons/ellipsis"
+import GripVertical from "lucide-solid/icons/grip-vertical"
+import Square from "lucide-solid/icons/square"
+import SquareCheck from "lucide-solid/icons/square-check"
+import { Show } from "solid-js"
+import { dueLabel } from "./dates.ts"
+
+export interface TaskCardViewProps {
+  readonly task: TaskCard
+  /** Names of the assignees, by user id. */
+  readonly people: (userIds: ReadonlyArray<string>) => ReadonlyArray<{ name: string }>
+  /** Names of the labels, by label id. */
+  readonly labelNames: (labelIds: ReadonlyArray<string>) => ReadonlyArray<string>
+  /** The card is the board's tab stop (one card is). */
+  readonly active: boolean
+  readonly selected: boolean
+  /** Open in the side panel. */
+  readonly open: boolean
+  /** Carried in a drag: it stays in place, faded. */
+  readonly carried: boolean
+  readonly editable: boolean
+  readonly menu: () => ReadonlyArray<MenuEntry>
+  readonly onMenuOpen: () => void
+  readonly onOpen: () => void
+  readonly onFocus: () => void
+  readonly onTitleKey: (event: KeyboardEvent) => void
+  readonly onSelectedChange: (selected: boolean) => void
+  readonly onPress: (event: PointerEvent, item: HTMLElement, fromGrip: boolean) => void
+  readonly onGripKey: (event: KeyboardEvent) => void
+  readonly onGripBlur: () => void
+}
+
+/** Tags shown on a card before "+N". */
+const SHOWN_TAGS = 3
+
+/**
+ * A card of the board: the kit's card (title first; key, priority, due date and counts on one
+ * line) with a grip, a select box and the task's menu, which show on hover and focus. The title
+ * opens the task; right click and Shift+F10 open the same menu as "…".
+ */
+export const TaskCardView = (props: TaskCardViewProps) => {
+  let item: HTMLDivElement | undefined
+  const tags = () => {
+    const all = [...props.labelNames(props.task.labels), ...props.task.tags.map((tag) => `#${tag}`)]
+    return [
+      ...all.slice(0, SHOWN_TAGS).map((label) => ({ label })),
+      ...(all.length > SHOWN_TAGS ? [{ label: `+${all.length - SHOWN_TAGS}` }] : []),
+    ]
+  }
+  const tabIndex = () => (props.active ? 0 : -1)
+  const control = cx(iconButton("ghost", "xs"), "pointer-coarse:size-8")
+  return (
+    <ContextMenu entries={props.menu()} class="block">
+      <div
+        ref={item}
+        class={cx("rounded-lg", props.carried && "opacity-40")}
+        onPointerDown={(event) => {
+          if (
+            !props.editable ||
+            (event.target instanceof Element && event.target.closest("[data-control]") !== null)
+          )
+            return
+          props.onPress(event, item as HTMLElement, false)
+        }}
+        onContextMenu={() => props.onMenuOpen()}
+      >
+        <BoardCard
+          taskKey={props.task.key}
+          title={props.task.title}
+          selected={props.selected || props.open}
+          priority={props.task.priority === "none" ? undefined : props.task.priority}
+          due={dueLabel(props.task)}
+          people={props.people(props.task.assignees)}
+          comments={props.task.commentCount}
+          checklist={
+            props.task.subtaskCount > 0
+              ? { done: props.task.subtasksDone, total: props.task.subtaskCount }
+              : undefined
+          }
+          tags={tags()}
+          titleButton={{
+            id: `board-card-${props.task.id}`,
+            tabIndex: tabIndex(),
+            "data-card-title": "",
+            "aria-current": props.open ? "true" : undefined,
+            onFocus: () => props.onFocus(),
+            onKeyDown: (event) => props.onTitleKey(event),
+            onClick: () => props.onOpen(),
+          }}
+          controls={
+            <>
+              <Show when={props.editable}>
+                <button
+                  type="button"
+                  data-control=""
+                  data-grip=""
+                  data-grip-for={props.task.id}
+                  tabIndex={tabIndex()}
+                  aria-label={t`Drag ${props.task.key}`}
+                  aria-roledescription={t`draggable card`}
+                  class={cx(control, "cursor-grab touch-none")}
+                  onPointerDown={(event) => {
+                    event.stopPropagation()
+                    props.onPress(event, item as HTMLElement, true)
+                  }}
+                  onKeyDown={(event) => {
+                    props.onGripKey(event)
+                  }}
+                  onBlur={() => props.onGripBlur()}
+                >
+                  <GripVertical size={14} aria-hidden="true" />
+                </button>
+              </Show>
+              <button
+                type="button"
+                role="checkbox"
+                data-control=""
+                tabIndex={tabIndex()}
+                aria-checked={props.selected}
+                aria-label={t`Select ${props.task.key}`}
+                class={control}
+                onClick={() => props.onSelectedChange(!props.selected)}
+              >
+                {props.selected ? (
+                  <SquareCheck size={14} aria-hidden="true" class="text-accent" />
+                ) : (
+                  <Square size={14} aria-hidden="true" />
+                )}
+              </button>
+              <Menu
+                placement="bottom-end"
+                entries={props.menu()}
+                onOpenChange={(open) => {
+                  if (open) props.onMenuOpen()
+                }}
+                trigger={(trigger) => (
+                  <button
+                    {...trigger}
+                    type="button"
+                    data-control=""
+                    tabIndex={tabIndex()}
+                    aria-label={t`Actions for ${props.task.key}`}
+                    class={control}
+                  >
+                    <Ellipsis size={14} aria-hidden="true" />
+                  </button>
+                )}
+              />
+            </>
+          }
+        />
+      </div>
+    </ContextMenu>
+  )
+}

@@ -10,7 +10,7 @@
   ],
   "type": "module",
   "scripts": {
-    "typecheck": "bunx --bun effect-tsgo tsc -p tsconfig.json && bunx --bun effect-tsgo tsc -p apps/web/tsconfig.json && bunx --bun effect-tsgo tsc -p packages/kit/tsconfig.json",
+    "typecheck": "bunx --bun effect-tsgo tsc -p tsconfig.json && bunx --bun effect-tsgo tsc -p packages/web-core/tsconfig.json && bunx --bun effect-tsgo tsc -p apps/web/tsconfig.json && bunx --bun effect-tsgo tsc -p packages/kit/tsconfig.json",
     "lint": "oxlint && bun packages/kit/style-check.ts",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
