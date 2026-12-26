@@ -222,7 +222,12 @@ identity nobody is linked to all get the same answer, recorded as a failure, als
 password is right and the provider asks for a second step: core checks the person the provider
 names before the step (the password service names them; Better Auth cannot before the step, so
 there core goes by the address typed, and its own site answers the same question). Sign-ins, failures, sign-outs, revocations,
-resets, links, recovery links and switches are recorded.
+resets, links, recovery links and switches are recorded. So is a redirect the provider refuses (a
+token that does not check out, another issuer, someone its allow-list leaves out, a callback on
+another issuer's path): as a failed sign-in (`auth.sign_in_failed`, naming the provider and
+issuer), or for a confirmation or a test as a refused confirmation of the person it belongs to
+(`auth.reauthentication_failed`). A session the provider ended there is recorded as the server's
+own act when it ends here (`auth.session_ended`).
 
 ### Second factor
 

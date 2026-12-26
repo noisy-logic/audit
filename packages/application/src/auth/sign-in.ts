@@ -196,9 +196,17 @@ const establish = Command.make("auth.signed_in", {
     }),
 })
 
-/** An audit entry for a refused attempt that never reached a person. */
+/**
+ * An audit entry for a refused attempt that never reached a person: a wrong password, or a
+ * redirect the provider refused (`issuer` and `reason` name which).
+ */
 const recordFailure = Command.make("auth.sign_in_failed", {
-  input: Schema.Struct({ provider: Schema.String, email: Schema.NullOr(Schema.String) }),
+  input: Schema.Struct({
+    provider: Schema.String,
+    email: Schema.NullOr(Schema.String),
+    issuer: Schema.optional(Schema.String),
+    reason: Schema.optional(Schema.String),
+  }),
   output: Schema.Void,
   idempotent: false,
   authorize: () => Effect.void,
@@ -207,6 +215,12 @@ const recordFailure = Command.make("auth.sign_in_failed", {
 
 const failed = (provider: string, email: string | null) =>
   recordFailure.execute({ provider, email }).pipe(Effect.orDie)
+
+/** Records a redirect sign-in the provider refused, which names nobody. */
+export const redirectRefused = (provider: string, issuer: string, reason: string) =>
+  recordFailure
+    .execute({ provider, email: null, issuer, reason })
+    .pipe(Effect.orDie, Effect.provideService(CurrentActor, SYSTEM))
 
 /**
  * The person behind a provider's answer, as a session. Shared by every way of signing in: the

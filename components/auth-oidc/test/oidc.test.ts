@@ -160,6 +160,13 @@ const apply = async (values: Record<string, unknown>) => {
   expect((await signIn(ownerBrowser, owner.email)).location).toBe("/")
 }
 
+/** Audit entries of `action` the provider's refusals wrote. */
+const refusals = async (action: string) =>
+  (
+    await db.superuser`select count(*)::int as n from trail_events
+      where action = ${action} and meta->'details'->>'reason' like '%refused by the provider%'`
+  )[0].n as number
+
 const check = async () =>
   (
     await ownerBrowser.json<{
@@ -243,6 +250,7 @@ describe("what is refused", () => {
       ["a key it does not publish", { signing: "unpublished-key" }],
       ["expired", { expired: true }],
     ]
+    const before = await refusals("auth.sign_in_failed")
     for (const [name, misbehaviour] of cases) {
       expect({ name, ...(await signInWhile(misbehaviour)) }).toEqual({
         name,
@@ -250,6 +258,8 @@ describe("what is refused", () => {
         me: 401,
       })
     }
+    // Each one is in the audit trail, though it names nobody.
+    expect((await refusals("auth.sign_in_failed")) - before).toBe(cases.length)
     // And it still works when the issuer behaves.
     expect((await signInWhile({})).location).toBe("/")
   })
@@ -393,6 +403,7 @@ describe("keys, second factors and confirming", () => {
     expect(asked.authorization.get("max_age")).toBe("0")
     expect(asked.location).toMatch(/^\/settings#reauth=[\w-]+$/)
 
+    const before = await refusals("auth.reauthentication_failed")
     issuer.misbehave({ authTimeAgo: 600 })
     try {
       const stale = await flow(ownerBrowser, owner.email, {
@@ -401,6 +412,7 @@ describe("keys, second factors and confirming", () => {
         returnTo: "/settings",
       })
       expect(stale.location).toBe("/settings#error=refused")
+      expect((await refusals("auth.reauthentication_failed")) - before).toBe(1)
     } finally {
       issuer.misbehave({})
     }

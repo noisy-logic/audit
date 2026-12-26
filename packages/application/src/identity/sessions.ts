@@ -7,9 +7,10 @@
  * Sessions of a provider that can end its own sessions (`revalidate`) are asked about again in the
  * background, one call at a time per session; past `revalidate_after` a request asks inline, and a
  * provider that does not answer makes it a 503, never a sign-out. Socket rechecks read the row
- * alone and close a socket whose session needs asking: the reconnect asks.
+ * alone and close a socket whose session needs asking: the reconnect asks. A session the provider
+ * ended is revoked and recorded (`auth.session_ended`) in one transaction.
  */
-import type { Actor } from "@audit/domain/actor"
+import { type Actor, CurrentActor } from "@audit/domain/actor"
 import type { SessionScope } from "@audit/domain/auth/schema"
 import { AuthUnavailable, Unauthorized } from "@audit/domain/errors"
 import {
@@ -17,9 +18,9 @@ import {
   policyRequiresTwoFactor,
   type WorkspaceSettings,
 } from "@audit/domain/identity/schema"
-import type { UserId } from "@audit/domain/ids"
+import { UserId } from "@audit/domain/ids"
 import { isPrivileged } from "@audit/domain/permissions"
-import { Context, Effect, Layer, Redacted } from "effect"
+import { Context, Effect, Layer, Redacted, Schema } from "effect"
 import { AuthStore, type SessionLookup, type SessionRecord } from "../auth/ports.ts"
 import { AuthProviders } from "../auth/provider.ts"
 import { openSettings } from "../auth/provider-settings.ts"
@@ -34,8 +35,12 @@ import {
   sessionCookieName,
 } from "../auth/cookies.ts"
 import { Authz } from "../authz.ts"
+import * as Command from "../command.ts"
 import { AppConfig } from "../shared/config.ts"
+import type { EventBus } from "../shared/event-bus.ts"
 import { Secrets } from "../shared/secrets.ts"
+import type { Transactions } from "../shared/transactions.ts"
+import { record, type TrailStore } from "../trail.ts"
 import { sha256Hex } from "../shared/tokens.ts"
 import { IdentityReads } from "./ports.ts"
 
@@ -135,6 +140,24 @@ export const clearSessionCookie = Effect.gen(function* () {
   return serializeCookie(config.url, sessionCookieName(config.url), "", 0)
 })
 
+/** A session its provider says ended there: revoked here, with its audit entry. */
+const endedAtProvider = Command.make("auth.session_ended", {
+  input: Schema.Struct({ sessionId: Schema.String, userId: UserId, provider: Schema.String }),
+  output: Schema.Void,
+  idempotent: false,
+  authorize: () => Effect.void,
+  run: ({ sessionId, userId, provider }) =>
+    Effect.gen(function* () {
+      yield* (yield* AuthStore).revokeSession(sessionId, new Date())
+      yield* record({
+        action: "auth.session_ended",
+        entityId: userId,
+        entityType: "user",
+        details: { provider, reason: "ended_at_provider" },
+      })
+    }),
+})
+
 export const sessionsLayer = Layer.effect(
   Sessions,
   Effect.gen(function* () {
@@ -144,6 +167,10 @@ export const sessionsLayer = Layer.effect(
     const config = yield* AppConfig
     const providers = yield* AuthProviders
     const secrets = yield* Secrets
+    // What recording an ended session needs, from the layer's own context: `resolve` has none.
+    const commands = yield* Effect.context<
+      Transactions | Command.IdempotencyStore | TrailStore | EventBus | AuthStore | Secrets
+    >()
     const secret = Redacted.value(config.secretKey)
     const cookieName = sessionCookieName(config.url)
     /** Sessions whose provider is being asked right now: one call in flight per session. */
@@ -205,7 +232,13 @@ export const sessionsLayer = Layer.effect(
             new Date(Date.now() + provider.revalidateEverySeconds * 1000),
           )
         } else {
-          yield* store.revokeSession(session.id, new Date())
+          yield* endedAtProvider
+            .execute({ sessionId: session.id, userId: session.userId, provider: provider.id })
+            .pipe(
+              Effect.orDie,
+              Effect.provideService(CurrentActor, { _tag: "system", reason: "auth" }),
+              Effect.provideContext(commands),
+            )
         }
         return answer
       })

@@ -13,6 +13,9 @@
  * - A provider whose identity comes from a session the browser already held (`confirmSignIn`)
  *   signs nobody in at the callback: the identity waits, sealed in a cookie for 5 minutes, until
  *   the person saw whom it continues as and confirmed.
+ * - A callback the provider refuses (a bad token, another issuer, someone its allow-list leaves
+ *   out) or that comes back to another issuer's path is recorded: a sign-in as a failed sign-in,
+ *   a confirmation or test as a refused confirmation of the person it belongs to.
  */
 import type {
   ReauthAction,
@@ -22,10 +25,12 @@ import type {
   RedirectStarted,
   SignInResult,
 } from "@audit/domain/auth/schema"
+import { CurrentActor } from "@audit/domain/actor"
 import { Forbidden, Unauthorized, ValidationError } from "@audit/domain/errors"
 import { LocalPath } from "@audit/domain/auth/schema"
 import { Effect, Schema } from "effect"
 import type { UserId } from "@audit/domain/ids"
+import type { WorkspaceRole } from "@audit/domain/roles"
 import { createHash } from "node:crypto"
 import { AppConfig } from "../shared/config.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
@@ -44,12 +49,13 @@ import {
   type ProvenIdentity,
   redirectCallbackPath,
 } from "./provider.ts"
-import { issueProof } from "./reauth.ts"
+import { issueProof, recordRefusedConfirmation } from "./reauth.ts"
 import {
   addressKey,
   CREDENTIALS_REFUSED,
   finishSignIn,
   type Issued,
+  redirectRefused,
   SIGN_IN_BUCKET,
   type SignInRequest,
   signInAs,
@@ -77,7 +83,7 @@ interface PendingContinue {
 export interface FlowOwner {
   readonly userId: UserId
   readonly sessionId: string
-  readonly role: string
+  readonly role: WorkspaceRole
 }
 
 const isLocalPath = Schema.is(LocalPath)
@@ -234,8 +240,6 @@ export const finishRedirect = (
     const failBack = (error: string) => fail(data.purpose === "sign_in" ? "/sign-in" : back, error)
     const browsers = cookieValues(request.headers, flowCookieName(config.url)).map(sha256Hex)
     if (!browsers.includes(data.browser)) return failBack("browser")
-    const callbackPath = redirectCallbackPath(data.provider, data.issuer)
-    if (path !== callbackPath) return failBack("refused")
     const auth = yield* store.state()
     if (flow.authEpoch !== auth.epoch) return failBack("expired")
     if (
@@ -244,6 +248,25 @@ export const finishRedirect = (
     ) {
       return failBack("session")
     }
+    /** A refusal for the provider's reason, recorded; past the session check, the owner is known. */
+    const refused = (reason: string) =>
+      Effect.as(
+        data.purpose === "sign_in" || current === null
+          ? redirectRefused(data.provider, data.issuer, reason)
+          : recordRefusedConfirmation(
+              data.action ?? "auth.settings",
+              `The ${data.purpose === "test" ? "test sign-in" : "sign-in"} was refused: ${reason}`,
+            ).pipe(
+              Effect.provideService(CurrentActor, {
+                _tag: "user",
+                userId: current.userId,
+                role: current.role,
+              }),
+            ),
+        failBack("refused"),
+      )
+    const callbackPath = redirectCallbackPath(data.provider, data.issuer)
+    if (path !== callbackPath) return yield* refused("another issuer's callback path")
     const provider: AuthProvider | undefined = providers.get(data.provider)
     if (provider?.redirect === undefined) return failBack("unavailable")
     const { settings, digest } = yield* flowProvider(data.purpose, data.provider)
@@ -257,7 +280,8 @@ export const finishRedirect = (
       authenticatedAfter: data.purpose === "reauthenticate" ? flow.createdAt : null,
       request,
     })
-    if (identity === null || identity.issuer !== data.issuer) return failBack("refused")
+    if (identity === null) return yield* refused("refused by the provider")
+    if (identity.issuer !== data.issuer) return yield* refused("another issuer")
 
     if (data.purpose === "sign_in" && provider.redirect.confirmSignIn) {
       const pending: PendingContinue = {

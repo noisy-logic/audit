@@ -19,6 +19,8 @@ passkeys, TOTP and backup codes, resets) is the default and works as before.
   see, confirm and remove their own links under `/api/auth/identities`. A removed link stays
   removed: that identity links again only by hand, never by address or invite.
 - The second-factor policy reads whether the sign-in itself used a second factor.
+- The audit trail records redirect sign-ins and confirmations the provider refused, and sessions
+  it ended there (`auth.session_ended`).
 - A session now ends `sessionDays` (default 30 days) after the sign-in however active it is, and
   after `idleDays` (default 7 days) without use. Before, both counted from the last use.
 - `audit rotate-secret` and `audit restore` end every session.

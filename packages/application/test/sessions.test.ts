@@ -236,6 +236,15 @@ describe("a provider that ends sessions on its own", () => {
       expect(failure(await resolve(headersOf(cookie)))).toMatchObject({
         message: "The session ended",
       })
+      // Recorded, as the server's own act: the person did not sign out.
+      const ended = await sql`select actor_type, entity_id, meta->'details' as details
+        from trail_events where action = 'auth.session_ended'`
+      expect(ended).toHaveLength(1)
+      expect(ended[0]).toMatchObject({
+        actor_type: "system",
+        entity_id: owner.userId,
+        details: { provider: "remote", reason: "ended_at_provider" },
+      })
     } finally {
       remoteAnswer = "valid"
       await sql`update auth_state set provider = 'builtin', issuer = 'audit'`

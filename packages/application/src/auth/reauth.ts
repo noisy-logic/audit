@@ -76,6 +76,10 @@ export const countRefusedPassword = (userId: UserId, action: string, reason: str
     yield* recordRefusal.execute({ action, reason }).pipe(Effect.orDie)
   })
 
+/** Records a confirmation or test the provider refused on the way back from a redirect. */
+export const recordRefusedConfirmation = (action: string, reason: string) =>
+  recordRefusal.execute({ action, reason }).pipe(Effect.orDie)
+
 /** Refuses at once, checking nothing, once the person's allowance of refused passwords is used. */
 export const passwordGuessesLeft = (userId: UserId) =>
   Effect.gen(function* () {
