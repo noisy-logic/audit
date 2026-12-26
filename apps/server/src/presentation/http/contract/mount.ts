@@ -15,6 +15,7 @@ import type { Hono } from "hono"
 import type { Sessions } from "@audit/application/identity/sessions"
 import type { AppEnv } from "../env.ts"
 import { runResponse } from "../run.ts"
+import { sessionHeaders } from "../middleware/client-ip.ts"
 import { authenticate, requestMeta } from "./authenticate.ts"
 import {
   makeErrorEncoder,
@@ -52,7 +53,10 @@ export const mountApi = <R>(
         span,
         Effect.gen(function* () {
           const actor = row.needsAuth
-            ? yield* authenticate(row.group.identifier, c.req.raw.headers)
+            ? yield* authenticate(
+                row.group.identifier,
+                sessionHeaders(c.req.raw.headers, c.var.clientIp),
+              )
             : undefined
           const request = yield* decode(c)
           // Writes may carry an Idempotency-Key; the first command the handler runs claims it.

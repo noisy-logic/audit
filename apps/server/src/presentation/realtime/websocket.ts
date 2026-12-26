@@ -10,7 +10,7 @@ import { Socket } from "effect/socket"
 export interface RpcSocketData {
   readonly kind: "rpc"
   readonly queue: Queue.Queue<Uint8Array | string, Socket.SocketError>
-  /** The upgrade request's headers, used to re-check the session. */
+  /** The session headers of the upgrade request (`sessionHeaders`), used to re-check the session. */
   readonly headers: Headers
   socket?: ServerWebSocket<RpcSocketData>
   /** Set once the socket is closed; stops late tracking. */
@@ -25,11 +25,12 @@ export const upgradeWaiters = new WeakMap<Request, () => void>()
 export const withBunUpgrade = (
   request: HttpServerRequest.HttpServerRequest,
   server: Pick<Bun.Server<RpcSocketData>, "upgrade">,
+  session: Headers,
 ): HttpServerRequest.HttpServerRequest => {
   const upgrade = Effect.gen(function* () {
     const queue = yield* Queue.make<Uint8Array | string, Socket.SocketError>()
     const source = request.source as Request
-    const data: RpcSocketData = { kind: "rpc", queue, headers: source.headers }
+    const data: RpcSocketData = { kind: "rpc", queue, headers: session }
     if (!server.upgrade(source, { data })) {
       return yield* new HttpServerError.HttpServerError({
         reason: new HttpServerError.InternalError({
