@@ -4,6 +4,7 @@
  * (`recurrenceParentId` + `originalStart`) and excluded starts (`exdates`). Attendees and
  * reminders belong to the series.
  */
+import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import {
   type CalendarId,
@@ -992,10 +993,27 @@ export const unlinkEvent = Command.make("event.unlink", {
     }),
 })
 
+/**
+ * The creator may delete their own event as an editor (`event.delete_own`); others need manager. An
+ * occurrence belongs to whoever created its series, not to whoever last changed that occurrence.
+ */
+const requireEventDelete = (eventId: EventId) =>
+  Effect.gen(function* () {
+    const store = yield* CalendarStore
+    const authz = yield* Authz
+    const userId = actorUserId(yield* CurrentActor)
+    const row = yield* store.findLiveEvent(eventId)
+    if (userId !== null && row !== undefined) {
+      const createdBy = yield* store.findCreator(row.recurrenceParentId ?? row.id)
+      if (createdBy === userId && (yield* authz.can("event.delete_own", eventId))) return
+    }
+    yield* authz.requireOn("event.delete", eventId)
+  })
+
 export const deleteEvent = Command.make("event.delete", {
   input: Schema.Struct({ eventId: Schema.String, patch: S.DeleteEventInput }),
   output: Schema.Void,
-  authorize: (input) => requireOn("event.delete", input.eventId as EntityId),
+  authorize: (input) => requireEventDelete(input.eventId as EventId),
   run: ({ eventId: rawId, patch }) =>
     Effect.gen(function* () {
       const store = yield* CalendarStore

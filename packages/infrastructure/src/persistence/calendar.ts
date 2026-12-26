@@ -62,6 +62,17 @@ export const CalendarStoreLive = Layer.effect(
             Effect.orDie,
           ),
 
+      findCreator: (id) =>
+        db
+          .select({ createdBy: entities.createdBy })
+          .from(entities)
+          .where(eq(entities.id, id))
+          .limit(1)
+          .pipe(
+            Effect.map(([row]) => (row?.createdBy ?? null) as UserId | null),
+            Effect.orDie,
+          ),
+
       listLiveOverrides: (seriesId, from) =>
         db
           .select({ event: events })
