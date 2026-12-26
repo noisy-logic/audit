@@ -284,8 +284,11 @@ const withTypeImportsAsValues = (text: string): string =>
 /** `import("x")` in a type position (`typeof import("x")`), which no transpiler reports. */
 const IMPORT_CALL = /\bimport\s*\(\s*(["'`])([^"'`$\n]+)\1\s*\)/g
 
-/** `import(expr)` or `require(expr)` whose specifier is computed and so cannot be checked. */
-const COMPUTED_IMPORT = /\b(?:import|require)\s*\(\s*(?!(["'`])[^"'`$\n]*\1\s*\))/
+/**
+ * `import(expr)` or `require(expr)` whose specifier is computed and so cannot be checked. A word
+ * after a hyphen or a dot is not a call of its own ("re-import (.zip)" in a label, `x.require(`).
+ */
+const COMPUTED_IMPORT = /(?<![\w$.-])(?:import|require)\s*\(\s*(?!(["'`])[^"'`$\n]*\1\s*\))/
 
 /** Every specifier `text` imports: static, side-effect, re-export, type-only, `require`, dynamic. */
 const specifiersOf = (text: string, file: string): ReadonlyArray<string> => {

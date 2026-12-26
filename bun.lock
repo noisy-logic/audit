@@ -357,6 +357,7 @@
         "effect": "4.1.4",
         "graphology": "0.26.0",
         "graphology-layout-forceatlas2": "0.10.1",
+        "graphology-types": "0.24.8",
         "katex": "0.19.1",
         "mermaid": "11.17.2",
         "sigma": "4.0.6",

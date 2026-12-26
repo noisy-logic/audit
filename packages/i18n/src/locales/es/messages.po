@@ -491,9 +491,12 @@ msgstr "{0}: {1}, {2, plural, one {# enlace} other {# enlaces}}"
 #~ msgid "{0}: {1}, {2} links"
 #~ msgstr "{0}: {1}, {2} enlaces"
 
+#. placeholder {0}: nodeTypeLabels()[node.type]
 #. placeholder {0}: typeLabel[current.type]
 #. placeholder {1}: current.title
+#. placeholder {1}: node.title
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "{0}: {1}, {links, plural, one {# link} other {# links}}"
 msgstr "{0}: {1}, {links, plural, one {# enlace} other {# enlaces}}"
 
@@ -688,6 +691,11 @@ msgstr "{title} necesita revisión"
 #: ../../apps/server/src/notify-messages.ts
 msgid "notify.task_changed"
 msgstr "{title} fue actualizada"
+
+#. placeholder {0}: node.title
+#: ../web-core/src/graph/canvas.ts
+#~ msgid "{type}: {0}, {links, plural, one {# link} other {# links}}"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/inbox/nav-link.tsx
 #~ msgid "{unread} unread"
@@ -1141,6 +1149,7 @@ msgstr "Añade los eventos de un archivo .ics a {0}."
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../web-core/src/actions/members.ts
 #: ../web-core/src/navigation.ts
 msgid "Admin"
 msgstr "Administrador"
@@ -1158,6 +1167,7 @@ msgid "Admin console"
 msgstr "Consola de administración"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Admins manage members, invites and workspace settings, and can read private channels for moderation."
 msgstr "Los administradores gestionan miembros, invitaciones y la configuración del espacio de trabajo, y pueden leer canales privados para moderar."
 
@@ -1252,6 +1262,7 @@ msgid "All day"
 msgstr "Todo el día"
 
 #: ../../apps/web/src/components/actions/event-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "All events in the series"
 msgstr "Todos los eventos de la serie"
 
@@ -1262,6 +1273,7 @@ msgstr "Todas las carpetas"
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "All messages"
 msgstr "Todos los mensajes"
 
@@ -1434,6 +1446,9 @@ msgstr "archivar"
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #: ../../apps/web/src/components/project-settings/lifecycle-section.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/notifications.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Archive"
 msgstr "Archivar"
 
@@ -1441,6 +1456,8 @@ msgstr "Archivar"
 #. placeholder {0}: project.name
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Archive “{0}”?"
 msgstr "¿Archivar “{0}”?"
 
@@ -1536,6 +1553,7 @@ msgid "Assign selected to"
 msgstr "Asignar seleccionados a"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "Assign to"
 msgstr "Asignar a"
 
@@ -1721,6 +1739,7 @@ msgstr "Referencias"
 
 #: ../../apps/web/src/components/list/task-labels.ts
 #: ../../apps/web/src/components/project-settings/options.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "Backlog"
 msgstr "Pendiente"
 
@@ -1775,6 +1794,7 @@ msgstr "Bloquea"
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
+#: ../web-core/src/actions/projects.ts
 #: ../web-core/src/navigation.ts
 msgid "Board"
 msgstr "Tablero"
@@ -1812,6 +1832,7 @@ msgstr "Negrita"
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #: ../../apps/web/src/components/docs/doc-tree.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Bookmark"
 msgstr "Añadir a marcadores"
 
@@ -1911,11 +1932,13 @@ msgstr "Por proveedor"
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.calendar.tsx
 #: ../../apps/web/src/routes/_app.p.$key.calendar.tsx
+#: ../web-core/src/actions/projects.ts
 #: ../web-core/src/navigation.ts
 msgid "Calendar"
 msgstr "Calendario"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Calendar deleted"
 msgstr "Calendario eliminado"
 
@@ -1958,6 +1981,7 @@ msgstr "Cancelar"
 
 #: ../../apps/web/src/components/list/task-labels.ts
 #: ../../apps/web/src/components/project-settings/options.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "Canceled"
 msgstr "Cancelada"
 
@@ -2017,6 +2041,7 @@ msgid "Change password"
 msgstr "Cambiar contraseña"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Change role"
 msgstr "Cambiar rol"
 
@@ -2089,10 +2114,12 @@ msgstr "Cambiando…"
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "Channel"
 msgstr "Canal"
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Channel archived"
 msgstr "Canal archivado"
 
@@ -2110,6 +2137,7 @@ msgstr "Ajustes del canal"
 #~ msgstr "Resumen del canal"
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Channel unarchived"
 msgstr "Canal desarchivado"
 
@@ -2323,6 +2351,7 @@ msgstr "Haz clic para editar la fórmula"
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-sheet.tsx
 #: ../ui/src/dialog.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Close"
 msgstr "Cerrar"
 
@@ -2347,6 +2376,7 @@ msgid "Close navigation"
 msgstr "Cerrar navegación"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Close others"
 msgstr "Cerrar las demás"
 
@@ -2669,6 +2699,7 @@ msgid "Copy as Markdown (the selection, or everything)"
 msgstr "Copiar como Markdown (la selección o todo)"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Copy email"
 msgstr "Copiar correo"
 
@@ -2688,6 +2719,8 @@ msgstr "Cópialo del enlace del elemento"
 
 #: ../../apps/web/src/components/actions/entity-ref-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "Copy key"
 msgstr "Copiar clave"
 
@@ -2699,10 +2732,18 @@ msgstr "Copiar clave"
 #: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/notifications.ts
+#: ../web-core/src/actions/projects.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Copy link"
 msgstr "Copiar enlace"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Copy text"
 msgstr "Copiar texto"
 
@@ -2721,6 +2762,7 @@ msgstr "No se pudo cambiar el idioma"
 #: ../../apps/web/src/components/actions/shared.ts
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
+#: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Could not copy"
 msgstr "No se pudo copiar"
@@ -2732,6 +2774,7 @@ msgstr "No se pudo copiar el enlace"
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #: ../../apps/web/src/components/mentions/wikilink-chip.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
+#: ../web-core/src/editor/picker-session.ts
 msgid "Could not create the doc"
 msgstr "No se pudo crear el documento"
 
@@ -2744,6 +2787,7 @@ msgid "Could not delete the view."
 msgstr "No se pudo eliminar la vista."
 
 #: ../../apps/web/src/components/docs/vault-export.ts
+#: ../web-core/src/docs/vault-export.ts
 msgid "Could not export the vault."
 msgstr "No se pudo exportar la bóveda."
 
@@ -2882,6 +2926,7 @@ msgid "Create one to start adding events."
 msgstr "Crea uno para empezar a añadir eventos."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Create password reset link"
 msgstr "Crear enlace para restablecer la contraseña"
 
@@ -2904,6 +2949,7 @@ msgstr "Crear canales públicos"
 #: ../../apps/web/src/components/board/new-task-dialog.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Create task"
 msgstr "Crear tarea"
 
@@ -2954,6 +3000,7 @@ msgstr "Creando…"
 #~ msgstr "Ctrl+K"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Current"
 msgstr "Actual"
 
@@ -3014,11 +3061,13 @@ msgid "Days of the week"
 msgstr "Días de la semana"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Deactivate"
 msgstr "Desactivar"
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Deactivate {0}?"
 msgstr "¿Desactivar a {0}?"
 
@@ -3074,6 +3123,12 @@ msgstr "Valores predeterminados y políticas para todo el espacio de trabajo."
 #: ../../apps/web/src/components/project-settings/labels-section.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/members.ts
+#: ../web-core/src/actions/projects.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Delete"
 msgstr "Eliminar"
 
@@ -3084,18 +3139,24 @@ msgstr "Eliminar"
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/projects.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Delete “{0}”?"
 msgstr "¿Eliminar “{0}”?"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Delete “{title}” and its {descendantCount} sub-docs?"
 msgstr "¿Eliminar “{title}” y sus {descendantCount} subdocumentos?"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Delete “{title}” and its 1 sub-doc?"
 msgstr "¿Eliminar “{title}” y su subdocumento?"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Delete “{title}”?"
 msgstr "¿Eliminar “{title}”?"
 
@@ -3106,6 +3167,7 @@ msgstr "¿Eliminar {0} documentos?"
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Delete {0}?"
 msgstr "¿Eliminar {0}?"
 
@@ -3131,6 +3193,7 @@ msgid "Delete event"
 msgstr "Eliminar evento"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Delete member"
 msgstr "Eliminar miembro"
 
@@ -3175,6 +3238,7 @@ msgid "Delete this and following"
 msgstr "Eliminar esta y las siguientes"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Delete this message?"
 msgstr "¿Eliminar este mensaje?"
 
@@ -3322,6 +3386,7 @@ msgstr "Separador"
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "Doc"
 msgstr "Documento"
 
@@ -3330,6 +3395,7 @@ msgid "Doc compaction"
 msgstr "Compactación de documentos"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Doc deleted"
 msgstr "Documento eliminado"
 
@@ -3348,6 +3414,7 @@ msgstr "Revisión de documento pendiente"
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 #: ../../apps/web/src/routes/_app.p.$key.docs.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
+#: ../web-core/src/actions/projects.ts
 #: ../web-core/src/navigation.ts
 msgid "Docs"
 msgstr "Documentos"
@@ -3418,6 +3485,7 @@ msgstr "No se repite"
 #: ../../apps/web/src/components/list/task-labels.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/task-panel/subtasks.tsx
+#: ../web-core/src/tasks/labels.ts
 msgid "Done"
 msgstr "Completada"
 
@@ -3551,6 +3619,7 @@ msgstr "Cada una se puede desactivar por separado."
 #: ../../apps/web/src/components/docs/status-bar.tsx
 #: ../../apps/web/src/components/task-panel/comments.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Edit"
 msgstr "Editar"
 
@@ -3650,6 +3719,7 @@ msgstr "Correo electrónico"
 #~ msgstr "Correo electrónico (opcional)"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Email copied"
 msgstr "Correo copiado"
 
@@ -3825,6 +3895,7 @@ msgstr "Estimación"
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "Event"
 msgstr "Evento"
 
@@ -3842,6 +3913,7 @@ msgid "Event created"
 msgstr "Evento creado"
 
 #: ../../apps/web/src/components/actions/event-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Event deleted"
 msgstr "Evento eliminado"
 
@@ -3972,6 +4044,7 @@ msgstr "Caduca en"
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Export"
 msgstr "Exportar"
 
@@ -4022,10 +4095,12 @@ msgid "Feed link copied"
 msgstr "Enlace del feed copiado"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Feed link regenerated"
 msgstr "Enlace del feed regenerado"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Feed link turned off"
 msgstr "Enlace del feed desactivado"
 
@@ -4036,6 +4111,7 @@ msgstr "Campo"
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "File"
 msgstr "Archivo"
 
@@ -4318,6 +4394,7 @@ msgstr "Ir a hoy"
 
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/calendar/event-details.tsx
+#: ../web-core/src/calendar/actions.ts
 msgid "Going"
 msgstr "Asistiré"
 
@@ -4393,17 +4470,18 @@ msgstr "Mensaje de grupo: solo sus participantes pueden verlo."
 msgid "Groups of members used for access and notifications."
 msgstr "Grupos de miembros usados para accesos y notificaciones."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.guest.name"
-msgstr "Invitado"
-
 #: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../web-core/src/actions/members.ts
 msgid "Guest"
+msgstr "Invitado"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.guest.name"
 msgstr "Invitado"
 
 #. js-lingui-explicit-id
@@ -4459,6 +4537,8 @@ msgstr "Ocultar el teclado"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "High"
 msgstr "Alta"
 
@@ -4508,6 +4588,7 @@ msgid "How you edit docs."
 msgstr "Cómo editas los documentos."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "HTML"
 msgstr "HTML"
 
@@ -4556,6 +4637,7 @@ msgid "Import"
 msgstr "Importar"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Import .ics"
 msgstr "Importar .ics"
 
@@ -4588,6 +4670,7 @@ msgid "Import vault"
 msgstr "Importar bóveda"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Import vault here…"
 msgstr "Importar bóveda aquí…"
 
@@ -4631,6 +4714,7 @@ msgstr "En el chat ahora"
 
 #: ../../apps/web/src/components/list/task-labels.ts
 #: ../../apps/web/src/components/project-settings/options.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "In progress"
 msgstr "En curso"
 
@@ -4890,6 +4974,7 @@ msgid "Its code is removed and its waiting background jobs are dropped. Its data
 msgstr "Se elimina su código y se descartan sus tareas en segundo plano pendientes. Sus datos (el esquema de base de datos <0>{schema}</0> y sus secretos) se conservan por si lo vuelves a instalar; púrgalos después para borrarlos."
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Its events are deleted with it."
 msgstr "Sus eventos se eliminan con él."
 
@@ -4981,6 +5066,8 @@ msgstr "Clave"
 
 #: ../../apps/web/src/components/actions/entity-ref-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "Key copied"
 msgstr "Clave copiada"
 
@@ -5072,11 +5159,13 @@ msgid "Lead"
 msgstr "Responsable"
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Leave"
 msgstr "Salir"
 
 #. placeholder {0}: channel.name
 #: ../../apps/web/src/components/actions/channel-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Leave “{0}”?"
 msgstr "¿Salir de “{0}”?"
 
@@ -5114,6 +5203,7 @@ msgstr "Salir del modo fuente"
 #~ msgstr "Deja el correo vacío para crear un enlace que cualquiera pueda usar."
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Left channel"
 msgstr "Saliste del canal"
 
@@ -5186,6 +5276,13 @@ msgstr "Dirección del enlace"
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/notifications.ts
+#: ../web-core/src/actions/projects.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Link copied"
 msgstr "Enlace copiado"
 
@@ -5262,6 +5359,7 @@ msgstr "Aquí aparecen los enlaces, menciones y etiquetas que entran y salen de 
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
+#: ../web-core/src/actions/projects.ts
 #: ../web-core/src/navigation.ts
 msgid "List"
 msgstr "Lista"
@@ -5363,11 +5461,14 @@ msgstr "Busca un elemento para ver quién puede acceder a él."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/vault-menu.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Lossless vault for re-import (.zip)"
 msgstr "Bóveda sin pérdidas para reimportar (.zip)"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "Low"
 msgstr "Baja"
 
@@ -5386,10 +5487,12 @@ msgstr "Mantenimiento"
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Make {0} an admin?"
 msgstr "¿Hacer administrador a {0}?"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Make admin"
 msgstr "Hacer administrador"
 
@@ -5461,11 +5564,14 @@ msgstr "Marcar todo como leído"
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/notifications.ts
 msgid "Mark as read"
 msgstr "Marcar como leída"
 
 #: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
+#: ../web-core/src/actions/notifications.ts
 msgid "Mark as unread"
 msgstr "Marcar como no leída"
 
@@ -5486,6 +5592,7 @@ msgid "Mark verified"
 msgstr "Marcar como verificado"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Markdown"
 msgstr "Markdown"
 
@@ -5494,10 +5601,12 @@ msgid "Markdown saved"
 msgstr "Markdown guardado"
 
 #: ../../apps/web/src/components/actions/notification-actions.ts
+#: ../web-core/src/actions/notifications.ts
 msgid "Marked as read"
 msgstr "Marcado como leído"
 
 #: ../../apps/web/src/components/actions/notification-actions.ts
+#: ../web-core/src/actions/notifications.ts
 msgid "Marked as unread"
 msgstr "Marcado como no leído"
 
@@ -5512,11 +5621,14 @@ msgstr "Distinguir mayúsculas"
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
+#: ../web-core/src/calendar/actions.ts
 msgid "Maybe"
 msgstr "Quizá"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "Medium"
 msgstr "Media"
 
@@ -5528,18 +5640,19 @@ msgstr "Notas de reunión"
 msgid "Meeting prep"
 msgstr "Preparación de la reunión"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.member.name"
-msgstr "Miembro"
-
 #: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../web-core/src/actions/members.ts
 msgid "Member"
+msgstr "Miembro"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.member.name"
 msgstr "Miembro"
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -5547,6 +5660,7 @@ msgid "Member filters"
 msgstr "Filtros de miembros"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Member removed"
 msgstr "Miembro eliminado"
 
@@ -5612,6 +5726,7 @@ msgstr "Me menciona"
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Mentions only"
 msgstr "Solo menciones"
 
@@ -5626,6 +5741,7 @@ msgstr "Menciones, asignaciones, fechas límite y respuestas que te afectan."
 #: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
+#: ../web-core/src/actions/members.ts
 msgid "Message"
 msgstr "Mensaje"
 
@@ -5645,6 +5761,7 @@ msgstr "Acciones del mensaje"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Message deleted"
 msgstr "Mensaje eliminado"
 
@@ -5733,6 +5850,7 @@ msgstr "mover"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/doc-tree.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Move"
 msgstr "Mover"
 
@@ -5769,10 +5887,12 @@ msgid "Move between rows, cards, or inbox items"
 msgstr "Moverse entre filas, tarjetas o elementos de la bandeja"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Move down"
 msgstr "Mover abajo"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Move out"
 msgstr "Sacar"
 
@@ -5795,6 +5915,7 @@ msgstr "Mover la línea o el elemento de lista hacia arriba o abajo"
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #: ../../apps/web/src/components/docs/doc-tree.tsx
+#: ../web-core/src/actions/tasks.ts
 msgid "Move to"
 msgstr "Mover a"
 
@@ -5803,6 +5924,7 @@ msgstr "Mover a"
 #~ msgstr "Mover a la columna"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Move up"
 msgstr "Mover arriba"
 
@@ -5821,10 +5943,12 @@ msgid "Moved document."
 msgstr "Documento movido."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Moved down."
 msgstr "Movido abajo."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Moved out."
 msgstr "Sacado."
 
@@ -5833,6 +5957,7 @@ msgid "Moved the task"
 msgstr "Movió la tarea"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Moved up."
 msgstr "Movido arriba."
 
@@ -5910,10 +6035,12 @@ msgid "Needs review"
 msgstr "Necesita revisión"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Nest under previous"
 msgstr "Anidar bajo el anterior"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Nested."
 msgstr "Anidado."
 
@@ -6065,6 +6192,7 @@ msgid "notify.thread_reply"
 msgstr "Nueva respuesta de {actor}"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "New sub-doc"
 msgstr "Nuevo subdocumento"
 
@@ -6410,6 +6538,7 @@ msgstr "Nadie coincide con ese nombre."
 #~ msgstr "No hay tareas abiertas"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "No other columns"
 msgstr "No hay otras columnas"
 
@@ -6454,6 +6583,7 @@ msgstr "Aún no hay mensajes fijados"
 #~ msgstr "Todavía no hay mensajes fijados."
 
 #: ../../apps/web/src/components/list/task-labels.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "No priority"
 msgstr "Sin prioridad"
 
@@ -6609,6 +6739,7 @@ msgstr "Aún no hay nadie en este equipo. Añade a alguien abajo."
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../web-core/src/actions/tasks.ts
 msgid "None"
 msgstr "Ninguno"
 
@@ -6635,6 +6766,7 @@ msgstr "No encontrado: {title}"
 
 #: ../../apps/web/src/components/actions/event-actions.ts
 #: ../../apps/web/src/components/calendar/event-details.tsx
+#: ../web-core/src/calendar/actions.ts
 msgid "Not going"
 msgstr "No asistiré"
 
@@ -6669,6 +6801,7 @@ msgstr "Notas, especificaciones y manuales viven en documentos, vinculados a tar
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Nothing"
 msgstr "Nada"
 
@@ -6756,6 +6889,7 @@ msgid "Notification"
 msgstr "Notificación"
 
 #: ../../apps/web/src/components/actions/notification-actions.ts
+#: ../web-core/src/actions/notifications.ts
 msgid "Notification archived"
 msgstr "Notificación archivada"
 
@@ -6764,12 +6898,14 @@ msgid "Notification settings"
 msgstr "Ajustes de notificaciones"
 
 #: ../../apps/web/src/components/actions/notification-actions.ts
+#: ../web-core/src/actions/notifications.ts
 msgid "Notification unarchived"
 msgstr "Notificación desarchivada"
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
+#: ../web-core/src/actions/chat.ts
 #: ../web-core/src/navigation.ts
 msgid "Notifications"
 msgstr "Notificaciones"
@@ -6803,6 +6939,7 @@ msgstr "Lista numerada"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/vault-menu.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Obsidian vault (.zip)"
 msgstr "Bóveda de Obsidian (.zip)"
 
@@ -6890,6 +7027,7 @@ msgid "Only tasks that mention or assign me"
 msgstr "Solo tareas que me mencionan o me asignan"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Only the creator or a manager can delete this doc"
 msgstr "Solo quien lo creó o un responsable puede eliminar este documento"
 
@@ -6917,6 +7055,12 @@ msgstr "abrir"
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #: ../../apps/web/src/components/task-panel/subtasks.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/notifications.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Open"
 msgstr "Abierta"
 
@@ -6994,6 +7138,7 @@ msgid "Open imported doc"
 msgstr "Abrir documento importado"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Open in new tab"
 msgstr "Abrir en una pestaña nueva"
 
@@ -7010,10 +7155,12 @@ msgid "Open or close a folder, or go in or up"
 msgstr "Abrir o cerrar una carpeta, o entrar o subir"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Open personal notes"
 msgstr "Abrir notas personales"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Open private channel"
 msgstr "Abrir canal privado"
 
@@ -7089,6 +7236,7 @@ msgid "Open to listed email domains"
 msgstr "Abierto a los dominios de correo electrónico indicados"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Open to the side"
 msgstr "Abrir al lado"
 
@@ -7228,6 +7376,7 @@ msgstr "Los propietarios y administradores pueden leer canales privados y notas 
 #~ msgstr "La propiedad pasará a este miembro. Solo el propietario actual puede hacer esto."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Ownership transferred"
 msgstr "Propiedad transferida"
 
@@ -7303,6 +7452,7 @@ msgstr "Enlace para restablecer la contraseña"
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Password reset link emailed to {0}"
 msgstr "Enlace para restablecer la contraseña enviado por correo a {0}"
 
@@ -7350,6 +7500,7 @@ msgstr "Permisos"
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "Person"
 msgstr "Persona"
 
@@ -7390,6 +7541,8 @@ msgstr "Recogido {0}."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Pin"
 msgstr "Fijar"
 
@@ -7408,6 +7561,7 @@ msgstr "Fijar en la barra lateral"
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/chat/message-item.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Pinned"
 msgstr "Fijados"
 
@@ -7449,6 +7603,7 @@ msgid "Preparing the file…"
 msgstr "Preparando el archivo…"
 
 #: ../../apps/web/src/components/docs/vault-export.ts
+#: ../web-core/src/docs/vault-export.ts
 msgid "Preparing the vault…"
 msgstr "Preparando la bóveda…"
 
@@ -7483,6 +7638,7 @@ msgstr "Principal"
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
+#: ../web-core/src/actions/tasks.ts
 msgid "Priority"
 msgstr "Prioridad"
 
@@ -7541,6 +7697,7 @@ msgid "Project actions"
 msgstr "Acciones del proyecto"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Project archived"
 msgstr "Proyecto archivado"
 
@@ -7549,6 +7706,7 @@ msgid "Project brief"
 msgstr "Resumen del proyecto"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Project deleted"
 msgstr "Proyecto eliminado"
 
@@ -7569,6 +7727,7 @@ msgid "Project not found."
 msgstr "Proyecto no encontrado."
 
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Project restored"
 msgstr "Proyecto restaurado"
 
@@ -7581,6 +7740,7 @@ msgstr "Configuración del proyecto"
 #~ msgstr "Equipos de proyecto"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Project unarchived"
 msgstr "Proyecto desarchivado"
 
@@ -7611,6 +7771,7 @@ msgstr "Los proyectos que crean las personas aparecen aquí, con su estado y qui
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Properties"
 msgstr "Propiedades"
 
@@ -7751,6 +7912,7 @@ msgid "React with {emoji}"
 msgstr "Reaccionar con {emoji}"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Reactivate"
 msgstr "Reactivar"
 
@@ -7883,14 +8045,17 @@ msgid "References"
 msgstr "Referencias"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Regenerate"
 msgstr "Regenerar"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Regenerate feed link"
 msgstr "Regenerar el enlace del feed"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Regenerate feed link?"
 msgstr "¿Regenerar el enlace del feed?"
 
@@ -7958,6 +8123,7 @@ msgstr "Quitar a un miembro para siempre y anonimizarlo."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Remove bookmark"
 msgstr "Quitar de marcadores"
 
@@ -8016,12 +8182,14 @@ msgid "Remove the passkey {0}?"
 msgstr "¿Eliminar la clave de acceso {0}?"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Removed from saved"
 msgstr "Quitado de guardados"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Rename"
 msgstr "Renombrar"
 
@@ -8102,6 +8270,7 @@ msgstr "Responde en un hilo, o elige Seguir en uno, y aparecerá aquí con sus r
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/chat/thread-panel.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Reply in thread"
 msgstr "Responder en el hilo"
 
@@ -8126,6 +8295,7 @@ msgid "Required for everyone"
 msgstr "Obligatoria para todos"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Reset"
 msgstr "Restablecer"
 
@@ -8134,11 +8304,13 @@ msgid "Reset password"
 msgstr "Restablecer contraseña"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Reset two-factor"
 msgstr "Restablecer dos factores"
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Reset two-factor for {0}?"
 msgstr "¿Restablecer la verificación en dos pasos de {0}?"
 
@@ -8181,6 +8353,7 @@ msgid "Resolved links"
 msgstr "Enlaces resueltos"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Restore"
 msgstr "Restaurar"
 
@@ -8263,6 +8436,7 @@ msgstr "Mostrar el documento actual"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Reveal in file tree"
 msgstr "Mostrar en el árbol de archivos"
 
@@ -8337,14 +8511,17 @@ msgstr "Rol"
 #. placeholder {0}: member.displayName
 #. placeholder {1}: roleLabel[role]
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Role of {0} changed to {1}"
 msgstr "El rol de {0} cambió a {1}"
 
 #: ../../apps/web/src/components/actions/event-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "RSVP"
 msgstr "Confirmar asistencia"
 
 #: ../../apps/web/src/components/actions/event-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "RSVP updated"
 msgstr "Asistencia actualizada"
 
@@ -8382,6 +8559,7 @@ msgstr "Modo seguro: ningún componente está en marcha"
 #: ../../apps/web/src/components/settings/parts.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Save"
 msgstr "Guardar"
 
@@ -8439,6 +8617,7 @@ msgstr "Guardar vista"
 #: ../../apps/web/src/components/chat/message-item.tsx
 #: ../../apps/web/src/components/settings/parts.tsx
 #: ../../apps/web/src/routes/_app._chat.saved.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr "Guardados"
 
@@ -8780,6 +8959,7 @@ msgid "Sessions and sign-in"
 msgstr "Sesiones e inicio de sesión"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Sessions revoked"
 msgstr "Sesiones cerradas"
 
@@ -8813,6 +8993,9 @@ msgstr "Configura tu espacio de trabajo"
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
 #: ../../apps/web/src/routes/_app.settings.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/projects.ts
+#: ../web-core/src/calendar/actions.ts
 #: ../web-core/src/navigation.ts
 msgid "Settings"
 msgstr "Configuración"
@@ -8970,6 +9153,7 @@ msgid "Sign out and discard unsent work?"
 msgstr "¿Cerrar sesión y descartar el trabajo sin enviar?"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Sign out everywhere"
 msgstr "Cerrar sesión en todas partes"
 
@@ -9069,6 +9253,7 @@ msgid "Someone else saved a newer version. Choose which version to keep for each
 msgstr "Otra persona guardó una versión más reciente. Elige qué versión conservar en cada campo."
 
 #: ../../apps/web/src/components/actions/shared.ts
+#: ../web-core/src/actions/run.ts
 msgid "Something went wrong"
 msgstr "Algo salió mal"
 
@@ -9122,6 +9307,7 @@ msgstr "Espacio usado por los archivos subidos en todo el espacio de trabajo."
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Split down"
 msgstr "Dividir hacia abajo"
 
@@ -9193,6 +9379,7 @@ msgid "Stop following this thread"
 msgstr "Dejar de seguir este hilo"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "Stopped watching"
 msgstr "Dejaste de seguir"
 
@@ -9321,6 +9508,7 @@ msgstr "Pestañas y paneles"
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #: ../../apps/web/src/components/tags/tag-filter.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "Tag"
 msgstr "Etiqueta"
 
@@ -9374,6 +9562,7 @@ msgstr "ID del objetivo"
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/task-panel/task-sheet.tsx
+#: ../web-core/src/graph/canvas.ts
 msgid "Task"
 msgstr "Tarea"
 
@@ -9521,6 +9710,7 @@ msgstr "Texto"
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
+#: ../web-core/src/actions/chat.ts
 msgid "Text copied"
 msgstr "Texto copiado"
 
@@ -9598,14 +9788,17 @@ msgid "The calendar and all of its events will be removed."
 msgstr "Se eliminarán el calendario y todos sus eventos."
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "The channel becomes read-only for everyone."
 msgstr "El canal pasa a ser de solo lectura para todos."
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "The current feed link stops working until you generate a new one."
 msgstr "El enlace actual del feed deja de funcionar hasta que generes uno nuevo."
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "The current feed link stops working."
 msgstr "El enlace actual del feed deja de funcionar."
 
@@ -9622,6 +9815,7 @@ msgid "The doc was imported, but some of its front matter could not be kept:"
 msgstr "El documento se importó, pero parte de su front matter no se pudo conservar:"
 
 #: ../../apps/web/src/components/actions/doc-actions.ts
+#: ../web-core/src/actions/docs.ts
 msgid "The doc will be removed from the tree."
 msgstr "El documento se quitará del árbol."
 
@@ -9650,6 +9844,7 @@ msgid "The event could not be moved."
 msgstr "No se pudo mover el evento."
 
 #: ../../apps/web/src/components/actions/event-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "The event is removed from the calendar for everyone."
 msgstr "El evento se quita del calendario para todos."
 
@@ -9710,6 +9905,7 @@ msgid "The logo, accent colour and default theme shown to everyone in the worksp
 msgstr "El logotipo, el color de acento y el tema predeterminado que ven todos en el espacio de trabajo."
 
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "The message is removed for everyone."
 msgstr "El mensaje se elimina para todos."
 
@@ -9767,6 +9963,7 @@ msgstr "El estado anterior se guarda como versión. Se omiten los documentos abi
 #~ msgstr "El proyecto y sus tableros y tareas vuelven a ser visibles."
 
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/projects.ts
 msgid "The project and its tasks and docs are removed."
 msgstr "Se eliminan el proyecto y sus tareas y documentos."
 
@@ -9775,6 +9972,7 @@ msgstr "Se eliminan el proyecto y sus tareas y documentos."
 #~ msgstr "El proyecto vuelve a ser editable."
 
 #: ../../apps/web/src/components/actions/project-actions.ts
+#: ../web-core/src/actions/projects.ts
 msgid "The project becomes read-only."
 msgstr "El proyecto pasa a ser de solo lectura."
 
@@ -9816,6 +10014,7 @@ msgid "The slug is how people mention the team."
 msgstr "El slug es cómo las personas mencionan al equipo."
 
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "The task will be removed from its board."
 msgstr "La tarea se quitará de su tablero."
 
@@ -9860,6 +10059,7 @@ msgid "The workspace's storage is full."
 msgstr "El almacenamiento del espacio de trabajo está lleno."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Their account and access are removed."
 msgstr "Se eliminan su cuenta y su acceso."
 
@@ -9881,10 +10081,12 @@ msgid "They cannot sign in until an admin approves them."
 msgstr "No pueden iniciar sesión hasta que un administrador las apruebe."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "They lose access until reactivated."
 msgstr "Pierde el acceso hasta que se reactive."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "They will set up two-factor again on next sign-in."
 msgstr "Configurará la verificación en dos pasos de nuevo al iniciar sesión."
 
@@ -9902,6 +10104,7 @@ msgid "This and following"
 msgstr "Esta y las siguientes"
 
 #: ../../apps/web/src/components/actions/event-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "This and following events"
 msgstr "Este evento y los siguientes"
 
@@ -9918,6 +10121,7 @@ msgid "This button's action is not allowed."
 msgstr "La acción de este botón no está permitida."
 
 #: ../../apps/web/src/components/actions/shared.ts
+#: ../web-core/src/actions/run.ts
 msgid "This changed elsewhere. Reload and try again."
 msgstr "Esto cambió en otro lugar. Recarga e inténtalo de nuevo."
 
@@ -9953,6 +10157,7 @@ msgid "This embed contains itself."
 msgstr "Esta incrustación se contiene a sí misma."
 
 #: ../../apps/web/src/components/actions/event-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "This event"
 msgstr "Este evento"
 
@@ -10130,6 +10335,7 @@ msgstr "Para"
 
 #: ../../apps/web/src/components/list/task-labels.ts
 #: ../../apps/web/src/components/project-settings/options.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "To do"
 msgstr "Por hacer"
 
@@ -10202,20 +10408,23 @@ msgid "Topic"
 msgstr "Tema"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Transfer"
 msgstr "Transferir"
+
+#: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
+msgid "Transfer ownership"
+msgstr "Transferir propiedad"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
 msgid "permission.workspace.transfer.title"
 msgstr "Transferir la propiedad"
 
-#: ../../apps/web/src/components/actions/member-actions.ts
-msgid "Transfer ownership"
-msgstr "Transferir propiedad"
-
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Transfer ownership to {0}?"
 msgstr "¿Transferir la propiedad a {0}?"
 
@@ -10248,14 +10457,17 @@ msgstr "Activa la IA en el espacio de trabajo, elige los proveedores que usa y r
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
+#: ../web-core/src/calendar/actions.ts
 msgid "Turn off"
 msgstr "Desactivar"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Turn off feed link"
 msgstr "Desactivar el enlace del feed"
 
 #: ../../apps/web/src/components/actions/calendar-actions.ts
+#: ../web-core/src/calendar/actions.ts
 msgid "Turn off feed link?"
 msgstr "¿Desactivar el enlace del feed?"
 
@@ -10314,6 +10526,7 @@ msgstr "La autenticación en dos pasos está activada"
 #~ msgstr "Autenticación en dos pasos, claves de acceso y sesiones activas."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Two-factor is not enabled"
 msgstr "La verificación en dos pasos no está activada"
 
@@ -10326,6 +10539,7 @@ msgid "Two-factor policy"
 msgstr "Política de dos factores"
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "Two-factor reset"
 msgstr "Verificación en dos pasos restablecida"
 
@@ -10370,6 +10584,9 @@ msgstr "desarchivar"
 #: ../../apps/web/src/components/actions/notification-actions.ts
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/notifications.ts
+#: ../web-core/src/actions/projects.ts
 msgid "Unarchive"
 msgstr "Desarchivar"
 
@@ -10388,6 +10605,7 @@ msgstr "Desarchivar proyecto"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/docs/properties-panel.tsx
+#: ../web-core/src/actions/tasks.ts
 msgid "Unassigned"
 msgstr "Sin asignar"
 
@@ -10462,6 +10680,8 @@ msgstr "Clave de acceso sin nombre"
 #: ../../apps/web/src/components/actions/message-actions.ts
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
+#: ../web-core/src/actions/chat.ts
+#: ../web-core/src/actions/docs.ts
 msgid "Unpin"
 msgstr "Desfijar"
 
@@ -10474,6 +10694,7 @@ msgid "Unpin {title}"
 msgstr "Desfijar {title}"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Unpinned"
 msgstr "Desfijado"
 
@@ -10487,6 +10708,7 @@ msgid "Unresolved links"
 msgstr "Enlaces sin resolver"
 
 #: ../../apps/web/src/components/actions/message-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "Unsave"
 msgstr "Quitar de guardados"
 
@@ -10510,6 +10732,7 @@ msgstr "Hasta {0}"
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #: ../../apps/web/src/components/home/home-page.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../web-core/src/actions/docs.ts
 msgid "Untitled"
 msgstr "Sin título"
 
@@ -10522,6 +10745,7 @@ msgid "Untitled heading"
 msgstr "Encabezado sin título"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "Unwatch"
 msgstr "Dejar de seguir"
 
@@ -10618,6 +10842,8 @@ msgstr "Las subidas fallan cuando se alcanza la cuota."
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/list/task-labels.ts
+#: ../web-core/src/actions/tasks.ts
+#: ../web-core/src/tasks/labels.ts
 msgid "Urgent"
 msgstr "Urgente"
 
@@ -10688,6 +10914,7 @@ msgid "Vault .zip file"
 msgstr "Archivo .zip de la bóveda"
 
 #: ../../apps/web/src/components/docs/vault-export.ts
+#: ../web-core/src/docs/vault-export.ts
 msgid "Vault downloaded."
 msgstr "Bóveda descargada."
 
@@ -10811,6 +11038,7 @@ msgstr "Esperando para empezar"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
+#: ../web-core/src/actions/tasks.ts
 msgid "Watch"
 msgstr "Seguir"
 
@@ -10819,6 +11047,7 @@ msgid "Watching"
 msgstr "Siguiendo"
 
 #: ../../apps/web/src/components/actions/task-actions.ts
+#: ../web-core/src/actions/tasks.ts
 msgid "Watching task"
 msgstr "Siguiendo la tarea"
 
@@ -11024,6 +11253,7 @@ msgid "You are viewing this channel without joining it."
 msgstr "Estás viendo este canal sin haberte unido."
 
 #: ../../apps/web/src/components/actions/member-actions.ts
+#: ../web-core/src/actions/members.ts
 msgid "You become an admin. This cannot be undone without the new owner."
 msgstr "Pasas a ser administrador. Solo el nuevo propietario puede deshacerlo."
 
@@ -11077,6 +11307,8 @@ msgstr "No tienes permiso para hacer eso."
 
 #: ../../apps/web/src/components/actions/shared.ts
 #: ../../apps/web/src/components/docs/vault-export.ts
+#: ../web-core/src/actions/run.ts
+#: ../web-core/src/docs/vault-export.ts
 msgid "You don't have permission to do that."
 msgstr "No tienes permiso para hacer eso."
 
@@ -11121,6 +11353,7 @@ msgid "email.invite_subject"
 msgstr "Te invitaron a {workspace}"
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
+#: ../web-core/src/actions/chat.ts
 msgid "You will stop receiving messages from this channel."
 msgstr "Dejarás de recibir mensajes de este canal."
 
