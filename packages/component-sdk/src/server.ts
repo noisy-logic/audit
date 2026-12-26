@@ -1117,6 +1117,27 @@ export interface DocContent {
   readonly text: string
   /** Changes whenever its content does: `docs.edit` refuses an edit made from another one. */
   readonly contentHash: string
+  /**
+   * Who answers for its content: the person who last edited it, else its owner; `null` when
+   * neither is known.
+   */
+  readonly author: string | null
+}
+
+/** Another doc that names a doc (its title or an alias) in plain text without linking it. */
+export interface UnlinkedMention {
+  /** The doc that names it. */
+  readonly sourceId: string
+  readonly sourceTitle: string
+  readonly projectKey: string | null
+  /** The name as written there. */
+  readonly text: string
+  /** The words around it. */
+  readonly snippet: string
+  /** Its unlinked occurrences there, at most 20 counted. */
+  readonly count: number
+  /** The person may edit the source, so may link it (`docs.linkMention`). */
+  readonly canLink: boolean
 }
 
 export interface DocSummary {
@@ -1176,8 +1197,29 @@ export interface DocsService {
       readonly blockHash: string
       readonly quote: string
       readonly replacement: string
+      /**
+       * The comment on this doc that suggested the edit (from `docs.comment`): resolved once the
+       * edit is made, so the suggestion shows as done where it sits in the doc.
+       */
+      readonly commentId?: string
     },
   ) => Promise<void>
+  /**
+   * Other docs the person may read that name this one in plain text without linking it, best
+   * match first (at most 30), as the doc's side panel lists them; `null` when they may not read
+   * the doc, or it is gone.
+   */
+  readonly unlinkedMentions: (
+    userId: string,
+    docId: string,
+  ) => Promise<ReadonlyArray<UnlinkedMention> | null>
+  /**
+   * Turns the first unlinked mention of `docId` in `sourceId` into a `[[wikilink]]`, as the side
+   * panel's Link does: `as` needs to read the doc and edit the source. Fails with
+   * `_tag: "Conflict"` once the source no longer names it unlinked. It rewrites what people wrote:
+   * not the assistant's to do on its own.
+   */
+  readonly linkMention: (as: Acting, docId: string, sourceId: string) => Promise<void>
 }
 
 /** The paragraph (heading, list item…) holding a passage, as `docs.paragraph` finds it. */

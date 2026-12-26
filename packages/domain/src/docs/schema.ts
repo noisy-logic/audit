@@ -665,3 +665,25 @@ export const EntityEmbed = Schema.TaggedStruct("EntityEmbed", {
 
 export const EmbedContent = Schema.Union([EmbedUnavailable, DocEmbed, EntityEmbed])
 export type EmbedContent = typeof EmbedContent.Type
+
+/**
+ * Another doc that names this one (its title or an alias) in plain text without linking it: part
+ * of a doc's side panel, as its backlinks are.
+ */
+export const UnlinkedMention = Schema.Struct({
+  sourceId: DocId,
+  sourceTitle: Schema.String,
+  projectKey: Schema.NullOr(Schema.String),
+  /** The name as written in the source. */
+  text: Schema.String,
+  snippet: Schema.String,
+  /** Unlinked occurrences in the source (at most 20 are counted). */
+  count: Schema.Int,
+  /** The caller may edit the source, so may turn the mention into a link. */
+  canLink: Schema.Boolean,
+})
+export type UnlinkedMention = typeof UnlinkedMention.Type
+
+/** Turns the first unlinked mention of `docId` in `sourceId` into a wikilink. */
+export const LinkMentionInput = Schema.Struct({ sourceId: DocId })
+export type LinkMentionInput = typeof LinkMentionInput.Type

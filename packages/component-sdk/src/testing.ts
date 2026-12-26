@@ -1202,6 +1202,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
             input,
           ]),
       ),
+    unlinkedMentions: async (userId, docId) =>
+      io(async () => (record("docs", "unlinkedMentions", userId, [docId]), null)),
+    linkMention: async (acting, docId, sourceId) =>
+      io(
+        async () =>
+          void record("docs", "linkMention", actingAs(acting, "doc.mention.link"), [
+            docId,
+            sourceId,
+          ]),
+      ),
   }
 
   const chat: ServerHost["chat"] = {

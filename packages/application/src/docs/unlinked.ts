@@ -1,26 +1,25 @@
 /**
  * Unlinked mentions: other docs that name a doc (its title or an alias) in plain text without
- * linking it, and the command that turns one into a `[[wikilink]]`.
+ * linking it, and the command that turns one into a `[[wikilink]]`. Part of a doc's side panel,
+ * as its backlinks are: core's docs, not the graph's.
  *
  * Candidates come from full-text search over the docs the caller can see; each is confirmed in its
  * stored content with the same matcher the link command uses, so every listed hit can be linked.
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { Conflict, NotFound } from "@audit/domain/errors"
-import { LinkMentionInput, type UnlinkedMention } from "@audit/domain/graph/schema"
-import { DocNode } from "@audit/domain/docs/schema"
-import { DocId, type EntityId } from "@audit/domain/ids"
+import { DocNode, LinkMentionInput, type UnlinkedMention } from "@audit/domain/docs/schema"
+import { DocId } from "@audit/domain/ids"
 import { isJsonNode } from "@audit/editor/json"
 import { findUnlinked, linkFirstUnlinked } from "@audit/editor/unlinked"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
-import { replaceDocState } from "../docs/content.ts"
-import { DocsReads } from "../docs/ports.ts"
-import { loadDoc, toNode } from "../docs/read.ts"
+import { replaceDocState } from "./content.ts"
+import { DocsReads } from "./ports.ts"
+import { loadDoc, toNode } from "./read.ts"
 import { assertWritable } from "../projects/read.ts"
-import { GraphReads } from "./ports.ts"
 
 /** Names shorter than this match too much ordinary text to be worth suggesting. */
 const MIN_NAME_LENGTH = 3
@@ -31,7 +30,7 @@ const OCCURRENCE_LIMIT = 20
 /** The doc's title and aliases, without duplicates or names too short to suggest. */
 const namesOf = (docId: DocId) =>
   Effect.gen(function* () {
-    const reads = yield* GraphReads
+    const reads = yield* DocsReads
     const names = yield* reads.findDocNames(docId)
     if (names === undefined) return yield* new NotFound({ entity: "doc", id: docId })
     const seen = new Set<string>()
@@ -49,9 +48,8 @@ const namesOf = (docId: DocId) =>
 /** A doc the caller can see; any other id answers `NotFound`, whether it exists or not. */
 const requireVisibleDoc = (docId: DocId) =>
   Effect.gen(function* () {
-    const reads = yield* GraphReads
-    const [row] = yield* reads.listEntities(yield* CurrentActor, [docId as EntityId])
-    if (row === undefined || row.type !== "doc") {
+    const authz = yield* Authz
+    if (!(yield* authz.can("doc.read", docId))) {
       return yield* new NotFound({ entity: "doc", id: docId })
     }
   })
@@ -66,7 +64,7 @@ export const unlinkedMentions = (docId: DocId) =>
     yield* requireVisibleDoc(docId)
     const { phrases } = yield* namesOf(docId)
     if (phrases.length === 0) return [] as ReadonlyArray<UnlinkedMention>
-    const reads = yield* GraphReads
+    const reads = yield* DocsReads
     const authz = yield* Authz
     const candidates = yield* reads.listMentionCandidates(
       yield* CurrentActor,
@@ -92,7 +90,7 @@ export const unlinkedMentions = (docId: DocId) =>
       })
     }
     return out
-  }).pipe(Effect.withSpan("graph.unlinkedMentions"))
+  }).pipe(Effect.withSpan("docs.unlinkedMentions"))
 
 /**
  * Turns the first unlinked mention of `docId` in `sourceId` into a wikilink to it. The source is

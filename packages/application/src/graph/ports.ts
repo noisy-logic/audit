@@ -1,11 +1,11 @@
 /**
- * Reads behind the graph and unlinked mentions. Every read that returns entities takes the viewer
+ * Reads behind the graph. Every read that returns entities takes the viewer
  * and returns only live entities the viewer can see; edge and tag reads take ids the caller has
  * already checked.
  */
 import type { Actor } from "@audit/domain/actor"
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
-import type { DocId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
+import type { EntityId, FolderId, ProjectId } from "@audit/domain/ids"
 import { Context, type Effect } from "effect"
 
 /** A live entity the viewer can see, with what its route needs. */
@@ -44,14 +44,6 @@ export interface GraphScope {
   readonly until: Date | null
 }
 
-/** A doc that may name another in its text: its stored JSON content. */
-export interface MentionCandidateRow {
-  readonly id: DocId
-  readonly title: string
-  readonly projectKey: string | null
-  readonly content: unknown
-}
-
 export interface GraphReadsShape {
   /** The live entities among `ids` that `viewer` can see. */
   readonly listEntities: (
@@ -77,23 +69,6 @@ export interface GraphReadsShape {
     paths: ReadonlyArray<string>,
     limit: number,
   ) => Effect.Effect<ReadonlyArray<EntityTagRow>>
-  /** A live doc's title and aliases. */
-  readonly findDocNames: (
-    docId: DocId,
-  ) => Effect.Effect<
-    { readonly title: string; readonly aliases: ReadonlyArray<string> } | undefined
-  >
-  /**
-   * Live docs other than `docId` that `viewer` can see, with no reference to `docId`, whose text
-   * holds one of `phrases` as whole words (full-text search, then a word-boundary check), best
-   * ranked first, at most `limit`.
-   */
-  readonly listMentionCandidates: (
-    viewer: Actor,
-    docId: DocId,
-    phrases: ReadonlyArray<string>,
-    limit: number,
-  ) => Effect.Effect<ReadonlyArray<MentionCandidateRow>>
 }
 
 export class GraphReads extends Context.Service<GraphReads, GraphReadsShape>()(

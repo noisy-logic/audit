@@ -200,7 +200,8 @@ that existed before it was installed, so the handler must be idempotent.
 
 Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`, `list`,
 `columns`, `create`, `update`, `move`, `comment`, `link`), `host.docs` (`get`, `content`,
-`paragraph`, `create`, `rename`, `edit`, `editParagraph`, `comment`), `host.chat` (`get`,
+`paragraph`, `create`, `rename`, `edit`, `editParagraph`, `comment`, `unlinkedMentions`,
+`linkMention`), `host.chat` (`get`,
 `recent`, `post`, `edit`), `host.projects`
 (`get`, `list`, `channel`) and `host.files` (`get`). `host.chat.get` answers a message's channel
 and the root of the thread it replies in (`threadRootId`, `null` for a message that is not a
@@ -214,17 +215,29 @@ reply).
 - `host.tasks.link(as, taskId, targetId, kind)` links two tasks as the task panel does (`blocks`,
   `relates` or `duplicates`): `as` needs to edit `taskId` and read `targetId`.
 - `host.docs.content(userId, docId)` reads a doc as the person may: its `markdown` (links to what
-  they may not read keep their place and lose their title), plain `text`, and a `contentHash`;
-  `null` when they may not read it. `host.docs.edit(as, docId, { markdown, baseContentHash? })`
+  they may not read keep their place and lose their title), plain `text`, a `contentHash`, and its
+  `author`: who answers for its content (the person who last edited it, else its owner, else
+  `null`); `null` when they may not read it. `host.docs.edit(as, docId, { markdown, baseContentHash? })`
   replaces its content, kept as a version in its history; with the hash it read, an edit of a doc
   changed since fails with `_tag: "Conflict"`.
 - `host.docs.paragraph(userId, docId, quote)` finds the paragraph (heading, list item…) holding a
   passage: its `blockId`, a `blockHash` and its text; `null` when the doc does not hold it.
-  `host.docs.editParagraph(as, docId, { blockId, blockHash, quote, replacement })` replaces the
-  passage inside that paragraph only, while the paragraph is unchanged: changes elsewhere in the
-  doc do not matter, and a changed or removed paragraph fails with `_tag: "Conflict"`.
+  `host.docs.editParagraph(as, docId, { blockId, blockHash, quote, replacement, commentId? })`
+  replaces the passage inside that paragraph only, while the paragraph is unchanged: changes
+  elsewhere in the doc do not matter, and a changed or removed paragraph fails with
+  `_tag: "Conflict"`. With `commentId`, the comment on the doc that suggested the edit is resolved
+  once it is made, so a suggestion shows as done where it sits in the doc.
 - `host.docs.comment(as, docId, { markdown, quote? })` comments on a doc, on a passage when
-  `quote` is given.
+  `quote` is given. Made as `person.assistant()`, the comment shows that the assistant wrote it for
+  them: the way a component leaves a suggestion visible in the doc.
+- `host.docs.unlinkedMentions(userId, docId)` lists the other docs the person may read that name
+  the doc (its title or an alias) in plain text without linking it, best match first, as the
+  doc's side panel does: each with its `sourceId`, `sourceTitle`, the name as written, a
+  `snippet`, how often (`count`) and whether the person may edit it (`canLink`); `null` when they
+  may not read the doc. `host.docs.linkMention(as, docId, sourceId)` turns the first one in
+  `sourceId` into a `[[wikilink]]`, as the panel's Link does; it fails with `_tag: "Conflict"`
+  once the source no longer names it unlinked. Both rewrite what people wrote, so neither
+  `editParagraph` nor `linkMention` is the assistant's to do on its own.
 - `host.chat.recent(userId, channelId, limit)` reads the latest messages with text of a channel
   (1 to 100) as the channel shows them, each with its author's name and plain text; `null` when
   the person may not read it.

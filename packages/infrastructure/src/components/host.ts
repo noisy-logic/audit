@@ -57,6 +57,7 @@ import {
   itemTextsFor,
   itemTags,
   linkedMarkdownFor,
+  linkMentionFor,
   linkTaskFor,
   listProjectsFor,
   maskedTexts,
@@ -68,6 +69,7 @@ import {
   recentMessagesFor,
   renameDocFor,
   revokeDelegation,
+  unlinkedMentionsFor,
   componentDelegations,
   sharedWithReadersOf,
   storedText,
@@ -728,6 +730,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       docId: string,
       input: Parameters<ServerHost["docs"]["editParagraph"]>[2],
     ) => exec(as(acting, editParagraphFor(docId, input))),
+    unlinkedMentions: (userId: string, docId: string) =>
+      exec(viewing(userId, unlinkedMentionsFor(docId))),
+    linkMention: (acting: Acting, docId: string, sourceId: string) =>
+      exec(as(acting, linkMentionFor(docId, sourceId))),
     edit: (
       acting: Acting,
       docId: string,

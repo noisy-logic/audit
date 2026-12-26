@@ -19,6 +19,7 @@ import {
   BoardId,
   ChannelId,
   ColumnId,
+  CommentId,
   DocId,
   EntityId,
   MessageId,
@@ -43,6 +44,7 @@ import { type Placement, resolveLinks, vetLinkTargets } from "../docs/links.ts"
 import { DocsReads } from "../docs/ports.ts"
 import { getDoc } from "../docs/queries.ts"
 import { loadDoc } from "../docs/read.ts"
+import { linkUnlinkedMention, unlinkedMentions } from "../docs/unlinked.ts"
 import { IdentityReads } from "../identity/ports.ts"
 import { ProjectStore } from "../projects/ports.ts"
 import { boardFor, sidebarProjects } from "../projects/queries.ts"
@@ -539,6 +541,7 @@ export const docContentFor = (docId: string) =>
       markdown: jsonToMarkdown(masked),
       text: jsonToText(masked),
       contentHash: contentFingerprint(stored.content),
+      author: stored.author as string | null,
     }
   })
 
@@ -621,6 +624,7 @@ export const editParagraphFor = (
     readonly blockHash: string
     readonly quote: string
     readonly replacement: string
+    readonly commentId?: string | undefined
   },
 ) =>
   Effect.gen(function* () {
@@ -630,6 +634,22 @@ export const editParagraphFor = (
       blockHash: input.blockHash,
       quote: input.quote,
       replacement: input.replacement,
+      ...(input.commentId === undefined
+        ? {}
+        : { commentId: yield* idOf(CommentId, input.commentId, "commentId") }),
+    })
+  })
+
+/** The doc's unlinked mentions as the actor's side panel lists them; `null` when unreadable. */
+export const unlinkedMentionsFor = (docId: string) =>
+  Schema.is(DocId)(docId) ? orNull(unlinkedMentions(docId)) : Effect.succeed(null)
+
+/** Links the first unlinked mention of `docId` in `sourceId`, as the side panel's Link does. */
+export const linkMentionFor = (docId: string, sourceId: string) =>
+  Effect.gen(function* () {
+    yield* linkUnlinkedMention.execute({
+      docId: yield* idOf(DocId, docId, "docId"),
+      sourceId: yield* idOf(DocId, sourceId, "sourceId"),
     })
   })
 

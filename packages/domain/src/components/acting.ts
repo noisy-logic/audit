@@ -18,6 +18,7 @@ export const COMPONENT_COMMANDS: Readonly<Record<string, true>> = {
   "doc.edit.apply": true,
   "doc.upkeep.apply": true,
   "doc.comment.create": true,
+  "doc.mention.link": true,
   "message.post": true,
   "message.edit": true,
   "component.item.create": true,

@@ -79,6 +79,12 @@ export default {
       const body = await request.json()
       return attempt(() => host.docs.editParagraph(as(person, body.assistant), params.id, body.edit))
     })
+    host.http.route("GET", "/docs/:id/mentions", async ({ params, person }) =>
+      attempt(() => host.docs.unlinkedMentions(person.userId, params.id)))
+    host.http.route("POST", "/docs/:id/mentions", async ({ params, request, person }) => {
+      const body = await request.json()
+      return attempt(() => host.docs.linkMention(as(person, body.assistant), params.id, body.sourceId))
+    })
     host.http.route("GET", "/columns/:boardId", async ({ params, person }) =>
       attempt(() => host.tasks.columns(person.userId, params.boardId)))
     host.http.route("POST", "/shared", async ({ request }) => {
@@ -359,6 +365,90 @@ test("docs.paragraph pins one paragraph; docs.editParagraph lands there only whi
   expect(content.text).toContain("Review on Thursday.")
   // Its own paragraph changed since: refused.
   expect((await edit(monday, "Tuesday", "Wednesday")).error).toContain("Conflict")
+})
+
+test("docs.content names who answers for the doc; editParagraph resolves the comment that suggested it", async () => {
+  const doc = (
+    await as(member)(
+      importDoc.execute({
+        parentId: WORKSPACE_SPACE_ID as EntityId,
+        title: "Suggested",
+        markdown: "Due on Friday.",
+      }),
+    )
+  ).id
+  await db.superuser`update docs set last_edited_by = ${member.userId} where id = ${doc}`
+  expect((await call(ownerCookie, "GET", `/docs/${doc}`)).ok).toMatchObject({
+    author: member.userId,
+  })
+  const comment = (
+    await call(memberCookie, "POST", `/docs/${doc}/comment`, {
+      markdown: "Moved to Monday.",
+      quote: "Friday",
+      assistant: true,
+    })
+  ).ok as { id: string }
+  const paragraph = (await call(memberCookie, "GET", `/docs/${doc}/paragraph?quote=Friday`)).ok as {
+    blockId: string
+    blockHash: string
+  }
+  expect(
+    await call(memberCookie, "POST", `/docs/${doc}/paragraph`, {
+      edit: { ...paragraph, quote: "Friday", replacement: "Monday", commentId: comment.id },
+    }),
+  ).toEqual({ ok: null })
+  const [row] = await db.superuser<Array<{ resolved_at: Date | null }>>`
+    select resolved_at from comments where id = ${comment.id}`
+  expect(row?.resolved_at).not.toBeNull()
+})
+
+test("docs.unlinkedMentions lists what names a doc unlinked; linkMention links it as the person only", async () => {
+  const space = WORKSPACE_SPACE_ID as EntityId
+  const target = (
+    await as(owner)(importDoc.execute({ parentId: space, title: "Quokka handbook", markdown: "." }))
+  ).id
+  const source = (
+    await as(owner)(
+      importDoc.execute({
+        parentId: space,
+        title: "Onboarding",
+        markdown: "Read the Quokka handbook first.",
+      }),
+    )
+  ).id
+  const quiet = (
+    await as(owner)(
+      importDoc.execute({
+        parentId: space,
+        title: "Quiet notes",
+        markdown: "The Quokka handbook, privately.",
+      }),
+    )
+  ).id
+  await as(owner)(setDocRestricted.execute({ docId: quiet as never, restricted: true }))
+  const listed = (await call(memberCookie, "GET", `/docs/${target}/mentions`)).ok as ReadonlyArray<{
+    sourceId: string
+    canLink: boolean
+  }>
+  // Mia does not see the restricted notes among them.
+  expect(listed).toEqual([expect.objectContaining({ sourceId: source, canLink: true })])
+  expect((await call(memberCookie, "GET", `/docs/${secretId}/mentions`)).ok).toBeNull()
+  // Linking rewrites what people wrote: the assistant may not do it on its own.
+  expect(
+    (
+      await call(memberCookie, "POST", `/docs/${target}/mentions`, {
+        sourceId: source,
+        assistant: true,
+      })
+    ).error,
+  ).toBeDefined()
+  expect(
+    await call(memberCookie, "POST", `/docs/${target}/mentions`, { sourceId: source }),
+  ).toEqual({ ok: null })
+  expect((await call(memberCookie, "GET", `/docs/${target}/mentions`)).ok).toEqual([])
+  expect(
+    (await call(memberCookie, "POST", `/docs/${target}/mentions`, { sourceId: source })).error,
+  ).toContain("Conflict")
 })
 
 test("docs.comment comments for the person or the assistant, links resolved for them", async () => {
