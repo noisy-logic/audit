@@ -610,7 +610,7 @@ describe("team leads on teams that hold grants", () => {
 })
 
 describe("deactivation", () => {
-  // The calendar's feed token goes too: components/calendar/test/lifecycle.test.ts.
+  // The calendar's feed token goes too: components/calendar/test/feed-access.test.ts.
   test("a deactivated person loses their push subscriptions", async () => {
     const leaver = await addPerson(database, owner, "Leo", "member")
     await database.superuser`

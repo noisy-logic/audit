@@ -111,6 +111,7 @@
         "rrule-temporal": "2.3.0",
       },
       "devDependencies": {
+        "@audit/application": "workspace:*",
         "@audit/domain": "workspace:*",
         "@audit/infrastructure": "workspace:*",
         "@audit/server": "workspace:*",

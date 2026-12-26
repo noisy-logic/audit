@@ -156,9 +156,17 @@ export const createReminders = (
     const start = new Date(data.startsAt)
     const effective = await nextEffective(data.eventId, new Date(start.getTime() - 1))
     if (effective === null || effective.start.getTime() !== start.getTime()) return
-    // Late past its occurrence's end (the server was down): nobody is reminded, the next is queued.
-    if (effective.end.getTime() <= now().getTime()) {
-      await scheduleMinute(data.eventId, data.minutesBefore, start)
+    // Late past its occurrence's end (the server was down, the component disabled): nobody is
+    // reminded, and the next is the first occurrence not over by now, not each one in between.
+    const current = now().getTime()
+    if (effective.end.getTime() <= current) {
+      const lasting = effective.end.getTime() - effective.start.getTime()
+      const from = Math.max(start.getTime(), current - lasting)
+      await scheduleMinute(
+        data.eventId,
+        data.minutesBefore,
+        new Date(from - data.minutesBefore * MINUTE),
+      )
       return
     }
     const reminders = await db.remindersOf([data.eventId])

@@ -102,6 +102,30 @@ describe("a reminder due while the server was down", () => {
     ])
   })
 
+  test("days late, reminds of the occurrence running now and of none in between", async () => {
+    world.clock.now = new Date("2027-05-10T08:00:00Z")
+    const series = await create({
+      title: "Daily long",
+      startsAt: new Date("2027-05-10T09:00:00Z"),
+      endsAt: new Date("2027-05-10T09:30:00Z"),
+      rrule: "FREQ=DAILY;COUNT=10",
+      reminders: [15],
+    })
+    // Back on the third day, ten minutes into its occurrence.
+    world.clock.now = new Date("2027-05-12T09:10:00Z")
+    await runQueued()
+    expect(queued()).toEqual([
+      { eventId: series.eventId, startsAt: "2027-05-12T09:00:00.000Z", minutesBefore: 15 },
+    ])
+    await runQueued()
+    expect(reminded()).toEqual([
+      `event_reminder:${series.eventId}:${Date.parse("2027-05-12T09:00:00Z")}:15`,
+    ])
+    expect(queued()).toEqual([
+      { eventId: series.eventId, startsAt: "2027-05-13T09:00:00.000Z", minutesBefore: 15 },
+    ])
+  })
+
   test("of an edited occurrence follows the edited time", async () => {
     world.clock.now = new Date("2027-06-01T08:00:00Z")
     const series = await create({
