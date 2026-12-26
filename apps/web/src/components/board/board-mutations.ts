@@ -3,12 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { BoardId, ColumnId, LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { BoardView, ListTasksQuery, Priority, TaskCard } from "@audit/domain/tasks/schema"
-import { announce } from "../../lib/announce.ts"
-import { callApi } from "../../lib/api.ts"
-import { errorKind } from "../../lib/errors.ts"
-import { appendColumnPage } from "../../lib/board-view.ts"
-import { fetchColumnPage, keys } from "../../lib/queries.ts"
-import { optimisticMove, placeCard, type MoveRequest } from "./board-model.ts"
+import { announce } from "@audit/web-core/announce"
+import { callApi } from "@audit/web-core/api"
+import { errorKind } from "@audit/web-core/errors"
+import { appendColumnPage } from "@audit/web-core/board/view"
+import { fetchColumnPage, keys } from "@audit/web-core/queries"
+import { optimisticMove, placeCard, type MoveRequest } from "@audit/web-core/board/model"
 
 /** Prefix matching every cached board view of one board (all query variants). */
 const viewsKey = (boardId: BoardId) => ["board", boardId, "view"] as const

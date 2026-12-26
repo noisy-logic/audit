@@ -13,8 +13,8 @@ import { ErrorMessage, PageHeader, SettingsCard } from "../components/feedback.t
 import { fieldWidth, TextField } from "../components/form.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { useMe } from "../components/use-me.ts"
-import { callApi } from "../lib/api.ts"
-import { keys } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/settings/profile")({
   staticData: { crumb: () => ({ label: tMacro`Profile` }) },

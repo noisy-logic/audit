@@ -2,10 +2,10 @@ import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { channelsQuery } from "../../lib/chat.ts"
-import { quickFindQuery } from "../../lib/search.ts"
+import { channelsQuery } from "@audit/web-core/chat/queries"
+import { quickFindQuery } from "@audit/web-core/search"
 import { admin, member, seedShell } from "./fixtures.ts"
 // Loaded after dom.ts registers the Lingui macro mock.
 const { SidebarProvider } = await import("@audit/ui/sidebar.tsx")

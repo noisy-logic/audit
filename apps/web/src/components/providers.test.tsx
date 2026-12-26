@@ -5,10 +5,10 @@ import { cleanup, waitFor } from "@testing-library/react"
 import { Schema } from "effect"
 import { Me } from "@audit/domain/identity/schema"
 import type { UserId } from "@audit/domain/ids"
-import { serveApi } from "../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../test/render.tsx"
-import { keys } from "../lib/queries.ts"
-import { LOCALE_STORAGE_KEY } from "../i18n.ts"
+import { keys } from "@audit/web-core/queries"
+import { LOCALE_STORAGE_KEY } from "@audit/web-core/i18n"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { AppProviders } = await import("./providers.tsx")
 

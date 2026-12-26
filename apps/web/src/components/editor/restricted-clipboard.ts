@@ -10,7 +10,7 @@ import type { EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { privateRefIds, refLabels, relabelRefs, type RefLabel } from "@audit/editor/links"
 import { schema as editorSchema } from "@audit/editor/schema"
-import { entityRefQuery } from "../docs/queries.ts"
+import { entityRefQuery } from "@audit/web-core/docs/queries"
 import { toMarkdown } from "./markdown-clipboard.ts"
 
 /**

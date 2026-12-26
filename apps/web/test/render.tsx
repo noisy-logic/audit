@@ -9,7 +9,7 @@ import {
 import { render } from "@testing-library/react"
 import type { ReactElement } from "react"
 import { createI18n } from "@audit/i18n/catalogs"
-import { createQueryClient } from "../src/lib/query-client.ts"
+import { createQueryClient } from "@audit/web-core/query-client"
 import { TooltipProvider } from "@audit/ui/tooltip.tsx"
 import { ThemeProvider } from "@audit/ui/theme.tsx"
 

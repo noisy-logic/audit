@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import type { SearchQuery } from "@audit/domain/search/schema"
-import { quickFindQuery, searchResultsQuery } from "../../lib/search.ts"
+import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
 import {
   MentionPicker,
   type MentionItem,

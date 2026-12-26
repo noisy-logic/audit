@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import type { DocId } from "@audit/domain/ids"
-import { onPersonChange, personKey } from "../../lib/person-storage.ts"
+import { onPersonChange, personKey } from "@audit/web-core/person-storage"
 
 export const MAX_TABS = 12
 /** The signed-in person's tabs. */

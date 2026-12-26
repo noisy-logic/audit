@@ -6,11 +6,11 @@ import { useState } from "react"
 import type { DocId } from "@audit/domain/ids"
 import type { UnlinkedMention } from "@audit/domain/graph/schema"
 import { Button } from "@audit/ui/button.tsx"
-import { callApi } from "../../lib/api.ts"
-import { docHref } from "../../lib/entity-links.ts"
+import { callApi } from "@audit/web-core/api"
+import { docHref } from "@audit/web-core/entity-links"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { graphKeys, unlinkedMentionsQuery } from "../graph/queries.ts"
-import { docKeys } from "./queries.ts"
+import { graphKeys, unlinkedMentionsQuery } from "@audit/web-core/graph/queries"
+import { docKeys } from "@audit/web-core/docs/queries"
 
 /**
  * Other docs that name this one (its title or an alias) without linking it. "Link" turns the

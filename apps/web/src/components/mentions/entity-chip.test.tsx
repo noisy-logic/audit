@@ -6,7 +6,7 @@ import type { EntityId } from "@audit/domain/ids"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 const { EntityChip } = await import("./entity-chip.tsx")
-const { docKeys } = await import("../docs/queries.ts")
+const { docKeys } = await import("@audit/web-core/docs/queries")
 
 const id = "00000000-0000-4000-8000-000000000002" as EntityId
 

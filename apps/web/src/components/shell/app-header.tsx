@@ -4,8 +4,8 @@ import { SidebarTrigger } from "@audit/ui/sidebar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { CircleQuestionMark, Search, Sparkles } from "lucide-react"
 import { setAssistantOpen, useAssistantState } from "../ai/ai-store.ts"
-import { openCommandPalette } from "../palette/palette-store.ts"
-import { openShortcutsHelp } from "../shortcuts-store.ts"
+import { openCommandPalette } from "@audit/web-core/palette/store"
+import { openShortcutsHelp } from "@audit/web-core/shortcuts/help-store"
 import { Breadcrumbs, MobileCrumb } from "./breadcrumbs.tsx"
 
 /**

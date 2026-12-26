@@ -12,14 +12,10 @@ import { BulkBar } from "../components/board/bulk-bar.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
 import { ChoiceMenu, CLEARED_FILTERS, TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import { useTaskText } from "../components/list/task-labels.ts"
-import {
-  matchesTaskQuery,
-  parseTaskSearch,
-  withTaskSearch,
-} from "../components/list/task-search.ts"
+import { matchesTaskQuery, parseTaskSearch, withTaskSearch } from "@audit/web-core/tasks/search"
 import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
 import { useAnnounceResults } from "../components/list/announce-results.ts"
-import { membersQuery, myTasksQuery, projectsQuery } from "../lib/queries.ts"
+import { membersQuery, myTasksQuery, projectsQuery } from "@audit/web-core/queries"
 
 const GROUPS = ["project", "status", "priority", "none"] as const
 type Grouping = (typeof GROUPS)[number]

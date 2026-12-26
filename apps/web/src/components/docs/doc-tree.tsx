@@ -13,11 +13,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Input } from "@audit/ui/input.tsx"
 import { Toolbar } from "@audit/ui/toolbar.tsx"
-import { callApi } from "../../lib/api.ts"
-import { errorKind } from "../../lib/errors.ts"
+import { callApi } from "@audit/web-core/api"
+import { errorKind } from "@audit/web-core/errors"
 import { openTab } from "./doc-tabs.ts"
 import { requestPaneCommand } from "./pane-commands.ts"
-import { invalidateDoc } from "./queries.ts"
+import { invalidateDoc } from "@audit/web-core/docs/queries"
 import { useLingui } from "@lingui/react/macro"
 import {
   DndContext,
@@ -57,7 +57,7 @@ import {
   type MoveTarget,
   type TreeNode,
   type TreeOrder,
-} from "./tree.ts"
+} from "@audit/web-core/docs/tree"
 
 interface DocTreeProps {
   readonly docs: ReadonlyArray<DocNode>

@@ -4,9 +4,9 @@ import { cleanup, waitFor } from "@testing-library/react"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import { markdownToJson } from "@audit/editor/markdown"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { docKeys } from "../docs/queries.ts"
+import { docKeys } from "@audit/web-core/docs/queries"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { PartView } = await import("./assistant-parts.tsx")

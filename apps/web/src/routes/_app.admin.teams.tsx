@@ -39,8 +39,8 @@ import {
   applySearchPatch,
   type SearchPatch,
 } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, membersQuery, teamMembersQuery, teamsQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, membersQuery, teamMembersQuery, teamsQuery } from "@audit/web-core/queries"
 
 const TeamsSearch = Schema.Struct({
   q: Schema.optionalKey(Schema.String),

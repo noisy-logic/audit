@@ -5,9 +5,9 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
 import { useLingui } from "@lingui/react/macro"
 import type { TaskId } from "@audit/domain/ids"
 import { TaskEmbed as TaskEmbedNode, FileAttachment as FileNode } from "@audit/editor/extensions"
-import { taskDetailQuery } from "../../lib/queries.ts"
-import { taskHref } from "../../lib/entity-links.ts"
-import { formatDate } from "../../lib/format.ts"
+import { taskDetailQuery } from "@audit/web-core/queries"
+import { taskHref } from "@audit/web-core/entity-links"
+import { formatDate } from "@audit/web-core/format"
 
 const stringAttr = (props: NodeViewProps, name: string): string => {
   const value: unknown = props.node.attrs[name]

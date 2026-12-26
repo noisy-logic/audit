@@ -4,7 +4,7 @@ import { cleanup, fireEvent, waitFor } from "@testing-library/react"
 import type { DocId } from "@audit/domain/ids"
 import { fromSource, toSource } from "@audit/editor/source"
 import { jsonToYdoc, ydocToJson } from "@audit/editor/ydoc"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { UnsavedSourceNotice } = await import("./unsaved-source.tsx")

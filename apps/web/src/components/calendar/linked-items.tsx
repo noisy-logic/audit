@@ -8,9 +8,9 @@ import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
-import { callApi } from "../../lib/api.ts"
-import { projectsQuery, taskListQuery } from "../../lib/queries.ts"
-import { docTreeQuery } from "../docs/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { projectsQuery, taskListQuery } from "@audit/web-core/queries"
+import { docTreeQuery } from "@audit/web-core/docs/queries"
 import { EmptyState, ErrorMessage } from "../feedback.tsx"
 
 type EventLink = EventOccurrence["links"][number]

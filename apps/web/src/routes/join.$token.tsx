@@ -8,10 +8,10 @@ import { CircleAlert } from "lucide-react"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
-import { callApi } from "../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { authClient } from "../lib/auth.ts"
-import { validationField } from "../lib/errors.ts"
-import { invitePreviewQuery } from "../lib/queries.ts"
+import { validationField } from "@audit/web-core/errors"
+import { invitePreviewQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/join/$token")({
   component: JoinPage,

@@ -6,10 +6,10 @@ import { Compass, MessagesSquare, Plus } from "lucide-react"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { BrowseChannelsDialog, CreateChannelDialog } from "../components/chat/dialogs.tsx"
-import { chatLandingChannelId, readLastChannel } from "../components/chat/chat-model.ts"
+import { chatLandingChannelId, readLastChannel } from "@audit/web-core/chat/model"
 import { useWideScreen } from "../components/chat/use-wide-screen.ts"
 import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
-import { channelsQuery } from "../lib/chat.ts"
+import { channelsQuery } from "@audit/web-core/chat/queries"
 
 export const Route = createFileRoute("/_app/_chat/chat/")({
   component: ChatIndex,

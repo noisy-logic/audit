@@ -1,7 +1,7 @@
 import { Plural, useLingui } from "@lingui/react/macro"
 import { useMemo, useRef } from "react"
 import { useCalendarDrag, type DragState } from "./calendar-drag.ts"
-import { layoutSpans, type CalendarEntry } from "./calendar-model.ts"
+import { layoutSpans, type CalendarEntry } from "@audit/web-core/calendar/model"
 import { EventChip } from "./event-chip.tsx"
 import type { GridHandlers } from "./time-grid.tsx"
 

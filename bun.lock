@@ -57,6 +57,7 @@
         "@audit/genui": "workspace:*",
         "@audit/i18n": "workspace:*",
         "@audit/ui": "workspace:*",
+        "@audit/web-core": "workspace:*",
         "@better-auth/passkey": "1.7.26",
         "@codemirror/autocomplete": "6.20.4",
         "@codemirror/commands": "6.11.2",
@@ -105,7 +106,6 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "^4.14.0",
-        "@happy-dom/global-registrator": "21.0.4",
         "@lingui/vite-plugin": "6.12.0",
         "@playwright/test": "1.65.1",
         "@tailwindcss/vite": "4.3.5",
@@ -336,6 +336,30 @@
         "tailwindcss": "4.3.5",
       },
     },
+    "packages/web-core": {
+      "name": "@audit/web-core",
+      "version": "2.1.0",
+      "dependencies": {
+        "@audit/contracts": "workspace:*",
+        "@audit/domain": "workspace:*",
+        "@audit/editor": "workspace:*",
+        "@audit/i18n": "workspace:*",
+        "@codemirror/autocomplete": "6.20.4",
+        "@codemirror/state": "6.7.6",
+        "@codemirror/view": "6.44.2",
+        "@hocuspocus/provider": "4.8.0",
+        "@lingui/core": "6.12.0",
+        "@tanstack/query-core": "5.108.0",
+        "@tiptap/core": "3.34.0",
+        "@tiptap/pm": "3.34.0",
+        "effect": "4.1.4",
+        "temporal-polyfill": "1.0.8",
+        "yjs": "13.6.33",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+      },
+    },
   },
   "trustedDependencies": [
     "better-auth-scjwt",
@@ -376,6 +400,8 @@
     "@audit/ui": ["@audit/ui@workspace:packages/ui"],
 
     "@audit/web": ["@audit/web@workspace:apps/web"],
+
+    "@audit/web-core": ["@audit/web-core@workspace:packages/web-core"],
 
     "@axe-core/playwright": ["@axe-core/playwright@4.14.0", "", { "dependencies": { "axe-core": "~4.14.0" }, "peerDependencies": { "playwright-core": ">= 1.0.0" } }, "sha512-SGUhG5PIHd2eMdpgBF2PyQLOhX+qyDR2PT4cmoS4Qk2ak+jX/rrSvst9l0PGv5WTHolKpUMvVmoHpr4cZgf1RQ=="],
 

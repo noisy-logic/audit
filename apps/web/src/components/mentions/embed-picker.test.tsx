@@ -10,7 +10,7 @@ import { DocAnchor } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import { SearchHit, SearchResults } from "@audit/domain/search/schema"
 import { Embed, Wikilink } from "@audit/editor/extensions"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { useWikilinkPicker, WikilinkPickerMenu } = await import("./wikilink-picker-menu.tsx")

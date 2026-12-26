@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { Copy, ExternalLink } from "lucide-react"
-import { entityHref } from "../../lib/entity-links.ts"
+import { entityHref } from "@audit/web-core/entity-links"
 import type { ActionGroup, EntityTarget } from "./types.ts"
 import { absoluteHref, useCopyText, useGo } from "./shared.ts"
 

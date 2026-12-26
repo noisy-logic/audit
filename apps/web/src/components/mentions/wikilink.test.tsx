@@ -11,7 +11,7 @@ import {
   type PickerTrigger,
 } from "./mention-picker.ts"
 import { typeInto } from "../../../test/editor.ts"
-import { parseWikilinkQuery, WikilinkInput } from "./wikilink-query.ts"
+import { parseWikilinkQuery, WikilinkInput } from "@audit/web-core/docs/wikilink-query"
 
 const docId = "00000000-0000-4000-8000-000000000003" as EntityId
 

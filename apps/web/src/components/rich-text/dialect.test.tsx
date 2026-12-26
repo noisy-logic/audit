@@ -5,7 +5,7 @@ import { cleanup, waitFor } from "@testing-library/react"
 import { EditorContent, useEditor } from "@tiptap/react"
 import { markdownToJson } from "@audit/editor/markdown"
 import { sanitizeRichDoc } from "@audit/editor/sanitize"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { typeInto } from "../../../test/editor.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 

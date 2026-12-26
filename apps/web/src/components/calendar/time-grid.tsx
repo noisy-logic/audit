@@ -11,7 +11,7 @@ import {
   onDay,
   snapMinute,
   type CalendarEntry,
-} from "./calendar-model.ts"
+} from "@audit/web-core/calendar/model"
 import { DayRow } from "./day-row.tsx"
 import { EventChip } from "./event-chip.tsx"
 

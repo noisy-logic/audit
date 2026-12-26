@@ -7,8 +7,8 @@ import type { DocAnchor } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
 import type { WikilinkTarget } from "@audit/editor/extensions"
 import { extractAnchors } from "@audit/editor/links"
-import { docSwitchQuery, quickFindQuery, searchResultsQuery } from "../../lib/search.ts"
-import { anchorsQuery } from "../docs/queries.ts"
+import { docSwitchQuery, quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
+import { anchorsQuery } from "@audit/web-core/docs/queries"
 import {
   WikilinkPicker,
   type PickerExtension,
@@ -17,7 +17,7 @@ import {
 } from "./mention-picker.ts"
 import { usePopupPlacement } from "./popup-position.ts"
 import { useSuggestionListbox } from "./suggestion-listbox.ts"
-import { parseWikilinkQuery } from "./wikilink-query.ts"
+import { parseWikilinkQuery } from "@audit/web-core/docs/wikilink-query"
 
 /** What a row links to: an entity type, or a heading or block of a doc. */
 export type WikilinkRowKind = WikilinkTarget | "heading" | "block"

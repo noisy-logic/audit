@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
 import type { Notification } from "@audit/domain/notifications/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
-import { channelsQuery } from "../../lib/chat.ts"
+import { channelsQuery } from "@audit/web-core/chat/queries"
 import { useEnabledComponents } from "../../lib/extensions/enabled.ts"
-import { subjectOf } from "../../lib/inbox.ts"
-import { membersQuery } from "../../lib/queries.ts"
-import { initials } from "../shell/path.ts"
+import { subjectOf } from "@audit/web-core/inbox"
+import { membersQuery } from "@audit/web-core/queries"
+import { initials } from "@audit/web-core/path"
 import { KindIcon, useActionText } from "./kind.tsx"
 
 export interface NotificationParts {

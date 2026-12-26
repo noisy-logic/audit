@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useRouter } from "@tanstack/react-router"
 import { Extension } from "@tiptap/core"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
-import { followLink, linkTarget } from "../../lib/links.ts"
+import { followLink, linkTarget } from "@audit/web-core/links"
 
 interface LinkNavigationOptions {
   /** Moves the SPA to an app path. */

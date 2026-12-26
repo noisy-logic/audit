@@ -3,9 +3,9 @@ import { createFileRoute } from "@tanstack/react-router"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { ListTasksQuery } from "@audit/domain/tasks/schema"
 import { CalendarWorkspace } from "../components/calendar/calendar-workspace.tsx"
-import { parseCalendarSearch } from "../components/calendar/calendar-search.ts"
+import { parseCalendarSearch } from "@audit/web-core/calendar/search"
 import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
-import { parseTaskSearch, withTaskSearch } from "../components/list/task-search.ts"
+import { parseTaskSearch, withTaskSearch } from "@audit/web-core/tasks/search"
 import { WithProject } from "../components/list/with-project.tsx"
 
 export const Route = createFileRoute("/_app/p/$key/calendar")({

@@ -6,7 +6,7 @@ import { Editor } from "@tiptap/core"
 import { StarterKit } from "@tiptap/starter-kit"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 import type { DocTab } from "./doc-tabs.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.

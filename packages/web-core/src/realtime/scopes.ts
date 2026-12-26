@@ -1,0 +1,69 @@
+import type { EntityRef } from "@audit/domain/docs/schema"
+
+/**
+ * Ref-counted set of scopes. Views register the scopes they display; any change restarts the
+ * realtime connection with the new set (resuming from the last sequence).
+ */
+export class ScopeRegistry {
+  private readonly counts = new Map<string, number>()
+  private readonly listeners = new Set<() => void>()
+
+  add(scope: string): () => void {
+    this.counts.set(scope, (this.counts.get(scope) ?? 0) + 1)
+    this.emit()
+    return () => {
+      const next = (this.counts.get(scope) ?? 1) - 1
+      if (next <= 0) this.counts.delete(scope)
+      else this.counts.set(scope, next)
+      this.emit()
+    }
+  }
+
+  list(): string[] {
+    return [...this.counts.keys()]
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private emit() {
+    for (const listener of this.listeners) listener()
+  }
+}
+
+/** The event scopes the connection subscribes to, besides the workspace. */
+export const subscriptions = new ScopeRegistry()
+
+/** The scopes whose live viewers the connection follows. */
+export const presenceScopes = new ScopeRegistry()
+
+/** Subscribes the connection to `scopes` (nulls skipped) until the returned function is called. */
+export const subscribeScopes = (scopes: ReadonlyArray<string | null>): (() => void) => {
+  const release = scopes.flatMap((scope) => (scope === null ? [] : [subscriptions.add(scope)]))
+  return () => {
+    for (const done of release) done()
+  }
+}
+
+/**
+ * The scope that keeps a chip or embed card in a note current while it shows a live entity: task
+ * and channel renames and event changes and deletions reach it without a reload (doc and person
+ * changes reach the whole workspace anyway). `ref` is the resolved reference, `undefined` while it
+ * loads; a restricted or deleted one is not followed, since the server refuses a scope it cannot
+ * read.
+ */
+export const linkedEntityScope = (
+  ref: EntityRef | null | undefined,
+  inNote: boolean,
+): string | null =>
+  !inNote || ref === null || ref === undefined || ref.restricted || ref.deleted
+    ? null
+    : ref.type === "channel"
+      ? `channel:${ref.id}`
+      : ref.type === "task" || ref.type === "event"
+        ? `entity:${ref.id}`
+        : null

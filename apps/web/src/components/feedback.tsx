@@ -12,7 +12,7 @@ import {
   EmptyTitle,
 } from "@audit/ui/empty.tsx"
 import { useOnline } from "../lib/connection.ts"
-import { errorKind } from "../lib/errors.ts"
+import { errorKind } from "@audit/web-core/errors"
 
 export interface ErrorMessageProps {
   readonly error: unknown

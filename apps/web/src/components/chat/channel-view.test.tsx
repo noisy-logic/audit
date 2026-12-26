@@ -2,10 +2,10 @@ import "../../../test/dom.ts"
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { cleanup } from "@testing-library/react"
 import type { ChannelId } from "@audit/domain/ids"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { chatKeys } from "../../lib/chat.ts"
-import * as formatTime from "./format-time.ts"
+import { chatKeys } from "@audit/web-core/chat/queries"
+import * as formatTime from "@audit/web-core/chat/format-time"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { ChannelView } = await import("./channel-view.tsx")
 

@@ -34,9 +34,9 @@ import { useReducedMotion } from "../board/hooks.ts"
 import { useChatUnreadTotal } from "../chat/chat-nav.tsx"
 import { useInboxUnreadCount } from "../inbox/nav-link.tsx"
 import { ProjectCreateDialog } from "../project-create-dialog.tsx"
-import { projectsQuery } from "../../lib/queries.ts"
+import { projectsQuery } from "@audit/web-core/queries"
 import { useHitTitle } from "../chat/hit-title.ts"
-import { quickFindQuery, RECENT_DEBOUNCE_MS, searchKeys } from "../../lib/search.ts"
+import { quickFindQuery, RECENT_DEBOUNCE_MS, searchKeys } from "@audit/web-core/search"
 import {
   entryPath,
   isEntryActive,
@@ -46,14 +46,11 @@ import {
   type NavGroup,
   navEntriesFor,
   navGroupLabel,
-  NavIcon,
   type NavView,
   projectKeyFromPath,
   sidebarViewFor,
-  useLiveBadge,
-  useNavigationEntries,
   VIEW_GROUPS,
-} from "./navigation.tsx"
+} from "@audit/web-core/navigation"
 import {
   rememberWorkspacePath,
   setProjectPinned,
@@ -62,6 +59,7 @@ import {
   useRecentsOpen,
   workspaceBackPath,
 } from "./sidebar-storage.ts"
+import { NavIcon, useLiveBadge, useNavigationEntries } from "./navigation.tsx"
 
 /** Projects listed before "View all projects" takes over. */
 const SIDEBAR_PROJECT_LIMIT = 8

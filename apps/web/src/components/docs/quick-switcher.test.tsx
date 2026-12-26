@@ -5,10 +5,11 @@ import userEvent from "@testing-library/user-event"
 import { Schema } from "effect"
 import { DocNode, DocSwitchHit } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
-const { QuickSwitcher, setQuickSwitcherOpen } = await import("./quick-switcher.tsx")
+const { QuickSwitcher } = await import("./quick-switcher.tsx")
+const { setQuickSwitcherOpen } = await import("@audit/web-core/docs/quick-switcher")
 const { closeTab, openTab, parseTabs } = await import("./doc-tabs.ts")
 
 const encodeHits = Schema.encodeSync(Schema.Array(DocSwitchHit))

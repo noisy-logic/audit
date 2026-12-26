@@ -43,8 +43,8 @@ import {
 } from "@audit/ui/table.tsx"
 import { fieldWidth } from "../components/form.tsx"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
-import { aiKeys as assistantKeys } from "../lib/ai.ts"
-import { callApi } from "../lib/api.ts"
+import { aiKeys as assistantKeys } from "@audit/web-core/ai"
+import { callApi } from "@audit/web-core/api"
 
 /** Query keys for this page. Kept local: nothing outside the AI admin page reads them. */
 const aiKeys = {

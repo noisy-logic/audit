@@ -27,13 +27,13 @@ import { Kbd } from "@audit/ui/kbd.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { callApi } from "../../lib/api.ts"
-import { docHref, docLocation } from "../../lib/entity-links.ts"
-import { errorKind } from "../../lib/errors.ts"
-import { modKey } from "../../lib/platform.ts"
-import { sessionQuery } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { docHref, docLocation } from "@audit/web-core/entity-links"
+import { errorKind } from "@audit/web-core/errors"
+import { modKey } from "@audit/web-core/platform"
+import { sessionQuery } from "@audit/web-core/queries"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
-import { sourceModeAvailable } from "../../lib/source-mode.ts"
+import { sourceModeAvailable } from "@audit/web-core/source-mode"
 import { DocEditorPane } from "./doc-editor-pane.tsx"
 import { DocTree } from "./doc-tree.tsx"
 import {
@@ -62,18 +62,18 @@ import type { PendingAnchor } from "./comments-panel.tsx"
 import { NewDocDialog } from "./new-doc-dialog.tsx"
 import { VaultImportDialog } from "./vault-import-dialog.tsx"
 import { VaultMenu } from "./vault-menu.tsx"
-import { docQuery, docTreeQuery } from "./queries.ts"
+import { docQuery, docTreeQuery } from "@audit/web-core/docs/queries"
 import { headingsFromDoc } from "./outline.ts"
 import { scrollToAnchor } from "./anchor-scroll.ts"
 import { DailyNoteButton, dailySettingQuery, todayIn } from "./daily-note.tsx"
 import { LeftSidebar, RightSidebar } from "./side-panes.tsx"
 import { StatusBar, type Collaborator, type DocView } from "./status-bar.tsx"
-import type { SyncState } from "./sync-state.ts"
+import type { SyncState } from "@audit/web-core/docs/sync-state"
 import { TabBar, TAB_DRAG_TYPE } from "./tab-bar.tsx"
 import { requestPaneCommand, sendPaneCommand } from "./pane-commands.ts"
 import { usePageTitle } from "../shell/page-title.ts"
-import { setQuickSwitcherOpen } from "./quick-switcher.tsx"
-import { openCommandPalette } from "../palette/palette-store.ts"
+import { setQuickSwitcherOpen } from "@audit/web-core/docs/quick-switcher"
+import { openCommandPalette } from "@audit/web-core/palette/store"
 import {
   toggleBookmarkIn,
   updateLayout,
@@ -81,7 +81,7 @@ import {
   type RightView,
   type WorkspaceLayout,
 } from "./workspace-layout.ts"
-import { buildTree, type TreeNode } from "./tree.ts"
+import { buildTree, type TreeNode } from "@audit/web-core/docs/tree"
 
 interface DocsWorkspaceProps {
   /** `null` for the workspace space, otherwise the project whose docs are shown. */

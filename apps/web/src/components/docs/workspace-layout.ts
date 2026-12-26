@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import type { DocId } from "@audit/domain/ids"
-import type { TreeOrder } from "./tree.ts"
+import type { TreeOrder } from "@audit/web-core/docs/tree"
 
 /** Views of the left side pane, as in Obsidian's left sidebar. */
 export const LEFT_VIEWS = ["files", "search", "tags", "bookmarks"] as const

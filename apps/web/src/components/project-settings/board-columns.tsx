@@ -8,10 +8,10 @@ import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@audit/ui/table.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { ErrorMessage } from "../feedback.tsx"
 import { fieldWidth, TextField } from "../form.tsx"
-import { invalidateBoards } from "./invalidate.ts"
+import { invalidateBoards } from "@audit/web-core/projects/invalidate"
 import { columnCategories, useSettingsLabels } from "./options.ts"
 
 const parseWipLimit = (value: string): number | null => (value.trim() === "" ? null : Number(value))

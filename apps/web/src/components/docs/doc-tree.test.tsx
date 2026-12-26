@@ -7,7 +7,7 @@ import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { DocTree } = await import("./doc-tree.tsx")
 const { ShortcutsHelp } = await import("../shortcuts-help.tsx")
-const { setShortcutsHelpOpen } = await import("../shortcuts-store.ts")
+const { setShortcutsHelpOpen } = await import("@audit/web-core/shortcuts/help-store")
 
 const doc = (id: string, position: string): DocNode => ({
   id: id as DocId,

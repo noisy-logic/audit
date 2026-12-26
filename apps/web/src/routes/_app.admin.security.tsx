@@ -9,8 +9,8 @@ import { Switch } from "@audit/ui/switch.tsx"
 import { Textarea } from "@audit/ui/textarea.tsx"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { SaveActions, SaveStatus, SummaryRow, useDraft } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, workspaceQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, workspaceQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/admin/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },

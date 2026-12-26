@@ -17,8 +17,8 @@ import { Select } from "@audit/ui/select.tsx"
 import { useState, type FormEvent } from "react"
 import { ErrorMessage } from "./feedback.tsx"
 import { fieldWidth, formValue, TextField } from "./form.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys } from "@audit/web-core/queries"
 
 /** Creates a project and opens its board. The server answers Forbidden without the capability. */
 export function ProjectCreateDialog({

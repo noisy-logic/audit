@@ -33,10 +33,10 @@ import { EmptyState, ErrorMessage, PageHeader } from "../components/feedback.tsx
 import { FilterBar, FilterOptions } from "../components/filter-bar.tsx"
 import { EntityChip } from "../components/mentions/entity-chip.tsx"
 import { applySearchPatch, TableSkeleton, type SearchPatch } from "../components/settings/parts.tsx"
-import { formatDateTime } from "../lib/format.ts"
-import { callApi } from "../lib/api.ts"
-import { relativeTime } from "../lib/inbox.ts"
-import { adminProjectsQuery, membersQuery } from "../lib/queries.ts"
+import { formatDateTime } from "@audit/web-core/format"
+import { callApi } from "@audit/web-core/api"
+import { relativeTime } from "@audit/web-core/inbox"
+import { adminProjectsQuery, membersQuery } from "@audit/web-core/queries"
 
 /** Every filter the trail API takes, in the URL so a filtered log can be shared. Dates are days. */
 const AuditSearch = Schema.Struct({

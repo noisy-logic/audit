@@ -1,6 +1,7 @@
 import { useRouterState } from "@tanstack/react-router"
 import { useEffect, useRef } from "react"
-import { announce, useAnnouncement } from "../../lib/announce.ts"
+import { announce } from "@audit/web-core/announce"
+import { useAnnouncement } from "../../lib/announce.ts"
 import { useCrumbs } from "./breadcrumbs.tsx"
 import { usePageTitleOverride } from "./page-title.ts"
 

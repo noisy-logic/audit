@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro"
 import { createFileRoute } from "@tanstack/react-router"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { GlobalGraph } from "../components/graph/global-graph.tsx"
-import { parseGraphSearch } from "../components/graph/graph-search.ts"
+import { parseGraphSearch } from "@audit/web-core/graph/search"
 import { WithProject } from "../components/list/with-project.tsx"
 
 export const Route = createFileRoute("/_app/p/$key/graph")({

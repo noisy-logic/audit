@@ -1,7 +1,7 @@
 import "../../../test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, render, within } from "@testing-library/react"
-import { reportServerReachable } from "../../lib/connection.ts"
+import { reportServerReachable } from "@audit/web-core/connection"
 // Loaded after dom.ts registers the Lingui macro mock.
 const { ConnectionNotice } = await import("./connection-notice.tsx")
 const { LiveAnnouncer } = await import("./live-announcer.tsx")

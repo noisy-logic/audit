@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { CommandGroup, CommandItem } from "@audit/ui/command.tsx"
-import { componentHref, localized } from "../../lib/extensions/text.ts"
+import { componentHref, localized } from "@audit/web-core/extensions/text"
 import { useComponentSearch } from "./search-results.tsx"
 
 /** The groups in the command palette; `open` closes it and goes to the hit. */

@@ -5,7 +5,7 @@ import { Editor, type JSONContent } from "@tiptap/core"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
-import { entityRefQuery } from "../docs/queries.ts"
+import { entityRefQuery } from "@audit/web-core/docs/queries"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { RestrictedClipboard, readerText } = await import("./restricted-clipboard.ts")

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
 import { Editor, type JSONContent } from "@tiptap/core"
 import { act, cleanup } from "@testing-library/react"
 import type { ChannelId } from "@audit/domain/ids"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { blocksOf, editorOf, typeInto } from "../../../test/editor.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 

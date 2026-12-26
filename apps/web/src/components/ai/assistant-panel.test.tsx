@@ -3,7 +3,7 @@ import { afterEach, expect, mock, test } from "bun:test"
 import { act, cleanup, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { AiChatRpcInput, AiStatus } from "@audit/domain/ai/schema"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 interface FakeStream {
@@ -13,9 +13,9 @@ interface FakeStream {
 
 const streams: Array<FakeStream> = []
 // Loaded before the mock below so it can keep the real queries and keys.
-const actual = await import("../../lib/ai.ts")
+const actual = await import("@audit/web-core/ai")
 // Turns stream until stopped, as a long answer does.
-void mock.module("../../lib/ai.ts", () => ({
+void mock.module("@audit/web-core/ai", () => ({
   ...actual,
   streamAiChat: (input: AiChatRpcInput) => {
     const stream: FakeStream = { input, stopped: false }

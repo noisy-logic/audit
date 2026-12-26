@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event"
 import { Schema } from "effect"
 import type { EntityId, ProjectId } from "@audit/domain/ids"
 import { TagCount, TaggedItem, TagPath } from "@audit/domain/tags/schema"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { editorOf, typeInto } from "../../../test/editor.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 

@@ -16,9 +16,9 @@ import {
 import type { MessageId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { readerText } from "../editor/restricted-clipboard.ts"
-import { callApi } from "../../lib/api.ts"
-import { messageHref } from "../../lib/entity-links.ts"
-import { sessionQuery } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { messageHref } from "@audit/web-core/entity-links"
+import { sessionQuery } from "@audit/web-core/queries"
 import type { ActionGroup, EntityTarget } from "./types.ts"
 import { absoluteHref, useCopyText, useRunAction } from "./shared.ts"
 

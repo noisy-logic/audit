@@ -7,9 +7,9 @@ import { Spinner } from "@audit/ui/spinner.tsx"
 import { Download } from "lucide-react"
 import type { ReactNode } from "react"
 import { ErrorMessage, PageHeader, SettingsCard } from "../components/feedback.tsx"
-import { callApi } from "../lib/api.ts"
-import { responseError } from "../lib/upload.ts"
-import { keys } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { responseError } from "@audit/web-core/upload"
+import { keys } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/admin/maintenance")({
   staticData: { crumb: () => ({ label: tMacro`Maintenance` }) },

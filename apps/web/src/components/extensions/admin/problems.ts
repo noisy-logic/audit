@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro"
-import { errorKind, validationField } from "../../../lib/errors.ts"
+import { errorKind, validationField } from "@audit/web-core/errors"
 
 export interface Problem {
   /** `secret`: the password or code; `confirm`: the typed id of a purge; `null`: the change. */

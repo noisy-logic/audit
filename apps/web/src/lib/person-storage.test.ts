@@ -3,10 +3,10 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { act, renderHook } from "@testing-library/react"
 import type { DocId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
-import { forgetPersonContent, setStoragePerson, unsentWorkOf } from "./person-storage.ts"
+import { forgetPersonContent, setStoragePerson, unsentWorkOf } from "@audit/web-core/person-storage"
 // Loaded after dom.ts installs the DOM whose storage the stores use; static imports run too early.
-const { readDraft, writeDraft } = await import("../components/chat/drafts.ts")
-const { readLastChannel, writeLastChannel } = await import("../components/chat/chat-model.ts")
+const { readDraft, writeDraft } = await import("@audit/web-core/chat/drafts")
+const { readLastChannel, writeLastChannel } = await import("@audit/web-core/chat/model")
 const { docTabsNow, openTab, setUnsavedSource, unsavedSourceOf } =
   await import("../components/docs/doc-tabs.ts")
 const { rememberWorkspacePath, setProjectPinned, usePinnedProjects, workspaceBackPath } =

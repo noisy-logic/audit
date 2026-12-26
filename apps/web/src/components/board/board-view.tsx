@@ -37,7 +37,7 @@ import {
   planMove,
   type Lanes,
   type MoveRequest,
-} from "./board-model.ts"
+} from "@audit/web-core/board/model"
 import type { MoveColumn } from "../actions/types.ts"
 import type { NewTaskInput } from "./board-mutations.ts"
 import { BoardColumn } from "./board-column.tsx"

@@ -23,7 +23,7 @@ import type { Attributes } from "graphology-types"
 import { DEFAULT_STYLES, Sigma } from "sigma"
 import type { Graph as GraphData, GraphNode, GraphNodeType } from "@audit/domain/graph/schema"
 import { useTheme } from "@audit/ui/theme.tsx"
-import { directionOf, nextInDirection } from "./graph-nav.ts"
+import { directionOf, nextInDirection } from "@audit/web-core/graph/nav"
 import { createGraphTrace } from "./graph-trace.ts"
 import { LayoutGate, STILL_AFTER_MS } from "./layout-gate.ts"
 import {

@@ -19,13 +19,13 @@ import {
   parseOpenTask,
   parseTaskSearch,
   withTaskSearch,
-} from "../components/list/task-search.ts"
+} from "@audit/web-core/tasks/search"
 import { TaskTable, TaskTableSkeleton } from "../components/list/task-table.tsx"
 import { WithProject } from "../components/list/with-project.tsx"
 import { useAnnounceResults } from "../components/list/announce-results.ts"
-import { taskNumber } from "../components/board/board-model.ts"
+import { taskNumber } from "@audit/web-core/board/model"
 import { LazyTaskSheet } from "../components/task-panel/lazy-task-sheet.tsx"
-import { boardsQuery, labelsQuery, membersQuery, taskListPagesQuery } from "../lib/queries.ts"
+import { boardsQuery, labelsQuery, membersQuery, taskListPagesQuery } from "@audit/web-core/queries"
 
 /**
  * The list query plus `task`, the number of the task open in the side panel, and `comment`, a

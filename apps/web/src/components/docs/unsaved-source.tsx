@@ -7,7 +7,7 @@ import { useState } from "react"
 import type * as Y from "yjs"
 import type { DocId } from "@audit/domain/ids"
 import { Button } from "@audit/ui/button.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { useCopyText } from "../actions/shared.ts"
 import { setUnsavedSource, useUnsavedSource } from "./doc-tabs.ts"
 

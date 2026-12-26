@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { CloudOff, Wifi } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { announce } from "../../lib/announce.ts"
+import { announce } from "@audit/web-core/announce"
 import { useOnline } from "../../lib/connection.ts"
 
 /** How long "Back online" stays after the connection returns. */

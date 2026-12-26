@@ -12,7 +12,7 @@ import {
 import { X } from "lucide-react"
 import { useCallback, useEffect, useRef } from "react"
 import { SidebarBody } from "./app-sidebar.tsx"
-import { sidebarViewFor } from "./navigation.tsx"
+import { sidebarViewFor } from "@audit/web-core/navigation"
 
 /**
  * The phone sidebar: the same views as the desktop column in a full-height drawer, opened by the

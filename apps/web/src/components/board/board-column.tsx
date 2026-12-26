@@ -9,7 +9,7 @@ import type { Label } from "@audit/domain/projects/schema"
 import type { BoardView, TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import type { MoveColumn } from "../actions/types.ts"
-import { columnDropId } from "./board-model.ts"
+import { columnDropId } from "@audit/web-core/board/model"
 import type { NewTaskInput } from "./board-mutations.ts"
 import { focusCardTitle, SortableTaskCard, type CardHandlers } from "./task-card.tsx"
 

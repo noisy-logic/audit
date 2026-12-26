@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, waitFor } from "@testing-library/react"
 import * as Y from "yjs"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToYdoc, ydocToJson } from "@audit/editor/ydoc"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { typeInto } from "../../../test/editor.ts"
 import { renderWithProviders } from "../../../test/render.tsx"
 

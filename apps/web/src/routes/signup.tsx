@@ -6,9 +6,9 @@ import { Button } from "@audit/ui/button.tsx"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { ErrorMessage } from "../components/feedback.tsx"
 import { formValue, TextField } from "../components/form.tsx"
-import { callApi } from "../lib/api.ts"
-import { setupStatusQuery } from "../lib/queries.ts"
-import { errorKind, validationField } from "../lib/errors.ts"
+import { callApi } from "@audit/web-core/api"
+import { setupStatusQuery } from "@audit/web-core/queries"
+import { errorKind, validationField } from "@audit/web-core/errors"
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,

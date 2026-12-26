@@ -1,0 +1,31 @@
+{
+  "name": "@audit/web-core",
+  "version": "2.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./test/*": "./test/*.ts",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@audit/contracts": "workspace:*",
+    "@audit/domain": "workspace:*",
+    "@audit/editor": "workspace:*",
+    "@audit/i18n": "workspace:*",
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@hocuspocus/provider": "4.8.0",
+    "@lingui/core": "6.12.0",
+    "@tanstack/query-core": "5.108.0",
+    "@tiptap/core": "3.34.0",
+    "@tiptap/pm": "3.34.0",
+    "effect": "4.1.4",
+    "temporal-polyfill": "1.0.8",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4"
+  }
+}

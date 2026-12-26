@@ -8,12 +8,14 @@ import { Schema } from "effect"
 import { DocAnchor, DocPreview, EntityRef } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
 import type { DomainEvent } from "@audit/domain/events"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { WikilinkChip } = await import("./wikilink-chip.tsx")
 const { WikilinkScopeContext } = await import("./wikilink-scope.ts")
-const { applyMessage } = await import("../../lib/realtime.ts")
+const { applyMessage } = await import("@audit/web-core/realtime/cache")
+const { registerBuiltInRealtime } = await import("@audit/web-core/realtime/builtin")
+registerBuiltInRealtime()
 const { wikilinkNode } = await import("./wikilink-node.tsx")
 
 const encodeRefs = Schema.encodeSync(Schema.Record(Schema.String, EntityRef))

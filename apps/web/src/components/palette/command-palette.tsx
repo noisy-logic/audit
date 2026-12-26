@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router"
-import { openHref } from "../../lib/entity-links.ts"
+import { openHref } from "@audit/web-core/entity-links"
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import {
   CommandDialog,
@@ -16,19 +16,21 @@ import {
 import { useTheme, type ThemeMode } from "@audit/ui/theme.tsx"
 import { useSidebar } from "@audit/ui/sidebar.tsx"
 import { isWorkspaceAdmin } from "@audit/domain/roles"
-import { modKey } from "../../lib/platform.ts"
+import { modKey } from "@audit/web-core/platform"
 import type { Me } from "@audit/domain/identity/schema"
-import { LOCALE_NAMES, LOCALES, useChangeLocale } from "../../lib/locale.ts"
-import { projectsQuery } from "../../lib/queries.ts"
-import { quickFindQuery } from "../../lib/search.ts"
+import { LOCALE_NAMES, LOCALES } from "@audit/web-core/locale"
+import { useChangeLocale } from "../../lib/locale.ts"
+import { projectsQuery } from "@audit/web-core/queries"
+import { quickFindQuery } from "@audit/web-core/search"
 import {
+  commandPaletteOpen,
+  registerPaletteShortcut,
   setCommandPaletteOpen,
-  toggleCommandPalette,
-  useCommandPaletteOpen,
-} from "./palette-store.ts"
+} from "@audit/web-core/palette/store"
+import { useStore } from "../../lib/use-store.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { useHitTitle } from "../chat/hit-title.ts"
-import { setQuickSwitcherOpen } from "../docs/quick-switcher.tsx"
+import { setQuickSwitcherOpen } from "@audit/web-core/docs/quick-switcher"
 import { useEntityTypeLabel } from "../search/entity-type.tsx"
 import { ComponentPaletteResults } from "../extensions/palette-results.tsx"
 import { todayIn, useOpenDailyNote } from "../docs/daily-note.tsx"
@@ -38,10 +40,9 @@ import {
   navEntriesFor,
   type LiveBadge,
   projectKeyFromPath,
-  useLiveBadge,
-  useNavigationEntries,
   viewOfGroup,
-} from "../shell/navigation.tsx"
+} from "@audit/web-core/navigation"
+import { useLiveBadge, useNavigationEntries } from "../shell/navigation.tsx"
 
 const THEMES: ReadonlyArray<ThemeMode> = ["light", "dark", "system"]
 
@@ -114,7 +115,7 @@ export const preferredRow = (
  */
 export function CommandPalette({ me }: { readonly me: Me }) {
   const { t } = useLingui()
-  const open = useCommandPaletteOpen()
+  const open = useStore(commandPaletteOpen)
   const [query, setQuery] = useState("")
   const navigate = useNavigate()
   const router = useRouter()
@@ -141,16 +142,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   const enterPending = useRef(false)
   const listRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault()
-        toggleCommandPalette()
-      }
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
+  useEffect(registerPaletteShortcut, [])
 
   const onOpenChange = (next: boolean) => {
     setCommandPaletteOpen(next)

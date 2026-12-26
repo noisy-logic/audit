@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test"
 import type { DocNode } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import { textStats } from "./doc-stats.ts"
-import { matchesDocSearch, parseDocSearch } from "./doc-search-query.ts"
-import { ancestorIds, buildTree, descendantCounts, sortTree } from "./tree.ts"
+import { matchesDocSearch, parseDocSearch } from "@audit/web-core/docs/search-query"
+import { ancestorIds, buildTree, descendantCounts, sortTree } from "@audit/web-core/docs/tree"
 import { DEFAULT_LAYOUT, parseLayout, toggleBookmarkIn } from "./workspace-layout.ts"
 
 const doc = (id: string, parentId: string, title: string, updated: number): DocNode => ({

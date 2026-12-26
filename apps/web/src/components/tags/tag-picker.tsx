@@ -8,7 +8,7 @@ import {
   type PickerTrigger,
 } from "../mentions/mention-picker.ts"
 import { usePopupPlacement } from "../mentions/popup-position.ts"
-import { tagSuggestQuery } from "./queries.ts"
+import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 
 /** Characters a typed tag may hold, after its `#`. */
 const TYPED_TAG = /^#[\p{L}\p{N}_/-]+$/u

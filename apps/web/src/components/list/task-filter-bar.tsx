@@ -30,9 +30,9 @@ import {
 } from "@audit/ui/menu.tsx"
 import { FilterBar, FilterOptions, type FilterDefinition } from "../filter-bar.tsx"
 import { TagFilterInput } from "../tags/tag-filter.tsx"
-import { labelsQuery, membersQuery } from "../../lib/queries.ts"
+import { labelsQuery, membersQuery } from "@audit/web-core/queries"
 import { useTaskText } from "./task-labels.ts"
-import { initials } from "../shell/path.ts"
+import { initials } from "@audit/web-core/path"
 
 type Patch = Partial<Record<keyof ListTasksQuery, unknown>>
 

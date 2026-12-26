@@ -37,10 +37,10 @@ import {
   applySearchPatch,
   type SearchPatch,
 } from "../components/settings/parts.tsx"
-import { formatDate } from "../lib/format.ts"
-import { callApi } from "../lib/api.ts"
-import { relativeTime } from "../lib/inbox.ts"
-import { membersQuery, keys } from "../lib/queries.ts"
+import { formatDate } from "@audit/web-core/format"
+import { callApi } from "@audit/web-core/api"
+import { relativeTime } from "@audit/web-core/inbox"
+import { membersQuery, keys } from "@audit/web-core/queries"
 
 /** Filters live in the URL, so a filtered list can be shared and survives a reload. */
 const MembersSearch = Schema.Struct({

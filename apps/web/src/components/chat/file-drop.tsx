@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro"
 import { Paperclip } from "lucide-react"
 import { useRef, useState, type DragEvent } from "react"
-import { carriesFiles } from "../../lib/file-drops.ts"
+import { carriesFiles } from "@audit/web-core/file-drops"
 
 /**
  * Files dropped anywhere on a chat pane (messages, header, composer) are attached to its message.

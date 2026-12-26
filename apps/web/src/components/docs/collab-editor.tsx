@@ -25,11 +25,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
-import { callApi } from "../../lib/api.ts"
-import { projectsQuery } from "../../lib/queries.ts"
-import { uploadFile } from "../../lib/upload.ts"
+import { callApi } from "@audit/web-core/api"
+import { projectsQuery } from "@audit/web-core/queries"
+import { uploadFile } from "@audit/web-core/upload"
 import { collabExtensions } from "./editor-extensions.ts"
-import type { TextSurface } from "./text-surface.ts"
+import type { TextSurface } from "@audit/web-core/docs/text-surface"
 import { UnsavedSourceNotice } from "./unsaved-source.tsx"
 import { SlashCommand, type SlashState } from "./slash.ts"
 import { docSlashItems } from "./slash-items.ts"
@@ -45,16 +45,21 @@ import { TagPickerMenu, useTagPicker } from "../tags/tag-picker.tsx"
 import { WikilinkScopeContext } from "../mentions/wikilink-scope.ts"
 import { EmbedPicker } from "../mentions/embed-picker.ts"
 import { EmbedScope } from "./embed.tsx"
-import { WikilinkInput } from "../mentions/wikilink-query.ts"
-import { anchorsQuery, docQuery, entityRefQuery } from "./queries.ts"
+import { WikilinkInput } from "@audit/web-core/docs/wikilink-query"
+import { anchorsQuery, docQuery, entityRefQuery } from "@audit/web-core/docs/queries"
 import { insertBlock } from "../editor/insert-block.ts"
 import { useLinkNavigation } from "../editor/link-navigation.ts"
 import { LivePreview } from "../editor/live-preview.ts"
 import { selectionDoc } from "../editor/markdown-clipboard.ts"
 import { useCopyMarkdown, useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
 import { Folding } from "../blocks/folding.ts"
-import { syncState, type SyncState } from "./sync-state.ts"
-import { closeLiveDoc, openLiveDoc, setLiveDocTitle, type LiveDoc } from "./live-docs.ts"
+import { syncState, type SyncState } from "@audit/web-core/docs/sync-state"
+import {
+  closeLiveDoc,
+  openLiveDoc,
+  setLiveDocTitle,
+  type LiveDoc,
+} from "@audit/web-core/docs/live-docs"
 import { useOnline } from "../../lib/connection.ts"
 import { ObsidianKeys } from "../editor/obsidian-keys.ts"
 import { FindReplace } from "../editor/find-replace.ts"

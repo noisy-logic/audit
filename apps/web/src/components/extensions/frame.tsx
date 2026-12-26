@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import { CircleAlert } from "lucide-react"
 import { Component, Suspense, useMemo, useState, type ErrorInfo, type ReactNode } from "react"
-import { sessionQuery } from "../../lib/queries.ts"
+import { sessionQuery } from "@audit/web-core/queries"
 import { createHost, HostProvider } from "./host-context.tsx"
 import { loadComponentWeb, useComponentWeb } from "./loader.ts"
 

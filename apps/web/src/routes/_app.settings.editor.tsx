@@ -9,8 +9,8 @@ import { Switch } from "@audit/ui/switch.tsx"
 import { ErrorMessage, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { useMe } from "../components/use-me.ts"
-import { callApi } from "../lib/api.ts"
-import { keys } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/settings/editor")({
   staticData: { crumb: () => ({ label: tMacro`Editor` }) },

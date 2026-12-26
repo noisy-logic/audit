@@ -14,9 +14,9 @@ import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../componen
 import { fieldWidth } from "../components/form.tsx"
 import { NOTIFICATION_KINDS, useKindText } from "../components/inbox/kind.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, notificationSettingsQuery } from "../lib/queries.ts"
-import { urlBase64ToBytes } from "../lib/push.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, notificationSettingsQuery } from "@audit/web-core/queries"
+import { urlBase64ToBytes } from "@audit/web-core/push"
 
 export const Route = createFileRoute("/_app/settings/notifications")({
   staticData: { crumb: () => ({ label: tMacro`Notifications` }) },

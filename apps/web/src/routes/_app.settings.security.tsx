@@ -29,10 +29,10 @@ import {
 import { TextField } from "../components/form.tsx"
 import { StatusBadge } from "../components/settings/parts.tsx"
 import { useMe } from "../components/use-me.ts"
-import { formatDate } from "../lib/format.ts"
+import { formatDate } from "@audit/web-core/format"
 import { authClient } from "../lib/auth.ts"
-import { relativeTime } from "../lib/inbox.ts"
-import { keys } from "../lib/queries.ts"
+import { relativeTime } from "@audit/web-core/inbox"
+import { keys } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/settings/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },

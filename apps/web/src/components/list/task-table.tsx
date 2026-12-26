@@ -19,13 +19,13 @@ import {
   TableRow,
 } from "@audit/ui/table.tsx"
 import { Pending } from "../feedback.tsx"
-import { allDayDate } from "../../lib/calendar.ts"
-import { taskHref } from "../../lib/entity-links.ts"
+import { allDayDate } from "@audit/web-core/calendar/calendar"
+import { taskHref } from "@audit/web-core/entity-links"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
-import { taskNumber } from "../board/board-model.ts"
+import { taskNumber } from "@audit/web-core/board/model"
 import { useTaskText } from "./task-labels.ts"
-import { initials } from "../shell/path.ts"
+import { initials } from "@audit/web-core/path"
 import { useToday } from "../use-me.ts"
 
 const CATEGORY_DOT: Readonly<Record<TaskCard["columnCategory"], string>> = {
