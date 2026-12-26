@@ -149,6 +149,8 @@ export const readConfig = (
   if (
     url === null ||
     (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username !== "" ||
+    url.password !== "" ||
     url.search !== ""
   ) {
     return {

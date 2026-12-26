@@ -112,6 +112,8 @@ export const readConfig = (
   if (
     base === null ||
     (base.protocol !== "https:" && base.protocol !== "http:") ||
+    base.username !== "" ||
+    base.password !== "" ||
     base.search !== "" ||
     base.hash !== ""
   ) {
@@ -145,8 +147,13 @@ export const readConfig = (
   }
   const reset = text(settings.resetUrl)
   const resetUrl = reset === "" ? null : URL.parse(reset)
-  if (resetUrl !== null && resetUrl.protocol !== "https:" && resetUrl.protocol !== "http:") {
-    return { field: "resetUrl", message: "Not an address" }
+  if (
+    resetUrl !== null &&
+    ((resetUrl.protocol !== "https:" && resetUrl.protocol !== "http:") ||
+      resetUrl.username !== "" ||
+      resetUrl.password !== "")
+  ) {
+    return { field: "resetUrl", message: "Not an address, or one with a user or password in it" }
   }
   return {
     baseUrl: base.toString().replace(/\/+$/, ""),

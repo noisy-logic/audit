@@ -89,9 +89,15 @@ interface TheirSession {
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
+/** An http(s) address without a user or password in it, which would be shown and stored. */
 const httpUrl = (value: string) => {
   const url = URL.parse(value)
-  return url !== null && (url.protocol === "https:" || url.protocol === "http:") ? url : null
+  return url !== null &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    url.username === "" &&
+    url.password === ""
+    ? url
+    : null
 }
 
 /** Settings as stored, checked: the normalised config, or what is wrong with them. */
