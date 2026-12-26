@@ -14,8 +14,9 @@ import { readAppConfig } from "@audit/infrastructure/config"
 import { ensureAppLogin } from "@audit/infrastructure/app-login"
 import { migrateDatabase } from "@audit/infrastructure/database"
 import { Effect, Layer, ManagedRuntime, Redacted } from "effect"
-import { makeInfrastructureLayer, makeTrailLayer } from "./composition/layers.ts"
-import { features } from "./features.ts"
+import { makeAdoptionLayer, makeInfrastructureLayer, makeTrailLayer } from "./composition/layers.ts"
+import { adoptions, features } from "./features.ts"
+import { adoptBundledComponents } from "@audit/application/components/adoption"
 import { Contributions } from "@audit/application/contributions"
 import { startServer } from "./main.ts"
 import pkg from "../package.json" with { type: "json" }
@@ -550,6 +551,13 @@ switch (command) {
     await Effect.runPromise(
       ensureAppLogin({ url: config.databaseUrl, migratorUrl: config.databaseMigratorUrl }),
     )
+    // Features whose component takes over their data, as the server does at start.
+    const runtime = ManagedRuntime.make(makeAdoptionLayer(config))
+    try {
+      await runtime.runPromise(adoptBundledComponents(adoptions, pkg.version))
+    } finally {
+      await runtime.dispose()
+    }
     console.log("Migrations applied.")
     break
   }

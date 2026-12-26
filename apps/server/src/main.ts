@@ -33,7 +33,8 @@ import { Presence } from "@audit/application/realtime/presence"
 import { createHttpApp } from "./presentation/http/app.ts"
 import { MAX_REQUEST_BODY_BYTES, stagingDir, sweepStaging } from "./presentation/http/body.ts"
 import { makeRpcLayer, RpcUpgrade } from "./presentation/realtime/rpc.ts"
-import { featureHttp, featureRpcs } from "./features.ts"
+import { adoptions, featureHttp, featureRpcs } from "./features.ts"
+import { adoptBundledComponents } from "@audit/application/components/adoption"
 import { type RpcSocketData, rpcSocketHandlers } from "./presentation/realtime/websocket.ts"
 import type { SocketData } from "./presentation/socket-data.ts"
 import { rateLimiterLayer } from "@audit/infrastructure/rate-limit/in-memory"
@@ -107,6 +108,8 @@ export const startServer = async (
 
   const infrastructure = makeInfrastructureLayer(config)
   const runtime = ManagedRuntime.make(infrastructure)
+  // Features whose component takes over their data: after the migrations, before anyone connects.
+  await runtime.runPromise(adoptBundledComponents(adoptions, pkg.version))
   // Refuse to start under a secret that cannot open the trail key: every audit write needs it.
   await runtime.runPromise(loadTrailKey)
   // Accounts an older instance created after the upgrade (an invite accepted there) have no

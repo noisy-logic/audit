@@ -143,6 +143,23 @@ export interface ComponentSchemasShape {
    * notifications and their preferences, its registry rows, and its row, migrations and secrets.
    */
   readonly purge: (id: ComponentId) => Effect.Effect<void>
+  /**
+   * Takes over a built-in feature's data for its bundled component, once: under the core
+   * migrations' lock, in one transaction, unless the component already has a row. Stores the
+   * package as the system's (bundled, `enabled` where `enabled` answers true), records the
+   * `baseline` files as run with their real hashes (the core migration already made what they
+   * make, by moving the feature's tables into the component's schema), runs its later files and
+   * grants the app role its schema. `enabled` is a boolean or a query answering one row with a
+   * boolean `enabled`, run as the owner after the move.
+   */
+  readonly adopt: (
+    row: Omit<ComponentPackageRow, "source" | "installedBy">,
+    adoption: {
+      readonly baseline: ReadonlyArray<string>
+      readonly enabled: boolean | string
+      readonly files: ReadonlyArray<ComponentMigrationFile>
+    },
+  ) => Effect.Effect<"adopted" | "present", ComponentMigrationFailed>
 }
 
 export class ComponentSchemas extends Context.Service<ComponentSchemas, ComponentSchemasShape>()(

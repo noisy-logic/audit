@@ -1,13 +1,17 @@
 /**
  * Each component's own Postgres schema, managed through the owner login (DATABASE_MIGRATOR_URL):
- * its migrations, the app role's grants on it, and dropping it on purge. Component migrations are
- * plain SQL files with several statements, which need the simple query protocol, so this adapter
- * uses Bun's client rather than the app's pool.
+ * its migrations, the app role's grants on it, adopting a built-in feature's data, and dropping it
+ * on purge. Component migrations are plain SQL files with several statements, which need the simple
+ * query protocol, so this adapter uses Bun's client rather than the app's pool.
  */
-import { ComponentMigrationFailed, ComponentSchemas } from "@audit/application/components/ports"
+import {
+  ComponentMigrationFailed,
+  type ComponentMigrationFile,
+  ComponentSchemas,
+} from "@audit/application/components/ports"
 import { AppConfig } from "@audit/application/shared/config"
 import { componentSchemaName } from "@audit/domain/components/manifest"
-import { SQL } from "bun"
+import { SQL, type TransactionSQL } from "bun"
 import { Effect, Layer, Redacted } from "effect"
 import { APP_ROLE } from "../database.ts"
 
@@ -33,6 +37,47 @@ const grants = (schema: string) => [
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+/**
+ * Runs the files not yet recorded for the component, in name order with its schema first on the
+ * search path, then grants the app role its schema. A recorded file whose hash differs fails.
+ * Returns the names it ran.
+ */
+const runPending = async (
+  tx: TransactionSQL,
+  id: string,
+  files: ReadonlyArray<ComponentMigrationFile>,
+): Promise<ReadonlyArray<string>> => {
+  const schema = componentSchemaName(id)
+  await tx.unsafe(`create schema if not exists "${schema}"`)
+  const applied = new Map(
+    (
+      await tx<{ name: string; hash: string }[]>`
+        select name, hash from public.component_migrations where component_id = ${id}`
+    ).map((row) => [row.name, row.hash]),
+  )
+  const ran: Array<string> = []
+  for (const file of files) {
+    const hash = applied.get(file.name)
+    if (hash === file.hash) continue
+    if (hash !== undefined) {
+      throw new Error(`${file.name} changed since it ran; add a new migration instead`)
+    }
+    await tx.unsafe(`set local search_path = "${schema}", public`)
+    try {
+      await tx.unsafe(file.sql)
+    } catch (error) {
+      throw new Error(`${file.name}: ${message(error)}`, { cause: error })
+    }
+    await tx`
+      insert into public.component_migrations (component_id, name, hash)
+      values (${id}, ${file.name}, ${file.hash})`
+    ran.push(file.name)
+  }
+  await tx.unsafe(`set local search_path = public`)
+  for (const statement of grants(schema)) await tx.unsafe(statement)
+  return ran
+}
+
 export const componentSchemasLayer = Layer.effect(
   ComponentSchemas,
   Effect.gen(function* () {
@@ -48,44 +93,51 @@ export const componentSchemasLayer = Layer.effect(
     }
 
     return ComponentSchemas.of({
-      migrate: (id, files) => {
-        const schema = componentSchemaName(id)
-        return Effect.tryPromise({
+      migrate: (id, files) =>
+        Effect.tryPromise({
           try: () =>
             asOwner((db) =>
               db.begin(async (tx) => {
                 await tx.unsafe(BOUNDS)
                 await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
-                await tx.unsafe(`create schema if not exists "${schema}"`)
-                const applied = new Map(
-                  (
-                    await tx<{ name: string; hash: string }[]>`
-                      select name, hash from public.component_migrations where component_id = ${id}`
-                  ).map((row) => [row.name, row.hash]),
-                )
-                const ran: Array<string> = []
-                for (const file of files) {
-                  const hash = applied.get(file.name)
-                  if (hash === file.hash) continue
-                  if (hash !== undefined) {
-                    throw new Error(
-                      `${file.name} changed since it ran; add a new migration instead`,
-                    )
-                  }
-                  await tx.unsafe(`set local search_path = "${schema}", public`)
-                  try {
-                    await tx.unsafe(file.sql)
-                  } catch (error) {
-                    throw new Error(`${file.name}: ${message(error)}`, { cause: error })
-                  }
+                return runPending(tx, id, files)
+              }),
+            ),
+          catch: (error) => new ComponentMigrationFailed({ message: message(error) }),
+        }),
+      adopt: (row, adoption) => {
+        const id = row.manifest.id
+        return Effect.tryPromise({
+          try: () =>
+            asOwner((db) =>
+              db.begin(async (tx): Promise<"adopted" | "present"> => {
+                await tx.unsafe(BOUNDS)
+                // The core migrations' lock: instances starting together adopt once, and only
+                // after the migration that moved the feature's tables.
+                await tx`select pg_advisory_xact_lock(hashtext('audit:migrations'))`
+                await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
+                const present = await tx`select 1 from public.components where id = ${id}`
+                if (present.length > 0) return "present"
+                const enabled =
+                  typeof adoption.enabled === "boolean"
+                    ? adoption.enabled
+                    : (await tx.unsafe<{ enabled: boolean }[]>(adoption.enabled))[0]?.enabled ===
+                      true
+                await tx`
+                  insert into public.components
+                    (id, version, name, manifest, package, sha256, size, status, source)
+                  values (${id}, ${row.manifest.version}, ${row.manifest.name},
+                    ${row.manifest}, ${row.bytes}, ${row.sha256}, ${row.bytes.byteLength},
+                    ${enabled ? "enabled" : "disabled"}, 'bundled')`
+                for (const name of adoption.baseline) {
+                  const file = adoption.files.find((candidate) => candidate.name === name)
+                  if (file === undefined) throw new Error(`${id} has no migration ${name}`)
                   await tx`
                     insert into public.component_migrations (component_id, name, hash)
                     values (${id}, ${file.name}, ${file.hash})`
-                  ran.push(file.name)
                 }
-                await tx.unsafe(`set local search_path = public`)
-                for (const statement of grants(schema)) await tx.unsafe(statement)
-                return ran
+                await runPending(tx, id, adoption.files)
+                return "adopted"
               }),
             ),
           catch: (error) => new ComponentMigrationFailed({ message: message(error) }),

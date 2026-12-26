@@ -9,6 +9,7 @@ import { type AssistantRequirements, assistantFeature } from "@audit/application
 import type { AiModels } from "@audit/application/ai/models"
 import type { AiProviderGateway } from "@audit/application/ai/ports"
 import { calendarFeature } from "@audit/application/calendar/feature"
+import type { Adoption } from "@audit/application/components/adoption"
 import { type Feature, featureJobDefinitions, featureLayer } from "@audit/application/features"
 import { graphFeature } from "@audit/application/graph/feature"
 import type { GraphReads } from "@audit/application/graph/ports"
@@ -78,3 +79,9 @@ export const featureHttp: FeatureHttp<FeatureServices> = {
 
 /** The features' RPCs and their handlers, served with realtime over `/rpc`. */
 export const featureRpcs = { group: AiRpcs, handlers: AiRpcLive }
+
+/**
+ * Features whose data their bundled component takes over at start (`adoptBundledComponents`), once
+ * the core migration moved their tables. None yet: each feature's move adds its entry.
+ */
+export const adoptions: ReadonlyArray<Adoption> = []
