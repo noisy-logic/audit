@@ -98,7 +98,7 @@ export interface NavEntry {
    */
   readonly tabLabel?: () => string
   readonly icon: NavIconName | (string & {})
-  /** Absolute app path. In project entries `$key` stands for the project key. */
+  /** Absolute app path. In project entries `$key` (the route's parameter) stands for the project's slug. */
   readonly path: string
   readonly role?: NavRole
   readonly badge?: NavBadge
@@ -492,7 +492,7 @@ export const sidebarViewFor = (pathname: string): NavView => {
   return "workspace"
 }
 
-/** Project key from a `/p/<key>/…` path. */
+/** Project slug from a `/p/<slug>/…` path. */
 export const projectSlugFromPath = (pathname: string): string | undefined =>
   /^\/p\/([^/]+)/.exec(pathname)?.[1]
 

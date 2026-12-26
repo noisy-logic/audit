@@ -235,11 +235,11 @@ describe("entity route data", () => {
       owner.actor,
     )(resolveEntities([task.id, projectDoc.id, message.id] as EntityId[]))
     expect(refs[task.id]).toMatchObject({
-      projectSlug: "ROUTE",
+      projectSlug: "routes",
       number: 1,
-      key: "ROUTE-1",
+      ref: "routes#1",
     })
-    expect(refs[projectDoc.id]?.projectSlug).toBe("ROUTE")
+    expect(refs[projectDoc.id]?.projectSlug).toBe("routes")
     expect(refs[projectDoc.id]?.number).toBeUndefined()
     expect(refs[message.id]?.channelId).toBe(channel.id)
   })

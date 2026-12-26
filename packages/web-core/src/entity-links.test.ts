@@ -15,7 +15,8 @@ const ref = (fields: Partial<EntityRef>): EntityRef => ({
 describe("entityHref", () => {
   test.each<[string, Partial<EntityRef>, string | undefined]>([
     ["task", { type: "task", projectSlug: "ops", number: 42 }, "/p/ops/t/42"],
-    ["task without project", { type: "task", number: 42 }, undefined],
+    // Readable, but its project is not the reader's to see: the task opens by its id.
+    ["task without project", { type: "task", number: 42 }, `/t/${id}`],
     ["task without number", { type: "task", projectSlug: "ops" }, undefined],
     ["project doc", { type: "doc", projectSlug: "ops" }, `/p/ops/docs/${id}`],
     ["space doc", { type: "doc" }, `/docs/${id}`],

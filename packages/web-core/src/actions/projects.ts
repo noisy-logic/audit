@@ -8,7 +8,7 @@ import type { ActionGroup, EntityAction, TargetOf } from "./types.ts"
 
 /** A view a feature adds to every project (`registerWebFeature`, `projectViews`). */
 export interface ProjectView {
-  /** The action's id, and the path under the project: `/p/<key>/<id>`. */
+  /** The action's id, and the path under the project: `/p/<slug>/<id>`. */
   readonly id: string
   /** Translated when called. */
   readonly label: () => string

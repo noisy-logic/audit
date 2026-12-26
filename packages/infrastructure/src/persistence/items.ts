@@ -32,32 +32,37 @@ interface CoreRouteRow {
   readonly id: string
   readonly type: EntityType
   readonly project_slug: string | null
-  /** For a project: the project's own key. */
+  /** For a project: the project's own slug. */
   readonly own_slug: string | null
   readonly number: number | null
   readonly channel_id: string | null
 }
 
 /**
- * The paths the web's entity links use: a task by key and number, a doc under its project (space
- * docs under `/docs`), a project's page, a board on its project, a channel, a message in its
+ * The paths the web's entity links use: a task by its project's slug and number (by its id when
+ * the reader may not see the project), a doc under its project (space docs under `/docs`), a
+ * project's page, a board on its project, a channel, a message in its
  * channel, a person the conversation with them, a team its page (the project settings for a
  * project's own team), a folder its project's or the space's docs revealing it, and a file its
  * preview (`/files/<id>`, served outside the app). Comments and spaces have no page of their own.
  */
 const coreHref = (row: CoreRouteRow): string | null => {
-  const key = row.project_slug
+  const slug = row.project_slug
   switch (row.type) {
     case "task":
-      return key === null || row.number === null ? null : `/p/${key}/t/${row.number}`
+      return row.number === null
+        ? null
+        : slug === null
+          ? `/t/${row.id}`
+          : `/p/${slug}/t/${row.number}`
     case "doc":
-      return key === null ? `/docs/${row.id}` : `/p/${key}/docs/${row.id}`
+      return slug === null ? `/docs/${row.id}` : `/p/${slug}/docs/${row.id}`
     case "folder":
-      return key === null ? `/docs?folder=${row.id}` : `/p/${key}/docs?folder=${row.id}`
+      return slug === null ? `/docs?folder=${row.id}` : `/p/${slug}/docs?folder=${row.id}`
     case "project":
       return row.own_slug === null ? null : `/p/${row.own_slug}`
     case "board":
-      return key === null ? null : `/p/${key}/board`
+      return slug === null ? null : `/p/${slug}/board`
     case "channel":
       return `/c/${row.id}`
     case "message":
@@ -65,7 +70,7 @@ const coreHref = (row: CoreRouteRow): string | null => {
     case "user":
       return `/dm/${row.id}`
     case "team":
-      return key === null ? `/admin/teams?team=${row.id}` : `/p/${key}/settings`
+      return slug === null ? `/admin/teams?team=${row.id}` : `/p/${slug}/settings`
     case "file":
       return `/files/${row.id}`
     default:

@@ -39,7 +39,7 @@ export interface ItemRoute {
 /** An item a written `[[name]]` names, whoever may see it. */
 export interface NamedItem {
   readonly id: EntityId
-  /** What the link names it by: a task key, or a person's, channel's or item's name. */
+  /** What the link names it by: a task's ref, or a person's, channel's or item's name. */
   readonly name: string
   readonly title: string
 }

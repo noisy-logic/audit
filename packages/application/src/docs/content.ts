@@ -264,7 +264,7 @@ const slugOf = (title: string) => {
 }
 
 /**
- * Portable export's link text: the current title (a task's key) and heading text of each target
+ * Portable export's link text: the current title (a task's ref) and heading text of each target
  * the exporter can see. A deleted target they could see keeps the title stored in the doc; one
  * they cannot see was masked before (`maskRichText`), so it shows `HIDDEN_TITLE`.
  */

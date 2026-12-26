@@ -112,8 +112,8 @@ describe("links in chat and comments are references", () => {
     const row = (await linking()).find((item) => item.sourceId === comment.id)
     expect(row).toMatchObject({
       sourceType: "comment",
-      sourceTitle: "REF-1 Plan",
-      projectSlug: "REF",
+      sourceTitle: "refs#1 Plan",
+      projectSlug: "refs",
       number: 1,
       parentId: task.id,
       parentType: "task",

@@ -30,15 +30,15 @@ const failureTag = (exit: Exit.Exit<unknown, unknown>) =>
       )
     : "success"
 
-const createAs = (actor: Person, key: string, visibility: "workspace" | "restricted") =>
+const createAs = (actor: Person, name: string, visibility: "workspace" | "restricted") =>
   runAs(
     database,
     actor.actor,
-  )(createProject.execute({ name: `Project ${key}`, visibility })).then((project) => ({
+  )(createProject.execute({ name, visibility })).then((project) => ({
     projectId: project.id as ProjectId,
   }))
 
-const visibleKeysFor = async (actor: Person) => {
+const visibleProjectIdsFor = async (actor: Person) => {
   const projects = await runAs(database, actor.actor)(sidebarProjects())
   return projects.map((project) => project.id)
 }
@@ -54,7 +54,7 @@ afterAll(() => database.drop())
 
 describe("project creation side effects", () => {
   test("creator gets a manager grant and a default board", async () => {
-    const { projectId } = await createAs(owner, "CREATE", "restricted")
+    const { projectId } = await createAs(owner, "Created", "restricted")
     const access = await runAs(database, owner.actor)(projectAccess(projectId))
     expect(
       access.some((entry) => entry.principalType === "user" && entry.principalId === owner.userId),
@@ -64,22 +64,22 @@ describe("project creation side effects", () => {
   })
 
   test("workspace visibility gives members implicit access and excludes guests", async () => {
-    const { projectId } = await createAs(owner, "WSVIS", "workspace")
-    expect(await visibleKeysFor(member)).toContain(projectId)
-    expect(await visibleKeysFor(guest)).not.toContain(projectId)
+    const { projectId } = await createAs(owner, "Open to all", "workspace")
+    expect(await visibleProjectIdsFor(member)).toContain(projectId)
+    expect(await visibleProjectIdsFor(guest)).not.toContain(projectId)
   })
 
   test("restricted visibility hides the project from members without a grant", async () => {
-    const { projectId } = await createAs(owner, "RESTR", "restricted")
-    expect(await visibleKeysFor(member)).not.toContain(projectId)
-    expect(await visibleKeysFor(owner)).toContain(projectId)
+    const { projectId } = await createAs(owner, "Restricted", "restricted")
+    expect(await visibleProjectIdsFor(member)).not.toContain(projectId)
+    expect(await visibleProjectIdsFor(owner)).toContain(projectId)
   })
 })
 
 describe("guest access through an access entry", () => {
   test("a guest granted viewer sees the project and its tasks", async () => {
-    const { projectId } = await createAs(owner, "GRANT", "restricted")
-    expect(await visibleKeysFor(guest)).not.toContain(projectId)
+    const { projectId } = await createAs(owner, "Granted", "restricted")
+    expect(await visibleProjectIdsFor(guest)).not.toContain(projectId)
 
     await runAs(
       database,
@@ -93,7 +93,7 @@ describe("guest access through an access entry", () => {
       }),
     )
 
-    expect(await visibleKeysFor(guest)).toContain(projectId)
+    expect(await visibleProjectIdsFor(guest)).toContain(projectId)
     const listed = await runAs(database, guest.actor)(listTasks(projectId, {}))
     expect(listed.groups).toBeDefined()
   })
@@ -101,15 +101,15 @@ describe("guest access through an access entry", () => {
 
 describe("visibility change removes member access", () => {
   test("switching a workspace project to restricted removes member access", async () => {
-    const { projectId } = await createAs(owner, "FLIP", "workspace")
-    expect(await visibleKeysFor(member)).toContain(projectId)
+    const { projectId } = await createAs(owner, "Flipped", "workspace")
+    expect(await visibleProjectIdsFor(member)).toContain(projectId)
 
     await runAs(
       database,
       owner.actor,
     )(setProjectRestricted.execute({ projectId, restricted: true }))
 
-    expect(await visibleKeysFor(member)).not.toContain(projectId)
+    expect(await visibleProjectIdsFor(member)).not.toContain(projectId)
     const denied = await exitAs(database, member.actor)(listTasks(projectId, {}))
     expect(failureTag(denied)).toBe("NotFound")
   })
@@ -123,7 +123,7 @@ describe("who can receive a grant", () => {
     )(grantProjectAccess.execute({ projectId, principalType, principalId, role: "viewer" }))
 
   test("an unknown person or team is refused", async () => {
-    const { projectId } = await createAs(owner, "GRNTX", "restricted")
+    const { projectId } = await createAs(owner, "Unknown grantee", "restricted")
     expect(failureTag(await grant(projectId, "user", crypto.randomUUID()))).toBe("ValidationError")
     expect(failureTag(await grant(projectId, "team", crypto.randomUUID()))).toBe("ValidationError")
     const doc = await runAs(
@@ -145,8 +145,8 @@ describe("who can receive a grant", () => {
   })
 
   test("another project's team is refused, the project's own team is accepted", async () => {
-    const { projectId } = await createAs(owner, "GRNTA", "restricted")
-    const other = await createAs(owner, "GRNTB", "restricted")
+    const { projectId } = await createAs(owner, "Granted A", "restricted")
+    const other = await createAs(owner, "Granted B", "restricted")
     const teamOf = async (id: ProjectId) => {
       const [row] = await database.superuser<
         Array<{ id: string }>

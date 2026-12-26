@@ -440,6 +440,7 @@ describe("a board, a task or a doc shared alone", () => {
     expect(json(detail)).not.toMatch(SECRET)
     expect(await as(tia)(getTask(payrollId))).toMatchObject({ number: 2, ref: null })
     const refs = await as(tia)(resolveEntities([payrollId as EntityId]))
+    expect(refs[payrollId]).toMatchObject({ restricted: false, href: `/t/${payrollId}` })
     expect(json(refs)).not.toMatch(SECRET)
   })
 

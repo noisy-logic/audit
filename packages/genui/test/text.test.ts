@@ -36,11 +36,11 @@ describe("the text version of each component", () => {
   test("Table: one line per row, pipes escaped, numbers kept, caption after", () => {
     expect(
       text(
-        'root = Stack([Table(["Task", "Points"], [["[[ENG-1]] a | b", 3], ["two\\nlines", 1.5]], "From [[Sprint]]")])',
+        'root = Stack([Table(["Task", "Points"], [["[[engineering#1]] a | b", 3], ["two\\nlines", 1.5]], "From [[Sprint]]")])',
       ),
     ).toBe(
       [
-        "| Task | Points |\n| --- | --- |\n| [[ENG-1]] a \\| b | 3 |\n| two lines | 1.5 |",
+        "| Task | Points |\n| --- | --- |\n| [[engineering#1]] a \\| b | 3 |\n| two lines | 1.5 |",
         "From [[Sprint]]",
       ].join("\n\n"),
     )
@@ -120,11 +120,11 @@ describe("the text version of each component", () => {
   test("Reference: the lossless wikilink the assistant writes, mentions for people", () => {
     expect(
       text(
-        `root = Stack([Reference("task", "${TASK_ID}", "ENG-1 Fix [it]"), Reference("person", "${TASK_ID}", "Ana"), Reference("doc", "not-an-id", "Plan")])`,
+        `root = Stack([Reference("task", "${TASK_ID}", "engineering#1 Fix [it]"), Reference("person", "${TASK_ID}", "Ana"), Reference("doc", "not-an-id", "Plan")])`,
       ),
     ).toBe(
       [
-        `[[ENG-1 Fix \\[it\\]]]<!--audit:task:${TASK_ID}-->`,
+        `[[engineering\\#1 Fix \\[it\\]]]<!--audit:task:${TASK_ID}-->`,
         `[[@Ana]]<!--audit:user:${TASK_ID}-->`,
         "[[Plan]]<!--audit:doc:-->",
       ].join("\n\n"),

@@ -20,7 +20,7 @@ import type { ActionGroup, EntityTarget, FeatureTargets, TargetOf } from "./type
 
 /**
  * Actions for a mention or wikilink chip, derived from its resolved reference, or for a plain
- * link to a page (a tag): Open and Copy link, and Copy key for a task.
+ * link to a page (a tag): Open and Copy link, and Copy reference for a task.
  */
 export const linkActions = (
   context: ActionContext,

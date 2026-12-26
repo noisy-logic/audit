@@ -80,9 +80,9 @@ export const entityHref = (ref: EntityRef): string | undefined => {
   if (ref.restricted || ref.deleted) return undefined
   switch (ref.type) {
     case "task":
-      return ref.projectSlug !== undefined && ref.number !== undefined
-        ? taskHref(ref.projectSlug, ref.number)
-        : undefined
+      return ref.number === undefined
+        ? undefined
+        : taskPageHref({ id: ref.id, projectSlug: ref.projectSlug ?? null, number: ref.number })
     case "doc":
       return docHref(ref.id, ref.projectSlug ?? null)
     case "folder":
@@ -101,7 +101,7 @@ export const entityHref = (ref: EntityRef): string | undefined => {
   }
 }
 
-/** The doc a route path shows (`/docs/<id>` or `/p/<key>/docs/<id>`) and the project key of any `/p/<key>` path. */
+/** The doc a route path shows (`/docs/<id>` or `/p/<slug>/docs/<id>`) and the project slug of any `/p/<slug>` path. */
 export const docLocation = (
   pathname: string,
 ): { readonly docId: DocId | null; readonly projectSlug: string | null } => {
@@ -131,15 +131,25 @@ export const backlinkHref = (item: Backlink): string | undefined => {
     case "doc":
       return docHref(item.sourceId, item.projectSlug ?? null)
     case "task":
-      return item.projectSlug !== undefined && item.number !== undefined
-        ? taskHref(item.projectSlug, item.number)
-        : undefined
+      return item.number === undefined
+        ? undefined
+        : taskPageHref({
+            id: item.sourceId,
+            projectSlug: item.projectSlug ?? null,
+            number: item.number,
+          })
     case "message":
       return item.channelId !== undefined ? messageHref(item.channelId, item.sourceId) : undefined
     case "comment": {
       const comment = `comment=${item.sourceId}`
-      if (item.parentType === "task" && item.projectSlug !== undefined && item.number !== undefined)
-        return `${taskHref(item.projectSlug, item.number)}?${comment}`
+      if (item.parentType === "task" && item.parentId !== undefined && item.number !== undefined) {
+        const task = {
+          id: item.parentId,
+          projectSlug: item.projectSlug ?? null,
+          number: item.number,
+        }
+        return `${taskPageHref(task)}?${comment}`
+      }
       if (item.parentType === "doc" && item.parentId !== undefined)
         return `${docHref(item.parentId, item.projectSlug ?? null)}?${comment}`
       return undefined

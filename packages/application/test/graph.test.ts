@@ -99,7 +99,7 @@ describe("graph", () => {
 
     await save(owner, near, [paragraph(text("To "), link(hub, "Hub"), link(far, "Far"))])
     await save(owner, hub, [
-      paragraph(mention(member.userId, "Mia"), link(task.id, "GRA-1", "task")),
+      paragraph(mention(member.userId, "Mia"), link(task.id, "graph#1", "task")),
     ])
     await save(owner, secret, [paragraph(link(hub, "Hub"), link(behindSecret, "Behind"))])
     await restrict(secret)
