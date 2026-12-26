@@ -432,7 +432,9 @@ export interface ItemsService {
   readonly define: (type: string, impl: ItemTypeImpl) => void
   /**
    * A new item of one of its types, under `parentId` (a project or one of its containers) or in a
-   * project. Returns its id. Runs as `as`, who needs the right to create there.
+   * project. Returns its id. Runs as `as`, who needs the right to create there. Search indexes
+   * its title at once and its `index` text once `host.transaction` commits; outside one, call
+   * `reindex` after storing what `index` reads.
    */
   readonly create: (
     as: Acting,

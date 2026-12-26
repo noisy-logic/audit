@@ -343,9 +343,30 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
 
   // --- Core services, each on whatever transaction is current ---------------------------------
 
-  const itemsService = (exec: Exec) => ({
-    create: (acting: Acting, input: Parameters<ServerHost["items"]["create"]>[1]) =>
-      exec(
+  /** Search indexes the component's own items again, each from its type's `index` answer. */
+  const reindexing = (itemIds: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      const data = yield* ComponentData
+      const transactions = yield* Transactions
+      for (const itemId of itemIds) {
+        const item = yield* data.findItem(itemId as EntityId, { lock: false })
+        if (item === undefined || !item.type.startsWith(`${id}:`)) continue
+        yield* transactions.withTransaction(
+          indexItems(item.type as never, [item.id]).pipe(
+            Effect.provideService(
+              CommandScope,
+              CommandScope.of({ name: "component.reindex", events: [], trailEntries: 0 }),
+            ),
+            Effect.provideService(CurrentActor, { _tag: "system", reason: `component:${id}` }),
+          ),
+        )
+      }
+    })
+
+  /** `touched` collects the items created or changed, to index once their rows are committed. */
+  const itemsService = (exec: Exec, touched?: Set<string>) => ({
+    create: async (acting: Acting, input: Parameters<ServerHost["items"]["create"]>[1]) => {
+      const itemId = (await exec(
         as(
           acting,
           createItem.execute({
@@ -355,9 +376,18 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
             restricted: input.restricted ?? false,
           }),
         ),
-      ) as Promise<string>,
-    update: (acting: Acting, itemId: string, patch: { title?: string; restricted?: boolean }) =>
-      exec(as(acting, updateItem.execute({ itemId: itemId as EntityId, ...patch }))),
+      )) as string
+      touched?.add(itemId)
+      return itemId
+    },
+    update: async (
+      acting: Acting,
+      itemId: string,
+      patch: { title?: string; restricted?: boolean },
+    ) => {
+      await exec(as(acting, updateItem.execute({ itemId: itemId as EntityId, ...patch })))
+      touched?.add(itemId)
+    },
     remove: (acting: Acting, itemId: string) =>
       exec(as(acting, removeItem.execute({ itemId: itemId as EntityId }))),
     grant: (
@@ -385,26 +415,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           recordItem.execute({ itemId: itemId as EntityId, action, details: { ...details } }),
         ),
       ),
-    reindex: (itemIds: ReadonlyArray<string>) =>
-      exec(
-        Effect.gen(function* () {
-          const data = yield* ComponentData
-          const transactions = yield* Transactions
-          for (const itemId of itemIds) {
-            const item = yield* data.findItem(itemId as EntityId, { lock: false })
-            if (item === undefined || !item.type.startsWith(`${id}:`)) continue
-            yield* transactions.withTransaction(
-              indexItems(item.type as never, [item.id]).pipe(
-                Effect.provideService(
-                  CommandScope,
-                  CommandScope.of({ name: "component.reindex", events: [], trailEntries: 0 }),
-                ),
-                Effect.provideService(CurrentActor, { _tag: "system", reason: `component:${id}` }),
-              ),
-            )
-          }
-        }),
-      ),
+    reindex: (itemIds: ReadonlyArray<string>) => exec(reindexing(itemIds)),
   })
 
   const tasksService = (exec: Exec) => ({
@@ -449,6 +460,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       trailEntries: 0,
       outer: true,
     })
+    const touched = new Set<string>()
     return run(
       Effect.gen(function* () {
         const bus = yield* EventBus
@@ -471,7 +483,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
               })
             const tx: ComponentTransaction = {
               ...queriesIn(inner),
-              items: itemsService(inCore),
+              items: itemsService(inCore, touched),
               tasks: tasksService(inCore),
               docs: docsService(inCore),
               chat: chatService(inCore),
@@ -486,6 +498,17 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           }),
         )
         yield* bus.publish(scope.events)
+        // Its rows for the items are committed now, so their `index` answers are complete. The
+        // work is done: a failure here is logged, not thrown at it.
+        if (touched.size > 0) {
+          yield* reindexing([...touched]).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Indexing the items of a transaction failed", cause).pipe(
+                Effect.annotateLogs({ component: id }),
+              ),
+            ),
+          )
+        }
         return result
       }),
     )
