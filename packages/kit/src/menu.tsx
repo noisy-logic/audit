@@ -224,19 +224,20 @@ export const ContextMenu = (props: ContextMenuProps) => {
         onPointerDown={() => {
           fromKeyboard = false
         }}
+        onContextMenu={() => {
+          if (!fromKeyboard) return
+          // After the menu has mounted and placed its own focus.
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              content?.querySelector<HTMLElement>("[role^=menuitem]")?.focus(),
+            ),
+          )
+        }}
       >
         {props.children}
       </ContextBase.Trigger>
       <ContextBase.Portal>
-        <ContextBase.Content
-          ref={(element) => (content = element)}
-          class={popup}
-          onOpenAutoFocus={(event: Event) => {
-            if (!fromKeyboard) return
-            event.preventDefault()
-            content?.querySelector<HTMLElement>("[role^=menuitem]")?.focus()
-          }}
-        >
+        <ContextBase.Content ref={(element) => (content = element)} class={popup}>
           <Entries parts={ContextBase} entries={props.entries} />
         </ContextBase.Content>
       </ContextBase.Portal>
