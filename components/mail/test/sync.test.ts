@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
+import type { ImapFlow, MailboxObject } from "imapflow"
+import { DEFAULT_LIMITS } from "../src/options.ts"
+import { accountById } from "../src/store/accounts.ts"
+import { folderByRole } from "../src/store/folders.ts"
+import { type SyncDeps, syncFolder } from "../src/sync/sync.ts"
 import { BASIC_PLUGINS, eventually, PASSWORD, raw, USER } from "./support/servers.ts"
 import { type Harness, startHarness } from "./support/setup.ts"
 
@@ -281,6 +286,74 @@ for (const [name, plugins] of [
     })
   })
 }
+
+describe("a pass under concurrent changes", () => {
+  test("keeps the modseq it fetched from, so a flag change reported during the pass is fetched next time", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(3) } })
+    const h = harness
+    const accountId = await h.connectAccount()
+    await eventually(async () => (await rows(h)).length === 3)
+    // Its own sessions stop: the passes below are the only ones.
+    await h.deactivate()
+    const sql = h.host.sql
+    const deps: SyncDeps = {
+      db: {
+        query: async (text, params = []) => sql.unsafe(text, [...params]),
+        transaction: (run) =>
+          sql.begin((tx) =>
+            run({ query: async (text, params = []) => tx.unsafe(text, [...params]) }),
+          ),
+      },
+      limits: DEFAULT_LIMITS,
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    }
+    const change = async (uid: string, flag: string) => {
+      const other = await h.otherClient()
+      const lock = await other.getMailboxLock("INBOX")
+      await other.messageFlagsAdd(uid, [flag], { uid: true })
+      lock.release()
+      await other.logout()
+    }
+
+    const client = await h.otherClient()
+    await change("3", "\\Seen")
+    // Another client flags message 1 right after this pass fetched the changes, and the server's
+    // report of it reaches the connection before the pass ends.
+    let raced = false
+    const racing = new Proxy(client, {
+      get: (target, property) => {
+        if (property === "fetchAll" && !raced) {
+          return async (...args: Parameters<ImapFlow["fetchAll"]>) => {
+            const fetched = await target.fetchAll(...args)
+            raced = true
+            const before = (target.mailbox as MailboxObject).highestModseq
+            await change("1", "\\Flagged")
+            await target.noop()
+            expect((target.mailbox as MailboxObject).highestModseq).not.toBe(before)
+            return fetched
+          }
+        }
+        const value = Reflect.get(target, property, target) as unknown
+        return typeof value === "function" ? value.bind(target) : value
+      },
+    })
+    const pass = async (on: ImapFlow) => {
+      const account = (await accountById(deps.db, accountId))!
+      const folder = (await folderByRole(deps.db, accountId, "inbox"))!
+      await syncFolder(deps, on, account, folder)
+    }
+    await pass(racing)
+    expect(raced).toBe(true)
+    await pass(client)
+    await client.logout()
+    const inboxRows = (await rows(h)).filter((row) => row.folder === "INBOX")
+    expect(inboxRows.map((row) => [row.subject, row.seen, row.flagged])).toEqual([
+      ["Message 1", false, true],
+      ["Message 2", false, false],
+      ["Message 3", true, false],
+    ])
+  })
+})
 
 describe("conflicts", () => {
   test("resolve in the server's favour", async () => {
