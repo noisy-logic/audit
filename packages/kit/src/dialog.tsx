@@ -9,6 +9,7 @@ import { Dynamic } from "solid-js/web"
 import { Button, IconButton } from "./button.tsx"
 import { Input } from "./field.tsx"
 import { cx } from "./recipes.ts"
+import { passEscapeWhenClosed } from "./escape.ts"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
 import { useStrings } from "./strings.tsx"
@@ -43,6 +44,7 @@ type FrameProps = {
  */
 const Frame = (props: FrameProps) => {
   const strings = useStrings()
+  const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   const returnFocus = createReturnFocus(() => props.open)
   let body: HTMLDivElement | undefined
@@ -75,7 +77,11 @@ const Frame = (props: FrameProps) => {
         <div class="fixed inset-0 z-50 flex items-end justify-center md:items-start md:p-6 md:pt-(--dialog-top)">
           <Dynamic
             component={props.alert ? AlertContent : Base.Content}
-            ref={drag.surface}
+            ref={(element: HTMLElement) => {
+              drag.surface(element)
+              closed.ref(element)
+            }}
+            onEscapeKeyDown={closed.onEscapeKeyDown}
             onOpenAutoFocus={focusFirst}
             onCloseAutoFocus={returnFocus}
             class={cx(

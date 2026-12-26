@@ -7,6 +7,7 @@ import { IconButton } from "./button.tsx"
 import { createMedia, PHONE } from "./media.ts"
 import { cx } from "./recipes.ts"
 import { ResizeHandle } from "./resizable.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
 import { useStrings } from "./strings.tsx"
@@ -37,6 +38,7 @@ export const SidePanel = (props: SidePanelProps) => {
   const phone = createMedia(PHONE)
   const [width, setWidth] = createSignal(props.width ?? 400)
   const id = createUniqueId()
+  const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   let panel: HTMLElement | undefined
   const returnFocus = createReturnFocus(() => props.open)
@@ -56,8 +58,10 @@ export const SidePanel = (props: SidePanelProps) => {
           tabIndex={-1}
           ref={(element) => {
             drag.surface(element)
+            closed.ref(element)
             panel = element
           }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
           // The panel itself takes focus, so its name is read and its first control (the resize
           // handle) does not light up; a page that focuses a part of it opts out.
           onOpenAutoFocus={(event) => {
@@ -139,6 +143,7 @@ export type BottomSheetProps = {
  * viewport, a 40×4 px handle to swipe it down, safe-area padding under it.
  */
 export const BottomSheet = (props: BottomSheetProps) => {
+  const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   const returnFocus = createReturnFocus(() => props.open)
   return (
@@ -146,7 +151,11 @@ export const BottomSheet = (props: BottomSheetProps) => {
       <Base.Portal>
         <Base.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion" />
         <Base.Content
-          ref={drag.surface}
+          ref={(element: HTMLElement) => {
+            drag.surface(element)
+            closed.ref(element)
+          }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
           onCloseAutoFocus={returnFocus}
           class="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-(--sheet-max) w-full max-w-dialog-md flex-col rounded-t-xl bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none sheet-motion short:overflow-y-auto"
         >

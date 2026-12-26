@@ -4,6 +4,7 @@ import Check from "lucide-solid/icons/check"
 import ChevronRight from "lucide-solid/icons/chevron-right"
 import { Index, Match, Show, Switch, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 import { cx, groupLabel, item, popup, separator, shortcut } from "./recipes.ts"
 
@@ -142,7 +143,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                   <ChevronRight size={16} aria-hidden="true" class="ms-auto opacity-40" />
                 </P.SubTrigger>
                 <P.Portal>
-                  <P.SubContent class={popup}>
+                  <P.SubContent {...passEscapeWhenClosed()} class={popup}>
                     <Entries parts={P} entries={sub().entries} />
                   </P.SubContent>
                 </P.Portal>
@@ -202,6 +203,7 @@ export const Menu = (props: MenuProps) => (
     <DropdownMenu.Trigger as={(trigger: object) => props.trigger(trigger)} />
     <DropdownMenu.Portal>
       <DropdownMenu.Content
+        {...passEscapeWhenClosed()}
         class={cx(popup, props.matchTriggerWidth && "w-(--kb-popper-anchor-width)")}
       >
         <Entries parts={DropdownMenu} entries={props.entries} />
@@ -224,6 +226,7 @@ export type ContextMenuProps = {
 export const ContextMenu = (props: ContextMenuProps) => {
   let fromKeyboard = false
   let content: HTMLDivElement | undefined
+  const closed = passEscapeWhenClosed()
   return (
     <ContextBase>
       <ContextBase.Trigger
@@ -241,7 +244,11 @@ export const ContextMenu = (props: ContextMenuProps) => {
         {/* Kobalte opens a context menu with focus on the menu itself, and puts it back there after
             the first item takes it; from the keyboard each such return goes on to the first item. */}
         <ContextBase.Content
-          ref={(element) => (content = element)}
+          ref={(element) => {
+            content = element
+            closed.ref(element)
+          }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
           class={popup}
           onFocusIn={(event: FocusEvent) => {
             if (fromKeyboard && event.target === content)

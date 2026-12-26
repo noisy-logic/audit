@@ -21,6 +21,7 @@ import { Badge } from "./badge.tsx"
 import type { Icon } from "./button.tsx"
 import { cx, iconButton, kbd, navIcon, navRail, navRow } from "./recipes.ts"
 import { ResizeHandle } from "./resizable.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
 import { useStrings } from "./strings.tsx"
@@ -74,6 +75,7 @@ export const Sidebar = (props: SidebarProps) => {
   const width = () => props.width ?? 260
   const wide = () => !props.collapsed || peek()
   const toggle = () => props.onCollapsedChange(!props.collapsed)
+  const closed = passEscapeWhenClosed()
   const drag = createSheetDrag(props.mobileSide === "end" ? "x-right" : "x-left", () =>
     props.onMobileOpenChange(false),
   )
@@ -162,7 +164,11 @@ export const Sidebar = (props: SidebarProps) => {
         <Dialog.Portal>
           <Dialog.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion md:hidden" />
           <Dialog.Content
-            ref={drag.surface}
+            ref={(element: HTMLElement) => {
+              drag.surface(element)
+              closed.ref(element)
+            }}
+            onEscapeKeyDown={closed.onEscapeKeyDown}
             onCloseAutoFocus={returnFocus}
             aria-label={props.label}
             class={cx(

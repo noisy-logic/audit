@@ -1,5 +1,6 @@
 import { Popover as Base } from "@kobalte/core/popover"
 import { Show, type JSX } from "solid-js"
+import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 import { cx, popup } from "./recipes.ts"
 
@@ -27,6 +28,7 @@ export const Popover = (props: PopoverProps) => (
     <Base.Trigger as={(trigger: object) => props.trigger(trigger)} />
     <Base.Portal>
       <Base.Content
+        {...passEscapeWhenClosed()}
         aria-label={props.title ? undefined : props.label}
         class={cx(popup, "p-3 max-w-(--kb-popper-content-available-width)", props.class)}
       >

@@ -1,5 +1,6 @@
 import { Tooltip as Base } from "@kobalte/core/tooltip"
 import { createSignal, Show, type JSX } from "solid-js"
+import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 
 export type TooltipProps = {
@@ -37,6 +38,7 @@ export const Tooltip = (props: TooltipProps) => {
       <Base.Trigger as={(trigger: object) => props.trigger(trigger)} />
       <Base.Portal>
         <Base.Content
+          {...passEscapeWhenClosed()}
           data-instant={instant() || undefined}
           class="z-50 flex max-w-prose items-center gap-2 rounded-md bg-fg-strong px-2 py-1 text-xs font-medium text-surface popup-motion"
         >

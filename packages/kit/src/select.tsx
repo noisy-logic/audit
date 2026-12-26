@@ -5,6 +5,7 @@ import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import X from "lucide-solid/icons/x"
 import { For, Show, type JSX } from "solid-js"
 import { Avatar } from "./avatar.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import type { Icon } from "./button.tsx"
 import {
   badge,
@@ -145,7 +146,7 @@ export const Select = (props: SelectProps) => {
         <SelectBase.ErrorMessage class={errorText}>{props.error}</SelectBase.ErrorMessage>
       </Show>
       <SelectBase.Portal>
-        <SelectBase.Content class={cx(popup, popupWidth)}>
+        <SelectBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
           <SelectBase.Listbox class={listbox} />
         </SelectBase.Content>
       </SelectBase.Portal>
@@ -221,7 +222,7 @@ export const Combobox = (props: ComboboxProps) => {
         <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
       </Show>
       <ComboBase.Portal>
-        <ComboBase.Content class={cx(popup, popupWidth)}>
+        <ComboBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
           <ComboBase.Listbox class={listbox} />
           <ComboEmpty />
         </ComboBase.Content>
@@ -361,7 +362,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
         <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
       </Show>
       <ComboBase.Portal>
-        <ComboBase.Content class={cx(popup, popupWidth)}>
+        <ComboBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
           <ComboBase.Listbox class={listbox} />
           <ComboEmpty />
         </ComboBase.Content>
