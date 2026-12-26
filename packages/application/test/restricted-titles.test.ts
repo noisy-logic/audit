@@ -33,7 +33,6 @@ import { taskDetail } from "@audit/application/tasks/queries"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type {
   BoardId,
-  CalendarId,
   ChannelId,
   DocId,
   EntityId,
@@ -41,6 +40,7 @@ import type {
   TaskId,
   UserId,
 } from "@audit/domain/ids"
+import type { CalendarId } from "@audit/domain/calendar/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToState } from "@audit/editor/ydoc"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
@@ -453,7 +453,8 @@ describe("a person without access guessing ids", () => {
     // An event Ana wrote whose description holds the real title (as older versions stored it).
     await database.superuser`update events set description = ${body()} where id = ${created.eventId}`
     const bundle = await runAs(database, ana.actor)(exportMine.execute(undefined))
-    expect(bundle.events.some((row) => row.id === created.eventId)).toBe(true)
+    const events = bundle.events as ReadonlyArray<{ readonly id: string }>
+    expect(events.some((row) => row.id === created.eventId)).toBe(true)
     expect(leaks(bundle)).toBe(false)
   })
 

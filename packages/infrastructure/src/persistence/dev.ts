@@ -18,8 +18,7 @@ export const DevReadsLive = Layer.effect(
             (select count(*)::int from projects) as projects,
             (select count(*)::int from tasks) as tasks,
             (select count(*)::int from docs) as docs,
-            (select count(*)::int from messages) as messages,
-            (select count(*)::int from events) as events`.pipe(
+            (select count(*)::int from messages) as messages`.pipe(
           Effect.map((rows) => rows[0]),
           Effect.orDie,
         ),

@@ -21,7 +21,11 @@ import { createdAt, entityPk, id, timestamptz, tsvector, updatedAt } from "./col
 const inList = (column: AnyPgColumn, values: ReadonlyArray<string>) =>
   sql`${column} in (${sql.raw(values.map((v) => `'${v}'`).join(", "))})`
 
-/** Core entity types keep their bare names; a component's are `<component id>:<type>`. */
+/**
+ * Core entity types keep their bare names, and so do those built-in features registered before
+ * components existed (`FeatureEntityType` in `@audit/domain/entity`, checked there); a
+ * component's are `<component id>:<type>`.
+ */
 type EntityTypeName =
   | "user"
   | "team"
@@ -32,19 +36,18 @@ type EntityTypeName =
   | "comment"
   | "channel"
   | "message"
-  | "calendar"
-  | "event"
   | "file"
   | "space"
   | "folder"
   | `${string}:${string}`
+  | (string & {})
 
 /**
  * The registry of entity types, core and component, that `entities.type` must name. The core rows
  * are seeded by the migration; a component's are written when it registers them and deleted, after
  * its entities, when it is purged (the foreign keys restrict). A type whose `component_id` names a
  * component that is installed but not enabled is hidden from every read; one whose component has no
- * row (`calendar`, `event`: owned by a component that is not extracted yet) stays visible.
+ * row (a built-in feature's, not a component yet) stays visible.
  * `container` is fixed once an entity of the type exists (`entity_types_container_fixed`).
  */
 export const entityTypes = pgTable("entity_types", {

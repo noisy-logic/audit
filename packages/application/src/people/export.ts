@@ -1,8 +1,8 @@
 /**
- * The signed-in person's own data. Shared content (tasks, comments, messages, events, docs, files)
- * is filtered by what the current actor can see, so nothing the person can no longer see leaks
- * out. AI conversations are private to the person and exported whole, each answer as plain
- * Markdown: generated blocks are exported as their text version.
+ * The signed-in person's own data. Shared content (tasks, comments, messages, docs, files) is
+ * filtered by what the current actor can see, so nothing the person can no longer see leaks out.
+ * What features keep for the person comes as their own sections (`PersonalData.export`), and what
+ * components keep as `components`.
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { NotFound } from "@audit/domain/errors"
@@ -10,9 +10,8 @@ import type { UserId } from "@audit/domain/ids"
 import type { PersonalExport } from "@audit/domain/people/schema"
 import { Effect } from "effect"
 import { PeopleReads } from "./ports.ts"
-import { plainParts } from "../ai/generative.ts"
-import { maskRichFields } from "../references.ts"
 import { componentsPersonalExport } from "../components/personal.ts"
+import { Contributions } from "../contributions.ts"
 
 export const buildPersonalExport = (userId: UserId) =>
   Effect.gen(function* () {
@@ -26,16 +25,18 @@ export const buildPersonalExport = (userId: UserId) =>
     const taskRows = yield* reads.listExportTasks(viewer, userId)
     const commentRows = yield* reads.listExportComments(viewer, userId)
     const messageRows = yield* reads.listExportMessages(viewer, userId)
-    // The one stored rich text the bundle carries, masked like every other read.
-    const eventRows = yield* maskRichFields(yield* reads.listExportEvents(viewer, userId), [
-      "description",
-    ])
     const docRows = yield* reads.listExportDocs(viewer, userId)
     const fileRows = yield* reads.listExportFiles(viewer, userId)
-    const conversations = yield* reads.listExportAiConversations(userId)
     const trailRows = yield* reads.listUserTrail(userId)
+    const sections: Record<string, unknown> = {}
+    for (const data of (yield* Contributions).all("personalData")) {
+      Object.assign(sections, yield* data.export(viewer, userId))
+    }
+    // Sections go out as plain JSON (dates as ISO text), as core's own fields are written.
+    const featureSections = JSON.parse(JSON.stringify(sections)) as Record<string, unknown>
 
     const bundle: PersonalExport = {
+      ...featureSections,
       exportedAt: new Date(),
       profile: { userId, ...profile },
       notificationPrefs: prefs,
@@ -49,16 +50,8 @@ export const buildPersonalExport = (userId: UserId) =>
       })),
       comments: commentRows,
       messages: messageRows,
-      events: eventRows,
       docs: docRows,
       files: fileRows,
-      aiConversations: conversations.map((conversation) => ({
-        ...conversation,
-        messages: conversation.messages.map((message) => ({
-          ...message,
-          parts: plainParts(message.parts),
-        })),
-      })),
       trail: trailRows,
       components: yield* componentsPersonalExport(userId),
     }

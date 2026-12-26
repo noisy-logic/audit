@@ -40,15 +40,13 @@ interface EntityRow {
   readonly title: string
   readonly project_key: string | null
   readonly number: number | null
-  readonly starts_at: Date | string | null
 }
 
 /** The columns of `GraphEntityRow` for the entity under alias `e`. */
-const entityColumns = sql`e.id, e.type, e.title, p.key as project_key, t.number, ev.starts_at`
+const entityColumns = sql`e.id, e.type, e.title, p.key as project_key, t.number`
 const entityJoins = sql`
   left join projects p on p.id = coalesce(e.project_id, case when e.type = 'project' then e.id end)
-  left join tasks t on t.id = e.id
-  left join events ev on ev.id = e.id`
+  left join tasks t on t.id = e.id`
 
 const toEntity = (row: EntityRow): GraphEntityRow => ({
   id: row.id as EntityId,
@@ -56,7 +54,6 @@ const toEntity = (row: EntityRow): GraphEntityRow => ({
   title: row.title,
   projectKey: row.project_key,
   number: row.number,
-  startsAt: row.starts_at === null ? null : new Date(row.starts_at),
 })
 
 /** Runs `read` over `ids` a chunk at a time and concatenates the rows. */

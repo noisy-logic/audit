@@ -1,20 +1,13 @@
 /**
- * Every Postgres persistence adapter. Requires `Db` and `SqlClient` from `databaseLayer`.
+ * Every Postgres persistence adapter of core. Requires `Db` and `SqlClient` from `databaseLayer`.
+ * Built-in features bring their own adapters, registered with the feature.
  */
 import { authzLayer } from "@audit/application/authz"
 import { Layer } from "effect"
-import { AiConfigStoreLive } from "./ai/config.ts"
-import { AiConversationStoreLive } from "./ai/conversations.ts"
-import { AiIndexStoreLive } from "./ai/index-store.ts"
-import { AiProposalStoreLive } from "./ai/proposals.ts"
-import { AiReadsLive } from "./ai/reads.ts"
 import { VaultImportStoreLive } from "./vault.ts"
-import { AiUpkeepStoreLive } from "./ai/upkeep.ts"
-import { AiUsageStoreLive } from "./ai/usage.ts"
 import { AccessStoreLive } from "./authz.ts"
 import { DocsReadsLive, DocsStoreLive } from "./docs.ts"
 import { EntityStoreLive } from "./entities.ts"
-import { GraphReadsLive } from "./graph.ts"
 import { FileReadsLive, FileStoreLive } from "./files.ts"
 import { IdempotencyStoreLive } from "./idempotency.ts"
 import { NotificationReadsLive, NotificationStoreLive } from "./notifications.ts"
@@ -27,7 +20,6 @@ import { TrailStoreLive } from "./trail.ts"
 import { TransactionsLive } from "./transactions.ts"
 import { ChannelStoreLive, MessageStoreLive } from "./chat/store.ts"
 import { ChatReadsLive } from "./chat/reads.ts"
-import { CalendarReadsLive, CalendarStoreLive } from "./calendar.ts"
 import { TaskReadsLive } from "./tasks/reads.ts"
 import { TaskStoreLive } from "./tasks/store.ts"
 import { DevReadsLive } from "./dev.ts"
@@ -47,7 +39,6 @@ export const PersistenceLive = Layer.mergeAll(
   EntityStoreLive,
   IdempotencyStoreLive,
   ReferenceStoreLive,
-  GraphReadsLive,
   TrailStoreLive,
   NotificationStoreLive,
   NotificationReadsLive,
@@ -65,8 +56,6 @@ export const PersistenceLive = Layer.mergeAll(
   IdentityStoreLive,
   IdentityReadsLive,
   RealtimeReadsLive,
-  CalendarStoreLive,
-  CalendarReadsLive,
   TaskStoreLive,
   TaskReadsLive,
   SearchStoreLive,
@@ -75,13 +64,6 @@ export const PersistenceLive = Layer.mergeAll(
   AdminStoreLive,
   AdminReadsLive,
   DevReadsLive,
-  AiConfigStoreLive,
-  AiUsageStoreLive,
-  AiConversationStoreLive,
-  AiProposalStoreLive,
-  AiIndexStoreLive,
-  AiUpkeepStoreLive,
-  AiReadsLive,
   VaultImportStoreLive,
   ComponentStoreLive,
   ComponentDataLive,

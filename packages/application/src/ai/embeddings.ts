@@ -3,7 +3,7 @@
  * full-text when it is null, so nothing here runs unless AI and semantic search are both on.
  */
 import { AiUnavailable } from "@audit/domain/ai/errors"
-import type { AiProviderId } from "@audit/domain/ids"
+import type { AiProviderId } from "@audit/domain/ai/ids"
 import type { Secrets } from "../shared/secrets.ts"
 import { Effect } from "effect"
 import * as EmbeddingModel from "effect/ai/EmbeddingModel"

@@ -1,17 +1,18 @@
 /**
- * The handler table `mountApi` takes: one function per endpoint of `AuditApi`, typed from the
- * contract, so a missing, extra or mistyped handler is a compile error.
+ * The handler table `mountApi` takes: one function per endpoint of an API (`AuditApi`, or a
+ * built-in feature's own), typed from the contract, so a missing, extra or mistyped handler is a
+ * compile error.
  */
 import type { AuditApi } from "@audit/contracts/api"
 import type { Effect } from "effect"
 import type { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-type ApiGroups = typeof AuditApi extends HttpApi.HttpApi<infer _Id, infer Groups> ? Groups : never
+type ApiGroups<Api> = Api extends HttpApi.HttpApi<infer _Id, infer Groups> ? Groups : never
 
-export type GroupId = HttpApiGroup.Identifier<ApiGroups>
+export type GroupId<Api = typeof AuditApi> = HttpApiGroup.Identifier<ApiGroups<Api>>
 
-type GroupEndpoints<G extends GroupId> = HttpApiGroup.Endpoints<
-  HttpApiGroup.WithIdentifier<ApiGroups, G>
+type GroupEndpoints<G extends GroupId<Api>, Api> = HttpApiGroup.Endpoints<
+  HttpApiGroup.WithIdentifier<ApiGroups<Api>, G>
 >
 
 /** The decoded request: `params`, `query` and `payload`, each present when the endpoint has one. */
@@ -25,11 +26,27 @@ export type EndpointHandler<E extends HttpApiEndpoint.Constraint, R> = (
   R | HttpApiEndpoint.MiddlewareProvides<E>
 >
 
-export type GroupHandlers<G extends GroupId, R> = {
-  readonly [Id in HttpApiEndpoint.Identifier<GroupEndpoints<G>>]: EndpointHandler<
-    HttpApiEndpoint.WithIdentifier<GroupEndpoints<G>, Id>,
+export type GroupHandlers<G extends GroupId<Api>, R, Api = typeof AuditApi> = {
+  readonly [Id in HttpApiEndpoint.Identifier<GroupEndpoints<G, Api>>]: EndpointHandler<
+    HttpApiEndpoint.WithIdentifier<GroupEndpoints<G, Api>, Id>,
     R
   >
 }
 
-export type ApiHandlers<R> = { readonly [G in GroupId]: GroupHandlers<G, R> }
+export type ApiHandlers<R, Api = typeof AuditApi> = {
+  readonly [G in GroupId<Api>]: GroupHandlers<G, R, Api>
+}
+
+/** An API and its handlers, as `mountApi` serves them. */
+export interface MountedApi<out R> {
+  readonly api: HttpApi.Constraint
+  readonly handlers: object
+  /** Only for its type: the services the handlers need. */
+  readonly requires: ReadonlyArray<R>
+}
+
+/** Pairs an API with its handlers, checked against it, for `mountApi`. */
+export const mountedApi = <Api extends HttpApi.Constraint, R>(
+  api: Api,
+  handlers: ApiHandlers<R, Api>,
+): MountedApi<R> => ({ api, handlers, requires: [] })

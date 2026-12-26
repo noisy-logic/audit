@@ -224,7 +224,7 @@ export interface IdentityStoreShape {
   /** Must run inside `Transactions.withTransaction`; takes `FOR UPDATE`. */
   readonly lockMember: (userId: UserId) => Effect.Effect<LockedMember | undefined>
   readonly updateMemberRole: (userId: UserId, role: WorkspaceRole) => Effect.Effect<void>
-  /** Sets `deactivatedAt` and drops the iCal feed token. */
+  /** Sets `deactivatedAt`. */
   readonly deactivateProfile: (userId: UserId, at: Date) => Effect.Effect<void>
   readonly reactivateProfile: (userId: UserId) => Effect.Effect<void>
   readonly deletePushSubscriptions: (userId: UserId) => Effect.Effect<void>

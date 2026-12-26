@@ -63,23 +63,6 @@ export const DurableOutbox = Context.Reference<DurableOutboxShape>(
   { defaultValue: () => ({ write: () => Effect.void }) },
 )
 
-export interface ComponentRankersShape {
-  /**
-   * Each running ranker's ranking of core items for a query, ids best first, each cut off when
-   * slow. Core keeps only what the person may read and fuses them with its own ranking.
-   */
-  readonly rank: (input: {
-    readonly userId: UserId
-    readonly text: string
-    readonly limit: number
-  }) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>>
-}
-
-export const ComponentRankers = Context.Reference<ComponentRankersShape>(
-  "@audit/application/ComponentRankers",
-  { defaultValue: () => ({ rank: () => Effect.succeed([]) }) },
-)
-
 /** Asks the running components' `name` hooks about a proposed change, as the current actor. */
 export const askBefore = <K extends BeforeHookName>(
   name: K,

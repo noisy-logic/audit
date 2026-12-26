@@ -16,7 +16,6 @@ export interface GraphEntityRow {
   readonly projectKey: string | null
   /** A task's number in its project. */
   readonly number: number | null
-  readonly startsAt: Date | null
 }
 
 /** A reference between two live entities. */

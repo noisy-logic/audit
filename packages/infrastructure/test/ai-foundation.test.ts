@@ -4,7 +4,7 @@ import { createProvider, testProvider } from "@audit/application/ai/commands"
 import { createConversation } from "@audit/application/ai/conversations"
 import { AiModels, type AiModelsShape } from "@audit/application/ai/models"
 import { type Actor, CurrentActor } from "@audit/domain/actor"
-import type { AiConversationId } from "@audit/domain/ids"
+import type { AiConversationId } from "@audit/domain/ai/ids"
 import { aiSettings, aiUsage, trailEvents } from "@audit/db/schema"
 import { Db } from "@audit/infrastructure/database"
 import { makeTestDatabase, type TestDatabase, type TestServices } from "@audit/testkit/database"
@@ -13,6 +13,7 @@ import { fakeEmbeddingModel } from "@audit/infrastructure/ai/fake"
 import { eq } from "drizzle-orm"
 import { Cause, Effect, Exit, Layer, Option, Stream } from "effect"
 import { aiProviderGatewayLayer } from "@audit/infrastructure/ai/gateway"
+import { AiEndpointPolicy } from "@audit/infrastructure/ai/policy"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as LanguageModel from "effect/ai/LanguageModel"
@@ -70,6 +71,7 @@ const fakeHttp = HttpClient.make((request) =>
 /** The admin gateway over the fake HTTP boundary (fresh: the test runtime already built one). */
 const fakeGateway = Layer.fresh(aiProviderGatewayLayer).pipe(
   Layer.provide(Layer.succeed(HttpClient.HttpClient, fakeHttp)),
+  Layer.provide(Layer.succeed(AiEndpointPolicy, { allowPrivate: false })),
 )
 
 const failureTag = (exit: Exit.Exit<unknown, unknown>) =>

@@ -1,11 +1,15 @@
 /** Handlers for the `aiAdmin` API group. */
 import * as aiCommands from "@audit/application/ai/commands"
 import * as aiQueries from "@audit/application/ai/queries"
+import { reembedStatus, requestReembed } from "@audit/application/ai/reembed"
 import { Effect } from "effect"
+import type { AiHttpApi } from "@audit/contracts/ai/api"
 import type { GroupHandlers } from "../contract/handlers.ts"
-import type { ServerServices } from "../services.ts"
+import type { AssistantServices } from "./ai.ts"
 
-export const aiAdminHandlers: GroupHandlers<"aiAdmin", ServerServices> = {
+export const aiAdminHandlers: GroupHandlers<"aiAdmin", AssistantServices, typeof AiHttpApi> = {
+  reembedStatus: () => reembedStatus,
+  reembed: () => requestReembed.execute({}),
   settings: () => aiQueries.aiSettings,
   updateSettings: ({ payload }) => aiCommands.updateSettings.execute(payload),
   providers: () => aiQueries.providerList,

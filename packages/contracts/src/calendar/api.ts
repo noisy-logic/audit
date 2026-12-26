@@ -1,8 +1,8 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
-import { CalendarId, EventId } from "@audit/domain/ids"
+import { CalendarId, EventId } from "@audit/domain/calendar/ids"
 import {
   CalendarSummary,
   CreateCalendarInput,
@@ -129,3 +129,6 @@ export const CalendarApi = HttpApiGroup.make("calendar")
     }),
   )
   .middleware(Authentication)
+
+/** The calendar API, served beside core's (`AuditApi`) by the built-in feature. */
+export const CalendarHttpApi = HttpApi.make("calendar").add(CalendarApi)

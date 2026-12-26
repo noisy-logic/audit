@@ -1,8 +1,8 @@
 /**
- * Effect RPC over the `/rpc` WebSocket: realtime subscriptions, presence and AI chat. The upgrade
- * runs through Bun's own `server.upgrade`, bridged in `websocket.ts`.
+ * Effect RPC over the `/rpc` WebSocket: realtime subscriptions, presence and the RPCs of built-in
+ * features (the assistant's streamed chat). The upgrade runs through Bun's own `server.upgrade`,
+ * bridged in `websocket.ts`.
  */
-import { AiRpcs } from "@audit/contracts/ai/rpc"
 import { RpcAuthentication } from "@audit/contracts/http"
 import { RealtimeRpcs } from "@audit/contracts/realtime"
 import { CurrentActor } from "@audit/domain/actor"
@@ -10,9 +10,8 @@ import { Unauthorized } from "@audit/domain/errors"
 import { Context, Effect, Layer, type ManagedRuntime, Schema, type Scope } from "effect"
 import { Headers as HttpHeaders, HttpServerRequest, type HttpServerResponse } from "effect/http"
 import { RequestMeta, type RequestMetaShape } from "@audit/application/request"
-import { RpcSerialization, RpcServer } from "effect/rpc"
+import { type Rpc, type RpcGroup, RpcSerialization, RpcServer } from "effect/rpc"
 import type { Hono } from "hono"
-import { AiRpcLive } from "./ai-rpc.ts"
 import { RealtimeRpcLive } from "./realtime-rpc.ts"
 import { Sessions } from "@audit/application/identity/sessions"
 import type { AppEnv } from "../http/env.ts"
@@ -113,11 +112,18 @@ export const RpcAuthenticationLive = Layer.effect(
   }),
 )
 
-/** The RPC server and its protocol; provides `RpcUpgrade` for the route. */
-export const rpcLayer = RpcServer.layer(RealtimeRpcs.merge(AiRpcs)).pipe(
-  Layer.provide([RealtimeRpcLive, AiRpcLive, RpcAuthenticationLive]),
-  Layer.provideMerge(rpcProtocolLayer),
-)
+/**
+ * The RPC server and its protocol, serving realtime and the features' RPCs (`features`, handled by
+ * `handlers`); provides `RpcUpgrade` for the route.
+ */
+export const makeRpcLayer = <Rpcs extends Rpc.Any, H, HE, HR>(
+  features: RpcGroup.RpcGroup<Rpcs>,
+  handlers: Layer.Layer<H, HE, HR>,
+) =>
+  RpcServer.layer(RealtimeRpcs.merge(features)).pipe(
+    Layer.provide([RealtimeRpcLive, handlers, RpcAuthenticationLive]),
+    Layer.provideMerge(rpcProtocolLayer),
+  )
 
 /**
  * `GET /rpc`: answers once the socket is upgraded (Bun ignores the response then), or 426 when the

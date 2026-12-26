@@ -15,6 +15,8 @@ import { ensureAppLogin } from "@audit/infrastructure/app-login"
 import { migrateDatabase } from "@audit/infrastructure/database"
 import { Effect, Layer, ManagedRuntime, Redacted } from "effect"
 import { makeInfrastructureLayer, makeTrailLayer } from "./composition/layers.ts"
+import { features } from "./features.ts"
+import { Contributions } from "@audit/application/contributions"
 import { startServer } from "./main.ts"
 import pkg from "../package.json" with { type: "json" }
 import { seedDemo } from "@audit/application/dev/seed-demo"
@@ -37,7 +39,6 @@ import {
 import {
   createOwner,
   type OwnerStatus,
-  reembed,
   reindex,
   resetPassword,
 } from "@audit/application/admin/operator"
@@ -45,6 +46,10 @@ import { backupRestored, restoreBackup } from "@audit/infrastructure/backup/rest
 import { issueRecoveryLink } from "@audit/application/auth/account"
 import { issueServerCode } from "@audit/application/auth/reauth"
 import { endAllSessions, findActiveMember, findOwner } from "@audit/application/auth/switching"
+
+/** The operator commands built-in features add: `audit <name> [args…]`. */
+const featureCommands = features.flatMap(({ feature }) => feature.contributes?.commands ?? [])
+const featureUsage = featureCommands.map((entry) => `  ${entry.usage}\n`).join("")
 
 const usage = `Usage: audit <command>
 
@@ -62,15 +67,14 @@ Commands:
   auth reauth-code <email>     Print a one-time code (valid 10 min) confirming a sensitive action, for
                                sign-in providers that cannot ask the person again
   reindex                      Rebuild the search index
-  reembed                      Drop embeddings and queue every item for re-embedding
-  backup [--out <dir>] [--age-recipient <age1…>]...
+${featureUsage}  backup [--out <dir>] [--age-recipient <age1…>]...
                                Write a backup of the database and file store
   restore <path> [--force] [--age-identity <file>]
                                Restore a backup (--force replaces existing data)
   seed --demo [--force]        Fill an empty workspace with demo data (--force adds to a workspace with members)
-  rotate-secret                Re-encrypt AI keys, the trail and VAPID keys, component secrets and 2FA secrets
-                               from the previous AUDIT_SECRET_KEY, read from AUDIT_PREVIOUS_SECRET_KEY or the
-                               first line on stdin; everyone signs in again
+  rotate-secret                Re-encrypt features' keys, the trail and VAPID keys, component secrets and 2FA
+                               secrets from the previous AUDIT_SECRET_KEY, read from AUDIT_PREVIOUS_SECRET_KEY or
+                               the first line on stdin; everyone signs in again
   trail verify                 Re-check the audit log hash chain
   component <id> <command> [args]
                                Run a component's own operator command
@@ -227,8 +231,9 @@ const rotateSecret = async () => {
         .execute({ reason: "rotate-secret" })
         .pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
     )
+    const sealed = result.sealed.map((values) => `${values.count} ${values.label}(s), `).join("")
     console.log(
-      `Re-encrypted ${result.aiKeys} AI provider key(s), ${result.componentSecrets} component secret(s), ${result.providerSecrets} sign-in provider secret(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}. Everyone signs in again.`,
+      `Re-encrypted ${sealed}${result.componentSecrets} component secret(s), ${result.providerSecrets} sign-in provider secret(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}. Everyone signs in again.`,
     )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
@@ -386,22 +391,6 @@ const reindexCommand = async () => {
   }
 }
 
-const reembedCommand = async () => {
-  const config = await loadConfig()
-  const runtime = ManagedRuntime.make(makeInfrastructureLayer(config).pipe(Layer.orDie))
-  try {
-    const result = await runtime.runPromise(
-      reembed.pipe(
-        Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }),
-        Effect.orDie,
-      ),
-    )
-    console.log(`Queued ${result.queued} embedding job(s); the running server processes them.`)
-  } finally {
-    await runtime.dispose()
-  }
-}
-
 /**
  * Chains committed trail entries without the job runner: a runtime that starts it registers a
  * row in pgboss.instance, which would make a backup or restore differ from its source.
@@ -505,6 +494,22 @@ const restoreCommand = async (path: string | undefined) => {
   )
   if (verdict !== undefined) console.log(describeVerdict(verdict))
 }
+/** `audit <name> [args…]`: a built-in feature's operator command. */
+const featureCommand = async (name: string, rest: ReadonlyArray<string>) => {
+  const config = await loadConfig()
+  const runtime = ManagedRuntime.make(makeInfrastructureLayer(config).pipe(Layer.orDie))
+  try {
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const entry = (yield* Contributions).all("commands").find((each) => each.name === name)
+        if (entry !== undefined) yield* entry.run(rest, (line) => console.log(line))
+      }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
+    )
+  } finally {
+    await runtime.dispose()
+  }
+}
+
 /** `audit component <id> <command> [args…]`: one of a component's operator commands. */
 const componentCommand = async (
   id: string | undefined,
@@ -571,9 +576,6 @@ switch (command) {
   case "reindex":
     await reportErrors(reindexCommand)
     break
-  case "reembed":
-    await reportErrors(reembedCommand)
-    break
   case "backup":
     await reportErrors(backupCommand)
     break
@@ -584,6 +586,10 @@ switch (command) {
     await reportErrors(() => componentCommand(sub, args[2], args.slice(3)))
     break
   default:
+    if (command !== undefined && featureCommands.some((entry) => entry.name === command)) {
+      await reportErrors(() => featureCommand(command, args.slice(1)))
+      break
+    }
     console.log(usage)
     process.exit(command === undefined || command === "help" ? 0 : 1)
 }

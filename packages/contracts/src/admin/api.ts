@@ -98,12 +98,6 @@ export const AdminApi = HttpApiGroup.make("admin")
     }),
   )
   .add(
-    HttpApiEndpoint.post("reembed", "/api/admin/maintenance/reembed", {
-      success: MaintenanceQueued,
-      error: [Forbidden, ValidationError, Conflict],
-    }),
-  )
-  .add(
     HttpApiEndpoint.get("emailStatus", "/api/admin/email", {
       success: EmailStatus,
       error: [Forbidden],

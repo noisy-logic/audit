@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import { DocId } from "@audit/domain/ids"
@@ -32,3 +32,6 @@ export const GraphApi = HttpApiGroup.make("graph")
     }),
   )
   .middleware(Authentication)
+
+/** The graph API, served beside core's (`AuditApi`) by the built-in feature. */
+export const GraphHttpApi = HttpApi.make("graph").add(GraphApi)

@@ -145,7 +145,6 @@ export type MaintenanceJobStatus = typeof MaintenanceJobStatus.Type
 export const MaintenanceStatus = Schema.Struct({
   rebalance: MaintenanceJobStatus,
   compaction: MaintenanceJobStatus,
-  reembed: MaintenanceJobStatus,
 })
 export type MaintenanceStatus = typeof MaintenanceStatus.Type
 

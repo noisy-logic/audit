@@ -1,13 +1,12 @@
 /**
- * Host-side commands behind `audit create-owner`, `audit reset-password`, `audit reindex`, and
- * `audit reembed`. Whoever can run the binary already controls the database, so these run as the
+ * Host-side commands behind `audit create-owner`, `audit reset-password` and `audit reindex`.
+ * Whoever can run the binary already controls the database, so these run as the
  * system actor and skip sign-in. Every change is still a named command with its own trail entry.
  *
  * Password links belong to the built-in provider. While another provider signs people in,
  * `create-owner` prints the owner a recovery link into the auth settings instead (where they link
  * their sign-in), and `reset-password` refuses: that provider manages passwords.
  */
-import { reembedAll } from "../ai/reembed.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { createAccount, normalizeEmail } from "../identity/accounts.ts"
@@ -186,6 +185,3 @@ export const resetPassword = (email: string) =>
 
 /** Recomputes search text for every indexed entity. */
 export const reindex = reindexSearch
-
-/** Drops every embedding and queues re-sync jobs; the running server processes the queue. */
-export const reembed = reembedAll.execute({})

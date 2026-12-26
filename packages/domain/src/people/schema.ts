@@ -8,9 +8,10 @@ export type TransferOwnershipInput = typeof TransferOwnershipInput.Type
 
 /**
  * Everything the signed-in person can see about themselves. Shared content is limited to what they
- * can currently see; trail entries omit `diff` and `details`, which can name other people.
+ * can currently see; trail entries omit `diff` and `details`, which can name other people. Built-in
+ * features add their own top-level sections (`PersonalData.export`), as plain JSON.
  */
-export const PersonalExport = Schema.Struct({
+const PersonalExportCore = Schema.Struct({
   exportedAt: Schema.Date,
   profile: Schema.Struct({
     userId: UserId,
@@ -59,20 +60,6 @@ export const PersonalExport = Schema.Struct({
       editedAt: Schema.NullOr(Schema.Date),
     }),
   ),
-  events: Schema.Array(
-    Schema.Struct({
-      id: Schema.String,
-      calendarId: Schema.String,
-      title: Schema.String,
-      startsAt: Schema.Date,
-      endsAt: Schema.Date,
-      allDay: Schema.Boolean,
-      timezone: Schema.String,
-      location: Schema.String,
-      description: Schema.NullOr(Schema.Unknown),
-      createdAt: Schema.Date,
-    }),
-  ),
   docs: Schema.Array(
     Schema.Struct({
       id: Schema.String,
@@ -89,23 +76,6 @@ export const PersonalExport = Schema.Struct({
       mime: Schema.String,
       size: Schema.Number,
       createdAt: Schema.Date,
-    }),
-  ),
-  /** The person's own assistant conversations with every message, oldest first. */
-  aiConversations: Schema.Array(
-    Schema.Struct({
-      id: Schema.String,
-      title: Schema.String,
-      createdAt: Schema.Date,
-      updatedAt: Schema.Date,
-      messages: Schema.Array(
-        Schema.Struct({
-          id: Schema.String,
-          role: Schema.String,
-          parts: Schema.Unknown,
-          createdAt: Schema.Date,
-        }),
-      ),
     }),
   ),
   trail: Schema.Array(
@@ -129,4 +99,15 @@ export const PersonalExport = Schema.Struct({
     }),
   ),
 })
+
+const coreKeys = new Set(Object.keys(PersonalExportCore.fields))
+
+/** A feature's section: any key core does not use, its value plain JSON. */
+const SectionKey = Schema.String.check(
+  Schema.makeFilter<string>((key) => (coreKeys.has(key) ? "is one of core's sections" : undefined)),
+)
+
+export const PersonalExport = Schema.StructWithRest(PersonalExportCore, [
+  Schema.Record(SectionKey, Schema.Unknown),
+])
 export type PersonalExport = typeof PersonalExport.Type

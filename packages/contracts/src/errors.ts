@@ -3,7 +3,6 @@
  * type from the command layer through HttpApi to the UI.
  */
 import { HttpApiSchema } from "effect/http-api"
-import { AiUnavailable as DomainAiUnavailable } from "@audit/domain/ai/errors"
 import * as Domain from "@audit/domain/errors"
 
 export const errorStatus = {
@@ -13,7 +12,6 @@ export const errorStatus = {
   Conflict: 409,
   ValidationError: 422,
   RateLimited: 429,
-  AiUnavailable: 503,
   AuthUnavailable: 503,
 } as const
 
@@ -25,7 +23,6 @@ export const ValidationError = HttpApiSchema.status(errorStatus.ValidationError)
   Domain.ValidationError,
 )
 export const RateLimited = HttpApiSchema.status(errorStatus.RateLimited)(Domain.RateLimited)
-export const AiUnavailable = HttpApiSchema.status(errorStatus.AiUnavailable)(DomainAiUnavailable)
 export const AuthUnavailable = HttpApiSchema.status(errorStatus.AuthUnavailable)(
   Domain.AuthUnavailable,
 )

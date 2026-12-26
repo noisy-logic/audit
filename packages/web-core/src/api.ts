@@ -1,14 +1,17 @@
 import { AuditApi } from "@audit/contracts/api"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
-import { HttpApiClient } from "effect/http-api"
+import { type HttpApi, HttpApiClient, type HttpApiGroup } from "effect/http-api"
 import { reportServerReachable } from "./connection.ts"
 import { errorKind } from "./errors.ts"
 import { notePosition } from "./realtime/position.ts"
 
-/** Client for the `/api` HTTP surface, typed from the shared `AuditApi` definition. */
-const makeClient = (headers?: Readonly<Record<string, string>>) =>
-  HttpApiClient.make(AuditApi, {
+/** A client for one API under `/api`: core's `AuditApi` or a built-in feature's own. */
+const makeClient = <Id extends string, Groups extends HttpApiGroup.Constraint>(
+  api: HttpApi.HttpApi<Id, Groups>,
+  headers?: Readonly<Record<string, string>>,
+) =>
+  HttpApiClient.make(api, {
     baseUrl: window.location.origin,
     ...(headers === undefined
       ? {}
@@ -18,7 +21,12 @@ const makeClient = (headers?: Readonly<Record<string, string>>) =>
         }),
   })
 
-export type ApiClient = Effect.Success<ReturnType<typeof makeClient>>
+export type ClientOf<Api> =
+  Api extends HttpApi.HttpApi<infer Id, infer Groups>
+    ? Effect.Success<ReturnType<typeof makeClient<Id, Groups>>>
+    : never
+
+export type ApiClient = ClientOf<typeof AuditApi>
 
 /**
  * Effect's default `Fetch` is `globalThis.fetch` as first seen by any Effect HTTP client in the
@@ -59,31 +67,43 @@ const tagOf = (error: unknown): string =>
  * Runs one API call and resolves with its value. Typed errors reject with `ApiError`, keeping
  * their `_tag` so callers (TanStack Query, forms) can branch on them.
  */
-export const callApi = <A>(
-  call: (client: ApiClient) => Effect.Effect<A, unknown>,
-  /** Aborts the request (a query's signal: a newer search replaces it). */
-  signal?: AbortSignal,
-  /** Extra request headers, such as a `Reauth-Proof` (`withProof`). */
-  headers?: Readonly<Record<string, string>>,
-): Promise<A> =>
-  Effect.runPromise(
-    makeClient(headers).pipe(
-      Effect.flatMap(call),
-      Effect.provide(fetchLayer),
-      Effect.scoped,
-      Effect.match({
-        onSuccess: (value) => ({ ok: true as const, value }),
-        onFailure: (error) => ({ ok: false as const, error }),
-      }),
-    ),
-    signal === undefined ? undefined : { signal },
-  ).then((result) => {
-    if (result.ok) {
-      reportServerReachable(true)
-      return result.value
-    }
-    const error = new ApiError(tagOf(result.error), result.error)
-    // Any answer, even an error status, means the server is there.
-    reportServerReachable(errorKind(error) !== "network")
-    throw error
-  })
+export const apiCaller =
+  <Id extends string, Groups extends HttpApiGroup.Constraint>(api: HttpApi.HttpApi<Id, Groups>) =>
+  <A>(
+    call: (client: ClientOf<HttpApi.HttpApi<Id, Groups>>) => Effect.Effect<A, unknown>,
+    /** Aborts the request (a query's signal: a newer search replaces it). */
+    signal?: AbortSignal,
+    /** Extra request headers, such as a `Reauth-Proof` (`withProof`). */
+    headers?: Readonly<Record<string, string>>,
+  ): Promise<A> =>
+    Effect.runPromise(
+      // The APIs' only middleware (the session check) asks nothing of the client beyond fetch.
+      (
+        makeClient(api, headers) as Effect.Effect<
+          ClientOf<HttpApi.HttpApi<Id, Groups>>,
+          never,
+          HttpClient.HttpClient
+        >
+      ).pipe(
+        Effect.flatMap(call),
+        Effect.provide(fetchLayer),
+        Effect.scoped,
+        Effect.match({
+          onSuccess: (value) => ({ ok: true as const, value }),
+          onFailure: (error) => ({ ok: false as const, error }),
+        }),
+      ),
+      signal === undefined ? undefined : { signal },
+    ).then((result) => {
+      if (result.ok) {
+        reportServerReachable(true)
+        return result.value
+      }
+      const error = new ApiError(tagOf(result.error), result.error)
+      // Any answer, even an error status, means the server is there.
+      reportServerReachable(errorKind(error) !== "network")
+      throw error
+    })
+
+/** Calls core's API (`AuditApi`). */
+export const callApi = apiCaller(AuditApi)

@@ -3,7 +3,6 @@
  * same authorization, trail, and search indexing paths run as in production. Deterministic: the
  * content comes from a seeded PRNG, so every run produces the same people, titles, and messages.
  */
-import * as calendar from "../calendar/commands.ts"
 import * as chat from "../chat/commands.ts"
 import * as chatQueries from "../chat/queries.ts"
 import * as docs from "../docs/commands.ts"
@@ -11,16 +10,19 @@ import * as identity from "../identity/commands.ts"
 import * as projects from "../projects/commands.ts"
 import * as tasks from "../tasks/commands.ts"
 import { type Actor, CurrentActor } from "@audit/domain/actor"
-import type {
-  BoardId,
-  CalendarId,
-  ChannelId,
-  MessageId,
-  ProjectId,
-  UserId,
-} from "@audit/domain/ids"
+import type { BoardId, ChannelId, MessageId, ProjectId, UserId } from "@audit/domain/ids"
 import { Data, Effect } from "effect"
+import { Contributions } from "../contributions.ts"
 import { DevReads } from "./ports.ts"
+
+/** What a feature's demo data builds on: core's people and projects, and the shared PRNG. */
+export interface DemoSeed {
+  readonly owner: Actor
+  readonly random: Random
+  readonly people: ReadonlyArray<Person>
+  readonly projects: ReadonlyArray<{ readonly id: ProjectId }>
+  readonly log: (line: string) => Effect.Effect<void>
+}
 
 /** The workspace state forbids seeding: content exists, or members exist without `--force`. */
 export class SeedRefused extends Data.TaggedError("SeedRefused")<{ readonly message: string }> {}
@@ -38,7 +40,6 @@ const OWNER_EMAIL = "owner@example.test"
 const SYSTEM: Actor = { _tag: "system", reason: "cli" }
 const TASKS_PER_PROJECT = 400
 const DOCS = 200
-const EVENTS = 200
 const MESSAGES_PER_CHANNEL = 1000
 const THREAD_ROOM = 200
 
@@ -106,18 +107,6 @@ const OBJECTS = [
 const AREAS = ["for Q3", "before launch", "in staging", "with support", "for EU customers"]
 const PRIORITIES = ["none", "low", "medium", "high", "urgent"] as const
 const DOC_KINDS = ["Runbook", "Notes", "Spec", "Playbook", "Report"]
-const EVENT_TITLES = [
-  "Sprint review",
-  "Design sync",
-  "Budget check-in",
-  "Customer call",
-  "Release planning",
-  "Retro",
-  "Hiring panel",
-  "Roadmap review",
-  "Incident postmortem",
-  "One on one",
-]
 const WORDS = [
   "release",
   "customer",
@@ -182,7 +171,7 @@ const sentence = (rnd: Random): string => {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
 }
 
-interface Person {
+export interface Person {
   readonly userId: UserId
   readonly actor: Actor
 }
@@ -301,49 +290,6 @@ const seedProjects = (owner: Owner, rnd: Random, people: ReadonlyArray<Person>) 
     return projectRefs
   })
 
-const seedCalendar = (
-  owner: Owner,
-  rnd: Random,
-  people: ReadonlyArray<Person>,
-  projectRefs: ReadonlyArray<{ readonly id: ProjectId }>,
-) =>
-  Effect.gen(function* () {
-    const calendarIds: CalendarId[] = []
-    const personal = yield* calendar.createCalendar
-      .execute({ name: "Team calendar", color: "#3366ff" })
-      .pipe(Effect.provideService(CurrentActor, owner.actor))
-    calendarIds.push(personal.id)
-    for (const project of projectRefs) {
-      const cal = yield* calendar.createCalendar
-        .execute({ name: "Project calendar", color: "#22aa66", projectId: project.id })
-        .pipe(Effect.provideService(CurrentActor, owner.actor))
-      calendarIds.push(cal.id)
-    }
-
-    const now = Date.now()
-    for (let index = 0; index < EVENTS; index++) {
-      const startsAt = now + (rnd.int(60) - 10) * DAY + (9 + rnd.int(8)) * 60 * 60 * 1000
-      const attendee = rnd.next() < 0.3 ? rnd.pick(people) : undefined
-      yield* calendar.createEvent
-        .execute({
-          calendarId: rnd.pick(calendarIds),
-          title: rnd.pick(EVENT_TITLES),
-          startsAt: new Date(startsAt),
-          endsAt: new Date(startsAt + 60 * 60 * 1000),
-          allDay: false,
-          timezone: "UTC",
-          rrule: null,
-          location: "",
-          description: null,
-          attendees:
-            attendee === undefined ? [] : [{ principalType: "user", principalId: attendee.userId }],
-          reminders: [10],
-        })
-        .pipe(Effect.provideService(CurrentActor, owner.actor))
-    }
-    yield* log(`events: ${EVENTS}`)
-  })
-
 const seedChannels = (owner: Owner, rnd: Random, people: ReadonlyArray<Person>) =>
   Effect.gen(function* () {
     // Workspace setup and project creation pre-create channels such as #general and #ops, so reuse
@@ -399,8 +345,11 @@ const seedChannels = (owner: Owner, rnd: Random, people: ReadonlyArray<Person>) 
 export const seedDemo = (options: { readonly force: boolean }) =>
   Effect.gen(function* () {
     const counts = yield* readCounts
+    const contributed = (yield* Contributions).all("demoContent")
+    let featureRows = 0
+    for (const content of contributed) featureRows += yield* content.count
     const hasContent =
-      counts.projects + counts.tasks + counts.docs + counts.messages + counts.events > 0
+      counts.projects + counts.tasks + counts.docs + counts.messages + featureRows > 0
     if (hasContent) {
       return yield* Effect.fail(
         new SeedRefused({
@@ -420,7 +369,9 @@ export const seedDemo = (options: { readonly force: boolean }) =>
     const owner = yield* ensureOwner(counts.members)
     const people = yield* invitePeople(owner)
     const projectRefs = yield* seedProjects(owner, rnd, people)
-    yield* seedCalendar(owner, rnd, people, projectRefs)
+    for (const content of contributed) {
+      yield* content.seed({ owner: owner.actor, random: rnd, people, projects: projectRefs, log })
+    }
     yield* seedChannels(owner, rnd, people)
     yield* log(`done. Owner login: ${OWNER_EMAIL} / ${DEMO_PASSWORD}`)
   })

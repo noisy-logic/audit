@@ -89,5 +89,6 @@ right. A person's form is theirs alone.
 Core's events by name: `MembersChanged`, `InvitesChanged`, `TeamsChanged`, `RolesChanged`,
 `WorkspaceUpdated`, `ProfileUpdated`, `BacklinksChanged`, `TagsChanged`, `ProjectChanged`,
 `BoardChanged`, `TaskChanged`, `CommentChanged`, `DocChanged`, `ChannelChanged`, `MessageChanged`,
-`EventChanged`, `CalendarChanged`, `ComponentsChanged` (all of `SUBSCRIBABLE_EVENTS`
-in `@audit/domain/components/hooks`). Another component's events as `<component id>:<name>`.
+`ComponentsChanged` (all of `SUBSCRIBABLE_EVENTS` in `@audit/domain/components/hooks`). Another
+component's events as `<component id>:<name>`, and the built-in calendar's as `calendar:event.changed`
+and `calendar:calendar.changed` (`data.kind` says what changed).

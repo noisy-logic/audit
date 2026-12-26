@@ -55,9 +55,6 @@ export const readAppConfig = Effect.gen(function* () {
     signInPerIpPerMinute: yield* Config.Int("AUTH_SIGNIN_PER_IP_PER_MINUTE").pipe(
       Config.withDefault(30),
     ),
-    aiAllowPrivateBaseUrl: yield* Config.Boolean("AI_ALLOW_PRIVATE_BASE_URL").pipe(
-      Config.withDefault(false),
-    ),
     authAllowPrivateUrls: yield* Config.Boolean("AUTH_ALLOW_PRIVATE_URLS").pipe(
       Config.withDefault(false),
     ),

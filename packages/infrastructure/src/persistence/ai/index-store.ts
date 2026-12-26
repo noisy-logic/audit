@@ -88,15 +88,6 @@ export const AiIndexStoreLive = Layer.effect(
             Effect.map((result) => result.rows.map((row) => row.body_text)),
             Effect.orDie,
           ),
-      findEventSource: (eventId) =>
-        db
-          .execute<{ location: string; description: unknown }>(
-            sql`select location, description from events where id = ${eventId}`,
-          )
-          .pipe(
-            Effect.map((result) => result.rows[0]),
-            Effect.orDie,
-          ),
       listLiveEntityIds: (types) =>
         db
           .execute<{ id: string }>(sql`

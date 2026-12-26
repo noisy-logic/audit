@@ -1,5 +1,6 @@
 import { Schema } from "effect"
-import { CalendarId, EventId, ProjectId, TeamId, UserId, Uuid } from "../ids.ts"
+import { ProjectId, TeamId, UserId, Uuid } from "../ids.ts"
+import { CalendarId, EventId } from "./ids.ts"
 import { RichDoc } from "../tasks/schema.ts"
 
 export const ResponseStatus = Schema.Literals(["needs_action", "accepted", "declined", "tentative"])

@@ -2,9 +2,9 @@
  * Assistant conversations, their messages and each person's auto-approve preferences.
  */
 import { AiConversationStore, type ConversationRecord } from "@audit/application/ai/ports"
-import { aiConversations, aiMessages, aiUserPreferences } from "@audit/db/schema"
-import type { AiConversationId } from "@audit/domain/ids"
-import { and, desc, eq, sql } from "drizzle-orm"
+import { aiConversations, aiMessages, aiProposals, aiUserPreferences } from "@audit/db/schema"
+import type { AiConversationId } from "@audit/domain/ai/ids"
+import { and, asc, desc, eq, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../../database.ts"
 
@@ -127,6 +127,48 @@ export const AiConversationStoreLive = Layer.effect(
           })
           .pipe(Effect.asVoid, Effect.orDie)
       },
+      erasePerson: (userId) =>
+        Effect.gen(function* () {
+          // Messages cascade with their conversation.
+          yield* db.delete(aiProposals).where(eq(aiProposals.userId, userId))
+          yield* db.delete(aiConversations).where(eq(aiConversations.userId, userId))
+          yield* db.delete(aiUserPreferences).where(eq(aiUserPreferences.userId, userId))
+        }).pipe(Effect.orDie),
+      exportConversations: (userId) =>
+        Effect.gen(function* () {
+          const conversations = yield* db
+            .select({
+              id: aiConversations.id,
+              title: aiConversations.title,
+              createdAt: aiConversations.createdAt,
+              updatedAt: aiConversations.updatedAt,
+            })
+            .from(aiConversations)
+            .where(eq(aiConversations.userId, userId))
+            .orderBy(asc(aiConversations.createdAt))
+          const rows = yield* db
+            .select({
+              conversationId: aiMessages.conversationId,
+              id: aiMessages.id,
+              role: aiMessages.role,
+              parts: aiMessages.parts,
+              createdAt: aiMessages.createdAt,
+            })
+            .from(aiMessages)
+            .innerJoin(aiConversations, eq(aiConversations.id, aiMessages.conversationId))
+            .where(eq(aiConversations.userId, userId))
+            .orderBy(asc(aiMessages.createdAt))
+          const byConversation = Map.groupBy(rows, (row) => row.conversationId)
+          return conversations.map((conversation) => ({
+            ...conversation,
+            messages: (byConversation.get(conversation.id) ?? []).map((row) => ({
+              id: row.id,
+              role: row.role,
+              parts: row.parts,
+              createdAt: row.createdAt,
+            })),
+          }))
+        }).pipe(Effect.orDie),
     })
   }),
 )

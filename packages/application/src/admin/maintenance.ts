@@ -9,7 +9,6 @@ import {
 } from "@audit/domain/admin/schema"
 import { Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
-import { reembedJob } from "../ai/reembed.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { docsCompactJob } from "../docs/compaction.ts"
@@ -49,21 +48,11 @@ export const requestDocCompaction = Command.make("maintenance.compact_docs", {
     }),
 })
 
-export const requestReembed = Command.make("maintenance.reembed", {
-  input: Schema.Struct({}),
-  output: MaintenanceQueued,
-  authorize: requireSettings,
-  run: () =>
-    Effect.gen(function* () {
-      const jobs = yield* Jobs
-      yield* record({ action: "ai.reembed_requested" })
-      yield* jobs.enqueue(reembedJob, {}, { singletonKey: "ai.reembed" })
-      return { queued: true as const }
-    }),
-})
-
-/** Queued until a completion recorded after the latest request exists. */
-const jobStatus = (requestedAction: string, doneAction: string) =>
+/**
+ * A maintenance job's status from its trail marks: queued until a completion recorded after the
+ * latest request exists. Features report their own jobs' the same way.
+ */
+export const maintenanceJobStatus = (requestedAction: string, doneAction: string) =>
   Effect.gen(function* () {
     const reads = yield* AdminReads
     const requested = yield* reads.findLatestTrailCount(requestedAction)
@@ -98,9 +87,8 @@ const jobStatus = (requestedAction: string, doneAction: string) =>
 export const maintenanceStatus = Effect.gen(function* () {
   yield* requireSettings()
   const status: MaintenanceStatus = {
-    rebalance: yield* jobStatus("board.rebalance_requested", "board.rebalanced_all"),
-    compaction: yield* jobStatus("docs.compaction_requested", "docs.compacted"),
-    reembed: yield* jobStatus("ai.reembed_requested", "ai.reembedded"),
+    rebalance: yield* maintenanceJobStatus("board.rebalance_requested", "board.rebalanced_all"),
+    compaction: yield* maintenanceJobStatus("docs.compaction_requested", "docs.compacted"),
   }
   return status
 })

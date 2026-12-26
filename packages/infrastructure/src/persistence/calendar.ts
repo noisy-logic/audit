@@ -4,11 +4,13 @@
  */
 import type { ItemResolver, ItemRoute, NamedItem } from "@audit/application/items"
 import {
+  CalendarItems,
   CalendarReads,
   type CalendarRow,
   CalendarStore,
   type EventRow,
 } from "@audit/application/calendar/ports"
+import { CALENDAR_TYPE, EVENT_TYPE, eventSearchText } from "@audit/application/calendar/types"
 import {
   accessEntries,
   calendars,
@@ -23,11 +25,13 @@ import {
   userProfiles,
 } from "@audit/db/schema"
 import type * as S from "@audit/domain/calendar/schema"
-import type { CalendarId, EntityId, EventId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
-import { and, eq, gte, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
+import type { EntityId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
+import type { CalendarId, EventId } from "@audit/domain/calendar/ids"
+import { and, asc, eq, gte, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { type Database, Db } from "../database.ts"
 import { visibleTo } from "./access.ts"
+import { visibilityCondition } from "./authz.ts"
 
 type EventDbRow = typeof events.$inferSelect
 type CalendarDbRow = typeof calendars.$inferSelect
@@ -419,6 +423,31 @@ export const CalendarStoreLive = Layer.effect(
             Effect.map((updated) => updated.length > 0),
             Effect.orDie,
           ),
+      listOwnedCalendars: (userId) =>
+        db
+          .select({ id: calendars.id })
+          .from(calendars)
+          .where(eq(calendars.ownerUserId, userId))
+          .pipe(
+            Effect.map((rows) => rows.map((row) => row.id as CalendarId)),
+            Effect.orDie,
+          ),
+      listCalendarEvents: (calendarIds) =>
+        db
+          .select({ id: events.id })
+          .from(events)
+          .where(inArray(events.calendarId, [...calendarIds]))
+          .pipe(
+            Effect.map((rows) => rows.map((row) => row.id as EventId)),
+            Effect.orDie,
+          ),
+      deleteUserAttendance: (userId) =>
+        db
+          .delete(eventAttendees)
+          .where(
+            and(eq(eventAttendees.principalType, "user"), eq(eventAttendees.principalId, userId)),
+          )
+          .pipe(Effect.asVoid, Effect.orDie),
     })
   }),
 )
@@ -546,6 +575,39 @@ export const CalendarReadsLive = Layer.effect(
             Effect.map(([profile]) => profile?.userId as UserId | undefined),
             Effect.orDie,
           ),
+      listExportEvents: (viewer, userId) =>
+        db
+          .select({
+            id: events.id,
+            calendarId: events.calendarId,
+            title: entities.title,
+            startsAt: events.startsAt,
+            endsAt: events.endsAt,
+            allDay: events.allDay,
+            timezone: events.timezone,
+            location: events.location,
+            description: events.description,
+            createdAt: entities.createdAt,
+          })
+          .from(events)
+          .innerJoin(entities, eq(entities.id, events.id))
+          .where(
+            and(
+              eq(entities.createdBy, userId),
+              isNull(entities.deletedAt),
+              visibilityCondition(viewer, sql`${entities.id}`),
+            ),
+          )
+          .orderBy(asc(entities.createdAt))
+          .pipe(Effect.orDie),
+      countEvents: () =>
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(events)
+          .pipe(
+            Effect.map(([row]) => row?.count ?? 0),
+            Effect.orDie,
+          ),
     })
   }),
 )
@@ -553,10 +615,12 @@ export const CalendarReadsLive = Layer.effect(
 /**
  * Calendar's item resolver: an event opens on its day in the calendar (UTC, as `EntityRef.startsAt`)
  * and a calendar on the calendar page showing it (its project's for a project calendar). `[[name]]`
- * names an event series. Calendar is still in core; once it is a component it supplies this itself.
+ * names an event series, and so does a plain `[[Title]]` no doc answers. An event is indexed by its
+ * description and location, its description's links being its references.
  */
-export const calendarItemResolver = (db: Database): ItemResolver => ({
-  types: ["calendar", "event"],
+const calendarItemResolver = (db: Database): ItemResolver => ({
+  types: [CALENDAR_TYPE, EVENT_TYPE],
+  namedByTitle: [EVENT_TYPE],
   routes: (ids) =>
     db
       .select({
@@ -576,7 +640,7 @@ export const calendarItemResolver = (db: Database): ItemResolver => ({
             return {
               id: row.id as EntityId,
               href:
-                row.type === "event"
+                row.type === EVENT_TYPE
                   ? `/calendar?event=${row.id}${date === undefined ? "" : `&date=${date}`}`
                   : row.projectKey === null
                     ? "/calendar"
@@ -592,7 +656,7 @@ export const calendarItemResolver = (db: Database): ItemResolver => ({
         Effect.orDie,
       ),
   named: (type, names) =>
-    type !== "event"
+    type !== EVENT_TYPE
       ? Effect.succeed([])
       : db
           .select({ id: entities.id, name: entities.title, title: entities.title })
@@ -611,4 +675,34 @@ export const calendarItemResolver = (db: Database): ItemResolver => ({
             ),
             Effect.orDie,
           ),
+  index: (ids) =>
+    db
+      .select({
+        id: events.id,
+        title: entities.title,
+        description: events.description,
+        location: events.location,
+      })
+      .from(events)
+      .innerJoin(entities, eq(entities.id, events.id))
+      .where(inArray(events.id, [...ids]))
+      .pipe(
+        Effect.map((rows) =>
+          rows.map((row) => ({
+            id: row.id as EntityId,
+            title: row.title,
+            text: eventSearchText(row.description, row.location),
+            content: row.description,
+          })),
+        ),
+        Effect.orDie,
+      ),
 })
+
+export const CalendarItemsLive = Layer.effect(
+  CalendarItems,
+  Effect.map(Effect.service(Db), calendarItemResolver),
+)
+
+/** Calendar's adapters, registered with the feature. */
+export const CalendarLive = Layer.mergeAll(CalendarStoreLive, CalendarReadsLive, CalendarItemsLive)

@@ -1,8 +1,8 @@
 /**
  * The item type registries over Postgres (`entity_types`, `notification_kinds`) and core's item
  * resolver: where a person, team, project, board, task, doc, channel, message or file opens and
- * which of them a written `[[name]]` names. Calendar's types resolve in `calendar.ts`, through the
- * same seam a component's do.
+ * which of them a written `[[name]]` names. Built-in features' and components' types register their
+ * own resolvers in the same registry.
  */
 import {
   type ItemResolver,
@@ -18,7 +18,6 @@ import type { EntityId } from "@audit/domain/ids"
 import { eq, type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db, type Database } from "../database.ts"
-import { calendarItemResolver } from "./calendar.ts"
 import { hasSqlState } from "./errors.ts"
 
 /** An `in (…)` list of text values. */
@@ -150,11 +149,11 @@ const coreItemResolver = (db: Database): ItemResolver => ({
   },
 })
 
-/** The resolvers every instance starts with: core's and calendar's. */
+/** The resolvers every instance starts with: core's. */
 export const ItemResolversLive = itemResolversLayer(
   Effect.gen(function* () {
     const db = yield* Db
-    return [coreItemResolver(db), calendarItemResolver(db)]
+    return [coreItemResolver(db)]
   }),
 )
 

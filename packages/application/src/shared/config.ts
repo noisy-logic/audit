@@ -38,8 +38,6 @@ export interface AppConfigShape {
   readonly trustProxyHops: number
   /** Sign-in attempts allowed per client IP per minute; each account also has its own lockout. */
   readonly signInPerIpPerMinute: number
-  /** Lets AI provider base URLs point at private, loopback or link-local addresses (tests, local gateways). */
-  readonly aiAllowPrivateBaseUrl: boolean
   /** Lets sign-in provider URLs point at private or loopback addresses (never link-local). */
   readonly authAllowPrivateUrls: boolean
   /**

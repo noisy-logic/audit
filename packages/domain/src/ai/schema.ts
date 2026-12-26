@@ -1,16 +1,7 @@
 import { Schema } from "effect"
-import {
-  AiConversationId,
-  AiMessageId,
-  AiProposalId,
-  AiProviderId,
-  BoardId,
-  CalendarId,
-  ChannelId,
-  DocId,
-  EntityId,
-  TaskId,
-} from "../ids.ts"
+import { BoardId, ChannelId, DocId, EntityId, TaskId } from "../ids.ts"
+import { AiConversationId, AiMessageId, AiProposalId, AiProviderId } from "./ids.ts"
+import { CalendarId } from "../calendar/ids.ts"
 import { WorkspaceRole } from "../roles.ts"
 
 /** Workspace AI features; each can be switched off on its own. */

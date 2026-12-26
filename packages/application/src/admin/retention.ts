@@ -18,6 +18,7 @@ import { BlobStore } from "../shared/blob-store.ts"
 import { defineJob } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
+import { Contributions } from "../contributions.ts"
 import { record } from "../trail.ts"
 import { AdminReads, AdminStore } from "./ports.ts"
 
@@ -81,7 +82,8 @@ const deleteBlob = (key: string) =>
  * transaction; returns the blob keys of the purged files so they are deleted after the commit.
  *
  * The `tree` CTE walks each expired entity's descendants along the links that cascade into it
- * (parent, project, comment target and replies, doc and message threads, recurrence, board). A
+ * (parent, project, comment target and replies, message threads, board, and the links features
+ * and components contribute, `ItemLink`). A
  * root is blocked when any row under it is live or still inside the window. The rest are deleted
  * in one statement; the cascades remove type rows and dependents in the same statement.
  */
@@ -95,7 +97,7 @@ export const purgeSoftDeletedRows = Command.make("softdelete.retention", {
       const settings = yield* loadSettings
       const cutoff = new Date(Date.now() - (settings.softDeleteRetentionDays ?? 30) * DAY_MS)
 
-      const rows = yield* store.purgeSoftDeleted(cutoff)
+      const rows = yield* store.purgeSoftDeleted(cutoff, (yield* Contributions).all("itemLinks"))
 
       const byType: Record<string, number> = {}
       const blobKeys: Array<string> = []

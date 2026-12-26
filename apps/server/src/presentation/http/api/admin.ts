@@ -33,7 +33,6 @@ export const adminHandlers: GroupHandlers<"admin", ServerServices> = {
   maintenance: () => maintenance.maintenanceStatus,
   rebalanceBoards: () => maintenance.requestRebalanceBoards.execute({}),
   compactDocs: () => maintenance.requestDocCompaction.execute({}),
-  reembed: () => maintenance.requestReembed.execute({}),
   emailTest: ({ payload }) => adminCommands.sendEmailTest.execute(payload).pipe(Effect.asVoid),
   storage: () => adminQueries.storage,
   pendingSignups: () => adminSignup.pendingSignups,

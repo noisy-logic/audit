@@ -7,7 +7,6 @@ import { membersHandlers } from "./members.ts"
 import { invitesHandlers } from "./invites.ts"
 import { teamsHandlers } from "./teams.ts"
 import { trailHandlers } from "./trail.ts"
-import { calendarHandlers } from "./calendar.ts"
 import { projectsHandlers } from "./projects.ts"
 import { boardsHandlers } from "./boards.ts"
 import { tasksHandlers } from "./tasks.ts"
@@ -18,12 +17,9 @@ import { foldersHandlers } from "./folders.ts"
 import { entitiesHandlers } from "./entities.ts"
 import { peopleHandlers } from "./people.ts"
 import { adminHandlers } from "./admin.ts"
-import { aiAdminHandlers } from "./ai-admin.ts"
-import { aiHandlers } from "./ai.ts"
 import { signupHandlers } from "./signup.ts"
 import { searchHandlers } from "./search.ts"
 import { tagsHandlers } from "./tags.ts"
-import { graphHandlers } from "./graph.ts"
 import {
   componentSettingsHandlers,
   componentsAdminHandlers,
@@ -55,7 +51,6 @@ export const apiHandlers: ApiHandlers<HandlerServices> = {
   teams: teamsHandlers,
   roles: rolesHandlers,
   trail: trailHandlers,
-  calendar: calendarHandlers,
   projects: projectsHandlers,
   boards: boardsHandlers,
   tasks: tasksHandlers,
@@ -66,12 +61,9 @@ export const apiHandlers: ApiHandlers<HandlerServices> = {
   entities: entitiesHandlers,
   people: peopleHandlers,
   admin: adminHandlers,
-  aiAdmin: aiAdminHandlers,
-  ai: aiHandlers,
   signup: signupHandlers,
   search: searchHandlers,
   tags: tagsHandlers,
-  graph: graphHandlers,
   components: componentsHandlers,
   componentsAdmin: componentsAdminHandlers,
   delegationsAdmin: delegationsAdminHandlers,

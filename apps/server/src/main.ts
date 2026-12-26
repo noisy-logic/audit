@@ -32,7 +32,8 @@ import { jobWorkersLayer } from "./presentation/jobs/workers.ts"
 import { Presence } from "@audit/application/realtime/presence"
 import { createHttpApp } from "./presentation/http/app.ts"
 import { MAX_REQUEST_BODY_BYTES, stagingDir, sweepStaging } from "./presentation/http/body.ts"
-import { RpcUpgrade, rpcLayer } from "./presentation/realtime/rpc.ts"
+import { makeRpcLayer, RpcUpgrade } from "./presentation/realtime/rpc.ts"
+import { featureHttp, featureRpcs } from "./features.ts"
 import { type RpcSocketData, rpcSocketHandlers } from "./presentation/realtime/websocket.ts"
 import type { SocketData } from "./presentation/socket-data.ts"
 import { rateLimiterLayer } from "@audit/infrastructure/rate-limit/in-memory"
@@ -194,6 +195,7 @@ export const startServer = async (
     }).pipe(Layer.provide(Layer.merge(providers, providerHttp))),
   ).pipe(Layer.provideMerge(liveDocuments), Layer.provideMerge(infrastructure))
 
+  const rpcLayer = makeRpcLayer(featureRpcs.group, featureRpcs.handlers)
   const serverRuntime = ManagedRuntime.make(rpcLayer.pipe(Layer.provideMerge(serverLayer)), {
     memoMap: runtime.memoMap,
   })
@@ -218,6 +220,7 @@ export const startServer = async (
         () => false,
       ),
     components,
+    features: featureHttp,
   })
 
   /** Tracks an RPC socket for the access sweep once its session resolves. */

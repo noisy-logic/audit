@@ -13,12 +13,8 @@
  * `ServiceUnavailable`.
  */
 import { componentJob, componentScheduleKey, findMember } from "@audit/application/components/host"
-import {
-  ComponentHooks,
-  type ComponentHooksShape,
-  ComponentRankers,
-  type ComponentRankersShape,
-} from "@audit/application/components/hooks"
+import { ComponentHooks, type ComponentHooksShape } from "@audit/application/components/hooks"
+import { Contributions, type Ranker } from "@audit/application/contributions"
 import {
   type ActivationOutcome,
   type ActiveComponent,
@@ -1611,16 +1607,19 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             return groups.filter((group): group is ComponentSearchGroup => group !== null)
           }),
       })
-      const rankers: ComponentRankersShape = {
+      // One ranker for every running component that ranks: core fuses each of their rankings.
+      const rankers: Ranker = {
         rank: (input) =>
           Effect.promise(async () => {
+            const userId = input.userId
+            if (userId === null) return []
             const rankings = await Promise.all(
               [...running.values()].map(async (entry) => {
                 const ranker = entry.ranker
                 if (ranker === undefined || entry.closed) return []
                 try {
                   const ranked = await withTimeout(
-                    () => ranker({ userId: input.userId, text: input.text, limit: input.limit }),
+                    () => ranker({ userId, text: input.text, limit: input.limit }),
                     limits.searchMs,
                     "ranker",
                   )
@@ -1638,10 +1637,15 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             return rankings.filter((ranking) => ranking.length > 0)
           }),
       }
+      const unregisterRankers = yield* (yield* Contributions).register(
+        "rankers",
+        "components",
+        rankers,
+      )
+      yield* Effect.addFinalizer(() => unregisterRankers)
       return Context.make(ComponentRuntime, runtime).pipe(
         Context.add(ComponentGateway, gateway),
         Context.add(ComponentHooks, hooksShape),
-        Context.add(ComponentRankers, rankers),
       )
     }),
   )

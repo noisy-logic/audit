@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { EventOccurrence } from "@audit/domain/calendar/schema"
-import type { CalendarId, EventId } from "@audit/domain/ids"
+import type { CalendarId, EventId } from "@audit/domain/calendar/ids"
 import {
   eventEntry,
   layoutDay,

@@ -11,7 +11,6 @@ export interface SeedCounts {
   readonly tasks: number
   readonly docs: number
   readonly messages: number
-  readonly events: number
 }
 
 export interface DevReadsShape {

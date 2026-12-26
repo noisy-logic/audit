@@ -11,7 +11,8 @@ import { createProject } from "@audit/application/projects/commands"
 import { EventBus } from "@audit/application/shared/event-bus"
 import { CurrentActor } from "@audit/domain/actor"
 import type { DomainEvent } from "@audit/domain/events"
-import type { CalendarId, ProjectId, UserId } from "@audit/domain/ids"
+import type { ProjectId, UserId } from "@audit/domain/ids"
+import type { CalendarId } from "@audit/domain/calendar/ids"
 import { makeTestDatabase, type TestDatabase, type TestServices } from "@audit/testkit/database"
 import { addPerson, exitAs, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 import { Cause, Effect, Exit, Option } from "effect"
@@ -80,7 +81,11 @@ describe("calendar integrity", () => {
       }).pipe(Effect.provideService(CurrentActor, owner.actor)),
     )
     const announced = published.filter(
-      (event) => event._tag === "CalendarChanged" && event.entityId === created.id,
+      (event) =>
+        event._tag === "ComponentRealtime" &&
+        event.componentId === "calendar" &&
+        event.topic === "calendar" &&
+        event.entityId === created.id,
     )
     expect(announced.map((event) => event.projectId)).toEqual([project.id])
   })

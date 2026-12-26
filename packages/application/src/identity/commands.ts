@@ -33,6 +33,7 @@ import { inviteMailJob, sendResetPasswordEmail } from "../notifications/account-
 import { Mailer } from "../notifications/mail.ts"
 import * as Command from "../command.ts"
 import { askBefore } from "../components/hooks.ts"
+import { Contributions } from "../contributions.ts"
 import { diff, emit, nothingChanged, record } from "../trail.ts"
 import { checkTimezone, createAccount, normalizeEmail } from "./accounts.ts"
 import { inviterStillAllowed, inviteStatus, requireMayInvite, toInvite } from "./queries.ts"
@@ -334,6 +335,9 @@ export const deactivateMember = Command.make("member.deactivated", {
       if (member.deactivatedAt !== null) return
       const now = new Date()
       yield* store.deactivateProfile(userId, now)
+      for (const data of (yield* Contributions).all("personalData")) {
+        if (data.deactivated !== undefined) yield* data.deactivated(userId)
+      }
       yield* store.revokePendingInvitesBy(userId, now)
       // A reset link sent before must not set a password on the inactive account.
       yield* store.deleteResetTokens(userId)

@@ -1,11 +1,15 @@
 import { AiRpcs } from "@audit/contracts/ai/rpc"
 import type { AiChatRpcInput } from "@audit/domain/ai/schema"
 import type { AiChatStreamMessage } from "@audit/domain/ai/schema"
-import type { AiConversationId } from "@audit/domain/ids"
+import type { AiConversationId } from "@audit/domain/ai/ids"
 import { queryOptions } from "./query.ts"
 import { Effect, Exit, Fiber, Stream } from "effect"
 import { RpcClient } from "effect/rpc"
-import { callApi } from "./api.ts"
+import { AiHttpApi } from "@audit/contracts/ai/api"
+import { apiCaller } from "./api.ts"
+
+/** Calls the assistant's own API (`AiHttpApi`). */
+export const callAssistantApi = apiCaller(AiHttpApi)
 import { ProtocolLive } from "./realtime/connection.ts"
 
 export const aiKeys = {
@@ -19,28 +23,28 @@ export const aiKeys = {
 
 export const aiStatusQuery = queryOptions({
   queryKey: aiKeys.status,
-  queryFn: () => callApi((api) => api.ai.status()),
+  queryFn: () => callAssistantApi((api) => api.ai.status()),
 })
 
 export const aiConversationsQuery = queryOptions({
   queryKey: aiKeys.conversations,
-  queryFn: () => callApi((api) => api.ai.conversations()),
+  queryFn: () => callAssistantApi((api) => api.ai.conversations()),
 })
 
 export const aiConversationQuery = (conversationId: AiConversationId) =>
   queryOptions({
     queryKey: aiKeys.conversation(conversationId),
-    queryFn: () => callApi((api) => api.ai.conversation({ params: { conversationId } })),
+    queryFn: () => callAssistantApi((api) => api.ai.conversation({ params: { conversationId } })),
   })
 
 export const aiProposalsQuery = queryOptions({
   queryKey: aiKeys.proposals,
-  queryFn: () => callApi((api) => api.ai.proposals()),
+  queryFn: () => callAssistantApi((api) => api.ai.proposals()),
 })
 
 export const aiPreferencesQuery = queryOptions({
   queryKey: aiKeys.preferences,
-  queryFn: () => callApi((api) => api.ai.preferences()),
+  queryFn: () => callAssistantApi((api) => api.ai.preferences()),
 })
 
 export interface AiChatStream {
