@@ -16,6 +16,7 @@ import { buildPersonalExport } from "./export.ts"
 import { IdentityStore } from "../identity/ports.ts"
 import { PeopleStore } from "./ports.ts"
 import { erasePersonFromComponents } from "../components/personal.ts"
+import { ComponentData } from "../components/ports.ts"
 
 const requireCapability = (capability: WorkspaceCapability) =>
   Effect.gen(function* () {
@@ -143,14 +144,17 @@ export const deleteMember = Command.make("people.deleteMember", {
 
       for (const data of (yield* Contributions).all("personalData")) yield* data.erase(userId)
       // Private docs and folders go with whatever sits under them; retention purges them like any
-      // deletion.
+      // deletion. So do the containers components let them keep for themselves (a personal
+      // calendar with its events), whether those components run or not.
       const reads = yield* DocsReads
       const personalDocs = yield* reads.listPersonalDocs(userId)
       const personalFolders = yield* reads.listPersonalFolders(userId)
+      const personalContainers = yield* (yield* ComponentData).personalContainers(userId)
       const deletedAt = new Date()
       for (const item of [...personalFolders, ...personalDocs]) {
         yield* softDeleteTree(item.id, deletedAt)
       }
+      for (const id of personalContainers) yield* softDeleteTree(id, deletedAt)
 
       yield* store.deletePersonalState(userId, openTaskIds)
       // Also what disabled components keep: their manifests say where.

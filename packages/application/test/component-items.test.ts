@@ -67,7 +67,8 @@ const notify = async (componentId: string, kind: string, entityId: EntityId | nu
       body: null,
       path: "/",
       groupKey: `${kind}:${entityId ?? "none"}`,
-      kind,
+      // As the host stores it: the component's own name under its id.
+      kind: `${componentId}:${kind}`,
       entityId,
       link: null,
     }),
@@ -94,9 +95,9 @@ beforeAll(async () => {
   )(
     Effect.gen(function* () {
       yield* registerComponentItemTypes("test", [
-        { name: "note", container: false, linkable: true, searchable: true },
+        { name: "note", bare: false, container: false, linkable: true, searchable: true },
       ])
-      yield* registerComponentNotificationKinds("test", ["ping"])
+      yield* registerComponentNotificationKinds("test", [{ kind: "ping", bare: false }])
       const resolvers = yield* ItemResolvers
       yield* Effect.asVoid(
         resolvers.register({

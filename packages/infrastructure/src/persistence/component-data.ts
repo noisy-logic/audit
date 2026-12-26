@@ -78,9 +78,12 @@ export const ComponentDataLive = Layer.effect(
           project_id: string | null
           restricted: boolean
           is_container: boolean
+          version: number
+          component_id: string | null
         }>(sql`
-          select e.id, e.type, e.title, e.parent_id, e.project_id, e.restricted, e.is_container
-          from entities e
+          select e.id, e.type, e.title, e.parent_id, e.project_id, e.restricted, e.is_container,
+            e.version, t.component_id
+          from entities e join entity_types t on t.type = e.type
           where e.id = ${id}::uuid and e.deleted_at is null
           ${lock ? sql`for update of e` : sql``}`).pipe(
           Effect.map(([row]) =>
@@ -89,14 +92,67 @@ export const ComponentDataLive = Layer.effect(
               : {
                   id: row.id as EntityId,
                   type: row.type,
+                  componentId: row.component_id,
                   title: row.title,
                   parentId: row.parent_id as EntityId | null,
                   projectId: row.project_id as ProjectId | null,
                   restricted: row.restricted,
                   container: row.is_container,
+                  version: row.version,
                 },
           ),
         ),
+      ownItemType: (componentId, name) =>
+        rows<{ type: string; container: boolean }>(sql`
+          select type, container from entity_types
+          where component_id = ${componentId} and type in (${`${componentId}:${name}`}, ${name})`).pipe(
+          Effect.map(([row]) => row),
+        ),
+      personalContainers: (userId) =>
+        rows<{ id: string }>(sql`
+          select e.id from entities e join entity_types t on t.type = e.type
+          where t.component_id is not null and e.parent_id is null and e.project_id is null
+            and e.deleted_at is null and e.created_by = ${userId}::uuid
+            and not exists (select 1 from access_entries ae
+              where ae.resource_id = e.id and ae.principal_type = 'team')`).pipe(
+          Effect.map((found) => found.map((row) => row.id as EntityId)),
+        ),
+      itemDetails: (componentId, ids) =>
+        ids.length === 0
+          ? Effect.succeed([])
+          : rows<{
+              id: string
+              type: string
+              title: string
+              parent_id: string | null
+              project_id: string | null
+              restricted: boolean
+              version: number
+              created_by: string | null
+              created_at: Date
+              updated_at: Date
+              deleted: boolean
+            }>(sql`
+              select e.id, e.type, e.title, e.parent_id, e.project_id, e.restricted, e.version,
+                e.created_by, e.created_at, e.updated_at, e.deleted_at is not null as deleted
+              from entities e join entity_types t on t.type = e.type
+              where e.id = any(${sql.param([...ids])}::uuid[]) and t.component_id = ${componentId}`).pipe(
+              Effect.map((found) =>
+                found.map((row) => ({
+                  id: row.id as EntityId,
+                  type: row.type,
+                  title: row.title,
+                  parentId: row.parent_id as EntityId | null,
+                  projectId: row.project_id as ProjectId | null,
+                  restricted: row.restricted,
+                  version: row.version,
+                  createdBy: row.created_by as UserId | null,
+                  createdAt: new Date(row.created_at),
+                  updatedAt: new Date(row.updated_at),
+                  deleted: row.deleted,
+                })),
+              ),
+            ),
       setGrant: (id, principal, role, grantedBy) =>
         Effect.gen(function* () {
           yield* rows(

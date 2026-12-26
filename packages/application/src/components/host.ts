@@ -20,7 +20,7 @@ import {
   userSearchProblem,
 } from "@audit/domain/components/host-rules"
 import { Locale } from "@audit/domain/identity/schema"
-import { ComponentNotificationKind } from "@audit/domain/notifications/schema"
+import { BareNotificationKind, ComponentNotificationKind } from "@audit/domain/notifications/schema"
 import { EntityId, UserId } from "@audit/domain/ids"
 import { isResourceAction, type Permission } from "@audit/domain/permissions"
 import type { WorkspaceRole } from "@audit/domain/roles"
@@ -239,8 +239,9 @@ export interface ComponentNotification {
   readonly path: string
   readonly groupKey: string
   /**
-   * One of the component's registered notification kinds, by its own name (`ping` for
-   * `<id>:ping`), so each person's switches for it apply; `null` sends a plain `component` one.
+   * One of the component's registered notification kinds as stored (`<id>:ping`, or a bare kind
+   * it kept from a built-in feature), so each person's switches for it apply; `null` sends a plain
+   * `component` one.
    */
   readonly kind: string | null
   /** The item a kind's notification is about; its recipient must be able to read it. */
@@ -258,12 +259,17 @@ export const sendComponentNotification = (id: ComponentId, notification: Compone
     const { userId, title, body, path, groupKey, kind, entityId, link } = notification
     yield* check(notificationProblem(notification))
     if (!Schema.is(UserId)(userId)) return yield* invalid("userId is not a member id")
-    const fullKind = kind === null ? null : `${id}:${kind}`
-    if (fullKind !== null && !Schema.is(ComponentNotificationKind)(fullKind)) {
+    const fullKind = kind
+    const bare = fullKind !== null && Schema.is(BareNotificationKind)(fullKind)
+    if (fullKind !== null && !bare && !Schema.is(ComponentNotificationKind)(fullKind)) {
       return yield* invalid(`${kind} is not a notification kind name`)
     }
     if (entityId !== null && (fullKind === null || !Schema.is(EntityId)(entityId))) {
       return yield* invalid("Only a notification of a registered kind names an entity id")
+    }
+    // A built-in feature's kind always named its item, and its stored rows still do.
+    if (bare && entityId === null) {
+      return yield* invalid(`A ${fullKind} notification names its item (itemId)`)
     }
     const linkKey = link === null ? null : externalKey(id, link.id, link.key)
     if (linkKey !== null && parseExternalKey(linkKey) === null) {

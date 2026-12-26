@@ -16,7 +16,9 @@ import {
   DocId,
   EntityId,
   MessageId,
+  ProjectId,
   TaskId,
+  TeamId,
   UserId,
 } from "@audit/domain/ids"
 import { policyRequiresTwoFactor } from "@audit/domain/identity/schema"
@@ -29,8 +31,11 @@ import { currentUser } from "../current-user.ts"
 import { createDoc, importDoc, renameDoc } from "../docs/commands.ts"
 import { getDoc } from "../docs/queries.ts"
 import { IdentityReads } from "../identity/ports.ts"
+import { ProjectStore } from "../projects/ports.ts"
 import { sidebarProjects } from "../projects/queries.ts"
-import { markdownDoc } from "../rich-text.ts"
+import { maskRichTexts } from "../references.ts"
+import { markdownDoc, storedRichDoc } from "../rich-text.ts"
+import { taskRows, toCards } from "../tasks/cards.ts"
 import { createComment, createTask, moveTask, updateTask } from "../tasks/commands.ts"
 import { taskByNumber, taskDetail } from "../tasks/queries.ts"
 import { record } from "../trail.ts"
@@ -124,6 +129,82 @@ export const getTask = (taskId: string) =>
     if (!Schema.is(TaskId)(taskId)) return null
     const detail = yield* orNull(taskDetail(taskId))
     return detail === null ? null : taskSummary(detail)
+  })
+
+/** The widest window `dueTasksFor` reads: a year and a day. */
+const DUE_WINDOW_MS = 367 * 24 * 60 * 60 * 1000
+
+/**
+ * The tasks the actor sees whose due date is in `[from, to)`, in one project or in all of them:
+ * what a calendar shows of the tasks, which keep their due dates in core.
+ */
+export const dueTasksFor = (input: {
+  readonly from: Date
+  readonly to: Date
+  readonly projectId?: string | undefined
+}) =>
+  Effect.gen(function* () {
+    const { from, to, projectId } = input
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from) {
+      return yield* invalid("to must be after from", "to")
+    }
+    if (to.getTime() - from.getTime() > DUE_WINDOW_MS) {
+      return yield* invalid("the window may span at most a year", "to")
+    }
+    if (projectId !== undefined && !Schema.is(ProjectId)(projectId)) return []
+    const cards = yield* toCards(
+      yield* taskRows({
+        dueFrom: from,
+        dueTo: to,
+        ...(projectId === undefined ? {} : { projectId }),
+      }),
+    )
+    return cards.map(taskSummary)
+  })
+
+/**
+ * A live team: a workspace team (`projectId` null) or a project's own; `null` for anything else.
+ * Only its id and scope, which say who an invitation to it reaches.
+ */
+export const teamFor = (teamId: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(TeamId)(teamId)) return null
+    const scope = yield* (yield* ProjectStore).findLiveTeamScope(teamId)
+    return scope === undefined ? null : { id: teamId, projectId: scope.projectId as string | null }
+  })
+
+/**
+ * Rich texts as the actor may see them: links and mentions of things they may not read keep
+ * their place but lose their title.
+ */
+export const maskedTexts = (values: ReadonlyArray<unknown>) => maskRichTexts(values)
+
+/**
+ * Rich text as it is stored when the actor writes it: cleaned and checked like a doc, and the
+ * titles of links they could not see put back from `previous`, the text it replaces.
+ */
+export const storedText = (value: unknown, previous: unknown) =>
+  storedRichDoc(value, "text", "doc", previous ?? undefined)
+
+/** The component's own items among `ids`, deleted ones too, as it reads its items back. */
+export const itemDetailsOf = (componentId: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (ids.length > ITEM_TEXTS_MAX * 5) {
+      return yield* invalid(`At most ${ITEM_TEXTS_MAX * 5} items per call`, "itemIds")
+    }
+    return (yield* (yield* ComponentData).itemDetails(componentId, entityIds(ids))).map((row) => ({
+      id: row.id as string,
+      type: row.type,
+      title: row.title,
+      parentId: row.parentId as string | null,
+      projectId: row.projectId as string | null,
+      restricted: row.restricted,
+      version: row.version,
+      createdBy: row.createdBy as string | null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      deleted: row.deleted,
+    }))
   })
 
 /** A task by its key (`ENG-142`) among the projects the actor sees. */

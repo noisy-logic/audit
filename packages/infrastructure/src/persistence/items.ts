@@ -196,7 +196,7 @@ export const ItemTypeStoreLive = Layer.effect(
       registerNotificationKinds: (componentId, kinds) =>
         db
           .insert(notificationKinds)
-          .values(kinds.map((kind) => ({ kind, componentId })))
+          .values(kinds.map((kind) => ({ kind: kind as never, componentId })))
           .onConflictDoNothing()
           .pipe(Effect.asVoid, Effect.orDie),
       findActiveNotificationKind: (kind) =>

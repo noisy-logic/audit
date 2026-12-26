@@ -292,11 +292,29 @@ export class ComponentRuntime extends Context.Service<ComponentRuntime, Componen
 export interface ComponentItemRow {
   readonly id: EntityId
   readonly type: string
+  /** The component its type belongs to; `null` for core's types. */
+  readonly componentId: string | null
   readonly title: string
   readonly parentId: EntityId | null
   readonly projectId: ProjectId | null
   readonly restricted: boolean
   readonly container: boolean
+  readonly version: number
+}
+
+/** One of a component's own items as it reads them back (`host.items.details`). */
+export interface ComponentItemDetails {
+  readonly id: EntityId
+  readonly type: string
+  readonly title: string
+  readonly parentId: EntityId | null
+  readonly projectId: ProjectId | null
+  readonly restricted: boolean
+  readonly version: number
+  readonly createdBy: UserId | null
+  readonly createdAt: Date
+  readonly updatedAt: Date
+  readonly deleted: boolean
 }
 
 export type ItemPrincipal = { readonly userId: UserId } | { readonly teamId: string }
@@ -340,6 +358,25 @@ export interface ComponentDataShape {
     id: EntityId,
     options: { readonly lock: boolean },
   ) => Effect.Effect<ComponentItemRow | undefined>
+  /**
+   * The registered type `componentId` stores its item type `name` as (`<id>:<name>` or a bare
+   * `<name>` it owns), with whether it is a container; `undefined` when it has none of that name.
+   */
+  readonly ownItemType: (
+    componentId: string,
+    name: string,
+  ) => Effect.Effect<{ readonly type: string; readonly container: boolean } | undefined>
+  /**
+   * Live items of components that a person started outside any project for themselves (a personal
+   * calendar): no parent, no project, created by them and shared with no team. They go when the
+   * person is deleted, as their private docs do.
+   */
+  readonly personalContainers: (userId: UserId) => Effect.Effect<ReadonlyArray<EntityId>>
+  /** `componentId`'s own items among `ids`, deleted ones included. */
+  readonly itemDetails: (
+    componentId: string,
+    ids: ReadonlyArray<EntityId>,
+  ) => Effect.Effect<ReadonlyArray<ComponentItemDetails>>
   readonly setGrant: (
     id: EntityId,
     principal: ItemPrincipal,

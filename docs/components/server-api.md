@@ -161,9 +161,32 @@ What a new project gets (a calendar of its own, say) is made on a durable `Proje
 that existed before it was installed, so the handler must be idempotent.
 
 - `host.items.create(as, { type, title, parentId, restricted? })` returns the new id.
-- `host.items.update`, `remove`, `grant`, `revoke` change one; `host.items.record(as, itemId,
-  action, details)` adds to its history; `host.items.reindex(ids)` asks search to read `index`
-  again.
+  `parentId: null` makes a container of its own outside any project (a person's calendar): any
+  active member may start one, and nobody reads it until the component grants it (as `host.self`,
+  in the same `host.transaction`).
+- `host.items.update(as, itemId, patch, { version? })` changes one and returns its new version;
+  with `version`, a change made from another version is refused with a `Conflict`. An empty patch
+  only marks it changed (search reads `index` again). `remove`, `grant`, `revoke` change one;
+  `host.items.record(as, itemId, action, details)` adds to its history; `host.items.reindex(ids)`
+  asks search to read `index` again.
+- `host.items.details(ids)` reads its own items back as core keeps them, deleted ones too: title,
+  version, creator and dates, at most 1,000 per call. Show them only to people `readableSql` or
+  `readable` lets see them.
+- `host.references.set(as, itemId, "scheduled_for", targetIds)` sets which tasks, docs or threads
+  one of its items is scheduled for; the targets show it among their backlinks. A target the
+  person cannot read is never removed. Also in `host.transaction` as `tx.references.set`.
+- `host.richText.mask(userId, texts)` gives rich text as a person may see it (links to things
+  they may not read lose their title); `host.richText.store(as, text, previous?)` checks and
+  cleans what a person wrote and puts back the titles they could not see from `previous`.
+- `host.tasks.due(userId, { from, to, projectId? })` lists the tasks a person sees that are due
+  in the window (at most a year), for a calendar.
+- `host.people.team(teamId)` answers a live team's scope (`projectId`, `null` for a workspace
+  team). `host.people.holds` also takes core's workspace permissions by name (`teams.manage`).
+- `host.people.exports(fn)` adds sections of its own to a person's export of their data while it
+  runs; `fn(userId)` answers JSON, only what that person may see.
+- A bundled component that takes over a built-in feature keeps its bare names:
+  `itemTypes[].bare` and `notifications[].bare` in the [manifest](manifest.md). A notification
+  of a bare kind names its item (`itemId`).
 - `host.items.get(userId, itemId)` reads any item as a person may see it (its type, title, parent
   and project), or `null`. `host.items.readable(userId, ids)` filters many at once.
 - `host.references.from` and `to`, and `host.tags.of`, read links and tags as a person may see

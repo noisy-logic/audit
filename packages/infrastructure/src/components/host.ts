@@ -26,6 +26,7 @@ import {
   recordItem,
   removeItem,
   revokeItem,
+  setItemReferences,
   updateItem,
 } from "@audit/application/components/items"
 import { ComponentData } from "@audit/application/components/ports"
@@ -34,6 +35,7 @@ import {
   componentActor,
   createDocFor,
   createTaskFor,
+  dueTasksFor,
   editMessageFor,
   fileFor,
   findTaskByKey,
@@ -41,18 +43,22 @@ import {
   getProjectFor,
   getTask,
   grantDelegation,
+  itemDetailsOf,
   itemFor,
   itemReferences,
   itemTexts,
   itemTextsFor,
   itemTags,
   listProjectsFor,
+  maskedTexts,
   moveTaskFor,
   postMessageFor,
   readableItems,
   renameDocFor,
   revokeDelegation,
   componentDelegations,
+  storedText,
+  teamFor,
   updateTaskFor,
   useDelegation,
 } from "@audit/application/components/services"
@@ -100,11 +106,12 @@ import {
   type ComponentManifest,
   type ComponentPermission,
   componentSchemaName,
+  storedNotificationKind,
 } from "@audit/domain/components/manifest"
 import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId } from "@audit/domain/ids"
-import type { Permission } from "@audit/domain/permissions"
+import { isWorkspaceCapability, type Permission } from "@audit/domain/permissions"
 import { type Context, Effect, Option, Schema, type Semaphore } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
@@ -143,6 +150,8 @@ export interface Registrations {
   readonly seeds: Array<(as: Acting) => Promise<void>>
   /** Its sign-in provider (`host.auth.provider`). */
   signIn: AuthProviderDefinition | undefined
+  /** Its sections of a person's export (`host.people.exports`). */
+  readonly exports: Array<(userId: string) => Promise<Readonly<Record<string, unknown>>>>
   /** Link providers by their declared id. */
   readonly links: Map<string, LinkProvider>
   readonly settingsHandlers: Array<(change: SettingsChange) => void | Promise<void>>
@@ -177,6 +186,7 @@ export const emptyRegistrations = (): Registrations => ({
   cli: new Map(),
   seeds: [],
   signIn: undefined,
+  exports: [],
   links: new Map(),
   settingsHandlers: [],
   revokedHandlers: [],
@@ -469,7 +479,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       const outer = yield* Effect.serviceOption(CommandScope)
       for (const itemId of itemIds) {
         const item = yield* data.findItem(itemId as EntityId, { lock: false })
-        if (item === undefined || !item.type.startsWith(`${id}:`)) continue
+        if (item === undefined || item.componentId !== id) continue
         const indexing = indexItems(item.type as never, [item.id])
         yield* (
           Option.isSome(outer)
@@ -488,7 +498,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           createItem.execute({
             type: input.type,
             title: input.title,
-            parentId: input.parentId as EntityId,
+            parentId: input.parentId as EntityId | null,
             restricted: input.restricted ?? false,
           }),
         ),
@@ -500,9 +510,21 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       acting: Acting,
       itemId: string,
       patch: { title?: string; restricted?: boolean },
+      options?: { readonly version?: number },
     ) => {
-      await exec(as(acting, updateItem.execute({ itemId: itemId as EntityId, ...patch })))
+      const version = await exec(
+        as(
+          acting,
+          updateItem.execute({
+            itemId: itemId as EntityId,
+            ...(patch.title === undefined ? {} : { title: patch.title }),
+            ...(patch.restricted === undefined ? {} : { restricted: patch.restricted }),
+            ...(options?.version === undefined ? {} : { version: options.version }),
+          }),
+        ),
+      )
       touched?.add(itemId)
+      return version
     },
     remove: (acting: Acting, itemId: string) =>
       exec(as(acting, removeItem.execute({ itemId: itemId as EntityId }))),
@@ -541,6 +563,26 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         ),
       ),
     reindex: (itemIds: ReadonlyArray<string>) => exec(reindexing(itemIds)),
+    details: (itemIds: ReadonlyArray<string>) => exec(itemDetailsOf(id, itemIds)),
+  })
+
+  const setReferences = (exec: Exec) => ({
+    set: (
+      acting: Acting,
+      itemId: string,
+      kind: "scheduled_for",
+      targetIds: ReadonlyArray<string>,
+    ) =>
+      exec(
+        as(
+          acting,
+          setItemReferences.execute({
+            itemId: itemId as EntityId,
+            kind,
+            targetIds: targetIds as ReadonlyArray<EntityId>,
+          }),
+        ),
+      ),
   })
 
   /** A reason as the history keeps it: its text, and the full key of the thing it names. */
@@ -558,6 +600,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
 
   const tasksService = (exec: Exec) => ({
     get: (userId: string, taskId: string) => exec(viewing(userId, getTask(taskId))),
+    due: (
+      userId: string,
+      window: { readonly from: Date; readonly to: Date; readonly projectId?: string },
+    ) => exec(viewing(userId, dueTasksFor(window))),
     findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
     create: (acting: Acting, input: Parameters<ServerHost["tasks"]["create"]>[1]) =>
       exec(as(acting, createTaskFor(input))),
@@ -626,6 +672,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
             const tx: ComponentTransaction = {
               ...queriesIn(inner),
               items: itemsService(inCore, touched),
+              references: setReferences(inCore),
               tasks: tasksService(inCore),
               docs: docsService(inCore),
               chat: chatService(inCore),
@@ -763,9 +810,15 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       holds: (userId, permission, projectId) =>
         (contributes.permissions ?? []).some((declared) => declared.name === permission)
           ? run(memberHolds(userId, `${id}:${permission}` as Permission, projectId ?? null))
-          : Promise.reject(
-              new Error(`Permission ${permission} is not declared in contributes.permissions`),
-            ),
+          : isWorkspaceCapability(permission)
+            ? run(memberHolds(userId, permission, projectId ?? null))
+            : Promise.reject(
+                new Error(
+                  `Permission ${permission} is neither declared in contributes.permissions nor one of core's`,
+                ),
+              ),
+      team: (teamId) => run(teamFor(teamId)),
+      exports: (handler) => register("export", () => entry.exports.push(handler)),
       search: (viewerId, text, limit) => run(searchMembers(viewerId, text, limit)),
     },
     http: {
@@ -866,7 +919,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
             body: notification.body ?? null,
             path: notification.path,
             groupKey: notification.groupKey ?? randomUUID(),
-            kind: notification.kind ?? null,
+            kind:
+              notification.kind === undefined
+                ? null
+                : storedNotificationKind(manifest, notification.kind),
             entityId: notification.itemId ?? null,
             link:
               notification.link === undefined
@@ -971,7 +1027,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       readableSql: (userId, column) => readableCondition(userId as never, column),
       ...itemsService(direct),
     },
+    richText: {
+      mask: (userId, texts) => run(viewing(userId, maskedTexts(texts))),
+      store: (acting, text, previous) => run(as(acting, storedText(text, previous))),
+    },
     references: {
+      ...setReferences(direct),
       from: (userId, itemIds) => run(itemReferences(userId, itemIds, "from")),
       to: (userId, itemIds) => run(itemReferences(userId, itemIds, "to")),
     },

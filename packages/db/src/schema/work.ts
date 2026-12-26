@@ -36,12 +36,11 @@ type NotificationKindName =
   | "invite_accepted"
   | "account_linked"
   | "identity_linked"
-  | "event_invited"
-  | "event_changed"
-  | "event_reminder"
   | "ai_proposal"
   | "component"
   | `${string}:${string}`
+  // A bare kind a bundled component kept from the built-in feature it replaced (`event_reminder`).
+  | (string & {})
 
 /**
  * The registry of notification kinds that notifications and preferences must name, like

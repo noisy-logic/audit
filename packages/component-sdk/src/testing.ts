@@ -30,6 +30,11 @@ import {
 } from "@audit/domain/components/links"
 import { settingValueProblem } from "@audit/domain/components/settings"
 import { UserId } from "@audit/domain/ids"
+import {
+  hasCapability,
+  isWorkspaceCapability,
+  type WorkspaceCapability,
+} from "@audit/domain/permissions"
 import { isPublicAddress } from "@audit/infrastructure/address"
 import { SQL } from "bun"
 import { Schema } from "effect"
@@ -155,9 +160,12 @@ export interface TestItem {
   readonly id: string
   readonly type: string
   title: string
-  readonly parentId: string
+  readonly parentId: string | null
   restricted: boolean
   readonly createdBy: string | null
+  readonly createdAt: Date
+  updatedAt: Date
+  version: number
   deleted: boolean
   readonly grants: Map<string, string>
   /** What `host.items.text` answers for it; set it to stand for indexed text. */
@@ -316,6 +324,8 @@ export interface TestHost extends ServerHost {
   readonly withdrawService: (id: string) => void
   readonly runCommand: (name: string, args?: ReadonlyArray<string>) => Promise<Array<string>>
   readonly runSeeds: () => Promise<void>
+  /** What it adds to `userId`'s export of their data (`host.people.exports`). */
+  readonly personalExport: (userId: string) => Promise<Readonly<Record<string, unknown>>>
   /**
    * Runs `register` then `activate` as the host does, and fails as the host would when what it
    * registered differs from the manifest. Returns its stop function.
@@ -574,6 +584,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >()
   const seeds: Array<(as: Acting) => Promise<void>> = []
+  const exportHandlers: Array<(userId: string) => Promise<Readonly<Record<string, unknown>>>> = []
   const delegations = new Map<
     string,
     { userId: string; purpose: string; createdAt: Date; revokedAt: Date | null }
@@ -758,6 +769,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           parentId: input.parentId,
           restricted: input.restricted ?? false,
           createdBy: as,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          version: 1,
           deleted: false,
           grants: new Map(),
           text: "",
@@ -769,14 +783,21 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       acting: Acting,
       itemId: string,
       patch: { title?: string; restricted?: boolean },
+      updateOptions?: { readonly version?: number },
     ) =>
       io(async () => {
         const item = itemStore.get(itemId)
         if (item === undefined || item.deleted) throw new Error(`No item ${itemId}`)
+        if (updateOptions?.version !== undefined && updateOptions.version !== item.version) {
+          throw Object.assign(new Error("It changed since it was loaded"), { _tag: "Conflict" })
+        }
         if (patch.title !== undefined) item.title = patch.title
         if (patch.restricted !== undefined) item.restricted = patch.restricted
+        item.version += 1
+        item.updatedAt = new Date()
         record("items", "update", actingAs(acting), [itemId, patch])
         await recheckHolds()
+        return item.version
       }),
     remove: async (acting: Acting, itemId: string) =>
       io(async () => {
@@ -878,6 +899,40 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       }),
     reindex: async (itemIds: ReadonlyArray<string>) =>
       io(async () => void record("items", "reindex", null, [itemIds])),
+    details: async (itemIds: ReadonlyArray<string>) =>
+      io(async () =>
+        itemIds.flatMap((itemId) => {
+          const item = itemStore.get(itemId)
+          return item === undefined
+            ? []
+            : [
+                {
+                  id: item.id,
+                  type: item.type,
+                  title: item.title,
+                  parentId: item.parentId,
+                  projectId: null,
+                  restricted: item.restricted,
+                  version: item.version,
+                  createdBy: item.createdBy,
+                  createdAt: item.createdAt,
+                  updatedAt: item.updatedAt,
+                  deleted: item.deleted,
+                },
+              ]
+        }),
+      ),
+  }
+
+  /** In memory: what it set, by item and kind (`host.references.set`). */
+  const setReferences = {
+    set: async (
+      acting: Acting,
+      itemId: string,
+      kind: "scheduled_for",
+      targetIds: ReadonlyArray<string>,
+    ) =>
+      io(async () => void record("references", "set", actingAs(acting), [itemId, kind, targetIds])),
   }
 
   /** Open requests that named items (`endWhenUnreadable`): each ends once its person loses one. */
@@ -902,6 +957,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
 
   const tasks: ServerHost["tasks"] = {
     get: async (userId, taskId) => io(async () => (record("tasks", "get", userId, [taskId]), null)),
+    due: async (userId, window) =>
+      io(async () => (record("tasks", "due", userId, [window]), [] as Array<TaskSummary>)),
     findByKey: async (userId, key) =>
       io(async () => (record("tasks", "findByKey", userId, [key]), null)),
     create: async (acting, input) =>
@@ -1099,6 +1156,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           const tx: ComponentTransaction = {
             ...queries(client),
             items,
+            references: setReferences,
             tasks,
             docs,
             chat,
@@ -1284,14 +1342,24 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       // Built-in roles' defaults only: a test that needs an assigned role adds the member as admin.
       holds: async (userId, permission) => {
         const declared = (contributes.permissions ?? []).find((item) => item.name === permission)
-        if (declared === undefined) {
-          throw new Error(`Permission ${permission} is not declared in contributes.permissions`)
+        if (declared === undefined && !isWorkspaceCapability(permission)) {
+          throw new Error(
+            `Permission ${permission} is neither declared in contributes.permissions nor one of core's`,
+          )
         }
         return io(async () => {
           const user = users.get(userId)
-          return user !== undefined && declared.defaultRoles.includes(user.role)
+          return (
+            user !== undefined &&
+            (declared === undefined
+              ? hasCapability(user.role, permission as WorkspaceCapability)
+              : declared.defaultRoles.includes(user.role))
+          )
         })
       },
+      /** No teams in memory: every team is unknown. */
+      team: async (teamId) => io(async () => (record("people", "team", null, [teamId]), null)),
+      exports: (handler) => void exportHandlers.push(handler),
       search: async (viewerId, query, limit) => {
         refuse(userSearchProblem(query, limit))
         return io(async () => {
@@ -1515,7 +1583,15 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
       readableSql: () => "true",
     },
+    /** In memory: nothing is hidden from anyone, and what is written is stored as it is. */
+    richText: {
+      mask: async (userId, texts) =>
+        io(async () => (record("richText", "mask", userId, []), texts)),
+      store: async (acting, text) =>
+        io(async () => (record("richText", "store", actingAs(acting), []), text)),
+    },
     references: {
+      ...setReferences,
       from: async (userId, itemIds) =>
         io(
           async () => (record("references", "from", userId, [itemIds]), [] as Array<ItemReference>),
@@ -1780,6 +1856,13 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     },
     runSeeds: async () => {
       for (const seed of seeds) await seed(self)
+    },
+    personalExport: async (userId) => {
+      const sections: Record<string, unknown> = {}
+      for (const handler of exportHandlers) {
+        Object.assign(sections, JSON.parse(JSON.stringify(await handler(userId))) as object)
+      }
+      return sections
     },
     start: async (server) => {
       phase = "register"

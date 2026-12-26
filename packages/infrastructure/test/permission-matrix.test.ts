@@ -128,8 +128,8 @@ beforeAll(async () => {
     system,
   )(
     registerComponentItemTypes("test", [
-      { name: "box", container: true, linkable: true, searchable: true },
-      { name: "note", container: false, linkable: true, searchable: true },
+      { name: "box", bare: false, container: true, linkable: true, searchable: true },
+      { name: "note", bare: false, container: false, linkable: true, searchable: true },
     ]),
   )
 
@@ -323,7 +323,7 @@ describe("permission matrix", () => {
       system,
     )(
       registerComponentItemTypes("test", [
-        { name: "box", container: false, linkable: true, searchable: true },
+        { name: "box", bare: false, container: false, linkable: true, searchable: true },
       ]),
     )
     expect(failureTag(exit)).toBe("ItemTypeConflict")

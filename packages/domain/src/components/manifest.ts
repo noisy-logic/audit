@@ -4,6 +4,8 @@
  * `script-src` entry, a wildcard origin) rather than ignoring it.
  */
 import { Schema } from "effect"
+import { CoreEntityType } from "../entity.ts"
+import { CoreNotificationKind } from "../notifications/schema.ts"
 import { BEFORE_HOOKS, isSubscribableEvent, TRANSFORMERS } from "./hooks.ts"
 import { isBounded, parseRange, parseVersion } from "./semver.ts"
 import { settingValueProblem } from "./settings.ts"
@@ -278,7 +280,10 @@ export const ComponentContributions = Schema.Struct({
   search: Schema.optionalKey(Schema.Struct({ title: LocalizedText })),
   /** It ranks core's search hits too (`host.search.rank`); core fuses the rankings. */
   ranker: Schema.optionalKey(Schema.Boolean),
-  /** Item types stored as core entities `<component id>:<name>`. */
+  /**
+   * Item types stored as core entities `<component id>:<name>`; with `bare`, as `<name>` alone
+   * (a bundled component keeping the name a built-in feature gave its items).
+   */
   itemTypes: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -289,14 +294,22 @@ export const ComponentContributions = Schema.Struct({
         container: Schema.optionalKey(Schema.Boolean),
         linkable: Schema.optionalKey(Schema.Boolean),
         searchable: Schema.optionalKey(Schema.Boolean),
+        bare: Schema.optionalKey(Schema.Boolean),
       }),
     ).check(Schema.isMaxLength(20)),
   ),
-  /** Notification kinds `<component id>:<kind>`, each with its own switch for every person. */
+  /**
+   * Notification kinds `<component id>:<kind>` (with `bare`, `<kind>` alone, as `itemTypes`),
+   * each with its own switch for every person.
+   */
   notifications: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ kind: OwnName, title: LocalizedText })).check(
-      Schema.isMaxLength(30),
-    ),
+    Schema.Array(
+      Schema.Struct({
+        kind: OwnName,
+        title: LocalizedText,
+        bare: Schema.optionalKey(Schema.Boolean),
+      }),
+    ).check(Schema.isMaxLength(30)),
   ),
   /** Permissions `<component id>:<name>`. */
   permissions: Schema.optionalKey(
@@ -597,8 +610,38 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
     return "a boot component needs a server module"
   if (contributes.signIn === true && manifest.phase !== "boot")
     return 'a sign-in provider (contributes.signIn) loads before sign-in: set "phase": "boot"'
+  const coreType = contributes.itemTypes?.find(
+    (type) => type.bare === true && Schema.is(CoreEntityType)(type.name),
+  )
+  if (coreType !== undefined) return `item type ${coreType.name} is one of core's own`
+  const coreKind = contributes.notifications?.find(
+    (kind) => kind.bare === true && Schema.is(CoreNotificationKind)(kind.kind),
+  )
+  if (coreKind !== undefined) return `notification kind ${coreKind.kind} is one of core's own`
   return undefined
 }
+
+/**
+ * Whether it keeps bare names (`itemTypes[].bare`, `notifications[].bare`): only a package from
+ * the bundled components folder may, as only it may take over a built-in feature's items.
+ */
+export const keepsBareNames = (manifest: ComponentManifest): boolean =>
+  (manifest.contributes?.itemTypes ?? []).some((type) => type.bare === true) ||
+  (manifest.contributes?.notifications ?? []).some((kind) => kind.bare === true)
+
+/** The entity type an item type of the component is stored as: `<id>:<name>`, or `<name>`. */
+export const storedItemType = (manifest: ComponentManifest, name: string): string =>
+  manifest.contributes?.itemTypes?.some((type) => type.name === name && type.bare === true) === true
+    ? name
+    : `${manifest.id}:${name}`
+
+/** The notification kind a kind of the component is stored as, as `storedItemType`. */
+export const storedNotificationKind = (manifest: ComponentManifest, kind: string): string =>
+  manifest.contributes?.notifications?.some(
+    (declared) => declared.kind === kind && declared.bare === true,
+  ) === true
+    ? kind
+    : `${manifest.id}:${kind}`
 
 /** `audit-component.json`, version 2. */
 export const ComponentManifest = ManifestFields.check(
