@@ -27,11 +27,31 @@ export function parseTaskSearch(search: Record<string, unknown>): ListTasksQuery
   return Result.isSuccess(decoded) ? decoded.success : {}
 }
 
+/** A change to the task search params; `undefined` removes a key. */
+export type TaskSearchPatch = Partial<Record<keyof ListTasksQuery, unknown>>
+
+/** Clears every filter key; sort and grouping are view settings and survive "Clear filters". */
+export const CLEARED_FILTERS: TaskSearchPatch = {
+  text: undefined,
+  priority: undefined,
+  category: undefined,
+  labelId: undefined,
+  assigneeId: undefined,
+  tag: undefined,
+  dueAfter: undefined,
+  dueBefore: undefined,
+  mentionsMe: undefined,
+  completed: undefined,
+}
+
+/** The priorities in the order the filter offers them, most urgent first. */
+export const PRIORITY_ORDER = ["urgent", "high", "medium", "low", "none"] as const
+
+/** The column categories in the order the filter offers them, as work flows. */
+export const CATEGORY_ORDER = ["backlog", "todo", "in_progress", "done", "canceled"] as const
+
 /** Merges a patch into the current search; `undefined` removes a key. */
-export function withTaskSearch(
-  current: ListTasksQuery,
-  patch: Partial<Record<keyof ListTasksQuery, unknown>>,
-): ListTasksQuery {
+export function withTaskSearch(current: ListTasksQuery, patch: TaskSearchPatch): ListTasksQuery {
   return parseTaskSearch({ ...current, ...patch })
 }
 

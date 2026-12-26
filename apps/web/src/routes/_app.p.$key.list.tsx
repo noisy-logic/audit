@@ -12,8 +12,9 @@ import { Button } from "@audit/ui/button.tsx"
 import { TableCard } from "@audit/ui/table.tsx"
 import { BulkBar } from "../components/board/bulk-bar.tsx"
 import { EmptyState, ErrorMessage } from "../components/feedback.tsx"
-import { CLEARED_FILTERS, TaskFilterBar } from "../components/list/task-filter-bar.tsx"
+import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
 import {
+  CLEARED_FILTERS,
   countActiveFilters,
   parseCommentId,
   parseOpenTask,

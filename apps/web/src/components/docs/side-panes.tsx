@@ -53,9 +53,9 @@ import { LinksPane } from "./links-pane.tsx"
 import { PropertiesPanel } from "./properties-panel.tsx"
 import { TypedProperties } from "./typed-properties.tsx"
 import { commentsQuery, docQuery } from "@audit/web-core/docs/queries"
-import { tagsOfDoc } from "./doc-stats.ts"
-import type { Bookmark, LeftView, RightView } from "./workspace-layout.ts"
-import { LEFT_VIEWS, RIGHT_VIEWS } from "./workspace-layout.ts"
+import { tagsOfDoc } from "@audit/web-core/docs/stats"
+import type { Bookmark, LeftView, RightView } from "@audit/web-core/docs/workspace-layout"
+import { LEFT_VIEWS, RIGHT_VIEWS } from "@audit/web-core/docs/workspace-layout"
 import type { TreeOrder } from "@audit/web-core/docs/tree"
 
 interface ViewTab<V extends string> {

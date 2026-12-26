@@ -55,3 +55,10 @@ export const formatDate = (date: Date, timeZone?: string): string =>
  */
 export const formatDateTime = (date: Date, timeZone?: string): string =>
   formatterFor(i18n.locale, true, timeZone).format(date)
+
+/** A `YYYY-MM-DD` calendar day in the UI locale, e.g. "Dec 24, 2026"; the input as is when malformed. */
+export const formatLocalDay = (locale: string, day: string): string => {
+  const [year, month, date] = day.split("-").map(Number)
+  if (year === undefined || month === undefined || date === undefined) return day
+  return formatterFor(locale, false, undefined).format(new Date(year, month - 1, date))
+}

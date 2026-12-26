@@ -590,11 +590,11 @@ msgstr "{dayName}, all day"
 msgid "{done} of {0} done"
 msgstr "{done} of {0} done"
 
-#: ../../apps/web/src/components/chat/typing.ts
+#: ../web-core/src/chat/typing.ts
 msgid "{first} and {second} are typing…"
 msgstr "{first} and {second} are typing…"
 
-#: ../../apps/web/src/components/chat/typing.ts
+#: ../web-core/src/chat/typing.ts
 msgid "{first} is typing…"
 msgstr "{first} is typing…"
 
@@ -838,7 +838,7 @@ msgstr "A JSON file with what the workspace keeps about you."
 #~ msgid "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 #~ msgstr "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 
-#: ../../apps/web/src/lib/app-update.ts
+#: ../web-core/src/app-update.ts
 msgid "A new version of the app is available."
 msgstr "A new version of the app is available."
 
@@ -896,13 +896,13 @@ msgstr "Accepted"
 msgid "Access"
 msgstr "Access"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.access.tsx
+#: ../web-core/src/navigation.ts
 msgid "Access review"
 msgstr "Access review"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
+#: ../web-core/src/navigation.ts
 msgid "Account"
 msgstr "Account"
 
@@ -1137,17 +1137,17 @@ msgstr "Adds a Markdown tab to every doc."
 msgid "Adds the events from an .ics file to {0}."
 msgstr "Adds the events from an .ics file to {0}."
 
+#: ../../apps/web/src/components/actions/member-actions.ts
+#: ../../apps/web/src/components/project-settings/options.ts
+#: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../../apps/web/src/routes/_app.admin.members.tsx
+#: ../web-core/src/navigation.ts
+msgid "Admin"
+msgstr "Admin"
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
 msgid "role.admin.name"
-msgstr "Admin"
-
-#: ../../apps/web/src/components/actions/member-actions.ts
-#: ../../apps/web/src/components/project-settings/options.ts
-#: ../../apps/web/src/components/shell/navigation.tsx
-#: ../../apps/web/src/routes/_app.admin.ai.tsx
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-msgid "Admin"
 msgstr "Admin"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
@@ -1171,9 +1171,9 @@ msgid "Agenda"
 msgstr "Agenda"
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../web-core/src/navigation.ts
 msgid "AI"
 msgstr "AI"
 
@@ -1568,9 +1568,9 @@ msgstr "Assignments"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #: ../../apps/web/src/components/shell/app-header.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.settings.assistant.tsx
+#: ../web-core/src/navigation.ts
 msgid "Assistant"
 msgstr "Assistant"
 
@@ -1626,8 +1626,8 @@ msgstr "Attendees"
 msgid "Audit events"
 msgstr "Audit events"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
+#: ../web-core/src/navigation.ts
 msgid "Audit log"
 msgstr "Audit log"
 
@@ -1745,8 +1745,7 @@ msgstr "Base URL (optional)"
 msgid "Before"
 msgstr "Before"
 
-#: ../../apps/web/src/components/docs/source/source-editor.tsx
-#: ../../apps/web/src/components/docs/unsaved-source.tsx
+#: ../web-core/src/docs/source/snapshot.ts
 msgid "Before source mode"
 msgstr "Before source mode"
 
@@ -1773,10 +1772,10 @@ msgstr "Blocks"
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
+#: ../web-core/src/navigation.ts
 msgid "Board"
 msgstr "Board"
 
@@ -1820,8 +1819,8 @@ msgstr "Bookmark"
 msgid "Bookmarks"
 msgstr "Bookmarks"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
+#: ../web-core/src/navigation.ts
 msgid "Branding"
 msgstr "Branding"
 
@@ -1907,11 +1906,11 @@ msgstr "By provider"
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.calendar.tsx
 #: ../../apps/web/src/routes/_app.p.$key.calendar.tsx
+#: ../web-core/src/navigation.ts
 msgid "Calendar"
 msgstr "Calendar"
 
@@ -2132,10 +2131,10 @@ msgstr "Channels are where your team talks about a topic. Join one or start your
 
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app._chat.saved.tsx
 #: ../../apps/web/src/routes/_app._chat.threads.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
+#: ../web-core/src/navigation.ts
 msgid "Chat"
 msgstr "Chat"
 
@@ -2546,8 +2545,8 @@ msgid "Component"
 msgstr "Component"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.components.tsx
+#: ../web-core/src/navigation.ts
 msgid "Components"
 msgstr "Components"
 
@@ -2713,7 +2712,7 @@ msgstr "Copy the text"
 msgid "Corrected text"
 msgstr "Corrected text"
 
-#: ../../apps/web/src/lib/locale.ts
+#: ../web-core/src/locale.ts
 msgid "Could not change language"
 msgstr "Could not change language"
 
@@ -3344,10 +3343,10 @@ msgstr "Doc review due"
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 #: ../../apps/web/src/routes/_app.p.$key.docs.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
+#: ../web-core/src/navigation.ts
 msgid "Docs"
 msgstr "Docs"
 
@@ -3387,7 +3386,7 @@ msgstr "docs with the tag or one nested under it"
 msgid "Document content"
 msgstr "Document content"
 
-#: ../../apps/web/src/components/docs/source/source-editor.tsx
+#: ../web-core/src/docs/source/session.ts
 msgid "Document Markdown"
 msgstr "Document Markdown"
 
@@ -3619,10 +3618,10 @@ msgstr "Editing features people in the workspace can turn on for themselves."
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #: ../../apps/web/src/routes/_app.settings.editor.tsx
+#: ../web-core/src/navigation.ts
 msgid "Editor"
 msgstr "Editor"
 
@@ -3634,7 +3633,6 @@ msgstr "Editor"
 msgid "Effective access"
 msgstr "Effective access"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
@@ -3645,6 +3643,7 @@ msgstr "Effective access"
 #: ../../apps/web/src/routes/login.tsx
 #: ../../apps/web/src/routes/setup.tsx
 #: ../../apps/web/src/routes/signup.tsx
+#: ../web-core/src/navigation.ts
 msgid "Email"
 msgstr "Email"
 
@@ -4253,9 +4252,9 @@ msgid "general"
 msgstr "general"
 
 #: ../../apps/web/src/components/project-settings/general-section.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
+#: ../web-core/src/navigation.ts
 msgid "General"
 msgstr "General"
 
@@ -4356,9 +4355,9 @@ msgstr "Grants"
 msgid "graph"
 msgstr "graph"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.graph.tsx
 #: ../../apps/web/src/routes/_app.p.$key.graph.tsx
+#: ../web-core/src/navigation.ts
 msgid "Graph"
 msgstr "Graph"
 
@@ -4470,7 +4469,7 @@ msgstr "High"
 msgid "role.owner.description"
 msgstr "Holds every permission, including those only the owner holds."
 
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../web-core/src/navigation.ts
 msgid "Home"
 msgstr "Home"
 
@@ -4658,12 +4657,12 @@ msgstr "In the quick switcher, open in a new tab"
 #~ msgstr "In-app notifications are always on."
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.inbox.tsx
+#: ../web-core/src/navigation.ts
 msgid "Inbox"
 msgstr "Inbox"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../web-core/src/navigation.ts
 msgctxt "phone tab, one short word"
 msgid "Inbox"
 msgstr "Inbox"
@@ -4680,7 +4679,7 @@ msgstr "Indent"
 msgid "Indent or unindent a list item"
 msgstr "Indent or unindent a list item"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../web-core/src/navigation.ts
 msgid "Infrastructure"
 msgstr "Infrastructure"
 
@@ -4795,8 +4794,8 @@ msgstr "Invited"
 msgid "invited you to"
 msgstr "invited you to"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
+#: ../web-core/src/navigation.ts
 msgid "Invites"
 msgstr "Invites"
 
@@ -4850,7 +4849,7 @@ msgid "It may have been deleted, or you may not have access to it."
 msgstr "It may have been deleted, or you may not have access to it."
 
 #: ../../apps/web/src/components/route-error.tsx
-#: ../../apps/web/src/lib/app-update.ts
+#: ../web-core/src/app-update.ts
 msgid "It opens once you are back online."
 msgstr "It opens once you are back online."
 
@@ -5001,7 +5000,7 @@ msgstr "Keyboard shortcuts"
 msgid "Kind"
 msgstr "Kind"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../web-core/src/navigation.ts
 msgid "Knowledge"
 msgstr "Knowledge"
 
@@ -5264,8 +5263,8 @@ msgstr "Links, mentions and tags in and out of this doc appear here."
 
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/docs/typed-properties.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
+#: ../web-core/src/navigation.ts
 msgid "List"
 msgstr "List"
 
@@ -5382,8 +5381,8 @@ msgstr "Lowercase letters, digits and dashes."
 #~ msgid "Main"
 #~ msgstr "Main"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+#: ../web-core/src/navigation.ts
 msgid "Maintenance"
 msgstr "Maintenance"
 
@@ -5559,10 +5558,10 @@ msgstr "Member role"
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
+#: ../web-core/src/navigation.ts
 msgid "Members"
 msgstr "Members"
 
@@ -5848,8 +5847,8 @@ msgid "Muted"
 msgstr "Muted"
 
 #: ../../apps/web/src/components/home/home-page.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
+#: ../web-core/src/navigation.ts
 msgid "My tasks"
 msgstr "My tasks"
 
@@ -6775,8 +6774,8 @@ msgstr "Notification unarchived"
 
 #: ../../apps/web/src/components/actions/channel-actions.ts
 #: ../../apps/web/src/components/chat/dialogs.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
+#: ../web-core/src/navigation.ts
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -7192,8 +7191,8 @@ msgstr "Overdue"
 msgid "permission.access.override.title"
 msgstr "Override access"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
+#: ../web-core/src/navigation.ts
 msgid "Overview"
 msgstr "Overview"
 
@@ -7331,8 +7330,8 @@ msgstr "Pending sign-ups"
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
+#: ../web-core/src/navigation.ts
 msgid "People"
 msgstr "People"
 
@@ -7491,8 +7490,8 @@ msgstr "Principal"
 msgid "Priority"
 msgstr "Priority"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
+#: ../web-core/src/navigation.ts
 msgid "Privacy"
 msgstr "Privacy"
 
@@ -7519,8 +7518,8 @@ msgid "Private channels that {0} belongs to. Opening one is read-only and record
 msgstr "Private channels that {0} belongs to. Opening one is read-only and recorded in the audit log. Direct messages stay private."
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
+#: ../web-core/src/navigation.ts
 msgid "Profile"
 msgstr "Profile"
 
@@ -7531,13 +7530,13 @@ msgstr "Profile"
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
+#: ../web-core/src/navigation.ts
 msgid "Project"
 msgstr "Project"
 
@@ -7593,12 +7592,12 @@ msgstr "Project unarchived"
 msgid "Project views"
 msgstr "Project views"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.p.$key.tsx
 #: ../../apps/web/src/routes/_app.projects.index.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
+#: ../web-core/src/navigation.ts
 msgid "Projects"
 msgstr "Projects"
 
@@ -7931,11 +7930,11 @@ msgstr "Relation type"
 msgid "Relations"
 msgstr "Relations"
 
-#: ../../apps/web/src/lib/app-update.ts
+#: ../web-core/src/app-update.ts
 msgid "Reload"
 msgstr "Reload"
 
-#: ../../apps/web/src/lib/app-update.ts
+#: ../web-core/src/app-update.ts
 msgid "Reload the page to keep working."
 msgstr "Reload the page to keep working."
 
@@ -8244,8 +8243,8 @@ msgstr "Results"
 msgid "Results include every channel and conversation you can read."
 msgstr "Results include every channel and conversation you can read."
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
+#: ../web-core/src/navigation.ts
 msgid "Retention"
 msgstr "Retention"
 
@@ -8605,13 +8604,13 @@ msgstr "Search…"
 msgid "Searching…"
 msgstr "Searching…"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 #: ../../apps/web/src/routes/_app.settings.security.tsx
+#: ../web-core/src/navigation.ts
 msgid "Security"
 msgstr "Security"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
+#: ../web-core/src/navigation.ts
 msgid "Security and compliance"
 msgstr "Security and compliance"
 
@@ -8814,10 +8813,10 @@ msgstr "Set up your workspace"
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
 #: ../../apps/web/src/routes/_app.settings.tsx
+#: ../web-core/src/navigation.ts
 msgid "Settings"
 msgstr "Settings"
 
@@ -8834,7 +8833,7 @@ msgstr "Setup progress"
 msgid "Setup token"
 msgstr "Setup token"
 
-#: ../../apps/web/src/components/chat/typing.ts
+#: ../web-core/src/chat/typing.ts
 msgid "Several people are typing…"
 msgstr "Several people are typing…"
 
@@ -9200,9 +9199,9 @@ msgstr "Stop following this thread"
 msgid "Stopped watching"
 msgstr "Stopped watching"
 
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
+#: ../web-core/src/navigation.ts
 msgid "Storage"
 msgstr "Storage"
 
@@ -9343,12 +9342,12 @@ msgstr "tags"
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #: ../../apps/web/src/components/graph/graph-view.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/tags/tag-field.tsx
 #: ../../apps/web/src/components/tags/tag-picker.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #: ../../apps/web/src/routes/_app.tags.tsx
+#: ../web-core/src/navigation.ts
 msgid "Tags"
 msgstr "Tags"
 
@@ -9491,9 +9490,9 @@ msgid "Team: {name}"
 msgstr "Team: {name}"
 
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.search.tsx
+#: ../web-core/src/navigation.ts
 msgid "Teams"
 msgstr "Teams"
 
@@ -10003,7 +10002,7 @@ msgid "This occurrence"
 msgstr "This occurrence"
 
 #: ../../apps/web/src/components/route-error.tsx
-#: ../../apps/web/src/lib/app-update.ts
+#: ../web-core/src/app-update.ts
 msgid "This page is not available offline."
 msgstr "This page is not available offline."
 
@@ -10905,12 +10904,12 @@ msgid "role.member.description"
 msgstr "Works in the workspace: creates projects and channels and invites people."
 
 #: ../../apps/web/src/components/project-settings/options.ts
-#: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
+#: ../web-core/src/navigation.ts
 msgid "Workspace"
 msgstr "Workspace"
 
@@ -11144,11 +11143,11 @@ msgstr "You:"
 msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
 msgstr "Your account is protected by your password alone afterwards. Your backup codes stop working."
 
-#: ../../apps/web/src/components/docs/live-docs.ts
+#: ../web-core/src/docs/live-docs.ts
 msgid "Your edits to “{title}” could not be saved: you can no longer open this document."
 msgstr "Your edits to “{title}” could not be saved: you can no longer open this document."
 
-#: ../../apps/web/src/components/docs/live-docs.ts
+#: ../web-core/src/docs/live-docs.ts
 msgid "Your edits to “{title}” could not be saved."
 msgstr "Your edits to “{title}” could not be saved."
 

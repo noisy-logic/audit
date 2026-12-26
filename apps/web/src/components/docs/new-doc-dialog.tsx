@@ -23,7 +23,7 @@ import { SquarePen } from "lucide-react"
 import { callApi } from "@audit/web-core/api"
 import { ErrorMessage } from "../feedback.tsx"
 import { ImportIssueList } from "./import-issues.tsx"
-import { requestPaneCommand } from "./pane-commands.ts"
+import { requestPaneCommand } from "@audit/web-core/docs/pane-commands"
 
 interface NewDocDialogProps {
   readonly parentId: EntityId

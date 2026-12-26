@@ -1,4 +1,3 @@
-import { useEffect } from "react"
 import type { DocId } from "@audit/domain/ids"
 
 /**
@@ -9,9 +8,9 @@ import type { DocId } from "@audit/domain/ids"
 export type PaneCommand = "find" | "replace" | "title" | "focus"
 
 /** Runs a command; `false` when the pane cannot take it yet (its editor is still loading). */
-type Handler = (command: PaneCommand) => boolean
+export type PaneCommandHandler = (command: PaneCommand) => boolean
 
-const handlers = new Map<DocId, Set<Handler>>()
+const handlers = new Map<DocId, Set<PaneCommandHandler>>()
 
 /** Sends `command` to the panes showing `docId`; answers whether one took it. */
 export const sendPaneCommand = (docId: DocId, command: PaneCommand): boolean => {
@@ -40,15 +39,13 @@ export const requestPaneCommand = (docId: DocId, command: PaneCommand): void => 
   requestAnimationFrame(attempt)
 }
 
-/** Runs `handler` for the commands sent to `docId` while the calling pane is mounted. */
-export const usePaneCommands = (docId: DocId, handler: Handler) => {
-  useEffect(() => {
-    const set = handlers.get(docId) ?? new Set<Handler>()
-    set.add(handler)
-    handlers.set(docId, set)
-    return () => {
-      set.delete(handler)
-      if (set.size === 0) handlers.delete(docId)
-    }
-  }, [docId, handler])
+/** Runs `handler` for the commands sent to `docId` until the returned function is called. */
+export const listenPaneCommands = (docId: DocId, handler: PaneCommandHandler): (() => void) => {
+  const set = handlers.get(docId) ?? new Set<PaneCommandHandler>()
+  set.add(handler)
+  handlers.set(docId, set)
+  return () => {
+    set.delete(handler)
+    if (set.size === 0) handlers.delete(docId)
+  }
 }

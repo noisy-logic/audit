@@ -24,7 +24,7 @@ import {
   setTabGroupIn,
   stepTabIn,
   takeClosedIn,
-} from "./doc-tabs.ts"
+} from "./tabs.ts"
 
 const id = (n: number) => `doc-${n}` as DocId
 const ids = (state: { readonly tabs: ReadonlyArray<{ readonly id: string }> }) =>

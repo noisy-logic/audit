@@ -1,8 +1,7 @@
-import "../../../test/dom.ts"
+import "../../test/dom.ts"
 import { expect, test } from "bun:test"
-import { renderHook } from "@testing-library/react"
 import type { DocId } from "@audit/domain/ids"
-import { requestPaneCommand, usePaneCommands, type PaneCommand } from "./pane-commands.ts"
+import { listenPaneCommands, requestPaneCommand, type PaneCommand } from "./pane-commands.ts"
 
 test("a requested command waits until the doc's pane can take it", async () => {
   const docId = "doc-1" as DocId
@@ -13,7 +12,7 @@ test("a requested command waits until the doc's pane can take it", async () => {
     seen.push(command)
     return true
   }
-  const view = renderHook(() => usePaneCommands(docId, handler))
+  const stop = listenPaneCommands(docId, handler)
   requestPaneCommand(docId, "focus")
   await new Promise((resolve) => requestAnimationFrame(resolve))
   await new Promise((resolve) => requestAnimationFrame(resolve))
@@ -21,5 +20,5 @@ test("a requested command waits until the doc's pane can take it", async () => {
   ready = true
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(seen).toEqual(["focus"])
-  view.unmount()
+  stop()
 })

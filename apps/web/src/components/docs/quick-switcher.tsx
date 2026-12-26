@@ -22,7 +22,7 @@ import { modKey } from "@audit/web-core/platform"
 import { projectsQuery } from "@audit/web-core/queries"
 import { docSwitchQuery } from "@audit/web-core/search"
 import { ErrorMessage } from "../feedback.tsx"
-import { openTab, requestReplace, useDocTabs } from "./doc-tabs.ts"
+import { openTab, requestReplace } from "@audit/web-core/docs/tabs"
 import { entityRefQuery } from "@audit/web-core/docs/queries"
 import {
   quickSwitcherOpen,
@@ -30,6 +30,7 @@ import {
   setQuickSwitcherOpen,
 } from "@audit/web-core/docs/quick-switcher"
 import { useStore } from "../../lib/use-store.ts"
+import { useDocTabs } from "./doc-tabs.ts"
 
 const useQuickSwitcherOpen = (): boolean => useStore(quickSwitcherOpen)
 

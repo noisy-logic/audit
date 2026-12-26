@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { createStore, type Readable } from "../store.ts"
 
 /** Pixels a pointer must travel before a press turns into a drag. */
 const DRAG_THRESHOLD = 4
@@ -25,97 +25,108 @@ export interface DragState {
   readonly moved: boolean
 }
 
+/** What the drag reads of a pointer event on the grid, native or an interface's own wrapper. */
+export interface GridPointerEvent {
+  readonly button: number
+  readonly ctrlKey: boolean
+  readonly metaKey: boolean
+  readonly target: EventTarget | null
+  /** The grid the handlers are on. */
+  readonly currentTarget: HTMLElement
+  readonly clientX: number
+  readonly clientY: number
+  readonly pointerType: string
+  readonly pointerId: number
+  readonly timeStamp: number
+  readonly preventDefault: () => void
+}
+
+export interface CalendarDragOptions {
+  /** Maps a pointer to a day and minute. */
+  readonly locate: (clientX: number, clientY: number) => DragPoint
+  /** Gets the final state, with `moved: false` for a click, and the entry's element if any. */
+  readonly onDone: (state: DragState, element: HTMLElement | null) => void
+  readonly canMove: (entryId: string) => boolean
+}
+
+export interface CalendarDrag {
+  /** The drag under way, `null` between drags. */
+  readonly state: Readable<DragState | null>
+  readonly pointerDown: (event: GridPointerEvent) => void
+  readonly pointerMove: (event: GridPointerEvent) => void
+  readonly pointerUp: (event: GridPointerEvent) => void
+  readonly pointerCancel: (event: GridPointerEvent) => void
+}
+
 /**
  * Pointer handling shared by the calendar grids. A press on empty space starts a create drag, on an
  * entry (`data-entry`) a move, on its handle (`data-resize`) a resize. Mouse and pen drag; touch
- * keeps scrolling, so a tap only clicks and a long press is left to the context menu. `locate`
- * maps a pointer to a day and minute; `onDone` gets the final state, with `moved: false` for a
- * click.
+ * keeps scrolling, so a tap only clicks and a long press is left to the context menu. `options`
+ * is read on every event, so it may change between them.
  */
-export function useCalendarDrag({
-  locate,
-  onDone,
-  canMove,
-}: {
-  readonly locate: (clientX: number, clientY: number) => DragPoint
-  readonly onDone: (state: DragState, element: HTMLElement | null) => void
-  readonly canMove: (entryId: string) => boolean
-}) {
-  const [drag, setDrag] = useState<DragState | null>(null)
-  const start = useRef<{
-    x: number
-    y: number
-    at: number
-    element: HTMLElement | null
-  } | null>(null)
+export const createCalendarDrag = (options: CalendarDragOptions): CalendarDrag => {
+  const drag = createStore<DragState | null>(null)
+  let start: { x: number; y: number; at: number; element: HTMLElement | null } | null = null
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey) return
-    const target = event.target as HTMLElement
-    // React passes events from portals (context menus, popovers, dialogs opened from a chip) up to
-    // the grid; a press there is not on the grid and must not start creating an event.
-    if (!event.currentTarget.contains(target)) return
-    // Buttons inside the grid ("+2 more", day numbers) keep their own clicks.
-    if (target.closest("button:not([data-entry]), a") !== null) return
-    const chip = target.closest<HTMLElement>("[data-entry]")
-    const entryId = chip?.dataset["entry"]
-    const touch = event.pointerType === "touch"
-    const mode: DragState["mode"] =
-      entryId === undefined
-        ? "create"
-        : target.closest("[data-resize]") !== null
-          ? "resize"
-          : "move"
-    const point = locate(event.clientX, event.clientY)
-    start.current = {
-      x: event.clientX,
-      y: event.clientY,
-      at: event.timeStamp,
-      element: chip ?? null,
-    }
-    if (!touch) {
-      event.currentTarget.setPointerCapture(event.pointerId)
-      // No text selection while dragging.
-      event.preventDefault()
-    }
-    setDrag({ mode, entryId, origin: point, current: point, moved: false })
-  }
-
-  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    if (drag === null || start.current === null || event.pointerType === "touch") return
-    const moved =
-      drag.moved ||
-      Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > DRAG_THRESHOLD
-    if (!moved) return
-    if (drag.entryId !== undefined && !canMove(drag.entryId)) return
-    const current = locate(event.clientX, event.clientY)
-    if (!drag.moved || current.day !== drag.current.day || current.minute !== drag.current.minute) {
-      setDrag({ ...drag, current, moved: true })
-    }
-  }
-
-  const finish = (event: ReactPointerEvent<HTMLElement>, cancelled: boolean) => {
-    if (drag === null) return
+  const finish = (event: GridPointerEvent, cancelled: boolean) => {
+    const state = drag.get()
+    if (state === null) return
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
-    const element = start.current?.element ?? null
+    const element = start?.element ?? null
     const longPress =
-      event.pointerType === "touch" &&
-      start.current !== null &&
-      event.timeStamp - start.current.at >= LONG_PRESS_MS
-    start.current = null
-    setDrag(null)
-    if (!cancelled && !longPress) onDone(drag, element)
+      event.pointerType === "touch" && start !== null && event.timeStamp - start.at >= LONG_PRESS_MS
+    start = null
+    drag.set(null)
+    if (!cancelled && !longPress) options.onDone(state, element)
   }
 
   return {
-    drag,
-    handlers: {
-      onPointerDown,
-      onPointerMove,
-      onPointerUp: (event: ReactPointerEvent<HTMLElement>) => finish(event, false),
-      onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => finish(event, true),
+    state: drag,
+    pointerDown: (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey) return
+      const target = event.target as HTMLElement
+      // Interfaces pass events from portals (context menus, popovers, dialogs opened from a chip)
+      // up to the grid; a press there is not on the grid and must not start creating an event.
+      if (!event.currentTarget.contains(target)) return
+      // Buttons inside the grid ("+2 more", day numbers) keep their own clicks.
+      if (target.closest("button:not([data-entry]), a") !== null) return
+      const chip = target.closest<HTMLElement>("[data-entry]")
+      const entryId = chip?.dataset["entry"]
+      const touch = event.pointerType === "touch"
+      const mode: DragState["mode"] =
+        entryId === undefined
+          ? "create"
+          : target.closest("[data-resize]") !== null
+            ? "resize"
+            : "move"
+      const point = options.locate(event.clientX, event.clientY)
+      start = { x: event.clientX, y: event.clientY, at: event.timeStamp, element: chip ?? null }
+      if (!touch) {
+        event.currentTarget.setPointerCapture(event.pointerId)
+        // No text selection while dragging.
+        event.preventDefault()
+      }
+      drag.set({ mode, entryId, origin: point, current: point, moved: false })
     },
+    pointerMove: (event) => {
+      const state = drag.get()
+      if (state === null || start === null || event.pointerType === "touch") return
+      const moved =
+        state.moved || Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_THRESHOLD
+      if (!moved) return
+      if (state.entryId !== undefined && !options.canMove(state.entryId)) return
+      const current = options.locate(event.clientX, event.clientY)
+      if (
+        !state.moved ||
+        current.day !== state.current.day ||
+        current.minute !== state.current.minute
+      ) {
+        drag.set({ ...state, current, moved: true })
+      }
+    },
+    pointerUp: (event) => finish(event, false),
+    pointerCancel: (event) => finish(event, true),
   }
 }

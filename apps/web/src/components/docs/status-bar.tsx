@@ -24,7 +24,7 @@ import {
   MenuTrigger,
 } from "@audit/ui/menu.tsx"
 import { backlinksQuery } from "@audit/web-core/docs/queries"
-import { docStats, type TextStats } from "./doc-stats.ts"
+import { docStats, type TextStats } from "@audit/web-core/docs/stats"
 import type { SyncState } from "@audit/web-core/docs/sync-state"
 import {
   otherUnsyncedTitles,

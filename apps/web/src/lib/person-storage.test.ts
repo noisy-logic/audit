@@ -8,7 +8,7 @@ import { forgetPersonContent, setStoragePerson, unsentWorkOf } from "@audit/web-
 const { readDraft, writeDraft } = await import("@audit/web-core/chat/drafts")
 const { readLastChannel, writeLastChannel } = await import("@audit/web-core/chat/model")
 const { docTabsNow, openTab, setUnsavedSource, unsavedSourceOf } =
-  await import("../components/docs/doc-tabs.ts")
+  await import("@audit/web-core/docs/tabs")
 const { rememberWorkspacePath, setProjectPinned, usePinnedProjects, workspaceBackPath } =
   await import("../components/shell/sidebar-storage.ts")
 const { askAssistant, consumePrompt, useAssistantState } =

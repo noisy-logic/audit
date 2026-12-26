@@ -33,35 +33,18 @@ import { TagFilterInput } from "../tags/tag-filter.tsx"
 import { labelsQuery, membersQuery } from "@audit/web-core/queries"
 import { useTaskText } from "./task-labels.ts"
 import { initials } from "@audit/web-core/path"
-
-type Patch = Partial<Record<keyof ListTasksQuery, unknown>>
-
-/** Clears every filter key; sort and grouping are view settings and survive "Clear filters". */
-export const CLEARED_FILTERS: Patch = {
-  text: undefined,
-  priority: undefined,
-  category: undefined,
-  labelId: undefined,
-  assigneeId: undefined,
-  tag: undefined,
-  dueAfter: undefined,
-  dueBefore: undefined,
-  mentionsMe: undefined,
-  completed: undefined,
-}
-
-const PRIORITY_ORDER = ["urgent", "high", "medium", "low", "none"] as const
-const CATEGORY_ORDER = ["backlog", "todo", "in_progress", "done", "canceled"] as const
+import { formatLocalDay } from "@audit/web-core/format"
+import {
+  CATEGORY_ORDER,
+  CLEARED_FILTERS,
+  PRIORITY_ORDER,
+  type TaskSearchPatch,
+} from "@audit/web-core/tasks/search"
 
 /** `YYYY-MM-DD` as a local calendar day, in the reader's format. */
 const useDayFormat = () => {
   const { i18n } = useLingui()
-  const format = new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" })
-  return (day: string) => {
-    const [year, month, date] = day.split("-").map(Number)
-    if (year === undefined || month === undefined || date === undefined) return day
-    return format.format(new Date(year, month - 1, date))
-  }
+  return (day: string) => formatLocalDay(i18n.locale, day)
 }
 
 export interface TaskFilterBarProps {
@@ -69,7 +52,7 @@ export interface TaskFilterBarProps {
   readonly projectId: ProjectId | null
   readonly query: ListTasksQuery
   /** A patch of the URL search params; `undefined` removes a key. */
-  readonly onChange: (patch: Patch) => void
+  readonly onChange: (patch: TaskSearchPatch) => void
   /** Shows the sort menu (list). */
   readonly sorting: boolean
   /** Shows the group menu (list). */
@@ -357,7 +340,7 @@ function SortMenu({
   onChange,
 }: {
   readonly query: ListTasksQuery
-  readonly onChange: (patch: Patch) => void
+  readonly onChange: (patch: TaskSearchPatch) => void
 }) {
   const { t } = useLingui()
   const fields = [

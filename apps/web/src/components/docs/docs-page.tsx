@@ -53,11 +53,10 @@ import {
   setTabPinned,
   setTabView,
   stepTab,
-  useDocTabs,
   viewOf,
   type DocTab,
-} from "./doc-tabs.ts"
-import { setDocFocus, toggleDocFocus, useDocFocus } from "./docs-focus.ts"
+} from "@audit/web-core/docs/tabs"
+import { setDocFocus, toggleDocFocus } from "@audit/web-core/docs/focus"
 import type { PendingAnchor } from "./comments-panel.tsx"
 import { NewDocDialog } from "./new-doc-dialog.tsx"
 import { VaultImportDialog } from "./vault-import-dialog.tsx"
@@ -70,18 +69,19 @@ import { LeftSidebar, RightSidebar } from "./side-panes.tsx"
 import { StatusBar, type Collaborator, type DocView } from "./status-bar.tsx"
 import type { SyncState } from "@audit/web-core/docs/sync-state"
 import { TabBar, TAB_DRAG_TYPE } from "./tab-bar.tsx"
-import { requestPaneCommand, sendPaneCommand } from "./pane-commands.ts"
+import { requestPaneCommand, sendPaneCommand } from "@audit/web-core/docs/pane-commands"
 import { usePageTitle } from "../shell/page-title.ts"
 import { setQuickSwitcherOpen } from "@audit/web-core/docs/quick-switcher"
 import { openCommandPalette } from "@audit/web-core/palette/store"
 import {
   toggleBookmarkIn,
   updateLayout,
-  useWorkspaceLayout,
   type RightView,
   type WorkspaceLayout,
-} from "./workspace-layout.ts"
+} from "@audit/web-core/docs/workspace-layout"
 import { buildTree, type TreeNode } from "@audit/web-core/docs/tree"
+import { useDocFocus, useWorkspaceLayout } from "./workspace-hooks.ts"
+import { useDocTabs } from "./doc-tabs.ts"
 
 interface DocsWorkspaceProps {
   /** `null` for the workspace space, otherwise the project whose docs are shown. */

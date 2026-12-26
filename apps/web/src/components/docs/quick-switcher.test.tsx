@@ -10,7 +10,7 @@ import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { QuickSwitcher } = await import("./quick-switcher.tsx")
 const { setQuickSwitcherOpen } = await import("@audit/web-core/docs/quick-switcher")
-const { closeTab, openTab, parseTabs } = await import("./doc-tabs.ts")
+const { closeTab, openTab, parseTabs } = await import("@audit/web-core/docs/tabs")
 
 const encodeHits = Schema.encodeSync(Schema.Array(DocSwitchHit))
 const encodeNode = Schema.encodeSync(DocNode)

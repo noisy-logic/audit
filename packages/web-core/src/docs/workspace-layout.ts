@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from "react"
 import type { DocId } from "@audit/domain/ids"
-import type { TreeOrder } from "@audit/web-core/docs/tree"
+import type { Readable } from "../store.ts"
+import type { TreeOrder } from "./tree.ts"
 
 /** Views of the left side pane, as in Obsidian's left sidebar. */
 export const LEFT_VIEWS = ["files", "search", "tags", "bookmarks"] as const
@@ -159,10 +159,8 @@ const subscribe = (listener: () => void) => {
   }
 }
 
-/** The layout of `person`, re-rendering when it changes. */
-export const useWorkspaceLayout = (person: string): WorkspaceLayout =>
-  useSyncExternalStore(
-    subscribe,
-    () => ensure(person),
-    () => DEFAULT_LAYOUT,
-  )
+/** The layout of `person` (the signed-in user id). */
+export const workspaceLayoutOf = (person: string): Readable<WorkspaceLayout> => ({
+  get: () => ensure(person),
+  subscribe,
+})

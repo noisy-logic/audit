@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from "react"
 import type { DocId } from "@audit/domain/ids"
-import { onPersonChange, personKey } from "@audit/web-core/person-storage"
+import { onPersonChange, personKey } from "../person-storage.ts"
+import type { Readable } from "../store.ts"
 
 export const MAX_TABS = 12
 /** The signed-in person's tabs. */
@@ -600,9 +600,8 @@ export const reopenClosedTab = (): ClosedTab | null => {
   return tab
 }
 
-/** The open tabs, in tab order. Re-renders on every change. */
-export const useDocTabs = (): DocTabsState =>
-  useSyncExternalStore(subscribe, current, () => EMPTY_TABS)
+/** The open tabs, in tab order. */
+export const docTabs: Readable<DocTabsState> = { get: current, subscribe }
 
 /**
  * Source-mode edits not yet written to the doc: the text, and the doc's Markdown it was written
@@ -672,15 +671,10 @@ export const setUnsavedSource = (id: DocId, value: UnsavedSource | null) => {
 
 export const unsavedSourceOf = (id: DocId): UnsavedSource | null => currentUnsaved()[id] ?? null
 
-/** A doc's unsaved source-mode edits, re-rendering when they change. */
-export const useUnsavedSource = (id: DocId): UnsavedSource | null =>
-  useSyncExternalStore(
-    (listener) => {
-      unsavedListeners.add(listener)
-      return () => {
-        unsavedListeners.delete(listener)
-      }
-    },
-    () => unsavedSourceOf(id),
-    () => null,
-  )
+/** Runs `listener` whenever any doc's unsaved source-mode edits change; returns the unsubscribe. */
+export const subscribeUnsavedSource = (listener: () => void): (() => void) => {
+  unsavedListeners.add(listener)
+  return () => {
+    unsavedListeners.delete(listener)
+  }
+}

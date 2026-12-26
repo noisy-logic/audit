@@ -28,6 +28,13 @@ import {
   setCommandPaletteOpen,
 } from "@audit/web-core/palette/store"
 import { useStore } from "../../lib/use-store.ts"
+import {
+  awaitsResults,
+  matchesQuery,
+  movesHighlight,
+  preferredRow,
+  SEARCH_DELAY_MS,
+} from "@audit/web-core/palette/match"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import { useHitTitle } from "../chat/hit-title.ts"
 import { setQuickSwitcherOpen } from "@audit/web-core/docs/quick-switcher"
@@ -58,9 +65,6 @@ function LiveCount({ badge }: { readonly badge: LiveBadge }) {
   )
 }
 
-/** How long typing must pause before the palette searches. */
-const SEARCH_DELAY_MS = 150
-
 /** `value`, once it has stayed the same for `ms`. */
 const useSettled = (value: string, ms: number): string => {
   const [settled, setSettled] = useState(value)
@@ -69,40 +73,6 @@ const useSettled = (value: string, ms: number): string => {
     return () => clearTimeout(timer)
   }, [value, ms])
   return settled
-}
-
-/** Whether every word of `query` starts a word of `texts` (a label and its keywords). */
-const matchesQuery = (texts: ReadonlyArray<string>, query: string): boolean => {
-  const words = texts.join(" ").toLowerCase().split(/\s+/)
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((part) => part !== "")
-    .every((part) => words.some((word) => word.startsWith(part)))
-}
-
-/** Keys with which the person moves the highlighted row themselves. */
-const MOVE_KEYS: Readonly<Record<string, true>> = {
-  ArrowDown: true,
-  ArrowUp: true,
-  Home: true,
-  End: true,
-  PageDown: true,
-  PageUp: true,
-}
-
-/**
- * Which row is highlighted when the person has not moved it: a command whose name is exactly the
- * query, else the first search result, else cmdk's own pick (`undefined`, the first row).
- */
-export const preferredRow = (
-  query: string,
-  commands: ReadonlyArray<{ readonly value: string; readonly label: string }>,
-  firstHit: string | undefined,
-): string | undefined => {
-  const wanted = query.trim().toLocaleLowerCase()
-  if (wanted === "") return firstHit
-  return commands.find((command) => command.label.toLocaleLowerCase() === wanted)?.value ?? firstHit
 }
 
 /**
@@ -261,14 +231,14 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   )
   const userRow = moved?.query === query ? moved.value : undefined
   const wanted = userRow ?? preferred
-  const exactCommand = preferred !== undefined && !preferred.startsWith("hit-")
-  // Results for this query are on their way: Enter should open the first of them, not whatever
-  // happens to be first before they arrive.
-  const waiting =
-    !emptyQuery &&
-    (searched !== query.trim() || hits.isFetching) &&
-    userRow === undefined &&
-    !exactCommand
+  const waiting = awaitsResults({
+    query,
+    searched,
+    fetching: hits.isFetching,
+    moved: userRow !== undefined,
+    preferred,
+    hitPrefix: "hit-",
+  })
 
   // Runs a deferred Enter on the row highlighted once the results are in.
   const target = wanted ?? pick
@@ -282,7 +252,7 @@ export function CommandPalette({ me }: { readonly me: Me }) {
   }, [waiting, target])
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (MOVE_KEYS[event.key] === true || (event.ctrlKey && /^[jknp]$/.test(event.key))) {
+    if (movesHighlight(event)) {
       moving.current = true
     } else if (event.key === "Enter" && waiting) {
       event.preventDefault()
