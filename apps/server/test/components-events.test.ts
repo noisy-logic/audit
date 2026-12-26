@@ -280,7 +280,7 @@ describe("subscribers that come and go", () => {
 })
 
 describe("rights", () => {
-  test("enabling, disabling and purging a component whose permissions people hold tells their connections", async () => {
+  test("installing, enabling, disabling and purging a component whose permissions people hold tells their connections", async () => {
     const member = await addPerson(db, owner, "Mia Member", "member")
     await install(
       await build(
@@ -311,6 +311,10 @@ describe("rights", () => {
     const holders: ReadonlyArray<string> = [owner.userId, member.userId].toSorted()
     const announced = async (count: number) =>
       eventually(async () => (reports.roles.length >= count ? reports.roles : undefined))
+    // Its permissions, registered as it started, reach the holders of their default roles.
+    await eventually(async () =>
+      reports.roles.some((userIds) => userIds.join() === holders.join()) ? true : undefined,
+    )
     const seen = reports.roles.length
 
     expect((await api.post("/api/admin/components/gated/disable", cookie)).status).toBe(200)

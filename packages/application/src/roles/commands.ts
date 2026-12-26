@@ -523,6 +523,8 @@ export const registerComponentAccess = Command.make("component.access_registered
         })
       }
       if (!changed) return yield* nothingChanged
+      // A permission added or changed reaches its holders by default role too.
+      for (const userId of yield* store.componentHolders(componentId)) affected.add(userId)
       yield* rolesChanged(affected)
     }),
 })
