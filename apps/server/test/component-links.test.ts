@@ -47,10 +47,10 @@ export default {
                   state: "visible",
                   resource: repo,
                   card: {
-                    kind: "issue",
+                    kind: { en: "Issue", "pt-BR": "Questão" },
                     title: "SECRET-TITLE " + key,
                     url: "https://git.example/" + repo + "/issues/" + number,
-                    status: { label: "Open", tone: "open" },
+                    status: { label: { en: "Open", "pt-BR": "Aberta" }, tone: "open" },
                     labels: [{ name: "SECRET-LABEL", color: "#ff0000" }],
                     people: [{ name: "Octo", avatarUrl: "https://avatars.example/u/1" }],
                   },
@@ -60,7 +60,7 @@ export default {
         return answers
       },
       search: async () => [
-        { url: "https://git.example/repo-1/issues/1", card: { kind: "issue", title: "SECRET-TITLE picked", url: "https://git.example/repo-1/issues/1" } },
+        { url: "https://git.example/repo-1/issues/1", card: { kind: { en: "Issue", "pt-BR": "Questão" }, title: "SECRET-TITLE picked", url: "https://git.example/repo-1/issues/1" } },
         { url: "https://elsewhere.example/1", card: { kind: "issue", title: "not ours", url: "https://elsewhere.example/1" } },
       ],
     })
@@ -173,7 +173,15 @@ const json = async <A>(response: Response): Promise<A> => {
 
 type Views = Record<
   string,
-  { state: string; card?: { title: string; people?: Array<{ avatarUrl?: string }> } }
+  {
+    state: string
+    card?: {
+      kind: string
+      title: string
+      status?: { label: string }
+      people?: Array<{ avatarUrl?: string }>
+    }
+  }
 >
 
 const resolve = (cookie: string, keys: ReadonlyArray<string>) =>
@@ -514,6 +522,21 @@ test("the picker answers the provider's matches as keys", async () => {
     await api.get("/api/links/search?component=git&link=issue&q=bug", ownerCookie),
   )
   expect(found.map((item) => item.key)).toEqual([KEY("repo-1#1")])
+})
+
+test("a card's own texts are in each reader's language, in cards and the picker", async () => {
+  await sql(`update public.user_profiles set locale = 'pt-BR' where user_id = '${member.userId}'`)
+  const texts = async (cookie: string) => {
+    const view = (await resolve(cookie, [KEY("repo-2#5")]))[KEY("repo-2#5")]
+    return { kind: view?.card?.kind, status: view?.card?.status?.label }
+  }
+  expect(await texts(ownerCookie)).toEqual({ kind: "Issue", status: "Open" })
+  expect(await texts(memberCookie)).toEqual({ kind: "Questão", status: "Aberta" })
+  const picked = await json<Array<{ card: { kind: string } }>>(
+    await api.get("/api/links/search?component=git&link=issue&q=bug", memberCookie),
+  )
+  expect(picked.map((item) => item.card.kind)).toEqual(["Questão"])
+  await sql(`update public.user_profiles set locale = null where user_id = '${member.userId}'`)
 })
 
 test("notifications name the outside thing per recipient", async () => {

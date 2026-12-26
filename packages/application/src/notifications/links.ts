@@ -22,8 +22,9 @@ export const withLinkTitles = <P extends Readonly<Record<string, unknown>>>(
       typeof payload.link === "string" ? [payload.link] : [],
     )
     if (keys.length === 0) return payloads
-    const views = yield* (yield* LinkDirectory).resolve(userId, keys)
-    const hidden = translate(yield* recipientLocale(userId), { id: "notify.hiddenLink" })
+    const locale = yield* recipientLocale(userId)
+    const views = yield* (yield* LinkDirectory).resolve(userId, keys, { locale })
+    const hidden = translate(locale, { id: "notify.hiddenLink" })
     return payloads.map((payload): P => {
       if (typeof payload.link !== "string") return payload
       const view = views.get(payload.link)

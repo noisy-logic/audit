@@ -175,6 +175,9 @@ host.links.provide("issue", {
   key it leaves out, an error, or passing 2 seconds makes the key hidden; the page never waits
   longer. Such a key, or a `hidden` answer with `maxAgeSeconds: 0`, stays hidden for that person
   for a minute before the provider is asked again.
+- The card's own words, `kind`, the `status` label and `fields` labels, may each be a localized
+  text (`{ en: "Issue", "pt-BR": "Questão" }`): the host keeps one card per key and shows every
+  reader their language, in cards, the picker, notifications and history.
 - `resolve` is asked only for keys written in something the person can read: a browser cannot
   make it answer a key it invented, and a key written nowhere looks exactly like one written only
   where the person cannot read. What a person is writing is previewed by its address (the host

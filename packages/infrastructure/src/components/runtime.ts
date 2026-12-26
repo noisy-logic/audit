@@ -34,7 +34,7 @@ import { SETTINGS_SIGNAL, type SettingsSignal } from "@audit/application/compone
 import { DELEGATION_REVOKED_SIGNAL } from "@audit/application/components/services"
 import { InstanceSignals } from "@audit/application/shared/signals"
 import { Secrets } from "@audit/application/shared/secrets"
-import { type LinkCard, linkText, normalizeCard } from "@audit/domain/components/links"
+import { type CachedLinkCard, linkText, normalizeCard } from "@audit/domain/components/links"
 import {
   type ItemResolver,
   ItemResolvers,
@@ -844,7 +844,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                           ),
                         )
                         if (!Array.isArray(found)) return []
-                        const results: Array<{ url: string; card: LinkCard }> = []
+                        const results: Array<{ url: string; card: CachedLinkCard }> = []
                         for (const item of found.slice(0, limit)) {
                           const card = yield* cards(item?.card)
                           if (card !== null && typeof item.url === "string") {

@@ -20,8 +20,10 @@ import {
   externalKey,
   HIDDEN_LINK,
   isLocalLinkKey,
+  type CachedLinkCard,
   type LinkCard,
   type LinkView,
+  localizeCard,
   parseExternalKey,
 } from "@audit/domain/components/links"
 import { ValidationError } from "@audit/domain/errors"
@@ -39,7 +41,7 @@ import { publishComponentRealtime } from "./host.ts"
 export type LinkAnswer =
   | {
       readonly state: "visible"
-      readonly card: LinkCard
+      readonly card: CachedLinkCard
       /** What visibility is decided on, such as the repository; the key itself by default. */
       readonly resource: string
       /** How long the card and this viewer's visibility may be reused; 0 keeps neither. */
@@ -71,7 +73,7 @@ export interface LinkProviderEntry {
     userId: UserId,
     query: string,
     limit: number,
-  ) => Effect.Effect<ReadonlyArray<{ readonly url: string; readonly card: LinkCard }>>
+  ) => Effect.Effect<ReadonlyArray<{ readonly url: string; readonly card: CachedLinkCard }>>
 }
 
 /** What an invalidation drops: keys' content, or what one viewer (or everyone) may see. */
@@ -92,14 +94,14 @@ export interface LinkDirectoryShape {
     readonly linkId: string
   }>
   /**
-   * What `userId` may know of each key. Unknown and malformed keys are hidden. With `fromTab`,
-   * keys a provider must answer spend the person's budget (`LINK_PROVIDER_BUDGET`); past it they
-   * are hidden until the window moves on.
+   * What `userId` may know of each key, cards in `options.locale`. Unknown and malformed keys are
+   * hidden. With `fromTab`, keys a provider must answer spend the person's budget
+   * (`LINK_PROVIDER_BUDGET`); past it they are hidden until the window moves on.
    */
   readonly resolve: (
     userId: UserId,
     keys: ReadonlyArray<string>,
-    options?: ResolveOptions,
+    options: ResolveOptions,
   ) => Effect.Effect<ReadonlyMap<string, LinkView>>
   /**
    * The picker: one provider's matches for `query`, as `userId` may see them. Each search spends
@@ -111,6 +113,7 @@ export interface LinkDirectoryShape {
     linkId: string,
     query: string,
     limit: number,
+    locale: string,
   ) => Effect.Effect<ReadonlyArray<LinkSearchResult>>
   /** Drops cached answers on this instance; `invalidateLinks` reaches all of them. */
   readonly forget: (change: LinkChange) => Effect.Effect<void>
@@ -127,6 +130,8 @@ export interface LinkDirectoryShape {
 }
 
 export interface ResolveOptions {
+  /** The reader's language: a card's own texts (kind, status, field labels) are shown in it. */
+  readonly locale: string
   /** Asked by the person's own open tab: spends their provider budget. */
   readonly fromTab?: boolean
 }
@@ -155,7 +160,7 @@ const MAX_CONTENT = 20_000
 const MAX_VIEWERS = 5_000
 
 interface Content {
-  readonly card: LinkCard
+  readonly card: CachedLinkCard
   readonly resource: string
   readonly expiresAt: number
 }
@@ -172,7 +177,12 @@ const capped = <K, V>(map: Map<K, V>, max: number) => {
   while (map.size > max) map.delete(map.keys().next().value as K)
 }
 
-const viewOf = (answer: LinkAnswer | undefined): LinkView => {
+/** What a viewer may know of a key, its card not yet in their language. */
+type Answered =
+  | { readonly state: "visible"; readonly card: CachedLinkCard }
+  | Exclude<LinkView, { readonly state: "visible" }>
+
+const viewOf = (answer: LinkAnswer | undefined): Answered => {
   if (answer === undefined || answer.state === "hidden") return HIDDEN_LINK
   if (answer.state === "visible") return { state: "visible", card: answer.card }
   return { state: "connect", label: answer.label, path: answer.path }
@@ -187,7 +197,7 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
   /** Per key, whose tabs resolved it until when, and whether they were shown its card. */
   const watching = new Map<string, Map<UserId, { visible: boolean; expiresAt: number }>>()
   /** Calls in flight, per viewer and key: never shared between viewers. */
-  const inFlight = new Map<string, Deferred.Deferred<LinkView>>()
+  const inFlight = new Map<string, Deferred.Deferred<Answered>>()
   /** Raised by every invalidation: an answer started before it is not cached. */
   let generation = 0
 
@@ -232,7 +242,7 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
     return seen
   }
 
-  const cached = (userId: UserId, key: string): LinkView | undefined => {
+  const cached = (userId: UserId, key: string): Answered | undefined => {
     const known = liveContent(key)
     if (known !== undefined) {
       const seen = liveVisibility(userId, known.resource)
@@ -267,7 +277,7 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
     entry: LinkProviderEntry,
     userId: UserId,
     keys: ReadonlyArray<{ readonly key: string; readonly local: string }>,
-    waiting: ReadonlyMap<string, Deferred.Deferred<LinkView>>,
+    waiting: ReadonlyMap<string, Deferred.Deferred<Answered>>,
   ) =>
     Effect.gen(function* () {
       const started = generation
@@ -357,8 +367,8 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
       })),
     resolve: (userId, keys, options) =>
       Effect.gen(function* () {
-        const views = new Map<string, LinkView>()
-        const waiting = new Map<string, Deferred.Deferred<LinkView>>()
+        const views = new Map<string, Answered>()
+        const waiting = new Map<string, Deferred.Deferred<Answered>>()
         const batches = new Map<
           LinkProviderEntry,
           Array<{ readonly key: string; readonly local: string }>
@@ -382,12 +392,12 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
             waiting.set(key, flying)
             continue
           }
-          if (options?.fromTab === true && !spend(userId, `${parts.componentId}:${parts.linkId}`)) {
+          if (options.fromTab === true && !spend(userId, `${parts.componentId}:${parts.linkId}`)) {
             // Not cached: the next screen asks again once the window has moved on.
             views.set(key, HIDDEN_LINK)
             continue
           }
-          const deferred = yield* Deferred.make<LinkView>()
+          const deferred = yield* Deferred.make<Answered>()
           inFlight.set(flightKey, deferred)
           waiting.set(key, deferred)
           const batch = batches.get(entry) ?? []
@@ -403,7 +413,7 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
         })
         yield* Effect.forEach(calls, (call) => call, { concurrency: "unbounded", discard: true })
         for (const [key, deferred] of waiting) views.set(key, yield* Deferred.await(deferred))
-        if (options?.fromTab === true) {
+        if (options.fromTab === true) {
           const expiresAt = now() + WATCH_MS
           for (const [key, view] of views) {
             if (!entries.has(key.split(":", 2).join(":"))) continue
@@ -418,9 +428,16 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
             capped(watchers, MAX_VIEWERS)
           }
         }
-        return views
+        return new Map(
+          [...views].map(([key, view]): [string, LinkView] => [
+            key,
+            view.state === "visible"
+              ? { state: "visible", card: localizeCard(view.card, options.locale) }
+              : view,
+          ]),
+        )
       }),
-    search: (userId, componentId, linkId, query, limit) =>
+    search: (userId, componentId, linkId, query, limit, locale) =>
       Effect.gen(function* () {
         const entry = entries.get(`${componentId}:${linkId}`)
         if (entry?.search === undefined || !spend(userId, `${componentId}:${linkId}`)) return []
@@ -437,7 +454,13 @@ export const makeLinkDirectory = (now: () => number = Date.now): LinkDirectorySh
             : null
           return local === null || !isLocalLinkKey(local)
             ? []
-            : [{ url: item.url, key: externalKey(componentId, linkId, local), card: item.card }]
+            : [
+                {
+                  url: item.url,
+                  key: externalKey(componentId, linkId, local),
+                  card: localizeCard(item.card, locale),
+                },
+              ]
         })
       }),
     forget: (change) =>
@@ -557,7 +580,7 @@ const IMAGE_PURPOSE = "links:image"
  * path, so the proxy fetches only what a provider put on a card, never an address a browser
  * chose, and the browser never contacts the outside host.
  */
-export const proxiedCard = (card: LinkCard) =>
+export const proxiedCard = <C extends CachedLinkCard>(card: C) =>
   Effect.gen(function* () {
     if (card.people === undefined) return card
     const secrets = yield* Secrets

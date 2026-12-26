@@ -16,6 +16,7 @@ import { HIDDEN_LINK, LINK_LIMITS, type LinkPreview } from "@audit/domain/compon
 import { ValidationError } from "@audit/domain/errors"
 import { Effect } from "effect"
 import { currentUser } from "../current-user.ts"
+import { recipientLocale } from "../notifications/locale.ts"
 import { ReferenceStore } from "../references.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
 import { LinkDirectory } from "./links.ts"
@@ -33,7 +34,10 @@ export const resolveLinks = (keys: ReadonlyArray<string>) =>
     yield* (yield* RateLimiter).check("links.resolve", userId)
     const asked = [...new Set(keys)]
     const readable = yield* (yield* ReferenceStore).readableKeys(yield* CurrentActor, asked)
-    const views = yield* (yield* LinkDirectory).resolve(userId, readable, { fromTab: true })
+    const views = yield* (yield* LinkDirectory).resolve(userId, readable, {
+      locale: yield* recipientLocale(userId),
+      fromTab: true,
+    })
     return Object.fromEntries(asked.map((key) => [key, views.get(key) ?? HIDDEN_LINK]))
   })
 
@@ -59,7 +63,7 @@ export const previewLinks = (addresses: ReadonlyArray<string>) =>
     const views = yield* directory.resolve(
       userId,
       targets.map((target) => target.key),
-      { fromTab: true },
+      { locale: yield* recipientLocale(userId), fromTab: true },
     )
     return targets.map((target): LinkPreview => ({
       url: target.url,
@@ -88,5 +92,6 @@ export const searchLinks = (input: {
       input.linkId,
       input.query,
       limit,
+      yield* recipientLocale(userId),
     )
   })

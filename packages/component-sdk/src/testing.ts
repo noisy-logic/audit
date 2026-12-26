@@ -22,6 +22,7 @@ import {
   type LinkCard,
   type LinkView,
   linkText,
+  localizeCard,
   normalizeCard,
 } from "@audit/domain/components/links"
 import { settingValueProblem } from "@audit/domain/components/settings"
@@ -183,7 +184,8 @@ export interface TestHost extends ServerHost {
   /**
    * What `userId` sees of `keys` (as `linkKey` gives them), as the host resolves them: one call
    * per provider, cut off at 2 seconds, errors and missing answers hidden, cards cut to what the
-   * interface shows. Nothing is cached here.
+   * interface shows and in the person's language (their `locale` among `people`, else English).
+   * Nothing is cached here.
    */
   readonly resolveLinks: (
     userId: string,
@@ -1002,7 +1004,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           const key = `${id}:${linkId}:${local}`
           if (one?.state === "visible") {
             const card = normalizeCard(one.card, (address) => address)
-            if (card !== null) views[key] = { state: "visible", card }
+            if (card !== null) {
+              views[key] = {
+                state: "visible",
+                card: localizeCard(card, users.get(userId)?.locale ?? "en"),
+              }
+            }
           } else if (one?.state === "connect" && one.path.startsWith("/")) {
             views[key] = {
               state: "connect",
@@ -1030,7 +1037,13 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         const card = normalizeCard(item.card, (address) => address)
         return matched === null || matched.linkId !== linkId || card === null
           ? []
-          : [{ url: item.url, key: matched.key, card }]
+          : [
+              {
+                url: item.url,
+                key: matched.key,
+                card: localizeCard(card, users.get(userId)?.locale ?? "en"),
+              },
+            ]
       })
     },
     people: {

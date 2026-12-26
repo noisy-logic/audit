@@ -16,6 +16,7 @@ import type {
   TransformerName,
   TransformerValues,
 } from "@audit/domain/components/hooks"
+import type { LocalizedText } from "./manifest.ts"
 
 export type { BeforeHookName, SubscribableEvent, TransformerName }
 
@@ -365,8 +366,11 @@ export type LinkTone = "open" | "progress" | "done" | "closed" | "draft" | "dang
  * 16 KB of JSON by dropping the last people, labels or fields. Avatars load through its own proxy.
  */
 export interface LinkCard {
-  /** What sort of thing: `issue`, `pull`, `repo`. */
-  readonly kind: string
+  /**
+   * What sort of thing (`Issue`, `Pull request`). This, the status label and the field labels are
+   * the component's own words: each may be a `LocalizedText`, and every reader sees theirs.
+   */
+  readonly kind: LocalizedText
   readonly title: string
   /** Such as `octo/repo #12`. */
   readonly subtitle?: string
@@ -374,7 +378,7 @@ export interface LinkCard {
   readonly url: string
   /** A Lucide icon name. */
   readonly icon?: string
-  readonly status?: { readonly label: string; readonly tone: LinkTone }
+  readonly status?: { readonly label: LocalizedText; readonly tone: LinkTone }
   readonly people?: ReadonlyArray<{
     readonly name: string
     /** `https:` only. */
@@ -383,7 +387,7 @@ export interface LinkCard {
   }>
   /** Colours as `#rrggbb`. */
   readonly labels?: ReadonlyArray<{ readonly name: string; readonly color?: string }>
-  readonly fields?: ReadonlyArray<{ readonly label: string; readonly value: string }>
+  readonly fields?: ReadonlyArray<{ readonly label: LocalizedText; readonly value: string }>
   /** ISO 8601. */
   readonly updatedAt?: string
 }

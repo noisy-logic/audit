@@ -5,6 +5,10 @@
 import { describe, expect, test } from "bun:test"
 import { resolveLinks, searchLinks } from "@audit/application/components/link-requests"
 import { LinkDirectory, makeLinkDirectory } from "@audit/application/components/links"
+import {
+  NotificationStore,
+  type NotificationStoreShape,
+} from "@audit/application/notifications/ports"
 import { ReferenceStore, type ReferenceStoreShape } from "@audit/application/references"
 import type { RateLimiter } from "@audit/application/shared/rate-limiter"
 import { CurrentActor } from "@audit/domain/actor"
@@ -18,8 +22,15 @@ const bob = "00000000-0000-7000-8000-00000000000b" as UserId
 /** One rate limiter for all of a test's requests, as the server has. */
 const run = <A, E>(
   userId: UserId,
-  effect: Effect.Effect<A, E, LinkDirectory | CurrentActor | RateLimiter | ReferenceStore>,
-  runtime: ManagedRuntime.ManagedRuntime<LinkDirectory | RateLimiter | ReferenceStore, never>,
+  effect: Effect.Effect<
+    A,
+    E,
+    LinkDirectory | CurrentActor | RateLimiter | ReferenceStore | NotificationStore
+  >,
+  runtime: ManagedRuntime.ManagedRuntime<
+    LinkDirectory | RateLimiter | ReferenceStore | NotificationStore,
+    never
+  >,
 ) =>
   runtime.runPromiseExit(
     effect.pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role: "member" })),
@@ -33,6 +44,11 @@ const world = () =>
       Layer.succeed(ReferenceStore, {
         readableKeys: (_viewer, keys) => Effect.succeed(keys),
       } as ReferenceStoreShape),
+      // Readers without a language of their own: only the locale reads are used.
+      Layer.succeed(NotificationStore, {
+        findProfileLocale: () => Effect.succeed(undefined),
+        findWorkspaceSettings: () => Effect.succeed(undefined),
+      } as unknown as NotificationStoreShape),
       rateLimiterLayer({
         "links.resolve": { max: 3, windowMs: 60_000 },
         "links.search": { max: 1, windowMs: 60_000 },

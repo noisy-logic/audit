@@ -5,6 +5,7 @@
  * address the author wrote and the key are ever stored; a card lives in memory, per viewer.
  */
 import { Schema } from "effect"
+import { Locale } from "../identity/schema.ts"
 
 /** The colour a card's status takes. */
 export const LINK_TONES = [
@@ -145,12 +146,68 @@ const isWebAddress = (value: string) => {
 }
 
 /**
+ * A text a component writes on its cards itself (the kind, the status, field labels): one for
+ * every language, or one per locale with `en` as the fallback.
+ */
+export type CardText = string | ({ readonly en: string } & Readonly<Record<string, string>>)
+
+/**
+ * A card as the host keeps it, one per key for every reader: the component's own texts still in
+ * every language it gave, until `localizeCard` picks one for a reader.
+ */
+export interface CachedLinkCard extends Omit<LinkCard, "kind" | "status" | "fields"> {
+  readonly kind: CardText
+  readonly status?: { readonly label: CardText; readonly tone: LinkTone }
+  readonly fields?: ReadonlyArray<{ readonly label: CardText; readonly value: string }>
+}
+
+/** A `CardText` as a component sent it: each language's text cut, unknown locales dropped. */
+const cardText = (value: unknown, max: number): CardText | undefined => {
+  if (typeof value !== "object" || value === null) return linkText(value, max)
+  const texts = value as Record<string, unknown>
+  const en = linkText(texts.en, max)
+  if (en === undefined) return undefined
+  const localized: Record<string, string> = { en }
+  for (const locale of Locale.literals) {
+    const text = linkText(texts[locale], max)
+    if (text !== undefined) localized[locale] = text
+  }
+  return localized as CardText
+}
+
+const textFor = (text: CardText, locale: string) =>
+  typeof text === "string" ? text : (text[locale] ?? text.en)
+
+/** `card` as a reader with `locale` sees it: each of the component's own texts in their language. */
+export const localizeCard = (
+  { kind, status, fields, ...rest }: CachedLinkCard,
+  locale: string,
+): LinkCard => ({
+  ...rest,
+  kind: textFor(kind, locale),
+  ...(status === undefined
+    ? {}
+    : { status: { label: textFor(status.label, locale), tone: status.tone } }),
+  ...(fields === undefined
+    ? {}
+    : {
+        fields: fields.map((field) => ({
+          label: textFor(field.label, locale),
+          value: field.value,
+        })),
+      }),
+})
+
+/**
  * A card as a provider answered it, cut to sizes the interface can show and with anything it
  * cannot use dropped: addresses that are not web addresses, colours that are not hex, more than a
  * handful of people, labels or fields. `image` turns an avatar address into the server's proxy
  * address. `null` when it has no title or address.
  */
-export const normalizeCard = (raw: unknown, image: (url: string) => string): LinkCard | null => {
+export const normalizeCard = (
+  raw: unknown,
+  image: (url: string) => string,
+): CachedLinkCard | null => {
   if (typeof raw !== "object" || raw === null) return null
   const card = raw as Record<string, unknown>
   const title = linkText(card.title, 300)
@@ -161,7 +218,7 @@ export const normalizeCard = (raw: unknown, image: (url: string) => string): Lin
     typeof card.icon === "string" && /^[a-z0-9-]{1,64}$/.test(card.icon) ? card.icon : undefined
   const updatedAt = linkText(card.updatedAt, 40)
   const status = card.status as Record<string, unknown> | undefined
-  const statusLabel = linkText(status?.label, 60)
+  const statusLabel = cardText(status?.label, 60)
   const tone = LINK_TONES.find((known) => known === status?.tone) ?? "neutral"
   const people = list(card.people, 10).flatMap((person) => {
     const name = linkText(person.name, 100)
@@ -185,7 +242,7 @@ export const normalizeCard = (raw: unknown, image: (url: string) => string): Lin
     return [{ name, ...(color !== undefined && /^#?[0-9a-fA-F]{6}$/.test(color) ? { color } : {}) }]
   })
   const fields = list(card.fields, 10).flatMap((field) => {
-    const label = linkText(field.label, 60)
+    const label = cardText(field.label, 60)
     const value = linkText(field.value, 300)
     return label === undefined || value === undefined ? [] : [{ label, value }]
   })
@@ -193,7 +250,7 @@ export const normalizeCard = (raw: unknown, image: (url: string) => string): Lin
   // lose their last entries, the longest list first, until it fits.
   const lists = { people, labels, fields }
   const shaped = () => ({
-    kind: linkText(card.kind, 40) ?? "link",
+    kind: cardText(card.kind, 40) ?? "link",
     title,
     url,
     ...(subtitle === undefined ? {} : { subtitle }),
@@ -204,7 +261,7 @@ export const normalizeCard = (raw: unknown, image: (url: string) => string): Lin
     ...(lists.fields.length === 0 ? {} : { fields: lists.fields }),
     ...(updatedAt === undefined || Number.isNaN(Date.parse(updatedAt)) ? {} : { updatedAt }),
   })
-  let result: LinkCard = shaped()
+  let result: CachedLinkCard = shaped()
   while (JSON.stringify(result).length > LINK_CARD_MAX_CHARS) {
     const longest = (["people", "labels", "fields"] as const).reduce((a, b) =>
       JSON.stringify(lists[b]).length > JSON.stringify(lists[a]).length ? b : a,

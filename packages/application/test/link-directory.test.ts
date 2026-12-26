@@ -83,6 +83,8 @@ const fakeProvider = (next: () => number, maxAgeMs = 60_000): Fake => {
   return fake
 }
 
+const EN = { locale: "en" }
+
 const KEYS = ["repo-1#1", "repo-1#2", "repo-2#7", "repo-3#9"].map((local) => `git:issue:${local}`)
 
 /** What `userId` must see of `key` given fixed rights. */
@@ -111,7 +113,7 @@ describe("link directory", () => {
               next() < 0.5 ? { keys: [KEYS[0]!] } : { viewer: viewers[Math.floor(next() * 3)]! },
             )
           }
-          const views = yield* directory.resolve(userId, keys)
+          const views = yield* directory.resolve(userId, keys, EN)
           return { userId, keys, views }
         })
       })
@@ -136,15 +138,15 @@ describe("link directory", () => {
     const fake = fakeProvider(() => 0)
     const directory = makeLinkDirectory()
     await Effect.runPromise(Effect.asVoid(directory.register(fake.entry)))
-    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-2#7"]))
+    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-2#7"], EN))
     // Bob has no visibility answer of his own: the provider is asked for him.
-    const asBob = await Effect.runPromise(directory.resolve(bob, ["git:issue:repo-2#7"]))
+    const asBob = await Effect.runPromise(directory.resolve(bob, ["git:issue:repo-2#7"], EN))
     expect(asBob.get("git:issue:repo-2#7")?.state).toBe("visible")
     expect(fake.calls.map((call) => call.userId)).toEqual([alice, bob])
     // Both now known: nobody is asked again, and Bob's hidden repository stays hidden for him.
-    await Effect.runPromise(directory.resolve(bob, ["git:issue:repo-1#1"]))
+    await Effect.runPromise(directory.resolve(bob, ["git:issue:repo-1#1"], EN))
     const again = await Effect.runPromise(
-      directory.resolve(bob, ["git:issue:repo-2#7", "git:issue:repo-1#1"]),
+      directory.resolve(bob, ["git:issue:repo-2#7", "git:issue:repo-1#1"], EN),
     )
     expect(again.get("git:issue:repo-1#1")).toEqual({ state: "hidden" })
     expect(fake.calls).toHaveLength(3)
@@ -156,12 +158,12 @@ describe("link directory", () => {
     const directory = makeLinkDirectory(() => now)
     await Effect.runPromise(Effect.asVoid(directory.register(fake.entry)))
     const key = "git:issue:repo-1#1"
-    expect((await Effect.runPromise(directory.resolve(alice, [key]))).get(key)?.state).toBe(
+    expect((await Effect.runPromise(directory.resolve(alice, [key], EN))).get(key)?.state).toBe(
       "visible",
     )
     now = 1_001
     fake.fail = true
-    expect((await Effect.runPromise(directory.resolve(alice, [key]))).get(key)).toEqual({
+    expect((await Effect.runPromise(directory.resolve(alice, [key], EN))).get(key)).toEqual({
       state: "hidden",
     })
     expect(fake.calls).toHaveLength(2)
@@ -172,14 +174,18 @@ describe("link directory", () => {
     const directory = makeLinkDirectory()
     await Effect.runPromise(Effect.asVoid(directory.register(fake.entry)))
     const key = "git:issue:repo-2#7"
-    await Effect.runPromise(directory.resolve(bob, [key]))
+    await Effect.runPromise(directory.resolve(bob, [key], EN))
     fake.rights.set(bob, new Set())
     // Cached: still the old answer until the provider says it changed.
-    expect((await Effect.runPromise(directory.resolve(bob, [key]))).get(key)?.state).toBe("visible")
+    expect((await Effect.runPromise(directory.resolve(bob, [key], EN))).get(key)?.state).toBe(
+      "visible",
+    )
     await Effect.runPromise(directory.forget({ viewer: bob }))
-    expect((await Effect.runPromise(directory.resolve(bob, [key]))).get(key)?.state).toBe("hidden")
+    expect((await Effect.runPromise(directory.resolve(bob, [key], EN))).get(key)?.state).toBe(
+      "hidden",
+    )
     // Alice's answer was not touched.
-    expect((await Effect.runPromise(directory.resolve(alice, [key]))).get(key)?.state).toBe(
+    expect((await Effect.runPromise(directory.resolve(alice, [key], EN))).get(key)?.state).toBe(
       "visible",
     )
   })
@@ -192,13 +198,13 @@ describe("link directory", () => {
     await Effect.runPromise(
       Effect.all(
         [
-          directory.resolve(alice, [key]),
+          directory.resolve(alice, [key], EN),
           Effect.andThen(Effect.sleep("2 millis"), directory.forget({ keys: [key] })),
         ],
         { concurrency: "unbounded" },
       ),
     )
-    await Effect.runPromise(directory.resolve(alice, [key]))
+    await Effect.runPromise(directory.resolve(alice, [key], EN))
     expect(fake.calls).toHaveLength(2)
   })
 
@@ -213,30 +219,32 @@ describe("link directory", () => {
     const asked = () => fake.calls.reduce((sum, call) => sum + call.locals.length, 0)
     for (let at = 0; at < LINK_PROVIDER_BUDGET.keys + 100; at += 100) {
       const invented = Array.from({ length: 100 }, (_, n) => `git:issue:repo-9#${at + n}`)
-      await Effect.runPromise(directory.resolve(alice, invented, { fromTab: true }))
+      await Effect.runPromise(directory.resolve(alice, invented, { locale: "en", fromTab: true }))
     }
     expect(asked()).toBe(LINK_PROVIDER_BUDGET.keys)
     // Past it her keys are hidden without asking; Bob's answers are untouched.
     const views = await Effect.runPromise(
-      directory.resolve(alice, ["git:issue:repo-1#1"], { fromTab: true }),
+      directory.resolve(alice, ["git:issue:repo-1#1"], { locale: "en", fromTab: true }),
     )
     expect(views.get("git:issue:repo-1#1")).toEqual({ state: "hidden" })
     expect(asked()).toBe(LINK_PROVIDER_BUDGET.keys)
     const asBob = await Effect.runPromise(
-      directory.resolve(bob, ["git:issue:repo-2#7"], { fromTab: true }),
+      directory.resolve(bob, ["git:issue:repo-2#7"], { locale: "en", fromTab: true }),
     )
     expect(asBob.get("git:issue:repo-2#7")?.state).toBe("visible")
     // Core's own reads (a notification's title) spend nothing, and the window moves on.
     fake.rights.set(alice, new Set(["repo-1"]))
     expect(
-      (await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#1"]))).get(
+      (await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#1"], EN))).get(
         "git:issue:repo-1#1",
       )?.state,
     ).toBe("visible")
     now = LINK_PROVIDER_BUDGET.windowMs
     expect(
       (
-        await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#2"], { fromTab: true }))
+        await Effect.runPromise(
+          directory.resolve(alice, ["git:issue:repo-1#2"], { locale: "en", fromTab: true }),
+        )
       ).get("git:issue:repo-1#2")?.state,
     ).toBe("visible")
   })
@@ -248,18 +256,18 @@ describe("link directory", () => {
     await Effect.runPromise(Effect.asVoid(directory.register(fake.entry)))
     fake.fail = true
     const key = "git:issue:repo-1#404"
-    for (let at = 0; at < 5; at++) await Effect.runPromise(directory.resolve(alice, [key]))
+    for (let at = 0; at < 5; at++) await Effect.runPromise(directory.resolve(alice, [key], EN))
     expect(fake.calls).toHaveLength(1)
     // An invalidation, or a minute, asks again.
     fake.fail = false
     await Effect.runPromise(directory.forget({ keys: [key] }))
-    expect((await Effect.runPromise(directory.resolve(alice, [key]))).get(key)?.state).toBe(
+    expect((await Effect.runPromise(directory.resolve(alice, [key], EN))).get(key)?.state).toBe(
       "visible",
     )
     fake.fail = true
-    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#405"]))
+    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#405"], EN))
     now = 60_000
-    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#405"]))
+    await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#405"], EN))
     expect(fake.calls).toHaveLength(4)
   })
 
@@ -273,14 +281,14 @@ describe("link directory", () => {
     })
     expect(directory.match("https://other.example/repo-1")).toBeNull()
     const views = await Effect.runPromise(
-      directory.resolve(alice, ["nope", "other:issue:x", "git:issue:repo-1#1"]),
+      directory.resolve(alice, ["nope", "other:issue:x", "git:issue:repo-1#1"], EN),
     )
     expect(views.get("nope")).toEqual({ state: "hidden" })
     expect(views.get("other:issue:x")).toEqual({ state: "hidden" })
     await Effect.runPromise(remove)
     expect(directory.running("git")).toBe(false)
     expect(
-      (await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#1"]))).get(
+      (await Effect.runPromise(directory.resolve(alice, ["git:issue:repo-1#1"], EN))).get(
         "git:issue:repo-1#1",
       ),
     ).toEqual({ state: "hidden" })
