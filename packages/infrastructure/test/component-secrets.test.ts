@@ -17,7 +17,14 @@ import type { ComponentId, ComponentManifest } from "@audit/domain/components/ma
 import { makeSecrets } from "@audit/infrastructure/crypto"
 import { Db } from "@audit/infrastructure/database"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, exitAs, type Person, runAs, setupWorkspace, system } from "@audit/testkit/fixtures"
+import {
+  addPerson,
+  exitAs,
+  type Person,
+  runAs,
+  setupWorkspace,
+  system,
+} from "@audit/testkit/fixtures"
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { eq } from "drizzle-orm"
 import { Effect, Redacted } from "effect"
