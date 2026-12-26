@@ -1,0 +1,226 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "38473eaf-65d6-4349-ab9a-9b012cbde57c",
+  "prevIds": [
+    "bc2e478a-d978-4597-b1d8-2fccbd312a65",
+    "43afd483-0759-42d0-93d5-03df895afedc",
+    "997a986a-36fd-444f-9043-6a02a8c3d54b",
+    "f2d1b11e-9518-4dd4-b939-e4eb98fd48a2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identity_link_removals"
+      ],
+      "writes": [
+        "s|tbl|public.identity_link_removals",
+        "n|tbl|public.identity_link_removals",
+        "e|tbl|public.identity_link_removals",
+        "n|rel|public.identity_link_removals",
+        "n|type|public.identity_link_removals",
+        "n|rel|public.identity_link_removals_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identity_link_removals",
+        "identity_link_removals_user_idx"
+      ],
+      "writes": [
+        "s|idx|public.identity_link_removals_user_idx",
+        "n|idx|public.identity_link_removals_user_idx",
+        "e|idx|public.identity_link_removals_user_idx",
+        "n|rel|public.identity_link_removals_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identity_link_removals",
+        "n|sch|public",
+        "n|col|public.identity_link_removals.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identity_link_removals"
+      ],
+      "writes": [
+        "s|fk|public.identity_link_removals.identity_link_removals_user_id_user_id_fkey",
+        "n|fk|public.identity_link_removals.identity_link_removals_user_id_user_id_fkey",
+        "e|fk|public.identity_link_removals.identity_link_removals_user_id_user_id_fkey",
+        "n|con|public.identity_link_removals.identity_link_removals_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identity_link_removals",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.identity_link_removals.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identity_link_removals",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "provider",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "issuer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "subject",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "removed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "identity_link_removals_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "identity_link_removals_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_link_removals",
+        "name": "identity_link_removals_pkey",
+        "columns": [
+          "provider",
+          "issuer",
+          "subject"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

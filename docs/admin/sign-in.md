@@ -276,6 +276,9 @@ When someone signs in through the new provider, the app looks for their account 
 Admins and anyone holding more than the member defaults are never linked by address: link them by
 hand before you activate, or have them use an invite. The dry run shows who falls where.
 
+A link that the person or an admin removed stays removed: that identity is never linked again by
+address or invite, only by an admin by hand.
+
 ## What happens to passwords
 
 - Switching away from the built-in provider leaves every password, passkey, authenticator app and

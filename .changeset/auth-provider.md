@@ -16,7 +16,8 @@ passkeys, TOTP and backup codes, resets) is the default and works as before.
   provider settings with test sign-in, dry run and switch, `audit auth recover`,
   `audit auth reauth-code`, `AUTH_PROVIDER=builtin` (recovery mode) and `AUTH_ALLOW_PRIVATE_URLS`.
 - A link an admin makes by hand is a proposal until the person or the owner confirms it; people
-  see, confirm and remove their own links under `/api/auth/identities`.
+  see, confirm and remove their own links under `/api/auth/identities`. A removed link stays
+  removed: that identity links again only by hand, never by address or invite.
 - The second-factor policy reads whether the sign-in itself used a second factor.
 - A session now ends `sessionDays` (default 30 days) after the sign-in however active it is, and
   after `idleDays` (default 7 days) without use. Before, both counted from the last use.

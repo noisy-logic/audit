@@ -68,6 +68,8 @@ beforeAll(async () => {
     ["nora", "Nora New", "member"],
     ["otto", "Otto Promoted", "member"],
     ["vic", "Vic Racing", "member"],
+    ["rex", "Rex Removed", "member"],
+    ["ria", "Ria Unlinked", "member"],
   ] as const) {
     people[key] = await addPerson(db, owner, name, role)
   }
@@ -617,6 +619,56 @@ describe("linking by hand", () => {
     const [live] = await db.superuser`
       select count(*)::int as n from auth_sessions where user_id = ${vic.userId} and revoked_at is null`
     expect(live.n).toBe(0)
+  })
+
+  test("a removed link stays removed: the identity does not link itself again by address", async () => {
+    const { rex, ria } = people as Record<"rex" | "ria", Person>
+    fake.add({ subject: "s-rex", email: rex.email, password: "rex" })
+    fake.add({ subject: "s-ria", email: ria.email, password: "ria" })
+    const ownerBrowser = new Browser(origin)
+    await ownerBrowser.signIn(owner.email, "owner")
+
+    // The person removes their own link.
+    const rexBrowser = new Browser(origin)
+    expect((await rexBrowser.signIn(rex.email, "rex")).status).toBe(200)
+    const rexLink = (
+      await rexBrowser.json<Array<{ id: string; provider: string }>>("GET", "/api/auth/identities")
+    ).body.find((row) => row.provider === "fake")
+    expect((await rexBrowser.send("DELETE", `/api/auth/identities/${rexLink!.id}`)).status).toBe(
+      204,
+    )
+    expect((await signIn(rex.email, "rex")).status).toBe(401)
+    expect(await linksOf(rex.userId)).toEqual([])
+
+    // An admin removes someone's link.
+    expect((await signIn(ria.email, "ria")).status).toBe(200)
+    const riaLink = (
+      await ownerBrowser.json<Array<{ id: string; provider: string }>>(
+        "GET",
+        `/api/members/${ria.userId}/identities`,
+      )
+    ).body.find((row) => row.provider === "fake")
+    expect(
+      (await ownerBrowser.send("DELETE", `/api/members/${ria.userId}/identities/${riaLink!.id}`))
+        .status,
+    ).toBe(204)
+    expect((await signIn(ria.email, "ria")).status).toBe(401)
+    expect(await linksOf(ria.userId)).toEqual([])
+
+    // The way back is a link by hand, here the owner's, with a proof.
+    const code = (await runAs(db, system)(issueServerCode(owner.userId))).code
+    const proof = await ownerBrowser.proof("identity.link", { serverCode: code })
+    expect(
+      (
+        await ownerBrowser.send(
+          "POST",
+          `/api/members/${ria.userId}/identities`,
+          { provider: "fake", issuer: ISSUER, subject: "s-ria" },
+          proof,
+        )
+      ).status,
+    ).toBe(204)
+    expect((await signIn(ria.email, "ria")).status).toBe(200)
   })
 
   test("unlinking ends the person's sessions", async () => {

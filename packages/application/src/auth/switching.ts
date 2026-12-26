@@ -394,7 +394,9 @@ export const dryRun = (id: string) =>
         const subject = byEmail.get(person.email)
         if (subject === undefined) entry("no_account")
         else {
-          const problem = yield* emailLinkProblem(subject, draft, person.userId)
+          const problem = (yield* store.linkRemoved(id, draft.issuer, subject.subject))
+            ? "Its link was removed; only an admin links it again"
+            : yield* emailLinkProblem(subject, draft, person.userId)
           if (problem === null) entry("links_by_email")
           else entry("needs_admin", problem)
         }

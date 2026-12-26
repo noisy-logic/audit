@@ -195,6 +195,14 @@ export interface AuthStoreShape {
   /** Fails with `UniqueViolation` when the subject or the person is already linked there. */
   readonly insertLink: (link: NewIdentityLink) => Effect.Effect<LinkRecord, UniqueViolation>
   readonly deleteLink: (id: string) => Effect.Effect<void>
+  /** Deletes a link someone removed and remembers its identity: it then links only by hand. */
+  readonly removeLink: (link: LinkRecord, at: Date) => Effect.Effect<void>
+  /** Whether someone removed this identity's link, so nothing may link it again by itself. */
+  readonly linkRemoved: (
+    provider: string,
+    issuer: string,
+    subject: string,
+  ) => Effect.Effect<boolean>
   readonly confirmLink: (
     id: string,
     by: NonNullable<IdentityLink["confirmedBy"]>,

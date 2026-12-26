@@ -17,6 +17,7 @@ import {
   authSessions,
   authState,
   authTokens,
+  identityLinkRemovals,
   identityLinks,
   passkey,
   pushSubscriptions,
@@ -482,6 +483,42 @@ export const AuthStoreLive = Layer.effect(
           ),
       deleteLink: (id) =>
         db.delete(identityLinks).where(eq(identityLinks.id, id)).pipe(Effect.asVoid, Effect.orDie),
+      removeLink: (link, at) =>
+        Effect.gen(function* () {
+          yield* db.delete(identityLinks).where(eq(identityLinks.id, link.id))
+          yield* db
+            .insert(identityLinkRemovals)
+            .values({
+              provider: link.provider,
+              issuer: link.issuer,
+              subject: link.subject,
+              userId: link.userId,
+              removedAt: at,
+            })
+            .onConflictDoUpdate({
+              target: [
+                identityLinkRemovals.provider,
+                identityLinkRemovals.issuer,
+                identityLinkRemovals.subject,
+              ],
+              set: { userId: link.userId, removedAt: at },
+            })
+        }).pipe(Effect.orDie),
+      linkRemoved: (provider, issuer, subject) =>
+        db
+          .select({ provider: identityLinkRemovals.provider })
+          .from(identityLinkRemovals)
+          .where(
+            and(
+              eq(identityLinkRemovals.provider, provider),
+              eq(identityLinkRemovals.issuer, issuer),
+              eq(identityLinkRemovals.subject, subject),
+            ),
+          )
+          .pipe(
+            Effect.map((rows) => rows.length > 0),
+            Effect.orDie,
+          ),
       confirmLink: (id, by, at) =>
         db
           .update(identityLinks)
