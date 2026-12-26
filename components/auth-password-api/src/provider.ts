@@ -93,6 +93,12 @@ export const requestSignature = (
 export const answerSignature = (secret: string, requestId: string, body: string) =>
   hmac(secret, `${requestId}\n${body}`)
 
+/**
+ * Segments of a field name that would reach an object's prototype, never a field. A Set, since
+ * these very names are what an object lookup gets wrong.
+ */
+const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "prototype", "constructor"])
+
 const sameText = (a: string, b: string) => {
   const left = Buffer.from(a)
   const right = Buffer.from(b)
@@ -125,7 +131,11 @@ export const readConfig = (
   for (const line of (settings.fields as ReadonlyArray<string> | undefined) ?? []) {
     if (line.trim() === "") continue
     const [ours = "", theirs = ""] = line.split("=").map((part) => part.trim())
-    if (!(FIELD_NAMES as ReadonlyArray<string>).includes(ours) || !/^[\w.-]+$/.test(theirs)) {
+    if (
+      !(FIELD_NAMES as ReadonlyArray<string>).includes(ours) ||
+      !/^[\w.-]+$/.test(theirs) ||
+      theirs.split(".").some((segment) => segment === "" || PROTOTYPE_KEYS.has(segment))
+    ) {
       return {
         field: "fields",
         message: `"${line}" is not name=theirs, with name one of ${FIELD_NAMES.join(", ")}`,

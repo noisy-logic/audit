@@ -119,7 +119,8 @@ server includes a complete one to copy, `components/auth-password-api/example/se
      service has.
    - **Password reset page**: where "Forgot password" leads, your own page.
    - **Field names**: for a service that already exists, one `name=theirs` per line, such as
-     `id=user_id` or `id=user.uuid` (a dot reaches into an object).
+     `id=user_id` or `id=user.uuid` (a dot reaches into an object;
+     `__proto__`, `prototype` and `constructor` are refused).
 4. Run the connection test. It checks that the service refuses a made-up address, that it refuses
    a request signed with another secret, and that `/session` says `ended` for someone it does not
    know.
