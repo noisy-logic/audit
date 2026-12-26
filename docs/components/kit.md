@@ -27,3 +27,10 @@ with filters, an object page) to judge density.
   list, so menus cannot drift apart.
 - The kit shows a few words of its own (Close, Clear, Showing N of M); pass translations with
   `<KitProvider strings={…}>`.
+- Tables: give the object key `kind: "key"` (its own narrow muted column) and let the first other
+  column be the title. With `phone="stack"` each row becomes two lines on phones: key and title,
+  then the other values; mark values that need their header with `phone: "labelled"`.
+- The board is built from `Board`, `BoardColumn` (count, limit, add, menu, collapsed, empty),
+  `BoardCard` (key, title, tags, due, priority, people, comments, checklist, selected, dragging)
+  and `DropIndicator`.
+- Disabled controls show at half opacity; read-only ones keep focus and show the `elevated` fill.
