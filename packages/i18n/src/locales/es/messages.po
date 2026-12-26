@@ -5396,6 +5396,11 @@ msgstr "Únete al espacio de trabajo"
 msgid "component.permission.secrets.title"
 msgstr "Guardar secretos"
 
+#. placeholder {0}: value.length
+#: ../../apps/web/src/board/board-dialogs.tsx
+msgid "Keep the name to {VIEW_NAME_MAX} characters; it has {0}."
+msgstr "El nombre puede tener hasta {VIEW_NAME_MAX} caracteres; este tiene {0}."
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Keeps passwords or tokens, encrypted"
 #~ msgstr "Guarda contraseñas o tokens, cifrados"
@@ -7672,8 +7677,8 @@ msgstr "Opcional."
 
 #. placeholder {0}: props.dialogs.currentView()?.name ?? ""
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Options for the view {0}"
-msgstr "Opciones de la vista {0}"
+#~ msgid "Options for the view {0}"
+#~ msgstr "Opciones de la vista {0}"
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "or"
@@ -9039,6 +9044,10 @@ msgstr "Guardar"
 #~ msgid "Save a named version to keep a snapshot of this doc."
 #~ msgstr "Guarda una versión con nombre para conservar una instantánea de este documento."
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Save as a view…"
+msgstr "Guardar como vista…"
+
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 #~ msgid "Save changes"
@@ -9077,7 +9086,6 @@ msgstr "Guardar"
 #~ msgstr "Guardar versión"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
-#: ../../apps/web/src/board/board-header.tsx
 msgid "Save view"
 msgstr "Guardar vista"
 
@@ -9094,8 +9102,8 @@ msgid "Saved once the connection is back."
 msgstr "Se guardará cuando vuelva la conexión."
 
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Saved views"
-msgstr "Vistas guardadas"
+#~ msgid "Saved views"
+#~ msgstr "Vistas guardadas"
 
 #: ../../apps/web/src/components/board/saved-filters.tsx
 #~ msgid "Saved views: {label}"
@@ -11425,6 +11433,10 @@ msgstr "Desfijado"
 msgid "Unsave"
 msgstr "Quitar de guardados"
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Unsaved filters"
+msgstr "Filtros sin guardar"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Untested"
 #~ msgstr "Sin probar"
@@ -11717,10 +11729,10 @@ msgstr "Verificar"
 #~ msgid "View saved."
 #~ msgstr "Vista guardada."
 
-#. placeholder {0}: viewLabel[view]
-#: ../../apps/web/src/components/docs/status-bar.tsx
-#~ msgid "View: {0}"
-#~ msgstr "Vista: {0}"
+#. placeholder {0}: name()
+#: ../../apps/web/src/board/board-header.tsx
+msgid "View: {0}"
+msgstr "Vista: {0}"
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts

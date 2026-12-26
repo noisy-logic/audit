@@ -1,5 +1,5 @@
 import type { ColumnId } from "@audit/domain/ids"
-import type { SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
+import type { ListTasksQuery, SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/kit/button"
 import { ConfirmDialog, Dialog } from "@audit/kit/dialog"
 import { Field, Input } from "@audit/kit/field"
@@ -11,7 +11,14 @@ import { keys } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
-import { createEffect, createSignal, createUniqueId, type Accessor, type JSX } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  type Accessor,
+  type JSX,
+} from "solid-js"
 import type { BoardColumn, BoardData, BoardScope } from "./board-data.ts"
 import type { UpdateSearch } from "./board-search.ts"
 import { scrollMotion, type BoardSelection } from "./board-selection.ts"
@@ -60,8 +67,15 @@ export const createBoardDialogs = (options: {
     await queryClient.invalidateQueries({ queryKey: keys.savedFilters(scope.project.id) })
     options.update({ view: saved.id }, true)
   }
-  const currentView = () =>
-    data.savedViews.data?.find((candidate) => candidate.id === scope.search().view)
+  // The view named in the address; else (no view named, or one deleted since) a view whose
+  // filters are exactly the ones shown, so the same filters are never offered for saving twice.
+  const currentView = createMemo(() => {
+    const views = data.savedViews.data ?? []
+    const named = views.find((candidate) => candidate.id === scope.search().view)
+    if (named !== undefined || !data.filtered()) return named
+    const shown = filterKey(data.filters())
+    return views.find((candidate) => filterKey(candidate.filter) === shown)
+  })
   const [viewEdit, setViewEdit] = createSignal<"rename" | "delete">()
   const renameView = async (name: string) => {
     const old = currentView()
@@ -215,6 +229,17 @@ export const createBoardDialogs = (options: {
   }
 }
 
+/** Filters as one comparable string: keys in order, unset ones left out. */
+const filterKey = (query: ListTasksQuery) =>
+  JSON.stringify(
+    Object.entries(query)
+      .filter(([, value]) => value !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  )
+
+/** The longest name a view may have (the server's limit). */
+const VIEW_NAME_MAX = 80
+
 /** Names the filters shown now as a saved view of the project, or gives a saved view a new name. */
 const SaveViewDialog = (props: {
   open: boolean
@@ -225,18 +250,26 @@ const SaveViewDialog = (props: {
 }) => {
   const formId = createUniqueId()
   const [name, setName] = createSignal("")
+  /** The old name was selected since the dialog opened. */
+  let selected = false
   createEffect(() => {
-    if (props.open) setName(props.renaming ?? "")
+    if (!props.open) return
+    setName(props.renaming ?? "")
+    selected = false
   })
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal<string>()
+  let input: HTMLInputElement | undefined
+  const refuse = (message: string) => {
+    setError(message)
+    input?.focus()
+  }
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     const value = name().trim()
-    if (value === "") {
-      setError(t`Give the view a name.`)
-      return
-    }
+    if (value === "") return refuse(t`Give the view a name.`)
+    if (value.length > VIEW_NAME_MAX)
+      return refuse(t`Keep the name to ${VIEW_NAME_MAX} characters; it has ${value.length}.`)
     setPending(true)
     try {
       await props.onSave(value)
@@ -269,9 +302,16 @@ const SaveViewDialog = (props: {
       <form id={formId} onSubmit={(event) => void submit(event)}>
         <Field label={t`Name`} error={error()}>
           <Input
+            ref={(element: HTMLInputElement) => (input = element)}
             value={name()}
-            maxLength={80}
             autocomplete="off"
+            // Renaming starts with the old name selected, so typing replaces it; later focus
+            // (back from another window) leaves the text as it is.
+            onFocus={(event) => {
+              if (props.renaming === undefined || selected) return
+              selected = true
+              event.currentTarget.select()
+            }}
             onInput={(event) => setName(event.currentTarget.value)}
           />
         </Field>

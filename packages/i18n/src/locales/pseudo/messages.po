@@ -5315,6 +5315,11 @@ msgstr ""
 msgid "component.permission.secrets.title"
 msgstr ""
 
+#. placeholder {0}: value.length
+#: ../../apps/web/src/board/board-dialogs.tsx
+msgid "Keep the name to {VIEW_NAME_MAX} characters; it has {0}."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Keeps passwords or tokens, encrypted"
 #~ msgstr ""
@@ -7542,8 +7547,8 @@ msgstr ""
 
 #. placeholder {0}: props.dialogs.currentView()?.name ?? ""
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Options for the view {0}"
-msgstr ""
+#~ msgid "Options for the view {0}"
+#~ msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "or"
@@ -8884,6 +8889,10 @@ msgstr ""
 #~ msgid "Save a named version to keep a snapshot of this doc."
 #~ msgstr ""
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Save as a view…"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 #~ msgid "Save changes"
@@ -8922,7 +8931,6 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/board-dialogs.tsx
-#: ../../apps/web/src/board/board-header.tsx
 msgid "Save view"
 msgstr ""
 
@@ -8939,8 +8947,8 @@ msgid "Saved once the connection is back."
 msgstr ""
 
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Saved views"
-msgstr ""
+#~ msgid "Saved views"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/board/saved-filters.tsx
 #~ msgid "Saved views: {label}"
@@ -11237,6 +11245,10 @@ msgstr ""
 msgid "Unsave"
 msgstr ""
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Unsaved filters"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Untested"
 #~ msgstr ""
@@ -11520,10 +11532,10 @@ msgstr ""
 #~ msgid "View saved."
 #~ msgstr ""
 
-#. placeholder {0}: viewLabel[view]
-#: ../../apps/web/src/components/docs/status-bar.tsx
-#~ msgid "View: {0}"
-#~ msgstr ""
+#. placeholder {0}: name()
+#: ../../apps/web/src/board/board-header.tsx
+msgid "View: {0}"
+msgstr ""
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts

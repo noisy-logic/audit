@@ -5396,6 +5396,11 @@ msgstr "Entre no espaço de trabalho"
 msgid "component.permission.secrets.title"
 msgstr "Guardar segredos"
 
+#. placeholder {0}: value.length
+#: ../../apps/web/src/board/board-dialogs.tsx
+msgid "Keep the name to {VIEW_NAME_MAX} characters; it has {0}."
+msgstr "O nome pode ter até {VIEW_NAME_MAX} caracteres; este tem {0}."
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Keeps passwords or tokens, encrypted"
 #~ msgstr "Guarda senhas ou tokens, criptografados"
@@ -7671,8 +7676,8 @@ msgstr "Opcional."
 
 #. placeholder {0}: props.dialogs.currentView()?.name ?? ""
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Options for the view {0}"
-msgstr "Opções da visualização {0}"
+#~ msgid "Options for the view {0}"
+#~ msgstr "Opções da visualização {0}"
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "or"
@@ -9038,6 +9043,10 @@ msgstr "Salvar"
 #~ msgid "Save a named version to keep a snapshot of this doc."
 #~ msgstr "Salve uma versão nomeada para manter um retrato deste documento."
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Save as a view…"
+msgstr "Salvar como visualização…"
+
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 #~ msgid "Save changes"
@@ -9076,7 +9085,6 @@ msgstr "Salvar"
 #~ msgstr "Salvar versão"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
-#: ../../apps/web/src/board/board-header.tsx
 msgid "Save view"
 msgstr "Salvar visualização"
 
@@ -9093,8 +9101,8 @@ msgid "Saved once the connection is back."
 msgstr "Será salvo quando a conexão voltar."
 
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Saved views"
-msgstr "Visualizações salvas"
+#~ msgid "Saved views"
+#~ msgstr "Visualizações salvas"
 
 #: ../../apps/web/src/components/board/saved-filters.tsx
 #~ msgid "Saved views: {label}"
@@ -11424,6 +11432,10 @@ msgstr "Desafixado"
 msgid "Unsave"
 msgstr "Remover dos salvos"
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Unsaved filters"
+msgstr "Filtros não salvos"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Untested"
 #~ msgstr "Não testado"
@@ -11716,10 +11728,10 @@ msgstr "Verificar"
 #~ msgid "View saved."
 #~ msgstr "Visualização salva."
 
-#. placeholder {0}: viewLabel[view]
-#: ../../apps/web/src/components/docs/status-bar.tsx
-#~ msgid "View: {0}"
-#~ msgstr "Visualização: {0}"
+#. placeholder {0}: name()
+#: ../../apps/web/src/board/board-header.tsx
+msgid "View: {0}"
+msgstr "Visualização: {0}"
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts

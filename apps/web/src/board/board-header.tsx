@@ -1,15 +1,15 @@
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { DuePreset } from "@audit/domain/tasks/schema"
 import { Button, IconButton } from "@audit/kit/button"
-import { SegmentedControl } from "@audit/kit/choice"
 import { FilterBar, type ActiveFilters } from "@audit/kit/filter-bar"
-import { Menu } from "@audit/kit/menu"
+import { Menu, type MenuEntry } from "@audit/kit/menu"
 import { PageHeader } from "@audit/kit/page"
 import { announce } from "@audit/web-core/announce"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
 import { plural, t } from "@lingui/core/macro"
-import Ellipsis from "lucide-solid/icons/ellipsis"
+import BookmarkPlus from "lucide-solid/icons/bookmark-plus"
+import ChevronDown from "lucide-solid/icons/chevron-down"
 import Pencil from "lucide-solid/icons/pencil"
 import Plus from "lucide-solid/icons/plus"
 import Trash2 from "lucide-solid/icons/trash"
@@ -19,8 +19,9 @@ import type { BoardDialogs } from "./board-dialogs.tsx"
 import { duePresetOf, type BoardSearch, type UpdateSearch } from "./board-search.ts"
 
 /**
- * The board's one header row: its name and count, the search and filter pills, the saved views,
- * and New task. Below 1280 px the open panel covers the board's end, so the row keeps clear of it.
+ * The board's one header row: its name and count, the saved views as one menu, the search and
+ * filter pills, and New task. Below 1280 px the open panel covers the board's end, so the row
+ * keeps clear of it.
  */
 export const BoardHeader = (props: {
   project: ProjectSummary
@@ -205,62 +206,102 @@ export const BoardHeader = (props: {
             onActiveChange={setFilters}
             searchWidth="fixed"
             size="base"
+            // At the end, where a name that changes with the filters moves nothing else.
             end={
-              <Show when={data().filtered() && props.search.view === undefined}>
-                <Button size="sm" variant="ghost" onClick={() => props.dialogs.saveView()}>
-                  {t`Save view`}
-                </Button>
-              </Show>
-            }
-            after={
-              <>
-                <Show when={savedViews().length > 0}>
-                  <SegmentedControl
-                    label={t`Saved views`}
-                    value={props.search.view ?? ""}
-                    onChange={(value) => {
-                      const saved = savedViews().find((candidate) => candidate.id === value)
-                      props.setSearch(
-                        saved === undefined ? {} : { ...saved.filter, view: saved.id },
-                      )
-                    }}
-                    options={[
-                      { value: "", label: t`All tasks` },
-                      ...savedViews().map((saved) => ({ value: saved.id, label: saved.name })),
-                    ]}
-                  />
-                </Show>
-                <Show when={props.dialogs.currentView() !== undefined && props.online}>
-                  <Menu
-                    placement="bottom-end"
-                    entries={[
-                      {
-                        label: t`Rename view…`,
-                        icon: Pencil,
-                        onSelect: () => props.dialogs.editView("rename"),
-                      },
-                      {
-                        label: t`Delete view…`,
-                        icon: Trash2,
-                        danger: true,
-                        onSelect: () => props.dialogs.editView("delete"),
-                      },
-                    ]}
-                    trigger={(trigger) => (
-                      <IconButton
-                        {...trigger}
-                        label={t`Options for the view ${props.dialogs.currentView()?.name ?? ""}`}
-                        icon={Ellipsis}
-                        size="sm"
-                      />
-                    )}
-                  />
-                </Show>
-              </>
+              <ViewsMenu
+                views={savedViews()}
+                current={props.dialogs.currentView()?.id}
+                filtered={data().filtered()}
+                online={props.online}
+                dialogs={props.dialogs}
+                onPick={(id) => {
+                  const saved = savedViews().find((candidate) => candidate.id === id)
+                  props.setSearch(saved === undefined ? {} : { ...saved.filter, view: saved.id })
+                }}
+              />
             }
           />
         }
       />
     </div>
+  )
+}
+
+/** The value of "All tasks" among the views: no filters at all. */
+const ALL = "all"
+
+/**
+ * The saved views as one button named after the view shown ("All tasks", a view's name, or
+ * "Unsaved filters"), so the header keeps its row however many views there are and however long
+ * their names. Its menu switches views and holds what can be done with them: save the filters
+ * shown, rename or delete the view shown.
+ */
+const ViewsMenu = (props: {
+  views: ReadonlyArray<{ readonly id: string; readonly name: string }>
+  current: string | undefined
+  filtered: boolean
+  online: boolean
+  dialogs: BoardDialogs
+  onPick: (id: string | undefined) => void
+}) => {
+  const name = () =>
+    props.views.find((view) => view.id === props.current)?.name ??
+    (props.filtered ? t`Unsaved filters` : t`All tasks`)
+  const actions = (): Array<MenuEntry> => [
+    ...(props.filtered && props.current === undefined
+      ? [
+          {
+            label: t`Save as a view…`,
+            icon: BookmarkPlus,
+            onSelect: () => props.dialogs.saveView(),
+          },
+        ]
+      : []),
+    ...(props.current === undefined
+      ? []
+      : [
+          {
+            label: t`Rename view…`,
+            icon: Pencil,
+            onSelect: () => props.dialogs.editView("rename"),
+          },
+          {
+            label: t`Delete view…`,
+            icon: Trash2,
+            danger: true,
+            onSelect: () => props.dialogs.editView("delete"),
+          },
+        ]),
+  ]
+  return (
+    <Menu
+      entries={[
+        {
+          type: "radio",
+          // Filters that match no view check nothing: "All tasks" would say they are not there.
+          value: props.current ?? (props.filtered ? "" : ALL),
+          options: [
+            { value: ALL, label: t`All tasks` },
+            ...props.views.map((view) => ({ value: view.id, label: view.name })),
+          ],
+          onChange: (value) => props.onPick(value === ALL ? undefined : value),
+          closeOnSelect: true,
+        },
+        ...(props.online && actions().length > 0
+          ? [{ type: "separator" as const }, ...actions()]
+          : []),
+      ]}
+      trigger={(trigger) => (
+        <Button
+          {...trigger}
+          variant="ghost"
+          trailing={ChevronDown}
+          class="max-w-48 min-w-0 shrink-0 @max-header:max-w-36"
+          aria-label={t`View: ${name()}`}
+        >
+          {name()}
+        </Button>
+      )}
+    />
   )
 }

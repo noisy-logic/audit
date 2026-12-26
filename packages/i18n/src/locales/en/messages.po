@@ -5400,6 +5400,11 @@ msgstr "Join the workspace"
 msgid "component.permission.secrets.title"
 msgstr "Keep secrets"
 
+#. placeholder {0}: value.length
+#: ../../apps/web/src/board/board-dialogs.tsx
+msgid "Keep the name to {VIEW_NAME_MAX} characters; it has {0}."
+msgstr "Keep the name to {VIEW_NAME_MAX} characters; it has {0}."
+
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Keeps passwords or tokens, encrypted"
 #~ msgstr "Keeps passwords or tokens, encrypted"
@@ -7680,8 +7685,8 @@ msgstr "Optional."
 
 #. placeholder {0}: props.dialogs.currentView()?.name ?? ""
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Options for the view {0}"
-msgstr "Options for the view {0}"
+#~ msgid "Options for the view {0}"
+#~ msgstr "Options for the view {0}"
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "or"
@@ -9047,6 +9052,10 @@ msgstr "Save"
 #~ msgid "Save a named version to keep a snapshot of this doc."
 #~ msgstr "Save a named version to keep a snapshot of this doc."
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Save as a view…"
+msgstr "Save as a view…"
+
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #: ../../apps/web/src/components/project-settings/general-section.tsx
 #~ msgid "Save changes"
@@ -9085,7 +9094,6 @@ msgstr "Save"
 #~ msgstr "Save version"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
-#: ../../apps/web/src/board/board-header.tsx
 msgid "Save view"
 msgstr "Save view"
 
@@ -9102,8 +9110,8 @@ msgid "Saved once the connection is back."
 msgstr "Saved once the connection is back."
 
 #: ../../apps/web/src/board/board-header.tsx
-msgid "Saved views"
-msgstr "Saved views"
+#~ msgid "Saved views"
+#~ msgstr "Saved views"
 
 #: ../../apps/web/src/components/board/saved-filters.tsx
 #~ msgid "Saved views: {label}"
@@ -11433,6 +11441,10 @@ msgstr "Unpinned"
 msgid "Unsave"
 msgstr "Unsave"
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Unsaved filters"
+msgstr "Unsaved filters"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Untested"
 #~ msgstr "Untested"
@@ -11725,10 +11737,10 @@ msgstr "Verify"
 #~ msgid "View saved."
 #~ msgstr "View saved."
 
-#. placeholder {0}: viewLabel[view]
-#: ../../apps/web/src/components/docs/status-bar.tsx
-#~ msgid "View: {0}"
-#~ msgstr "View: {0}"
+#. placeholder {0}: name()
+#: ../../apps/web/src/board/board-header.tsx
+msgid "View: {0}"
+msgstr "View: {0}"
 
 #: ../../apps/web/src/components/project-create-dialog.tsx
 #: ../../apps/web/src/components/project-settings/options.ts

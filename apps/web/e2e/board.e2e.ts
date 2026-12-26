@@ -1002,20 +1002,131 @@ test("renaming a saved view keeps the view and gives it its new name", async ({ 
     { name: "Urgent", filter: { priority: "urgent" } },
   )
   await page.goto(`/p/${board.key}/board?priority=urgent&view=${view.id}`)
-  await page.getByRole("button", { name: "Options for the view Urgent", exact: true }).click()
+  const views = page.getByRole("button", { name: /^View: / })
+  await expect(views).toHaveText("Urgent")
+  await views.click()
   await page.getByRole("menuitem", { name: "Rename view…", exact: true }).click()
   const dialog = page.getByRole("dialog", { name: "Rename view", exact: true })
-  await dialog.getByLabel("Name", { exact: true }).fill("On fire")
+  const name = dialog.getByLabel("Name", { exact: true })
+  // The old name starts selected: typing replaces it.
+  await expect(name).toBeFocused()
+  await page.keyboard.type("On fire")
+  await expect(name).toHaveValue("On fire")
   await dialog.getByRole("button", { name: "Rename", exact: true }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole("radio", { name: "On fire", exact: true })).toBeChecked()
+  await expect(views).toHaveText("On fire")
+  await expect(views).toBeFocused()
   expect(new URL(page.url()).searchParams.get("view")).toBe(view.id)
-  const views = await api<ReadonlyArray<{ readonly id: string; readonly name: string }>>(
+  const saved = await api<ReadonlyArray<{ readonly id: string; readonly name: string }>>(
     page.request,
     "GET",
     `/api/projects/${board.projectId}/saved-filters`,
   )
-  expect(views.map((saved) => [saved.id, saved.name])).toEqual([[view.id, "On fire"]])
+  expect(saved.map((one) => [one.id, one.name])).toEqual([[view.id, "On fire"]])
+})
+
+test("saved views are one button: it switches, saves, deletes, and the header stays one tidy block", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Many views")
+  const task = await createTask(page.request, board, unique("Open beside"))
+  const long = "L".repeat(20) + " a view name of eighty characters, the longest one allowed ."
+  expect(long).toHaveLength(80)
+  for (const [name, priority] of [
+    ["Next sprint candidates", "high"],
+    ["Urgent only", "urgent"],
+    ["Waiting on review", "medium"],
+    ["Unassigned backlog", "low"],
+    [long, "none"],
+  ] as const) {
+    await api(page.request, "POST", `/api/projects/${board.projectId}/saved-filters`, {
+      name,
+      filter: { priority },
+    })
+  }
+  await page.goto(`/p/${board.key}/board`)
+  const views = page.getByRole("button", { name: /^View: / })
+  await expect(views).toHaveText("All tasks")
+  // No row of view tabs: one button opens the list.
+  await expect(page.getByRole("radio")).toHaveCount(0)
+
+  // Switching to the long view shows its filters; filters matching no view name none of them.
+  await views.click()
+  await page.getByRole("menuitemradio", { name: long, exact: true }).click()
+  await expect(views).toHaveText(long)
+  await expect(page.getByRole("button", { name: /^Remove Priority/ })).toBeVisible()
+
+  // Header checks: a task open, a filter on, three widths. Nothing lies on anything, nothing
+  // scrolls sideways, and the title keeps its first letters.
+  await page.goto(
+    `${new URL(page.url()).pathname}${new URL(page.url()).search}&task=${taskNumber(task.key)}`,
+  )
+  await expect(page.getByRole("dialog", { name: new RegExp(`^${task.key}`) })).toBeVisible()
+  for (const width of [1440, 1200, 1024]) {
+    await page.setViewportSize({ width, height: 900 })
+    const measure = () =>
+      page.evaluate(() => {
+        const header = document.querySelector("main header")
+        const panel = document.querySelector("[role=dialog]")?.getBoundingClientRect()
+        const parts = [...(header?.querySelectorAll("button, input, h1") ?? [])]
+          .filter((element) => element.getBoundingClientRect().width > 0)
+          .filter((element) => element.closest(".sr-only") === null)
+        const overlaps: Array<string> = []
+        parts.forEach((one, index) => {
+          const a = one.getBoundingClientRect()
+          for (const other of parts.slice(index + 1)) {
+            if (one.contains(other) || other.contains(one)) continue
+            const b = other.getBoundingClientRect()
+            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+            if (x > 1 && y > 1) overlaps.push(`${one.textContent} / ${other.textContent}`)
+          }
+        })
+        const main = document.querySelector("main")
+        return {
+          overlaps,
+          underPanel: parts.filter(
+            (element) => panel !== undefined && element.getBoundingClientRect().right > panel.left,
+          ).length,
+          sideways: Math.max(0, (main?.scrollWidth ?? 0) - (main?.clientWidth ?? 0)),
+          titleKept: (header?.querySelector("h1")?.getBoundingClientRect().width ?? 0) > 60,
+        }
+      })
+    // The panel's room follows the width a frame later.
+    await expect
+      .poll(measure, { message: `${width} px` })
+      .toEqual({ overlaps: [], underPanel: 0, sideways: 0, titleKept: true })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // Filters that match a saved view are that view; other filters can be saved as a new one.
+  await page.goto(`/p/${board.key}/board?priority=urgent`)
+  await expect(views).toHaveText("Urgent only")
+  await page.goto(`/p/${board.key}/board?text=sprint`)
+  await expect(views).toHaveText("Unsaved filters")
+  await views.click()
+  await page.getByRole("menuitem", { name: "Save as a view…", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Save view", exact: true })
+  const name = dialog.getByLabel("Name", { exact: true })
+  // An empty name is refused and the field keeps focus; a name past 80 characters says so.
+  await dialog.getByRole("button", { name: "Save view", exact: true }).click()
+  await expect(name).toBeFocused()
+  await name.fill(`${long}!`)
+  await dialog.getByRole("button", { name: "Save view", exact: true }).click()
+  await expect(dialog.getByText(/Keep the name to 80 characters/)).toBeVisible()
+  await expect(name).toBeFocused()
+  await name.fill("Sprint words")
+  await name.press("Enter")
+  await expect(dialog).toBeHidden()
+  await expect(views).toHaveText("Sprint words")
+  await expect(views).toBeFocused()
+
+  // Deleting goes back to all tasks, with focus on the button.
+  await views.click()
+  await page.getByRole("menuitem", { name: "Delete view…", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete view" }).click()
+  await expect(views).toHaveText("All tasks")
+  await expect(views).toBeFocused()
 })
 
 test("rows keep their own heights after a filter is cleared, and the card menu keeps focus", async ({

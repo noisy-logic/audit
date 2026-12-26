@@ -2,7 +2,7 @@ import { Breadcrumbs as Base } from "@kobalte/core/breadcrumbs"
 import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Star from "lucide-solid/icons/star"
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createSignal, For, on, onMount, Show, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
 import { SearchField } from "./field.tsx"
 import { Popover } from "./popover.tsx"
@@ -41,6 +41,22 @@ export type PageHeaderProps = {
  */
 export const PageHeader = (props: PageHeaderProps) => {
   const compact = () => props.size === "compact"
+  let heading: HTMLHeadingElement | undefined
+  // Compact, the title gives way to the toolbar down to 112 px, or its whole width when shorter
+  // (a fixed minimum would leave a gap after a short name), and no further. Measured again when
+  // the title changes and once the fonts are in.
+  const keepTitle = () => {
+    if (heading === undefined || !compact()) return
+    heading.style.minWidth = "0"
+    heading.style.minWidth = `${Math.min(TITLE_KEEPS, heading.scrollWidth)}px`
+  }
+  createEffect(
+    on(
+      () => props.title,
+      () => requestAnimationFrame(keepTitle),
+    ),
+  )
+  onMount(() => void document.fonts?.ready.then(keepTitle))
   return (
     <header class={cx("flex min-w-0 flex-col gap-1.5", compact() && "@container", props.class)}>
       <div
@@ -53,9 +69,10 @@ export const PageHeader = (props: PageHeaderProps) => {
       >
         <div
           class={cx(
-            "flex min-w-0 items-baseline",
-            // Short of room, the title truncates (to 80 px) before the toolbar gives up anything.
-            compact() ? "min-w-20 shrink-99 gap-2" : "gap-2.5",
+            "flex items-baseline",
+            // Short of room, the title truncates, down to 112 px of its own (the count beside it
+            // stays whole), before the toolbar gives up anything.
+            compact() ? "min-w-min shrink-99 gap-2" : "min-w-0 gap-2.5",
           )}
         >
           <Show when={props.icon}>
@@ -72,6 +89,7 @@ export const PageHeader = (props: PageHeaderProps) => {
           </Show>
           {/* The page heading: focus lands on it after a navigation (`data-route-focus`). */}
           <h1
+            ref={(element) => (heading = element)}
             class={cx(
               compact() ? page.compactTitle : page.title,
               "min-w-0 break-words outline-none",
@@ -111,6 +129,9 @@ export const PageHeader = (props: PageHeaderProps) => {
     </header>
   )
 }
+
+/** Pixels of a compact title kept in view however little room the row has. */
+const TITLE_KEEPS = 112
 
 export type Sibling = { id: string; label: string; href: string }
 

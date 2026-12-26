@@ -75,7 +75,9 @@ export const Button = (props: ButtonProps) => {
         <Spinner size={size()} />
       </Show>
       <span class={local.collapse ? "truncate max-sm:sr-only" : "truncate"}>{local.children}</span>
-      {local.trailing && <local.trailing size={size()} class="opacity-60" aria-hidden="true" />}
+      {local.trailing && (
+        <local.trailing size={size()} class="shrink-0 opacity-60" aria-hidden="true" />
+      )}
     </button>
   )
 }

@@ -14,7 +14,13 @@ export const createReturnFocus = (open: () => boolean) => {
         document.activeElement instanceof HTMLElement &&
         document.activeElement !== document.body
       ) {
-        opener = document.activeElement
+        // Opened from a menu's item: the item goes with the menu, so focus goes back to the
+        // button that opened the menu (its content is labelled by it).
+        const menu = document.activeElement.closest("[role=menu]")
+        const trigger = menu?.getAttribute("aria-labelledby")
+        opener =
+          (trigger === null || trigger === undefined ? null : document.getElementById(trigger)) ??
+          document.activeElement
       }
     }),
   )
@@ -34,6 +40,21 @@ export const createReturnFocus = (open: () => boolean) => {
     if (target === null || !target.isConnected) return
     event.preventDefault()
     target.focus({ preventScroll: true })
+    // A focus trap still up while the overlay animates out (a dialog closed by its own submit)
+    // can take focus back to a field that leaves with it; once that field is gone, focus is given
+    // again. Watched for as long as an overlay takes to go.
+    const overlay = event.currentTarget instanceof Node ? event.currentTarget : null
+    const until = performance.now() + 1000
+    const settle = () => {
+      const active = document.activeElement
+      if (!target.isConnected || active === target) return
+      // The page outside a modal stays inert until it has gone: a focus given too soon is lost.
+      if (active === null || active === document.body || overlay?.contains(active) === true)
+        target.focus({ preventScroll: true })
+      if (document.activeElement !== target && performance.now() < until)
+        requestAnimationFrame(settle)
+    }
+    requestAnimationFrame(settle)
   }
 }
 
