@@ -69,6 +69,11 @@
   &:hover {
     background: var(--accent-hover);
   }
+  /* The edge outline above would hide the focus ring every other control shows. */
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
 
 @utility btn-danger {
@@ -78,6 +83,10 @@
   outline-offset: -1px;
   &:hover {
     background: var(--danger-hover);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 }
 
