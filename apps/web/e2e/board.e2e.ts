@@ -846,6 +846,24 @@ test("while the board first loads, its outline shows", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Tasks by column", exact: true })).toBeVisible()
 })
 
+test("an address with filters the board cannot use opens the board with the ones it can", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Bad address")
+  const title = unique("Findable")
+  await createTask(page.request, board, title)
+  await createTask(page.request, board, unique("Other"))
+  await page.goto(
+    `/p/${board.key}/board?priority=zzz&assigneeId=garbage&dueBefore=x&text=${encodeURIComponent(title)}`,
+  )
+  const columns = page.getByRole("region", { name: "Tasks by column", exact: true })
+  await expect(columns).toBeVisible({ timeout: 5_000 })
+  await expect(columns.getByRole("button", { name: title, exact: true })).toBeVisible()
+  await expect(page.locator("[data-card-title]")).toHaveCount(1)
+  await expect(page.getByRole("searchbox", { name: "Search this board" })).toHaveValue(title)
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0)
+})
+
 test("renaming a saved view keeps the view and gives it its new name", async ({ page }) => {
   const board = await projectWithBoard(page.request, "Views")
   const view = await api<{ readonly id: string }>(

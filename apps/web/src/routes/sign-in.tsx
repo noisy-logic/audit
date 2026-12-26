@@ -1,5 +1,6 @@
 import { sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
 import { createFileRoute, redirect } from "@tanstack/solid-router"
+import { strictSearch } from "../lib/search.ts"
 import { SignInPage } from "../sign-in.tsx"
 
 /** `redirect`: where to go once signed in; `error`: why a provider's redirect came back. */
@@ -14,7 +15,7 @@ export const validateSignInSearch = (search: Record<string, unknown>): SignInSea
 })
 
 export const Route = createFileRoute("/sign-in")({
-  validateSearch: validateSignInSearch,
+  validateSearch: strictSearch<SignInSearch>(validateSignInSearch),
   beforeLoad: async ({ context }) => {
     const [me, setup] = await Promise.all([
       context.queryClient.fetchQuery(sessionQuery).catch(() => null),

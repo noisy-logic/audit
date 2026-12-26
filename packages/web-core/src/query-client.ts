@@ -18,9 +18,14 @@ const FINAL: Partial<Record<ErrorKind, true>> = {
   validation: true,
 }
 
-/** Retries a failed query up to three times, but never one the server refused or could not find. */
+/**
+ * Retries a failed query up to three times, but never one the server refused or could not find,
+ * nor one whose request or answer did not fit its schema: that fails the same way every time.
+ */
 export const shouldRetry = (failureCount: number, error: unknown): boolean =>
-  failureCount < 3 && FINAL[errorKind(error)] !== true
+  failureCount < 3 &&
+  FINAL[errorKind(error)] !== true &&
+  !(typeof error === "object" && error !== null && "_tag" in error && error._tag === "SchemaError")
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== "object" || value === null) return false

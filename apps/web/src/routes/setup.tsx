@@ -1,10 +1,12 @@
 import { setupStatusQuery } from "@audit/web-core/queries"
 import { createFileRoute, redirect } from "@tanstack/solid-router"
+import { strictSearch } from "../lib/search.ts"
 import { SetupPage } from "../sign-in.tsx"
 
 export const Route = createFileRoute("/setup")({
-  validateSearch: (search: Record<string, unknown>): { token?: string } =>
+  validateSearch: strictSearch<{ token?: string }>((search) =>
     typeof search["token"] === "string" ? { token: search["token"] } : {},
+  ),
   beforeLoad: async ({ context }) => {
     const status = await context.queryClient.fetchQuery(setupStatusQuery).catch(() => null)
     if (status?.needsSetup === false) throw redirect({ to: "/sign-in" })
