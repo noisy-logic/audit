@@ -12,10 +12,6 @@ interface CreatedTask {
   readonly id: string
   readonly title: string
 }
-interface CreatedDoc {
-  readonly id: string
-  readonly title: string
-}
 
 /** A fresh project with its first board and one task in the first column (Backlog). */
 const projectWithTask = async (page: Page, title: string) => {
@@ -94,23 +90,4 @@ test("Shift+F10 opens the task menu from the keyboard and Escape returns focus t
   await page.keyboard.press("Escape")
   await expect(menu).toHaveCount(0)
   await expect(card).toBeFocused()
-})
-
-test("right-clicking a doc tree row deletes the doc after confirmation", async ({ page }) => {
-  const key = randomProjectKey()
-  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
-    name: unique("Tree project"),
-  })
-  const title = unique("Tree doc")
-  await api<CreatedDoc>(page.request, "POST", "/api/docs", { parentId: project.id, title })
-  await page.goto(`/p/${key}/docs`)
-
-  const row = page.getByRole("treeitem", { name: title, exact: true })
-  await expect(row).toBeVisible()
-  await row.click({ button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click()
-
-  await expect(row).toHaveCount(0)
 })

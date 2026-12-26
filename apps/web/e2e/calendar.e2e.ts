@@ -377,3 +377,13 @@ test("the agenda's toolbar fits on one row at 1440 px, with the calendar list op
   const top = async (button: typeof today) => (await button.boundingBox())?.y ?? -1
   expect(Math.abs((await top(today)) - (await top(create)))).toBeLessThan(4)
 })
+
+test("the New event dialog creates the event", async ({ page }) => {
+  const eventTitle = unique("Dialog event")
+  await page.goto("/x/calendar/?new=1&view=agenda")
+  const eventDialog = page.getByRole("dialog")
+  await eventDialog.getByLabel("Title", { exact: true }).fill(eventTitle)
+  await eventDialog.locator("button[type=submit][form=event-form]").click()
+  await expect(eventDialog).toBeHidden()
+  await expect(page.getByText(eventTitle).first()).toBeVisible()
+})

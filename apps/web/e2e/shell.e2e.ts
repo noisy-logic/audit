@@ -1,22 +1,11 @@
 import { expect, test, type Page } from "@playwright/test"
-import {
-  BASE_URL,
-  CALENDAR_API,
-  OWNER_STATE,
-  api,
-  enableCalendar,
-  randomProjectKey,
-  unique,
-} from "./helpers.ts"
+import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
   readonly key: string
   readonly name: string
 }
-
-// The calendar's places in the shell are there only while it is on; a fresh workspace has it off.
-test.beforeEach(({ page }) => enableCalendar(page.request))
 
 /** The sidebar column; its width is the rail width when collapsed to icons. */
 const sidebarWidth = async (page: Page) => {
@@ -31,7 +20,7 @@ const createProject = (page: Page, label: string) =>
     name: unique(label),
   })
 
-/** Pins `projectIds` before the app loads, so they lead the sidebar's Projects group. */
+/** Pins `projectIds` before the app loads, so they lead the projects under Projects. */
 const pinProjects = (page: Page, projectIds: ReadonlyArray<string>) =>
   page.addInitScript((ids) => {
     window.localStorage.setItem("audit.sidebar.pins", JSON.stringify(ids))
@@ -41,39 +30,41 @@ const pinProjects = (page: Page, projectIds: ReadonlyArray<string>) =>
 const view = (page: Page, name: string) => page.getByRole("navigation", { name, exact: true })
 
 test("Ctrl+\\ collapses the sidebar to icons and the state survives a reload", async ({ page }) => {
-  await page.goto("/")
-  const docs = page.getByRole("link", { name: "Docs", exact: true }).first()
-  await expect(docs).toBeVisible()
+  const project = await createProject(page, "Rail project")
+  await page.goto(`/p/${project.key}/board`)
+  const board = view(page, "Project views").getByRole("link", { name: "Board", exact: true })
+  await expect(board).toBeVisible()
 
   await page.keyboard.press("Control+Backslash")
   await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(64)
   // The label is still the accessible name through the tooltip.
-  await expect(docs).toBeVisible()
+  await expect(board).toBeVisible()
 
   await page.reload()
   await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(64)
-  await expect(page.getByRole("link", { name: "Docs", exact: true }).first()).toBeVisible()
+  await expect(board).toBeVisible()
 
   await page.keyboard.press("Control+Backslash")
   await expect.poll(() => sidebarWidth(page)).toBeGreaterThan(200)
 })
 
 test("the sidebar width set with the keyboard survives a reload", async ({ page }) => {
-  await page.goto("/")
+  await page.goto("/projects")
   const handle = page.getByRole("separator", { name: "Resize sidebar" })
   await handle.focus()
   await page.keyboard.press("End")
-  await expect(handle).toHaveAttribute("aria-valuenow", "360")
+  await expect(handle).toHaveAttribute("aria-valuenow", "480")
   await page.reload()
-  await expect.poll(() => sidebarWidth(page)).toBeGreaterThanOrEqual(359)
+  await expect.poll(() => sidebarWidth(page)).toBeGreaterThanOrEqual(479)
   await page.getByRole("separator", { name: "Resize sidebar" }).focus()
   await page.keyboard.press("Home")
-  await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(221)
+  await expect.poll(() => sidebarWidth(page)).toBeLessThanOrEqual(201)
+  // 16 px a press.
   await page.keyboard.press("End")
   for (let step = 0; step < 10; step++) await page.keyboard.press("ArrowLeft")
   await expect(page.getByRole("separator", { name: "Resize sidebar" })).toHaveAttribute(
     "aria-valuenow",
-    "260",
+    "320",
   )
 })
 
@@ -91,8 +82,9 @@ test("opening a project slides to its view; Back returns to the workspace page",
 }) => {
   const project = await createProject(page, "Enter project")
   await pinProjects(page, [project.id])
-  await page.goto("/docs")
+  await page.goto("/projects")
 
+  // Pinned projects lead the projects listed under Projects.
   await view(page, "Workspace").getByRole("link", { name: project.name }).click()
   await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
   const projectViews = view(page, "Project views")
@@ -101,30 +93,25 @@ test("opening a project slides to its view; Back returns to the workspace page",
     "page",
   )
   await expect(view(page, "Workspace")).toHaveCount(0)
-  // The tab row is gone: the views live in the sidebar.
-  await projectViews.getByRole("link", { name: "List", exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/list$`))
 
   await page.getByRole("link", { name: "Back to workspace" }).click()
-  await expect(page).toHaveURL(/\/docs$/)
+  await expect(page).toHaveURL(/\/projects$/)
   await expect(
-    view(page, "Workspace").getByRole("link", { name: "Docs", exact: true }),
+    view(page, "Workspace").getByRole("link", { name: "All projects", exact: true }),
   ).toHaveAttribute("aria-current", "page")
   await expect(view(page, "Project views")).toHaveCount(0)
 
   // Browser Back returns to the project, and its view with it.
   await page.goBack()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/list$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
   await expect(view(page, "Project views")).toBeVisible()
 })
 
 test("a reload keeps the view of every section", async ({ page }) => {
   const project = await createProject(page, "Reload project")
   const cases: ReadonlyArray<readonly [string, string, string]> = [
-    [`/p/${project.key}/list`, "Project views", "List"],
-    ["/admin/members", "Admin console", "Members"],
-    ["/settings/notifications", "Settings", "Notifications"],
-    ["/x/calendar/", "Workspace", "Calendar"],
+    [`/p/${project.key}/board`, "Project views", "Board"],
+    ["/projects", "Workspace", "All projects"],
   ]
   for (const [path, name, current] of cases) {
     await page.goto(path)
@@ -138,39 +125,37 @@ test("a reload keeps the view of every section", async ({ page }) => {
 test("the breadcrumb switcher moves to another project on the same page", async ({ page }) => {
   const first = await createProject(page, "Switch from")
   const second = await createProject(page, "Switch to")
-  await page.goto(`/p/${first.key}/list`)
+  await page.goto(`/p/${first.key}/board`)
 
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
   await crumbs.getByRole("button", { name: "Switch project" }).click()
   await page.getByRole("menuitem", { name: new RegExp(second.key) }).click()
 
-  await expect(page).toHaveURL(new RegExp(`/p/${second.key}/list$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${second.key}/board$`))
   await expect(crumbs).toContainText(second.key)
-  await expect(view(page, "Project views").getByRole("link", { name: "List" })).toHaveAttribute(
+  await expect(view(page, "Project views").getByRole("link", { name: "Board" })).toHaveAttribute(
     "aria-current",
     "page",
   )
 })
 
-test("/ opens search and g then d goes to Docs, but not while typing", async ({ page }) => {
-  await page.goto("/inbox")
-  await expect(view(page, "Workspace")).toBeVisible()
+test("/ opens search and g then p goes to Projects, but not while typing", async ({ page }) => {
+  const project = await createProject(page, "Keys project")
+  await page.goto(`/p/${project.key}/board`)
+  await expect(view(page, "Project views")).toBeVisible()
 
   await page.locator("body").press("/")
-  const search = page.getByPlaceholder("Search or run a command…")
+  const search = page.getByRole("combobox", { name: "Search or run a command" })
   await expect(search).toBeFocused()
-  await page.keyboard.type("g d")
-  await expect(search).toHaveValue("g d")
-  await expect(page).toHaveURL(/\/inbox$/)
+  await page.keyboard.type("g p")
+  await expect(search).toHaveValue("g p")
+  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
   await page.keyboard.press("Escape")
   await expect(search).toBeHidden()
 
   await page.locator("body").press("g")
-  await page.keyboard.press("d")
-  await expect(page).toHaveURL(/\/docs$/)
-  await page.keyboard.press("g")
-  await page.keyboard.press("h")
-  await expect(page).toHaveURL(/\/$/)
+  await page.keyboard.press("p")
+  await expect(page).toHaveURL(/\/projects$/)
 })
 
 test("Enter in the palette opens the first result, even when results come slowly", async ({
@@ -201,7 +186,7 @@ test("Enter in the palette opens the first result, even when results come slowly
     await new Promise((resolve) => setTimeout(resolve, 800))
     await route.continue()
   })
-  await page.goto("/inbox")
+  await page.goto("/projects")
   await expect(view(page, "Workspace")).toBeVisible()
   await page.locator("body").press("Control+k")
   const search = page.getByRole("combobox", { name: "Search or run a command" })
@@ -216,17 +201,20 @@ test("Enter in the palette opens the first result, even when results come slowly
 test.describe("mobile shell", () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test("the bottom tab bar's More drawer navigates to Calendar", async ({ page }) => {
-    await page.goto("/")
+  test("the bottom tab bar's More drawer opens a project", async ({ page }) => {
+    const project = await createProject(page, "Drawer project")
+    await pinProjects(page, [project.id])
+    await page.goto("/projects")
     const primary = page.getByRole("navigation", { name: "Primary", exact: true })
     await expect(primary).toBeVisible()
 
     await primary.getByRole("button", { name: "More", exact: true }).click()
     const drawer = page.getByRole("dialog")
     await expect(drawer).toBeVisible()
-    await drawer.getByText("Calendar", { exact: true }).click()
+    await drawer.getByRole("link", { name: project.name }).click()
 
-    await expect(page).toHaveURL(/\/x\/calendar\/$/)
+    await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
+    await expect(drawer).toBeHidden()
   })
 
   test("in a project the drawer opens on the project's views", async ({ page }) => {
@@ -245,18 +233,16 @@ test.describe("mobile shell", () => {
       "aria-current",
       "page",
     )
-    await projectViews.getByRole("link", { name: "Calendar", exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`/x/calendar/\\?project=${project.key}$`))
-    await expect(drawer).toBeHidden()
+    await drawer.getByRole("link", { name: "Back to workspace" }).click()
+    await expect(drawer.getByRole("navigation", { name: "Workspace" })).toBeVisible()
   })
 })
 
-test("home, the calendar and the sidebar hold still while they load, first and again", async ({
+test("the projects page, a board and the sidebar hold still while they load, first and again", async ({
   page,
   browser,
 }) => {
   test.setTimeout(120_000)
-  // Something in every section of Home, the sidebar's Recents and the calendar's task row.
   const me = await api<{ userId: string }>(page.request, "GET", "/api/me")
   const project = await createProject(page, "Steady")
   const boards = await api<ReadonlyArray<{ id: string }>>(
@@ -272,37 +258,6 @@ test("home, the calendar and the sidebar hold still while they load, first and a
       dueAt: new Date(Date.now() + days * 86_400_000).toISOString(),
       assignees: [me.userId],
     })
-  }
-  const calendars = await api<ReadonlyArray<{ id: string; projectId: string | null }>>(
-    page.request,
-    "GET",
-    `${CALENDAR_API}/calendars`,
-  )
-  const calendar = calendars.find((candidate) => candidate.projectId === project.id)
-  if (calendar === undefined) throw new Error("the project has no calendar")
-  const start = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000)
-  await api(page.request, "POST", `${CALENDAR_API}/calendars/${calendar.id}/events`, {
-    title: unique("Steady event"),
-    startsAt: start.toISOString(),
-    endsAt: new Date(start.getTime() + 3_600_000).toISOString(),
-    allDay: false,
-    timezone: "UTC",
-    rrule: null,
-    location: "",
-    description: null,
-    attendees: [],
-    reminders: [],
-  })
-  for (let index = 0; index < 3; index++) {
-    const doc = await api<{ id: string }>(page.request, "POST", "/api/docs", {
-      parentId: project.id,
-      title: unique("Steady doc"),
-    })
-    const recorded = await page.request.post("/api/search/recent", {
-      data: { entityId: doc.id },
-      headers: { origin: BASE_URL },
-    })
-    expect(recorded.ok()).toBe(true)
   }
 
   const context = await browser.newContext({
@@ -335,7 +290,7 @@ test("home, the calendar and the sidebar hold still while they load, first and a
     })
   }
   try {
-    for (const path of ["/", "/x/calendar/", "/inbox"]) {
+    for (const path of ["/projects", `/p/${project.key}/board`]) {
       expect
         .soft(await shifted(() => target.goto(path)), `first load of ${path}`)
         .toBeLessThan(0.01)

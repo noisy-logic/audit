@@ -259,8 +259,11 @@ export const BoardCard = (props: BoardCardProps) => {
         <div
           class={cx(
             "group/edge absolute inset-y-0 -start-2.5 z-10 flex w-5 items-start pt-3",
-            "[&>*]:opacity-0 hover:[&>*]:opacity-100 has-focus-visible:[&>*]:opacity-100 pointer-coarse:[&>*]:opacity-100",
-            (props.selecting || props.selected) && "[&>*]:opacity-100",
+            "[&>*]:opacity-0 hover:[&>*]:opacity-100 has-focus-visible:[&>*]:opacity-100",
+            // Touch has no hover: the box waits until something is selected (from a card's menu).
+            props.selecting || props.selected
+              ? "[&>*]:opacity-100"
+              : "pointer-coarse:pointer-events-none",
           )}
         >
           {props.select}

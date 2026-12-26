@@ -35,11 +35,12 @@ export const api = async <T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   data?: unknown,
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<T> => {
   const response = await request.fetch(path, {
     method,
     data,
-    headers: { origin: BASE_URL },
+    headers: { origin: BASE_URL, ...headers },
   })
   if (!response.ok()) {
     throw new Error(`${method} ${path} failed: ${response.status()} ${await response.text()}`)
@@ -55,7 +56,15 @@ export const CALENDAR_API = "/api/components/calendar"
  * it on again when it already is changes nothing.
  */
 export const enableCalendar = async (request: APIRequestContext): Promise<void> => {
-  await api(request, "POST", "/api/admin/components/calendar/enable", { password: OWNER.password })
+  const { proof } = await api<{ readonly proof: string }>(
+    request,
+    "POST",
+    "/api/auth/reauthenticate",
+    { action: "components.manage", password: OWNER.password },
+  )
+  await api(request, "POST", "/api/admin/components/calendar/enable", undefined, {
+    "reauth-proof": proof,
+  })
 }
 
 /** The bundled assistant's routes. */
@@ -68,13 +77,13 @@ export const enableAssistant = async (request: APIRequestContext): Promise<void>
   await api(request, "POST", "/api/admin/components/assistant/enable", { password: OWNER.password })
 }
 
-/** Signs the browser in through the login form and waits for the app shell. */
+/** Signs the browser in through the sign-in form and waits for the first screen, Projects. */
 export const signIn = async (page: Page, email: string, password: string) => {
-  await page.goto("/login")
+  await page.goto("/sign-in")
   await page.getByLabel("Email", { exact: true }).fill(email)
   await page.getByLabel("Password", { exact: true }).fill(password)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/projects$/)
 }
 
 /** A ProseMirror document with one paragraph, the body shape chat messages and docs use. */

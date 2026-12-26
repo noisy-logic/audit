@@ -45,7 +45,8 @@ import { WorkspaceMark } from "./shell/workspace-mark.tsx"
 const AuthLayout = (props: {
   title: string
   description?: JSX.Element
-  children: JSX.Element
+  /** The form; a page that only says something (sign-up closed) has none. */
+  children?: JSX.Element
   footer?: JSX.Element
 }) => {
   const status = useQuery(() => setupStatusQuery)
@@ -74,9 +75,11 @@ const AuthLayout = (props: {
             <p class="text-base text-fg-subtle text-balance">{props.description}</p>
           </Show>
         </header>
-        <div class={cx(layer.tray, "p-1.5")}>
-          <div class={cx(layer.panel, "flex flex-col gap-4 p-5")}>{props.children}</div>
-        </div>
+        <Show when={props.children}>
+          <div class={cx(layer.tray, "p-1.5")}>
+            <div class={cx(layer.panel, "flex flex-col gap-4 p-5")}>{props.children}</div>
+          </div>
+        </Show>
         <Show when={props.footer}>
           <div class="flex flex-col items-center gap-1 text-sm text-fg-subtle">{props.footer}</div>
         </Show>
@@ -118,6 +121,7 @@ const fieldLabel = (kind: "email" | "password" | "text") =>
 
 export const SignInPage = (props: { redirect?: string; error?: string }) => {
   const queryClient = useQueryClient()
+  const status = useQuery(() => setupStatusQuery)
   const [state, setState] = createSignal<SignInState>({ _tag: "Loading" })
   const flow = createSignInFlow(liveSignInDeps(), setState)
   onMount(() => void flow.start(props.error))
@@ -181,7 +185,17 @@ export const SignInPage = (props: { redirect?: string; error?: string }) => {
           description={state()._tag === "Redirecting" ? t`Taking you to ${label()}…` : undefined}
           footer={
             <Show when={state()._tag === "Choose"}>
-              <span>{t`New here? Ask someone in the workspace for an invite link.`}</span>
+              <Show
+                when={status.data?.signupOpen}
+                fallback={<span>{t`New here? Ask someone in the workspace for an invite link.`}</span>}
+              >
+                <span>
+                  {t`New here?`}{" "}
+                  <a href="/signup" class={cx(link, "font-normal")}>
+                    {t`Create an account`}
+                  </a>
+                </span>
+              </Show>
             </Show>
           }
         >
@@ -254,10 +268,7 @@ const Methods = (props: {
           >
             <For each={method().fields}>
               {(field) => (
-                <Field
-                  label={fieldLabel(field.kind)}
-                  error={field.kind === "password" ? props.problem : undefined}
-                >
+                <Field label={fieldLabel(field.kind)}>
                   <Input
                     name={field.name}
                     type={field.kind === "text" ? "text" : field.kind}
@@ -267,6 +278,12 @@ const Methods = (props: {
                 </Field>
               )}
             </For>
+            {/* About the pair, not one field: an alert, read out as soon as it shows. */}
+            <Show when={props.problem}>
+              <p role="alert" class="text-sm text-danger">
+                {props.problem}
+              </p>
+            </Show>
             <Button type="submit" variant="primary" size="lg" loading={props.busy} class="w-full">
               {t`Sign in`}
             </Button>
@@ -392,6 +409,7 @@ const SecondStep = (props: {
 }
 
 export const ForgotPasswordPage = () => {
+  const status = useQuery(() => setupStatusQuery)
   const [sent, setSent] = createSignal(false)
   const [pending, setPending] = createSignal(false)
   const [failed, setFailed] = createSignal<string>()
@@ -415,41 +433,138 @@ export const ForgotPasswordPage = () => {
       setPending(false)
     }
   }
+  const back = (
+    <a href="/sign-in" class={cx(link, "font-normal")}>
+      {t`Back to sign in`}
+    </a>
+  )
+  // A server that sends no email says so first, rather than promising a link that never comes.
   return (
-    <AuthLayout
-      title={t`Reset your password`}
-      description={
-        sent()
-          ? t`If an account uses that address, a link to set a new password is on its way. It works for one hour.`
-          : t`Enter your account's email and we'll send you a link.`
-      }
-      footer={
-        <a href="/sign-in" class={cx(link, "font-normal")}>
-          {t`Back to sign in`}
-        </a>
+    <Show
+      when={status.data?.emailEnabled !== false}
+      fallback={
+        <AuthLayout
+          title={t`Password reset by email is off`}
+          description={t`Ask the workspace owner to set a new password for you.`}
+          footer={back}
+        />
       }
     >
-      <Show
-        when={!sent()}
-        fallback={
-          <LinkButton
-            href="/sign-in"
-            variant="primary"
-            size="lg"
-            class="w-full"
-          >{t`Back to sign in`}</LinkButton>
+      <AuthLayout
+        title={t`Reset your password`}
+        description={
+          sent()
+            ? t`If an account uses that address, a link to set a new password is on its way. It works for one hour.`
+            : t`Enter your account's email and we'll send you a link.`
         }
+        footer={back}
       >
-        <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-          <Field label={t`Email`} error={failed()}>
-            <Input name="email" type="email" autocomplete="email" required />
-          </Field>
-          <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
-            {t`Send the link`}
-          </Button>
-        </form>
-      </Show>
-    </AuthLayout>
+        <Show
+          when={!sent()}
+          fallback={
+            <LinkButton href="/sign-in" variant="primary" size="lg" class="w-full">
+              {t`Back to sign in`}
+            </LinkButton>
+          }
+        >
+          <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+            <Field label={t`Email`} error={failed()}>
+              <Input name="email" type="email" autocomplete="email" required />
+            </Field>
+            <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
+              {t`Send the link`}
+            </Button>
+          </form>
+        </Show>
+      </AuthLayout>
+    </Show>
+  )
+}
+
+/**
+ * Asking to join: a name and an address. Whether it is allowed is the workspace's sign-up policy;
+ * the answer says what happens next (an email, or an administrator's decision).
+ */
+export const SignupPage = () => {
+  const status = useQuery(() => setupStatusQuery)
+  const [answer, setAnswer] = createSignal<"email" | "approval" | "closed">()
+  const [pending, setPending] = createSignal(false)
+  const [failed, setFailed] = createSignal<string>()
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault()
+    const form = event.currentTarget as HTMLFormElement
+    const name = text(form, "name")
+    setPending(true)
+    setFailed(undefined)
+    try {
+      const result = await callApi((api) =>
+        api.signup.signup({
+          payload: { email: text(form, "email"), ...(name === "" ? {} : { name }) },
+        }),
+      )
+      setAnswer(result.delivery)
+    } catch (error) {
+      if (errorKind(error) === "forbidden") setAnswer("closed")
+      else
+        setFailed(
+          errorKind(error) === "rateLimited"
+            ? t`Too many attempts. Wait a minute and try again.`
+            : errorKind(error) === "network"
+              ? t`Cannot reach the server. Check your connection.`
+              : t`Check the address and try again.`,
+        )
+    } finally {
+      setPending(false)
+    }
+  }
+  const back = (
+    <a href="/sign-in" class={cx(link, "font-normal")}>
+      {t`Back to sign in`}
+    </a>
+  )
+  return (
+    <Switch>
+      <Match when={answer() === "email"}>
+        <AuthLayout
+          title={t`Check your email`}
+          description={t`A link to finish joining is on its way. Open it on this device.`}
+          footer={back}
+        />
+      </Match>
+      <Match when={answer() === "approval"}>
+        <AuthLayout
+          title={t`Request received`}
+          description={t`An administrator will look at it. You will get the link to join once it is approved.`}
+          footer={back}
+        />
+      </Match>
+      <Match when={answer() === "closed" || status.data?.signupOpen === false}>
+        <AuthLayout
+          title={t`Sign-up is closed`}
+          description={t`People join this workspace by invitation. Ask someone in it for an invite.`}
+          footer={back}
+        />
+      </Match>
+      <Match when={status.data !== undefined}>
+        <AuthLayout
+          title={t`Create an account`}
+          description={t`Only some email domains may join.`}
+          footer={back}
+        >
+          <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+            <Field label={t`Your name`} help={t`Optional.`}>
+              <Input name="name" autocomplete="name" maxLength={FIELD_LIMITS.personName} />
+            </Field>
+            <Field label={t`Email`} error={failed()}>
+              <Input name="email" type="email" autocomplete="email" required />
+            </Field>
+            <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
+              {t`Create account`}
+            </Button>
+          </form>
+        </AuthLayout>
+      </Match>
+    </Switch>
   )
 }
 
@@ -496,9 +611,9 @@ export const ResetPasswordPage = (props: { token?: string }) => {
         }
       >
         <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-          <PasswordField error={failed()} />
+          <PasswordField label={t`New password`} error={failed()} />
           <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
-            {t`Save the password`}
+            {t`Change password`}
           </Button>
         </form>
       </Show>
@@ -519,10 +634,10 @@ const signInAfter = async (email: string, password: string) => {
   enter(result?._tag === "SignedIn" ? "/" : "/sign-in")
 }
 
-const PasswordField = (props: { error?: string }) => {
+const PasswordField = (props: { error?: string; label?: string }) => {
   const minimum = FIELD_LIMITS.passwordMin
   return (
-    <Field label={t`Password`} help={t`At least ${minimum} characters.`} error={props.error}>
+    <Field label={props.label ?? t`Password`} help={t`At least ${minimum} characters.`} error={props.error}>
       <Input
         name="password"
         type="password"
@@ -642,17 +757,29 @@ export const JoinPage = (props: { token: string }) => {
   }
 
   return (
-    <AuthLayout
-      title={preview.data ? t`Join ${preview.data.workspaceName}` : t`Join the workspace`}
-      description={
-        preview.isError
-          ? t`This invite has expired or was already used. Ask for a new one.`
-          : preview.data
-            ? t`You are invited as ${preview.data.email}.`
-            : t`Checking the invite…`
+    <Show
+      when={!preview.isError}
+      fallback={
+        <AuthLayout
+          title={t`Invite unavailable`}
+          description={t`This invite has expired or was already used. Ask for a new one.`}
+          footer={
+            <a href="/sign-in" class={cx(link, "font-normal")}>
+              {t`Back to sign in`}
+            </a>
+          }
+        />
       }
     >
+    <AuthLayout
+      title={preview.data ? t`Join ${preview.data.workspaceName}` : t`Join the workspace`}
+      description={preview.data ? undefined : t`Checking the invite…`}
+    >
       <form class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+        {/* The address is the invite's: shown so the person knows which account they create. */}
+        <Field label={t`Email`}>
+          <Input name="email" type="email" value={preview.data?.email ?? ""} readOnly />
+        </Field>
         <Field label={t`Your name`}>
           <Input name="name" autocomplete="name" maxLength={FIELD_LIMITS.personName} required />
         </Field>
@@ -665,9 +792,10 @@ export const JoinPage = (props: { token: string }) => {
           disabled={!preview.isSuccess}
           class="w-full"
         >
-          {t`Join workspace`}
+          {t`Create account and join`}
         </Button>
       </form>
     </AuthLayout>
+    </Show>
   )
 }

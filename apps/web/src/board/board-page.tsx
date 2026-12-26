@@ -852,7 +852,14 @@ const BoardScreen = (props: BoardPageProps & { project: ProjectSummary; boardId:
                               open={props.search().task === Number(taskNumber(card().key))}
                               carried={drag.state()?.ids.includes(id) === true}
                               editable={editable()}
-                              menu={() => taskMenu(card())}
+                              menu={() => [
+                                {
+                                  label: selected().has(id) ? t`Deselect` : t`Select`,
+                                  onSelect: () => toggleSelected(id, !selected().has(id)),
+                                },
+                                { type: "separator" as const },
+                                ...taskMenu(card()),
+                              ]}
                               onMenuOpen={() => prefetchMenu(id)}
                               onOpen={() => {
                                 if (!drag.consumedClick()) openTask(card().key)

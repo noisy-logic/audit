@@ -16,9 +16,6 @@ const launchOptions =
 /** The specs that draw the graph view, which needs WebGL 2. */
 const GRAPH = "graph*.e2e.ts"
 
-/** The specs that need no account: the page shown while the interface is rebuilt, and the API. */
-const PUBLIC = "rebuilding.e2e.ts"
-
 const signedIn = {
   ...devices["Desktop Chrome"],
   // Relative to the working directory (`apps/web`), where the runner invokes Playwright.
@@ -48,10 +45,9 @@ export default defineConfig({
       name: "setup",
       testMatch: "setup.e2e.ts",
     },
-    { name: "public", testMatch: PUBLIC, use: devices["Desktop Chrome"] },
     {
       name: "chromium",
-      testIgnore: ["setup.e2e.ts", GRAPH, PUBLIC, ...PENDING_SPECS],
+      testIgnore: ["setup.e2e.ts", GRAPH, ...PENDING_SPECS],
       dependencies: ["setup"],
       use: signedIn,
     },

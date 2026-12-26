@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, enableCalendar, paragraph, randomProjectKey, unique } from "./helpers.ts"
+import { api, paragraph, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -22,15 +22,10 @@ test("a card dragged to another column stays there after reload", async ({ page 
   await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).press("Enter")
 
   const card = todo.getByRole("button", { name: title, exact: true })
-  // `has` locators resolve inside each candidate card, so anchor the title match at the page.
-  const handle = todo
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: title, exact: true }) })
-    .getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
   await expect(card).toBeVisible()
 
-  // Pointer drag: dnd-kit's pointer sensor needs movement past its activation distance.
-  const from = await handle.boundingBox()
+  // The whole card drags, once the pointer moves past a few pixels.
+  const from = await card.boundingBox()
   const to = await inProgress.boundingBox()
   if (from === null || to === null) throw new Error("board columns are not laid out")
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
@@ -79,22 +74,15 @@ test("every way to start a new task creates it", async ({ page }) => {
   await page.getByRole("option", { name: "Create task", exact: true }).click()
   await createInDialog(unique("From the palette"))
 
-  // Home's New task menu.
-  await page.goto("/")
-  await page.getByRole("button", { name: "New task", exact: true }).click()
-  await page.getByRole("menuitem", { name: new RegExp(`${key}`) }).click()
-  await createInDialog(unique("From home"))
-
   // Quick add in the column.
+  await page.goto(`/p/${key}/board`)
   const quick = unique("From quick add")
   await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).fill(quick)
   await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).press("Enter")
   await expect(todo.getByRole("button", { name: quick, exact: true })).toBeVisible()
 })
 
-test("the create dialogs of projects, chat and calendar create what they say", async ({ page }) => {
-  await enableCalendar(page.request)
-  // New project.
+test("the New project dialog creates the project", async ({ page }) => {
   const key = randomProjectKey()
   const projectName = unique("Dialog project")
   await page.goto("/projects?new=1")
@@ -105,46 +93,6 @@ test("the create dialogs of projects, chat and calendar create what they say", a
   await expect(projectDialog).toBeHidden()
   await page.goto(`/p/${key}/board`)
   await expect(page.getByRole("region", { name: "To do", exact: true })).toBeVisible()
-
-  // New channel.
-  const channelName = unique("dialog room").toLowerCase().replaceAll(" ", "-")
-  await page.goto("/chat")
-  await page.getByRole("button", { name: "New channel", exact: true }).click()
-  const channelDialog = page.getByRole("dialog", { name: "New channel", exact: true })
-  await channelDialog.getByLabel("Name", { exact: true }).fill(channelName)
-  await channelDialog.getByRole("button", { name: "Create channel", exact: true }).click()
-  await expect(channelDialog).toBeHidden()
-  await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/)
-
-  // Create task from a message.
-  const messageText = unique("Turn me into a task")
-  const composer = page.getByRole("textbox", { name: /^Message / })
-  await composer.click()
-  await page.keyboard.type(messageText)
-  await page.keyboard.press("Enter")
-  const message = page.getByRole("article").filter({ hasText: messageText }).first()
-  await message.click({ button: "right" })
-  await page.getByRole("menuitem", { name: "Create task", exact: true }).click()
-  const taskDialog = page.getByRole("dialog", { name: "Create task from message", exact: true })
-  await taskDialog.getByRole("combobox", { name: "Project" }).click()
-  await page.getByRole("option", { name: new RegExp(projectName) }).click()
-  // The project list is still closing: its options would match too.
-  await expect(page.getByRole("option")).toHaveCount(0)
-  await taskDialog.getByRole("combobox", { name: "Board" }).click()
-  await page.getByRole("option").first().click()
-  await taskDialog.getByRole("button", { name: "Create task", exact: true }).click()
-  await expect(taskDialog).toBeHidden()
-  await page.goto(`/p/${key}/board`)
-  await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
-
-  // New event.
-  const eventTitle = unique("Dialog event")
-  await page.goto("/x/calendar/?new=1&view=agenda")
-  const eventDialog = page.getByRole("dialog")
-  await eventDialog.getByLabel("Title", { exact: true }).fill(eventTitle)
-  await eventDialog.locator("button[type=submit][form=event-form]").click()
-  await expect(eventDialog).toBeHidden()
-  await expect(page.getByText(eventTitle).first()).toBeVisible()
 })
 
 test("a keyboard drag announces the column the card lands in and keeps focus on its grip", async ({
@@ -170,7 +118,7 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
 
   await grip.focus()
   await page.keyboard.press("Space")
-  const live = page.locator("[id^='DndLiveRegion']")
+  const live = page.locator("[data-announcer]")
   await expect(live).toContainText(`${taskKey} is over To do, position`)
   // The drag listens for arrow keys a moment after the lift.
   await page.waitForTimeout(250)
@@ -247,8 +195,8 @@ test("a missing task says so at once, and a key in any case leads to the project
   await expect(page.getByText("Task not found.")).toBeVisible({ timeout: 3_000 })
   expect(missing.length).toBeLessThanOrEqual(2)
 
-  await page.goto(`/p/${key.toLowerCase()}/list`)
-  await expect(page).toHaveURL(new RegExp(`/p/${key}/list$`))
+  await page.goto(`/p/${key.toLowerCase()}/board`)
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/board$`))
   await page.goto(`/p/${key}`)
   await expect(page).toHaveURL(new RegExp(`/p/${key}/board$`))
 })
@@ -317,11 +265,13 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).not.toHaveAttribute("data-card-title", "")
 
-  // Collapsing a column keeps focus on its toggle.
-  await todo.getByRole("button", { name: "Collapse To do", exact: true }).click()
+  // Collapsing a column from its menu leaves focus on the folded column; expanding it brings
+  // focus back to the column's menu.
+  await todo.getByRole("button", { name: "To do options", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Collapse", exact: true }).click()
   await expect(page.getByRole("button", { name: "Expand To do", exact: true })).toBeFocused()
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("button", { name: "Collapse To do", exact: true })).toBeFocused()
+  await expect(todo.getByRole("button", { name: "To do options", exact: true })).toBeFocused()
 })
 
 test("a card dropped in the middle of an empty column lands in it", async ({ page }) => {
