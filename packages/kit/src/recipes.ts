@@ -213,6 +213,8 @@ export const page = {
   settings: "max-w-settings",
   form: "max-w-form",
   title: "text-3xl font-semibold text-fg-strong",
+  /** The title of a compact header (a board), on its 36 px row. */
+  compactTitle: "text-lg font-semibold text-fg-strong",
   description: "text-lg text-fg-subtle",
 }
 

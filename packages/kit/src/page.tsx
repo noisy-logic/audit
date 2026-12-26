@@ -10,48 +10,96 @@ import { useStrings } from "./strings.tsx"
 
 export type PageHeaderProps = {
   title: JSX.Element
-  /** 24 px glyph before the title. */
+  /** 24 px glyph before the title (20 px when compact). */
   icon?: Icon
+  /** How many the page lists ("12"), muted beside the title; a short `subtitle` takes its place. */
+  count?: JSX.Element
+  /** One short line beside the title, where a list page has its count. */
+  subtitle?: JSX.Element
+  /** A longer explanation under the row; directory and settings pages only, never compact. */
   description?: JSX.Element
-  /** Buttons at the top right: secondary first, primary last, 40 px. */
+  /** At the end of the row: secondary first, primary last, 36 px like every control in it. */
   actions?: JSX.Element
   /** A badge after the title (status, version). */
   badge?: JSX.Element
+  /**
+   * `compact`: one 36 px row with an 18 px title for a page whose content needs the height (a
+   * board), `toolbar` between the title and the actions.
+   */
+  size?: "base" | "compact"
+  /** Compact only: the page's own controls (search, filters), given the room the row has left. */
+  toolbar?: JSX.Element
   class?: string
 }
 
-/** The head of a directory page: 30 px semibold title, 16 px muted description, no rule under it. */
-export const PageHeader = (props: PageHeaderProps) => (
-  <header class={cx("flex items-start justify-between gap-4", props.class)}>
-    <div class="min-w-0">
-      <div class="flex min-w-0 items-center gap-1.5">
-        <Show when={props.icon}>
-          {(icon) => {
-            const Glyph = icon()
-            return <Glyph size={24} aria-hidden="true" class="shrink-0 text-fg-subtle" />
-          }}
+/**
+ * The head of every page: title, its count or a short subtitle, and the actions in one row; 36 px
+ * controls in it, pills keep their own height and sit on the row's centre. No rule under it.
+ */
+export const PageHeader = (props: PageHeaderProps) => {
+  const compact = () => props.size === "compact"
+  return (
+    <header class={cx("flex min-w-0 flex-col gap-1.5", props.class)}>
+      <div
+        class={cx(
+          "flex min-h-9 min-w-0 flex-wrap items-center",
+          compact() ? "gap-x-3 gap-y-2" : "gap-x-4 gap-y-3",
+        )}
+      >
+        <div class={cx("flex min-w-0 items-baseline", compact() ? "gap-2" : "gap-2.5")}>
+          <Show when={props.icon}>
+            {(icon) => {
+              const Glyph = icon()
+              return (
+                <Glyph
+                  size={compact() ? 20 : 24}
+                  aria-hidden="true"
+                  class="shrink-0 self-center text-fg-subtle"
+                />
+              )
+            }}
+          </Show>
+          {/* The page heading: focus lands on it after a navigation (`data-route-focus`). */}
+          <h1
+            class={cx(
+              compact() ? page.compactTitle : page.title,
+              "min-w-0 break-words outline-none",
+              compact() && "truncate",
+            )}
+            tabIndex={-1}
+            data-route-focus=""
+            dir="auto"
+          >
+            {props.title}
+          </h1>
+          <Show when={props.badge}>
+            <span class="shrink-0 self-center">{props.badge}</span>
+          </Show>
+          <Show when={props.count ?? props.subtitle}>
+            <span
+              class={cx(
+                compact() ? "text-base" : "text-lg",
+                "min-w-0 truncate text-fg-subtle",
+                props.count !== undefined && "shrink-0 tabular-nums",
+              )}
+            >
+              {props.count ?? props.subtitle}
+            </span>
+          </Show>
+        </div>
+        <Show when={compact() && props.toolbar}>
+          <div class="flex min-w-0 flex-1 items-center">{props.toolbar}</div>
         </Show>
-        {/* The page heading: focus lands on it after a navigation (`data-route-focus`). */}
-        <h1
-          class={cx(page.title, "min-w-0 break-words outline-none")}
-          tabIndex={-1}
-          data-route-focus=""
-        >
-          {props.title}
-        </h1>
-        <Show when={props.badge}>
-          <span class="ms-1.5 shrink-0 self-center">{props.badge}</span>
+        <Show when={props.actions}>
+          <div class="ms-auto flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
         </Show>
       </div>
-      <Show when={props.description}>
-        <p class={cx(page.description, "mt-1.5")}>{props.description}</p>
+      <Show when={!compact() && props.description}>
+        <p class={page.description}>{props.description}</p>
       </Show>
-    </div>
-    <Show when={props.actions}>
-      <div class="flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
-    </Show>
-  </header>
-)
+    </header>
+  )
+}
 
 export type Sibling = { id: string; label: string; href: string }
 

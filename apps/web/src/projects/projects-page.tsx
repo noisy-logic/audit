@@ -97,12 +97,11 @@ export const ProjectsPage = (props: {
     <div class={cx(page.frame, page.directory, "flex flex-col gap-6")}>
       <PageHeader
         title={t`Projects`}
-        description={t`Every project you can see, with its board of tasks.`}
+        count={projects.isPending ? undefined : visible().length}
         actions={
           <Show when={canCreate()}>
             <Button
               variant="primary"
-              size="lg"
               icon={Plus}
               collapse
               onClick={() => props.onCreatingChange(true)}
@@ -146,6 +145,7 @@ export const ProjectsPage = (props: {
           <section class={layer.tray} aria-label={t`Projects`}>
             <div class="px-3 py-2.5">
               <FilterBar
+                size="base"
                 search={search()}
                 onSearchChange={setSearch}
                 searchLabel={t`Search projects`}

@@ -32,7 +32,7 @@ export type FilterBarProps = {
     value: string
     onChange: (value: string) => void
   }
-  /** 26 px inside cards, 36 px at page level. */
+  /** The search: 26 px inside cards, 36 px at page level beside 36 px buttons; pills stay 26 px. */
   size?: "sm" | "base"
   /** Right after the filters (a count, saved views). */
   after?: JSX.Element
@@ -76,8 +76,8 @@ export const FilterBar = (props: FilterBarProps) => {
             set(filter.id, toggled(props.active[filter.id] ?? [], option.value, on)),
         }))
   const applied = () => props.filters.filter((filter) => (props.active[filter.id] ?? []).length > 0)
-  const pillHeight = () =>
-    props.size === "base" ? "h-9 touch-hit" : "h-6.5 pointer-coarse:h-7 touch-hit"
+  // Pills keep their own height in a 36 px toolbar too, centred on its row.
+  const pillHeight = "h-6.5 pointer-coarse:h-7 touch-hit"
   return (
     <div class={cx("flex flex-wrap items-center gap-2", props.class)} role="search">
       <Show when={props.views}>
@@ -112,7 +112,7 @@ export const FilterBar = (props: FilterBarProps) => {
           <button
             {...trigger}
             type="button"
-            class={cx(dashedPill, pillHeight(), "px-2.5 text-sm hover:bg-tint hover:text-fg")}
+            class={cx(dashedPill, pillHeight, "px-2.5 text-sm hover:bg-tint hover:text-fg")}
           >
             <Plus size={12} aria-hidden="true" />
             {strings.addFilter}
@@ -127,7 +127,7 @@ export const FilterBar = (props: FilterBarProps) => {
               .map((option) => option.label)
               .join(", ")
           return (
-            <span class={cx(badge("neutral"), pillHeight(), "gap-0 p-0 text-sm")}>
+            <span class={cx(badge("neutral"), pillHeight, "gap-0 p-0 text-sm")}>
               <Menu
                 entries={valueEntries(filter)}
                 trigger={(trigger) => (

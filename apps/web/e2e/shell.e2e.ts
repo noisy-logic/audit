@@ -356,8 +356,8 @@ test("a toolbar gives up its search's width before it wraps, and Filter holds st
   await filter.click()
   await page.getByRole("menuitem", { name: "Priority" }).click()
   await page.getByRole("menuitemradio", { name: "Urgent" }).click()
-  await expect(page.getByRole("button", { name: /^Remove Priority/ })).toBeVisible()
   await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Remove Priority/ })).toBeVisible()
   expect((await filter.boundingBox())?.x).toBe(before?.x)
 
   let wrapped = false
