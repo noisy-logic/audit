@@ -177,6 +177,17 @@ test("closing moves the task as the component for the tracker; reopening moves i
   expect(
     trail.some((entry) => entry.row.includes("github") && entry.row.includes(mia.userId)),
   ).toBe(true)
+  // The reason names the item for who may see it, and only "a linked item" for the others.
+  const reason = async (person: Member) =>
+    (
+      await github.json<{ activity: Array<{ action: string; reason?: string }> }>(
+        "GET",
+        `/api/tasks/${task.id}`,
+        person.cookie,
+      )
+    ).activity.find((entry) => entry.action === "task.moved")?.reason
+  expect(await reason(mia)).toBe("GitHub: Close me was closed")
+  expect(await reason(bo)).toBe("GitHub: a linked item was closed")
   fake.touch(item, { state: "OPEN" })
   await fake.deliver("issues", payload(vault, item, "reopened"))
   await settle(task.id, (now) => now.columnId === start)

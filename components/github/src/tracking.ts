@@ -26,12 +26,14 @@ import type {
   TaskSummary,
 } from "@audit/component-sdk/server"
 import { createHash } from "node:crypto"
+import type { LocalizedText } from "@audit/component-sdk/manifest"
 import type { Accounts } from "./accounts.ts"
 import type { Apps } from "./apps.ts"
 import { type Credential, endpoints } from "./client.ts"
 import { formatKey, parseAddress, type RepoName } from "./keys.ts"
 import type { Policy } from "./policy.ts"
 import { pathOf, type Repositories, type RestRepository } from "./repositories.ts"
+import { LINK } from "./events.ts"
 import type { Visibility } from "./visibility.ts"
 
 export const TRACK_JOB = "track"
@@ -95,6 +97,25 @@ interface RestIssue {
 }
 
 const finished = (state: ItemState | null) => state === "closed" || state === "merged"
+
+/** Why a task moved, by the state its item reached; `{link}` names the item per reader. */
+const REASONS: Readonly<Record<ItemState, LocalizedText>> = {
+  merged: {
+    en: "GitHub: {link} was merged",
+    es: "GitHub: {link} se fusionó",
+    "pt-BR": "GitHub: {link} foi mesclado",
+  },
+  closed: {
+    en: "GitHub: {link} was closed",
+    es: "GitHub: {link} se cerró",
+    "pt-BR": "GitHub: {link} foi fechado",
+  },
+  open: {
+    en: "GitHub: {link} was reopened",
+    es: "GitHub: {link} se reabrió",
+    "pt-BR": "GitHub: {link} foi reaberto",
+  },
+}
 
 /** The member directory's most people per search. */
 const AUDIENCE = 50
@@ -493,7 +514,7 @@ export class Tracking {
       ) {
         return null
       }
-      const { person } = closing[0]!
+      const { person, row, seen } = closing[0]!
       const columns = await this.host.tasks.columns(person.userId, task.boardId)
       if (columns === null) return "task_access"
       const target = await this.finishColumn(
@@ -504,7 +525,7 @@ export class Tracking {
       if (target === null) return "no_column"
       if (target.id === task.columnId) return null
       const from = columns.find((column) => column.id === task.columnId)
-      await this.moveTo(taskId, person, target.id, {
+      await this.moveTo(taskId, person, target.id, row.url, REASONS[seen.state], {
         id: task.columnId,
         category: from?.category ?? null,
       })
@@ -518,7 +539,7 @@ export class Tracking {
       tracking.previous_category === null
     )
       return null
-    const { person } = reopening[0]!
+    const { person, row } = reopening[0]!
     const columns = await this.host.tasks.columns(person.userId, task.boardId)
     if (columns === null) return "task_access"
     const back =
@@ -527,7 +548,7 @@ export class Tracking {
           column.id === tracking.previous_column && column.category === tracking.previous_category,
       ) ?? columns.find((column) => column.category === tracking.previous_category)
     if (back === undefined) return "no_column"
-    await this.moveTo(taskId, person, back.id, null)
+    await this.moveTo(taskId, person, back.id, row.url, REASONS.open, null)
     return null
   }
 
@@ -563,6 +584,8 @@ export class Tracking {
     taskId: string,
     person: Person,
     columnId: string,
+    url: string,
+    reason: LocalizedText,
     from: { readonly id: string; readonly category: string | null } | null,
   ) {
     await this.host.db.query(
@@ -571,8 +594,15 @@ export class Tracking {
         : "update task_tracking set moved_to = $2, moved_at = now(), previous_column = $3, previous_category = $4 where task_id = $1",
       from === null ? [taskId] : [taskId, columnId, from.id, from.category],
     )
-    // The task's history shows the move as the component acting for the tracker.
-    await this.host.tasks.move(person, taskId, columnId)
+    // The task's history shows the move as the component acting for the tracker, with the item
+    // as each reader may see it: its title, or "a linked item".
+    const key = this.keyOf(url)
+    await this.host.tasks.move(person, taskId, columnId, {
+      reason: {
+        text: reason,
+        ...(key === null ? {} : { link: { id: LINK, key: key.slice(`github:${LINK}:`.length) } }),
+      },
+    })
   }
 
   /**
