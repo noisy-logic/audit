@@ -280,8 +280,9 @@ In `register`, `host.auth.provider(definition)` registers it once, under the com
   `{ kind: "redirect", label }`) and the second steps it may ask for.
 - `signIn`, `secondFactor`, `redirect: { authorizationUrl, callback }`: each answers a step,
   `proven` with an identity (`issuer`, `subject` never the address, `email`, `emailVerified`,
-  `name`, `mfaAt`, `sessionRef`), `second_factor` with a `state`, `invalid` or `limited`. The
-  host keeps a second step's `state` in a sealed cookie of its own for 10 minutes and seals
+  `name`, `mfaAt`, `sessionRef`), `second_factor` with a `state`, `invalid` or `limited`. Core
+  keeps a second step's `state` in a sealed cookie of its own for 10 minutes, with the account
+  whose password opened it, and counts wrong codes against that account; the host seals
   `sessionRef` before it is stored, so a token of another server can go in either.
 - `reauthenticate`, `revalidate` (with `revalidateEverySeconds`), `endSession`, `listSubjects`
   and `checkConnection` (the owner's connection test: `{ name, ok, message }` steps) are optional.

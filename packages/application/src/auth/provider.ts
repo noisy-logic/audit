@@ -56,7 +56,11 @@ export type SignInStep =
   | {
       readonly _tag: "SecondFactor"
       readonly methods: ReadonlyArray<SecondFactorMethod>
-      readonly setCookies: SetCookies
+      /**
+       * What the provider needs back for the second step. Core keeps it sealed in its own step
+       * cookie, bound to the account whose password was right, and hands it to `secondFactor`.
+       */
+      readonly state: string
     }
   /** Wrong credentials, unknown person, expired challenge: always the same answer. */
   | { readonly _tag: "Invalid" }
@@ -169,6 +173,8 @@ export interface AuthProvider {
       readonly method: SecondFactorMethod
       readonly code: string
       readonly trustDevice: boolean
+      /** The `state` of the `SecondFactor` step this browser is in. */
+      readonly state: string
     },
     request: ProviderRequest,
     settings: ProviderSettings,

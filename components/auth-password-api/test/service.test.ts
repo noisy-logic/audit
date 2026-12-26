@@ -12,7 +12,7 @@ import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit
 import { createHmac, randomBytes } from "node:crypto"
 import { join } from "node:path"
 import { createService, type Person as TheirPerson, totpAt } from "../example/service.ts"
-import { answerSignature, requestSignature } from "../src/provider.ts"
+import { answerSignature, type ContractPath, requestSignature } from "../src/provider.ts"
 
 setDefaultTimeout(60_000)
 
@@ -158,28 +158,27 @@ const userOf = async (browser: Browser) =>
 /** Sends a request to the service as the app would, with the given signature parts. */
 const sendToService = (
   body: object,
-  parts: { secret?: string; timestamp?: number; requestId?: string } = {},
+  parts: { secret?: string; timestamp?: number; requestId?: string; path?: ContractPath } = {},
 ) => {
   const json = JSON.stringify(body)
   const timestamp = String(parts.timestamp ?? Math.floor(Date.now() / 1000))
   const requestId = parts.requestId ?? randomBytes(16).toString("hex")
-  return fetch(`${theirUrl}/check`, {
+  const path = parts.path ?? "/check"
+  return fetch(`${theirUrl}${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "audit-timestamp": timestamp,
       "audit-request-id": requestId,
-      "audit-signature": requestSignature(
-        parts.secret ?? SECRET,
-        timestamp,
-        requestId,
-        "/check",
-        json,
-      ),
+      "audit-signature": requestSignature(parts.secret ?? SECRET, timestamp, requestId, path, json),
     },
     body: json,
   })
 }
+
+/** The service's answer to a correctly signed request. */
+const ask = async (path: ContractPath, body: object) =>
+  (await (await sendToService(body, { path })).json()) as { status: string; challenge?: string }
 
 describe("the example service", () => {
   test("the connection test names a wrong secret, then passes", async () => {
@@ -309,6 +308,40 @@ describe("the example service", () => {
       expect(refused.status).toBe(401)
       expect(await refused.json()).toEqual({ error: "signature" })
     }
+  })
+
+  test("its own limits: a challenge ends after five wrong codes, and each code works once", async () => {
+    const email = "codes@example.test"
+    people.push({
+      id: "u-codes",
+      email,
+      name: email,
+      passwordHash: hash,
+      active: true,
+      totpSecret: TOTP_SECRET,
+    })
+    const challenge = async () => (await ask("/check", { email, password: THEIRS })).challenge!
+    const code = () => totpAt(TOTP_SECRET, Math.floor(Date.now() / 30_000))
+
+    const guessed = await challenge()
+    for (let i = 0; i < 5; i++) {
+      expect(
+        (await ask("/second-step", { challenge: guessed, method: "totp", code: "000000" })).status,
+      ).toBe("invalid")
+    }
+    expect(
+      (await ask("/second-step", { challenge: guessed, method: "totp", code: code() })).status,
+    ).toBe("invalid")
+
+    const right = code()
+    expect(
+      (await ask("/second-step", { challenge: await challenge(), method: "totp", code: right }))
+        .status,
+    ).toBe("ok")
+    expect(
+      (await ask("/second-step", { challenge: await challenge(), method: "totp", code: right }))
+        .status,
+    ).toBe("invalid")
   })
 
   test("a slow, broken, oversized, unsigned or failing answer is unavailable, never a refusal", async () => {

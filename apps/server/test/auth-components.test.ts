@@ -32,6 +32,7 @@ let running: RunningServer
 let origin = ""
 let owner: Person
 let member: Person
+let guessed: Person
 let ownerBrowser: Browser
 
 const start = async (overrides: Record<string, unknown> = {}) => {
@@ -96,6 +97,7 @@ const settings = (key = KEY) => ({
   accounts: [
     `owner-at-gate ${owner.email} ${GATE_PASSWORD}`,
     `member-at-gate ${member.email} ${GATE_PASSWORD} 424242`,
+    `guessed-at-gate ${guessed.email} ${GATE_PASSWORD} 135790`,
   ],
   key,
 })
@@ -132,6 +134,7 @@ beforeAll(async () => {
   origin = started.url
   owner = await setupWorkspace(db)
   member = await addPerson(db, owner, "Mia Member", "member")
+  guessed = await addPerson(db, owner, "Gus Guessed", "member")
   ownerBrowser = await signedIn(owner.email, PASSWORD)
   const installed = await install(await buildGatekeeper(db.config.componentsDir))
   expect(installed.status).toBe(200)
@@ -257,6 +260,30 @@ describe("a provider component", () => {
       await db.superuser`select provider_session_ref as ref from auth_sessions where provider = 'gatekeeper' and revoked_at is null`
     expect(refs.length).toBeGreaterThan(0)
     for (const { ref } of refs) expect(String(ref)).not.toContain("gate-session")
+  })
+
+  test("wrong codes lock the account, from whatever address, and a new password step keeps the count", async () => {
+    const first = new Browser(origin)
+    expect((await first.signIn(guessed.email, GATE_PASSWORD)).body).toMatchObject({
+      _tag: "SecondFactor",
+    })
+    const step = first.cookies.get("audit_auth_step")!
+    const guess = (code: string) => {
+      // Each guess from another network, with the same step.
+      const browser = new Browser(origin)
+      browser.cookies.set("audit_auth_step", step)
+      return browser.json("POST", "/api/auth/sign-in/second-factor", { method: "totp", code })
+    }
+    for (let i = 0; i < 5; i++) expect((await guess(String(100000 + i))).status).toBe(401)
+    expect((await guess("135790")).status).toBe(429)
+    // A new password step, from yet another address, neither resets the count nor gets through.
+    const again = new Browser(origin)
+    expect((await again.signIn(guessed.email, GATE_PASSWORD)).status).toBe(429)
+    // Each wrong code names the account in the audit trail.
+    const [entries] = await db.superuser`
+      select count(*)::int as n from trail_events
+      where action = 'auth.sign_in_failed' and meta->'details'->>'email' = ${guessed.email}`
+    expect(entries.n).toBeGreaterThanOrEqual(5)
   })
 
   test("signing people in, it cannot be disabled, uninstalled or purged", async () => {

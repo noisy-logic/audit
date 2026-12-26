@@ -207,7 +207,12 @@ Core applies the same limits to every provider: per client address (`AUTH_SIGNIN
 for sign-ins and passkeys, 5 per minute for second steps and reset requests) and per account (after
 5 failures from one address, that address waits 30 seconds, doubling up to 15 minutes; 50 failures
 from all addresses lock the account except from addresses that signed in to it before; 3 reset
-requests per hour per address). A wrong password, an unknown address, a deactivated person and an
+requests per hour per address). A wrong code at the second step counts against the account whose
+password opened that step, whatever address it comes from: the fifth wrong code locks the account
+for every address, the same 30 seconds doubling up to 15 minutes, and a new right password does
+not reset the count; only a full sign-in does. Only someone who knows the password can get there,
+so nobody else can lock a person out. Core keeps the pending step, and the account it is for,
+sealed in its own cookie for 10 minutes, for every provider. A wrong password, an unknown address, a deactivated person and an
 identity nobody is linked to all get the same answer. Sign-ins, failures, sign-outs, revocations,
 resets, links, recovery links and switches are recorded.
 
@@ -282,7 +287,8 @@ refused. Failures only say the provider could not be reached.
 
 A sign-in provider is a boot component: it loads before the server listens, only from
 `COMPONENTS_DIR`, and an upload can never be one or replace one. The host seals what a provider
-keeps for a session (its token, an ID token) and a pending second step under `AUDIT_SECRET_KEY`;
+keeps for a session (its token, an ID token) under `AUDIT_SECRET_KEY`, and core keeps a pending
+second step the same way;
 nothing of the provider's reaches the browser readable, and its `Set-Cookie` headers are never
 relayed. Each call is limited to 20 seconds; one that fails or times out is a 503.
 

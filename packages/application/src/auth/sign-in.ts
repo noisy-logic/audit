@@ -16,7 +16,7 @@ import { AuthUnavailable, RateLimited, Unauthorized, ValidationError } from "@au
 import type { UserId } from "@audit/domain/ids"
 import { defaultWorkspaceSettings, policyRequiresTwoFactor } from "@audit/domain/identity/schema"
 import { isPrivileged } from "@audit/domain/permissions"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Redacted, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { normalizeEmail } from "../identity/accounts.ts"
@@ -24,9 +24,11 @@ import { IdentityReads } from "../identity/ports.ts"
 import { makeResetRequestLimit, type ResetRequestLimit } from "../identity/reset-request-limit.ts"
 import { issueSession } from "../identity/sessions.ts"
 import { makeSignInLockout, type SignInLockout } from "../identity/signin-lockout.ts"
+import { AppConfig } from "../shared/config.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
+import { Secrets } from "../shared/secrets.ts"
 import { record } from "../trail.ts"
-import { CLIENT_IP_HEADER } from "./cookies.ts"
+import { CLIENT_IP_HEADER, cookieValues, serializeCookie, stepCookieName } from "./cookies.ts"
 import { type Refusal, resolveIdentity } from "./linking.ts"
 import { AuthStore, type AuthStateRecord } from "./ports.ts"
 import {
@@ -248,21 +250,77 @@ const needsSecondFactor = (userId: UserId) =>
     )
   })
 
+/** How long a second step stays open after the password. */
+const STEP_SECONDS = 600
+const STEP_PURPOSE = "auth-step"
+
+/** A pending second step: the provider's state and the account whose password was right. */
+interface PendingStep {
+  readonly provider: string
+  readonly state: string
+  readonly email: string
+  readonly until: number
+}
+
+/** The second step this browser is in, from core's sealed cookie; null when none is open. */
+const pendingStep = (request: SignInRequest, provider: string) =>
+  Effect.gen(function* () {
+    const secrets = yield* Secrets
+    const url = (yield* AppConfig).url
+    for (const value of cookieValues(request.headers, stepCookieName(url))) {
+      const [nonce, ciphertext] = value.split(".")
+      if (nonce === undefined || ciphertext === undefined) continue
+      const opened = yield* secrets.open(STEP_PURPOSE, { nonce, ciphertext }).pipe(
+        Effect.map((plain) => JSON.parse(Redacted.value(plain)) as PendingStep),
+        // Not sealed by this server (or under another secret): not a step.
+        Effect.catchDefect(() => Effect.succeed(null)),
+      )
+      if (opened !== null && opened.provider === provider && opened.until > Date.now()) {
+        return opened
+      }
+    }
+    return null
+  })
+
+/**
+ * Who an attempt was for, when core knows: the address typed with a password, or the account a
+ * second step was opened for. A wrong code counts against that account, wherever it comes from.
+ */
+type Attempt = { readonly email: string; readonly by: "password" | "code" } | null
+
 /** Takes a provider's step to a result, or to the uniform refusal. */
 const completeStep = (
   provider: AuthProvider,
   state: AuthStateRecord,
   step: SignInStep,
   request: SignInRequest,
-  email: string | null,
+  attempt: Attempt,
 ) =>
   Effect.gen(function* () {
     const guard = yield* SignInGuard
     const ip = clientAddress(request)
+    const url = (yield* AppConfig).url
     if (step._tag === "SecondFactor") {
+      if (attempt?.by !== "password") {
+        return yield* new AuthUnavailable({ message: "The sign-in provider asked for no password" })
+      }
+      const pending: PendingStep = {
+        provider: provider.id,
+        state: step.state,
+        email: normalizeEmail(attempt.email),
+        until: Date.now() + STEP_SECONDS * 1000,
+      }
+      const sealed = yield* (yield* Secrets).seal(STEP_PURPOSE, JSON.stringify(pending))
       const issued: Issued<SignInResult> = {
         value: { _tag: "SecondFactor", methods: step.methods },
-        setCookies: step.setCookies,
+        setCookies: [
+          serializeCookie(
+            url,
+            stepCookieName(url),
+            `${sealed.nonce}.${sealed.ciphertext}`,
+            STEP_SECONDS,
+          ),
+        ],
       }
       return issued
     }
@@ -270,21 +328,29 @@ const completeStep = (
       return yield* new RateLimited({ retryAfterSeconds: step.retryAfterSeconds })
     }
     if (step._tag === "Invalid") {
-      if (email !== null) guard.lockout.recordFailure(email, ip)
-      yield* failed(provider.id, email).pipe(Effect.provideService(CurrentActor, SYSTEM))
+      if (attempt?.by === "password") guard.lockout.recordFailure(attempt.email, ip)
+      if (attempt?.by === "code") guard.lockout.recordWrongCode(attempt.email)
+      yield* failed(provider.id, attempt?.email ?? null).pipe(
+        Effect.provideService(CurrentActor, SYSTEM),
+      )
       return yield* new Unauthorized({ message: CREDENTIALS_REFUSED })
     }
-    const finished = yield* finishSignIn(provider, state, step.identity, request, step.setCookies)
+    const stepCookies =
+      attempt?.by === "code" ? [serializeCookie(url, stepCookieName(url), "", 0)] : []
+    const finished = yield* finishSignIn(provider, state, step.identity, request, [
+      ...step.setCookies,
+      ...stepCookies,
+    ])
     if (finished._tag === "Refused" && finished.reason === "switched") {
       return yield* new AuthUnavailable({
         message: "The sign-in provider changed while signing in; sign in again",
       })
     }
     if (finished._tag === "Refused") {
-      if (email !== null) guard.lockout.recordFailure(email, ip)
+      if (attempt !== null) guard.lockout.recordFailure(attempt.email, ip)
       return yield* new Unauthorized({ message: CREDENTIALS_REFUSED })
     }
-    if (email !== null) guard.lockout.recordSuccess(email, ip)
+    if (attempt !== null) guard.lockout.recordSuccess(attempt.email, ip)
     // What the new session may open; `Sessions` decides the same way on every request.
     const satisfied =
       step.identity.mfaAt !== null ||
@@ -343,29 +409,50 @@ export const signInWithCredentials = (input: CredentialsSignInInput, request: Si
       settings,
       request,
     )
+    const attempt: Attempt = { email: input.email, by: "password" }
     // A second step would tell a deactivated person's right password from a wrong one: they get
     // the same answer as a wrong password, before any second step.
     if (step._tag === "SecondFactor") {
       const member = yield* (yield* AuthStore).findCandidateByEmail(normalizeEmail(input.email))
       if (member !== undefined && member.deactivatedAt !== null) {
-        return yield* completeStep(provider, state, { _tag: "Invalid" }, request, input.email)
+        return yield* completeStep(provider, state, { _tag: "Invalid" }, request, attempt)
       }
     }
-    return yield* completeStep(provider, state, step, request, input.email)
+    return yield* completeStep(provider, state, step, request, attempt)
   })
 
+/**
+ * A code for the step the password opened. Its account comes from core's sealed step, not from
+ * the request, so wrong codes from any number of addresses all count against it.
+ */
 export const signInSecondFactor = (input: SecondFactorInput, request: SignInRequest) =>
   Effect.gen(function* () {
     const limiter = yield* RateLimiter
-    yield* limiter.check(SECOND_FACTOR_BUCKET, clientAddress(request))
+    const guard = yield* SignInGuard
+    const ip = clientAddress(request)
+    yield* limiter.check(SECOND_FACTOR_BUCKET, ip)
     const { provider, state, settings } = yield* activeProvider
     if (provider.secondFactor === undefined) return yield* unsupported("a second step")
+    const pending = yield* pendingStep(request, provider.id)
+    if (pending === null) {
+      return yield* completeStep(provider, state, { _tag: "Invalid" }, request, null)
+    }
+    const locked = guard.lockout.lockedFor(pending.email, ip)
+    if (locked !== null) return yield* new RateLimited({ retryAfterSeconds: locked })
     const step = yield* provider.secondFactor(
-      { method: input.method, code: input.code, trustDevice: input.trustDevice === true },
+      {
+        method: input.method,
+        code: input.code,
+        trustDevice: input.trustDevice === true,
+        state: pending.state,
+      },
       request,
       settings,
     )
-    return yield* completeStep(provider, state, step, request, null)
+    return yield* completeStep(provider, state, step, request, {
+      email: pending.email,
+      by: "code",
+    })
   })
 
 export const passkeyOptions = (request: SignInRequest) =>

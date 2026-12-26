@@ -66,6 +66,9 @@ For a company that runs [Better Auth](https://www.better-auth.com) for its own s
 Sessions are checked at their server every 5 minutes (`get-session`, never from a cache), so
 someone they ban or delete is out here within that time. Signing out here signs out there.
 
+Limits: the app counts wrong passwords and wrong codes as described under the password service
+below. Better Auth has its own limits on sign-in and on each two-factor attempt; keep them on.
+
 ### With better-auth-scjwt
 
 scjwt binds each of their tokens to the browser's network, user agent and `Sec-CH-UA-Platform`.
@@ -138,6 +141,16 @@ for wrong credentials, `423` or `429` (with `Retry-After`) for a locked account.
   address.
 - `mfa: true` when your own sign-in used a second factor; the second step here counts on its own.
 - Answer a wrong password and an unknown address the same way, and take as long for both.
+- End a challenge after 5 wrong codes, and accept each code once: a TOTP code is spent once a
+  sign-in used it, even within its 30 seconds.
+
+**Who limits what.** The app limits every sign-in it passes on: per client address (sign-ins, and
+5 second steps a minute) and per account (wrong passwords from one address, from all addresses,
+and wrong codes, of which the fifth locks the account whatever address they come from). Your
+service limits its own routes: the challenge and code rules above, and its own lockout for wrong
+passwords if it has one (answer `locked`, `423` or `429`; the app then counts nothing). Keep
+yours on even though the app has its own: the app's counts live in one server's memory and start
+over at a restart, and the service may be called by more than this app.
 
 Anything else (no answer within 10 seconds, an answer over 1 MiB, a broken or unsigned answer, a
 status outside the contract) means the service is unavailable: people see that sign-in is

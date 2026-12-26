@@ -12,6 +12,9 @@
  *    new; otherwise answer `401 {"error":"signature"}` and nothing else.
  * 2. Sign every 200 answer, so the app knows the yes came from here.
  * 3. Answer `/check` with a stable `id` that never changes for the person (not the address).
+ * 4. Limit the second step itself: a challenge ends after 5 wrong codes, and each code is
+ *    accepted once. The app also locks the account after 5 wrong codes, from any address; these
+ *    limits hold for the service whoever else calls it.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 
@@ -29,6 +32,7 @@ export interface Person {
 
 const MAX_SKEW_SECONDS = 300
 const CHALLENGE_MS = 5 * 60_000
+const WRONG_CODES_PER_CHALLENGE = 5
 
 const hmac = (secret: string, text: string) =>
   `v1=${createHmac("sha256", secret).update(text).digest("hex")}`
@@ -58,9 +62,10 @@ export const totpAt = (secret: string, step: number) => {
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0")
 }
 
-const totpMatches = (secret: string, code: string) => {
+/** The 30-second step `code` belongs to, one either side of now; undefined for none. */
+const totpStep = (secret: string, code: string) => {
   const now = Math.floor(Date.now() / 30_000)
-  return [now - 1, now, now + 1].some((step) => same(totpAt(secret, step), code))
+  return [now - 1, now, now + 1].find((step) => same(totpAt(secret, step), code))
 }
 
 export const createService = (options: {
@@ -70,8 +75,13 @@ export const createService = (options: {
   const { secret, people } = options
   /** Request ids seen in the last 10 minutes: a copied request is refused. */
   const seen = new Map<string, number>()
-  /** Second steps in progress: challenge → person and deadline. */
-  const challenges = new Map<string, { readonly id: string; readonly until: number }>()
+  /** Second steps in progress: challenge → person, deadline and wrong codes so far. */
+  const challenges = new Map<
+    string,
+    { readonly id: string; readonly until: number; wrong: number }
+  >()
+  /** Per person, the last time step a code was accepted at: a code works once. */
+  const usedSteps = new Map<string, number>()
   /** Sessions this service handed out: session → person. */
   const sessions = new Map<string, string>()
   // Compared against when nobody has the address, so an unknown address takes as long.
@@ -110,7 +120,7 @@ export const createService = (options: {
       if (!person.active) return { status: "ended" }
       if (person.totpSecret !== undefined) {
         const challenge = randomBytes(24).toString("hex")
-        challenges.set(challenge, { id: person.id, until: Date.now() + CHALLENGE_MS })
+        challenges.set(challenge, { id: person.id, until: Date.now() + CHALLENGE_MS, wrong: 0 })
         return { status: "second_step", challenge, methods: ["totp"] }
       }
       return signedIn(person, false)
@@ -122,14 +132,16 @@ export const createService = (options: {
         return { status: "invalid" }
       }
       if (!person.active) return { status: "ended" }
-      if (
-        method !== "totp" ||
-        typeof code !== "string" ||
-        person.totpSecret === undefined ||
-        !totpMatches(person.totpSecret, code)
-      ) {
+      const step =
+        method === "totp" && typeof code === "string" && person.totpSecret !== undefined
+          ? totpStep(person.totpSecret, code)
+          : undefined
+      if (step === undefined || step <= (usedSteps.get(person.id) ?? -1)) {
+        pending.wrong++
+        if (pending.wrong >= WRONG_CODES_PER_CHALLENGE) challenges.delete(challenge as string)
         return { status: "invalid" }
       }
+      usedSteps.set(person.id, step)
       challenges.delete(challenge as string)
       return signedIn(person, true)
     },

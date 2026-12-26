@@ -4,18 +4,15 @@
  * throws or passes the limit is `AuthUnavailable` (a 503) with a generic message, its cause only in
  * the server log.
  *
- * Two things the component never has to keep itself:
- * - the provider's session reference is sealed under the server secret before core stores it, so
- *   a token of the company's server is never kept in the clear;
- * - a pending second step's `state` travels in a sealed cookie of the app's own, valid 10 minutes,
- *   so nothing of the provider's reaches the browser readable.
+ * The provider's session reference is sealed under the server secret before core stores it, so a
+ * token of the company's server is never kept in the clear. A pending second step's `state` goes
+ * to core, which keeps it sealed in its own step cookie with the account it is for.
  */
 import {
   CLIENT_IP_HEADER,
   CLIENT_PLATFORM_HEADER,
   cookieValues,
   flowCookieName,
-  serializeCookie,
   sessionCookieName,
   stepCookieName,
 } from "@audit/application/auth/cookies"
@@ -39,8 +36,6 @@ import { AuthUnavailable, ValidationError } from "@audit/domain/errors"
 import { Effect, Redacted } from "effect"
 import { messageOf, withTimeout } from "./limits.ts"
 
-const STEP_SECONDS = 600
-
 const UNAVAILABLE = "The sign-in provider is not answering"
 
 export interface ComponentProviderOptions {
@@ -61,7 +56,6 @@ const asSettings = (settings: ProviderSettings) => settings as AuthSettings
 export const componentAuthProvider = (options: ComponentProviderOptions): AuthProvider => {
   const { componentId, definition, url, secrets } = options
   const refPurpose = `auth-session:${componentId}`
-  const stepPurpose = `auth-step:${componentId}`
   const ownCookies = new Set([sessionCookieName(url), flowCookieName(url), stepCookieName(url)])
 
   /** The component's promise, time limited; a throw or a timeout means unavailable. */
@@ -123,8 +117,6 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
       return proven
     })
 
-  const clearStep = serializeCookie(url, stepCookieName(url), "", 0)
-
   const stepOf = (step: AuthStep): Effect.Effect<SignInStep, AuthUnavailable> =>
     Effect.gen(function* () {
       switch (step?.kind) {
@@ -132,19 +124,18 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
           return {
             _tag: "Proven",
             identity: yield* identityOf(step.identity),
-            setCookies: [clearStep],
+            setCookies: [],
           } satisfies SignInStep
-        case "second_factor": {
-          const sealed = yield* seal(
-            stepPurpose,
-            JSON.stringify({ state: step.state, until: Date.now() + STEP_SECONDS * 1000 }),
-          )
+        case "second_factor":
+          if (typeof step.state !== "string") {
+            options.warn("Sign-in provider answered a second step without a state")
+            return yield* new AuthUnavailable({ message: UNAVAILABLE })
+          }
           return {
             _tag: "SecondFactor",
             methods: step.methods,
-            setCookies: [serializeCookie(url, stepCookieName(url), sealed, STEP_SECONDS)],
+            state: step.state,
           } satisfies SignInStep
-        }
         case "invalid":
           return { _tag: "Invalid" } satisfies SignInStep
         case "limited":
@@ -156,18 +147,6 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
           options.warn("Sign-in provider answered a step of no known kind")
           return yield* new AuthUnavailable({ message: UNAVAILABLE })
       }
-    })
-
-  /** The second step this browser is in, from its sealed cookie; null when none is pending. */
-  const pendingStep = (request: ProviderRequest) =>
-    Effect.gen(function* () {
-      for (const value of cookieValues(request.headers, stepCookieName(url))) {
-        const opened = yield* open(stepPurpose, value)
-        if (opened === null) continue
-        const pending = JSON.parse(opened) as { readonly state: string; readonly until: number }
-        if (pending.until > Date.now()) return pending.state
-      }
-      return null
     })
 
   const signIn = definition.signIn
@@ -260,14 +239,9 @@ export const componentAuthProvider = (options: ComponentProviderOptions): AuthPr
       ? {}
       : {
           secondFactor: (input, request, settings) =>
-            Effect.gen(function* () {
-              const state = yield* pendingStep(request)
-              if (state === null) return { _tag: "Invalid" } satisfies SignInStep
-              const step = yield* call("second step", () =>
-                secondFactor({ ...input, state }, asSettings(settings), requestOf(request)),
-              )
-              return yield* stepOf(step)
-            }),
+            call("second step", () =>
+              secondFactor(input, asSettings(settings), requestOf(request)),
+            ).pipe(Effect.flatMap(stepOf)),
         }),
     ...(redirect === undefined
       ? {}

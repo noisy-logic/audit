@@ -35,7 +35,10 @@ export const sessionCookieName = (url: URL): string =>
 export const flowCookieName = (url: URL): string =>
   secure(url) ? "__Host-audit_flow" : "audit_flow"
 
-/** The pre-login cookie a provider component's pending second step is kept in, sealed. */
+/**
+ * The pre-login cookie a pending second step is kept in, sealed: the provider's state and the
+ * account whose password was right.
+ */
 export const stepCookieName = (url: URL): string =>
   secure(url) ? "__Host-audit_auth_step" : "audit_auth_step"
 

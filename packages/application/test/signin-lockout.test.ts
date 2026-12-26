@@ -63,6 +63,30 @@ describe("makeSignInLockout", () => {
     expect(lockout.lockedFor("ada@example.com", ATTACKER)).not.toBeNull()
   })
 
+  test("wrong codes after a right password lock the account from every address", () => {
+    const lockout = makeSignInLockout(clock().now)
+    lockout.recordSuccess("ada@example.com", HOME)
+    for (let i = 0; i < 4; i++) lockout.recordWrongCode("Ada@Example.com")
+    expect(lockout.lockedFor("ada@example.com", ATTACKER)).toBeNull()
+    lockout.recordWrongCode("ada@example.com")
+    expect(lockout.lockedFor("ada@example.com", ATTACKER)).toBe(30)
+    expect(lockout.lockedFor("ada@example.com", HOME)).toBe(30)
+    expect(lockout.lockedFor("bob@example.com", ATTACKER)).toBeNull()
+  })
+
+  test("only a full sign-in clears the wrong codes", () => {
+    const time = clock()
+    const lockout = makeSignInLockout(time.now)
+    for (let i = 0; i < 5; i++) lockout.recordWrongCode("ada@example.com")
+    time.advance(30_000)
+    lockout.recordWrongCode("ada@example.com")
+    expect(lockout.lockedFor("ada@example.com", ATTACKER)).toBe(60)
+    time.advance(60_000)
+    lockout.recordSuccess("ada@example.com", HOME)
+    lockout.recordWrongCode("ada@example.com")
+    expect(lockout.lockedFor("ada@example.com", ATTACKER)).toBeNull()
+  })
+
   test("the count restarts after an hour without failures", () => {
     const time = clock()
     const lockout = makeSignInLockout(time.now)
