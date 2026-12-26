@@ -44,12 +44,12 @@ const buildComponents = async (): Promise<string> => {
   await Bun.write(
     join(broken, "audit-component.json"),
     JSON.stringify({
-      manifestVersion: 1,
+      manifestVersion: 2,
       id: "broken",
       name: "Broken",
       version: "1.0.0",
       description: "Fails when it starts, for the end-to-end tests.",
-      engines: { audit: ">=2.0.0" },
+      engines: { audit: ">=2.0.0 <4" },
       server: "server.js",
       permissions: [],
     }),
