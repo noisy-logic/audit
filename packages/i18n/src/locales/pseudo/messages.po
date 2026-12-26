@@ -721,6 +721,10 @@ msgstr ""
 msgid "{key} was dropped in {column}."
 msgstr ""
 
+#: ../../apps/web/src/sign-in.tsx
+msgid "{label} did not let you in. Try again, or use another account there."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.security.tsx
 #~ msgid "{MIN_PASSWORD_LENGTH} characters"
 #~ msgstr ""
@@ -2076,6 +2080,7 @@ msgstr ""
 #~ msgid "Cannot be installed: {0}"
 #~ msgstr ""
 
+#: ../../apps/web/src/shell/reauth-dialog.tsx
 #: ../../apps/web/src/sign-in.tsx
 msgid "Cannot reach the server. Check your connection."
 msgstr ""
@@ -2720,6 +2725,10 @@ msgstr ""
 #~ msgid "Confirm with your password instead"
 #~ msgstr ""
 
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "Confirming did not finish"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Connected"
 #~ msgstr ""
@@ -2750,6 +2759,16 @@ msgstr ""
 #~ msgid "Containers this person can reach"
 #~ msgstr ""
 
+#. placeholder {0}: who()
+#: ../../apps/web/src/sign-in.tsx
+msgid "Continue as {0}"
+msgstr ""
+
+#. placeholder {0}: who()
+#: ../../apps/web/src/sign-in.tsx
+msgid "Continue as {0}?"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Continue in background"
 #~ msgstr ""
@@ -2762,7 +2781,7 @@ msgstr ""
 msgid "Continue to sign in"
 msgstr ""
 
-#. placeholder {0}: method.label
+#. placeholder {0}: providerName(method.label)
 #: ../../apps/web/src/sign-in.tsx
 msgid "Continue with {0}"
 msgstr ""
@@ -4020,6 +4039,10 @@ msgstr ""
 #~ msgid "Enter your name, up to 120 characters."
 #~ msgstr ""
 
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "Enter your password to confirm."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/problems.ts
 #~ msgid "Enter your password."
 #~ msgstr ""
@@ -4455,6 +4478,11 @@ msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "Forgot your password?"
+msgstr ""
+
+#. placeholder {0}: props.label
+#: ../../apps/web/src/sign-in.tsx
+msgid "Forgot your password? Reset it at {0}"
 msgstr ""
 
 #: ../../apps/web/src/components/chat/composer.tsx
@@ -5122,6 +5150,10 @@ msgstr ""
 msgid "It opens once you are back online."
 msgstr ""
 
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "It took too long or was started elsewhere. Nothing was changed; try again."
+msgstr ""
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "It won't ask for a code here again. Not on a shared computer."
 msgstr ""
@@ -5703,6 +5735,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Make member"
 #~ msgstr ""
+
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "Make the change again to finish it. It goes through without asking."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
@@ -7005,6 +7041,10 @@ msgstr ""
 #: ../../apps/web/src/components/settings/parts.tsx
 #~ msgid "Not saved. Check the message above."
 #~ msgstr ""
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "Not you? Use another account"
+msgstr ""
 
 #: ../../apps/web/src/components/docs/import-issues.tsx
 #~ msgid "Note “{subject}” is larger than 1 MiB and was skipped."
@@ -9521,8 +9561,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
-msgid "Signing in with {label} did not finish. Try again."
-msgstr ""
+#~ msgid "Signing in with {label} did not finish. Try again."
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/login.tsx
 #~ msgid "Signing in…"
@@ -9861,7 +9901,7 @@ msgstr ""
 msgid "Tags use letters, numbers, - and /, like area/topic."
 msgstr ""
 
-#. placeholder {0}: label()
+#. placeholder {0}: providerName((state() as Extract<SignInState, { _tag: "Redirecting" }>).label)
 #: ../../apps/web/src/sign-in.tsx
 msgid "Taking you to {0}…"
 msgstr ""
@@ -10072,6 +10112,10 @@ msgstr ""
 #: ../../apps/web/src/components/feedback.tsx
 #~ msgid "That item no longer exists."
 #~ msgstr ""
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "That recovery link has expired or was used already. Run audit auth recover on the server for a new one."
+msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "That setup token is not valid. Copy it again from the server log."
@@ -10359,8 +10403,24 @@ msgstr ""
 #~ msgid "The server's components folder (COMPONENTS_DIR) holds no packages."
 #~ msgstr ""
 
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "The sign-in provider did not confirm it is you. Nothing was changed."
+msgstr ""
+
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "The sign-in service is not answering. Try again in a moment."
+msgstr ""
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "The sign-in service is not answering. Where you are signed in already, you stay signed in."
+msgstr ""
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "The sign-in took too long, or its settings changed meanwhile. Start again."
+msgstr ""
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "The sign-in was started in another browser or tab. Start again here."
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
@@ -10463,6 +10523,22 @@ msgstr ""
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 #~ msgid "Thinking…"
 #~ msgstr ""
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "this account"
+msgstr ""
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "This account cannot sign in here. Ask an administrator."
+msgstr ""
+
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "This account has no authenticator app. Confirm another way."
+msgstr ""
+
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "This account has no password here. Confirm another way."
+msgstr ""
 
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
@@ -11641,6 +11717,11 @@ msgstr ""
 #~ msgid "You are reading this private channel as an administrator. Access is logged."
 #~ msgstr ""
 
+#. placeholder {0}: label()
+#: ../../apps/web/src/sign-in.tsx
+msgid "You are signed in to {0} in this browser."
+msgstr ""
+
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #~ msgid "You are viewing this channel without joining it."
 #~ msgstr ""
@@ -11701,6 +11782,10 @@ msgstr ""
 #~ msgid "You cannot sign in until then."
 #~ msgstr ""
 
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "You confirmed it is you"
+msgstr ""
+
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #~ msgid "You do not have access to this task."
 #~ msgstr ""
@@ -11754,6 +11839,10 @@ msgstr ""
 msgid "email.footer"
 msgstr ""
 
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "You signed in as someone else there. Nothing was changed."
+msgstr ""
+
 #: ../../apps/web/src/routes/login.tsx
 #~ msgid "You signed out while offline. Nothing of yours is kept in this browser, and your session ends as soon as the server can be reached."
 #~ msgstr ""
@@ -11778,6 +11867,14 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.index.tsx
 #~ msgid "You're all caught up"
 #~ msgstr ""
+
+#: ../../apps/web/src/sign-in.tsx
+msgid "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."
+msgstr ""
+
+#: ../../apps/web/src/shell/reauth-dialog.tsx
+msgid "Your account also asks for the 6-digit code from your authenticator app."
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "Your account is protected by your password alone afterwards. Your backup codes stop working."
