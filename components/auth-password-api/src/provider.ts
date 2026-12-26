@@ -228,8 +228,13 @@ const stepOf = (config: Config, answer: Answer, secondStepDone: boolean): AuthSt
   if (response.status === 401 || response.status === 403) return { kind: "invalid" }
   signedBody(answer)
   const id = field("id")
-  const status =
-    text(field("status")) || (typeof id === "string" || typeof id === "number" ? "ok" : "")
+  const given = field("status")
+  // Only a status left out entirely means "ok" when there is an id; false, 0 or null (a mapped
+  // field such as `active` that says no) is not text, so the answer is not one of the contract's.
+  if (given !== undefined && typeof given !== "string") {
+    throw new Error(`The answer's ${config.fields.status} is not text`)
+  }
+  const status = given ?? (typeof id === "string" || typeof id === "number" ? "ok" : "")
   switch (status) {
     case "invalid":
     case "ended":

@@ -140,6 +140,9 @@ for wrong credentials, `423` or `429` (with `Retry-After`) for a locked account.
 - With `id` in `/check`, someone is confirming it is them: check that person's password, whatever
   their address is now. A `second_step` answer names the person whose password it was in `id`;
   it confirms nobody else.
+- `status` is text. Left out, an answer with an `id` means `ok`; any other value that is not text
+  (`false`, `0`, `null`) makes the answer one outside the contract, so do not map `status` to a
+  yes/no field of your own.
 - `emailVerified: true` only when you know they own the address. Without it, nobody is linked by
   address.
 - `mfa: true` when your own sign-in used a second factor; the second step here counts on its own.

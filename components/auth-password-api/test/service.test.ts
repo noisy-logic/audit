@@ -22,7 +22,7 @@ const TOTP_SECRET = "JBSWY3DPEHPK3PXP"
 /** The component's time limit per call, shortened so a slow service fails fast. */
 const AUTH_MS = 2_000
 
-type Mode = "normal" | "slow" | "broken" | "huge" | "unsigned" | "error" | "foreign"
+type Mode = "normal" | "slow" | "broken" | "huge" | "unsigned" | "error"
 
 let db: TestDatabase
 let running: RunningServer
@@ -39,6 +39,8 @@ const hash = Bun.password.hashSync(THEIRS)
 const people: Array<TheirPerson> = []
 const service = createService({ secret: SECRET, people })
 let mode: Mode = "normal"
+/** Changes the service's answers (as JSON text), signed again as the service would. */
+let rewrite: ((answer: string) => string) | null = null
 /** The last request the app made to /check, as it went over the wire. */
 let lastCheck: { headers: Headers; body: string } | null = null
 
@@ -48,6 +50,16 @@ const theirs = Bun.serve({
   fetch: async (request) => {
     if (request.url.endsWith("/check")) {
       lastCheck = { headers: new Headers(request.headers), body: await request.clone().text() }
+    }
+    if (rewrite !== null) {
+      const requestId = request.headers.get("audit-request-id") ?? ""
+      const json = rewrite(await (await service.fetch(request)).text())
+      return new Response(json, {
+        headers: {
+          "content-type": "application/json",
+          "audit-signature": answerSignature(SECRET, requestId, json),
+        },
+      })
     }
     switch (mode) {
       case "slow":
@@ -66,20 +78,6 @@ const theirs = Bun.serve({
         // Whoever answers in its place: a yes without the service's signature.
         const answer = await service.fetch(request)
         return new Response(await answer.text(), { status: answer.status })
-      }
-      case "foreign": {
-        // A service that checked someone else's password: its second step names that person.
-        const requestId = request.headers.get("audit-request-id") ?? ""
-        const answer = (await (await service.fetch(request)).json()) as Record<string, unknown>
-        const json = JSON.stringify(
-          answer.status === "second_step" ? { ...answer, id: "u-someone-else" } : answer,
-        )
-        return new Response(json, {
-          headers: {
-            "content-type": "application/json",
-            "audit-signature": answerSignature(SECRET, requestId, json),
-          },
-        })
       }
       default:
         return service.fetch(request)
@@ -276,11 +274,35 @@ describe("the example service", () => {
     expect(await browser.proof("auth.settings", { password: THEIRS })).toHaveProperty(
       "reauth-proof",
     )
-    mode = "foreign"
+    // A service that checked someone else's password: its second step names that person.
+    rewrite = (answer) => answer.replace(/"id":"u-\d+"/, '"id":"u-someone-else"')
     try {
       expect(await browser.proof("auth.settings", { password: THEIRS })).toEqual({})
     } finally {
-      mode = "normal"
+      rewrite = null
+    }
+  })
+
+  test("a status that is not text signs nobody in", async () => {
+    for (const [name, change] of [
+      ["status false", (answer: string) => answer.replace('"status":"ok"', '"status":false')],
+      ["status 0", (answer: string) => answer.replace('"status":"ok"', '"status":0')],
+      ["status null", (answer: string) => answer.replace('"status":"ok"', '"status":null')],
+    ] as const) {
+      rewrite = change
+      try {
+        const answer = await new Browser(origin).signIn(member.email, THEIRS)
+        expect({ name, status: answer.status }).toEqual({ name, status: 503 })
+      } finally {
+        rewrite = null
+      }
+    }
+    // No status at all, with an id, is still a yes.
+    rewrite = (answer) => answer.replace('"status":"ok",', "")
+    try {
+      expect((await new Browser(origin).signIn(member.email, THEIRS)).status).toBe(200)
+    } finally {
+      rewrite = null
     }
   })
 
