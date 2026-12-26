@@ -341,7 +341,7 @@ const PeopleNow = (props: { project: ProjectSummary; members: ReadonlyArray<Memb
     <Show
       when={restricted()}
       fallback={
-        <span class="inline-flex items-center gap-1.5 text-fg-subtle tabular-nums">
+        <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-subtle tabular-nums">
           <Users size={14} aria-hidden="true" />
           <span>{plural(props.members.length, { one: "# member", other: "# members" })}</span>
         </span>
