@@ -79,6 +79,10 @@ type MemberRole = "owner" | "admin" | "member" | "guest"
  * the actor and anything else stay as they were, and the command checks the answer again.
  */
 export interface BeforeHookPayloads {
+  /**
+   * A message's `markdown` is lossless: a link or mention carries an `<!--audit:…-->` comment
+   * naming its target. Keep the comments to keep the targets.
+   */
   readonly "message.beforeCreate": {
     readonly input: { readonly channelId: string; readonly markdown: string }
     readonly result: { readonly markdown: string }
@@ -119,6 +123,10 @@ export interface BeforeHookPayloads {
 
 /** The values each transformer passes through. */
 export interface TransformerValues {
+  /**
+   * A page of full search hits, which the transformer may reorder or drop: it cannot add one, and
+   * a changed `title` or `type` is not shown (core renders each hit from its own row).
+   */
   readonly "search.results": ReadonlyArray<{
     readonly itemId: string
     readonly type: string

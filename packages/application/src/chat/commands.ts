@@ -850,7 +850,9 @@ const hookedBody = <I extends { readonly body: unknown }>(
   ) => Effect.Effect<{ readonly markdown: string }, ValidationError, CurrentActor>,
 ) =>
   Effect.gen(function* () {
-    const markdown = jsonToMarkdown(input.body as JsonNode)
+    // Lossless: a hook that rewrites the text keeps every link's and mention's target, which
+    // portable Markdown names by title only.
+    const markdown = jsonToMarkdown(input.body as JsonNode, { mode: "lossless" })
     const answer = yield* ask(markdown)
     if (answer.markdown === markdown) return input
     return { ...input, body: yield* markdownDoc(answer.markdown, "body", "message") }

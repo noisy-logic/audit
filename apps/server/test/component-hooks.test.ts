@@ -131,6 +131,37 @@ test("a hook changes the content, never the ids or the author, and sees the acto
   expect(call?.user_id).toBe(member.userId)
 })
 
+test("a rewritten message keeps its mentions' and links' targets", async () => {
+  const response = await fetch(`${origin}/api/chat/channels/${channelId}/messages`, {
+    method: "POST",
+    headers: { origin, cookie: memberCookie, "content-type": "application/json" },
+    body: JSON.stringify({
+      body: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "a cat for " },
+              { type: "mention", attrs: { id: owner.userId, type: "user", label: "Owner" } },
+              { type: "text", text: " in " },
+              {
+                type: "wikilink",
+                attrs: { targetType: "channel", targetId: channelId, title: "hooked" },
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  })
+  expect(response.status).toBe(200)
+  const text = (await stored()).at(-1)?.text ?? ""
+  expect(text).toContain("a dog for")
+  expect(text).toContain(`"id": "${owner.userId}"`)
+  expect(text).toContain(`"targetId": "${channelId}"`)
+})
+
 test("a veto refuses the change and leaves nothing written", async () => {
   const before = await stored()
   const response = await post("my secret")
