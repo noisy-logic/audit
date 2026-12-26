@@ -3,9 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import type { Editor } from "@tiptap/core"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { toast } from "sonner"
-import type { DocAnchor } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
-import type { WikilinkTarget } from "@audit/editor/extensions"
 import { extractAnchors } from "@audit/editor/links"
 import { docSwitchQuery, quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
 import { anchorsQuery } from "@audit/web-core/docs/queries"
@@ -18,28 +16,16 @@ import {
 import { useSuggestionListbox } from "./suggestion-listbox.ts"
 import { parseWikilinkQuery } from "@audit/web-core/docs/wikilink-query"
 import { usePopupPlacement } from "../editor/editor-hooks.ts"
-
-/** What a row links to: an entity type, or a heading or block of a doc. */
-export type WikilinkRowKind = WikilinkTarget | "heading" | "block"
-
-/** One row of the menu: a link target, or the offer to create a doc named after the query. */
-export type WikilinkRow =
-  | {
-      readonly kind: "target"
-      readonly item: WikilinkItem
-      readonly label: string
-      readonly type: WikilinkRowKind
-    }
-  | { readonly kind: "create"; readonly title: string }
-
-/** Search result types a wikilink can point at. */
-const LINKABLE: ReadonlyArray<string> = ["doc", "task", "user", "channel", "event"]
-/** Files are linkable only where the picker lists them (`![[` embeds stored files). */
-const isLinkable = (type: string, files: boolean): type is WikilinkTarget =>
-  LINKABLE.includes(type) || (files && type === "file")
-
-const ANCHOR_ROWS = 20
-const ALIAS_ROWS = 5
+import {
+  activeRow,
+  anchorTargetOf,
+  closeLinkAsTyped,
+  pickerKey,
+  type WikilinkRow,
+  type WikilinkRowKind,
+  wikilinkRows,
+  wikilinkSearch,
+} from "@audit/web-core/editor/picker-rows"
 
 export interface WikilinkPickerOptions {
   /** The doc being edited: `[[#^` and `[[<its title>#` list its headings and blocks live. */
@@ -63,8 +49,6 @@ export interface WikilinkPickerState {
   readonly loading: boolean
   readonly select: (row: WikilinkRow) => void
 }
-
-const matches = (text: string, needle: string) => text.toLowerCase().includes(needle.toLowerCase())
 
 /**
  * Owns one editor's `[[` picker. `[[text` lists docs, tasks, people, channels and events the
@@ -92,11 +76,8 @@ export function useWikilinkPicker(options: WikilinkPickerOptions): WikilinkPicke
   const open = trigger !== null
   const parsed = parseWikilinkQuery(trigger?.query ?? "")
   const alias = parsed.alias
-  const searchText = parsed.kind === "search" ? parsed.text : ""
-  const anchorDoc = parsed.kind === "anchor" ? parsed.doc : ""
-  const inCurrentDoc =
-    parsed.kind === "anchor" &&
-    (anchorDoc === "" || anchorDoc.toLowerCase() === docTitle.toLowerCase())
+  const { searchText, anchorDoc, inCurrentDoc, typed, typedFilter, anchorDocFilter } =
+    wikilinkSearch(parsed, docTitle)
 
   const found = useQuery({
     ...quickFindQuery(searchText),
@@ -110,119 +91,39 @@ export function useWikilinkPicker(options: WikilinkPickerOptions): WikilinkPicke
     placeholderData: keepPreviousData,
   })
   // `[[@` and `[[~` search one type: people or channels.
-  const typed = parsed.kind === "people" || parsed.kind === "channel"
   const people = useQuery({
-    ...searchResultsQuery({
-      q: typed ? parsed.text : "",
-      types: parsed.kind === "channel" ? "channel" : "user",
-      limit: 10,
-    }),
+    ...searchResultsQuery(typedFilter),
     enabled: open && typed,
     placeholderData: keepPreviousData,
   })
   const docs = useQuery({
-    ...searchResultsQuery({ q: anchorDoc, types: "doc", limit: 10 }),
+    ...searchResultsQuery(anchorDocFilter),
     enabled: open && parsed.kind === "anchor" && !inCurrentDoc,
   })
-  // The doc named before `#`: an exact title match, else the best hit.
-  const anchorTarget =
-    docs.data?.hits.find((hit) => hit.title.toLowerCase() === anchorDoc.toLowerCase()) ??
-    docs.data?.hits[0]
+  const anchorTarget = anchorTargetOf(docs.data?.hits, anchorDoc)
   const stored = useQuery({
     ...anchorsQuery((anchorTarget?.entityId ?? docId) as DocId),
     enabled: open && parsed.kind === "anchor" && !inCurrentDoc && anchorTarget !== undefined,
   })
 
-  const anchorRows = (): ReadonlyArray<WikilinkRow> => {
-    if (parsed.kind !== "anchor") return []
-    const target = inCurrentDoc
-      ? { id: docId as string, title: docTitle }
-      : anchorTarget === undefined
-        ? undefined
-        : { id: anchorTarget.entityId as string, title: anchorTarget.title }
-    if (target === undefined) return []
-    const live = editor()
-    const anchors: ReadonlyArray<DocAnchor> = inCurrentDoc
+  const hits =
+    parsed.kind === "search" ? (found.data ?? []) : typed ? (people.data?.hits ?? []) : []
+  const live = editor()
+  const rows = wikilinkRows({
+    parsed,
+    docId,
+    docTitle,
+    files,
+    hits,
+    aliased: aliased.data ?? [],
+    anchorTarget,
+    anchors: inCurrentDoc
       ? live === null
         ? []
         : extractAnchors(live.getJSON())
-      : (stored.data ?? [])
-    const kind = parsed.block ? "block" : "heading"
-    return anchors
-      .filter((anchor) => anchor.kind === kind && matches(anchor.text, parsed.text))
-      .slice(0, ANCHOR_ROWS)
-      .map((anchor) => ({
-        kind: "target",
-        type: kind,
-        label: anchor.text === "" ? `^${anchor.anchorId}` : anchor.text,
-        item: {
-          targetType: "doc",
-          targetId: target.id,
-          title: target.title,
-          anchor: parsed.block ? `^${anchor.anchorId}` : anchor.anchorId,
-          alias,
-        },
-      }))
-  }
-
-  const hits =
-    parsed.kind === "search" ? (found.data ?? []) : typed ? (people.data?.hits ?? []) : []
-  const targetRows: ReadonlyArray<WikilinkRow> = hits.flatMap((hit) =>
-    isLinkable(hit.type, files)
-      ? [
-          {
-            kind: "target" as const,
-            type: hit.type,
-            label: hit.title,
-            item: {
-              targetType: hit.type,
-              targetId: hit.entityId,
-              title: hit.title,
-              anchor: null,
-              alias,
-            },
-          },
-        ]
-      : [],
-  )
-  const aliasRows: ReadonlyArray<WikilinkRow> =
-    parsed.kind === "search" && searchText !== ""
-      ? (aliased.data ?? [])
-          // One row per doc, and none for a doc already listed by its title.
-          .filter(
-            (hit, at, all) =>
-              hit.match === "alias" &&
-              !hits.some((listed) => listed.entityId === hit.docId) &&
-              all.findIndex((other) => other.match === "alias" && other.docId === hit.docId) === at,
-          )
-          .slice(0, ALIAS_ROWS)
-          .map((hit) => ({
-            kind: "target" as const,
-            type: "doc" as const,
-            label: `${hit.text} (${hit.title})`,
-            // Linked by its real title; the alias typed is what the link shows.
-            item: {
-              targetType: "doc" as const,
-              targetId: hit.docId,
-              title: hit.title,
-              anchor: null,
-              alias: alias ?? hit.text,
-            },
-          }))
-      : []
-  const wanted = searchText.toLowerCase()
-  const exists =
-    hits.some((hit) => hit.type === "doc" && hit.title.toLowerCase() === wanted) ||
-    (aliased.data ?? []).some((hit) => hit.match === "alias" && hit.text.toLowerCase() === wanted)
-  const rows: ReadonlyArray<WikilinkRow> = [
-    ...targetRows,
-    ...aliasRows,
-    ...anchorRows(),
-    ...(parsed.kind === "search" && searchText !== "" && !exists
-      ? [{ kind: "create" as const, title: searchText }]
-      : []),
-  ]
-  const active = Math.min(index, Math.max(rows.length - 1, 0))
+      : (stored.data ?? []),
+  })
+  const active = activeRow(index, rows.length)
   const loading =
     parsed.kind === "search"
       ? found.isPending
@@ -258,32 +159,19 @@ export function useWikilinkPicker(options: WikilinkPickerOptions): WikilinkPicke
       parsed.kind !== "people" &&
       parsed.kind !== "channel"
     ) {
-      // As in Obsidian, Shift+Enter links what was typed, without picking a suggestion: closing
-      // the brackets turns `[[Title#Heading|alias` into that (unresolved) link.
       const view = editor()?.view
       if (view === undefined) return false
-      const { from, to } = view.state.selection
-      const closed = view.someProp("handleTextInput", (handle) =>
-        handle(view, from, to, "]]", () => view.state.tr.insertText("]]", from, to)),
-      )
-      if (closed !== true) view.dispatch(view.state.tr.insertText("]]", from, to))
+      closeLinkAsTyped(view)
       return true
     }
-    if (rows.length === 0) return false
-    if (event.key === "ArrowDown") {
-      setIndex((active + 1) % rows.length)
-      return true
-    }
-    if (event.key === "ArrowUp") {
-      setIndex((active - 1 + rows.length) % rows.length)
-      return true
-    }
-    if (event.key === "Enter" || event.key === "Tab") {
-      const row = rows[active]
+    const action = pickerKey(event.key, active, rows.length)
+    if (action === null) return false
+    if ("move" in action) setIndex(action.move)
+    else {
+      const row = rows[action.choose]
       if (row !== undefined) select(row)
-      return true
     }
-    return false
+    return true
   }
 
   useEffect(() => {

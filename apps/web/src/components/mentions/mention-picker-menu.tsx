@@ -1,7 +1,6 @@
 import { useLingui } from "@lingui/react/macro"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import type { SearchQuery } from "@audit/domain/search/schema"
 import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
 import {
   MentionPicker,
@@ -12,64 +11,34 @@ import {
 } from "@audit/web-core/editor/mention-picker"
 import { useSuggestionListbox } from "./suggestion-listbox.ts"
 import { usePopupPlacement } from "../editor/editor-hooks.ts"
-
-type Tab = "all" | "people" | "teams" | "tasks" | "docs" | "threads" | "events"
-
-/** Entity types the search index returns that the mention node can carry. */
-const MENTIONABLE: Record<MentionType, true> = {
-  user: true,
-  team: true,
-  task: true,
-  doc: true,
-  message: true,
-  channel: true,
-  event: true,
-}
-
-const isMentionType = (type: string): type is MentionType => Object.hasOwn(MENTIONABLE, type)
-
-const TAB_TYPES: Record<Exclude<Tab, "all">, MentionType> = {
-  people: "user",
-  teams: "team",
-  tasks: "task",
-  docs: "doc",
-  threads: "message",
-  events: "event",
-}
-
-const TABS: ReadonlyArray<Tab> = ["all", "people", "teams", "tasks", "docs", "threads", "events"]
-
-/** A row of the picker: the item it inserts, and a task's key to tell same-named tasks apart. */
-export interface MentionRow extends MentionItem {
-  readonly detail?: string
-}
-
-/** `ENG-12` from a task hit's `/p/ENG/t/12` address. */
-const taskKey = (url: string): string | undefined => {
-  const match = /^\/p\/([^/]+)\/t\/(\d+)$/.exec(url)
-  return match === null ? undefined : `${match[1]}-${match[2]}`
-}
-
-/** Search filter for one picker query; `types` is omitted for the "All" tab. */
-const filterFor = (q: string, types: string | null): SearchQuery =>
-  types === null ? { q, limit: 10 } : { q, types, limit: 10 }
+import {
+  activeRow,
+  MENTION_TABS,
+  mentionFilter,
+  type MentionRow,
+  mentionRows,
+  type MentionTab,
+  mentionTabStep,
+  mentionTabType,
+  pickerKey,
+} from "@audit/web-core/editor/picker-rows"
 
 export interface MentionPickerState {
   readonly extension: MentionPickerExtension
   readonly trigger: MentionTrigger | null
-  readonly tab: Tab
-  readonly tabs: ReadonlyArray<Tab>
+  readonly tab: MentionTab
+  readonly tabs: ReadonlyArray<MentionTab>
   readonly rows: ReadonlyArray<MentionRow>
   readonly active: number
   readonly loading: boolean
-  readonly selectTab: (tab: Tab) => void
+  readonly selectTab: (tab: MentionTab) => void
   readonly select: (item: MentionItem) => void
 }
 
 /** Owns one editor's `@` picker: the extension, the open trigger, and the menu data. */
 export function useMentionPicker(): MentionPickerState {
   const [trigger, setTrigger] = useState<MentionTrigger | null>(null)
-  const [tab, setTab] = useState<Tab>("all")
+  const [tab, setTab] = useState<MentionTab>("all")
   const [index, setIndex] = useState(0)
   const keyHandler = useRef<(event: KeyboardEvent) => boolean>(() => false)
   const onTrigger = useEffectEvent((next: MentionTrigger | null) => setTrigger(next))
@@ -78,28 +47,23 @@ export function useMentionPicker(): MentionPickerState {
 
   const open = trigger !== null
   const query = trigger?.query.trim() ?? ""
-  const tabType = tab === "all" ? null : TAB_TYPES[tab]
+  const tabType = mentionTabType(tab)
   const recent = useQuery({
     ...quickFindQuery(query),
     enabled: open && tabType === null,
     placeholderData: keepPreviousData,
   })
   const typed = useQuery({
-    ...searchResultsQuery(filterFor(query, tabType)),
+    ...searchResultsQuery(mentionFilter(query, tabType)),
     enabled: open && tabType !== null,
     placeholderData: keepPreviousData,
   })
   const hits = tabType === null ? (recent.data ?? []) : (typed.data?.hits ?? [])
-  const rows: ReadonlyArray<MentionRow> = hits.flatMap((hit) => {
-    if (!isMentionType(hit.type)) return []
-    const detail = hit.type === "task" ? taskKey(hit.url) : undefined
-    const item = { id: hit.entityId, type: hit.type, label: hit.title }
-    return [detail === undefined ? item : { ...item, detail }]
-  })
-  const active = Math.min(index, Math.max(rows.length - 1, 0))
+  const rows = mentionRows(hits)
+  const active = activeRow(index, rows.length)
   const loading = tabType === null ? recent.isPending : typed.isPending
 
-  const selectTab = (next: Tab) => {
+  const selectTab = (next: MentionTab) => {
     setTab(next)
     setIndex(0)
   }
@@ -109,34 +73,26 @@ export function useMentionPicker(): MentionPickerState {
 
   const handleKey = (event: KeyboardEvent): boolean => {
     if (trigger === null) return false
-    // Alt with Left or Right steps through the type filters, which the caret never leaves for.
-    if (event.altKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
-      const step = event.key === "ArrowRight" ? 1 : -1
-      selectTab(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]!)
+    const nextTab = mentionTabStep(event, tab)
+    if (nextTab !== null) {
+      selectTab(nextTab)
       return true
     }
-    if (rows.length === 0) return false
-    if (event.key === "ArrowDown") {
-      setIndex((active + 1) % rows.length)
-      return true
-    }
-    if (event.key === "ArrowUp") {
-      setIndex((active - 1 + rows.length) % rows.length)
-      return true
-    }
-    if (event.key === "Enter" || event.key === "Tab") {
-      const row = rows[active]
+    const action = pickerKey(event.key, active, rows.length)
+    if (action === null) return false
+    if ("move" in action) setIndex(action.move)
+    else {
+      const row = rows[action.choose]
       if (row !== undefined) select(row)
-      return true
     }
-    return false
+    return true
   }
 
   useEffect(() => {
     keyHandler.current = handleKey
   })
 
-  return { extension, trigger, tab, tabs: TABS, rows, active, loading, selectTab, select }
+  return { extension, trigger, tab, tabs: MENTION_TABS, rows, active, loading, selectTab, select }
 }
 
 /**
@@ -154,7 +110,7 @@ export function MentionPickerMenu({ picker }: { readonly picker: MentionPickerSt
 
   if (trigger === null) return null
 
-  const labels: Record<Tab, string> = {
+  const labels: Record<MentionTab, string> = {
     all: t`All`,
     people: t`People`,
     teams: t`Teams`,

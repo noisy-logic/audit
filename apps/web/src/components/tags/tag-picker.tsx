@@ -1,30 +1,10 @@
 import { useLingui } from "@lingui/react/macro"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { isTagPath } from "@audit/editor/sanitize"
-import {
-  createPickerExtension,
-  type PickerExtension,
-  type PickerTrigger,
-} from "@audit/web-core/editor/mention-picker"
+import type { PickerExtension, PickerTrigger } from "@audit/web-core/editor/mention-picker"
+import { activeRow, pickerKey, TagPicker, tagRows } from "@audit/web-core/editor/picker-rows"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 import { usePopupPlacement } from "../editor/editor-hooks.ts"
-
-/** Characters a typed tag may hold, after its `#`. */
-const TYPED_TAG = /^#[\p{L}\p{N}_/-]+$/u
-
-/**
- * Opens once `#` and a first tag character are typed after a space or at the start of a line (so
- * `#` alone, `# ` headings and `##` stay text), and closes on any other character. A choice
- * becomes a `tag` node.
- */
-export const TagPicker: PickerExtension<string> = createPickerExtension<string>({
-  name: "tagPicker",
-  char: "#",
-  allowSpaces: false,
-  allow: (text) => TYPED_TAG.test(text),
-  node: (path) => ({ type: "tag", attrs: { path } }),
-})
 
 export interface TagPickerState {
   readonly extension: PickerExtension<string>
@@ -54,29 +34,20 @@ export function useTagPicker(): TagPickerState {
     placeholderData: keepPreviousData,
   })
   const existing = suggestions.data ?? []
-  const rows = [
-    ...existing.map((path) => ({ path, isNew: false })),
-    ...(isTagPath(typed) && !existing.includes(typed) ? [{ path: typed, isNew: true }] : []),
-  ]
-  const active = Math.min(index, Math.max(rows.length - 1, 0))
+  const rows = tagRows(typed, existing)
+  const active = activeRow(index, rows.length)
   const select = (path: string) => trigger?.insert(path)
 
   const handleKey = (event: KeyboardEvent): boolean => {
-    if (trigger === null || rows.length === 0) return false
-    if (event.key === "ArrowDown") {
-      setIndex((active + 1) % rows.length)
-      return true
-    }
-    if (event.key === "ArrowUp") {
-      setIndex((active - 1 + rows.length) % rows.length)
-      return true
-    }
-    if (event.key === "Enter" || event.key === "Tab") {
-      const row = rows[active]
+    if (trigger === null) return false
+    const action = pickerKey(event.key, active, rows.length)
+    if (action === null) return false
+    if ("move" in action) setIndex(action.move)
+    else {
+      const row = rows[action.choose]
       if (row !== undefined) select(row.path)
-      return true
     }
-    return false
+    return true
   }
 
   useEffect(() => {
