@@ -190,7 +190,14 @@ test("nobody gains or loses a role on any item, and every tree keeps its shape",
     }
   }
   // Grants: personal items to their owner only; others to people, teams and roles.
-  const grants = docs.flatMap((doc) =>
+  interface Grant {
+    readonly resource_id: string
+    readonly principal_type: "user" | "team" | "role"
+    readonly principal_id: string | null
+    readonly principal_role: string | null
+    readonly role: string
+  }
+  const grants = docs.flatMap((doc): Grant[] =>
     doc.personalOwner !== null
       ? [
           {
