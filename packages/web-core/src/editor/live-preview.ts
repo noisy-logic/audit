@@ -189,6 +189,14 @@ const wikilinkSource = (attrs: Attrs, title: string, anchor: string | null): str
   return `${targetSource(attrs, title, anchor)}${alias === null ? "" : `|${escapeRaw(alias)}`}`
 }
 
+/**
+ * A task link without its own text, which Markdown writes bare (`#34`), not as `[[…]]`: it has no
+ * source to reveal. Revealing `[[\#34]]` hid the chip just picked behind text that, typed, links
+ * no task.
+ */
+const isBareTaskLink = (attrs: Attrs): boolean =>
+  attrs.targetType === "task" && aliasOf(attrs) === null && attrs.anchor === null
+
 /** `> ` per enclosing quote and `#`s for a heading, before the textblock at `$start`. */
 const prefixOf = (state: EditorState, start: number): string => {
   const $start = state.doc.resolve(start)
@@ -216,6 +224,7 @@ const markersOf = (state: EditorState, start: number): Marker[] => {
     const pos = start + offset
     let around: readonly [string, string] | null = null
     if (child.type.name === "wikilink") {
+      if (isBareTaskLink(child.attrs)) return
       const title = sourceTitle(state, child.attrs)
       // Known: the source replaces the chip. Otherwise only the brackets go around the chip.
       if (title !== undefined) {
@@ -751,6 +760,7 @@ const toLoad = (state: EditorState, asked: ReadonlySet<string>) => {
     state.doc.resolve(start).parent.forEach((child) => {
       const { targetId, targetType, anchor } = child.attrs
       if (child.type.name !== "wikilink" || typeof targetId !== "string") return
+      if (isBareTaskLink(child.attrs)) return
       if (!asked.has(`title:${targetId}`)) titles.add(targetId)
       if (
         targetType === "doc" &&

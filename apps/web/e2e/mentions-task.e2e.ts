@@ -57,7 +57,7 @@ const save = async (page: Page) => {
 
 test("@ finds a task by keyboard; the saved chip opens it", async ({ page }) => {
   const { project, target, editor } = await setUp(page)
-  await page.keyboard.type(`See @${target.title.split(" ")[1]}`, { delay: 10 })
+  await page.keyboard.type(`See @${target.title.split(" ").at(-1)}`, { delay: 10 })
   const list = page.getByRole("listbox", { name: "Mention" })
   const option = list.getByRole("option", { name: new RegExp(target.title) })
   await expect(option).toBeVisible({ timeout: 15_000 })
@@ -97,6 +97,32 @@ test("# and the number links a task of the project, chosen by keyboard", async (
   // Saving straight after the pick closes the editor and keeps the link.
   await save(page)
   await expect(page.locator(`.rich-text a[href="${href}"]`).first()).toBeVisible()
+})
+
+test("[[ with a project and a number links its task; the typing goes on in the text", async ({
+  page,
+}) => {
+  const { project, target, editor } = await setUp(page)
+  const href = `/p/${project.slug}/t/${target.number}`
+  await page.keyboard.type(`Also [[${project.slug}#${target.number}`, { delay: 10 })
+  const links = page.getByRole("listbox", { name: "Link" })
+  const option = links.getByRole("option", { name: new RegExp(target.title) })
+  await expect(option).toBeVisible({ timeout: 15_000 })
+  // The project's row comes first; the arrows reach the task, which the editor names.
+  await expect
+    .poll(async () => {
+      if ((await activeOption(page))?.includes(target.title) === true) return true
+      await page.keyboard.press("ArrowDown")
+      return false
+    })
+    .toBe(true)
+  await page.keyboard.press("Tab")
+  await expect(links).toHaveCount(0)
+  await page.keyboard.type("done", { delay: 10 })
+  await expect(editor).toContainText("done")
+  await expect(editor).not.toContainText("]]")
+  await save(page)
+  await expect(page.locator(`.rich-text a[href="${href}"]`)).toHaveCount(1)
 })
 
 test("#tag typed in a description makes a tag; the # menu offers it again", async ({ page }) => {

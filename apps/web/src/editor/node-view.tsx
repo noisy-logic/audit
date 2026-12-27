@@ -4,6 +4,11 @@
  * state and decorations as reactive props and is disposed with the view. A node with content gets
  * `props.content`, the element ProseMirror fills, to place where the content goes. A draggable node
  * is dragged by any element inside it marked `data-drag-handle` (`DragHandle`).
+ *
+ * A leaf's view is its own `Suspense` boundary: a view reading data still on its way (a chip's
+ * target, an embed) suspends only itself. Without it the boundary around the editor took the whole
+ * editor off the page, and with it the focus and the keys typed next. A view with content gets
+ * none: its fallback would take the content ProseMirror draws off the page.
  */
 import {
   NodeView,
@@ -18,6 +23,7 @@ import {
   createComponent,
   createRoot,
   createSignal,
+  Suspense,
   type Component,
   type Owner,
   type Setter,
@@ -123,7 +129,16 @@ class SolidNodeView extends NodeView<
       },
     }
     this.dispose = createRoot((dispose) => {
-      insert(this.root, () => createComponent(this.component, props))
+      const view = () => createComponent(this.component, props)
+      insert(this.root, () =>
+        this.content === null
+          ? createComponent(Suspense, {
+              get children() {
+                return view()
+              },
+            })
+          : view(),
+      )
       return dispose
     }, this.options.owner ?? undefined)
   }

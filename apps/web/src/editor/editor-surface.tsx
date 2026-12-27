@@ -55,7 +55,7 @@ import {
   type Range,
 } from "@tiptap/core"
 import { Placeholder, UndoRedo } from "@tiptap/extensions"
-import { createEffect, createSignal, getOwner, onMount, Show, untrack, type JSX } from "solid-js"
+import { createEffect, createSignal, getOwner, onMount, Show, Suspense, untrack, type JSX } from "solid-js"
 import type * as Y from "yjs"
 import { fromStore } from "../lib/reactive.ts"
 import { createEditor } from "./binding.ts"
@@ -476,14 +476,18 @@ const Surface = (props: EditorSurfaceProps) => {
           {t`Uploading…`}
         </p>
       </Show>
-      <SlashMenu state={slash()} />
-      <mention.Menu />
-      <wikilink.Menu />
-      <hash.Menu />
-      <Show when={full}>
-        <embed.Menu />
-      </Show>
-      <BubbleToolbar editor={live} focusRequest={toolbarFocus()} />
+      {/* The menus wait for their data on their own: suspending the boundary around the editor
+          would take the editor, its focus and the next keys off the page. */}
+      <Suspense>
+        <SlashMenu state={slash()} />
+        <mention.Menu />
+        <wikilink.Menu />
+        <hash.Menu />
+        <Show when={full}>
+          <embed.Menu />
+        </Show>
+        <BubbleToolbar editor={live} focusRequest={toolbarFocus()} />
+      </Suspense>
     </div>
   )
 }

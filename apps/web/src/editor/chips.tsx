@@ -231,7 +231,8 @@ const useAnchorText = (docId: () => string | null, anchor: () => string | null) 
     const wanted = anchor()
     if (wanted === null) return null
     const id = wanted.startsWith("^") ? wanted.slice(1) : wanted
-    const found = anchors.data?.find((row) => row.anchorId === id)
+    // Data read while on its way suspends the nearest `Suspense`: the anchor shows until it is in.
+    const found = anchors.isPending ? undefined : anchors.data?.find((row) => row.anchorId === id)
     return found === undefined || found.text === "" ? wanted : found.text
   }
 }
@@ -287,8 +288,11 @@ const ResolvedWikilink = (props: { readonly attrs: WikilinkAttrs }) => {
   const scope = useContext(RichTextScopeContext)
   const router = useRouter()
   const ref = useQuery(() => entityRefQuery(props.attrs.targetId as EntityId))
+  // Not read while pending: that would suspend the nearest `Suspense` (in an editor, the editor).
   const live = () =>
-    ref.data !== undefined && ref.data !== null && !ref.data.restricted ? ref.data : undefined
+    !ref.isPending && ref.data !== undefined && ref.data !== null && !ref.data.restricted
+      ? ref.data
+      : undefined
   const isDoc = () => (live()?.type ?? props.attrs.targetType) === "doc"
   const anchorText = useAnchorText(
     () => (live() !== undefined && isDoc() ? props.attrs.targetId : null),

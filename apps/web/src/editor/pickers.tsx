@@ -57,7 +57,6 @@ import { projectAtQuery, projectsQuery } from "@audit/web-core/queries"
 import { docSwitchQuery, quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 import { plural, t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
 import type { Editor } from "@tiptap/core"
 import {
   createEffect,
@@ -404,7 +403,10 @@ export const createWikilinkPicker = (options: WikilinkPickerOptions) => {
   const parsed = () => parseWikilinkQuery(query())
   const search = () => wikilinkSearch(parsed(), options.docTitle())
   const project = useScopedProject(open, () => query().split("|")[0] ?? "")
-  const projects = useQuery(() => ({ ...projectsQuery, enabled: open() }))
+  // Every query here is `useTypedQuery`, which never suspends: a `useQuery` read while its first
+  // answer was on its way suspended the `Suspense` around the editor, which took the editor off the
+  // page as soon as `[[` was typed, and the rest of the typing with it.
+  const projects = useTypedQuery(() => ({ ...projectsQuery, enabled: open() }))
   const scoped = () => parsed().kind === "project" && project.found() !== null
   const found = useTypedQuery(() => ({
     ...quickFindQuery(search().searchText),
@@ -433,7 +435,7 @@ export const createWikilinkPicker = (options: WikilinkPickerOptions) => {
     enabled: open() && parsed().kind === "anchor" && !search().inCurrentDoc,
   }))
   const anchorTarget = () => anchorTargetOf(anchorDocs.data?.hits, search().anchorDoc)
-  const stored = useQuery(() => ({
+  const stored = useTypedQuery(() => ({
     ...anchorsQuery((anchorTarget()?.entityId ?? "") as DocId),
     enabled:
       open() &&
