@@ -220,6 +220,7 @@ export const BoardGrid = (props: {
       <Board
         ref={(element) => selection().setBoard(element)}
         label={t`Tasks by column`}
+        strip
         class={cx(
           // A short window: as tall as the main area shows, so a column fills it once scrolled to.
           "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10 short:h-(--board-short) short:flex-none short:py-1",

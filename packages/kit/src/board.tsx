@@ -5,7 +5,7 @@ import Ellipsis from "lucide-solid/icons/ellipsis"
 import ListChecks from "lucide-solid/icons/list-checks"
 import MessageSquare from "lucide-solid/icons/message-square"
 import Plus from "lucide-solid/icons/plus"
-import { createSignal, For, Show, type JSX } from "solid-js"
+import { createContext, createSignal, For, Show, useContext, type JSX } from "solid-js"
 import { AvatarGroup } from "./avatar.tsx"
 import { Badge } from "./badge.tsx"
 import { IconButton } from "./button.tsx"
@@ -35,15 +35,20 @@ export type BoardColumnProps = {
   class?: string
 }
 
+/** Whether the board's columns are named by a strip of their own on phones (`Board`'s `strip`). */
+const StripContext = createContext(false)
+
 /**
  * A board column: an `elevated` tray without an edge, 256 to 288 px wide (it takes what the row
  * leaves), a 40 px header (13 px medium muted name, count, limit, add and menu) and its cards
- * below, 6 px apart. On phones the header is read, not shown: the app's strip of columns names
- * the one in view and carries its menu. The footer shows in an empty column, under the pointer and with focus in the
- * column (always on touch); elsewhere it is hidden but still reachable, so the `c` key finds it.
+ * below, 6 px apart. In a board with a `strip`, the header is read, not shown on phones: the strip
+ * names the column in view and carries its menu. The footer shows in an empty column, under the
+ * pointer and with focus in the column (always on touch); elsewhere it is hidden but still
+ * reachable, so the `c` key finds it.
  */
 export const BoardColumn = (props: BoardColumnProps) => {
   const strings = useStrings()
+  const strip = useContext(StripContext)
   const over = () => props.limit !== undefined && props.count > props.limit
   const count = () => (
     <span class={cx("tabular-nums", over() ? "font-semibold text-danger" : "text-fg-subtle")}>
@@ -90,25 +95,37 @@ export const BoardColumn = (props: BoardColumnProps) => {
         {/* A double click on the header folds the column (the menu has it too). */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <header
-          class="flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5 max-md:h-2"
+          class={cx("flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5", strip && "max-md:h-2")}
           onDblClick={(event) => {
             if (!(event.target instanceof Element) || event.target.closest("button") === null)
               props.onCollapsedChange?.(true)
           }}
         >
-          <h2 dir="auto" class="min-w-0 truncate text-sm font-medium text-fg-subtle max-md:sr-only">
+          <h2
+            dir="auto"
+            class={cx(
+              "min-w-0 truncate text-sm font-medium text-fg-subtle",
+              strip && "max-md:sr-only",
+            )}
+          >
             {props.title}
           </h2>
           <span
             class={cx(
-              "rounded-full px-1.5 text-xs leading-5 max-md:hidden",
+              "rounded-full px-1.5 text-xs leading-5",
+              strip && "max-md:hidden",
               over() ? "bg-danger-tint" : "bg-tint",
             )}
           >
             {count()}
           </span>
           {/* Add and the menu show under the pointer and with focus, always on touch screens. */}
-          <div class="ms-auto flex items-center opacity-0 max-md:hidden group-hover/column:opacity-100 group-focus-within/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100">
+          <div
+            class={cx(
+              "ms-auto flex items-center opacity-0 group-hover/column:opacity-100 group-focus-within/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+              strip && "max-md:hidden",
+            )}
+          >
             <Show when={props.onAdd}>
               <IconButton
                 label={strings.addTo(props.title)}
@@ -399,6 +416,11 @@ export const Board = (props: {
   label: string
   children: JSX.Element
   class?: string
+  /**
+   * The page shows a strip of column names on phones that names the column in view and carries
+   * its menu; the columns then hide their own headers there. Without it, they keep them.
+   */
+  strip?: boolean
   /** The scroll area, for autoscroll while dragging. */
   ref?: (element: HTMLElement) => void
 }) => {
@@ -420,7 +442,7 @@ export const Board = (props: {
           : undefined,
       }}
     >
-      {props.children}
+      <StripContext.Provider value={props.strip ?? false}>{props.children}</StripContext.Provider>
     </section>
   )
 }
