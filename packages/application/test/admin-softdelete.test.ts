@@ -209,7 +209,6 @@ describe("soft-delete retention", () => {
   }, 60_000)
 
   test("a project restored before the window keeps its rows", async () => {
-    const key = "SDRS"
     const project = await runAs(
       database,
       owner.actor,
@@ -226,7 +225,7 @@ describe("soft-delete retention", () => {
     await runAs(
       database,
       owner.actor,
-    )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: key }))
+    )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: "Restore me" }))
     // One statement gives every row the same deletion time, truncated to milliseconds like the
     // JS Date that project delete stamps; restore matches on that exact value.
     await database.superuser`
