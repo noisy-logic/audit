@@ -48,6 +48,11 @@ export const SetupInput = Schema.Struct({
   password: Password,
   locale: Schema.optionalKey(Locale),
   timezone: Schema.optionalKey(Schema.String),
+  /**
+   * The official components to turn on with the workspace (`GET /api/setup/components`), by id;
+   * none when absent. They are on together with the workspace or, when one fails, nothing is.
+   */
+  components: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(50))),
 })
 export type SetupInput = typeof SetupInput.Type
 

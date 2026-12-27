@@ -158,6 +158,14 @@ export interface ComponentSchemasShape {
     options: { readonly keepSchema: boolean },
   ) => Effect.Effect<void>
   /**
+   * On a database whose workspace is not set up yet, where the component has no row: drops what
+   * the core migrations made for its built-in feature (its schema, with the empty tables they
+   * moved there, and the registry rows under its id), under the same locks as `adopt`, so a
+   * fresh install holds nothing of a component nobody chose. True when the workspace is not set
+   * up: there is no data to adopt. False once it is, without touching anything.
+   */
+  readonly release: (id: ComponentId) => Effect.Effect<boolean, ComponentMigrationFailed>
+  /**
    * Takes over a built-in feature's data for its bundled component, once: under the core
    * migrations' lock, in one transaction, unless the component already has a row (`Present` when
    * that row is a bundled package's; `Refused` when someone else's package holds the id, which is
@@ -299,6 +307,12 @@ export interface ComponentRuntimeShape {
   readonly retire: (id: ComponentId, options: { readonly dropJobs: boolean }) => Effect.Effect<void>
   /** The components running on this instance. */
   readonly active: () => Effect.Effect<ReadonlyArray<ActiveComponent>>
+  /**
+   * What each running component that answers it tells the interface of `userId`
+   * (`host.http.availability`), by id, each cut off when slow; one that fails or is cut off is
+   * left out.
+   */
+  readonly availability: (userId: UserId) => Effect.Effect<ReadonlyMap<string, unknown>>
   /** Results from every running component with a search provider, each cut off when slow. */
   readonly search: (input: {
     readonly userId: UserId

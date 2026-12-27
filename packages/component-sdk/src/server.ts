@@ -201,6 +201,15 @@ export interface ComponentHttp {
     handler: (request: ComponentRequest) => Promise<Response>,
     options?: ComponentRouteOptions,
   ) => void
+  /**
+   * What the interface learns of this component for a person when it starts, as the
+   * `availability` of its entry in `GET /api/components`: whether it is there for them (the
+   * assistant: whether there is AI), so the interface asks no component one by one before it
+   * draws. Any JSON value. Asked for every person who loads the interface, alongside the other
+   * components, and cut off after 2 seconds (then, or when it throws, `null`): keep it to a read
+   * or two. Without it, the entry's `availability` is `null`.
+   */
+  readonly availability: (handler: (userId: string) => Promise<unknown>) => void
 }
 
 /** What a job run gets besides its data. */

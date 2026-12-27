@@ -287,6 +287,11 @@ export interface TestHost extends ServerHost {
     text: string
     limit: number
   }) => Promise<ReadonlyArray<ComponentSearchHit>>
+  /**
+   * What it tells the interface of `userId` at start, as `GET /api/components` carries it: JSON,
+   * `null` without `host.http.availability`, cut off after 2 seconds.
+   */
+  readonly availability: (userId: string) => Promise<unknown>
   /** Its ranker, as core calls it. */
   readonly ranker: () => (input: {
     userId: string
@@ -682,6 +687,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         limit: number
       }) => Promise<ReadonlyArray<RankedItem>>)
     | undefined
+  let availabilityFn: ((userId: string) => Promise<unknown>) | undefined
 
   /** I/O, which `register` may not do. */
   /** Rows of `public."user"` for people added since the last call, written before any other. */
@@ -1648,6 +1654,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         void routes.push(compile(method, path, handler, routeOptions?.maxBodyBytes ?? ROUTE_BODY)),
       hook: (method, path, handler, routeOptions) =>
         void hooks.push(compile(method, path, handler, routeOptions?.maxBodyBytes ?? HOOK_BODY)),
+      availability: (handler) => void (availabilityFn = handler),
     },
     jobs: {
       handle: (jobName, handler, handlerOptions) => {
@@ -2037,6 +2044,11 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       return answer(() =>
         found.route.handler({ request: req, params: found.params, query: found.query }),
       )
+    },
+    availability: async (userId) => {
+      const tell = availabilityFn
+      if (tell === undefined) return null
+      return JSON.parse(JSON.stringify((await withTimeout(() => tell(userId), SEARCH_MS)) ?? null))
     },
     searchProvider: () => {
       const search = provider

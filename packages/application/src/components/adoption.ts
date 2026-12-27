@@ -10,6 +10,11 @@
  * marked unrecorded, and the entry is written together with clearing that mark: a crash between
  * the two leaves the entry for the next start, never loses it.
  *
+ * A database whose workspace is not set up yet has nothing to adopt: what the core migrations
+ * made for the feature (an empty schema, its registry rows) is dropped instead, and no row is
+ * written (`ComponentSchemas.release`). A fresh install so holds no component nobody chose; the
+ * setup turns on the ones its owner picks, as any later install does.
+ *
  * The ids of built-in features are reserved for their bundled component. A row of someone else's
  * package with that id (one installed before the reservation) is refused loudly: it is left
  * disabled with the reason, an error is logged at every start and an audit entry written once,
@@ -63,7 +68,10 @@ export const bundleOf = (files: ReadonlyArray<string>, componentId: string): str
   return best?.file
 }
 
-/** Adopts each feature whose component has no row yet; returns the ids it adopted now. */
+/**
+ * Adopts each feature whose component has no row yet, on a set-up workspace; returns the ids it
+ * adopted now.
+ */
 export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVersion: string) =>
   Effect.gen(function* () {
     const bundles = yield* ComponentBundles
@@ -73,6 +81,7 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
     const adopted: Array<string> = []
     const files = adoptions.length === 0 ? [] : yield* bundles.list()
     for (const adoption of adoptions) {
+      if (yield* schemas.release(adoption.componentId)) continue
       const name = bundleOf(files, adoption.componentId)
       const file = name === undefined ? undefined : yield* bundles.open(name)
       if (name === undefined || file === undefined) {

@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Conflict, Forbidden, NotFound, RateLimited, ValidationError } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import { InviteId, TeamId, UserId } from "@audit/domain/ids"
+import { OfficialComponents, OfficialComponentsQuery } from "@audit/domain/components/schema"
 import {
   AcceptInviteInput,
   ChangeRoleInput,
@@ -27,9 +28,21 @@ import {
   Workspace,
 } from "@audit/domain/identity/schema"
 
-/** First run: no session exists yet. */
+/**
+ * First run: no session exists yet. `components` names the official components this build came
+ * with, in `locale` (else the browser's language, else English), for the owner to choose from;
+ * `complete` turns the chosen ones on together with creating the workspace. Both answer 409 once
+ * the workspace is set up.
+ */
 export const SetupApi = HttpApiGroup.make("setup")
   .add(HttpApiEndpoint.get("status", "/api/setup", { success: SetupStatus }))
+  .add(
+    HttpApiEndpoint.get("components", "/api/setup/components", {
+      query: OfficialComponentsQuery,
+      success: OfficialComponents,
+      error: [Conflict],
+    }),
+  )
   .add(
     HttpApiEndpoint.post("complete", "/api/setup", {
       payload: SetupInput,

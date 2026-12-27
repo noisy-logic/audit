@@ -10,6 +10,8 @@ import {
   ComponentConsent,
   EnabledComponent,
   InspectBundledInput,
+  OfficialComponents,
+  OfficialComponentsQuery,
   InstallBundledInput,
   InstalledComponent,
   PurgeComponentInput,
@@ -72,6 +74,13 @@ export const ComponentsAdminApi = HttpApiGroup.make("componentsAdmin")
   .add(
     HttpApiEndpoint.get("list", "/api/admin/components", {
       success: ComponentAdminList,
+      error: [Forbidden],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("official", "/api/admin/components/official", {
+      query: OfficialComponentsQuery,
+      success: OfficialComponents,
       error: [Forbidden],
     }),
   )

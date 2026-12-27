@@ -122,6 +122,30 @@ export const componentSchemasLayer = Layer.effect(
             ),
           catch: (error) => new ComponentMigrationFailed({ message: message(error) }),
         }),
+      release: (id) =>
+        Effect.tryPromise({
+          try: () =>
+            asOwner((db) =>
+              db.begin(async (tx) => {
+                await tx.unsafe(BOUNDS)
+                await tx`select pg_advisory_xact_lock(hashtext('audit:migrations'))`
+                await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
+                const [state] = await tx<{ set_up: boolean; present: boolean }[]>`
+                  select exists (select 1 from public.workspace) as set_up,
+                    exists (select 1 from public.components where id = ${id}) as present`
+                if (state?.set_up === true) return false
+                // Turned on by a setup that has not finished: the next try decides about it.
+                if (state?.present === true) return true
+                await tx.unsafe(`drop schema if exists "${componentSchemaName(id)}" cascade`)
+                await tx`delete from public.entity_types where component_id = ${id}`
+                await tx`delete from public.notification_kinds where component_id = ${id}`
+                await tx`delete from public.roles where component_id = ${id}`
+                await tx`delete from public.permissions where component_id = ${id}`
+                return true
+              }),
+            ),
+          catch: (error) => new ComponentMigrationFailed({ message: message(error) }),
+        }),
       adopt: (row, adoption) => {
         const id = row.manifest.id
         return Effect.tryPromise({

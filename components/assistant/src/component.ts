@@ -135,6 +135,10 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       { available: async (userId) => (await access.availability(userId)).available },
     )
 
+    // Whether there is AI for the person, in the interface's one answer at start
+    // (`GET /api/components`), as `GET /api/components/assistant/availability` answers it.
+    host.http.availability((userId) => access.availability(userId))
+
     host.search.rank((input) => retrieval.rank(input))
 
     // Core's index changed: read those items again, or forget what was purged for good. A

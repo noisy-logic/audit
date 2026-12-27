@@ -197,6 +197,8 @@ export interface Registrations {
         limit: number
       }) => Promise<ReadonlyArray<RankedItem>>)
     | undefined
+  /** What the interface learns of it for a person at start (`host.http.availability`). */
+  availability: ((userId: string) => Promise<unknown>) | undefined
 }
 
 export const emptyRegistrations = (): Registrations => ({
@@ -218,6 +220,7 @@ export const emptyRegistrations = (): Registrations => ({
   revokedHandlers: [],
   search: undefined,
   ranker: undefined,
+  availability: undefined,
 })
 
 export interface HostEntry extends Registrations {
@@ -978,6 +981,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         register("hook", () =>
           entry.hooks.push(context.compile(method, path, handler, options?.maxBodyBytes, "hook")),
         ),
+      availability: (handler) => register("availability", () => (entry.availability = handler)),
     },
     jobs: {
       handle: (name, handler, options) =>
