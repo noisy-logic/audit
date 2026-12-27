@@ -14,6 +14,7 @@ import type {
   ComponentTransaction,
   ItemDetails,
   Person,
+  ProjectSummary,
   ServerHost,
 } from "@audit/component-sdk/server"
 import { HttpError, notFound } from "./http/respond.ts"
@@ -33,6 +34,7 @@ import { type CalendarRow, type EventRow, store } from "./store.ts"
 import { notificationBody, notificationTitle } from "./words.ts"
 import type {
   AttendeeInput,
+  CalendarListing,
   CalendarSummary,
   CreateCalendarInput,
   DeleteEventInput,
@@ -81,7 +83,14 @@ export interface Announcement {
 }
 
 export interface CalendarService {
-  readonly listCalendars: (userId: string) => Promise<ReadonlyArray<CalendarSummary>>
+  readonly listCalendars: (userId: string) => Promise<ReadonlyArray<CalendarListing>>
+  /**
+   * One event as the person may see it: an edited occurrence itself; a series' next occurrence
+   * from `now`, else its last one; a single event as it is. Not found when hidden or deleted.
+   */
+  readonly eventOccurrence: (userId: string, eventId: string) => Promise<EventOccurrence>
+  /** The events scheduled for an item (a task, a doc), each as `eventOccurrence` gives it. */
+  readonly linkedEvents: (userId: string, itemId: string) => Promise<ReadonlyArray<EventOccurrence>>
   readonly createCalendar: (person: Person, input: CreateCalendarInput) => Promise<CalendarSummary>
   /** The calendar a new project gets, made by the component itself; idempotent. */
   readonly provisionProject: (
@@ -343,13 +352,42 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
 
   // --- Calendars -------------------------------------------------------------------------------
 
-  const listCalendars = async (userId: string) => {
+  const listCalendars = async (userId: string): Promise<ReadonlyArray<CalendarListing>> => {
     const rows = await db.readableCalendars(host.items.readableSql(userId, "c.id"))
     const details = await detailsOf(rows.map((row) => row.id))
-    return rows.flatMap((row) => {
-      const found = details.get(row.id)
-      return found === undefined ? [] : [summary(row, found)]
-    })
+    const projects = new Map<string, Promise<ProjectSummary | null>>()
+    const projectOf = (projectId: string) => {
+      let known = projects.get(projectId)
+      if (known === undefined) {
+        known = host.projects.get(userId, projectId)
+        projects.set(projectId, known)
+      }
+      return known
+    }
+    // Rights follow the roles of the verbs: an editor's `event.update`, a manager's `settings`.
+    return Promise.all(
+      rows.flatMap((row) => {
+        const found = details.get(row.id)
+        if (found === undefined) return []
+        return [
+          (async () => {
+            const project = row.projectId === null ? null : await projectOf(row.projectId)
+            const frozen = project?.archived === true
+            const [edit, manage] = frozen
+              ? [false, false]
+              : await Promise.all([
+                  host.people.can(userId, "event.update", row.id),
+                  host.people.can(userId, "calendar.settings", row.id),
+                ])
+            return {
+              ...summary(row, found),
+              access: { edit, manage },
+              projectSlug: project?.slug ?? null,
+            }
+          })(),
+        ]
+      }),
+    )
   }
 
   const createCalendar = async (person: Person, input: CreateCalendarInput) => {
@@ -497,6 +535,41 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
       bySeries.set(reference.sourceId, [...(bySeries.get(reference.sourceId) ?? []), link])
     }
     return bySeries
+  }
+
+  const eventOccurrence = async (userId: string, eventId: string): Promise<EventOccurrence> => {
+    const found = await liveEvent(host.db, eventId)
+    if (found === undefined) throw notFound()
+    await requireOn(userId, "event", "read", eventId)
+    const row = found.row
+    const seriesId = row.recurrenceParentId ?? row.id
+    const near = async (from: Date) =>
+      (await occurrences(userId, from, new Date(from.getTime() + MAX_WINDOW_MS))).filter(
+        (occurrence) =>
+          occurrence.eventId === eventId ||
+          (row.recurrenceParentId === null && occurrence.eventId === seriesId),
+      )
+    const start = row.startsAt
+    const fromNow =
+      row.rrule === null ? [] : await near(new Date(Math.max(Date.now(), start.getTime())))
+    const picked = fromNow[0] ?? (await near(new Date(start.getTime() - 1)))[0]
+    if (picked === undefined) throw notFound()
+    return picked
+  }
+
+  const linkedEvents = async (userId: string, itemId: string) => {
+    if (!isUuid(itemId)) return []
+    const sources = (await host.references.to(userId, [itemId])).filter(
+      (reference) => reference.kind === "scheduled_for",
+    )
+    const found = await Promise.all(
+      [...new Set(sources.map((reference) => reference.sourceId))].map((id) =>
+        eventOccurrence(userId, id).catch(() => undefined),
+      ),
+    )
+    return found
+      .filter((occurrence) => occurrence !== undefined)
+      .toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
   }
 
   /**
@@ -1286,6 +1359,8 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
 
   return {
     listCalendars,
+    eventOccurrence,
+    linkedEvents,
     createCalendar,
     provisionProject,
     updateCalendar,

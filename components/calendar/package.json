@@ -6,8 +6,11 @@
   "type": "module",
   "dependencies": {
     "@audit/component-sdk": "workspace:*",
-    "@tanstack/query-core": "5.108.0",
+    "@audit/kit": "workspace:*",
+    "@tanstack/query-core": "5.108.10",
+    "lucide-solid": "1.96.0",
     "rrule-temporal": "2.3.0",
+    "solid-js": "1.9.21",
     "temporal-polyfill": "1.0.8"
   },
   "devDependencies": {

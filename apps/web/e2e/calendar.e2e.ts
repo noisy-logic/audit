@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { CALENDAR_API, api, enableCalendar, unique } from "./helpers.ts"
+import { CALENDAR_API, api, enableCalendar, newMember, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -21,15 +21,19 @@ test("editing a recurring event for all occurrences shows the new title", async 
     name: unique("Calendar project"),
   })
 
-  // The project's default calendar is created with the project.
-  const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
-    page.request,
-    "GET",
-    `${CALENDAR_API}/calendars`,
-  )
-  const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
-  const calendar = calendars.find((c) => c.projectId === project.id)
-  if (calendar === undefined) throw new Error("project calendar was not created")
+  // The project's calendar is made by the calendar component when it hears of the project, a
+  // moment after the project is.
+  const projectCalendar = async () => {
+    const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
+      page.request,
+      "GET",
+      `${CALENDAR_API}/calendars`,
+    )
+    const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
+    return calendars.find((c) => c.projectId === project.id)
+  }
+  await expect.poll(projectCalendar, { message: "project calendar was not created" }).toBeDefined()
+  const calendar = (await projectCalendar())!
 
   // Start at the top of the current hour so the first occurrence sits in the visible week.
   const start = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000)
@@ -73,6 +77,8 @@ test("the calendar follows the dark theme from the account menu", async ({ page 
     .getByRole("button", { name: /Olivia Owner/ })
     .first()
     .click()
+  // The theme is a submenu of the account menu.
+  await page.getByRole("menuitem", { name: "Theme" }).click()
   await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click()
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
 
@@ -350,7 +356,8 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
 
   const attendees = dialog.getByRole("combobox", { name: "Attendees" })
   await attendees.fill(`Pick ${stamp}`)
-  for (let n = 0; n < 9; n++) await attendees.press("ArrowDown")
+  // The kit's list highlights nothing until the first arrow, which takes the first option.
+  for (let n = 0; n < 10; n++) await attendees.press("ArrowDown")
   const activeId = await attendees.getAttribute("aria-activedescendant")
   expect(activeId).not.toBeNull()
   const active = page.locator(`[id="${activeId}"]`)
@@ -372,6 +379,57 @@ test("the agenda's toolbar fits on one row at 1440 px, with the calendar list op
   await expect(page.getByRole("button", { name: "Hide calendars" })).toBeVisible()
   const top = async (button: typeof today) => (await button.boundingBox())?.y ?? -1
   expect(Math.abs((await top(today)) - (await top(create)))).toBeLessThan(4)
+})
+
+// From everyday-flows.e2e.ts, whose other parts wait for their screens.
+test("a click on an empty month cell starts an event on that day", async ({ page }) => {
+  await page.goto("/x/calendar/?view=month")
+  await expect(page.getByRole("button", { name: "New event" }).first()).toBeVisible()
+  await page.locator("body").press("m")
+  const day = page.getByRole("group", { name: /15/ }).first()
+  await expect(day).toBeVisible()
+  const box = await day.boundingBox()
+  if (box === null) throw new Error("no day")
+  // Below the day number, clear of the next week (rows share the height, so a cell may be cut).
+  await page.mouse.click(box.x + box.width / 2, box.y + 40)
+  const dialog = page.getByRole("dialog", { name: "New event" })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel("Title", { exact: true })).toBeFocused()
+  // The start date field shows the day in the reader's language, e.g. "Dec 15, 2026".
+  await expect(dialog.locator("#event-start-date")).toContainText(/\b15\b/)
+})
+
+test("an event without access says so, and opens nothing", async ({ page, browser }) => {
+  const calendar = await api<{ id: string }>(page.request, "POST", `${CALENDAR_API}/calendars`, {
+    name: unique("Flows private"),
+    color: "#336699",
+    teamId: null,
+  })
+  const event = await api<{ eventId: string }>(
+    page.request,
+    "POST",
+    `${CALENDAR_API}/calendars/${calendar.id}/events`,
+    {
+      title: unique("Flows hidden event"),
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      endsAt: new Date(Date.now() + 90_000_000).toISOString(),
+      allDay: false,
+      timezone: "UTC",
+      rrule: null,
+      location: "",
+      description: null,
+      attendees: [],
+      reminders: [],
+    },
+  )
+  const member = await newMember(page, browser, "Outsider")
+  try {
+    await member.page.goto(`/x/calendar/?event=${event.eventId}`)
+    await expect(member.page.getByText("Event not found")).toHaveCount(1)
+    await expect(member.page.getByRole("dialog")).toHaveCount(0)
+  } finally {
+    await member.context.close()
+  }
 })
 
 test("the New event dialog creates the event", async ({ page }) => {

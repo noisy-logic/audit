@@ -24,10 +24,26 @@ and **Delete**. Deleting a calendar deletes its events with it.
   (`FREQ=WEEKLY;BYDAY=MO,WE`), until a date, a number of times or forever. A repeating event keeps
   the same time of day in its own time zone, also across daylight saving time.
 - **Changing one occurrence**: you choose whether the change is for **This event**, **This and
-  following events** or **All events in the series**. Deleting asks the same.
+  following events** or **All occurrences**. Deleting asks the same.
 - **Links**: an event can link to tasks, docs and chat threads. People see only the links to items
   they may open. In a doc, `[[Event title]]` links to an event and `![[Event title]]` embeds it.
 - Events show in search, by their title, description and location, for everyone who may see them.
+
+## Finding your way
+
+- **Views**: month, week, day and agenda; phones open on the agenda. The view and the day you look
+  at are in the address, so a link shows the same, and the calendar remembers your view.
+- **Making events**: click or drag on empty time (a day in the month view), press **c**, or use
+  **New event**. In a task's menu, **Schedule an event** makes one linked to the task.
+- **Moving events**: drag an event to another time or day, or drag its lower edge to change its
+  end. From the keyboard, Tab to an event, then Alt+arrows move it and Alt+Shift+Up or Down change
+  its end. Enter opens it; Shift+F10 opens its menu.
+- **Keys**: **t** today, **j** and **k** forward and back, **m**, **w**, **d** and **a** for the
+  views.
+- **Your settings**: under **Settings → Calendar**, whether task due dates show and your feed
+  address. A project's calendars are named and coloured in the project's settings.
+- Only what you may change is offered: in a calendar you can only read, events do not move and
+  there is no **Edit**.
 
 ## Invitations
 
