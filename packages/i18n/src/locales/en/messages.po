@@ -4519,8 +4519,12 @@ msgid "Find a person"
 msgstr "Find a person"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
-msgid "Find a task by title or key"
-msgstr "Find a task by title or key"
+msgid "Find a task by title or #number"
+msgstr "Find a task by title or #number"
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+#~ msgid "Find a task by title or key"
+#~ msgstr "Find a task by title or key"
 
 #: ../../apps/web/src/components/editor/find-bar.tsx
 #~ msgid "Find and replace in note"

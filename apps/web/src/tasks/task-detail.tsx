@@ -974,8 +974,8 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
             size="sm"
             value={query()}
             onValueChange={setQuery}
-            aria-label={t`Find a task by title or key`}
-            placeholder={t`Find a task by title or key`}
+            aria-label={t`Find a task by title or #number`}
+            placeholder={t`Find a task by title or #number`}
           />
           <ul class="flex max-h-60 flex-col overflow-y-auto">
             <For
