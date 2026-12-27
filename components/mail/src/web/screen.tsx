@@ -1,16 +1,19 @@
 /**
- * The mail page: the person's accounts and folders, the list and the reading pane beside it on
- * wide screens, one of them at a time below 768 px or with the reading pane off. The address holds
- * the account, the folder, the open conversation and the search (`?folder=…&thread=…&q=…`), so
+ * The mail page: its own one-row header (the list's name and count, search, view options and a new
+ * message), then the person's accounts and folders, the list and the reading pane beside it on
+ * wide screens, edge to edge, one of them at a time below 1100 px or with the reading pane off.
+ * The reader and the composer load when first needed. The address holds the account, the
+ * folder, the open conversation and the search (`?folder=…&thread=…&q=…`), so
  * Back, a reload and a shared tab land where the person was. Keyboard shortcuts work while the
  * list or a message has focus, never while typing.
  */
 import { Button, IconButton } from "@audit/kit/button"
 import { Dialog } from "@audit/kit/dialog"
-import { EmptyState, ErrorState } from "@audit/kit/empty"
+import { ErrorState } from "@audit/kit/empty"
 import { SearchField } from "@audit/kit/field"
 import { Kbd } from "@audit/kit/kbd"
 import { Menu } from "@audit/kit/menu"
+import { PageHeader } from "@audit/kit/page"
 import { Skeleton } from "@audit/kit/skeleton"
 import { Spinner } from "@audit/kit/spinner"
 import { Scoped } from "@audit/component-sdk/web/solid"
@@ -45,9 +48,11 @@ import {
   createSignal,
   For,
   type JSX,
+  lazy,
   on,
   onCleanup,
   Show,
+  Suspense,
   untrack,
 } from "solid-js"
 import { mailActions } from "./actions.ts"
@@ -64,7 +69,6 @@ import {
 } from "./api.ts"
 import { createInfiniteQuery, createMedia, createQuery, useMail } from "./app.tsx"
 import { composeFlow, type StartDraft } from "./compose-flow.ts"
-import { DockedComposer, OutboxList } from "./composer.tsx"
 import { relativeTime } from "./format.ts"
 import type { TextKey } from "./i18n.ts"
 import { MessageList } from "./list.tsx"
@@ -73,13 +77,25 @@ import {
   EDITABLE_TARGET,
   folderDepth,
   folderName,
+  folderOrder,
   errorText,
+  moveEntries,
   OPERATORS,
+  type Opened,
   rowFromThread,
   SHORTCUTS,
 } from "./model.ts"
-import { moveEntries, type Opened, ReaderBody, ReaderToolbar } from "./reader.tsx"
+import { OutboxList } from "./outbox.tsx"
+import { Quiet } from "./quiet.tsx"
 import type { Account, ComposeMode, Folder, FolderRole, MessageAction, Thread } from "./types.ts"
+
+// The reader and the composer are most of Mail's code: the list shows without them.
+const reader = () => import("./reader.tsx")
+const ReaderToolbar = lazy(() => reader().then((module) => ({ default: module.ReaderToolbar })))
+const ReaderBody = lazy(() => reader().then((module) => ({ default: module.ReaderBody })))
+const DockedComposer = lazy(() =>
+  import("./composer.tsx").then((module) => ({ default: module.DockedComposer })),
+)
 
 const ROLE_ICONS: Readonly<Record<FolderRole, typeof Inbox>> = {
   inbox: Inbox,
@@ -138,6 +154,8 @@ const createPreferences = (): (() => ViewPreferences) => {
 const FolderButton = (props: {
   readonly icon: typeof Inbox
   readonly label: string
+  /** A second, quieter line: what sets this place apart from a folder of the same kind. */
+  readonly hint?: string
   readonly count: number
   readonly countLabel: string
   readonly current: boolean
@@ -146,6 +164,7 @@ const FolderButton = (props: {
   readonly onClick: () => void
 }) => (
   <li>
+    {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- its text is the folder's name */}
     <button
       type="button"
       class="mail-folder"
@@ -154,8 +173,11 @@ const FolderButton = (props: {
       onClick={() => props.onClick()}
     >
       <props.icon size={16} aria-hidden="true" />
-      <span class="mail-folder-name" dir="auto">
-        {props.label}
+      <span class="mail-folder-text">
+        <span class="mail-folder-name" dir="auto">
+          {props.label}
+        </span>
+        <Show when={props.hint}>{(hint) => <span class="mail-folder-hint">{hint()}</span>}</Show>
       </span>
       <Show when={props.count > 0}>
         <span class="mail-folder-count" data-tone={props.tone}>
@@ -239,7 +261,7 @@ const AccountFolders = (props: {
       >
         {(list) => (
           <ul class="mail-folders">
-            <For each={list().filter((folder) => folder.selectable)}>
+            <For each={folderOrder(list())}>
               {(folder) => (
                 <FolderButton
                   icon={folder.role === null ? FolderIcon : ROLE_ICONS[folder.role]}
@@ -266,7 +288,6 @@ const FolderPane = (props: {
   readonly folderId: string | null
   readonly onFolder: (accountId: string, folderId: string) => void
   readonly onBox: (box: "inboxes" | "outbox") => void
-  readonly onCompose: () => void
   readonly onHelp: () => void
 }) => {
   const { context, host, t } = useMail()
@@ -277,14 +298,6 @@ const FolderPane = (props: {
       .length
   return (
     <nav class="mail-nav" aria-label={t("folders")}>
-      <Button
-        variant="primary"
-        icon={SquarePen}
-        aria-keyshortcuts="c"
-        onClick={() => props.onCompose()}
-      >
-        {t("compose")}
-      </Button>
       <div class="mail-nav-scroll">
         <ul class="mail-folders">
           <Show when={props.accounts.length > 1}>
@@ -300,6 +313,7 @@ const FolderPane = (props: {
           <FolderButton
             icon={Send}
             label={t("outbox")}
+            hint={t("outboxHint")}
             count={troubled()}
             countLabel={t("needAttention", { count: troubled() })}
             tone="danger"
@@ -438,7 +452,12 @@ export const MailScreen = (props: {
   const source = createMemo(
     (): ListSource | null => {
       if (searching()) return { kind: "search", text: address().q.trim(), accountId: null }
-      if (box() === "inboxes") return { kind: "inboxes" }
+      // Nothing chosen: the inbox, every account's. Asked for at once, beside the accounts, not
+      // after them and the folders.
+      const { account, folder: chosenFolder, box: chosenBox } = address()
+      const first =
+        account === null && chosenFolder === null && chosenBox === null && prefs().threads
+      if (box() === "inboxes" || first) return { kind: "inboxes" }
       const folder = folderId()
       return folder === null ? null : { kind: "folder", folderId: folder, threads: prefs().threads }
     },
@@ -446,8 +465,10 @@ export const MailScreen = (props: {
     { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   )
   const list = createInfiniteQuery(context, () => listQuery(host, source()))
+  // The observer also speaks when only its fetching state changes; the rows follow the data alone.
+  const listData = createMemo(() => list.result().data)
   const rows = createMemo(
-    (): ReadonlyArray<ListRow> => list.result().data?.pages.flatMap((page) => page.items) ?? [],
+    (): ReadonlyArray<ListRow> => listData()?.pages.flatMap((page) => page.items) ?? [],
   )
 
   const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set())
@@ -685,6 +706,16 @@ export const MailScreen = (props: {
               return folder === null ? t("mail") : folderName(folder, t)
             })()
   createEffect(() => props.setTitle(title()))
+  /** How many messages the folder holds, as the server last counted them. */
+  const count = () => {
+    const total = searching() || box() !== null ? 0 : (currentFolder()?.total ?? 0)
+    return total === 0
+      ? undefined
+      : t("folderTotal", {
+          count: total,
+          shown: new Intl.NumberFormat(context.locale).format(total),
+        })
+  }
   const allChecked = () => rows().length > 0 && chosenRows().length === rows().length
   const showRecipients = () =>
     currentFolder()?.role === "sent" || currentFolder()?.role === "drafts"
@@ -738,10 +769,6 @@ export const MailScreen = (props: {
       folderId={folderId()}
       onFolder={selectFolder}
       onBox={selectBox}
-      onCompose={() => {
-        setFoldersOpen(false)
-        compose()
-      }}
       onHelp={() => {
         setFoldersOpen(false)
         setHelp(true)
@@ -922,20 +949,10 @@ export const MailScreen = (props: {
               <Show
                 when={searching()}
                 fallback={
-                  <EmptyState
-                    size="sm"
-                    icon={Inbox}
-                    title={t("emptyFolder")}
-                    description={t("emptyFolderBody")}
-                  />
+                  <Quiet icon={Inbox} title={t("emptyFolder")} text={t("emptyFolderBody")} />
                 }
               >
-                <EmptyState
-                  size="sm"
-                  icon={SearchX}
-                  title={t("noResults")}
-                  description={t("noResultsBody")}
-                />
+                <Quiet icon={SearchX} title={t("noResults")} text={t("noResultsBody")} />
               </Show>
               {olderButton()}
             </div>
@@ -995,150 +1012,191 @@ export const MailScreen = (props: {
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
         ref={(node) => (root = node)}
-        class="mail-screen"
+        class="mail-page"
         data-narrow={narrow() || undefined}
         data-open={opened() !== null || undefined}
         onKeyDown={onKeyDown}
       >
-        <Show when={!foldersApart()}>
-          <aside class="mail-aside">{folderPane()}</aside>
-        </Show>
-        <Show when={foldersApart()}>
-          <Dialog open={foldersOpen()} onOpenChange={setFoldersOpen} title={t("folders")}>
-            <Scoped>{folderPane()}</Scoped>
-          </Dialog>
-        </Show>
-        <Show when={showList()}>
-          <section
-            class="mail-list-pane"
-            data-alone={!showReader() || undefined}
-            aria-label={title()}
-          >
-            <div class="mail-list-head">
-              {/* The page's header and the phone's top bar show the list's name already. */}
-              <h2 class="mail-sr">{title()}</h2>
-              <div class="mail-list-tools">
-                <Show when={foldersApart()}>
-                  <IconButton
-                    variant="ghost"
-                    icon={MenuIcon}
-                    label={t("folders")}
-                    onClick={() => setFoldersOpen(true)}
-                  />
-                </Show>
-                <Show when={box() !== "outbox" && rows().length > 0}>
-                  <label class="mail-row-check mail-select-all">
-                    <input
-                      type="checkbox"
-                      aria-label={t("selectAll")}
-                      checked={allChecked()}
-                      ref={(element) =>
-                        createEffect(
-                          () => (element.indeterminate = chosenRows().length > 0 && !allChecked()),
-                        )
-                      }
-                      onChange={(event) =>
-                        setSelected(
-                          event.currentTarget.checked
-                            ? new Set(rows().map((row) => row.key))
-                            : new Set<string>(),
-                        )
-                      }
-                    />
-                  </label>
-                </Show>
-                <search class="mail-search">
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      go({ q: searchText().trim(), thread: null, message: null })
+        <PageHeader
+          size="compact"
+          phoneTitle={false}
+          class="mail-head"
+          title={title()}
+          count={count()}
+          toolbar={
+            <div class="mail-head-tools">
+              <Show when={foldersApart()}>
+                <IconButton
+                  variant="ghost"
+                  icon={MenuIcon}
+                  label={t("folders")}
+                  onClick={() => setFoldersOpen(true)}
+                />
+              </Show>
+              <search class="mail-search">
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    go({ q: searchText().trim(), thread: null, message: null })
+                  }}
+                >
+                  <SearchField
+                    aria-label={t("searchMail")}
+                    aria-keyshortcuts="/"
+                    placeholder={t("searchPlaceholder")}
+                    shortcut="/"
+                    value={searchText()}
+                    onValueChange={(value) => {
+                      setSearchText(value)
+                      if (value === "" && searching()) go({ q: null })
                     }}
-                  >
-                    <SearchField
-                      aria-label={t("searchMail")}
-                      aria-keyshortcuts="/"
-                      placeholder={t("searchPlaceholder")}
-                      shortcut="/"
-                      size="sm"
-                      value={searchText()}
-                      onValueChange={(value) => {
-                        setSearchText(value)
-                        if (value === "" && searching()) go({ q: null })
-                      }}
-                    />
-                  </form>
-                </search>
-                <Show when={foldersApart()}>
-                  <IconButton
-                    variant="ghost"
-                    icon={SquarePen}
-                    label={t("compose")}
-                    onClick={() => compose()}
                   />
-                </Show>
+                </form>
+              </search>
+              {/* A phone has one row for all of it: the actions come along, as icons. */}
+              <Show when={narrow()}>
                 {viewMenu()}
-              </div>
-              {bulk()}
+                <IconButton
+                  variant="primary"
+                  icon={SquarePen}
+                  label={t("compose")}
+                  aria-keyshortcuts="c"
+                  onClick={() => compose()}
+                />
+              </Show>
             </div>
-            {listBody()}
-          </section>
-        </Show>
-        <Show when={showReader()}>
-          <section class="mail-reader" aria-label={t("readingPaneLabel")}>
-            <Show
-              when={opened()}
-              keyed
-              fallback={
-                <div class="mail-reader-empty">
-                  <EmptyState
-                    size="sm"
-                    icon={Mail}
-                    title={t("nothingOpen")}
-                    description={t("nothingOpenBody")}
-                  />
-                </div>
-              }
-            >
-              {(open) => (
-                <>
-                  <Show when={openedRow()}>
-                    {(row) => (
-                      <ReaderToolbar
-                        row={row()}
-                        narrow={narrow()}
-                        onBack={single() || paneOff() ? closeReader : null}
-                        onAct={(action, folder) => actOn([row()], action, folder)}
-                        onReply={(mode) => {
-                          const id =
-                            open.kind === "message"
-                              ? open.id
-                              : (client.getQueryData<Thread>(keys.thread(open.id))?.messages.at(-1)
-                                  ?.id ?? row().message.id)
-                          reply(id, mode)
-                        }}
-                      />
-                    )}
-                  </Show>
-                  <ReaderBody
-                    opened={open}
-                    commands={{ onReply: reply, onMailto: (link) => compose(link) }}
-                  />
-                </>
-              )}
+          }
+          actions={
+            <Show when={!narrow()}>
+              {viewMenu()}
+              <Button
+                variant="primary"
+                icon={SquarePen}
+                aria-keyshortcuts="c"
+                onClick={() => compose()}
+              >
+                {t("compose")}
+              </Button>
             </Show>
-          </section>
-        </Show>
-        <Show when={!narrow() && docked()} keyed>
-          {(draftId) => (
-            <DockedComposer
-              draftId={draftId}
-              onReplaced={setDocked}
-              onClose={() => setDocked(null)}
-              onQueued={flow.queued}
-              onFull={() => context.navigate(`/compose/${draftId}`)}
-            />
-          )}
-        </Show>
+          }
+        />
+        <div class="mail-screen">
+          <Show when={!foldersApart()}>
+            <aside class="mail-aside">{folderPane()}</aside>
+          </Show>
+          <Show when={foldersApart()}>
+            <Dialog open={foldersOpen()} onOpenChange={setFoldersOpen} title={t("folders")}>
+              <Scoped>{folderPane()}</Scoped>
+            </Dialog>
+          </Show>
+          <Show when={showList()}>
+            <section
+              class="mail-list-pane"
+              data-alone={!showReader() || undefined}
+              aria-label={title()}
+            >
+              <Show when={box() !== "outbox" && rows().length > 0}>
+                <div class="mail-list-head">
+                  <div class="mail-list-tools">
+                    <label class="mail-row-check mail-select-all">
+                      <input
+                        type="checkbox"
+                        aria-label={t("selectAll")}
+                        checked={allChecked()}
+                        ref={(element) =>
+                          createEffect(
+                            () =>
+                              (element.indeterminate = chosenRows().length > 0 && !allChecked()),
+                          )
+                        }
+                        onChange={(event) =>
+                          setSelected(
+                            event.currentTarget.checked
+                              ? new Set(rows().map((row) => row.key))
+                              : new Set<string>(),
+                          )
+                        }
+                      />
+                    </label>
+                    <Show
+                      when={chosenRows().length > 0}
+                      fallback={
+                        <span class="mail-list-hint" aria-hidden="true">
+                          {t("selectAll")}
+                        </span>
+                      }
+                    >
+                      {bulk()}
+                    </Show>
+                  </div>
+                </div>
+              </Show>
+              {listBody()}
+            </section>
+          </Show>
+          <Show when={showReader()}>
+            <section class="mail-reader" aria-label={t("readingPaneLabel")}>
+              <Show
+                when={opened()}
+                keyed
+                fallback={
+                  <div class="mail-reader-empty">
+                    <Quiet icon={Mail} title={t("nothingOpen")} text={t("nothingOpenBody")} />
+                  </div>
+                }
+              >
+                {(open) => (
+                  <Suspense
+                    fallback={
+                      <div class="mail-pad" aria-busy="true">
+                        <span class="mail-sr">{t("loading")}</span>
+                        <Skeleton class="x:mb-4 x:h-8 x:w-2/3" />
+                        <Skeleton class="x:h-40 x:w-full" />
+                      </div>
+                    }
+                  >
+                    <Show when={openedRow()}>
+                      {(row) => (
+                        <ReaderToolbar
+                          row={row()}
+                          narrow={narrow()}
+                          onBack={single() || paneOff() ? closeReader : null}
+                          onAct={(action, folder) => actOn([row()], action, folder)}
+                          onReply={(mode) => {
+                            const id =
+                              open.kind === "message"
+                                ? open.id
+                                : (client
+                                    .getQueryData<Thread>(keys.thread(open.id))
+                                    ?.messages.at(-1)?.id ?? row().message.id)
+                            reply(id, mode)
+                          }}
+                        />
+                      )}
+                    </Show>
+                    <ReaderBody
+                      opened={open}
+                      commands={{ onReply: reply, onMailto: (link) => compose(link) }}
+                    />
+                  </Suspense>
+                )}
+              </Show>
+            </section>
+          </Show>
+          <Show when={!narrow() && docked()} keyed>
+            {(draftId) => (
+              <Suspense>
+                <DockedComposer
+                  draftId={draftId}
+                  onReplaced={setDocked}
+                  onClose={() => setDocked(null)}
+                  onQueued={flow.queued}
+                  onFull={() => context.navigate(`/compose/${draftId}`)}
+                />
+              </Suspense>
+            )}
+          </Show>
+        </div>
         <HelpDialog open={help()} onOpenChange={setHelp} />
       </div>
     </Show>

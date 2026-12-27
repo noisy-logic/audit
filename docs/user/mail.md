@@ -48,9 +48,10 @@ from the workspace. Nothing changes in your mailbox at your provider, and you ca
 
 ## Reading
 
-The left pane lists your folders with their unread counts, **All inboxes** when you have more than
-one account, and **Drafts and outbox**. Under each account you see when it was last checked, or why
-it cannot connect.
+The left pane lists your folders with their unread counts: Inbox, Drafts, Sent, Archive, Spam and
+Trash, then your own. Above them are **All inboxes** when you have more than one account, and
+**Outbox**: messages written here that have not left yet. An account's **Drafts** is the folder on
+your mail server. Under each account you see when it was last checked, or why it cannot connect.
 
 The list shows conversations (or single messages, under **View options**), with unread, starred and
 attachment marks. New mail appears as it arrives. The address keeps the account, the folder, the open
@@ -99,9 +100,9 @@ Mail also appears in the app's palette (`Ctrl+K`): type a few words and your own
 
 ## Writing
 
-**Compose** (or `c`) opens a window at the bottom of the page; **Open as a page** gives it the whole
-page, which is how it always opens on a phone. Reply, reply all and forward start from the message
-you are reading; a forward carries its attachments.
+**New message** (or `c`) opens a window at the bottom of the page; **Open as a page** gives it the
+whole page, which is how it always opens on a phone. Reply, reply all and forward start from the
+message you are reading; a forward carries its attachments.
 
 - Recipients are suggested from people you have written with. Paste several addresses at once,
   separated by commas.
@@ -112,7 +113,7 @@ you are reading; a forward carries its attachments.
 - Attachments show their upload progress. A message can carry 25 MB of attachments in all.
 - After **Send** you have ten seconds to **Undo**; the message then opens again.
 
-If a message cannot be sent, it waits in **Drafts and outbox**:
+If a message cannot be sent, it waits in **Outbox**:
 
 - **Not sent**: Mail tried several times. Open it to see why, fix the recipients or the account, and
   send it again.

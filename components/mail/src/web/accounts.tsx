@@ -1,15 +1,13 @@
 /**
  * Mail accounts: connecting one (settings found from the address, confirmed when they came from
  * DNS, or typed in, then tested before anything is kept), and each account's name, signature,
- * pictures, servers and removal after a plain explanation. Also the person's settings panel.
+ * pictures, servers and removal after a plain explanation.
  */
-import type { SettingsPanelProps } from "@audit/component-sdk/web"
 import { Button } from "@audit/kit/button"
 import { Badge } from "@audit/kit/badge"
 import { ErrorState } from "@audit/kit/empty"
 import { Field, Input, Textarea } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
-import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { Skeleton } from "@audit/kit/skeleton"
 import {
   ArrowLeft,
@@ -37,7 +35,6 @@ import { ApiError, keys, request, send } from "./api.ts"
 import { createQuery, useMail } from "./app.tsx"
 import { ADDRESS, relativeTime } from "./format.ts"
 import type { TextKey, Translate } from "./i18n.ts"
-import { DEFAULT_PREFERENCES, preferences } from "./live.ts"
 import {
   APP_PASSWORD_HELP,
   connectErrorText,
@@ -783,90 +780,6 @@ export const AccountsScreen = () => {
         <For each={list()}>{(account) => <AccountCard account={account} />}</For>
         <p class="mail-muted mail-privacy">{t("privacyNote")}</p>
       </Show>
-    </div>
-  )
-}
-
-/** The person's settings: how the list reads, and where the accounts are. */
-export const SettingsPanel = (_props: SettingsPanelProps) => {
-  const { context, t, accounts } = useMail()
-  const [prefs, setPrefs] = createSignal(preferences.get())
-  onCleanup(preferences.subscribe(() => setPrefs(preferences.get())))
-  return (
-    <div class="mail-settings">
-      <SettingsSection title={t("accounts")} description={t("accountsDescription")}>
-        <For each={accounts().data?.accounts ?? []}>
-          {(account) => (
-            <SettingsRow
-              label={account.email}
-              description={
-                account.state === "ok"
-                  ? t("stateOk")
-                  : t(`stateShort_${account.state}` satisfies TextKey)
-              }
-            >
-              <Button variant="secondary" size="sm" onClick={() => context.navigate("/accounts")}>
-                {t("changeServers")}
-              </Button>
-            </SettingsRow>
-          )}
-        </For>
-        <SettingsRow label={t("addAccount")} description={t("connectDescription")}>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={MailPlus}
-            onClick={() => context.navigate("/accounts")}
-          >
-            {t("addAccount")}
-          </Button>
-        </SettingsRow>
-      </SettingsSection>
-      <SettingsSection title={t("viewOptions")}>
-        <SettingsRow label={t("listShows")}>
-          <Select
-            label={t("listShows")}
-            hideLabel
-            size="sm"
-            options={[
-              { value: "threads", label: t("conversations") },
-              { value: "messages", label: t("messages") },
-            ]}
-            value={prefs().threads ? "threads" : "messages"}
-            onChange={(value) => preferences.update({ threads: value === "threads" })}
-          />
-        </SettingsRow>
-        <SettingsRow label={t("density")}>
-          <Select
-            label={t("density")}
-            hideLabel
-            size="sm"
-            options={[
-              { value: "comfortable", label: t("comfortable") },
-              { value: "compact", label: t("compact") },
-            ]}
-            value={prefs().density}
-            onChange={(value) =>
-              preferences.update({
-                density: value === "compact" ? "compact" : DEFAULT_PREFERENCES.density,
-              })
-            }
-          />
-        </SettingsRow>
-        <SettingsRow label={t("readingPane")}>
-          <Select
-            label={t("readingPane")}
-            hideLabel
-            size="sm"
-            options={[
-              { value: "right", label: t("paneRight") },
-              { value: "off", label: t("paneOff") },
-            ]}
-            value={prefs().pane}
-            onChange={(value) => preferences.update({ pane: value === "off" ? "off" : "right" })}
-          />
-        </SettingsRow>
-      </SettingsSection>
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { Scoped } from "@audit/component-sdk/web/solid"
 import { Button, IconButton } from "@audit/kit/button"
 import { Dialog } from "@audit/kit/dialog"
 import { ErrorState } from "@audit/kit/empty"
-import { Menu, type MenuEntry } from "@audit/kit/menu"
+import { Menu } from "@audit/kit/menu"
 import { Skeleton } from "@audit/kit/skeleton"
 import {
   Archive,
@@ -64,12 +64,10 @@ import {
   UNREADABLE_HEIGHT,
   watchDocument,
 } from "./frame.ts"
-import type { Translate } from "./i18n.ts"
-import { errorText, folderName } from "./model.ts"
+import { errorText, moveEntries, type Opened } from "./model.ts"
 import type {
   Attachment,
   ComposeMode,
-  Folder,
   Mailbox,
   Message,
   MessageAction,
@@ -82,13 +80,6 @@ const PREVIEWABLE = /^image\/(png|jpeg|gif|webp|avif|bmp)$/
 export interface ReaderCommands {
   readonly onReply: (messageId: string, mode: ComposeMode) => void
   readonly onMailto: (link: MailtoLink) => void
-}
-
-/** What the pane shows: a conversation (scrolled to `focusId`) or a single message. */
-export interface Opened {
-  readonly kind: "thread" | "message"
-  readonly id: string
-  readonly focusId: string | null
 }
 
 /** The theme shown now, followed live. */
@@ -655,17 +646,6 @@ export const ThreadView = (props: {
     </Show>
   )
 }
-
-/** The folders a message can move to, as menu entries. */
-export const moveEntries = (
-  folders: ReadonlyArray<Folder>,
-  from: string,
-  t: Translate,
-  run: (folderId: string) => void,
-): ReadonlyArray<MenuEntry> =>
-  folders
-    .filter((folder) => folder.selectable && folder.id !== from)
-    .map((folder) => ({ label: folderName(folder, t), onSelect: () => run(folder.id) }))
 
 /** Actions on what the pane shows; on a phone the rarer ones sit in one menu. */
 export const ReaderToolbar = (props: {

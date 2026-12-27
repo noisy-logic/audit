@@ -1,12 +1,11 @@
 /**
  * Writing: recipients with suggestions, subject and plain text, attachments with upload progress,
- * saved as you type, sent with a window to undo; and the list of drafts and the outbox. Mail is
- * written as plain text (see `composer.ts`): the app's rich text editor yields the app's own
- * document, which mail servers and other clients cannot read, so the composer stays a text field.
+ * saved as you type, sent with a window to undo. Mail is written as plain text (see
+ * `composer.ts`): the app's rich text editor yields the app's own document, which mail servers and
+ * other clients cannot read, so the composer stays a text field.
  */
 import { Button, IconButton } from "@audit/kit/button"
-import { Badge } from "@audit/kit/badge"
-import { EmptyState, ErrorState } from "@audit/kit/empty"
+import { ErrorState } from "@audit/kit/empty"
 import { Select } from "@audit/kit/select"
 import { Spinner } from "@audit/kit/spinner"
 import {
@@ -35,15 +34,7 @@ import {
   onMount,
   Show,
 } from "solid-js"
-import {
-  ApiError,
-  type Contact,
-  contactsQuery,
-  draftQuery,
-  draftsQuery,
-  keys,
-  send,
-} from "./api.ts"
+import { ApiError, type Contact, contactsQuery, draftQuery, keys, send } from "./api.ts"
 import { createQuery, useMail } from "./app.tsx"
 import {
   changeAccount,
@@ -60,9 +51,7 @@ import {
   uploadError,
   uploadFile,
 } from "./composer.ts"
-import { fileSize, fullAddress, listDate, nameOf } from "./format.ts"
-import type { TextKey } from "./i18n.ts"
-import { outboxOrder } from "./model.ts"
+import { fileSize, fullAddress, nameOf } from "./format.ts"
 import {
   addTyped,
   contactMailbox,
@@ -71,7 +60,7 @@ import {
   SUGGEST_DELAY_MS,
   visibleSuggestions,
 } from "./recipients.ts"
-import type { Draft, DraftState, Mailbox } from "./types.ts"
+import type { Draft, Mailbox } from "./types.ts"
 
 /** A recipient field: chips for the chosen addresses, a combobox for the next. */
 const RecipientField = (props: {
@@ -891,98 +880,5 @@ export const DockedComposer = (props: {
         )}
       />
     </section>
-  )
-}
-
-const DRAFT_TONE: Readonly<Record<DraftState, "neutral" | "info" | "warning" | "danger">> = {
-  unknown: "warning",
-  failed: "danger",
-  queued: "info",
-  sending: "info",
-  draft: "neutral",
-  sent: "neutral",
-}
-
-/** Drafts and the outbox: what is being written, waiting to leave, failed, or of unknown fate. */
-export const OutboxList = (props: { readonly onOpen: (draft: Draft) => void }) => {
-  const { context, host, t } = useMail()
-  const drafts = createQuery(context, () => draftsQuery(host))
-  return (
-    <Show
-      when={drafts().data}
-      fallback={
-        <Show
-          when={drafts().isError}
-          fallback={
-            <div class="mail-loading" aria-busy="true">
-              <Spinner size={16} label={t("loading")} />
-            </div>
-          }
-        >
-          <div class="mail-pad">
-            <ErrorState
-              size="sm"
-              title={t("draftsFailed")}
-              onRetry={() => void drafts().refetch()}
-            />
-          </div>
-        </Show>
-      }
-    >
-      {(list) => (
-        <Show
-          when={list().length > 0}
-          fallback={
-            <div class="mail-pad">
-              <EmptyState
-                size="sm"
-                icon={FileText}
-                title={t("noDrafts")}
-                description={t("noDraftsBody")}
-              />
-            </div>
-          }
-        >
-          <div class="mail-list-scroll">
-            <ul class="mail-outbox" aria-label={t("outbox")}>
-              <For each={outboxOrder(list())}>
-                {(draft) => (
-                  <li>
-                    <button
-                      type="button"
-                      class="mail-outbox-row"
-                      onClick={() => props.onOpen(draft)}
-                    >
-                      <span class="mail-row-top">
-                        <Badge tone={DRAFT_TONE[draft.state]}>
-                          {t(`draft_${draft.state}` satisfies TextKey)}
-                        </Badge>
-                        <span class="mail-row-people" dir="auto">
-                          {draft.subject.trim() === "" ? t("noSubject") : draft.subject}
-                        </span>
-                        <time class="mail-row-meta" dateTime={draft.updatedAt}>
-                          {listDate(draft.updatedAt, context.locale, context.timeZone)}
-                        </time>
-                      </span>
-                      <span class="mail-row-snippet mail-row-line" dir="auto">
-                        {t("toNames", {
-                          names:
-                            [...draft.to, ...draft.cc].map(nameOf).join(", ") || t("noRecipients"),
-                        })}
-                      </span>
-                      <Show when={draft.state === "failed" || draft.state === "unknown"}>
-                        <span class="mail-row-line mail-danger">
-                          {draft.state === "failed" ? t("failedShort") : t("unknownShort")}
-                        </span>
-                      </Show>
-                    </button>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </div>
-        </Show>
-      )}
-    </Show>
   )
 }

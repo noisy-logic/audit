@@ -1,11 +1,13 @@
 /**
- * Mail's web half. Each page loads its code when it is first opened; the entry holds only the
- * unread count beside the navigation entry and the palette's commands. Notifications carry their
- * own page path (`/thread/<id>`, `/compose/<id>`), so they open without a route here.
+ * Mail's web half. Each place loads its own code when it is first shown, and only that: the mail
+ * page loads the reader when a message opens and the composer when one is written; a message's own
+ * page, the accounts and the settings panel load none of the mail page. The entry holds only the
+ * unread count beside the navigation entry and the palette's commands, which navigate. Notifications
+ * carry their own page path (`/thread/<id>`, `/compose/<id>`), so they open without a route here.
  */
 import { defineWeb, lazy, type WebContext, writable } from "@audit/component-sdk/web"
 
-const pages = () => import("./web/pages.tsx")
+const mail = lazy(() => import("./web/mail-page.tsx"))
 
 /** Unread mail in every inbox, followed while the sidebar shows it. */
 const unread = (context: WebContext) => {
@@ -34,12 +36,12 @@ const unread = (context: WebContext) => {
 
 export default defineWeb({
   pages: {
-    "/": lazy(() => pages().then((module) => module.mail)),
-    "/thread/:threadId": lazy(() => pages().then((module) => module.mail)),
-    "/compose/:draftId": lazy(() => pages().then((module) => module.compose)),
-    "/accounts": lazy(() => pages().then((module) => module.accounts)),
+    "/": mail,
+    "/thread/:threadId": mail,
+    "/compose/:draftId": lazy(() => import("./web/compose-page.tsx")),
+    "/accounts": lazy(() => import("./web/accounts-page.tsx")),
   },
-  settings: { user: lazy(() => pages().then((module) => module.settings)) },
+  settings: { user: lazy(() => import("./web/settings.tsx")) },
   badges: { "/": unread },
   commands: {
     compose: (context) => context.navigate("/?compose=1"),

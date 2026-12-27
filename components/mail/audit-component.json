@@ -27,7 +27,9 @@
           "pt-BR": "E-mail"
         },
         "icon": "mail",
-        "badge": true
+        "badge": true,
+        "group": "workspace",
+        "after": "chat"
       }
     ],
     "pages": [

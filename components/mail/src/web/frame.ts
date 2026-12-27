@@ -21,6 +21,81 @@ export const documentUrl = (host: MailHost, messageId: string, images: boolean):
 /** Text mail in the app's typeface, and the document's margin left to the card around it. */
 const BASE_CSS = "body{padding:4px 0!important}body>pre:only-child{font:inherit!important}"
 
+/** The app's typeface, which the document names first for text that does not name its own. */
+const APP_FAMILY = "Inter Variable"
+
+/** A font file's bytes, fetched once per page (from the browser's cache, as the app loaded it). */
+const fontFiles = new Map<string, Promise<ArrayBuffer | null>>()
+
+const rulesOf = (owner: CSSStyleSheet | CSSGroupingRule): ReadonlyArray<CSSRule> => {
+  try {
+    return [...owner.cssRules]
+  } catch {
+    // Another origin's sheet keeps its rules to itself.
+    return []
+  }
+}
+
+/** The app's `@font-face` rules of its family, in every sheet and layer, with their sheet's address. */
+const appFaceRules = (): ReadonlyArray<{
+  readonly rule: CSSFontFaceRule
+  readonly base: string
+}> => {
+  const found: Array<{ readonly rule: CSSFontFaceRule; readonly base: string }> = []
+  const walk = (rules: ReadonlyArray<CSSRule>, base: string) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSFontFaceRule) {
+        const family = rule.style.getPropertyValue("font-family").replaceAll(/["']/g, "").trim()
+        if (family === APP_FAMILY) found.push({ rule, base })
+      } else if (rule instanceof CSSGroupingRule) walk(rulesOf(rule), base)
+    }
+  }
+  for (const sheet of document.styleSheets) walk(rulesOf(sheet), sheet.href ?? location.href)
+  return found
+}
+
+/**
+ * Gives the document the app's typeface. Its policy loads no font (`font-src 'none'`), and stays
+ * so: the faces the page itself has loaded are handed over as bytes, which load nothing. Only the
+ * character ranges the page has needed are lent; other text falls back to the system's sans-serif.
+ */
+const lendAppFont = async (frame: HTMLIFrameElement, doc: Document): Promise<void> => {
+  const view = frame.contentWindow as (Window & typeof globalThis) | null
+  if (view === null) return
+  const loaded = new Set(
+    [...document.fonts]
+      .filter((face) => face.family.replaceAll('"', "") === APP_FAMILY && face.status === "loaded")
+      .map((face) => face.unicodeRange),
+  )
+  for (const { rule, base } of appFaceRules()) {
+    const range = rule.style.getPropertyValue("unicode-range")
+    // Written as the browser writes a loaded face's range, to compare the two.
+    const written = new FontFace("range", "url(#)", range === "" ? {} : { unicodeRange: range })
+    if (!loaded.has(written.unicodeRange)) continue
+    const url = /url\((["']?)([^"')]+)\1\)/.exec(rule.style.getPropertyValue("src"))?.[2]
+    if (url === undefined) continue
+    const href = new URL(url, base).href
+    let file = fontFiles.get(href)
+    if (file === undefined) {
+      file = fetch(href).then(
+        (response) => (response.ok ? response.arrayBuffer() : null),
+        () => null,
+      )
+      fontFiles.set(href, file)
+    }
+    const bytes = await file
+    // The frame may have moved on to another message meanwhile.
+    if (bytes === null || frame.contentDocument !== doc) continue
+    doc.fonts.add(
+      new view.FontFace(APP_FAMILY, bytes, {
+        style: rule.style.getPropertyValue("font-style") || "normal",
+        weight: rule.style.getPropertyValue("font-weight") || "normal",
+        ...(range === "" ? {} : { unicodeRange: range }),
+      }),
+    )
+  }
+}
+
 /**
  * Dark mode for a mail document: colours inverted with hues kept and pictures turned back, on the
  * inverse of the surface behind the frame, so it ends up that colour. Mail is written for white
@@ -142,6 +217,7 @@ export const watchDocument = (
   for (const quote of found) quote.hidden = !watch.quotesShown
   watch.onQuotes(found.length)
   styleDocument(doc, frame, watch.dark)
+  void lendAppFont(frame, doc)
   const measure = () =>
     watch.onHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(doc.body.scrollHeight))))
   const observer = new ResizeObserver(measure)

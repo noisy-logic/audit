@@ -3,20 +3,41 @@
  * app's tokens. Sides are logical, so a right-to-left page mirrors the panes.
  */
 
+/* The page fills the content area: its header, then the panes edge to edge, as the docs do. */
+.mail-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--fg);
+}
+
+.mail-head {
+  flex: none;
+  padding: 12px 16px;
+}
+
+.mail-head-tools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .mail-screen {
   position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
   min-width: 0;
-  height: 100%;
-  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: inset 0 1px 0 var(--hairline);
   overflow: hidden;
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-  color: var(--fg);
 }
 
 .mail-sr {
@@ -90,7 +111,7 @@
   flex-direction: column;
   width: 232px;
   min-height: 0;
-  background: var(--recessed);
+  padding-top: 1px;
   box-shadow: inset -1px 0 0 var(--hairline);
 }
 
@@ -105,10 +126,6 @@
   gap: 12px;
   min-height: 0;
   padding: 12px 8px;
-}
-
-.mail-nav > button:first-child {
-  margin-inline: 4px;
 }
 
 .mail-nav-scroll {
@@ -157,12 +174,26 @@
   color: var(--fg-strong);
 }
 
-.mail-folder-name {
+.mail-folder-text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+  padding-block: 6px;
+}
+
+.mail-folder-name,
+.mail-folder-hint {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mail-folder-hint {
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-normal);
 }
 
 .mail-folder-count {
@@ -260,6 +291,7 @@
   width: 384px;
   min-width: 0;
   min-height: 0;
+  padding-top: 1px;
   box-shadow: inset -1px 0 0 var(--hairline);
 }
 
@@ -276,27 +308,31 @@
 .mail-list-head {
   display: flex;
   flex: none;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  min-height: 40px;
+  padding-inline-end: 8px;
   box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
 .mail-list-tools {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
 
+.mail-list-hint {
+  color: var(--fg-subtle);
+}
+
 .mail-search {
   flex: 1;
   min-width: 0;
+  max-width: 480px;
 }
 
 .mail-select-all {
-  width: 32px;
-  height: 32px;
+  align-self: stretch;
 }
 
 .mail-bulk {
@@ -331,29 +367,17 @@
   top: 0;
   display: flex;
   align-items: stretch;
+  height: var(--mail-row);
+  background: var(--surface);
   box-shadow: inset 0 -1px 0 var(--hairline);
   contain: layout paint;
 }
 
-.mail-row:hover {
-  background: var(--tint);
-}
-
+/* The open, the chosen and the hovered row share the board's quiet selection. */
+.mail-row:hover,
+.mail-row[data-open],
 .mail-row[data-checked] {
-  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
-}
-
-.mail-row[data-open] {
-  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
-  box-shadow:
-    inset 2px 0 0 var(--accent),
-    inset 0 -1px 0 var(--hairline);
-}
-
-[dir="rtl"] .mail-row[data-open] {
-  box-shadow:
-    inset -2px 0 0 var(--accent),
-    inset 0 -1px 0 var(--hairline);
+  background: linear-gradient(var(--tint), var(--tint)), var(--surface);
 }
 
 .mail-row-check {
@@ -373,6 +397,18 @@
   cursor: pointer;
 }
 
+/* A row's box shows under the pointer, with focus, on touch and while a selection is made. */
+.mail-row .mail-row-check input {
+  opacity: 0;
+}
+
+.mail-row:hover .mail-row-check input,
+.mail-row-check input:focus-visible,
+.mail-row-check input:checked,
+.mail-list[data-selecting] .mail-row-check input {
+  opacity: 1;
+}
+
 .mail-row-check input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -386,7 +422,7 @@
   gap: 1px;
   min-width: 0;
   padding-block: 6px;
-  padding-inline-end: 4px;
+  padding-inline-end: 12px;
   text-align: start;
   color: var(--fg-subtle);
 }
@@ -460,24 +496,55 @@ time {
   font-weight: var(--font-weight-semibold);
 }
 
+.mail-row-flag {
+  color: var(--warning);
+}
+
+/* Lies over the end of the text, on the row's own colour with a short fade before it. */
 .mail-row-star {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
   display: flex;
-  flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(var(--tint), var(--tint)), var(--surface);
   color: var(--fg-subtle);
   opacity: 0;
+  transform: translateY(-50%);
+}
+
+.mail-row-star::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 100%;
+  width: 16px;
+  background:
+    linear-gradient(to left, var(--tint), transparent),
+    linear-gradient(to left, var(--surface), transparent);
+  content: "";
+}
+
+[dir="rtl"] .mail-row-star::before {
+  background:
+    linear-gradient(to right, var(--tint), transparent),
+    linear-gradient(to right, var(--surface), transparent);
+}
+
+.mail-row-star:hover {
+  color: var(--fg);
+}
+
+.mail-row-star[aria-pressed="true"] {
+  color: var(--warning);
 }
 
 .mail-row:hover .mail-row-star,
-.mail-row:focus-within .mail-row-star,
-.mail-row-star[data-on] {
+.mail-row:focus-within .mail-row-star {
   opacity: 1;
-}
-
-.mail-row-star[data-on] {
-  color: var(--warning);
 }
 
 .mail-more-loading {
@@ -530,6 +597,28 @@ time {
   align-items: center;
   justify-content: center;
   padding: 24px;
+}
+
+.mail-quiet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 8px;
+  color: var(--fg-subtle);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.mail-quiet > svg {
+  margin-bottom: 8px;
+}
+
+.mail-quiet-title {
+  color: var(--fg-strong);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-medium);
 }
 
 .mail-toolbar {
@@ -1374,9 +1463,8 @@ time {
 }
 
 @media (max-width: 767px) {
-  .mail-screen {
-    border-radius: 0;
-    box-shadow: none;
+  .mail-head {
+    padding: 8px 12px;
   }
 
   .mail-list-pane,
@@ -1387,17 +1475,12 @@ time {
   }
 
   .mail-row-star {
-    opacity: 1;
     width: 44px;
+    height: 44px;
   }
 
   .mail-row-check {
     width: 44px;
-  }
-
-  .mail-select-all {
-    width: 44px;
-    height: 44px;
   }
 
   .mail-single,
@@ -1445,7 +1528,18 @@ time {
     min-height: 44px;
   }
 
+  /* Touch has no hover: the boxes and the star always show, and the text leaves the star its room. */
+  .mail-row .mail-row-check input,
   .mail-row-star {
     opacity: 1;
+  }
+
+  .mail-row-star,
+  .mail-row-star::before {
+    background: none;
+  }
+
+  .mail-row-open {
+    padding-inline-end: 48px;
   }
 }
