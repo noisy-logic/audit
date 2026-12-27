@@ -329,7 +329,8 @@ test("a setup whose server died part way is taken back at the next start", async
   } finally {
     await dying.crash()
   }
-  expect(await schemas(db)).toEqual(["component_calendar"])
+  // The next component may have got its schema before the server died.
+  expect(await schemas(db)).toContain("component_calendar")
 
   const server = await start(db)
   expect(await installed(db)).toEqual([])
