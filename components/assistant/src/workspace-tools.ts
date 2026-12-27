@@ -5,6 +5,7 @@
  * for the person; rewriting a doc is the person's own act once they accept it. They have the shape
  * every other component's tools have (`AssistantToolProvider`).
  */
+import { shortTaskRef } from "@audit/component-sdk/refs"
 import type { Person, ServerHost, TaskRelation, TaskSummary } from "@audit/component-sdk/server"
 import { isUuid } from "./config.ts"
 import { notFound, invalid } from "./http.ts"
@@ -12,6 +13,13 @@ import type { Retrieval } from "./retrieval.ts"
 import type { AssistantToolAnswer, AssistantToolInfo, AssistantToolProvider } from "./tools.ts"
 
 const MAX_TEXT = 12_000
+
+/**
+ * How a task is named to the model and in a preview: its ref (`engineering#142`), or `#142` when the
+ * person may read the task but not see its project.
+ */
+export const taskName = (task: Pick<TaskSummary, "ref" | "number">): string =>
+  task.ref ?? shortTaskRef(task.number)
 
 const fieldsOf = (input: unknown): Record<string, unknown> =>
   typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {}
@@ -35,7 +43,7 @@ const RELATIONS: ReadonlyArray<TaskRelation> = ["blocks", "relates", "duplicates
 
 /** How every text a proposing tool takes is written; the host resolves the links. */
 const MARKDOWN_NOTE =
-  "Text is Markdown; link workspace items as [[Doc title]], [[Doc title#Heading]], [[ENG-142]], [[@Person]] or [[~channel]]."
+  "Text is Markdown; link workspace items as [[Doc title]], [[Doc title#Heading]], [[engineering#142]], [[@Person]] or [[~channel]]."
 
 const object = (
   properties: Readonly<Record<string, unknown>>,
@@ -61,8 +69,8 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
   {
     name: "get_task",
     description:
-      "Read a task by its key (such as ENG-142): its title, state, description and its board's columns.",
-    input: object({ key: STRING }, ["key"]),
+      "Read a task by its ref (such as engineering#142): its title, state, description and its board's columns.",
+    input: object({ ref: STRING }, ["ref"]),
     mode: "read",
   },
   {
@@ -80,7 +88,7 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
   },
   {
     name: "list_projects",
-    description: "List the projects the user can see, with their keys and default boards.",
+    description: "List the projects the user can see, with their slugs (the name in a task's ref, engineering in engineering#142) and default boards.",
     input: object({}, []),
     mode: "read",
   },
@@ -92,23 +100,23 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
   },
   {
     name: "update_task",
-    description: `Propose changing a task's title or description, by its key. ${MARKDOWN_NOTE}`,
-    input: object({ key: STRING, title: STRING, description: STRING }, ["key"]),
+    description: `Propose changing a task's title or description, by its ref. ${MARKDOWN_NOTE}`,
+    input: object({ ref: STRING, title: STRING, description: STRING }, ["ref"]),
     mode: "propose",
   },
   {
     name: "move_task",
     description:
-      "Propose moving a task to another column of its board, by the task's key and the column's id or name.",
-    input: object({ key: STRING, column: STRING }, ["key", "column"]),
+      "Propose moving a task to another column of its board, by the task's ref and the column's id or name.",
+    input: object({ ref: STRING, column: STRING }, ["ref", "column"]),
     mode: "propose",
   },
   {
     name: "assign_task",
     description:
-      "Propose assigning a task to people, by the task's key and the people's ids; an empty list unassigns it.",
-    input: object({ key: STRING, assignees: { type: "array", items: STRING } }, [
-      "key",
+      "Propose assigning a task to people, by the task's ref and the people's ids; an empty list unassigns it.",
+    input: object({ ref: STRING, assignees: { type: "array", items: STRING } }, [
+      "ref",
       "assignees",
     ]),
     mode: "propose",
@@ -116,18 +124,18 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
   {
     name: "link_entities",
     description:
-      "Link two tasks by their keys: blocks, relates or duplicates. Low-risk: runs without approval if the user allows it.",
+      "Link two tasks by their refs: blocks, relates or duplicates. Low-risk: runs without approval if the user allows it.",
     input: object(
-      { key: STRING, targetKey: STRING, kind: { type: "string", enum: [...RELATIONS] } },
-      ["key", "targetKey", "kind"],
+      { ref: STRING, targetRef: STRING, kind: { type: "string", enum: [...RELATIONS] } },
+      ["ref", "targetRef", "kind"],
     ),
     mode: "propose",
     autoApprovable: true,
   },
   {
     name: "add_comment",
-    description: "Propose adding a comment (Markdown) to a task, by the task's key.",
-    input: object({ key: STRING, markdown: STRING }, ["key", "markdown"]),
+    description: "Propose adding a comment (Markdown) to a task, by the task's ref.",
+    input: object({ ref: STRING, markdown: STRING }, ["ref", "markdown"]),
     mode: "propose",
   },
   {
@@ -182,8 +190,8 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
     }
   }
 
-  const taskByKey = async (userId: string, key: string) => {
-    const task = await host.tasks.findByKey(userId, key)
+  const taskByRef = async (userId: string, ref: string) => {
+    const task = await host.tasks.findByRef(userId, ref)
     if (task === null) throw notFound()
     return task
   }
@@ -228,7 +236,7 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         )
         return result(
           tasks.map((task) => ({
-            key: task.key,
+            ref: task.ref,
             title: task.title,
             priority: task.priority,
             dueAt: task.dueAt,
@@ -237,12 +245,12 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         )
       }
       case "get_task": {
-        const task = await taskByKey(userId, text(input, "key", 40))
+        const task = await taskByRef(userId, text(input, "ref", 80))
         const read = await readText(userId, task.id)
         const columns = (await host.tasks.columns(userId, task.boardId)) ?? []
         return result(
           {
-            key: task.key,
+            ref: task.ref,
             title: task.title,
             done: task.done,
             priority: task.priority,
@@ -269,7 +277,7 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         return result(
           projects.map((project) => ({
             projectId: project.id,
-            key: project.key,
+            slug: project.slug,
             name: project.name,
             boardId: project.defaultBoardId,
           })),
@@ -295,7 +303,7 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         }
       }
       case "update_task": {
-        const task = await taskByKey(userId, text(input, "key", 40))
+        const task = await taskByRef(userId, text(input, "ref", 80))
         const title = optionalText(input, "title", 300)
         const description = optionalText(input, "description", MAX_TEXT)
         if (title === undefined && description === undefined) {
@@ -303,9 +311,9 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         }
         return {
           kind: "proposal",
-          summary: `Update task ${task.key} ${task.title}`,
+          summary: `Update task ${taskName(task)} ${task.title}`,
           fields: [
-            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Task", value: `${taskName(task)} ${task.title}` },
             ...(title === undefined ? [] : [{ label: "Title", value: title }]),
             ...(description === undefined ? [] : [{ label: "Description", value: description }]),
           ],
@@ -318,13 +326,13 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         }
       }
       case "move_task": {
-        const task = await taskByKey(userId, text(input, "key", 40))
+        const task = await taskByRef(userId, text(input, "ref", 80))
         const column = await columnOf(userId, task, text(input, "column", 300))
         return {
           kind: "proposal",
-          summary: `Move task ${task.key} ${task.title} to ${column.name}`,
+          summary: `Move task ${taskName(task)} ${task.title} to ${column.name}`,
           fields: [
-            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Task", value: `${taskName(task)} ${task.title}` },
             { label: "Column", value: column.name },
           ],
           input: { taskId: task.id, columnId: column.id },
@@ -332,7 +340,7 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         }
       }
       case "assign_task": {
-        const task = await taskByKey(userId, text(input, "key", 40))
+        const task = await taskByRef(userId, text(input, "ref", 80))
         const raw = fieldsOf(input).assignees
         if (!Array.isArray(raw) || raw.length > 20 || !raw.every((id) => typeof id === "string")) {
           throw invalid("assignees is a list of up to 20 people's ids")
@@ -341,9 +349,9 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         const names = await peopleNamed(assignees)
         return {
           kind: "proposal",
-          summary: `Assign task ${task.key} ${task.title}`,
+          summary: `Assign task ${taskName(task)} ${task.title}`,
           fields: [
-            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Task", value: `${taskName(task)} ${task.title}` },
             { label: "Assignees", value: names.length === 0 ? "Nobody" : names.join(", ") },
           ],
           input: { taskId: task.id, assignees },
@@ -351,8 +359,8 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         }
       }
       case "link_entities": {
-        const task = await taskByKey(userId, text(input, "key", 40))
-        const target = await taskByKey(userId, text(input, "targetKey", 40))
+        const task = await taskByRef(userId, text(input, "ref", 80))
+        const target = await taskByRef(userId, text(input, "targetRef", 80))
         const kind = text(input, "kind", 20)
         if (!(RELATIONS as ReadonlyArray<string>).includes(kind)) {
           throw invalid("kind is blocks, relates or duplicates")
@@ -361,9 +369,9 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
           kind: "proposal",
           summary: `Link tasks (${kind})`,
           fields: [
-            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Task", value: `${taskName(task)} ${task.title}` },
             { label: "Kind", value: kind },
-            { label: "Related task", value: `${target.key} ${target.title}` },
+            { label: "Related task", value: `${taskName(target)} ${target.title}` },
           ],
           input: { taskId: task.id, targetId: target.id, kind },
           itemIds: [task.id, target.id],
@@ -389,13 +397,13 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         }
       }
       case "add_comment": {
-        const task = await taskByKey(userId, text(input, "key", 40))
+        const task = await taskByRef(userId, text(input, "ref", 80))
         const markdown = text(input, "markdown", MAX_TEXT)
         return {
           kind: "proposal",
-          summary: `Comment on ${task.key}`,
+          summary: `Comment on ${taskName(task)}`,
           fields: [
-            { label: "Task", value: `${task.key} ${task.title}` },
+            { label: "Task", value: `${taskName(task)} ${task.title}` },
             { label: "Comment", value: markdown },
           ],
           input: { taskId: task.id, markdown },
@@ -452,25 +460,25 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
           // A board action's subtask goes into its parent's column.
           ...(fields.columnId === undefined ? {} : { columnId: value("columnId") }),
         })
-        return { output: { taskId: task.id, key: task.key, title: task.title }, itemIds: [task.id] }
+        return { output: { taskId: task.id, ref: task.ref, title: task.title }, itemIds: [task.id] }
       }
       case "update_task": {
         const task = await host.tasks.update(person, value("taskId"), {
           ...(fields.title === undefined ? {} : { title: value("title") }),
           ...(fields.description === undefined ? {} : { markdown: value("description") }),
         })
-        return { output: { taskId: task.id, key: task.key, title: task.title }, itemIds: [task.id] }
+        return { output: { taskId: task.id, ref: task.ref, title: task.title }, itemIds: [task.id] }
       }
       case "move_task": {
         const task = await host.tasks.move(person, value("taskId"), value("columnId"))
-        return { output: { taskId: task.id, key: task.key }, itemIds: [task.id] }
+        return { output: { taskId: task.id, ref: task.ref }, itemIds: [task.id] }
       }
       case "assign_task": {
         const assignees = Array.isArray(fields.assignees)
           ? fields.assignees.filter((id): id is string => typeof id === "string")
           : []
         const task = await host.tasks.update(person, value("taskId"), { assignees })
-        return { output: { taskId: task.id, key: task.key }, itemIds: [task.id] }
+        return { output: { taskId: task.id, ref: task.ref }, itemIds: [task.id] }
       }
       case "link_entities": {
         await host.tasks.link(

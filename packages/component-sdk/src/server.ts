@@ -1154,7 +1154,8 @@ export interface UnlinkedMention {
   /** The doc that names it. */
   readonly sourceId: string
   readonly sourceTitle: string
-  readonly projectKey: string | null
+  /** Its project's slug; `null` in the space, or when the person may not see the project. */
+  readonly projectSlug: string | null
   /** The name as written there. */
   readonly text: string
   /** The words around it. */

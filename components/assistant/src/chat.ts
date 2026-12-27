@@ -53,7 +53,7 @@ export const systemPrompt = (locale: string, generativeUi: boolean): string =>
       "Read data with the read tools. For changes call the proposing tools: they create proposals",
       "the user must accept. Never say a change happened unless the user accepted it.",
       "Write your replies and every text you give a tool in Markdown. Link workspace items with",
-      "wikilinks by the exact name a tool showed you: [[Doc title]], [[ENG-142]] for a task key.",
+      "wikilinks by the exact name a tool showed you: [[Doc title]], [[engineering#142]] for a task by its ref.",
       "Never write ids yourself unless a tool asks for one. When an answer uses search results,",
       "cite each source by copying its `cite` exactly.",
     ].join(" "),

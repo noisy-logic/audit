@@ -16,7 +16,7 @@ import { invalid, notFound } from "./http.ts"
 import type { Models } from "./models.ts"
 import type { Proposals } from "./proposals.ts"
 import type { Toolbox } from "./toolbox.ts"
-import { LINK_MENTION } from "./workspace-tools.ts"
+import { LINK_MENTION, taskName } from "./workspace-tools.ts"
 
 const LOCALES = ["en", "pt-BR", "es"] as const
 
@@ -240,7 +240,7 @@ export const createActions = (deps: {
         remaining -= 1
         const due = task.dueAt === null ? "none" : task.dueAt.toISOString()
         lines.push(
-          `- ${task.key} [id ${task.id}] ${task.title} | priority ${task.priority} | assignees ${task.assignees.length} | due ${due}`,
+          `- ${taskName(task)} [id ${task.id}] ${task.title} | priority ${task.priority} | assignees ${task.assignees.length} | due ${due}`,
         )
       }
     }
@@ -311,7 +311,7 @@ export const createActions = (deps: {
               "board",
               allowed,
               system(locale, BREAK_DOWN_TASK),
-              `${parent.key} ${parent.title} (priority ${parent.priority})`,
+              `${taskName(parent)} ${parent.title} (priority ${parent.priority})`,
             )) ?? "",
           )
           const column = columns.find((one) => one.id === parent.columnId)
@@ -372,9 +372,9 @@ export const createActions = (deps: {
           return [
             {
               input: { taskId: task.id, columnId: column.id },
-              summary: `Move task ${task.key} ${task.title} to ${column.name}`,
+              summary: `Move task ${taskName(task)} ${task.title} to ${column.name}`,
               fields: [
-                { label: "Task", value: `${task.key} ${task.title}` },
+                { label: "Task", value: `${taskName(task)} ${task.title}` },
                 { label: "Column", value: column.name },
               ],
               subjects: [task.id],
