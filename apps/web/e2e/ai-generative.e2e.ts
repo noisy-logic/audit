@@ -1,13 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mkdir } from "node:fs/promises"
-import {
-  api,
-  ASSISTANT_API,
-  BASE_URL,
-  enableAssistant,
-  randomProjectKey,
-  unique,
-} from "./helpers.ts"
+import { api, ASSISTANT_API, BASE_URL, enableAssistant, unique } from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
 interface Provider {
@@ -123,12 +116,11 @@ test("answers with a generated table, chart and button; each switch turns them o
 
     // Docked from 1024 px: the page stays usable beside it, and it stays open across pages.
     await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible()
-    const project = await api<{ readonly key: string }>(page.request, "POST", "/api/projects", {
-      key: randomProjectKey(),
+    const project = await api<{ readonly slug: string }>(page.request, "POST", "/api/projects", {
       name: unique("Docked project"),
     })
     for (const [name, path] of [
-      ["board", `/p/${project.key}/board`],
+      ["board", `/p/${project.slug}/board`],
       ["chat", "/chat"],
       ["docs", "/docs"],
     ] as const) {

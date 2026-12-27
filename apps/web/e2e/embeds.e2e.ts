@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
 interface ProjectDetail {
   readonly id: string
+  readonly slug: string
 }
 interface CreatedDoc {
   readonly id: string
@@ -19,9 +20,7 @@ test("a heading section embedded in another doc shows edits made in the target",
   page,
   browser,
 }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Embeds project"),
   })
   const target = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
@@ -34,7 +33,7 @@ test("a heading section embedded in another doc shows edits made in the target",
   })
 
   // The target: a "Plan" section, then another section the embed must leave out.
-  await page.goto(`/p/${key}/docs/${target.id}`)
+  await page.goto(`/p/${project.slug}/docs/${target.id}`)
   const targetEditor = page.locator(".ProseMirror").first()
   await targetEditor.click()
   await page.keyboard.type("## Plan")
@@ -58,7 +57,7 @@ test("a heading section embedded in another doc shows edits made in the target",
   const reader = await browser.newContext({ storageState: OWNER_STATE })
   try {
     const other = await reader.newPage()
-    await other.goto(`/p/${key}/docs/${source.id}`)
+    await other.goto(`/p/${project.slug}/docs/${source.id}`)
     const sourceEditor = other.locator(".ProseMirror").first()
     await sourceEditor.click()
     await other.keyboard.type(`![[${target.title}#Pla`)
@@ -70,7 +69,7 @@ test("a heading section embedded in another doc shows edits made in the target",
     // The header opens the target at the embedded heading.
     await expect(embed.getByRole("link", { name: `${target.title} › Plan` })).toHaveAttribute(
       "href",
-      new RegExp(`^/p/${key}/docs/${target.id}\\?anchor=[\\w-]+$`),
+      new RegExp(`^/p/${project.slug}/docs/${target.id}\\?anchor=[\\w-]+$`),
     )
 
     // An edit in the target shows up in the open embed, without reloading.
@@ -86,9 +85,7 @@ test("a heading section embedded in another doc shows edits made in the target",
 test("Ctrl+End and a click below a note ending in an embed both type on a new line", async ({
   page,
 }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Embed end project"),
   })
   const target = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
@@ -100,7 +97,7 @@ test("Ctrl+End and a click below a note ending in an embed both type on a new li
     title: unique("Ends in an embed"),
     markdown: `Intro\n\n![[${target.title}]]\n`,
   })
-  await page.goto(`/p/${key}/docs/${note.id}`)
+  await page.goto(`/p/${project.slug}/docs/${note.id}`)
   const editor = page.locator(".ProseMirror").first()
   const embed = editor.locator("[data-embed]").first()
   await expect(embed).toBeVisible()

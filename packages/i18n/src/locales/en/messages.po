@@ -275,7 +275,7 @@ msgstr "{0} board"
 #~ msgid "{0} is no longer over a column."
 #~ msgstr "{0} is no longer over a column."
 
-#. placeholder {0}: data.taskKey(id)
+#. placeholder {0}: data.taskName(id)
 #: ../../apps/web/src/board/board-reorder.ts
 msgid "{0} is now at position {position} of {total}."
 msgstr "{0} is now at position {position} of {total}."
@@ -1080,8 +1080,8 @@ msgstr "Act as the assistant"
 msgid "Actions"
 msgstr "Actions"
 
-#. placeholder {0}: data().taskKey(menuFor() ?? "")
-#. placeholder {0}: taskName(props.task)
+#. placeholder {0}: data().taskName(menuFor() ?? "")
+#. placeholder {0}: shortTaskRef(props.task.number)
 #: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Actions for {0}"
@@ -1742,7 +1742,7 @@ msgstr "Assign to"
 msgid "Assigned {0} tasks to {name}."
 msgstr "Assigned {0} tasks to {name}."
 
-#. placeholder {0}: taskKey(ids[0] ?? "")
+#. placeholder {0}: taskName(ids[0] ?? "")
 #: ../../apps/web/src/board/bulk-bar.tsx
 msgid "Assigned {0} to {name}."
 msgstr "Assigned {0} to {name}."
@@ -2062,6 +2062,7 @@ msgstr "Branding"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/kit-strings.ts
+#: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 msgid "Breadcrumb"
 msgstr "Breadcrumb"
@@ -3787,7 +3788,7 @@ msgstr "Done"
 #~ msgid "Drafted reply"
 #~ msgstr "Drafted reply"
 
-#. placeholder {0}: taskName(props.task)
+#. placeholder {0}: shortTaskRef(props.task.number)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Drag {0}"
 msgstr "Drag {0}"
@@ -6339,7 +6340,7 @@ msgstr "Move up"
 msgid "Moved {0} tasks to {name}."
 msgstr "Moved {0} tasks to {name}."
 
-#. placeholder {0}: data.taskKey(ids[0] ?? "")
+#. placeholder {0}: data.taskName(ids[0] ?? "")
 #: ../../apps/web/src/board/board-reorder.ts
 msgid "Moved {0} to {name}."
 msgstr "Moved {0} to {name}."
@@ -8005,7 +8006,7 @@ msgstr "Pick up or drop the card (on its grip)"
 #~ msgid "Picked up {0} in {1}."
 #~ msgstr "Picked up {0} in {1}."
 
-#. placeholder {0}: options.taskKey(id)
+#. placeholder {0}: options.taskName(id)
 #: ../../apps/web/src/board/drag.ts
 msgid "Picked up {0}."
 msgstr "Picked up {0}."
@@ -8148,6 +8149,10 @@ msgstr "Privacy"
 #~ msgid "Private channels that {0} belongs to. Opening one is read-only and recorded in the audit log. Direct messages stay private."
 #~ msgstr "Private channels that {0} belongs to. Opening one is read-only and recorded in the audit log. Direct messages stay private."
 
+#: ../../apps/web/src/tasks/task-by-id-page.tsx
+msgid "Private project"
+msgstr "Private project"
+
 #: ../web-core/src/navigation.ts
 msgid "Profile"
 msgstr "Profile"
@@ -8220,6 +8225,7 @@ msgstr "Project views"
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/shell/sidebar-nav.tsx
+#: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Projects"
@@ -8683,7 +8689,7 @@ msgstr "Remove bookmark"
 #~ msgid "Remove tag {tag}"
 #~ msgstr "Remove tag {tag}"
 
-#. placeholder {0}: taskName(relation)
+#. placeholder {0}: displayTaskRef(relation.projectSlug, relation.number, props.task.projectSlug)
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Remove the link to {0}"
 msgstr "Remove the link to {0}"
@@ -9347,7 +9353,7 @@ msgstr "Sees only what is shared with them; never holds workspace-wide roles."
 msgid "Select"
 msgstr "Select"
 
-#. placeholder {0}: taskName(props.task)
+#. placeholder {0}: shortTaskRef(props.task.number)
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Select {0}"
 msgstr "Select {0}"
@@ -10178,6 +10184,7 @@ msgstr "Taking you to sign in…"
 #~ msgid "Target ID"
 #~ msgstr "Target ID"
 
+#: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../web-core/src/graph/canvas.ts
 msgid "Task"
 msgstr "Task"
@@ -10203,6 +10210,7 @@ msgstr "Task · {0}"
 #~ msgid "Task key"
 #~ msgstr "Task key"
 
+#: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-loader.tsx
 msgid "Task not found."
 msgstr "Task not found."
@@ -10707,6 +10715,7 @@ msgstr "The sign-in was started in another browser or tab. Start again here."
 #~ msgid "The slug is how people mention the team."
 #~ msgstr "The slug is how people mention the team."
 
+#: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-loader.tsx
 msgid "The task could not load. Check your connection."
 msgstr "The task could not load. Check your connection."

@@ -29,9 +29,9 @@ const bundle = Object.fromEntries(
     ),
     chunk("assets/kit.js", ["/repo/packages/kit/src/menu.tsx"], ["assets/index.js"]),
     chunk("assets/home.js", [split("_app.index")], ["assets/app.js"]),
-    chunk("assets/board.js", [split("_app.p.$key.board")], ["assets/kit.js", "assets/dnd.js"]),
+    chunk("assets/board.js", [split("_app.p.$slug.board")], ["assets/kit.js", "assets/dnd.js"]),
     chunk("assets/dnd.js", ["/repo/node_modules/dnd/index.js"]),
-    chunk("assets/project.js", [split("_app.p.$key")], ["assets/app.js"]),
+    chunk("assets/project.js", [split("_app.p.$slug")], ["assets/app.js"]),
     chunk("assets/component.js", [split("_app.x.$componentId.$")], ["assets/app.js"]),
     chunk("assets/fallback.js", [split("_app.$")], ["assets/app.js"]),
     chunk("assets/login.js", [split("login")], ["assets/index.js"]),
@@ -74,7 +74,7 @@ describe("route preloading", () => {
 
   test("segments drop layouts and index routes", () => {
     expect(routeSegments("_app._chat.c.$channelId")).toEqual(["c", "$channelId"])
-    expect(routeSegments("_app.p.$key.docs.index")).toEqual(["p", "$key", "docs"])
+    expect(routeSegments("_app.p.$slug.docs.index")).toEqual(["p", "$slug", "docs"])
   })
 
   test("a page gets its files and its layouts', never what the entry loads", () => {
@@ -104,8 +104,8 @@ describe("route preloading", () => {
 describe("API reads", () => {
   const table = preloadTable(bundle, {
     _app: { urls: ["/api/me", "/api/members"] },
-    "_app.p.$key.board": {
-      urls: ["/api/projects/at/$key/board", "/api/members"],
+    "_app.p.$slug.board": {
+      urls: ["/api/projects/at/$slug/board", "/api/members"],
       search: ["task"],
     },
   })

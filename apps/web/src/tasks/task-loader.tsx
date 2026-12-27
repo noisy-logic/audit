@@ -58,7 +58,7 @@ export const TaskLoader = (props: {
     return kind === "notFound" || kind === "forbidden"
   }
   const Back = () => (
-    <Link to="/p/$key/board" params={{ key: props.project.key }} class={link}>
+    <Link to="/p/$slug/board" params={{ slug: props.project.slug! }} class={link}>
       {t`Back to the board`}
     </Link>
   )

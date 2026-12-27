@@ -1,13 +1,5 @@
 import { expect, test } from "@playwright/test"
-import {
-  BASE_URL,
-  OWNER_STATE,
-  api,
-  anotherMember,
-  enableCalendar,
-  randomProjectKey,
-  unique,
-} from "./helpers.ts"
+import { BASE_URL, OWNER_STATE, api, anotherMember, enableCalendar, unique } from "./helpers.ts"
 
 test("an app route opens offline from the service worker's shell, a server path does not", async ({
   page,
@@ -38,16 +30,19 @@ test("a doc offline says its edits stay in this tab, and saved again once back",
   page,
   context,
 }) => {
-  const key = randomProjectKey()
-  const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
-    key,
-    name: unique("Offline docs"),
-  })
+  const project = await api<{ readonly id: string; readonly slug: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    {
+      name: unique("Offline docs"),
+    },
+  )
   const doc = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
     parentId: project.id,
     title: unique("Offline doc"),
   })
-  await page.goto(`/p/${key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const status = page.getByRole("region", { name: "Status bar" }).getByRole("status")
   await expect(status).toHaveAccessibleName(/All changes saved/)
   const editor = page.locator(".ProseMirror").first()
@@ -96,11 +91,14 @@ test("leaving a doc with edits made offline asks first; a quick reload online do
   page,
   context,
 }) => {
-  const key = randomProjectKey()
-  const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
-    key,
-    name: unique("Offline leave"),
-  })
+  const project = await api<{ readonly id: string; readonly slug: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    {
+      name: unique("Offline leave"),
+    },
+  )
   const doc = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
     parentId: project.id,
     title: unique("Offline leave doc"),
@@ -110,7 +108,7 @@ test("leaving a doc with edits made offline asks first; a quick reload online do
     dialogs.push(dialog.type())
     void dialog.accept()
   })
-  await page.goto(`/p/${key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const status = page.getByRole("region", { name: "Status bar" }).getByRole("status")
   const editor = page.locator(".ProseMirror").first()
   await expect(status).toHaveAccessibleName(/All changes saved/)
@@ -151,11 +149,14 @@ test("edits typed offline survive opening another doc and the calendar, and reac
   browser,
 }) => {
   await enableCalendar(page.request)
-  const key = randomProjectKey()
-  const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
-    key,
-    name: unique("Offline keep"),
-  })
+  const project = await api<{ readonly id: string; readonly slug: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    {
+      name: unique("Offline keep"),
+    },
+  )
   const first = await api<{ readonly id: string; readonly title: string }>(
     page.request,
     "POST",
@@ -173,7 +174,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
     dialogs.push(dialog.type())
     void dialog.accept()
   })
-  await page.goto(`/p/${key}/docs/${first.id}`)
+  await page.goto(`/p/${project.slug}/docs/${first.id}`)
   const bar = page.getByRole("region", { name: "Status bar" })
   await expect(bar.getByRole("status")).toHaveAccessibleName(/All changes saved/)
 
@@ -194,7 +195,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
       .getByRole("navigation", { name: "Project views" })
       .getByRole("link", { name: "Calendar", exact: true })
       .click()
-    await expect(page).toHaveURL(new RegExp(`/x/calendar/\\?project=${key}$`))
+    await expect(page).toHaveURL(new RegExp(`/x/calendar/\\?project=${project.slug}$`))
   } finally {
     await context.setOffline(false)
   }
@@ -204,7 +205,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
   const member = await anotherMember(page, browser)
   try {
     await expect(async () => {
-      await member.page.goto(`/p/${key}/docs/${first.id}`)
+      await member.page.goto(`/p/${project.slug}/docs/${first.id}`)
       await expect(member.page.locator(".ProseMirror").first()).toContainText(typed, {
         timeout: 2_000,
       })
@@ -228,11 +229,14 @@ test("offline, opening a page the browser never stored keeps the tab and its edi
   })
   try {
     const page = await context.newPage()
-    const key = randomProjectKey()
-    const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
-      key,
-      name: unique("Never stored"),
-    })
+    const project = await api<{ readonly id: string; readonly slug: string }>(
+      page.request,
+      "POST",
+      "/api/projects",
+      {
+        name: unique("Never stored"),
+      },
+    )
     const doc = await api<{ readonly id: string; readonly title: string }>(
       page.request,
       "POST",
@@ -248,7 +252,7 @@ test("offline, opening a page the browser never stored keeps the tab and its edi
       void dialog.accept()
     })
     // The board first: the project itself is known, only the calendar's code is missing.
-    await page.goto(`/p/${key}/board`)
+    await page.goto(`/p/${project.slug}/board`)
     const views = page.getByRole("navigation", { name: "Project views" })
     await expect(page.getByRole("region", { name: "To do", exact: true })).toBeVisible()
     await views.getByRole("link", { name: "Docs", exact: true }).click()
@@ -282,11 +286,14 @@ test("offline, opening a page the browser never stored keeps the tab and its edi
 test("an edit typed just before leaving a doc online still reaches the server", async ({
   page,
 }) => {
-  const key = randomProjectKey()
-  const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
-    key,
-    name: unique("Last words"),
-  })
+  const project = await api<{ readonly id: string; readonly slug: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    {
+      name: unique("Last words"),
+    },
+  )
   const first = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
     parentId: project.id,
     title: unique("Left doc"),
@@ -297,7 +304,7 @@ test("an edit typed just before leaving a doc online still reaches the server", 
     "/api/docs",
     { parentId: project.id, title: unique("Next doc") },
   )
-  await page.goto(`/p/${key}/docs/${first.id}`)
+  await page.goto(`/p/${project.slug}/docs/${first.id}`)
   await expect(
     page.getByRole("region", { name: "Status bar" }).getByRole("status"),
   ).toHaveAccessibleName(/All changes saved/)

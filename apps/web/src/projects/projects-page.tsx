@@ -287,7 +287,7 @@ export const ProjectsPage = (props: {
         open={props.creating}
         onOpenChange={props.onCreatingChange}
         onCreated={(project) =>
-          void navigate({ to: "/p/$key/board", params: { key: project.slug! } })
+          void navigate({ to: "/p/$slug/board", params: { slug: project.slug! } })
         }
       />
     </div>

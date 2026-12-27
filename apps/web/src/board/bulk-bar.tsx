@@ -26,12 +26,12 @@ export const BulkBar = (props: {
   const assign = (userId: string) => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const name = props.data.memberNames().get(userId) ?? ""
-    const taskKey = props.data.taskKey
+    const taskName = props.data.taskName
     props.data.bulk({ _tag: "assign", taskIds: ids, add: [userId as UserId] }).then(
       () =>
         announce(
           ids.length === 1
-            ? t`Assigned ${taskKey(ids[0] ?? "")} to ${name}.`
+            ? t`Assigned ${taskName(ids[0] ?? "")} to ${name}.`
             : t`Assigned ${ids.length} tasks to ${name}.`,
         ),
       // The mutation's toast says it failed.

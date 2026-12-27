@@ -203,7 +203,9 @@ export const createDigests = (deps: {
         "summaries",
         allowed,
         INSTRUCTIONS,
-        tasks.map((task) => `- ${taskName(task)} ${task.title}${task.done ? " (done)" : ""}`).join("\n"),
+        tasks
+          .map((task) => `- ${taskName(task)} ${task.title}${task.done ? " (done)" : ""}`)
+          .join("\n"),
       )
     } catch (error) {
       // AI off, over the budget or the model failing: no digest this week.

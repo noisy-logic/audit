@@ -64,8 +64,7 @@ export const BoardGrid = (props: {
           navigate: (href) => {
             // Once the menu let go: while it is open it holds focus, and would take it back from
             // the panel.
-            if (href === taskPageHref(task))
-              afterMenu = () => openTask(task.number)
+            if (href === taskPageHref(task)) afterMenu = () => openTask(task.number)
             else void navigate({ href })
           },
         },
@@ -202,7 +201,7 @@ export const BoardGrid = (props: {
         if (!menuOpen()) setMenuFor(id)
         return true
       }}
-      label={t`Actions for ${data().taskKey(menuFor() ?? "")}`}
+      label={t`Actions for ${data().taskName(menuFor() ?? "")}`}
       onOpenChange={(open) => {
         setMenuOpen(open)
         // The menu hands focus back to the "…" it opened from, which may have been drawn again.

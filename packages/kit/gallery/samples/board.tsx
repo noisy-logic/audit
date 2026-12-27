@@ -31,7 +31,7 @@ const columns: ReadonlyArray<{
     title: "To do",
     cards: [
       {
-        taskKey: "web#131",
+        taskRef: "web#131",
         title: "Redirect the old /plans URLs",
         priority: "medium",
         due: { text: "18 Mar" },
@@ -39,14 +39,14 @@ const columns: ReadonlyArray<{
         tags: [{ label: "SEO" }],
       },
       {
-        taskKey: "web#139",
+        taskRef: "web#139",
         title: "Plan cards: equal heights at every width",
         priority: "low",
         subtasks: { done: 0, total: 4 },
         people: who("chen"),
       },
       {
-        taskKey: "web#141",
+        taskRef: "web#141",
         title: "Translate the FAQ into Spanish and Portuguese",
         priority: "low",
         comments: 2,
@@ -54,7 +54,7 @@ const columns: ReadonlyArray<{
         tags: [{ label: "Copy", tone: "info" }],
       },
       {
-        taskKey: "web#142",
+        taskRef: "web#142",
         title: "Remove the legacy jQuery carousel",
         priority: "medium",
         due: { text: "21 Mar" },
@@ -67,7 +67,7 @@ const columns: ReadonlyArray<{
     limit: 3,
     cards: [
       {
-        taskKey: "web#128",
+        taskRef: "web#128",
         title: "Move the pricing table to the new grid",
         priority: "high",
         due: { text: "14 Mar" },
@@ -78,14 +78,14 @@ const columns: ReadonlyArray<{
         selected: true,
       },
       {
-        taskKey: "web#137",
+        taskRef: "web#137",
         title: "Lighthouse budget in CI for the marketing site",
         priority: "medium",
         due: { text: "19 Mar" },
         people: who("ana"),
       },
       {
-        taskKey: "web#140",
+        taskRef: "web#140",
         title: "Cookie banner: honour Global Privacy Control",
         priority: "urgent",
         due: { text: "12 Mar", overdue: true },
@@ -94,7 +94,7 @@ const columns: ReadonlyArray<{
         tags: [{ label: "Legal", tone: "warning" }],
       },
       {
-        taskKey: "web#143",
+        taskRef: "web#143",
         title: "Hero video: poster frame and captions",
         priority: "medium",
         subtasks: { done: 1, total: 3 },
@@ -107,7 +107,7 @@ const columns: ReadonlyArray<{
     title: "In review",
     cards: [
       {
-        taskKey: "web#135",
+        taskRef: "web#135",
         title: "Cookie banner copy in Spanish",
         priority: "low",
         due: { text: "15 Mar" },
@@ -115,7 +115,7 @@ const columns: ReadonlyArray<{
         people: who("chen"),
       },
       {
-        taskKey: "web#136",
+        taskRef: "web#136",
         title: "Footer links audit",
         priority: "low",
         people: who("bruno"),
@@ -129,7 +129,7 @@ const columns: ReadonlyArray<{
     title: "Done",
     cards: [
       {
-        taskKey: "web#120",
+        taskRef: "web#120",
         title: "New logo in the header",
         priority: "medium",
         people: who("elif"),

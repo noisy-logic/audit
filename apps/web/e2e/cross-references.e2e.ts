@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { BASE_URL, OWNER_STATE, api, randomProjectKey, taskNumber, unique } from "./helpers.ts"
+import { BASE_URL, OWNER_STATE, api, unique } from "./helpers.ts"
 
 /**
  * Cross-references as a person meets them in the docs workspace: backlinks and outgoing links,
@@ -10,7 +10,7 @@ test.use({ storageState: OWNER_STATE })
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface CreatedDoc {
   readonly id: string
@@ -21,7 +21,8 @@ interface Board {
 }
 interface CreatedTask {
   readonly id: string
-  readonly key: string
+  readonly ref: string
+  readonly number: number
 }
 interface DocAnchor {
   readonly text: string
@@ -32,7 +33,6 @@ interface Backlink {
 
 const createProject = (page: Page) =>
   api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key: randomProjectKey(),
     name: unique("Cross-reference project"),
   })
 
@@ -68,7 +68,7 @@ test("backlinks and outgoing links list each other, and hovering a link previews
     `Read [[${target.title}]] first.`,
   )
 
-  await page.goto(`/p/${project.key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   const chip = page.locator(".ProseMirror").first().locator("a[data-link-chip]").first()
   await expect(chip).toHaveText(target.title)
   await chip.hover()
@@ -78,7 +78,7 @@ test("backlinks and outgoing links list each other, and hovering a link previews
   const outgoing = page.getByRole("region", { name: "Outgoing links" })
   await expect(outgoing.getByRole("link", { name: target.title })).toBeVisible()
 
-  await page.goto(`/p/${project.key}/docs/${target.id}`)
+  await page.goto(`/p/${project.slug}/docs/${target.id}`)
   await openPanel(page, "Backlinks")
   const linked = page.getByRole("region", { name: "Linked mentions" })
   await expect(linked.getByRole("link", { name: source.title })).toBeVisible()
@@ -98,19 +98,19 @@ test("a moved target keeps its links; a deleted one leaves its text without a li
   )
   await api(page.request, "POST", `/api/docs/${target.id}/move`, { parentId: folder.id })
 
-  await page.goto(`/p/${project.key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   const editor = page.locator(".ProseMirror").first()
   const chip = editor.locator("a[data-link-chip]").first()
   await expect(chip).toHaveText(target.title)
   await chip.click()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${target.id}$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${target.id}$`))
 
   const deleted = await page.request.post(`/api/docs/${target.id}/delete`, {
     data: {},
     headers: { origin: BASE_URL },
   })
   expect(deleted.ok()).toBe(true)
-  await page.goto(`/p/${project.key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   await expect(editor.locator("[data-link-chip]").first()).toHaveText("Deleted item")
   await expect(editor.locator("a[data-link-chip]")).toHaveCount(0)
 })
@@ -131,20 +131,20 @@ test("a task embedded from the slash menu shows as a card that opens the task", 
   })
   const doc = await createDoc(page, project.id, unique("Doc with a task"))
 
-  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const editor = page.locator(".ProseMirror").first()
   await expect(editor).toHaveAttribute("contenteditable", "true")
   await editor.click()
   await page.keyboard.type("/ticket")
   await page.keyboard.press("Enter")
-  await page.getByLabel("Task key").fill(task.key)
+  await page.getByLabel("Task ref").fill(task.ref)
   await page.getByRole("button", { name: "Embed", exact: true }).click()
 
-  const card = editor.getByRole("link", { name: task.key, exact: true })
+  const card = editor.getByRole("link", { name: task.ref, exact: true })
   await expect(card).toBeVisible()
   await expect(editor).toContainText(taskTitle)
   await card.click()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/t/${taskNumber(task.key)}$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/t/${task.number}$`))
 })
 
 test("a heading of a doc made from a template is offered as a link target", async ({ page }) => {
@@ -152,7 +152,7 @@ test("a heading of a doc made from a template is offered as a link target", asyn
   const fromTemplate = await createDoc(page, project.id, unique("Templated meeting"))
   const source = await createDoc(page, project.id, unique("Template linker"))
 
-  await page.goto(`/p/${project.key}/docs/${fromTemplate.id}?template=meeting-notes`)
+  await page.goto(`/p/${project.slug}/docs/${fromTemplate.id}?template=meeting-notes`)
   await expect(
     page.locator(".ProseMirror").first().getByRole("heading", { name: "Agenda" }),
   ).toBeVisible()
@@ -170,7 +170,7 @@ test("a heading of a doc made from a template is offered as a link target", asyn
     )
     .toContain("Agenda")
 
-  await page.goto(`/p/${project.key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   const editor = page.locator(".ProseMirror").first()
   await editor.click()
   await page.keyboard.type(`[[${fromTemplate.title}#Agen`)
@@ -196,7 +196,7 @@ test("restoring a version brings its links back to the target's backlinks", asyn
   await api(page.request, "POST", `/api/docs/${source.id}/versions`, { label: "With the link" })
 
   // Remove the link by editing the doc.
-  await page.goto(`/p/${project.key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   const editor = page.locator(".ProseMirror").first()
   await expect(editor.locator("a[data-link-chip]").first()).toBeVisible()
   await expect(editor).toHaveAttribute("contenteditable", "true")
@@ -216,7 +216,7 @@ test("restoring a version brings its links back to the target's backlinks", asyn
     timeout: 20_000,
   })
 
-  await page.goto(`/p/${project.key}/docs/${target.id}`)
+  await page.goto(`/p/${project.slug}/docs/${target.id}`)
   await openPanel(page, "Backlinks")
   await expect(
     page.getByRole("region", { name: "Linked mentions" }).getByRole("link", { name: source.title }),

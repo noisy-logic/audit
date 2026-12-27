@@ -59,32 +59,38 @@ describe("Breadcrumbs", () => {
     expect(switcher.getAllByRole("link").map((link) => link.textContent)).toEqual(["Platform"])
   })
 
-  test("a code stays whole and a right-to-left name reads in its own direction", async () => {
+  test("a right-to-left name reads in its own direction; a ref finds its project and the jump", async () => {
     const { screen, user } = render(() => (
       <Breadcrumbs
         type={{ label: "Projects", href: "#projects" }}
         object="مشروع الإطلاق"
-        objectCode="RTL"
         siblings={[
-          { id: "rtl", label: "مشروع الإطلاق", code: "RTL", href: "#rtl" },
-          { id: "eng", label: "Engineering", code: "ENG", href: "#eng" },
+          { id: "rtl", label: "مشروع الإطلاق", keywords: "مشروع-الإطلاق", href: "#rtl" },
+          { id: "eng", label: "Engineering", keywords: "engineering", href: "#eng" },
+          { id: "ops", label: "Operations", keywords: "ops", href: "#ops" },
         ]}
+        jumpTo={(query) =>
+          query === "engineering#34"
+            ? { id: "task", label: "engineering#34", href: "#eng-34" }
+            : undefined
+        }
         switchLabel="Switch project"
       />
     ))
     const name = screen.getByText("مشروع الإطلاق")
     expect(name.getAttribute("dir")).toBe("auto")
-    expect(name.textContent).toBe("مشروع الإطلاق")
     await user.click(screen.getByRole("button", { name: "Switch project" }))
     await settle()
     const switcher = within(screen.getByRole("dialog", { name: "Switch project" }))
-    expect(
-      switcher.getByRole("link", { name: "RTL مشروع الإطلاق" }).getAttribute("aria-current"),
-    ).toBe("page")
-    await user.keyboard("eng")
-    expect(switcher.getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
-      "ENG Engineering",
-    ])
+    expect(switcher.getByRole("link", { name: "مشروع الإطلاق" }).getAttribute("aria-current")).toBe(
+      "page",
+    )
+    const links = () => switcher.getAllByRole("link").map((link) => link.getAttribute("href"))
+    await user.keyboard("engineering#34")
+    expect(links()).toEqual(["#eng-34", "#eng"])
+    await user.clear(switcher.getByRole("searchbox"))
+    await user.keyboard("OPS/Runbook")
+    expect(links()).toEqual(["#ops"])
   })
 
   test("in the switcher, Enter opens the one project found and Escape closes with text typed", async () => {

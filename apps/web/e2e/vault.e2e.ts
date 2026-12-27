@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises"
 import { expect, test } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { api, unique } from "./helpers.ts"
 import { storedZip, zipEntryNames } from "./support/zip.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 
 /** A 1×1 transparent PNG. */
@@ -17,9 +17,7 @@ const PNG = Buffer.from(
 test("a vault zip imports with a report, its links open their docs, and a folder exports as a vault", async ({
   page,
 }) => {
-  const key = randomProjectKey()
-  await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
+  const { slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     name: unique("Vault project"),
   })
   const vault = unique("Garden")
@@ -30,7 +28,7 @@ test("a vault zip imports with a report, its links open their docs, and a folder
   })
 
   // Import from the project's docs tree.
-  await page.goto(`/p/${key}/docs`)
+  await page.goto(`/p/${slug}/docs`)
   await page.getByRole("button", { name: "Vault import and export" }).click()
   await page.getByRole("menuitem", { name: "Import vault…" }).click()
   const dialog = page.getByRole("dialog", { name: "Import vault" })

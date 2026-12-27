@@ -2,6 +2,7 @@
  * What the editor's caret pickers (`@` mentions, `[[` and `![[` links, `#` tags) list and how keys
  * move through them. The interface asks the queries these name and draws the rows.
  */
+import { taskRef } from "@audit/domain/projects/refs"
 import { isTagPath } from "@audit/editor/sanitize"
 import type { DocAnchor, DocSwitchHit } from "@audit/domain/docs/schema"
 import type { SearchHit, SearchQuery } from "@audit/domain/search/schema"
@@ -95,17 +96,17 @@ export interface MentionRow extends MentionItem {
   readonly detail?: string
 }
 
-/** `ENG-12` from a task hit's `/p/ENG/t/12` address. */
-const taskKey = (url: string): string | undefined => {
+/** `engineering#12` from a task hit's `/p/engineering/t/12` address. */
+const taskRefOf = (url: string): string | undefined => {
   const match = /^\/p\/([^/]+)\/t\/(\d+)$/.exec(url)
-  return match === null ? undefined : `${match[1]}-${match[2]}`
+  return match === null ? undefined : taskRef(decodeURIComponent(match[1]!), Number(match[2]))
 }
 
 /** The search hits a mention can point at, as rows. */
 export const mentionRows = (hits: ReadonlyArray<SearchHit>): ReadonlyArray<MentionRow> =>
   hits.flatMap((hit) => {
     if (!isMentionType(hit.type)) return []
-    const detail = hit.type === "task" ? taskKey(hit.url) : undefined
+    const detail = hit.type === "task" ? taskRefOf(hit.url) : undefined
     const item = { id: hit.entityId, type: hit.type, label: hit.title }
     return [detail === undefined ? item : { ...item, detail }]
   })

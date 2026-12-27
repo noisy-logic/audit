@@ -19,10 +19,11 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppSplatRouteImport } from './routes/_app.$'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
-import { Route as AppPKeyRouteImport } from './routes/_app.p.$key'
+import { Route as AppPSlugRouteImport } from './routes/_app.p.$slug'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
-import { Route as AppPKeyBoardRouteImport } from './routes/_app.p.$key.board'
-import { Route as AppPKeyTNumberRouteImport } from './routes/_app.p.$key.t.$number'
+import { Route as AppTTaskIdRouteImport } from './routes/_app.t.$taskId'
+import { Route as AppPSlugBoardRouteImport } from './routes/_app.p.$slug.board'
+import { Route as AppPSlugTNumberRouteImport } from './routes/_app.p.$slug.t.$number'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -73,9 +74,9 @@ const JoinTokenRoute = JoinTokenRouteImport.update({
   path: '/join/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppPKeyRoute = AppPKeyRouteImport.update({
-  id: '/p/$key',
-  path: '/p/$key',
+const AppPSlugRoute = AppPSlugRouteImport.update({
+  id: '/p/$slug',
+  path: '/p/$slug',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
@@ -83,15 +84,20 @@ const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   path: '/projects/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPKeyBoardRoute = AppPKeyBoardRouteImport.update({
+const AppTTaskIdRoute = AppTTaskIdRouteImport.update({
+  id: '/t/$taskId',
+  path: '/t/$taskId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPSlugBoardRoute = AppPSlugBoardRouteImport.update({
   id: '/board',
   path: '/board',
-  getParentRoute: () => AppPKeyRoute,
+  getParentRoute: () => AppPSlugRoute,
 } as any)
-const AppPKeyTNumberRoute = AppPKeyTNumberRouteImport.update({
+const AppPSlugTNumberRoute = AppPSlugTNumberRouteImport.update({
   id: '/t/$number',
   path: '/t/$number',
-  getParentRoute: () => AppPKeyRoute,
+  getParentRoute: () => AppPSlugRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -104,10 +110,11 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/$': typeof AppSplatRoute
   '/join/$token': typeof JoinTokenRoute
-  '/p/$key': typeof AppPKeyRouteWithChildren
+  '/p/$slug': typeof AppPSlugRouteWithChildren
+  '/t/$taskId': typeof AppTTaskIdRoute
   '/projects/': typeof AppProjectsIndexRoute
-  '/p/$key/board': typeof AppPKeyBoardRoute
-  '/p/$key/t/$number': typeof AppPKeyTNumberRoute
+  '/p/$slug/board': typeof AppPSlugBoardRoute
+  '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -119,10 +126,11 @@ export interface FileRoutesByTo {
   '/$': typeof AppSplatRoute
   '/join/$token': typeof JoinTokenRoute
   '/': typeof AppIndexRoute
-  '/p/$key': typeof AppPKeyRouteWithChildren
+  '/p/$slug': typeof AppPSlugRouteWithChildren
+  '/t/$taskId': typeof AppTTaskIdRoute
   '/projects': typeof AppProjectsIndexRoute
-  '/p/$key/board': typeof AppPKeyBoardRoute
-  '/p/$key/t/$number': typeof AppPKeyTNumberRoute
+  '/p/$slug/board': typeof AppPSlugBoardRoute
+  '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -136,10 +144,11 @@ export interface FileRoutesById {
   '/_app/$': typeof AppSplatRoute
   '/join/$token': typeof JoinTokenRoute
   '/_app/': typeof AppIndexRoute
-  '/_app/p/$key': typeof AppPKeyRouteWithChildren
+  '/_app/p/$slug': typeof AppPSlugRouteWithChildren
+  '/_app/t/$taskId': typeof AppTTaskIdRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
-  '/_app/p/$key/board': typeof AppPKeyBoardRoute
-  '/_app/p/$key/t/$number': typeof AppPKeyTNumberRoute
+  '/_app/p/$slug/board': typeof AppPSlugBoardRoute
+  '/_app/p/$slug/t/$number': typeof AppPSlugTNumberRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -153,10 +162,11 @@ export interface FileRouteTypes {
     | '/signup'
     | '/$'
     | '/join/$token'
-    | '/p/$key'
+    | '/p/$slug'
+    | '/t/$taskId'
     | '/projects/'
-    | '/p/$key/board'
-    | '/p/$key/t/$number'
+    | '/p/$slug/board'
+    | '/p/$slug/t/$number'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -168,10 +178,11 @@ export interface FileRouteTypes {
     | '/$'
     | '/join/$token'
     | '/'
-    | '/p/$key'
+    | '/p/$slug'
+    | '/t/$taskId'
     | '/projects'
-    | '/p/$key/board'
-    | '/p/$key/t/$number'
+    | '/p/$slug/board'
+    | '/p/$slug/t/$number'
   id:
     | '__root__'
     | '/_app'
@@ -184,10 +195,11 @@ export interface FileRouteTypes {
     | '/_app/$'
     | '/join/$token'
     | '/_app/'
-    | '/_app/p/$key'
+    | '/_app/p/$slug'
+    | '/_app/t/$taskId'
     | '/_app/projects/'
-    | '/_app/p/$key/board'
-    | '/_app/p/$key/t/$number'
+    | '/_app/p/$slug/board'
+    | '/_app/p/$slug/t/$number'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -273,11 +285,11 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof JoinTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/p/$key': {
-      id: '/_app/p/$key'
-      path: '/p/$key'
-      fullPath: '/p/$key'
-      preLoaderRoute: typeof AppPKeyRouteImport
+    '/_app/p/$slug': {
+      id: '/_app/p/$slug'
+      path: '/p/$slug'
+      fullPath: '/p/$slug'
+      preLoaderRoute: typeof AppPSlugRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/': {
@@ -287,47 +299,57 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppProjectsIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/p/$key/board': {
-      id: '/_app/p/$key/board'
-      path: '/board'
-      fullPath: '/p/$key/board'
-      preLoaderRoute: typeof AppPKeyBoardRouteImport
-      parentRoute: typeof AppPKeyRoute
+    '/_app/t/$taskId': {
+      id: '/_app/t/$taskId'
+      path: '/t/$taskId'
+      fullPath: '/t/$taskId'
+      preLoaderRoute: typeof AppTTaskIdRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/_app/p/$key/t/$number': {
-      id: '/_app/p/$key/t/$number'
+    '/_app/p/$slug/board': {
+      id: '/_app/p/$slug/board'
+      path: '/board'
+      fullPath: '/p/$slug/board'
+      preLoaderRoute: typeof AppPSlugBoardRouteImport
+      parentRoute: typeof AppPSlugRoute
+    }
+    '/_app/p/$slug/t/$number': {
+      id: '/_app/p/$slug/t/$number'
       path: '/t/$number'
-      fullPath: '/p/$key/t/$number'
-      preLoaderRoute: typeof AppPKeyTNumberRouteImport
-      parentRoute: typeof AppPKeyRoute
+      fullPath: '/p/$slug/t/$number'
+      preLoaderRoute: typeof AppPSlugTNumberRouteImport
+      parentRoute: typeof AppPSlugRoute
     }
   }
 }
 
-interface AppPKeyRouteChildren {
-  AppPKeyBoardRoute: typeof AppPKeyBoardRoute
-  AppPKeyTNumberRoute: typeof AppPKeyTNumberRoute
+interface AppPSlugRouteChildren {
+  AppPSlugBoardRoute: typeof AppPSlugBoardRoute
+  AppPSlugTNumberRoute: typeof AppPSlugTNumberRoute
 }
 
-const AppPKeyRouteChildren: AppPKeyRouteChildren = {
-  AppPKeyBoardRoute: AppPKeyBoardRoute,
-  AppPKeyTNumberRoute: AppPKeyTNumberRoute,
+const AppPSlugRouteChildren: AppPSlugRouteChildren = {
+  AppPSlugBoardRoute: AppPSlugBoardRoute,
+  AppPSlugTNumberRoute: AppPSlugTNumberRoute,
 }
 
-const AppPKeyRouteWithChildren =
-  AppPKeyRoute._addFileChildren(AppPKeyRouteChildren)
+const AppPSlugRouteWithChildren = AppPSlugRoute._addFileChildren(
+  AppPSlugRouteChildren,
+)
 
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppPKeyRoute: typeof AppPKeyRouteWithChildren
+  AppPSlugRoute: typeof AppPSlugRouteWithChildren
+  AppTTaskIdRoute: typeof AppTTaskIdRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppIndexRoute: AppIndexRoute,
-  AppPKeyRoute: AppPKeyRouteWithChildren,
+  AppPSlugRoute: AppPSlugRouteWithChildren,
+  AppTTaskIdRoute: AppTTaskIdRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
 }
 

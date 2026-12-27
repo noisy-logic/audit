@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { canonicalProjectHref } from "./project-path.ts"
+import type { ProjectSummary } from "@audit/domain/projects/schema"
+import { canonicalProjectHref, projectSwitcher } from "./project-path.ts"
 
 describe("canonicalProjectHref", () => {
   test.each<[string, string | null]>([
@@ -14,5 +15,42 @@ describe("canonicalProjectHref", () => {
     ["/projects", null],
   ])("%s", (href, expected) => {
     expect(canonicalProjectHref(href)).toBe(expected)
+  })
+})
+
+describe("projectSwitcher", () => {
+  const project = (slug: string | null, name: string | null, more: Partial<ProjectSummary> = {}) =>
+    ({
+      id: `id-${slug}`,
+      slug,
+      name,
+      metadataOnly: false,
+      status: "active",
+      ...more,
+    }) as ProjectSummary
+  const projects = [
+    project("engineering", "Engineering"),
+    project("ops", "Operations"),
+    project(null, null, { metadataOnly: true }),
+  ]
+
+  test("lists the projects the person may open, found by their slugs, not those only known to exist", () => {
+    expect(projectSwitcher(projects, null).siblings).toEqual([
+      {
+        id: "id-engineering",
+        label: "Engineering",
+        keywords: "engineering",
+        href: "/p/engineering/board",
+      },
+      { id: "id-ops", label: "Operations", keywords: "ops", href: "/p/ops/board" },
+    ])
+  })
+
+  test("jumps to a task by its ref, and by its number inside the open project", () => {
+    const { jumpTo } = projectSwitcher(projects, "ops")
+    expect(jumpTo("Engineering#34")?.href).toBe("/p/engineering/t/34")
+    expect(jumpTo("#7")).toMatchObject({ label: "ops#7", href: "/p/ops/t/7" })
+    expect(jumpTo("unknown#1")).toBeUndefined()
+    expect(projectSwitcher(projects, null).jumpTo("#7")).toBeUndefined()
   })
 })

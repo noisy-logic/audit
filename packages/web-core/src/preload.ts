@@ -2,7 +2,7 @@
  * The API reads the page's boot script starts before any app code has arrived
  * (`apps/web/route-preload.ts`), and how the app picks them up.
  *
- * `ROUTE_REQUESTS` lists, by route file, the URLs a route's loader asks for first; `$key` stands for
+ * `ROUTE_REQUESTS` lists, by route file, the URLs a route's loader asks for first; `$slug` stands for
  * the address's parameter of that name. The boot script requests them for the address it opens
  * (only when this browser remembers someone signed in, and never while a sign-out waits for the
  * server) and leaves the pending responses on `window.auditPreloaded`, by path and query. The
@@ -27,8 +27,8 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // The session and the sidebar's lists (`routes/_app.tsx`).
   _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects"] },
   "_app.projects.index": { urls: ["/api/members"] },
-  "_app.p.$key.board": {
-    urls: ["/api/projects/at/$key/board", "/api/members", "/api/tags"],
+  "_app.p.$slug.board": {
+    urls: ["/api/projects/at/$slug/board", "/api/members", "/api/tags"],
     search: ["task", "comment", "new"],
   },
 }

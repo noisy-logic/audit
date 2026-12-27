@@ -11,7 +11,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { api, BASE_URL, OWNER, randomProjectKey, unique } from "./helpers.ts"
+import { api, BASE_URL, OWNER, unique } from "./helpers.ts"
 
 const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
 
@@ -174,16 +174,14 @@ test("a component that throws shows a readable failure with a retry", async ({ p
 test("its slash command inserts its block; turned off, everything is gone and the doc intact", async ({
   page,
 }) => {
-  const key = randomProjectKey()
-  const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {
-    key,
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
     name: unique("Components project"),
   })
   const doc = await api<{ id: string }>(page.request, "POST", "/api/docs", {
     parentId: project.id,
     title: unique("Probe blocks"),
   })
-  await page.goto(`/p/${key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const editor = page.locator(".ProseMirror.rich-text").first()
   await expect(editor).toHaveAttribute("contenteditable", "true")
   await editor.click()

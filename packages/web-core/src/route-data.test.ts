@@ -71,7 +71,7 @@ const preloadRoute = (...routes: ReadonlyArray<string>) => {
   const waiting: Record<string, Promise<Response>> = {}
   for (const route of routes) {
     for (const url of ROUTE_REQUESTS[route]?.urls ?? []) {
-      const filled = url.replace("$key", "engineering")
+      const filled = url.replace("$slug", "engineering")
       waiting[filled] = Promise.resolve(Response.json(answers[filled]))
     }
   }
@@ -93,7 +93,7 @@ afterEach(() => {
 describe("a first load's reads", () => {
   test("the board's loader and page use what the boot script started, and send nothing", async () => {
     serveAnswers()
-    const waiting = preloadRoute("_app", "_app.p.$key.board")
+    const waiting = preloadRoute("_app", "_app.p.$slug.board")
     const queryClient = createQueryClient()
     const shell = loadShell(queryClient)
     expect(await shell.session).toEqual(me)

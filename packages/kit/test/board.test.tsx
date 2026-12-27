@@ -52,7 +52,7 @@ describe("BoardCard", () => {
   test("its title is the link; counts and priority are read in words", () => {
     const { screen } = render(() => (
       <BoardCard
-        taskKey="web#128"
+        taskRef="web#128"
         title="Move the pricing table"
         href="#web-128"
         priority="urgent"
@@ -73,8 +73,8 @@ describe("BoardCard", () => {
   test("an overdue date has its own sign, not only its colour", () => {
     const { container } = render(() => (
       <>
-        <BoardCard taskKey="web#1" title="Late" due={{ text: "12 Mar", overdue: true }} />
-        <BoardCard taskKey="web#2" title="On time" due={{ text: "12 Mar" }} />
+        <BoardCard taskRef="web#1" title="Late" due={{ text: "12 Mar", overdue: true }} />
+        <BoardCard taskRef="web#2" title="On time" due={{ text: "12 Mar" }} />
       </>
     ))
     const [late, onTime] = [...container.querySelectorAll("article")].map(
@@ -86,7 +86,7 @@ describe("BoardCard", () => {
   test("while selecting, the box sits before the key, and the people stay beside the menu", () => {
     const { screen } = render(() => (
       <BoardCard
-        taskKey="web#7"
+        taskRef="web#7"
         title="A title that keeps its width"
         selecting
         select={<input type="checkbox" aria-label="Select web#7" />}

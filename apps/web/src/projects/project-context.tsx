@@ -14,6 +14,7 @@ import { useNavigate } from "@tanstack/solid-router"
 import FolderX from "lucide-solid/icons/folder-x"
 import {
   createContext,
+  createMemo,
   createEffect,
   Match,
   onCleanup,
@@ -43,24 +44,39 @@ export const projectRights = (project: ProjectSummary) => ({
  * Resolves the slug in the address to one of the person's projects, keeps the project's events
  * coming while it is open and lists it under the sidebar's recent items. An address the list does
  * not hold may be an old one of a renamed project: the server names the current one, and the page
- * moves there.
+ * moves there. A project renamed while it is open keeps its page, which moves to its new address.
  */
 export const ProjectScope = (props: { address: string; children: JSX.Element }) => {
   const projects = useQuery(() => projectsQuery)
   const navigate = useNavigate()
   const slug = () => readSlug(props.address)
-  const project = () =>
-    projects.data?.find((candidate) => candidate.slug !== null && candidate.slug === slug())
+  /** The project last shown, followed by its id when its slug changes under it. */
+  let held: string | undefined
+  const project = createMemo(() => {
+    const list = projects.data ?? []
+    const found =
+      list.find((candidate) => candidate.slug !== null && candidate.slug === slug()) ??
+      list.find((candidate) => candidate.id === held && candidate.slug !== null)
+    held = found?.id
+    return found
+  })
   const moved = useQuery(() => ({
     ...projectAtQuery(props.address),
     enabled: projects.data !== undefined && project() === undefined,
   }))
+  /** Replaces the address's slug, keeping the page under the project, its query and its hash. */
+  const moveTo = (to: string) => {
+    const { pathname, search, hash } = window.location
+    const rest = pathname.replace(/^\/p\/[^/]+/, "")
+    void navigate({ href: `/p/${encodeURIComponent(to)}${rest}${search}${hash}`, replace: true })
+  }
   createEffect(() => {
     const to = moved.data?.slug
-    if (to === undefined || to === slug()) return
-    const { pathname, search, hash } = window.location
-    const rest = pathname.slice(`/p/${encodeURIComponent(props.address)}`.length)
-    void navigate({ href: `/p/${encodeURIComponent(to)}${rest}${search}${hash}`, replace: true })
+    if (to !== undefined && to !== slug()) moveTo(to)
+  })
+  createEffect(() => {
+    const to = project()?.slug
+    if (to != null && to !== slug()) moveTo(to)
   })
   createEffect(() => {
     const id = project()?.id

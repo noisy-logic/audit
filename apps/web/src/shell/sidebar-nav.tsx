@@ -19,6 +19,7 @@ import {
   isEntryActive,
   navEntriesFor,
   navGroupLabel,
+  projectSlugFromPath,
   VIEW_GROUPS,
   type NavAccess,
   type NavEntry,
@@ -85,7 +86,7 @@ const EntryGroups = (props: {
   view: NavView
   entries: Accessor<ReadonlyArray<NavEntry>>
   pathname: string
-  projectKey: string | undefined
+  projectSlug: string | undefined
   /** Rendered after the group of that name (recents after the workspace group). */
   after?: Partial<Record<string, JSX.Element>>
   /** Sub-rows under an entry, by entry id (the projects under Projects). */
@@ -112,8 +113,8 @@ const EntryGroups = (props: {
                           <SidebarItem
                             label={entry.label()}
                             icon={navIcon(entry.icon)}
-                            href={entryPath(entry, props.projectKey)}
-                            current={isEntryActive(entry, props.pathname, props.projectKey)}
+                            href={entryPath(entry, props.projectSlug)}
+                            current={isEntryActive(entry, props.pathname, props.projectSlug)}
                             badge={count > 0 ? count : undefined}
                           />
                         }
@@ -121,9 +122,9 @@ const EntryGroups = (props: {
                         {(rows) => (
                           <NestedItem
                             label={entry.label()}
-                            href={entryPath(entry, props.projectKey)}
+                            href={entryPath(entry, props.projectSlug)}
                             icon={navIcon(entry.icon)}
-                            current={isEntryActive(entry, props.pathname, props.projectKey)}
+                            current={isEntryActive(entry, props.pathname, props.projectSlug)}
                           >
                             {rows()()}
                           </NestedItem>
@@ -204,7 +205,7 @@ const ProjectRows = (props: {
           <SidebarSubItem
             label={project.name!}
             href={`/p/${project.slug!}/board`}
-            current={props.pathname.startsWith(`/p/${project.slug!}/`)}
+            current={projectSlugFromPath(props.pathname) === project.slug}
           />
         )}
       </For>
@@ -258,7 +259,7 @@ export interface SidebarNavProps {
   readonly pathname: string
   readonly view: NavView
   readonly direction: "forward" | "back"
-  readonly projectKey: string | undefined
+  readonly projectSlug: string | undefined
   readonly project: ProjectSummary | undefined
   readonly access: NavAccess
   /** Registry entries that have a page in this interface. */
@@ -290,7 +291,7 @@ export const SidebarNav = (props: SidebarNavProps) => {
         onClick={openCommandPalette}
       />
       <SidebarViews
-        view={props.view === "project" ? `project:${props.projectKey ?? ""}` : props.view}
+        view={props.view === "project" ? `project:${props.projectSlug ?? ""}` : props.view}
         direction={props.direction}
       >
         <Show
@@ -302,7 +303,7 @@ export const SidebarNav = (props: SidebarNavProps) => {
                   view="workspace"
                   entries={workspaceEntries}
                   pathname={props.pathname}
-                  projectKey={undefined}
+                  projectSlug={undefined}
                   nested={{
                     projects: () => (
                       <ProjectRows projects={props.projects} pathname={props.pathname} />
@@ -325,12 +326,12 @@ export const SidebarNav = (props: SidebarNavProps) => {
           <nav aria-label={t`Project views`} class="flex min-h-0 flex-1 flex-col">
             <SidebarContent>
               <SidebarBack label={backLabel()} href={props.backHref} />
-              <ProjectHeading project={props.project} projectKey={props.projectKey} />
+              <ProjectHeading project={props.project} />
               <EntryGroups
                 view="project"
                 entries={projectEntries}
                 pathname={props.pathname}
-                projectKey={props.projectKey}
+                projectSlug={props.projectSlug}
               />
               <OtherProjects projects={props.projects} pathname={props.pathname} />
             </SidebarContent>
@@ -359,19 +360,13 @@ const OtherProjects = (props: {
   )
 }
 
-/** The project the view belongs to: its key and name, above its views. */
-const ProjectHeading = (props: {
-  project: ProjectSummary | undefined
-  projectKey: string | undefined
-}) => {
+/** The project the view belongs to: its name, above its views. */
+const ProjectHeading = (props: { project: ProjectSummary | undefined }) => {
   const sidebar = useSidebar()
   return (
     <Show when={sidebar.wide()}>
-      <div class="flex min-w-0 items-center gap-2 px-3 pt-1 pb-1">
-        <span class="shrink-0 rounded-md bg-tint px-1.5 font-mono text-xs leading-5 font-medium text-fg-subtle">
-          {props.projectKey}
-        </span>
-        <span class="min-w-0 truncate text-base font-semibold text-fg-strong">
+      <div class="flex min-w-0 items-center px-3 pt-1 pb-1">
+        <span dir="auto" class="min-w-0 truncate text-base font-semibold text-fg-strong">
           {props.project?.name ?? ""}
         </span>
       </div>

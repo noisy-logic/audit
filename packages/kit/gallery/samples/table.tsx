@@ -23,14 +23,14 @@ const menu = (task: Task): ReadonlyArray<MenuEntry> => [
   {
     label: "Assign to me",
     icon: UserPlus,
-    onSelect: () => toast({ title: `${task.key} assigned to you` }),
+    onSelect: () => toast({ title: `${task.ref} assigned to you` }),
   },
   { type: "separator" },
   {
     label: "Delete",
     icon: Trash,
     danger: true,
-    onSelect: () => toast({ title: `${task.key} deleted` }),
+    onSelect: () => toast({ title: `${task.ref} deleted` }),
   },
 ]
 
@@ -46,7 +46,7 @@ export const TableSample = () => {
     const filtered = tasks.filter((task) => {
       if (view() === "mine" && task.assignee !== "ana") return false
       if (view() === "overdue" && (task.due >= "2026-03-14" || task.status === "done")) return false
-      if (query !== "" && !`${task.key} ${task.title}`.toLowerCase().includes(query)) return false
+      if (query !== "" && !`${task.ref} ${task.title}`.toLowerCase().includes(query)) return false
       return Object.entries(active()).every(
         ([id, values]) => values.length === 0 || values.includes(String(task[id as keyof Task])),
       )
@@ -139,7 +139,7 @@ export const TableSample = () => {
           columns={taskColumns}
           rows={rows()}
           rowId={(task) => task.id}
-          rowLabel={(task) => `${task.key} ${task.title}`}
+          rowLabel={(task) => `${task.ref} ${task.title}`}
           sort={sort()}
           onSortChange={setSort}
           selected={selected()}

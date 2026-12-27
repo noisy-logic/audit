@@ -31,8 +31,8 @@ import {
 import { MultiSelect, Select } from "@audit/kit/select"
 import { callApi } from "@audit/web-core/api"
 import { moveManyMutation } from "@audit/web-core/board/mutations"
-import { shortTaskRef } from "@audit/domain/projects/refs"
-import { taskName, taskPageHref } from "@audit/web-core/entity-links"
+import { displayTaskRef, shortTaskRef } from "@audit/domain/projects/refs"
+import { taskPageHref } from "@audit/web-core/entity-links"
 import { formatDateTime, formatLongDay } from "@audit/web-core/format"
 import { i18n } from "@audit/web-core/i18n"
 import { keys, taskListQuery } from "@audit/web-core/queries"
@@ -749,7 +749,9 @@ const Subtasks = (props: {
                 >
                   {card.title}
                 </a>
-                <span class="shrink-0 font-mono text-xs text-fg-subtle">{taskName(card)}</span>
+                <span class="shrink-0 font-mono text-xs text-fg-subtle">
+                  {displayTaskRef(card.projectSlug, card.number, props.task.projectSlug)}
+                </span>
               </li>
             )}
           </For>
@@ -901,7 +903,9 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
               {(card) => (
                 <li>
                   <button type="button" class={item} onClick={() => void add(card)}>
-                    <span class="shrink-0 font-mono text-xs text-fg-subtle">{taskName(card)}</span>
+                    <span class="shrink-0 font-mono text-xs text-fg-subtle">
+                      {displayTaskRef(card.projectSlug, card.number, props.task.projectSlug)}
+                    </span>
                     <span class="min-w-0 truncate">{card.title}</span>
                   </button>
                 </li>
@@ -929,7 +933,11 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
                     class={cx(link, "min-w-0 flex-1 truncate font-normal text-fg")}
                   >
                     <span class="me-1.5 font-mono text-xs text-fg-subtle">
-                      {taskName(relation)}
+                      {displayTaskRef(
+                        relation.projectSlug,
+                        relation.number,
+                        props.task.projectSlug,
+                      )}
                     </span>
                     {relation.title}
                   </a>
@@ -937,7 +945,7 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
                     <button
                       type="button"
                       class={iconButton("ghost", "xs")}
-                      aria-label={t`Remove the link to ${taskName(relation)}`}
+                      aria-label={t`Remove the link to ${displayTaskRef(relation.projectSlug, relation.number, props.task.projectSlug)}`}
                       onClick={() => void remove(relation)}
                     >
                       <X size={12} aria-hidden="true" />

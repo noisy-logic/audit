@@ -88,7 +88,8 @@ export const WORKSPACE_TOOLS: ReadonlyArray<AssistantToolInfo> = [
   },
   {
     name: "list_projects",
-    description: "List the projects the user can see, with their slugs (the name in a task's ref, engineering in engineering#142) and default boards.",
+    description:
+      "List the projects the user can see, with their slugs (the name in a task's ref, engineering in engineering#142) and default boards.",
     input: object({}, []),
     mode: "read",
   },

@@ -6,7 +6,6 @@ import {
   anotherMember,
   enableCalendar,
   newMember,
-  randomProjectKey,
   unique,
 } from "./helpers.ts"
 import { readFile } from "node:fs/promises"
@@ -22,21 +21,19 @@ interface Created {
 }
 interface Project {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface Task {
   readonly id: string
-  readonly key: string
   readonly number: number
+  readonly ref: string
   readonly title: string
   readonly version: number
 }
 
 const project = async (page: Page, visibility?: "restricted") => {
-  const key = randomProjectKey()
   return api<Project>(page.request, "POST", "/api/projects", {
-    key,
-    name: unique(`Flows ${key}`),
+    name: unique("Flows"),
     ...(visibility === undefined ? {} : { visibility }),
   })
 }
@@ -144,7 +141,7 @@ test.describe("what cannot be opened says so once", () => {
     const { page: guest } = member
     try {
       const taskReads = countRequests(guest, `/api/tasks/${hiddenTask.id}`)
-      await guest.goto(`/p/${hiddenProject.key}/t/${hiddenTask.number}`)
+      await guest.goto(`/p/${hiddenProject.slug}/t/${hiddenTask.number}`)
       await expect(guest.locator("main")).toContainText(/not found|cannot see/)
       expect(await guest.locator("main").innerText()).not.toMatch(
         /That item no longer exists[\s\S]*That item no longer exists/,
@@ -285,7 +282,7 @@ test("a key typed right after Enter in a new note's title goes to the note, on a
 test.describe("everyday flows", () => {
   test("c on the board quick-adds a card in the focused column", async ({ page }) => {
     const created = await project(page)
-    await page.goto(`/p/${created.key}/board`)
+    await page.goto(`/p/${created.slug}/board`)
     const todo = page.getByRole("region", { name: "To do", exact: true })
     await expect(todo).toBeVisible()
     await page.locator("body").press("c")
@@ -323,7 +320,7 @@ test.describe("everyday flows", () => {
       docs.push(
         await api<Created>(page.request, "POST", "/api/docs", { parentId: created.id, title }),
       )
-    await page.goto(`/p/${created.key}/docs/${docs[0]?.id}`)
+    await page.goto(`/p/${created.slug}/docs/${docs[0]?.id}`)
     const tree = page.getByRole("tree", { name: "Documents", exact: true })
     const row = (title: string) => tree.getByRole("treeitem", { name: title, exact: true })
     const from = (await row(titles[2] ?? "").boundingBox())!
@@ -351,7 +348,7 @@ test.describe("everyday flows", () => {
   test("a vault exported and imported again keeps its notes and links", async ({ page }) => {
     const created = await project(page)
     const vault = unique("Round")
-    await page.goto(`/p/${created.key}/docs`)
+    await page.goto(`/p/${created.slug}/docs`)
     const importZip = async (zip: Buffer, name: string) => {
       await page.getByRole("button", { name: "Vault import and export" }).click()
       await page.getByRole("menuitem", { name: "Import vault…" }).click()
@@ -404,9 +401,9 @@ test.describe("everyday flows", () => {
       page,
       created.id,
       unique("Live names"),
-      `Task [[${linked.key}]] and channel [[~${channelName}]].\n`,
+      `Task [[${linked.ref}]] and channel [[~${channelName}]].\n`,
     )
-    await page.goto(`/p/${created.key}/docs/${doc.id}`)
+    await page.goto(`/p/${created.slug}/docs/${doc.id}`)
     const editor = page.locator(".ProseMirror").first()
     await expect(editor).toContainText(linked.title)
     await expect(editor).toContainText(channelName)
@@ -452,7 +449,7 @@ test("a task's due date is picked from the app's own date picker, weeks from Mon
 }) => {
   const created = await project(page)
   const item = await task(page, created.id, unique("Dated task"))
-  await page.goto(`/p/${created.key}/t/${item.key.slice(item.key.lastIndexOf("-") + 1)}`)
+  await page.goto(`/p/${created.slug}/t/${item.number}`)
   const due = page.getByRole("button", { name: "Due date", exact: true })
   await expect(due).toHaveText("None")
   await due.click()

@@ -26,7 +26,7 @@ import {
 import { type BoardData, useBoardData } from "../src/board/board-data.ts"
 import type { BoardSearch } from "../src/board/board-search.ts"
 
-const project = { id: projectId, key: "OPS", name: "Ops" } as never
+const project = { id: projectId, slug: "ops", name: "Ops" } as never
 
 /** The board's data over `queryClient`, with the address `search`. */
 const mount = (queryClient: QueryClient, search: () => BoardSearch = () => ({})) => {
@@ -74,7 +74,7 @@ describe("the board's data", () => {
     )
     expect(data().lanes()).toBe(after)
     expect(data().tasks().get(taskId("a"))?.title).toBe("Renamed")
-    expect(data().taskKey(taskId("a"))).toBe("OPS-a")
+    expect(data().taskName(taskId("a"))).toBe("#1")
   })
 
   test("a card whose delete waits on Undo leaves the board, and Undo brings it back", () => {
@@ -83,12 +83,12 @@ describe("the board's data", () => {
     setToaster((notice) => void notices.push(notice))
     const queryClient = seeded()
     const { data } = mount(queryClient)
-    deleteTasksLater(queryClient, boardId, [taskId("a")], "OPS-a")
+    deleteTasksLater(queryClient, boardId, [taskId("a")], "#1")
     expect(data().tasks().has(taskId("a"))).toBe(false)
     expect(data().lanes()[todo]).toEqual([taskId("b")])
     expect(data().column(todo)?.taskCount).toBe(3)
     notices.at(-1)?.action?.onClick()
-    expect(data().tasks().get(taskId("a"))?.key).toBe("OPS-a")
+    expect(data().tasks().get(taskId("a"))?.ref).toBe("ops#a")
     expect(data().lanes()[todo]).toEqual([taskId("a"), taskId("b")])
   })
 

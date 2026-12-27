@@ -1,3 +1,4 @@
+import { readSlug } from "@audit/domain/projects/refs"
 import { t } from "@lingui/core/macro"
 import type { QueryKey } from "@tanstack/query-core"
 import { createStore, type Readable } from "./store.ts"
@@ -98,7 +99,7 @@ export interface NavEntry {
    */
   readonly tabLabel?: () => string
   readonly icon: NavIconName | (string & {})
-  /** Absolute app path. In project entries `$key` (the route's parameter) stands for the project's slug. */
+  /** Absolute app path. In project entries `$slug` (the route's parameter) stands for the project's slug. */
   readonly path: string
   readonly role?: NavRole
   readonly badge?: NavBadge
@@ -221,7 +222,7 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     group: "project",
     label: () => t`Board`,
     icon: "square-kanban",
-    path: "/p/$key/board",
+    path: "/p/$slug/board",
     places: everywhere,
   },
   {
@@ -229,7 +230,7 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     group: "project",
     label: () => t`List`,
     icon: "list",
-    path: "/p/$key/list",
+    path: "/p/$slug/list",
     places: everywhere,
   },
   {
@@ -237,7 +238,7 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     group: "project",
     label: () => t`Docs`,
     icon: "file-text",
-    path: "/p/$key/docs",
+    path: "/p/$slug/docs",
     places: everywhere,
   },
   {
@@ -245,7 +246,7 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     group: "project",
     label: () => t`Settings`,
     icon: "settings",
-    path: "/p/$key/settings",
+    path: "/p/$slug/settings",
     role: "manager",
     places: everywhere,
   },
@@ -492,13 +493,24 @@ export const sidebarViewFor = (pathname: string): NavView => {
   return "workspace"
 }
 
-/** Project slug from a `/p/<slug>/…` path. */
-export const projectSlugFromPath = (pathname: string): string | undefined =>
-  /^\/p\/([^/]+)/.exec(pathname)?.[1]
+/**
+ * The project slug of a `/p/<slug>/…` path, in the form slugs are made (`/p/S%C3%A3o-Paulo` →
+ * `sao-paulo`); `undefined` elsewhere.
+ */
+export const projectSlugFromPath = (pathname: string): string | undefined => {
+  const typed = /^\/p\/([^/]+)/.exec(pathname)?.[1]
+  if (typed === undefined) return undefined
+  try {
+    return readSlug(decodeURIComponent(typed)) ?? undefined
+  } catch {
+    // A malformed escape (`/p/%E0`) names no project.
+    return undefined
+  }
+}
 
-/** The entry's path with `$key` filled in. */
+/** The entry's path with `$slug` filled in. */
 export const entryPath = (entry: NavEntry, projectSlug: string | undefined): string =>
-  entry.path.replace("$key", projectSlug ?? "")
+  entry.path.replace("$slug", projectSlug ?? "")
 
 /** Whether `pathname` is the entry's page, or below it unless the entry is `exact`. */
 export const isEntryActive = (

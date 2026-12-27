@@ -151,7 +151,7 @@ describe("DataTable on phones", () => {
     asPhone(true)
     type Task = {
       id: string
-      key: string
+      ref: string
       title: string
       status: string
       points: number
@@ -160,7 +160,7 @@ describe("DataTable on phones", () => {
     const tasks: ReadonlyArray<Task> = [
       {
         id: "1",
-        key: "web#128",
+        ref: "web#128",
         title: "Pricing table",
         status: "In progress",
         points: 3,
@@ -175,9 +175,9 @@ describe("DataTable on phones", () => {
         phone="stack"
         rows={tasks}
         rowId={(task) => task.id}
-        rowLabel={(task) => task.key}
+        rowLabel={(task) => task.ref}
         columns={[
-          { id: "key", header: keyHeader(), kind: "key", cell: (task) => task.key },
+          { id: "key", header: keyHeader(), kind: "key", cell: (task) => task.ref },
           { id: "title", header: "Task", cell: (task) => task.title },
           { id: "status", header: "Status", cell: (task) => task.status },
           { id: "points", header: "Points", phone: "labelled", cell: (task) => task.points },

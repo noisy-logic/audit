@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { CALENDAR_API, api, enableCalendar, randomProjectKey, unique } from "./helpers.ts"
+import { CALENDAR_API, api, enableCalendar, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface CalendarSummary {
   readonly id: string
@@ -17,9 +17,7 @@ interface CalendarList {
 test.beforeEach(({ page }) => enableCalendar(page.request))
 
 test("editing a recurring event for all occurrences shows the new title", async ({ page }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Calendar project"),
   })
 
@@ -50,7 +48,7 @@ test("editing a recurring event for all occurrences shows the new title", async 
     reminders: [],
   })
 
-  await page.goto(`/x/calendar/?project=${key}`)
+  await page.goto(`/x/calendar/?project=${project.slug}`)
   await page.getByText(title).first().click()
   // The event opens in its details sheet; editing is one step further.
   await page.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).click()
@@ -223,7 +221,6 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
       // A project brings a calendar.
       await api(page.request, "POST", "/api/projects", {
-        key: randomProjectKey(),
         name: unique("Event menu"),
       })
       const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
@@ -298,7 +295,6 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
 }) => {
   // A project brings a calendar to add the event to.
   await api(page.request, "POST", "/api/projects", {
-    key: randomProjectKey(),
     name: unique("New event"),
   })
   const stamp = Date.now().toString(36)
