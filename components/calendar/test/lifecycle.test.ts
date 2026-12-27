@@ -297,7 +297,8 @@ test("two servers starting at once adopt it once", async () => {
       await fresh.superuser`select id, status from public.components where id = 'calendar'`,
     ).toEqual([{ id: "calendar", status: "disabled" }])
     const adopted = await fresh.superuser`
-      select count(*)::int as n from public.trail_events where action = 'component.adopted'`
+      select count(*)::int as n from public.trail_events where action = 'component.adopted'
+        and meta -> 'details' ->> 'componentId' = 'calendar'`
     expect(adopted[0]?.n).toBe(1)
     const migrations = await fresh.superuser`
       select name from public.component_migrations where component_id = 'calendar'`

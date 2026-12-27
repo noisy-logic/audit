@@ -168,9 +168,9 @@ test("a good package uploads and runs, after the owner reviewed it and confirmed
   })
   expect(partly.status).toBe(422)
   expect(await partly.text()).toContain("did not accept: network")
-  // The bundled calendar only, adopted at start.
+  // The bundled calendar and assistant only, adopted at start.
   const [none] = await db.superuser`
-    select count(*)::int as n from public.components where id <> 'calendar'`
+    select count(*)::int as n from public.components where id not in ('calendar', 'assistant')`
   expect(none.n).toBe(0)
 
   const response = await upload(bytes, proof, accepted(inspected))
