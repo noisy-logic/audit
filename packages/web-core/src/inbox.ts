@@ -1,6 +1,5 @@
 import type { Notification } from "@audit/domain/notifications/schema"
 import { parseTaskRef } from "@audit/domain/projects/refs"
-import { Temporal } from "temporal-polyfill"
 import { i18n } from "./i18n.ts"
 import { docHref, messageHref, taskHref } from "./entity-links.ts"
 import { componentHref } from "./extensions/text.ts"
@@ -168,18 +167,16 @@ export interface InboxDay {
   readonly groups: ReadonlyArray<InboxGroup>
 }
 
-/** Local calendar date (`YYYY-MM-DD`) of an instant in a time zone. */
-const localDate = (instant: Date, timeZone: string): string =>
-  Temporal.Instant.fromEpochMilliseconds(instant.getTime())
-    .toZonedDateTimeISO(timeZone)
-    .toPlainDate()
-    .toString()
+/** Writes the local calendar date (`YYYY-MM-DD`, as Canadian English does) of an instant in a zone. */
+const localDates = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
 
 /** Splits item groups (newest first) into days by their latest entry, in the reader's time zone. */
 export const groupByDay = (groups: ReadonlyArray<InboxGroup>, timeZone: string): InboxDay[] => {
+  const localDate = localDates(timeZone)
   const days: Array<{ date: string; groups: InboxGroup[] }> = []
   for (const group of groups) {
-    const date = localDate(group.latest.createdAt, timeZone)
+    const date = localDate.format(group.latest.createdAt)
     const last = days.at(-1)
     if (last?.date === date) last.groups.push(group)
     else days.push({ date, groups: [group] })
