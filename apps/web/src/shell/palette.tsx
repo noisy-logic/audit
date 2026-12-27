@@ -196,18 +196,21 @@ export const Palette = (props: PaletteProps) => {
         })),
   )
   /** Everything the words find, on the search page with its filters and further pages. */
-  const searchPage = (): ReadonlyArray<CommandItem> =>
-    searched() === "" || !hasScreen(router, "/search")
+  const searchPage = (): ReadonlyArray<CommandItem> => {
+    // Read now: choosing the row closes the palette, which empties `searched` before `onSelect`.
+    const q = searched()
+    return q === "" || !hasScreen(router, "/search")
       ? []
       : [
           {
             // Ranked as a result: Enter waits for the results before it, as for any other.
             id: `${HIT}search-page`,
-            label: t`Search everything for “${searched()}”`,
+            label: t`Search everything for “${q}”`,
             icon: Search,
-            onSelect: () => void navigate({ to: "/search", search: { q: searched() } }),
+            onSelect: () => void navigate({ to: "/search", search: { q } }),
           },
         ]
+  }
 
   const groups = createMemo((): ReadonlyArray<CommandGroup> =>
     query().trim() === ""

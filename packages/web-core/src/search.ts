@@ -1,5 +1,6 @@
 import type { EntityId } from "@audit/domain/ids"
 import type { SearchQuery } from "@audit/domain/search/schema"
+import type { QueryClient } from "@tanstack/query-core"
 import { callApi } from "./api.ts"
 import { queryOptions } from "./query.ts"
 
@@ -39,12 +40,15 @@ export const docSwitchQuery = (q: string) =>
 
 /**
  * Records an item as recently opened once its view has stayed open for a short debounce; call the
- * returned function when the view closes. Failures are ignored: recents are a convenience, never a
- * reason to block the view.
+ * returned function when the view closes. Once recorded, the recent list (home, the sidebar, the
+ * empty palette) is read again, so the item is there on the next page. Failures are ignored:
+ * recents are a convenience, never a reason to block the view.
  */
-export const recordRecentLater = (entityId: EntityId): (() => void) => {
+export const recordRecentLater = (queryClient: QueryClient, entityId: EntityId): (() => void) => {
   const timer = window.setTimeout(() => {
-    void callApi((api) => api.search.recordRecent({ payload: { entityId } })).catch(() => {})
+    void callApi((api) => api.search.recordRecent({ payload: { entityId } }))
+      .then(() => queryClient.invalidateQueries({ queryKey: searchKeys.quick("") }))
+      .catch(() => {})
   }, RECENT_DEBOUNCE_MS)
   return () => window.clearTimeout(timer)
 }

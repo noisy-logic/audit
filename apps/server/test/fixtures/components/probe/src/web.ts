@@ -1,7 +1,8 @@
 /**
  * The probe's web module, for the host's tests: plain DOM, no framework, so it shows a slot needs
  * nothing of the app's. A page (with a part loaded on demand, so the package holds a chunk beside
- * `web.js`), its settings panels, a doc block, a slash command and a badge kept by realtime.
+ * `web.js`), its settings panels, a doc block, a slash command, a section on home and a badge kept
+ * by realtime.
  */
 import {
   defineWeb,
@@ -112,6 +113,21 @@ export default defineWeb({
     user: panel((context) => `Probe settings of ${context.user?.name ?? "nobody"}.`),
   },
   docBlocks: { note: block },
+  sections: {
+    // On home: the newest note, or a line saying there is none.
+    latest: (root, _props, context) => {
+      const line = element("p", {}, "No notes yet.")
+      root.append(line)
+      void notes(context).then(
+        (list) => {
+          const last = list.at(-1)
+          if (last !== undefined) line.textContent = last.body
+        },
+        () => {},
+      )
+      return { unmount: () => line.remove() }
+    },
+  },
   slashCommands: { "insert-note": () => "```probe.note\nhello from the probe\n```\n" },
   badges: {
     // Follows its realtime topic only while the sidebar shows the count.

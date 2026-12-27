@@ -1,7 +1,8 @@
 import { isInboxView } from "@audit/web-core/inbox-views"
 import { loadInbox } from "@audit/web-core/route-data"
 import { createFileRoute } from "@tanstack/solid-router"
-import { InboxPage, type InboxSearch } from "../inbox/inbox-page.tsx"
+import { InboxPage } from "../inbox/inbox-page.tsx"
+import type { InboxSearch } from "../inbox/inbox-rows.ts"
 import { strictSearch } from "../lib/search.ts"
 import { RowsSkeleton } from "../home/page-skeleton.tsx"
 

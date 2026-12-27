@@ -4,7 +4,8 @@
  * phone's Home tab, and where signing in lands (`helpers.ts`, `sign-in.e2e.ts`).
  */
 import { expect, test } from "@playwright/test"
-import { anotherMember, unique } from "./helpers.ts"
+import { sidebarEntry, turnOff, turnOnBundled } from "./components-shared.ts"
+import { anotherMember, api, unique } from "./helpers.ts"
 import {
   createProject,
   createTask,
@@ -56,13 +57,29 @@ test("shows late and due tasks, what waits for the person and their projects; a 
     await expect(home).toHaveURL(new RegExp(`/p/${project.slug}/t/${due.number}$`))
     await expect(home.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(soon)
 
-    // Back home, its project is among what was opened lately.
-    await home.goto("/")
-    await expect(
-      home
-        .getByRole("region", { name: "Recently opened" })
-        .getByRole("link", { name: project.name }),
-    ).toBeVisible({ timeout: 10_000 })
+    // A task stays open a moment before it counts as opened, as in v2.1.0; then home lists it,
+    // and its project, among what was opened lately.
+    await expect
+      .poll(
+        async () =>
+          (
+            await api<ReadonlyArray<{ title: string }>>(
+              someone.context.request,
+              "GET",
+              "/api/search/quick?q=",
+            )
+          ).map((hit) => hit.title),
+        { timeout: 10_000 },
+      )
+      .toEqual(expect.arrayContaining([soon, project.name]))
+    // Home again within the app, its recent list read anew.
+    await home.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await home.keyboard.press("g")
+    await home.keyboard.press("h")
+    await expect(home).toHaveURL(/^https?:\/\/[^/]+\/$/)
+    const recent = home.getByRole("region", { name: "Recently opened" })
+    await expect(recent.getByRole("link", { name: soon })).toBeVisible()
+    await expect(recent.getByRole("link", { name: project.name })).toBeVisible()
   } finally {
     await someone.context.close()
   }
@@ -79,6 +96,28 @@ test("a pinned project comes first, under Pinned", async ({ page }) => {
   await expect(
     page.getByRole("region", { name: "Projects" }).getByRole("link", { name: project.name }),
   ).toHaveCount(0)
+})
+
+test("an installed component's section shows on home only while it is on", async ({ page }) => {
+  await turnOnBundled(page.request, "probe")
+  const text = unique("Home note")
+  await api(page.request, "POST", "/api/components/probe/notes", { text })
+  await page.goto("/")
+  const section = page.getByRole("region", { name: "Latest probe notes" })
+  await expect(section.getByRole("heading", { name: "Latest probe notes" })).toBeVisible()
+  await expect(section).toContainText(text)
+
+  try {
+    await turnOff(page.request, "probe")
+    await page.reload()
+    await expect(page.getByRole("region", { name: "Your tasks" })).toBeVisible()
+    // The list of components is in once the sidebar has lost the probe's entry.
+    await expect(sidebarEntry(page)).toHaveCount(0)
+    await page.waitForLoadState("networkidle")
+    await expect(section).toHaveCount(0)
+  } finally {
+    await turnOnBundled(page.request, "probe")
+  }
 })
 
 test("an empty workspace offers three first steps", async ({ page }) => {

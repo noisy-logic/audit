@@ -99,17 +99,20 @@ export const snippetOf = (notification: Notification): string =>
   ""
 
 /**
- * What the notification is about, as people read it: `engineering#12 Fix login`, a doc or event
- * title.
+ * What the notification is about, as people read it: a task's ref and title (`engineering#12`,
+ * `Fix login`), a doc or event title; each `null` when missing. Two parts, drawn apart, so a
+ * right-to-left title does not take the ref into its own direction.
  */
-export const subjectOf = (notification: Notification): string => {
+export const subjectParts = (
+  notification: Notification,
+): { readonly ref: string | null; readonly title: string | null } => {
   const { payload } = notification
-  const title = text(payload, "title")
   // A task of a project the reader may not see goes by its number alone, as on its page.
   const number = payload["number"]
-  const ref = text(payload, "ref") ?? (typeof number === "number" ? `#${number}` : null)
-  if (ref !== null) return title === null ? ref : `${ref} ${title}`
-  return title ?? ""
+  return {
+    ref: text(payload, "ref") ?? (typeof number === "number" ? `#${number}` : null),
+    title: text(payload, "title"),
+  }
 }
 
 const ASSIGNMENT_KINDS: Readonly<Record<string, true>> = {

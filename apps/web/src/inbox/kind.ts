@@ -2,7 +2,6 @@ import type { Icon } from "@audit/kit/button"
 import type { Notification } from "@audit/domain/notifications/schema"
 import { localized } from "@audit/web-core/extensions/text"
 import { i18n } from "@audit/web-core/i18n"
-import { subjectOf } from "@audit/web-core/inbox"
 import { t } from "@lingui/core/macro"
 import AtSign from "lucide-solid/icons/at-sign"
 import Bell from "lucide-solid/icons/bell"
@@ -80,10 +79,3 @@ export const kindLabel = (notification: Notification): string => {
 
 export const kindIcon = (notification: Notification): Icon =>
   CORE_KINDS[notification.kind]?.icon ?? (componentOf(notification) === undefined ? Bell : Puzzle)
-
-/**
- * The row's title: what the notification is about, else its kind. The server lists only what the
- * person may still read, and names a task's project only for someone who may see it.
- */
-export const notificationTitle = (notification: Notification): string =>
-  subjectOf(notification) || kindLabel(notification)

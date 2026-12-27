@@ -133,13 +133,14 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
       if (previous !== undefined) setDirection(next === "workspace" ? "back" : "forward")
     }),
   )
-  // "Back" leads to the workspace page the project was entered from.
+  // "Back" leads to the workspace page the project was entered from; a project opened by its
+  // address goes back to Projects, its parent in the breadcrumb.
   createEffect(() => {
     if (view() === "workspace") rememberWorkspacePath(location().href)
   })
   const backHref = createMemo(() => {
     view()
-    return untrack(() => sidebarBackPath()) ?? "/"
+    return untrack(() => sidebarBackPath()) ?? "/projects"
   })
   // A navigation closes the phone drawer.
   createEffect(on(pathname, () => setDrawer(false), { defer: true }))

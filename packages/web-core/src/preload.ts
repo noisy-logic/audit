@@ -3,7 +3,7 @@
  * (`apps/web/route-preload.ts`), and how the app picks them up.
  *
  * `ROUTE_REQUESTS` lists, by route file, the URLs a route's loader asks for first; `$slug` stands for
- * the address's parameter of that name. The boot script requests them for the address it opens
+ * the address's parameter of that name, `$me` for the person's id. The boot script requests them for the address it opens
  * (only when this browser remembers someone signed in, and never while a sign-out waits for the
  * server) and leaves the pending responses on `window.auditPreloaded`, by path and query. The
  * first API request for one of these URLs gets that response instead of going out again
@@ -27,8 +27,14 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // The session and the sidebar's lists (`routes/_app.tsx`).
   _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects"] },
   "_app.projects.index": { urls: ["/api/members"] },
-  // Home asks for the person's tasks by their id, which the boot script does not know.
-  "_app.index": { urls: ["/api/notifications?archived=false", "/api/members"] },
+  // Home: the person's open tasks soonest due first (`homeTasksQuery`), their inbox, the people.
+  "_app.index": {
+    urls: [
+      "/api/me/tasks/list?assigneeId=$me&completed=false&sort=due&sortDir=asc&limit=100",
+      "/api/notifications?archived=false",
+      "/api/members",
+    ],
+  },
   // The archive (`view=archived`) asks for another list.
   "_app.inbox": { urls: ["/api/notifications?archived=false", "/api/members"], search: ["item"] },
   // The hits' request depends on the types this interface opens, known once the app runs.

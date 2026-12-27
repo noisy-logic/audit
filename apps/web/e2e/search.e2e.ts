@@ -25,7 +25,11 @@ test("finds a task by its words and by its tag, narrows by type and project, and
       content: [
         {
           type: "paragraph",
-          content: [{ type: "text", text: `The ${word} appears here. #${tag}` }],
+          // A `#tag` the editor wrote: a tag node, as typing it in the description makes one.
+          content: [
+            { type: "text", text: `The ${word} appears here. ` },
+            { type: "tag", attrs: { path: tag } },
+          ],
         },
       ],
     },
@@ -114,7 +118,11 @@ test("more results come a page at a time, and the palette ranks as the page does
   await palette(page).getByRole("combobox").fill(word)
   const options = palette(page).getByRole("group", { name: "Results" }).getByRole("option")
   await expect(options.first().locator("[dir=auto]").first()).toHaveText(pageOrder[0]!)
-  const shown = await options.locator("[dir=auto] >> nth=0").allTextContents()
+  // Each option's own label, its first `dir=auto` part (the hint is the second).
+  const shown = await options.evaluateAll((all) =>
+    all.map((option) => option.querySelector("[dir=auto]")?.textContent ?? ""),
+  )
+  expect(shown.length).toBeGreaterThan(1)
   expect(shown).toEqual(pageOrder.slice(0, shown.length))
 
   // Its last row opens the page for everything.
@@ -136,11 +144,13 @@ test("an installed component's results are a group of the page and hits of the p
 
   await page.keyboard.press("Control+k")
   await palette(page).getByRole("combobox").fill(text)
-  await expect(palette(page).getByRole("option", { name: text }).first()).toHaveAttribute(
-    "aria-selected",
-    "true",
-  )
-  await palette(page).getByRole("combobox").press("Enter")
+  // The workspace's own results come first (other specs' tasks match "probe" too), then the
+  // component's group, as on the page.
+  const option = palette(page)
+    .getByRole("group", { name: "Probe notes" })
+    .getByRole("option", { name: text })
+  await expect(option).toBeVisible()
+  await option.click()
   await expect(page).toHaveURL(/\/x\/probe\/notes\/\d+$/)
 })
 

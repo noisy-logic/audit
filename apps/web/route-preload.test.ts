@@ -47,14 +47,14 @@ const files = (table: PreloadTable, pathname: string, locale = "en") => {
     pathname,
     "",
     locale,
-    false,
+    null,
     (file) => added.push(file),
     () => undefined,
   )
   return added.toSorted()
 }
 
-const reads = (table: PreloadTable, address: string, signedIn = true) => {
+const reads = (table: PreloadTable, address: string, me: string | null = "ana") => {
   const url = new URL(address, "https://audit.test")
   const requested: string[] = []
   preload(
@@ -62,7 +62,7 @@ const reads = (table: PreloadTable, address: string, signedIn = true) => {
     url.pathname,
     url.search,
     "en",
-    signedIn,
+    me,
     () => undefined,
     (request) => requested.push(request),
   )
@@ -108,6 +108,15 @@ describe("API reads", () => {
       urls: ["/api/projects/at/$slug/board", "/api/members"],
       search: ["task"],
     },
+    "_app.index": { urls: ["/api/me/tasks/list?assigneeId=$me"] },
+  })
+
+  test("$me is the person remembered signed in", () => {
+    expect(reads(table, "/", "0190a3c4-0000-7000-8000-0000000000aa")).toEqual([
+      "/api/me",
+      "/api/members",
+      "/api/me/tasks/list?assigneeId=0190a3c4-0000-7000-8000-0000000000aa",
+    ])
   })
 
   test("a page starts its layouts' reads and its own, each once, with the address's parameters", () => {
@@ -129,7 +138,7 @@ describe("API reads", () => {
   })
 
   test("nothing is asked for while nobody is remembered signed in, nor on a page without reads", () => {
-    expect(reads(table, "/p/engineering/board", false)).toEqual([])
+    expect(reads(table, "/p/engineering/board", null)).toEqual([])
     expect(reads(table, "/login")).toEqual([])
   })
 })

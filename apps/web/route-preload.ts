@@ -43,15 +43,16 @@ export const routeSegments = (file: string): ReadonlyArray<string> =>
  * Runs in the page, as the script's body: written without anything from outside, since it is
  * serialized. Picks the most specific route for `pathname` (a fixed segment beats a parameter, a
  * parameter beats the end of a route, which beats a catch-all), adds its files (the table lists
- * them with its layouts'), and the catalog for `locale`. When `signedIn`, it also starts the
- * route's reads whose search parameters allow those of `search`.
+ * them with its layouts'), and the catalog for `locale`. When someone is remembered signed in
+ * (`me`, their id), it also starts the route's reads whose search parameters allow those of
+ * `search`; `$me` in a read's URL is that id.
  */
 export const preload = (
   table: PreloadTable,
   pathname: string,
   search: string,
   locale: string,
-  signedIn: boolean,
+  me: string | null,
   add: (file: string) => void,
   request: (url: string) => void,
 ): void => {
@@ -95,8 +96,8 @@ export const preload = (
   if (best !== undefined) for (const file of best[1]) addOnce(file)
   const catalog = table.catalogs[locale]
   if (catalog !== undefined) addOnce(catalog)
-  if (best === undefined || !signedIn) return
-  const params: Record<string, string> = {}
+  if (best === undefined || me === null) return
+  const params: Record<string, string> = { me }
   for (let index = 0; index < best[0].length; index++) {
     const segment = best[0][index] ?? ""
     if (segment.startsWith("$") && segment !== "$") params[segment.slice(1)] = parts[index] ?? ""
@@ -133,15 +134,17 @@ const SCRIPT_LOCALE = `(function () {
 })()`
 
 /**
- * Whether this browser remembers someone signed in (`sessionQuery` keeps them) with no sign-out
- * waiting for the server: only then are the reads worth starting, the session among them.
+ * The id of the person this browser remembers signed in (`sessionQuery` keeps them) with no
+ * sign-out waiting for the server, else null: only then are the reads worth starting, the session
+ * among them.
  */
-const SCRIPT_SIGNED_IN = `(function () {
+const SCRIPT_ME = `(function () {
   try {
-    return localStorage.getItem(${JSON.stringify(LAST_PERSON_KEY)}) !== null &&
-      localStorage.getItem(${JSON.stringify(PENDING_SIGN_OUT_KEY)}) === null
+    if (localStorage.getItem(${JSON.stringify(PENDING_SIGN_OUT_KEY)}) !== null) return null
+    var me = JSON.parse(localStorage.getItem(${JSON.stringify(LAST_PERSON_KEY)}) || "null")
+    return me !== null && typeof me.userId === "string" ? me.userId : null
   } catch (e) {
-    return false
+    return null
   }
 })()`
 
@@ -171,7 +174,7 @@ const SCRIPT_SHOW_SHELL = `function () {
 export const preloadScript = (table: PreloadTable): string =>
   `(function () {
 var showShell = ${SCRIPT_SHOW_SHELL};
-(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, ${SCRIPT_SIGNED_IN}, function (file) {
+(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, ${SCRIPT_ME}, function (file) {
   var link = document.createElement("link")
   link.rel = "modulepreload"
   link.crossOrigin = ""
