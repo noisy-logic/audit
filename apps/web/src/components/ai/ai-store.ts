@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react"
 import type { EntityId } from "@audit/domain/ids"
-import { onPersonChange } from "../../lib/person-storage.ts"
+import { onPersonChange } from "@audit/web-core/person-storage"
 
 interface AssistantState {
   readonly open: boolean

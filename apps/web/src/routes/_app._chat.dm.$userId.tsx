@@ -4,8 +4,8 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import type { UserId } from "@audit/domain/ids"
 import { Spinner } from "@audit/ui/spinner.tsx"
-import { callApi } from "../lib/api.ts"
-import { chatKeys } from "../lib/chat.ts"
+import { callApi } from "@audit/web-core/api"
+import { chatKeys } from "@audit/web-core/chat/queries"
 import { ErrorMessage } from "../components/feedback.tsx"
 
 export const Route = createFileRoute("/_app/_chat/dm/$userId")({

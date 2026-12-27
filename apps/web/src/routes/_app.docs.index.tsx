@@ -1,7 +1,7 @@
 import type { DocId } from "@audit/domain/ids"
 import { createFileRoute } from "@tanstack/react-router"
 import { DocsWorkspace } from "../components/docs/docs-page.tsx"
-import { docSearch } from "../components/docs/doc-search.ts"
+import { docSearch } from "@audit/web-core/docs/route-search"
 
 export const Route = createFileRoute("/_app/docs/")({
   validateSearch: docSearch,

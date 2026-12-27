@@ -12,6 +12,8 @@
     "src",
     "test",
     "../../packages/ui/src",
+    "../../packages/web-core/src",
+    "../../packages/web-core/test",
     "../../packages/i18n/src",
     "../../packages/component-sdk/src/web.ts",
     "../../components/mail/src/web.tsx",

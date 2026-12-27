@@ -8,9 +8,9 @@ import { Trash2 } from "lucide-react"
 import { ConfirmDialog } from "../components/actions/confirm-dialog.tsx"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { SummaryRow } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { formatBytes } from "../lib/format.ts"
-import { adminStorageQuery, keys } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { formatBytes } from "@audit/web-core/format"
+import { adminStorageQuery, keys } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/admin/storage")({
   staticData: { crumb: () => ({ label: tMacro`Storage` }) },

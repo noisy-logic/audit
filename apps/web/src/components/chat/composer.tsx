@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react"
-import { t as translate } from "@lingui/core/macro"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { Extension, type Editor as CoreEditor } from "@tiptap/core"
+import type { Editor as CoreEditor } from "@tiptap/core"
 import {
   EditorContent,
   useEditor,
@@ -34,132 +33,35 @@ import { Label } from "@audit/ui/label.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@audit/ui/popover.tsx"
 import { Toolbar } from "@audit/ui/toolbar.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { chatExtensions, CHAT_INPUT_RULES } from "../docs/editor-extensions.ts"
-import { SlashCommand, type SlashItem, type SlashState } from "../docs/slash.ts"
+import { CHAT_INPUT_RULES } from "@audit/web-core/editor/extensions"
+import { chatExtensions } from "../docs/editor-extensions.ts"
+import { SlashCommand, type SlashState } from "@audit/web-core/editor/slash"
 import { SlashMenu } from "../docs/slash-menu.tsx"
-import { useLinkNavigation } from "../editor/link-navigation.ts"
-import { useRestrictedClipboard } from "../editor/restricted-clipboard.ts"
-import { AttachmentCaret } from "./attachment-caret.ts"
-import { emptyDoc } from "../task-panel/rich-text.ts"
-import { callApi } from "../../lib/api.ts"
-import { uploadFile } from "../../lib/upload.ts"
+import { AttachmentCaret } from "@audit/web-core/editor/attachment-caret"
+import { emptyDoc } from "@audit/web-core/tasks/rich-text"
+import { callApi } from "@audit/web-core/api"
+import { uploadFile } from "@audit/web-core/upload"
 import { ErrorMessage } from "../feedback.tsx"
 import { MentionPickerMenu, useMentionPicker } from "../mentions/mention-picker-menu.tsx"
-import { MentionShortcuts } from "../mentions/mention-shortcuts.ts"
+import { MentionShortcuts } from "@audit/web-core/editor/mention-shortcuts"
 import { useWikilinkPicker, WikilinkPickerMenu } from "../mentions/wikilink-picker-menu.tsx"
-import { draftPrefix } from "../../lib/person-storage.ts"
-import { readDraft, writeDraft } from "./drafts.ts"
+import { readDraft } from "@audit/web-core/chat/drafts"
+import { filesOf } from "@audit/web-core/file-drops"
+import {
+  chatSlashItems,
+  ChatNewline,
+  createDraftSaver,
+  insertUploadedFile,
+  isBlankDoc,
+  readFormattingOpen,
+  saveFormattingOpen,
+  TYPING_REFRESH_MS,
+  typeAtCaret,
+} from "@audit/web-core/chat/composer"
+import { useLinkNavigation, useRestrictedClipboard } from "../editor/editor-hooks.ts"
 
-const TYPING_REFRESH_MS = 2000
 // A message is not a doc: `[[#heading` has no current doc to list, so the picker gets no id.
 const NO_DOC = "" as DocId
-const DRAFT_SAVE_MS = 400
-const FORMATTING_KEY = "audit.chatFormatting"
-
-/**
- * Enter sends, so Shift+Enter is the newline: a new line in a code block, a new item in a list,
- * and a line break anywhere else. Runs before the hard-break shortcut.
- */
-const ChatNewline = Extension.create({
-  name: "chatNewline",
-  priority: 1000,
-  addKeyboardShortcuts() {
-    return {
-      "Shift-Enter": ({ editor }) =>
-        editor.commands.first(({ commands }) => [
-          () => commands.newlineInCode(),
-          () => commands.splitListItem("listItem"),
-          () => commands.splitListItem("taskItem"),
-        ]),
-    }
-  },
-})
-
-/** True when the document has no text and no embedded content. */
-export const isBlankDoc = (doc: RichDoc): boolean => {
-  const walk = (node: unknown): boolean => {
-    if (typeof node !== "object" || node === null) return true
-    const record = node as { type?: unknown; text?: unknown; content?: unknown }
-    if (record.type === "image" || record.type === "fileAttachment") return false
-    if (record.type === "mention" || record.type === "wikilink") return false
-    if (typeof record.text === "string" && record.text.trim() !== "") return false
-    return !Array.isArray(record.content) || record.content.every(walk)
-  }
-  return walk(doc)
-}
-
-/** Types `text` at the caret, so a picker trigger (`@`, `[[`, `/`) opens as if typed. */
-const typeAtCaret = (editor: CoreEditor, text: string) => {
-  const { from } = editor.state.selection
-  const before = editor.state.doc.textBetween(Math.max(0, from - 1), from, "\n", "\n")
-  const lead = before === "" || /\s/.test(before) ? "" : " "
-  editor
-    .chain()
-    .focus()
-    .insertContent(lead + text)
-    .run()
-}
-
-/** The chat's slash commands, in menu order; titles follow the active language. */
-const chatSlashItems = (pickFile: () => void): ReadonlyArray<SlashItem> => [
-  {
-    key: "bullets",
-    title: translate`Bulleted list`,
-    keywords: ["ul", "list"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleBulletList().run(),
-  },
-  {
-    key: "numbers",
-    title: translate`Numbered list`,
-    keywords: ["ol", "ordered"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
-  },
-  {
-    key: "tasks",
-    title: translate`Checklist`,
-    keywords: ["todo", "check"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleTaskList().run(),
-  },
-  {
-    key: "quote",
-    title: translate`Quote`,
-    keywords: ["blockquote"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
-  },
-  {
-    key: "code",
-    title: translate`Code block`,
-    keywords: ["pre", "snippet"],
-    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
-  },
-  {
-    key: "file",
-    title: translate`Attach a file`,
-    keywords: ["upload", "attach", "image"],
-    run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).run()
-      pickFile()
-    },
-  },
-  {
-    key: "mention",
-    title: translate`Mention someone`,
-    keywords: ["@", "person", "people"],
-    run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).run()
-      typeAtCaret(editor, "@")
-    },
-  },
-  {
-    key: "link",
-    title: translate`Link a doc, task or person`,
-    keywords: ["[[", "wikilink", "doc", "task"],
-    run: (editor, range) => {
-      editor.chain().focus().deleteRange(range).run()
-      typeAtCaret(editor, "[[")
-    },
-  },
-]
 
 function ToolButton({
   label,
@@ -360,14 +262,6 @@ function LinkButton({ editor, active }: { readonly editor: Editor; readonly acti
   )
 }
 
-const readFormattingOpen = (): boolean => {
-  try {
-    return localStorage.getItem(FORMATTING_KEY) === "open"
-  } catch {
-    return false
-  }
-}
-
 interface ComposerProps {
   readonly channelId: ChannelId
   readonly placeholder: string
@@ -436,23 +330,11 @@ export function Composer({
   const pickerOpen = useRef(false)
   const submitRef = useRef<() => void>(() => undefined)
   const attachRef = useRef<(files: ReadonlyArray<File>) => void>(() => undefined)
-  const draftTimer = useRef(0)
-  // The draft waiting for its timer, and whose it is: closing the composer (Escape from a thread)
-  // stores it at once rather than dropping it, unless someone else has signed in meanwhile.
-  const pendingDraft = useRef<{ doc: RichDoc; person: string } | null>(null)
+  // Kept across renders; closing the composer stores a waiting draft (`createDraftSaver`).
+  const drafts = useMemo(() => createDraftSaver(draftKey), [draftKey])
   useEffect(() => {
     pickerOpen.current = picker.trigger !== null || wikilink.trigger !== null || slash !== null
   })
-
-  const saveDraft = (doc: RichDoc) => {
-    if (draftKey === undefined) return
-    window.clearTimeout(draftTimer.current)
-    pendingDraft.current = { doc, person: draftPrefix() }
-    draftTimer.current = window.setTimeout(() => {
-      pendingDraft.current = null
-      writeDraft(draftKey, isBlankDoc(doc) ? null : doc)
-    }, DRAFT_SAVE_MS)
-  }
 
   const editor = useEditor({
     extensions: [
@@ -493,14 +375,14 @@ export function Composer({
         return true
       },
       handlePaste: (_view, event) => {
-        const files = [...(event.clipboardData?.files ?? [])]
+        const files = filesOf(event.clipboardData)
         if (files.length === 0) return false
         event.preventDefault()
         attachRef.current(files)
         return true
       },
       handleDrop: (_view, event) => {
-        const files = [...(event.dataTransfer?.files ?? [])]
+        const files = filesOf(event.dataTransfer)
         if (files.length === 0) return false
         event.preventDefault()
         attachRef.current(files)
@@ -514,7 +396,7 @@ export function Composer({
       const doc = instance.getJSON() as RichDoc
       const blank = isBlankDoc(doc)
       setEmpty(blank)
-      saveDraft(doc)
+      drafts.save(doc)
       if (onTyping === undefined) return
       if (blank) {
         typingAt.current = 0
@@ -528,15 +410,7 @@ export function Composer({
     },
   })
 
-  useEffect(
-    () => () => {
-      window.clearTimeout(draftTimer.current)
-      const pending = pendingDraft.current
-      if (draftKey === undefined || pending === null || pending.person !== draftPrefix()) return
-      writeDraft(draftKey, isBlankDoc(pending.doc) ? null : pending.doc)
-    },
-    [draftKey],
-  )
+  useEffect(() => () => drafts.close(), [drafts])
 
   // Rebuilt after each render so the titles follow the active language.
   useEffect(() => {
@@ -555,9 +429,7 @@ export function Composer({
     try {
       await onSubmit(doc)
       editor.commands.clearContent(true)
-      window.clearTimeout(draftTimer.current)
-      pendingDraft.current = null
-      if (draftKey !== undefined) writeDraft(draftKey, null)
+      drafts.sent()
       typingAt.current = 0
       onTyping?.(false)
     } catch (caught) {
@@ -576,17 +448,7 @@ export function Composer({
     for (const file of files) {
       setUploading((count) => count + 1)
       try {
-        const ref = await uploadFile(file, channelId)
-        const node = ref.mime.startsWith("image/")
-          ? { type: "image", attrs: { src: `/files/${ref.id}`, alt: ref.name } }
-          : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } }
-        // Both are blocks: inserted alone they stay selected, and the next insert (a space, the
-        // next file, typed text) would replace them. An empty paragraph after takes the caret.
-        editor
-          .chain()
-          .focus()
-          .insertContentAt(editor.state.selection.to, [node, { type: "paragraph" }])
-          .run()
+        insertUploadedFile(editor, await uploadFile(file, channelId))
       } catch (caught) {
         setError(caught)
       } finally {
@@ -608,11 +470,7 @@ export function Composer({
   const toggleFormatting = () => {
     const next = !formatting
     setFormatting(next)
-    try {
-      localStorage.setItem(FORMATTING_KEY, next ? "open" : "closed")
-    } catch {
-      // Storage unavailable: the choice lasts until reload.
-    }
+    saveFormattingOpen(next)
   }
 
   return (

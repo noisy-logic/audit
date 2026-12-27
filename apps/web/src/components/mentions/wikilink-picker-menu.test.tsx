@@ -10,10 +10,10 @@ import { DocAnchor, DocSwitchHit } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import { SearchHit, SearchResults } from "@audit/domain/search/schema"
 import { BlockId, Wikilink } from "@audit/editor/extensions"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { WikilinkInput } from "./wikilink-query.ts"
-import { ObsidianKeys } from "../editor/obsidian-keys.ts"
+import { WikilinkInput } from "@audit/web-core/docs/wikilink-query"
+import { ObsidianKeys } from "@audit/web-core/editor/obsidian-keys"
 import { typeInto } from "../../../test/editor.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { useWikilinkPicker, WikilinkPickerMenu } = await import("./wikilink-picker-menu.tsx")

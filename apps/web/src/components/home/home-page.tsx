@@ -43,14 +43,20 @@ import { useHitTitle } from "../chat/hit-title.ts"
 import { useWideScreen } from "../chat/use-wide-screen.ts"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
-import { spaceTreeQuery } from "../docs/queries.ts"
+import { spaceTreeQuery } from "@audit/web-core/docs/queries"
 import { ErrorMessage, PageBody, PageHeader, Pending } from "../feedback.tsx"
 import { useInboxActions } from "../inbox/actions.ts"
 import { NotificationSentence, useNotificationParts } from "../inbox/notification-text.tsx"
 import { EntityTypeIcon, useEntityTypeLabel } from "../search/entity-type.tsx"
-import { addDays, allDayDate, allDayInstant, fromWall, localDate } from "../../lib/calendar.ts"
-import { docHref, linkTo, taskHref } from "../../lib/entity-links.ts"
-import { inboxHref, relativeTime } from "../../lib/inbox.ts"
+import {
+  addDays,
+  allDayDate,
+  allDayInstant,
+  fromWall,
+  localDate,
+} from "@audit/web-core/calendar/calendar"
+import { docHref, linkTo, taskHref } from "@audit/web-core/entity-links"
+import { inboxHref, relativeTime } from "@audit/web-core/inbox"
 import {
   calendarEventsQuery,
   calendarsQuery,
@@ -58,8 +64,8 @@ import {
   myTasksQuery,
   notificationsQuery,
   projectsQuery,
-} from "../../lib/queries.ts"
-import { quickFindQuery, searchResultsQuery } from "../../lib/search.ts"
+} from "@audit/web-core/queries"
+import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
 import { useNow } from "../../lib/use-now.ts"
 
 const SETUP_KEY = "audit.home.setup"

@@ -6,7 +6,7 @@ import { MAX_ENTITY_TAGS, normalizeTag } from "@audit/domain/tags/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
 import { TagChip } from "./tag-chip.tsx"
-import { tagSuggestQuery } from "./queries.ts"
+import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 
 interface TagFieldProps {
   readonly tags: ReadonlyArray<string>

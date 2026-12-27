@@ -9,9 +9,9 @@ import { KeyRound } from "lucide-react"
 import { AuthLayout, authLinkClass } from "../components/auth-layout.tsx"
 import { formValue, TextField, useFormCheck } from "../components/form.tsx"
 import { authClient } from "../lib/auth.ts"
-import { clearPendingSignOut, pendingSignOut } from "../lib/sign-out.ts"
-import { subscribeOnline } from "../lib/connection.ts"
-import { sessionQuery, setupStatusQuery } from "../lib/queries.ts"
+import { clearPendingSignOut, pendingSignOut } from "@audit/web-core/sign-out"
+import { subscribeOnline } from "@audit/web-core/connection"
+import { sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/login")({
   beforeLoad: async ({ context }) => {

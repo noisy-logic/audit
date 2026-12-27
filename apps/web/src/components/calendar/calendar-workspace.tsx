@@ -28,9 +28,15 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/sheet.ts
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
 import { useIsMobile } from "@audit/ui/use-mobile"
-import { callApi } from "../../lib/api.ts"
-import { useCalendarPrefs } from "../../lib/calendar-prefs.ts"
-import { allDayInstant, fromWall, localDate, occurrenceKey } from "../../lib/calendar.ts"
+import { callApi } from "@audit/web-core/api"
+import { calendarPrefs, setCalendarVisible, setShowTasks } from "@audit/web-core/calendar/prefs"
+import { useStore } from "../../lib/use-store.ts"
+import {
+  allDayInstant,
+  fromWall,
+  localDate,
+  occurrenceKey,
+} from "@audit/web-core/calendar/calendar"
 import { useRealtimeScopes } from "../../lib/realtime.ts"
 import { useNow } from "../../lib/use-now.ts"
 import {
@@ -39,12 +45,12 @@ import {
   calendarsQuery,
   keys,
   projectsQuery,
-} from "../../lib/queries.ts"
-import { taskHref } from "../../lib/entity-links.ts"
+} from "@audit/web-core/queries"
+import { taskHref } from "@audit/web-core/entity-links"
 import { useOpenDailyNote } from "../docs/daily-note.tsx"
 import { EmptyState, ErrorMessage, Pending } from "../feedback.tsx"
-import { filterOf, parseTaskSearch } from "../list/task-search.ts"
-import { isShortcutBlocked } from "../shortcuts-keys.ts"
+import { filterOf, parseTaskSearch } from "@audit/web-core/tasks/search"
+import { registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { useMediaQuery } from "../chat/use-wide-screen.ts"
 import type { EntityTarget } from "../actions/types.ts"
 import { AgendaList } from "./agenda-list.tsx"
@@ -62,8 +68,8 @@ import {
   taskEntry,
   viewDays,
   type CalendarEntry,
-} from "./calendar-model.ts"
-import { isCalendarView, type CalendarView } from "./calendar-search.ts"
+} from "@audit/web-core/calendar/model"
+import { isCalendarView, type CalendarView } from "@audit/web-core/calendar/search"
 import { ScopeDialog } from "./confirm-dialogs.tsx"
 import { EventDetails } from "./event-details.tsx"
 import { EventDialog, type EventDialogTarget } from "./event-dialog.tsx"
@@ -75,6 +81,9 @@ const DEEP_LINK_WINDOW_MS = 45 * 24 * 60 * 60 * 1000
 
 /** localStorage key for the calendars column (`open` or `closed`). */
 const LIST_STORAGE_KEY = "audit.calendar.list"
+
+/** t: today, n/p: next and previous, m/w/d/a: the views, c: a new event. */
+const CALENDAR_KEYS = ["t", "n", "p", "m", "w", "d", "a", "c"]
 
 export type CalendarScope =
   | { readonly kind: "all" }
@@ -142,7 +151,7 @@ export function CalendarWorkspace({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { t, i18n } = useLingui()
-  const prefs = useCalendarPrefs()
+  const prefs = useStore(calendarPrefs)
   const mobile = useIsMobile()
   const [fallbackView] = useState(defaultView)
   // Under 480 px (a phone, or a page zoomed to 400 %) a month's days are too narrow to read, so it
@@ -466,7 +475,6 @@ export function CalendarWorkspace({
   // t: today, n/p: next and previous, m/w/d/a: the views, c: a new event.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isShortcutBlocked(event) || event.shiftKey) return
       const views: Readonly<Record<string, CalendarView>> = {
         m: "month",
         w: "week",
@@ -484,8 +492,7 @@ export function CalendarWorkspace({
       else return
       event.preventDefault()
     }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    return registerShortcut({ keys: CALENDAR_KEYS, shift: false, run: onKeyDown })
   })
 
   const rangeTitle = (() => {
@@ -531,8 +538,8 @@ export function CalendarWorkspace({
       pending={calendarsResult.isPending}
       hidden={prefs.hidden}
       showTasks={prefs.showTasks}
-      onVisibleChange={prefs.setCalendarVisible}
-      onShowTasksChange={prefs.setShowTasks}
+      onVisibleChange={setCalendarVisible}
+      onShowTasksChange={setShowTasks}
       onNew={() =>
         setCalendarTarget(
           scope.kind === "project"

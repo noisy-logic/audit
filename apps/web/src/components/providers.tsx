@@ -4,8 +4,14 @@ import { detectLocale } from "@audit/i18n"
 import { Toaster } from "@audit/ui/toaster.tsx"
 import { ThemeProvider } from "@audit/ui/theme.tsx"
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react"
-import { hasCatalog, i18n, loadCatalog, rememberedLocale, rememberLocale } from "../i18n.ts"
-import { sessionQuery, setupStatusQuery } from "../lib/queries.ts"
+import {
+  hasCatalog,
+  i18n,
+  loadCatalog,
+  rememberedLocale,
+  rememberLocale,
+} from "@audit/web-core/i18n"
+import { sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
 
 const PSEUDO_LOCALE = "pseudo"
 const PSEUDO_STORAGE_KEY = "audit.pseudo"

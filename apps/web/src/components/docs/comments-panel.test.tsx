@@ -2,8 +2,8 @@ import "../../../test/dom.ts"
 import { afterEach, beforeAll, expect, test } from "bun:test"
 import { cleanup } from "@testing-library/react"
 import type { DocComment } from "@audit/domain/docs/schema"
-import { i18n } from "../../i18n.ts"
-import { keys } from "../../lib/queries.ts"
+import { i18n } from "@audit/web-core/i18n"
+import { keys } from "@audit/web-core/queries"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { CommentsPanel } = await import("./comments-panel.tsx")

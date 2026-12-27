@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
@@ -16,36 +16,23 @@ import {
   CommandList,
   CommandShortcut,
 } from "@audit/ui/command.tsx"
-import { callApi } from "../../lib/api.ts"
-import { docHref, docLocation } from "../../lib/entity-links.ts"
-import { modKey } from "../../lib/platform.ts"
-import { projectsQuery } from "../../lib/queries.ts"
-import { docSwitchQuery } from "../../lib/search.ts"
+import { callApi } from "@audit/web-core/api"
+import { docHref, docLocation } from "@audit/web-core/entity-links"
+import { modKey } from "@audit/web-core/platform"
+import { projectsQuery } from "@audit/web-core/queries"
+import { docSwitchQuery } from "@audit/web-core/search"
 import { ErrorMessage } from "../feedback.tsx"
-import { openTab, requestReplace, useDocTabs } from "./doc-tabs.ts"
-import { entityRefQuery } from "./queries.ts"
+import { openTab, requestReplace } from "@audit/web-core/docs/tabs"
+import { entityRefQuery } from "@audit/web-core/docs/queries"
+import {
+  quickSwitcherOpen,
+  registerQuickSwitcherShortcut,
+  setQuickSwitcherOpen,
+} from "@audit/web-core/docs/quick-switcher"
+import { useStore } from "../../lib/use-store.ts"
+import { useDocTabs } from "./doc-tabs.ts"
 
-let open = false
-const listeners = new Set<() => void>()
-
-/** Opens or closes the quick switcher from anywhere (the `Ctrl/⌘ O` shortcut, the palette). */
-export const setQuickSwitcherOpen = (next: boolean): void => {
-  if (open === next) return
-  open = next
-  for (const listener of listeners) listener()
-}
-
-const useQuickSwitcherOpen = (): boolean =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
-    () => open,
-    () => false,
-  )
+const useQuickSwitcherOpen = (): boolean => useStore(quickSwitcherOpen)
 
 const DEBOUNCE_MS = 120
 
@@ -91,16 +78,7 @@ export const QuickSwitcher = () => {
     })),
   })
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
-      if (event.code !== "KeyO") return
-      event.preventDefault()
-      setQuickSwitcherOpen(!open)
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
+  useEffect(registerQuickSwitcherShortcut, [])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), DEBOUNCE_MS)

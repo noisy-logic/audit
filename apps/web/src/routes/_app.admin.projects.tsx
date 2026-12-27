@@ -28,7 +28,7 @@ import {
   TableSkeleton,
   type SearchPatch,
 } from "../components/settings/parts.tsx"
-import { adminProjectsQuery } from "../lib/queries.ts"
+import { adminProjectsQuery } from "@audit/web-core/queries"
 
 const STATUSES = ["active", "archived", "deleted"] as const
 const VISIBILITIES = ["workspace", "restricted"] as const

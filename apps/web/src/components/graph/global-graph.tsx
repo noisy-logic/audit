@@ -15,10 +15,14 @@ import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { docTreeQuery } from "../docs/queries.ts"
+import { docTreeQuery } from "@audit/web-core/docs/queries"
 import { GraphView } from "./graph-view.tsx"
-import { type GraphSearch, searchDay as day, searchText as text } from "./graph-search.ts"
-import { graphQuery } from "./queries.ts"
+import {
+  type GraphSearch,
+  searchDay as day,
+  searchText as text,
+} from "@audit/web-core/graph/search"
+import { graphQuery } from "@audit/web-core/graph/queries"
 
 export const GRAPH_TYPES: ReadonlyArray<GraphNodeType> = [
   "doc",

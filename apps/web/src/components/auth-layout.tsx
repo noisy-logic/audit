@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import type { ReactNode } from "react"
-import { setupStatusQuery } from "../lib/queries.ts"
+import { setupStatusQuery } from "@audit/web-core/queries"
 
 /**
  * Centred card for pre-session screens (setup, sign-in, invites, password reset), with the

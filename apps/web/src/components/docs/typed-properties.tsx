@@ -23,10 +23,10 @@ import { clockVars } from "@audit/editor/template-vars"
 import { Button } from "@audit/ui/button.tsx"
 import { DateField } from "@audit/ui/date-field.tsx"
 import { Input } from "@audit/ui/input.tsx"
-import { callApi } from "../../lib/api.ts"
-import { quickFindQuery } from "../../lib/search.ts"
+import { callApi } from "@audit/web-core/api"
+import { quickFindQuery } from "@audit/web-core/search"
 import { ErrorMessage } from "../feedback.tsx"
-import { docKeys, entityRefQuery, invalidateDoc } from "./queries.ts"
+import { docKeys, entityRefQuery, invalidateDoc } from "@audit/web-core/docs/queries"
 
 const TYPES: ReadonlyArray<DocPropertyType> = ["text", "number", "date", "checkbox", "list", "link"]
 

@@ -20,12 +20,12 @@ import {
 } from "@audit/ui/dialog.tsx"
 import { useChannelActions } from "../actions/channel-actions.ts"
 import { ConfirmDialog } from "../actions/confirm-dialog.tsx"
-import { callApi } from "../../lib/api.ts"
-import { browseQuery, channelQuery, chatKeys } from "../../lib/chat.ts"
-import { membersQuery, projectsQuery, boardsQuery } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { browseQuery, channelQuery, chatKeys } from "@audit/web-core/chat/queries"
+import { membersQuery, projectsQuery, boardsQuery } from "@audit/web-core/queries"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import { fieldWidth } from "../form.tsx"
-import { initials } from "../shell/path.ts"
+import { initials } from "@audit/web-core/path"
 import { PresenceDot, useOnline } from "./chat-presence.tsx"
 
 const MAX_GROUP_PEOPLE = 8

@@ -4,7 +4,7 @@ import { cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { DocDetail } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { AliasesField, parseAliases } = await import("./doc-aliases.tsx")

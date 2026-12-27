@@ -15,7 +15,7 @@ import {
 } from "@audit/ui/dialog.tsx"
 import { Label as FieldLabel } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
-import { lanesOf, moveInLanes, planMove } from "./board-model.ts"
+import { lanesOf, moveInLanes, planMove } from "@audit/web-core/board/model"
 import { useMoveTask, useUpdateCard } from "./board-mutations.ts"
 
 export type QuickEditMode = "assign" | "label" | "move"

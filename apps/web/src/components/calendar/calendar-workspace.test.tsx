@@ -4,10 +4,10 @@ import { cleanup, waitFor, within } from "@testing-library/react"
 import type { CalendarSummary } from "@audit/domain/calendar/schema"
 import type { CalendarId, ProjectId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { keys } from "../../lib/queries.ts"
-import type { CalendarView } from "./calendar-search.ts"
+import { keys } from "@audit/web-core/queries"
+import type { CalendarView } from "@audit/web-core/calendar/search"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { CalendarWorkspace } = await import("./calendar-workspace.tsx")
 

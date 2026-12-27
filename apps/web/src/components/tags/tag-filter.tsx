@@ -4,7 +4,7 @@ import { useId, useState } from "react"
 import { normalizeTag } from "@audit/domain/tags/schema"
 import { Input } from "@audit/ui/input.tsx"
 import { fieldWidth } from "../form.tsx"
-import { tagSuggestQuery } from "./queries.ts"
+import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 
 /**
  * The task list and board's tag filter: keeps tasks carrying the tag or a tag nested under it.

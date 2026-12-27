@@ -44,7 +44,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@audit/ui/tabs.tsx"
 import { Textarea } from "@audit/ui/textarea.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { followLink, linkTarget } from "../../../lib/links.ts"
+import { followLink, linkTarget } from "@audit/web-core/links"
 import { MarkdownText } from "../../rich-text/rich-text.tsx"
 import { useGeneratedActions } from "./actions.ts"
 import { BarChartView, type ChartSeries, LineChartView, ShareChartView } from "./charts.tsx"

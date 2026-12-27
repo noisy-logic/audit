@@ -9,8 +9,12 @@ import { Switch } from "@audit/ui/switch.tsx"
 import { Textarea } from "@audit/ui/textarea.tsx"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { SaveActions, SaveStatus, SummaryRow, useDraft } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, workspaceQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, workspaceQuery } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
+
+/** Named as the translated messages name their placeholder. */
+const MIN_PASSWORD_LENGTH = FIELD_LIMITS.passwordMin
 
 export const Route = createFileRoute("/_app/admin/security")({
   staticData: { crumb: () => ({ label: tMacro`Security` }) },
@@ -18,7 +22,6 @@ export const Route = createFileRoute("/_app/admin/security")({
 })
 
 /** Password policy minimum; mirrors the `Password` schema in `@audit/domain/identity/schema`. */
-const MIN_PASSWORD_LENGTH = 10
 
 type Mode = "closed" | "domains"
 

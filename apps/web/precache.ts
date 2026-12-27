@@ -106,7 +106,7 @@ export const heavyPageFiles = (
       .filter(
         (chunk) =>
           !core.has(chunk.fileName) &&
-          // Catalogs: the worker keeps the reader's own (`src/lib/precache-entries.ts`).
+          // Catalogs: the worker keeps the reader's own (`@audit/web-core/precache-entries`).
           !chunk.fileName.startsWith("assets/locale-") &&
           chunk.code.length > maxBytes,
       )

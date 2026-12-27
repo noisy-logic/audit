@@ -8,8 +8,8 @@ import { Send } from "lucide-react"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { TextField } from "../components/form.tsx"
 import { StatusBadge } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { adminEmailQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { adminEmailQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/admin/email")({
   staticData: { crumb: () => ({ label: tMacro`Email` }) },

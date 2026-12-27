@@ -2,11 +2,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { useEffect } from "react"
 import { AppShell } from "../components/app-shell.tsx"
-import { isOnline } from "../lib/connection.ts"
-import { setStoragePerson } from "../lib/person-storage.ts"
-import { startRealtime } from "../lib/realtime.ts"
-import { projectsQuery, sessionQuery } from "../lib/queries.ts"
-import { quickFindQuery } from "../lib/search.ts"
+import { isOnline } from "@audit/web-core/connection"
+import { setStoragePerson } from "@audit/web-core/person-storage"
+import { registerBuiltInRealtime } from "@audit/web-core/realtime/builtin"
+import { startRealtime } from "@audit/web-core/realtime/connection"
+import { projectsQuery, sessionQuery } from "@audit/web-core/queries"
+import { quickFindQuery } from "@audit/web-core/search"
 
 /** The longest the shell waits for the sidebar's Recents and Projects after the session. */
 const SIDEBAR_WAIT_MS = 400
@@ -51,7 +52,14 @@ function AppLayout() {
   const { me: initial } = Route.useRouteContext()
   const me = useQuery(sessionQuery).data ?? initial
 
-  useEffect(() => startRealtime(queryClient), [queryClient])
+  useEffect(() => {
+    const stopFeatures = registerBuiltInRealtime()
+    const stop = startRealtime(queryClient)
+    return () => {
+      stop()
+      stopFeatures()
+    }
+  }, [queryClient])
 
   return (
     <AppShell me={me}>

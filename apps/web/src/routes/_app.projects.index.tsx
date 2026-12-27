@@ -25,7 +25,7 @@ import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../comp
 import { FilterBar } from "../components/filter-bar.tsx"
 import { useSettingsLabels } from "../components/project-settings/options.ts"
 import { ProjectCreateDialog } from "../components/project-create-dialog.tsx"
-import { projectQuery, projectsQuery } from "../lib/queries.ts"
+import { projectQuery, projectsQuery } from "@audit/web-core/queries"
 
 interface ProjectsSearch {
   /** `1` opens the new-project dialog. */

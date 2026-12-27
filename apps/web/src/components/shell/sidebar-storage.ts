@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react"
-import { onPersonChange, personKey } from "../../lib/person-storage.ts"
+import { onPersonChange, personKey } from "@audit/web-core/person-storage"
 
 /** The signed-in person's pinned project ids, newest pin last. */
 const pinsKey = () => personKey("audit.sidebar.pins")

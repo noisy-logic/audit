@@ -7,10 +7,10 @@ import type { DocId, DocVersionId } from "@audit/domain/ids"
 import { Badge } from "@audit/ui/badge.tsx"
 import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { diffLines, contentLines } from "./diff.ts"
-import { invalidateDoc, versionQuery, versionsQuery } from "./queries.ts"
+import { diffLines, contentLines } from "@audit/web-core/docs/diff"
+import { invalidateDoc, versionQuery, versionsQuery } from "@audit/web-core/docs/queries"
 
 interface VersionsPanelProps {
   readonly docId: DocId

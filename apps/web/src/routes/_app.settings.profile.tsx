@@ -13,8 +13,9 @@ import { ErrorMessage, PageHeader, SettingsCard } from "../components/feedback.t
 import { fieldWidth, TextField } from "../components/form.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
 import { useMe } from "../components/use-me.ts"
-import { callApi } from "../lib/api.ts"
-import { keys } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys } from "@audit/web-core/queries"
+import { FIELD_LIMITS } from "@audit/web-core/forms"
 
 export const Route = createFileRoute("/_app/settings/profile")({
   staticData: { crumb: () => ({ label: tMacro`Profile` }) },
@@ -111,7 +112,7 @@ function AccountCard() {
         value={draft.value.displayName}
         onChange={(event) => draft.set({ displayName: event.currentTarget.value })}
         required
-        maxLength={120}
+        maxLength={FIELD_LIMITS.personName}
       />
       <TextField
         name="title"
@@ -121,7 +122,7 @@ function AccountCard() {
         hint={t`Optional, e.g. Product designer.`}
         value={draft.value.title}
         onChange={(event) => draft.set({ title: event.currentTarget.value })}
-        maxLength={120}
+        maxLength={FIELD_LIMITS.personTitle}
       />
       <div className="space-y-2">
         <Label htmlFor="timezone">

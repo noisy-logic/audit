@@ -1,7 +1,7 @@
 import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { cleanup, fireEvent, waitFor } from "@testing-library/react"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { ChatNav } = await import("./chat-nav.tsx")

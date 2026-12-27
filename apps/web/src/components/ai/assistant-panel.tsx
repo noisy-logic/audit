@@ -20,14 +20,14 @@ import { Select } from "@audit/ui/select.tsx"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@audit/ui/sheet.tsx"
 import { Textarea } from "@audit/ui/textarea.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import {
   aiConversationsQuery,
   aiKeys,
   aiStatusQuery,
   streamAiChat,
   type AiChatStream,
-} from "../../lib/ai.ts"
+} from "@audit/web-core/ai"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import type { LiveTurn } from "./assistant-parts.tsx"
 import {

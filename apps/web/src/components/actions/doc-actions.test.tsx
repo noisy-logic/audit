@@ -5,12 +5,12 @@ import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react
 import type { DocId, EntityId, UserId } from "@audit/domain/ids"
 import type { DocDetail, DocNode } from "@audit/domain/docs/schema"
 import type { Me } from "@audit/domain/identity/schema"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 import type { EntityTarget } from "./types.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
-const { sessionQuery } = await import("../../lib/queries.ts")
-const { docQuery, docTreeQuery } = await import("../docs/queries.ts")
+const { sessionQuery } = await import("@audit/web-core/queries")
+const { docQuery, docTreeQuery } = await import("@audit/web-core/docs/queries")
 const { useDocActions } = await import("./doc-actions.ts")
 
 type DocTarget = Extract<EntityTarget, { kind: "doc" }>

@@ -4,16 +4,18 @@ import { RouterProvider } from "@tanstack/react-router"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { AppProviders } from "./components/providers.tsx"
-import { activateInitialLocale } from "./i18n.ts"
-import { offerReloadOnStaleChunks } from "./lib/app-update.ts"
-import { refuseStrayFileDrops } from "./lib/file-drops.ts"
-import { createQueryClient } from "./lib/query-client.ts"
-import { followWorkerNavigation } from "./lib/worker-navigation.ts"
+import { activateInitialLocale } from "@audit/web-core/i18n"
+import { offerReloadOnStaleChunks } from "@audit/web-core/app-update"
+import { refuseStrayFileDrops } from "@audit/web-core/file-drops"
+import { createQueryClient } from "@audit/web-core/query-client"
+import { followWorkerNavigation } from "@audit/web-core/worker-navigation"
+import { installToaster } from "./lib/toaster.ts"
 import { createAppRouter } from "./router.tsx"
 
 const queryClient = createQueryClient()
 const router = createAppRouter(queryClient)
 
+installToaster()
 offerReloadOnStaleChunks(window)
 refuseStrayFileDrops(window)
 

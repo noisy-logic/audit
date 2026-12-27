@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
-import { callApi } from "../../lib/api.ts"
-import { errorKind } from "../../lib/errors.ts"
-import { taskDetailQuery } from "../../lib/queries.ts"
-import { invalidateTask } from "./queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { errorKind } from "@audit/web-core/errors"
+import { taskDetailQuery } from "@audit/web-core/queries"
+import { invalidateTask } from "@audit/web-core/tasks/queries"
 
 /** A rejected (409) patch plus the server's current copy of the task. */
 export interface TaskConflict {

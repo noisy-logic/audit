@@ -15,14 +15,15 @@ import {
 import { Button } from "@audit/ui/button.tsx"
 import { Menu, MenuContent, MenuLinkItem, MenuSeparator, MenuTrigger } from "@audit/ui/menu.tsx"
 import { ArrowLeft, ChevronsUpDown, MoreHorizontal } from "lucide-react"
-import { channelsQuery } from "../../lib/chat.ts"
-import { channelHref, docHref } from "../../lib/entity-links.ts"
-import { projectsQuery } from "../../lib/queries.ts"
-import { channelTitle } from "../chat/channel-title.ts"
-import { docQuery, docTreeQuery } from "../docs/queries.ts"
+import { channelsQuery } from "@audit/web-core/chat/queries"
+import { channelHref, docHref } from "@audit/web-core/entity-links"
+import { projectsQuery } from "@audit/web-core/queries"
+import { channelTitle } from "@audit/web-core/chat/channel-title"
+import { docQuery, docTreeQuery } from "@audit/web-core/docs/queries"
 import { useKnownComponents } from "../../lib/extensions/known.ts"
 import type { Crumb, CrumbSwitcher } from "./crumbs.ts"
-import { isEntryActive, navEntriesFor, useNavigationEntries } from "./navigation.tsx"
+import { isEntryActive, navEntriesFor } from "@audit/web-core/navigation"
+import { useNavigationEntries } from "./navigation.tsx"
 
 /** Project pages a project switch keeps; anything else opens the other project's board. */
 const PROJECT_PAGES: ReadonlyArray<string> = ["board", "list", "calendar", "docs", "graph"]

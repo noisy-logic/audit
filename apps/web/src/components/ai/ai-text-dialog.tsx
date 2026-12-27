@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
-import { callApi } from "../../lib/api.ts"
-import { aiStatusQuery } from "../../lib/ai.ts"
+import { callApi } from "@audit/web-core/api"
+import { aiStatusQuery } from "@audit/web-core/ai"
 import { AnswerText, answerAsText } from "./generated/answer.tsx"
 
 /** Runs a one-shot AI action (`POST /api/ai/actions`). Results are read by the caller. */

@@ -1,6 +1,5 @@
 import type { NodeViewProps } from "@tiptap/react"
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
-import { Wikilink } from "@audit/editor/extensions"
 import { WikilinkChip } from "./wikilink-chip.tsx"
 
 const stringOrNull = (props: NodeViewProps, name: string): string | null => {
@@ -22,9 +21,5 @@ const WikilinkView = (props: NodeViewProps) => (
   </NodeViewWrapper>
 )
 
-/** The shared wikilink node with a React chip view (live title, navigation, create-on-click). */
-export const wikilinkNode = Wikilink.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(WikilinkView, { as: "span" })
-  },
-})
+/** The wikilink chip, for `createEditorExtensions`. */
+export const wikilinkView = ReactNodeViewRenderer(WikilinkView, { as: "span" })

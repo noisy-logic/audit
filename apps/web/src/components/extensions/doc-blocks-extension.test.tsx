@@ -9,9 +9,9 @@ import type { Me } from "@audit/domain/identity/schema"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { componentsKey } from "../../lib/extensions/enabled.ts"
-import { setKnownComponents } from "../../lib/extensions/known.ts"
-import { sessionQuery } from "../../lib/queries.ts"
+import { componentsKey } from "@audit/web-core/extensions/enabled"
+import { setKnownComponents } from "@audit/web-core/extensions/known"
+import { sessionQuery } from "@audit/web-core/queries"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 const { ComponentBlocks } = await import("./doc-blocks-extension.ts")

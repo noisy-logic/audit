@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import type { Notification } from "@audit/domain/notifications/schema"
-import { callApi } from "../../lib/api.ts"
-import { keys } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys } from "@audit/web-core/queries"
 
 /** Inbox writes. Each one refetches the inbox; realtime does the same for other tabs. */
 export const useInboxActions = () => {

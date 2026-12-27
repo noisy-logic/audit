@@ -31,8 +31,8 @@ import {
 import { fieldWidth } from "../components/form.tsx"
 import { EntityChip } from "../components/mentions/entity-chip.tsx"
 import { applySearchPatch, TableSkeleton, type SearchPatch } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, membersQuery, teamsQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, membersQuery, teamsQuery } from "@audit/web-core/queries"
 
 /** The item and the person under review, in the URL so a review can be shared. */
 const AccessSearch = Schema.Struct({

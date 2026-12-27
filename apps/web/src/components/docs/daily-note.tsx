@@ -9,12 +9,13 @@ import { clockVars } from "@audit/editor/template-vars"
 import { Button } from "@audit/ui/button.tsx"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
-import { callApi } from "../../lib/api.ts"
-import { allDayDate } from "../../lib/calendar.ts"
-import { docHref, taskHref } from "../../lib/entity-links.ts"
-import { myTasksQuery } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { allDayDate } from "@audit/web-core/calendar/calendar"
+import { docHref, taskHref } from "@audit/web-core/entity-links"
+import { myTasksQuery } from "@audit/web-core/queries"
 import { ErrorMessage } from "../feedback.tsx"
 import { useMe } from "../use-me.ts"
+import { registerShortcut } from "@audit/web-core/shortcuts/keys"
 
 /** Today (`YYYY-MM-DD`) in the person's time zone. */
 export const todayIn = (timezone: string) => clockVars(new Date(), timezone).date
@@ -56,16 +57,17 @@ export const DailyNoteShortcut = () => {
   const me = useMe()
   const open = useOpenDailyNote()
   const mutate = open.mutate
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return
-      if (event.code !== "KeyD") return
-      event.preventDefault()
-      mutate({ date: todayIn(me.timezone) })
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [me.timezone, mutate])
+  useEffect(
+    () =>
+      registerShortcut({
+        chord: { code: "KeyD", shift: true, alt: false },
+        run: (event) => {
+          event.preventDefault()
+          mutate({ date: todayIn(me.timezone) })
+        },
+      }),
+    [me.timezone, mutate],
+  )
   return null
 }
 

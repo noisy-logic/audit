@@ -2,8 +2,8 @@ import { useLingui } from "@lingui/react/macro"
 import { useRouter, type ErrorComponentProps } from "@tanstack/react-router"
 import { CloudOff } from "lucide-react"
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react"
-import { isChunkError } from "../lib/app-update.ts"
-import { isOnline, subscribeOnline } from "../lib/connection.ts"
+import { isChunkError } from "@audit/web-core/app-update"
+import { isOnline, subscribeOnline } from "@audit/web-core/connection"
 import { EmptyState, ErrorMessage } from "./feedback.tsx"
 
 /** Files already asked for a second time without the person asking, so a missing one is not asked for forever. */

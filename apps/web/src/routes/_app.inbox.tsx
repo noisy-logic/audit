@@ -23,9 +23,9 @@ import { useScrollFade } from "../components/use-scroll-fade.ts"
 import { useInboxActions } from "../components/inbox/actions.ts"
 import { InboxList } from "../components/inbox/inbox-list.tsx"
 import { EmptyState, ErrorMessage, PageBody, PageHeader, Pending } from "../components/feedback.tsx"
-import { isInboxView, type InboxView } from "../components/inbox/inbox-views.ts"
-import { inView } from "../lib/inbox.ts"
-import { notificationsQuery } from "../lib/queries.ts"
+import { isInboxView, type InboxView } from "@audit/web-core/inbox-views"
+import { inView } from "@audit/web-core/inbox"
+import { notificationsQuery } from "@audit/web-core/queries"
 
 /** `view` picks a tab; the default (`all`) keeps the URL bare. */
 export interface InboxSearch {

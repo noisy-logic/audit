@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import type { VaultImport } from "@audit/domain/docs/vault"
 import type { DocId, EntityId } from "@audit/domain/ids"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { VaultImportDialog } = await import("./vault-import-dialog.tsx")

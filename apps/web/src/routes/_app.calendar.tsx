@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { t as tMacro } from "@lingui/core/macro"
 import { createFileRoute } from "@tanstack/react-router"
 import { CalendarWorkspace } from "../components/calendar/calendar-workspace.tsx"
-import { parseCalendarSearch } from "../components/calendar/calendar-search.ts"
+import { parseCalendarSearch } from "@audit/web-core/calendar/search"
 import { PageBody } from "../components/feedback.tsx"
 
 export const Route = createFileRoute("/_app/calendar")({

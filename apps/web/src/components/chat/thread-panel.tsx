@@ -9,16 +9,21 @@ import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Skeleton } from "@audit/ui/skeleton.tsx"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@audit/ui/tooltip.tsx"
-import { announce } from "../../lib/announce.ts"
-import { callApi } from "../../lib/api.ts"
-import { channelQuery, chatKeys, messageChangeKeys, threadQuery } from "../../lib/chat.ts"
+import { announce } from "@audit/web-core/announce"
+import { callApi } from "@audit/web-core/api"
+import {
+  channelQuery,
+  chatKeys,
+  messageChangeKeys,
+  threadQuery,
+} from "@audit/web-core/chat/queries"
 import { ErrorMessage } from "../feedback.tsx"
 import { SidePaneHeader } from "./channel-details.tsx"
-import { channelTitle } from "./channel-title.ts"
+import { channelTitle } from "@audit/web-core/chat/channel-title"
 import { Composer } from "./composer.tsx"
 import { FileDropTarget, useFileDrop } from "./file-drop.tsx"
 import { MessageItem } from "./message-item.tsx"
-import { continuesGroup } from "./timeline.ts"
+import { continuesGroup } from "@audit/web-core/chat/timeline"
 
 const BOTTOM_SLACK = 80
 

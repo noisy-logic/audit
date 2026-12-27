@@ -30,8 +30,8 @@ import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
 import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-control.tsx"
-import { announce } from "../../lib/announce.ts"
-import { callApi } from "../../lib/api.ts"
+import { announce } from "@audit/web-core/announce"
+import { callApi } from "@audit/web-core/api"
 import {
   addDays,
   allDayDate,
@@ -44,8 +44,8 @@ import {
   timeZoneOptions,
   toWall,
   type RecurrenceState,
-} from "../../lib/calendar.ts"
-import { membersQuery, teamsQuery } from "../../lib/queries.ts"
+} from "@audit/web-core/calendar/calendar"
+import { membersQuery, teamsQuery } from "@audit/web-core/queries"
 import { EntityActionsButton } from "../actions/entity-menu.tsx"
 import { ErrorMessage } from "../feedback.tsx"
 import { fieldWidth, FormFieldError, useFormCheck } from "../form.tsx"

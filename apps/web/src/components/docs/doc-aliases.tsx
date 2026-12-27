@@ -5,9 +5,9 @@ import type { DocDetail } from "@audit/domain/docs/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Field, FieldDescription, FieldLabel } from "@audit/ui/field.tsx"
 import { Input } from "@audit/ui/input.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { ErrorMessage } from "../feedback.tsx"
-import { invalidateDoc } from "./queries.ts"
+import { invalidateDoc } from "@audit/web-core/docs/queries"
 
 /** The aliases typed as one comma-separated line: trimmed, empty entries dropped. */
 export const parseAliases = (text: string): ReadonlyArray<string> =>

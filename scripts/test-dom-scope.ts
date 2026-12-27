@@ -1,9 +1,10 @@
 /**
  * `bun test` preload (bunfig.toml): scopes happy-dom to the test files that ask for it.
  *
- * Every test file runs in one process with one global scope. A component test installs happy-dom
- * by importing `apps/web/test/dom.ts`, which replaces `Blob`, `File`, `Response`, `fetch`, `URL`,
- * `crypto`… with the DOM's own; a module runs once per process, so without this they stayed for
+ * Every test file runs in one process with one global scope. A browser test installs happy-dom by
+ * importing a `test/dom.ts` (`packages/web-core/test/dom.ts`, or `apps/web/test/dom.ts`, which
+ * loads it), which replaces `Blob`, `File`, `Response`, `fetch`, `URL`, `crypto`… with the
+ * DOM's own; a module runs once per process, so without this they stayed for
  * every file after it, and server tests that ran later read zips and uploads through happy-dom's
  * `Blob` and called the component tests' stand-in `fetch` (which file ran first depends on the
  * directory walk, so CI failed only sometimes).
@@ -15,7 +16,7 @@
 import { plugin } from "bun"
 import { join } from "node:path"
 
-const DOM_ENV = join(import.meta.dir, "../apps/web/test/dom-env.ts")
+const DOM_ENV = join(import.meta.dir, "../packages/web-core/test/dom-env.ts")
 const SCOPE = "test-scope:"
 const USES_DOM = /\/test\/dom\.ts["']/
 

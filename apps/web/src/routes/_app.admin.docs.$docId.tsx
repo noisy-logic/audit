@@ -5,7 +5,7 @@ import type { DocId } from "@audit/domain/ids"
 import { ErrorMessage, LoadingRows, PageHeader } from "../components/feedback.tsx"
 import { RichText } from "../components/rich-text/rich-text.tsx"
 import { EmbedScope } from "../components/docs/embed.tsx"
-import { callApi } from "../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 
 export const Route = createFileRoute("/_app/admin/docs/$docId")({
   component: AdminDocPage,

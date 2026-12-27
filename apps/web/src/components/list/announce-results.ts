@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { useEffect, useRef } from "react"
-import { announce } from "../../lib/announce.ts"
+import { announce } from "@audit/web-core/announce"
 
 /**
  * Says how many tasks a filter change left (board, list, My tasks), once the results for the new

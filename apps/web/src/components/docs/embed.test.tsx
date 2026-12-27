@@ -4,15 +4,17 @@ import { cleanup, fireEvent, waitFor } from "@testing-library/react"
 import type { EmbedContent, EmbedTarget } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
-import { apiRequests, serveApi } from "../../../test/api.ts"
-import { i18n } from "../../i18n.ts"
-import { keys } from "../../lib/queries.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
+import { i18n } from "@audit/web-core/i18n"
+import { keys } from "@audit/web-core/queries"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { RichText } = await import("../rich-text/rich-text.tsx")
 const { EmbedScope } = await import("./embed.tsx")
-const { invalidationsFor } = await import("../../lib/realtime.ts")
+const { invalidationsFor } = await import("@audit/web-core/realtime/cache")
+const { registerBuiltInRealtime } = await import("@audit/web-core/realtime/builtin")
+registerBuiltInRealtime()
 
 const A = "00000000-0000-4000-8000-00000000000a" as DocId
 const B = "00000000-0000-4000-8000-00000000000b" as EntityId

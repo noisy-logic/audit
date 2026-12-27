@@ -3,8 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { Users, X } from "lucide-react"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { fieldClass } from "@audit/ui/input.tsx"
-import { announce } from "../../lib/announce.ts"
-import { initials } from "../shell/path.ts"
+import { announce } from "@audit/web-core/announce"
+import { initials } from "@audit/web-core/path"
 
 /** Matches shown at once; typing narrows the rest. */
 const SHOWN = 50

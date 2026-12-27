@@ -2,7 +2,7 @@ import "../../../test/dom.ts"
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, within } from "@testing-library/react"
 import type { EnabledComponent } from "@audit/domain/components/schema"
-import { componentsKey } from "../../lib/extensions/enabled.ts"
+import { componentsKey } from "@audit/web-core/extensions/enabled"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.

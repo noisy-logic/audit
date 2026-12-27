@@ -10,9 +10,9 @@ import { SegmentedControl, SegmentedControlItem } from "@audit/ui/segmented-cont
 import { Upload } from "lucide-react"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, workspaceQuery } from "../lib/queries.ts"
-import { uploadBrandingLogo } from "../lib/upload.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, workspaceQuery } from "@audit/web-core/queries"
+import { uploadBrandingLogo } from "@audit/web-core/upload"
 
 export const Route = createFileRoute("/_app/admin/branding")({
   staticData: { crumb: () => ({ label: tMacro`Branding` }) },

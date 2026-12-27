@@ -2,7 +2,7 @@ import "../../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import type { EventOccurrence } from "@audit/domain/calendar/schema"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 import { UntilGone, dropRow, seedRow } from "../../../test/until-gone.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.

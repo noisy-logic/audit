@@ -5,11 +5,11 @@ import { SearchX } from "lucide-react"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { EmptyState, ErrorMessage, PageBody } from "../components/feedback.tsx"
-import { parseCommentId } from "../components/list/task-search.ts"
+import { parseCommentId } from "@audit/web-core/tasks/search"
 import { TaskLoadError, TaskPanel, TaskSkeleton } from "../components/task-panel/task-panel.tsx"
-import { taskByNumberQuery } from "../components/task-panel/queries.ts"
+import { taskByNumberQuery } from "@audit/web-core/tasks/queries"
 import { useBoardColumns } from "../components/task-panel/task-sheet.tsx"
-import { projectsQuery } from "../lib/queries.ts"
+import { projectsQuery } from "@audit/web-core/queries"
 
 /** `comment`: a comment to scroll to, highlight and focus once the task has loaded. */
 interface TaskSearch {

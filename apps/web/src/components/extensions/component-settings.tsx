@@ -6,7 +6,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useQuery } from "@tanstack/react-query"
 import { Settings } from "lucide-react"
 import { useState } from "react"
-import { enabledComponentsQuery } from "../../lib/extensions/enabled.ts"
+import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import { EmptyState, LoadingRows, PageHeader } from "../feedback.tsx"
 import { ComponentFrame } from "./frame.tsx"
 

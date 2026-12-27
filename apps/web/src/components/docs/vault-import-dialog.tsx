@@ -23,12 +23,12 @@ import {
   DialogTitle,
 } from "@audit/ui/dialog.tsx"
 import { Progress } from "@audit/ui/progress.tsx"
-import { callApi } from "../../lib/api.ts"
-import { errorKind } from "../../lib/errors.ts"
-import { uploadVault } from "../../lib/upload.ts"
+import { callApi } from "@audit/web-core/api"
+import { errorKind } from "@audit/web-core/errors"
+import { uploadVault } from "@audit/web-core/upload"
 import { ErrorMessage } from "../feedback.tsx"
 import { ImportIssueList } from "./import-issues.tsx"
-import { docQuery } from "./queries.ts"
+import { docQuery } from "@audit/web-core/docs/queries"
 
 interface VaultImportDialogProps {
   /** The folder (a project, the space or a doc) to import under; `null` keeps the dialog closed. */

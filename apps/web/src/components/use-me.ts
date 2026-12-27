@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import { getRouteApi } from "@tanstack/react-router"
 import { useState } from "react"
 import type { Me } from "@audit/domain/identity/schema"
-import { localDate } from "../lib/calendar.ts"
-import { sessionQuery } from "../lib/queries.ts"
+import { localDate } from "@audit/web-core/calendar/calendar"
+import { sessionQuery } from "@audit/web-core/queries"
 
 const appRoute = getRouteApi("/_app")
 

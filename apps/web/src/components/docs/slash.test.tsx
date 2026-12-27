@@ -4,10 +4,15 @@ import { Editor, type JSONContent, type Range } from "@tiptap/core"
 import { act, cleanup, fireEvent, within } from "@testing-library/react"
 import { extensions } from "@audit/editor/extensions"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { MAX_ITEMS, SlashCommand, type SlashItem, type SlashState } from "./slash.ts"
+import {
+  MAX_ITEMS,
+  SlashCommand,
+  type SlashItem,
+  type SlashState,
+} from "@audit/web-core/editor/slash"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { SlashMenu } = await import("./slash-menu.tsx")
-const { docSlashItems } = await import("./slash-items.ts")
+const { docSlashItems } = await import("@audit/web-core/editor/slash-items")
 
 /** The doc editor's own commands, with its out-of-document actions recorded. */
 const docItems = () => {

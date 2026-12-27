@@ -13,6 +13,7 @@ export default defineConfig({
       include: [
         "<rootDir>/../../apps/web/src",
         "<rootDir>/../ui/src",
+        "<rootDir>/../web-core/src",
         "<rootDir>/../../apps/server/src",
       ],
     },

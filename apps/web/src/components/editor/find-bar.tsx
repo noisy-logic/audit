@@ -5,8 +5,8 @@ import type { Editor } from "@tiptap/core"
 import { ArrowDown, ArrowUp, CaseSensitive, Replace, X } from "lucide-react"
 import { Button } from "@audit/ui/button.tsx"
 import { Input } from "@audit/ui/input.tsx"
-import { findKey } from "./find-replace.ts"
-import { focusEditor } from "./focus-editor.ts"
+import { findKey } from "@audit/web-core/editor/find-replace"
+import { focusEditor } from "@audit/web-core/editor/focus-editor"
 
 export interface FindBarProps {
   readonly editor: Editor

@@ -6,9 +6,9 @@ import userEvent from "@testing-library/user-event"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
 import { library } from "@audit/genui/library"
-import { serveApi } from "../../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../../test/render.tsx"
-import { docKeys } from "../../docs/queries.ts"
+import { docKeys } from "@audit/web-core/docs/queries"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { AnswerText } = await import("./answer.tsx")

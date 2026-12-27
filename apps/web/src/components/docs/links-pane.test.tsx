@@ -3,13 +3,13 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { Editor } from "@tiptap/core"
 import { cleanup, waitFor } from "@testing-library/react"
 import type { EntityId } from "@audit/domain/ids"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { LinksPane } = await import("./links-pane.tsx")
 const { baseExtensions } = await import("./editor-extensions.ts")
-const { docKeys } = await import("./queries.ts")
+const { docKeys } = await import("@audit/web-core/docs/queries")
 
 const docId = "00000000-0000-4000-8000-000000000001" as EntityId
 const target = "00000000-0000-4000-8000-000000000002" as EntityId

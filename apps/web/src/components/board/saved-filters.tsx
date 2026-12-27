@@ -27,9 +27,9 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "@audit/ui/menu.tsx"
-import { callApi } from "../../lib/api.ts"
-import { errorKind } from "../../lib/errors.ts"
-import { keys, savedFiltersQuery } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { errorKind } from "@audit/web-core/errors"
+import { keys, savedFiltersQuery } from "@audit/web-core/queries"
 import { formValue, TextField } from "../form.tsx"
 
 export interface SavedFiltersProps {

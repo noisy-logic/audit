@@ -6,12 +6,12 @@ import type { Board } from "@audit/domain/projects/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Switch } from "@audit/ui/switch.tsx"
-import { callApi } from "../../lib/api.ts"
-import { boardsQuery, keys } from "../../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { boardsQuery, keys } from "@audit/web-core/queries"
 import { ErrorMessage, LoadingRows, SettingsCard } from "../feedback.tsx"
 import { formValue, TextField } from "../form.tsx"
 import { BoardColumns } from "./board-columns.tsx"
-import { invalidateBoards } from "./invalidate.ts"
+import { invalidateBoards } from "@audit/web-core/projects/invalidate"
 
 export function BoardsSection({ projectId }: { readonly projectId: ProjectId }) {
   const { t } = useLingui()

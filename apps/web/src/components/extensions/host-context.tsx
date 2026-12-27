@@ -7,8 +7,8 @@ import type { WebHost } from "@audit/component-sdk/web"
 import type { Me } from "@audit/domain/identity/schema"
 import { createContext, use } from "react"
 import { toast } from "sonner"
-import { onComponentRealtime } from "../../lib/extensions/realtime.ts"
-import { componentHref } from "../../lib/extensions/text.ts"
+import { onComponentRealtime } from "@audit/web-core/extensions/realtime"
+import { componentHref } from "@audit/web-core/extensions/text"
 
 const HostContext = createContext<WebHost | null>(null)
 

@@ -18,13 +18,13 @@ import type { Label } from "@audit/domain/projects/schema"
 import type { Priority, TaskCard as TaskCardModel } from "@audit/domain/tasks/schema"
 import { Avatar, AvatarFallback } from "@audit/ui/avatar.tsx"
 import { Checkbox } from "@audit/ui/checkbox.tsx"
-import { allDayDate } from "../../lib/calendar.ts"
+import { allDayDate } from "@audit/web-core/calendar/calendar"
 import { EntityActionsButton, EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { MoveColumn } from "../actions/types.ts"
 import { useTaskText } from "../list/task-labels.ts"
-import { initials } from "../shell/path.ts"
+import { initials } from "@audit/web-core/path"
 import { useToday } from "../use-me.ts"
-import { cardDomId } from "./board-model.ts"
+import { cardDomId } from "@audit/web-core/board/model"
 
 export interface CardHandlers {
   readonly onToggle: (taskId: string) => void

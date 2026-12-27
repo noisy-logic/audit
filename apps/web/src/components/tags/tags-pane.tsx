@@ -7,8 +7,8 @@ import type { EntityRef } from "@audit/domain/docs/schema"
 import type { TagCount, TaggedItem } from "@audit/domain/tags/schema"
 import { Input } from "@audit/ui/input.tsx"
 import { EmptyState, ErrorMessage, LoadingRows } from "../feedback.tsx"
-import { entityHref } from "../../lib/entity-links.ts"
-import { tagItemsQuery, tagTreeQuery } from "./queries.ts"
+import { entityHref } from "@audit/web-core/entity-links"
+import { tagItemsQuery, tagTreeQuery } from "@audit/web-core/tags/queries"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 
 export interface TagTreeNode {

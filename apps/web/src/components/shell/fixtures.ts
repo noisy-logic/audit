@@ -3,9 +3,9 @@ import type { ChannelSummary } from "@audit/domain/chat/schema"
 import type { Me } from "@audit/domain/identity/schema"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { SearchHit } from "@audit/domain/search/schema"
-import { channelsQuery } from "../../lib/chat.ts"
-import { notificationUnreadCountQuery, projectsQuery } from "../../lib/queries.ts"
-import { quickFindQuery } from "../../lib/search.ts"
+import { channelsQuery } from "@audit/web-core/chat/queries"
+import { notificationUnreadCountQuery, projectsQuery } from "@audit/web-core/queries"
+import { quickFindQuery } from "@audit/web-core/search"
 
 /** Shared data for the shell's component tests. */
 export const member = {

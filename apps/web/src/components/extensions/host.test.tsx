@@ -7,8 +7,8 @@ import type { Me } from "@audit/domain/identity/schema"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { componentsKey } from "../../lib/extensions/enabled.ts"
-import { sessionQuery } from "../../lib/queries.ts"
+import { componentsKey } from "@audit/web-core/extensions/enabled"
+import { sessionQuery } from "@audit/web-core/queries"
 import { renderWithProviders } from "../../../test/render.tsx"
 
 const { ComponentPage } = await import("./component-page.tsx")

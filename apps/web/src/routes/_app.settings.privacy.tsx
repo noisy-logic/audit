@@ -5,7 +5,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@audit/ui/button.tsx"
 import { Download } from "lucide-react"
 import { ErrorMessage, PageHeader, SettingsCard } from "../components/feedback.tsx"
-import { callApi } from "../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 
 export const Route = createFileRoute("/_app/settings/privacy")({
   staticData: { crumb: () => ({ label: tMacro`Privacy` }) },

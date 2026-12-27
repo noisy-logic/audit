@@ -17,7 +17,7 @@ import {
   Redo2,
   Undo2,
 } from "lucide-react"
-import { toggleCheckbox } from "./obsidian-keys.ts"
+import { toggleCheckbox } from "@audit/web-core/editor/obsidian-keys"
 
 /** Space the on-screen keyboard takes at the bottom of the layout viewport, in px. */
 const useKeyboardInset = () => {

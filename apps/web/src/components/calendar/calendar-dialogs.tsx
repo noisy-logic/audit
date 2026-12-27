@@ -15,10 +15,10 @@ import {
 import { Input } from "@audit/ui/input.tsx"
 import { Label } from "@audit/ui/label.tsx"
 import { Select } from "@audit/ui/select.tsx"
-import { callApi } from "../../lib/api.ts"
+import { callApi } from "@audit/web-core/api"
 import { fieldWidth, formValue, TextField } from "../form.tsx"
 import { ErrorMessage } from "../feedback.tsx"
-import { teamsQuery } from "../../lib/queries.ts"
+import { teamsQuery } from "@audit/web-core/queries"
 import { ConfirmDialog } from "./confirm-dialogs.tsx"
 import { useCalendarMutations } from "../actions/calendar-actions.ts"
 

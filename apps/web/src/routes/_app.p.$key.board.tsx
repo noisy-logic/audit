@@ -22,7 +22,7 @@ import {
   taskNumber,
   validateBoardSearch,
   type MoveRequest,
-} from "../components/board/board-model.ts"
+} from "@audit/web-core/board/model"
 import {
   useCreateTask,
   useLoadMoreColumn,
@@ -36,16 +36,16 @@ import { TaskQuickEdit, type QuickEditMode } from "../components/board/task-quic
 import { LazyTaskSheet } from "../components/task-panel/lazy-task-sheet.tsx"
 import { EmptyState, ErrorMessage, Pending } from "../components/feedback.tsx"
 import { TaskFilterBar } from "../components/list/task-filter-bar.tsx"
-import { initials } from "../components/shell/path.ts"
+import { initials } from "@audit/web-core/path"
 import {
   countActiveFilters,
   withTaskSearch,
   parseCommentId,
   parseOpenTask,
-} from "../components/list/task-search.ts"
+} from "@audit/web-core/tasks/search"
 import { useMe } from "../components/use-me.ts"
 import { useAnnounceResults } from "../components/list/announce-results.ts"
-import { boardViewQuery, labelsQuery, membersQuery, projectsQuery } from "../lib/queries.ts"
+import { boardViewQuery, labelsQuery, membersQuery, projectsQuery } from "@audit/web-core/queries"
 import { usePresence, useRealtimeScopes } from "../lib/realtime.ts"
 import { TriageButton, TriageResultPanel, useTriage } from "../components/board/board-ai-menu.tsx"
 import { useAiPageContext } from "../components/ai/ai-store.ts"

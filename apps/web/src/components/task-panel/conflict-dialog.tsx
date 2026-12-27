@@ -4,9 +4,9 @@ import { useState } from "react"
 import type { TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/ui/button.tsx"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@audit/ui/card.tsx"
-import { labelsQuery, membersQuery } from "../../lib/queries.ts"
-import { toDayString } from "./dates.ts"
-import { richText } from "./rich-text.ts"
+import { labelsQuery, membersQuery } from "@audit/web-core/queries"
+import { toDayString } from "@audit/web-core/tasks/dates"
+import { richText } from "@audit/web-core/tasks/rich-text"
 import type { TaskConflict } from "./use-task-update.ts"
 
 type Field = Exclude<keyof UpdateTaskInput, "version">

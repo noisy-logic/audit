@@ -20,9 +20,9 @@ import {
 import { cloneElement, type ReactElement, type ReactNode } from "react"
 import { ErrorMessage, PageHeader } from "../components/feedback.tsx"
 import { SummaryRow } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { formatBytes } from "../lib/format.ts"
-import { adminOverviewQuery, membersQuery, workspaceQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { formatBytes } from "@audit/web-core/format"
+import { adminOverviewQuery, membersQuery, workspaceQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/admin/")({
   staticData: { crumb: () => ({ label: tMacro`Overview` }) },

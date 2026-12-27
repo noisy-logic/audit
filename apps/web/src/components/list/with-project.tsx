@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { ErrorMessage, LoadingRows } from "../feedback.tsx"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
-import { projectsQuery } from "../../lib/queries.ts"
+import { projectsQuery } from "@audit/web-core/queries"
 
 /** Resolves the project key in the URL to the caller's visible project, then renders children. */
 export function WithProject({

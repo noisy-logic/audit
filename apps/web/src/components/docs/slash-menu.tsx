@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro"
 import { useEffect, useRef } from "react"
-import { usePopupPlacement } from "../mentions/popup-position.ts"
 import { useSuggestionListbox } from "../mentions/suggestion-listbox.ts"
-import type { SlashState } from "./slash.ts"
+import type { SlashState } from "@audit/web-core/editor/slash"
+import { usePopupPlacement } from "../editor/editor-hooks.ts"
 
 /** The `/` command list, anchored under the caret. Keyboard handling lives in the suggestion plugin. */
 export const SlashMenu = ({ state }: { readonly state: SlashState }) => {

@@ -7,8 +7,8 @@ import type { WorkspaceSettings } from "@audit/domain/identity/schema"
 import { TextField } from "../components/form.tsx"
 import { ErrorMessage, LoadingRows, PageHeader, SettingsCard } from "../components/feedback.tsx"
 import { SaveActions, SaveStatus, useDraft } from "../components/settings/parts.tsx"
-import { callApi } from "../lib/api.ts"
-import { keys, workspaceQuery } from "../lib/queries.ts"
+import { callApi } from "@audit/web-core/api"
+import { keys, workspaceQuery } from "@audit/web-core/queries"
 
 export const Route = createFileRoute("/_app/admin/retention")({
   staticData: { crumb: () => ({ label: tMacro`Retention` }) },

@@ -1,5 +1,5 @@
 import type { GraphNode } from "@audit/domain/graph/schema"
-import { entityHref } from "../../lib/entity-links.ts"
+import { entityHref } from "@audit/web-core/entity-links"
 import type { EntityTarget } from "../actions/types.ts"
 
 /** Where a node opens: entities at their page, tags in the tag view; `undefined` without a page. */

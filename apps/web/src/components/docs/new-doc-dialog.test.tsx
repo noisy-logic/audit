@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react"
 import type { ImportIssue } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
-import { serveApi } from "../../../test/api.ts"
+import { serveApi } from "@audit/web-core/test/api"
 import { renderWithProviders } from "../../../test/render.tsx"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { NewDocDialog } = await import("./new-doc-dialog.tsx")

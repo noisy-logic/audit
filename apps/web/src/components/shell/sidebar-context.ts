@@ -1,7 +1,7 @@
 import { readSidebarWidth } from "@audit/ui/sidebar.tsx"
 import { useRouterState } from "@tanstack/react-router"
 import { useSyncExternalStore } from "react"
-import { useWorkspaceLayout } from "../docs/workspace-layout.ts"
+import { useWorkspaceLayout } from "../docs/workspace-hooks.ts"
 
 /** Below this the sidebar starts as the icon rail (from 768 px; phones use the drawer). */
 export const RAIL_BELOW = 1100

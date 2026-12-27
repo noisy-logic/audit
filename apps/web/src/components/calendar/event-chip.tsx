@@ -2,7 +2,7 @@ import type { CSSProperties } from "react"
 import { CircleCheck, Repeat } from "lucide-react"
 import { EntityContextMenu } from "../actions/entity-menu.tsx"
 import type { EntityTarget } from "../actions/types.ts"
-import type { CalendarEntry } from "./calendar-model.ts"
+import type { CalendarEntry } from "@audit/web-core/calendar/model"
 
 /**
  * Chip colours from the calendar colour (`--event`): a tint of it over the surface for the fill and

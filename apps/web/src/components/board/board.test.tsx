@@ -10,7 +10,7 @@ import {
   TaskCard,
   type BoardView as BoardViewModel,
 } from "@audit/domain/tasks/schema"
-import { apiRequests, serveApi } from "../../../test/api.ts"
+import { apiRequests, serveApi } from "@audit/web-core/test/api"
 import {
   boardId,
   boardView,
@@ -19,15 +19,17 @@ import {
   projectId,
   taskId,
   todo,
-} from "../../../test/board-fixtures.ts"
+} from "@audit/web-core/test/board-fixtures"
 import { renderWithProviders } from "../../../test/render.tsx"
-import { boardViewQuery, keys } from "../../lib/queries.ts"
+import { boardViewQuery, keys } from "@audit/web-core/queries"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { BoardView } = await import("./board-view.tsx")
 const { TaskQuickEdit } = await import("./task-quick-edit.tsx")
 const { useCreateTask, useLoadMoreColumn, useMoveTask } = await import("./board-mutations.ts")
 const { useAnnouncement } = await import("../../lib/announce.ts")
-const { applyMessage } = await import("../../lib/realtime.ts")
+const { applyMessage } = await import("@audit/web-core/realtime/cache")
+const { registerBuiltInRealtime } = await import("@audit/web-core/realtime/builtin")
+registerBuiltInRealtime()
 
 const encodeCard = Schema.encodeSync(TaskCard)
 const encodePage = Schema.encodeSync(BoardColumnPage)
