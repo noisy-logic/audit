@@ -66,6 +66,7 @@ import {
   Show,
   type JSX,
 } from "solid-js"
+import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { RichTextView } from "./rich-text-view.tsx"
 import { TaskRef } from "./task-ref.tsx"
@@ -573,7 +574,7 @@ const TagsField = (props: {
   onChange: (tags: Array<string>) => void
 }) => {
   const [text, setText] = createSignal("")
-  const suggestions = useQuery(() => ({
+  const suggestions = useTypedQuery(() => ({
     ...tagSuggestQuery(text().replace(/^#/, "")),
     enabled: text().trim() !== "" && !props.readOnly,
   }))
@@ -808,12 +809,12 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
   const [open, setOpen] = createSignal(false)
   const [query, setQuery] = createSignal("")
   const [kind, setKind] = createSignal<RelationKind>("relates")
-  const found = useQuery(() => ({
+  const found = useTypedQuery(() => ({
     ...taskListQuery(props.task.projectId, { text: query() }),
     enabled: open() && query().trim() !== "",
   }))
   const candidates = () =>
-    (found.data?.groups ?? [])
+    (query().trim() === "" ? [] : (found.data?.groups ?? []))
       .flatMap((group) => group.tasks)
       .filter((card) => card.id !== props.task.id)
       .slice(0, 8)

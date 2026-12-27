@@ -1,4 +1,4 @@
-import { registerShortcut } from "../shortcuts/keys.ts"
+import { isStrayTyping, registerShortcut } from "../shortcuts/keys.ts"
 
 /** A board shortcut's action by key (`KeyboardEvent.key`). */
 export type ShortcutHandlers = Readonly<Record<string, () => void>>
@@ -23,6 +23,7 @@ export const registerBoardShortcuts = (handlers: ShortcutHandlers): (() => void)
       event.metaKey ||
       event.ctrlKey ||
       event.altKey ||
+      isStrayTyping(event) ||
       isTypingTarget(event.target),
     run: (event) => {
       const handler = handlers[event.key]

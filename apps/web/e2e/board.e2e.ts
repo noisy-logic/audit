@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test"
+import { expect, test, type Locator, type Route } from "@playwright/test"
 import { anotherMember, api, BASE_URL, openBoard, paragraph, unique } from "./helpers.ts"
 
 interface ProjectDetail {
@@ -684,6 +684,51 @@ test("a task deleted by someone else says so in the panel and on its page, with 
     await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board`))
   } finally {
     await someone.context.close()
+  }
+})
+
+test("a tag and a link search are typed in full, in the panel and on the task page, and run no shortcut", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Typed tags")
+  const task = await createTask(page.request, board, unique("Tagged"))
+  await createTask(page.request, board, unique("Linkable"))
+  // Suggestions that take a moment, as on a real network: the field must not wait for them.
+  const slowly = async (route: Route) => {
+    await Bun.sleep(400)
+    await route.fallback()
+  }
+  await page.route("**/api/tags/suggest**", slowly)
+  await page.route("**/api/projects/*/tasks**", slowly)
+  const tagsOf = async () =>
+    (await api<{ tags: ReadonlyArray<string> }>(page.request, "GET", `/api/tasks/${task.id}`)).tags
+
+  for (const [where, address] of [
+    ["panel", `/p/${board.slug}/board?task=${task.number}`],
+    ["page", `/p/${board.slug}/t/${task.number}`],
+  ] as const) {
+    await page.goto(address)
+    const tag = `zgpn${where}`
+    const field = page.getByRole("combobox", { name: "Tags", exact: true })
+    await field.click()
+    // `g p` goes to Projects and `n` starts a new task when they reach the page.
+    await page.keyboard.type(tag, { delay: 60 })
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue(tag)
+    await page.keyboard.press("Enter")
+    await expect(page.getByText(`#${tag}`, { exact: true })).toBeVisible()
+    await expect(page).toHaveURL((url) => url.href.endsWith(address))
+    await expect(page.getByRole("dialog", { name: "New task", exact: true })).toHaveCount(0)
+    await expect.poll(tagsOf).toContain(tag)
+
+    await page.getByRole("button", { name: "Link a task", exact: true }).click()
+    const find = page.getByRole("searchbox", { name: /^Find a task by title/ })
+    await find.click()
+    await page.keyboard.type("gplinkable", { delay: 60 })
+    await expect(find).toBeFocused()
+    await expect(find).toHaveValue("gplinkable")
+    await expect(page).toHaveURL((url) => url.href.endsWith(address))
+    await page.keyboard.press("Escape")
   }
 })
 

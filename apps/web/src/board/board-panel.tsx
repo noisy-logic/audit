@@ -4,7 +4,7 @@ import { SidePanel } from "@audit/kit/sheet"
 import { shortTaskRef } from "@audit/domain/projects/refs"
 import { cardStep, locate } from "@audit/web-core/board/model"
 import { taskHref } from "@audit/web-core/entity-links"
-import { registerShortcut } from "@audit/web-core/shortcuts/keys"
+import { isStrayTyping, registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { t } from "@lingui/core/macro"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
 import type { TaskCard } from "@audit/domain/tasks/schema"
@@ -257,6 +257,7 @@ export const createBoardPanel = (options: {
       blocked: (event) =>
         !open() ||
         event.defaultPrevented ||
+        isStrayTyping(event) ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
