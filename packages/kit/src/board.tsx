@@ -38,7 +38,8 @@ export type BoardColumnProps = {
 /**
  * A board column: an `elevated` tray without an edge, 256 to 288 px wide (it takes what the row
  * leaves), a 40 px header (13 px medium muted name, count, limit, add and menu) and its cards
- * below, 6 px apart. The footer shows in an empty column, under the pointer and with focus in the
+ * below, 6 px apart. On phones the header is read, not shown: the app's strip of columns names
+ * the one in view and carries its menu. The footer shows in an empty column, under the pointer and with focus in the
  * column (always on touch); elsewhere it is hidden but still reachable, so the `c` key finds it.
  */
 export const BoardColumn = (props: BoardColumnProps) => {
@@ -89,25 +90,25 @@ export const BoardColumn = (props: BoardColumnProps) => {
         {/* A double click on the header folds the column (the menu has it too). */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <header
-          class="flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5"
+          class="flex h-10 shrink-0 items-center gap-2 ps-3 pe-1.5 max-md:h-2"
           onDblClick={(event) => {
             if (!(event.target instanceof Element) || event.target.closest("button") === null)
               props.onCollapsedChange?.(true)
           }}
         >
-          <h2 dir="auto" class="min-w-0 truncate text-sm font-medium text-fg-subtle">
+          <h2 dir="auto" class="min-w-0 truncate text-sm font-medium text-fg-subtle max-md:sr-only">
             {props.title}
           </h2>
           <span
             class={cx(
-              "rounded-full px-1.5 text-xs leading-5",
+              "rounded-full px-1.5 text-xs leading-5 max-md:hidden",
               over() ? "bg-danger-tint" : "bg-tint",
             )}
           >
             {count()}
           </span>
           {/* Add and the menu show under the pointer and with focus, always on touch screens. */}
-          <div class="ms-auto flex items-center opacity-0 group-hover/column:opacity-100 group-focus-within/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100">
+          <div class="ms-auto flex items-center opacity-0 max-md:hidden group-hover/column:opacity-100 group-focus-within/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100">
             <Show when={props.onAdd}>
               <IconButton
                 label={strings.addTo(props.title)}

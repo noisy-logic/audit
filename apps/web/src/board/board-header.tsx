@@ -13,7 +13,7 @@ import ChevronDown from "lucide-solid/icons/chevron-down"
 import Pencil from "lucide-solid/icons/pencil"
 import Plus from "lucide-solid/icons/plus"
 import Trash2 from "lucide-solid/icons/trash"
-import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import type { BoardData } from "./board-data.ts"
 import type { BoardDialogs } from "./board-dialogs.tsx"
 import { duePresetOf, type BoardSearch, type UpdateSearch } from "./board-search.ts"
@@ -114,6 +114,7 @@ export const BoardHeader = (props: {
     >
       <PageHeader
         size="compact"
+        phoneTitle={false}
         title={
           <>
             <span class="sr-only">{t`${props.project.name} board`}</span>
@@ -125,25 +126,28 @@ export const BoardHeader = (props: {
             ? t`Showing ${data().shown()} of ${data().all()}`
             : plural(data().all(), { one: "# task", other: "# tasks" })
         }
+        // Nothing on phones (the top bar has New task): an empty slot would wrap to a row of its own.
         actions={
-          <Show when={props.editable && !props.phone}>
-            {/* Short of room (the panel open beside it), the button keeps its icon only. */}
-            <Button
-              variant="primary"
-              icon={Plus}
-              class="@max-header:hidden"
-              onClick={() => props.update({ new: "task" })}
-            >
-              {t`New task`}
-            </Button>
-            <IconButton
-              variant="primary"
-              icon={Plus}
-              label={t`New task`}
-              class="@header:hidden"
-              onClick={() => props.update({ new: "task" })}
-            />
-          </Show>
+          props.editable && !props.phone ? (
+            <>
+              {/* Short of room (the panel open beside it), the button keeps its icon only. */}
+              <Button
+                variant="primary"
+                icon={Plus}
+                class="@max-header:hidden"
+                onClick={() => props.update({ new: "task" })}
+              >
+                {t`New task`}
+              </Button>
+              <IconButton
+                variant="primary"
+                icon={Plus}
+                label={t`New task`}
+                class="@header:hidden"
+                onClick={() => props.update({ new: "task" })}
+              />
+            </>
+          ) : undefined
         }
         toolbar={
           <FilterBar
@@ -296,7 +300,7 @@ const ViewsMenu = (props: {
           {...trigger}
           variant="ghost"
           trailing={ChevronDown}
-          class="max-w-48 min-w-0 shrink-0 @max-header:max-w-36"
+          class="max-w-48 min-w-0 shrink-0 @max-header:max-w-36 max-md:max-w-28 max-md:px-2"
           aria-label={t`View: ${name()}`}
         >
           {name()}

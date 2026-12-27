@@ -232,6 +232,15 @@ const BoardScreen = (
           <ColumnStrip
             columns={data.columns()}
             board={selection.board}
+            menu={
+              manageable()
+                ? (columnId) => {
+                    const index = data.columns().findIndex((column) => column.id === columnId)
+                    const column = data.columns()[index]
+                    return column === undefined ? [] : dialogs.columnMenu(column, index)
+                  }
+                : undefined
+            }
             onJump={(columnId) => {
               const target = selection
                 .board()

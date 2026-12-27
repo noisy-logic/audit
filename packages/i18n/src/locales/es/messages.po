@@ -391,6 +391,11 @@ msgstr "{0} de {1}"
 #~ msgid "{0} of {1} used"
 #~ msgstr "{0} de {1} usados"
 
+#. placeholder {0}: column().name
+#: ../../apps/web/src/board/column-strip.tsx
+msgid "{0} options"
+msgstr "Opciones de {0}"
+
 #. placeholder {0}: data.owners
 #. placeholder {1}: data.admins
 #. placeholder {2}: data.pendingInvites

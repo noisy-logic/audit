@@ -32,6 +32,11 @@ export type PageHeaderProps = {
   size?: "base" | "compact"
   /** Compact only: the page's own controls (search, filters), given the room the row has left. */
   toolbar?: JSX.Element
+  /**
+   * `false`: below 768 px the app's top bar names the page already, so the title row is read but
+   * not shown (the heading still takes focus after a navigation).
+   */
+  phoneTitle?: boolean
   class?: string
 }
 
@@ -73,6 +78,7 @@ export const PageHeader = (props: PageHeaderProps) => {
             // Short of room, the title truncates, down to 112 px of its own (the count beside it
             // stays whole), before the toolbar gives up anything.
             compact() ? "min-w-min shrink-99 gap-2" : "min-w-0 gap-2.5",
+            props.phoneTitle === false && "max-md:sr-only max-md:min-w-0",
           )}
         >
           <Show when={props.icon}>

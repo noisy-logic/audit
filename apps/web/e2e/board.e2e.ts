@@ -839,6 +839,50 @@ test("on a phone, a strip of the columns says which one is shown and jumps to an
   )
 })
 
+test("on a phone the top bar names the project and the strip the column, with its menu, once each", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const board = await projectWithBoard(page.request, "Phone names")
+  const first = [...board.columns.keys()][0]!
+  await createTask(page.request, board, unique("On the phone"))
+  await page.goto(`/p/${board.key}/board`)
+  const strip = page.getByRole("navigation", { name: "Columns", exact: true })
+  await expect(strip.getByRole("button", { name: new RegExp(`^${first}`) })).toBeVisible()
+
+  // Named once each: the page's heading and the column's are read, not shown (it, or a box
+  // around it, is cut to a pixel).
+  const shown = async (selector: string) =>
+    page.locator(selector).evaluateAll((elements) =>
+      elements
+        .filter((element) => {
+          for (let at: Element | null = element; at !== null; at = at.parentElement) {
+            if (at.getBoundingClientRect().width <= 1) return false
+          }
+          return true
+        })
+        .map((element) => element.textContent),
+    )
+  expect(await shown("main h1")).toEqual([])
+  expect(await shown("main h2")).toEqual([])
+  await expect(page.getByRole("heading", { level: 2, name: first, exact: true })).toHaveCount(1)
+
+  // The strip carries the column's menu.
+  await page.getByRole("button", { name: `${first} options`, exact: true }).click()
+  await expect(page.getByRole("menuitem", { name: "Rename…", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  // No empty band: the search row, the strip and the first card follow one another closely.
+  const gaps = await page.evaluate(() => {
+    const search = document.querySelector("main [role=search]")!.getBoundingClientRect()
+    const nav = document.querySelector("nav[aria-label=Columns]")!.getBoundingClientRect()
+    const card = document.querySelector("[data-card-title]")!.getBoundingClientRect()
+    return { toStrip: nav.top - search.bottom, toCard: card.top - nav.bottom }
+  })
+  expect(gaps.toStrip).toBeLessThanOrEqual(16)
+  expect(gaps.toCard).toBeLessThanOrEqual(48)
+})
+
 test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a column fills the view", async ({
   page,
 }) => {
