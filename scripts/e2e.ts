@@ -380,6 +380,8 @@ try {
       E2E_BASE_URL: url,
       E2E_MODEL_PORT: String(modelPort),
       E2E_SETUP_TOKEN: setupToken,
+      // For specs that seed more than the API can write in reasonable time (`chat-perf`).
+      E2E_SERVER_DATABASE_URL: databaseUrl(databaseName),
       E2E_MAIL_PORTS_FILE: mailPortsFile,
       E2E_GITHUB_FILE: githubFile,
       E2E_WEB_DIST: image === undefined ? join(webDir, "dist") : await webFilesOf(image),

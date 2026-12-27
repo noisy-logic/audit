@@ -9,15 +9,12 @@
  */
 export const PENDING_SPECS: ReadonlyArray<string> = [
   "a11y.e2e.ts",
-  "admin-read.e2e.ts",
   "ai-generative.e2e.ts",
   "ai.e2e.ts",
-  "chat.e2e.ts",
   "components-places.e2e.ts",
   "cross-references.e2e.ts",
   "daily-notes-screens.e2e.ts",
   "graph-perf.e2e.ts",
   "graph.e2e.ts",
-  "mentions-chat.e2e.ts",
   "reference-matrix.e2e.ts",
 ]
