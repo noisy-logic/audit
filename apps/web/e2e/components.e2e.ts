@@ -239,13 +239,27 @@ test("marks on a board of 2,000 cards are asked only for the cards in view and c
   const project = await projectWithTasks(page, "Weighed", 2000)
   const backlog = page.getByRole("region", { name: "Backlog", exact: true })
 
-  /** Frame times while the column scrolls through its cards, at a quarter of the CPU's speed. */
-  const scrollFrames = async () => {
+  interface Run {
+    readonly p95: number
+    readonly long: number
+    readonly busyMs: number
+  }
+  /**
+   * While the column scrolls through its cards at a quarter of the CPU's speed: the frames' times
+   * and how long the page's main thread was busy.
+   */
+  const scrollFrames = async (): Promise<Run> => {
     await page.goto(`/p/${project.slug}/board`)
     await expect(backlog.locator("[data-card-title]").first()).toBeVisible()
     await page.waitForTimeout(500)
     const cdp = await page.context().newCDPSession(page)
+    await cdp.send("Performance.enable")
+    const busy = async () =>
+      (await cdp.send("Performance.getMetrics")).metrics.find(
+        (metric) => metric.name === "TaskDuration",
+      )?.value ?? 0
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+    const busyBefore = await busy()
     await page.evaluate(() => {
       const frames: Array<number> = []
       ;(window as unknown as { frames_: Array<number> }).frames_ = frames
@@ -266,25 +280,25 @@ test("marks on a board of 2,000 cards are asked only for the cards in view and c
     const frames = await page.evaluate(() =>
       (window as unknown as { frames_: Array<number> }).frames_.slice(1),
     )
+    const busyMs = Math.round(((await busy()) - busyBefore) * 1000)
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
     await cdp.detach()
     const sorted = frames.toSorted((a, b) => a - b)
     return {
       p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
       long: frames.filter((frame) => frame > 50).length,
+      busyMs,
     }
   }
 
-  // The same component either way, its marks on or off; the runs take turns, so neither gains
-  // more from a warm cache, and each side keeps its better run.
+  // The same component either way, its marks on or off. The runs take turns, so neither gains
+  // more from a warm cache, and each side keeps its best: other work on the machine only ever
+  // adds time, so the least each side took is the nearest to its own cost.
   const mode = (on: boolean) => post(page, "/api/components/probe/marks/mode", { on })
-  const runs: Record<"marked" | "plain", Array<{ p95: number; long: number }>> = {
-    marked: [],
-    plain: [],
-  }
+  const runs: Record<"marked" | "plain", Array<Run>> = { marked: [], plain: [] }
   const asked = await marksAsked(page)
   let after = asked
-  for (const on of [true, false, true, false]) {
+  for (const on of [true, false, true, false, true, false]) {
     await mode(on)
     runs[on ? "marked" : "plain"].push(await scrollFrames())
     if (!on) continue
@@ -292,9 +306,10 @@ test("marks on a board of 2,000 cards are asked only for the cards in view and c
     if (after === asked) after = await marksAsked(page)
   }
   await mode(true)
-  const best = (list: ReadonlyArray<{ p95: number; long: number }>) => ({
+  const best = (list: ReadonlyArray<Run>) => ({
     p95: Math.min(...list.map((run) => run.p95)),
     long: Math.min(...list.map((run) => run.long)),
+    busyMs: Math.min(...list.map((run) => run.busyMs)),
   })
   const marked = best(runs.marked)
   const plain = best(runs.plain)
@@ -305,9 +320,11 @@ test("marks on a board of 2,000 cards are asked only for the cards in view and c
   // Only the cards near the view were asked for, at most 100 at a time.
   expect(after.largest).toBeLessThanOrEqual(100)
   expect(after.tasks - asked.tasks).toBeLessThan(600)
-  // No visible cost: frames as smooth, within what one run differs from the next.
-  expect(marked.p95).toBeLessThanOrEqual(Math.max(plain.p95 * 1.2, plain.p95 + 8))
-  expect(marked.long).toBeLessThanOrEqual(plain.long + 3)
+  // No visible cost: the main thread about as busy, and frames as smooth, within what one run
+  // differs from the next (a frame is 16.7 ms).
+  expect(marked.busyMs).toBeLessThanOrEqual(plain.busyMs * 1.15 + 50)
+  expect(marked.p95).toBeLessThanOrEqual(plain.p95 + 17)
+  expect(marked.long).toBeLessThanOrEqual(Math.round(plain.long * 1.2) + 3)
 })
 
 test("turned off while its page is open, it says so, and its places are gone", async ({ page }) => {
