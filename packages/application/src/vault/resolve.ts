@@ -6,7 +6,7 @@
  * Wikilinks, embeds, Markdown links and images all resolve here; what stays unresolved is listed.
  */
 import type { ImportIssue } from "@audit/domain/docs/schema"
-import type { DocId, FileId } from "@audit/domain/ids"
+import type { DocId, FileId, FolderId } from "@audit/domain/ids"
 import { childrenOf, type JsonNode, stringAttr } from "@audit/editor/json"
 import { baseName, folderOf } from "./paths.ts"
 
@@ -22,6 +22,13 @@ export interface VaultNote {
   readonly headings: ReadonlyMap<string, string>
   /** Every heading and block id of the note. */
   readonly ids: ReadonlySet<string>
+}
+
+/** An imported folder: a folder's link (`[[Guides/]]`) names it by its path. */
+export interface VaultFolder {
+  readonly path: string
+  readonly folderId: FolderId
+  readonly title: string
 }
 
 /** An imported attachment, stored as a file. */
@@ -92,8 +99,14 @@ export class VaultIndex {
   private readonly notesByOldId = new Map<string, VaultNote>()
   private readonly filesByPath = new Map<string, VaultAttachment>()
   private readonly filesByName = new Map<string, VaultAttachment[]>()
+  private readonly foldersByPath = new Map<string, VaultFolder>()
+  private readonly foldersByName = new Map<string, VaultFolder[]>()
 
-  constructor(notes: ReadonlyArray<VaultNote>, attachments: ReadonlyArray<VaultAttachment>) {
+  constructor(
+    notes: ReadonlyArray<VaultNote>,
+    attachments: ReadonlyArray<VaultAttachment>,
+    folders: ReadonlyArray<VaultFolder>,
+  ) {
     for (const note of notes) {
       const key = note.path.replace(/\.md$/i, "").toLowerCase()
       this.notesByPath.set(key, note)
@@ -107,6 +120,29 @@ export class VaultIndex {
       this.filesByPath.set(key, file)
       push(this.filesByName, baseName(key), file)
     }
+    for (const folder of folders) {
+      const key = folder.path.toLowerCase()
+      this.foldersByPath.set(key, folder)
+      push(this.foldersByName, baseName(key), folder)
+    }
+  }
+
+  /** The folder `[[target/]]` in a note of `folder` names: by its path, as `note` finds a note. */
+  folder(target: string, folder: string): Found<VaultFolder> {
+    const link = target.trim().toLowerCase()
+    if (link.length === 0) return MISSING
+    if (!link.includes("/")) return choose(this.foldersByName.get(link) ?? [], folder)
+    const relative = /^\.\.?\//.test(link) ? relativePath(folder.toLowerCase(), link) : null
+    const exact = this.foldersByPath.get(relative ?? link.replace(/^\/+/, ""))
+    if (exact !== undefined) return { kind: "found", value: exact }
+    if (relative !== null) return MISSING
+    const suffix = `/${link.replace(/^\/+/, "")}`
+    return choose(
+      [...this.foldersByPath.entries()]
+        .filter(([path]) => path.endsWith(suffix))
+        .map(([, found]) => found),
+      folder,
+    )
   }
 
   /** The note a lossless link's id named before export. */
@@ -158,7 +194,10 @@ export interface ResolvedNote {
   readonly json: JsonNode
   readonly issues: ReadonlyArray<ImportIssue>
   readonly resolved: number
-  /** Titles of doc links still unresolved and not ambiguous: worth looking for outside the vault. */
+  /**
+   * Titles of doc and folder links still unresolved and not ambiguous: worth looking for outside
+   * the vault.
+   */
   readonly outside: ReadonlySet<string>
   /** Attachments the note shows or links to, in order. */
   readonly attachments: ReadonlyArray<FileId>
@@ -239,6 +278,20 @@ export const resolveInVault = (path: string, json: JsonNode, index: VaultIndex):
             type: "fileAttachment",
             attrs: { fileId: file.fileId, name: file.name, size: file.size },
           }
+    }
+    if (targetType === "folder") {
+      // By its path whatever id a lossless link carries: folders carry no id of their own.
+      const found = index.folder(title, folder)
+      if (found.kind === "ambiguous") issue("ambiguous_link", title)
+      if (found.kind !== "found") {
+        if (found.kind === "missing" && targetId === null) outside.add(title)
+        return node
+      }
+      resolved += 1
+      return {
+        ...node,
+        attrs: { ...attrs, targetId: found.value.folderId, title: found.value.title },
+      }
     }
     if (targetType !== "doc") return node
     if (targetId === null && title.length === 0) return node // same-note: resolved on store

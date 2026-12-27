@@ -660,4 +660,77 @@ describe("vault and project names", () => {
     expect(stored.split(task.id).length).toBe(3)
     expect(stored).toContain(" and Go links.")
   })
+
+  test("a folder's link is its path with a /, a file's its name; both come back unchanged", async () => {
+    const project = await runAs(
+      database,
+      owner.actor,
+    )(createProject.execute({ name: "Atlas", visibility: "workspace" }))
+    const projectId = project.id as EntityId
+    const guides = await newFolder(projectId, "Guides")
+    const plan = await newDoc(guides, "Plan")
+    const budget = await runAs(
+      database,
+      owner.actor,
+    )(
+      uploadFile.execute({
+        parentId: plan as EntityId,
+        name: "budget.xlsx",
+        content: new Blob([new Uint8Array([1, 2, 3])]),
+      }),
+    )
+    const index = await newDoc(projectId, "Index")
+    const target = (targetType: string, targetId: string, title: string): JsonNode => ({
+      type: "wikilink",
+      attrs: { targetType, targetId, title, anchor: null, alias: null },
+    })
+    await save(index, [
+      paragraph(
+        "p1atl",
+        text("See "),
+        target("folder", guides, "Guides"),
+        text(" and "),
+        target("file", budget.id, "budget.xlsx"),
+      ),
+    ])
+    const relative = (all: Record<string, Uint8Array>) =>
+      Object.fromEntries(
+        Object.entries(all).map(([path, bytes]) => [
+          path.slice(path.indexOf("/") + 1),
+          decoder.decode(bytes),
+        ]),
+      )
+    for (const mode of ["portable", "lossless"] as const) {
+      const zip = await exportZip(owner, projectId, mode)
+      const first = relative(await unzip(zip))
+      expect(first["Index.md"]).toMatch(
+        mode === "portable"
+          ? /^See \[\[Guides\/\]\] and \[\[budget\.xlsx\]\]\n/
+          : /See \[\[Guides\/\]\]<!--audit:folder:[0-9a-f-]+--> and \[\[budget\.xlsx\]\]<!--audit:file:[0-9a-f-]+-->/,
+      )
+      const copy = await runAs(
+        database,
+        owner.actor,
+      )(createProject.execute({ name: `Atlas copy ${mode}`, visibility: "workspace" }))
+      const done = await importZip(owner, copy.id as EntityId, zip, "atlas.zip")
+      expect(done.report?.issues).toEqual([])
+      const [stored] = await database.superuser`
+        select d.content from docs d join entities e on e.id = d.id
+        where e.title = 'Index' and e.parent_id = ${done.rootFolderId}`
+      const links = JSON.stringify(stored.content)
+      expect(links).not.toContain(guides)
+      expect(links).toContain('"targetType":"folder"')
+      const second = relative(
+        await unzip(await exportZip(owner, done.rootFolderId as EntityId, mode)),
+      )
+      const withoutIds = (all: Record<string, string>) =>
+        Object.fromEntries(
+          Object.entries(all).map(([path, body]) => [
+            path,
+            body.replaceAll(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "id"),
+          ]),
+        )
+      expect(withoutIds(second)).toEqual(withoutIds(first))
+    }
+  }, 180_000)
 })

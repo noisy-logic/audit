@@ -211,18 +211,19 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
             : 1
     }
     const placed: Placed[] = []
-    const folderPaths: string[] = []
+    /** Each folder's path from the top folder, by id. */
+    const folderPaths = new Map<string, string>()
     const lay = (items: ReadonlyArray<Item>, folder: string, taken: Set<string>): void => {
       for (const item of items.toSorted(byPosition)) {
         if ("project" in item) {
           const path = joinPath(folder, uniqueName(item.project.slug, "", taken))
-          folderPaths.push(path)
+          folderPaths.set(item.project.id, path)
           lay(inside.get(item.project.id) ?? [], path, new Set())
           continue
         }
         if ("folder" in item) {
           const path = joinPath(folder, uniqueName(vaultName(item.folder.title), "", taken))
-          folderPaths.push(path)
+          folderPaths.set(item.folder.id, path)
           lay(inside.get(item.folder.id) ?? [], path, new Set())
           continue
         }
@@ -285,7 +286,7 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
     }
 
     const encoder = new TextEncoder()
-    const entries: ZipFile[] = folderPaths.map((path) => ({
+    const entries: ZipFile[] = [...folderPaths.values()].map((path) => ({
       path: `${top}/${path}/`,
       content: new Uint8Array(0),
       compress: false,
@@ -323,6 +324,12 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
               ? node
               : { ...node, attrs: { ...node.attrs, title: file.name } }
           }
+          // Obsidian links no folder: a folder's link is its path in the vault written as a
+          // folder's (`[[Guides/]]`), which the import reads back as that folder.
+          if (type === "folder") {
+            const path = folderPaths.get(id)
+            return path === undefined ? node : { ...node, attrs: { ...node.attrs, title: path } }
+          }
           const path = type === "doc" && id !== doc.row.id ? linkPath.get(id) : undefined
           if (path === undefined) return node
           const title = placed.find((other) => other.row.id === id)!.row.title
@@ -358,7 +365,9 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
           : {
               resolveTitle: (target: LinkTarget) =>
                 target.targetId !== null &&
-                (linkPath.has(target.targetId) || attachments.has(target.targetId))
+                (linkPath.has(target.targetId) ||
+                  attachments.has(target.targetId) ||
+                  (target.targetType === "folder" && folderPaths.has(target.targetId)))
                   ? undefined
                   : live.resolveTitle(target),
               resolveAnchor: (target: LinkTarget & { readonly anchor: string }) =>

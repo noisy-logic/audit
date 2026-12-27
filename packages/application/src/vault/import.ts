@@ -410,7 +410,15 @@ const resolveVault = (
   Effect.gen(function* () {
     const references = yield* ReferenceStore
     const actor = yield* CurrentActor
-    const index = new VaultIndex(notes, attachments)
+    const index = new VaultIndex(
+      notes,
+      attachments,
+      folders.map((path) => ({
+        path,
+        folderId: target.folderIds.get(path)!,
+        title: docTitle(baseName(path)),
+      })),
+    )
     const issues = target.issues
     let resolvedLinks = 0
     const placementOf = (note: ReadNote) => ({
@@ -431,6 +439,7 @@ const resolveVault = (
     const own = new Set<string>([
       ...notes.map((note) => note.docId),
       ...attachments.map((file) => file.fileId),
+      ...target.folderIds.values(),
     ])
     const carried = [
       ...new Set(
@@ -452,7 +461,9 @@ const resolveVault = (
           resolvedLinks += 1
           return link
         }
-        if (link.targetType === "doc" && link.title.length > 0) outsideTitles.add(link.title)
+        if ((link.targetType === "doc" || link.targetType === "folder") && link.title.length > 0) {
+          outsideTitles.add(link.title)
+        }
         return { ...link, targetId: null }
       })
       return { ...note, json, outside: outsideTitles }
