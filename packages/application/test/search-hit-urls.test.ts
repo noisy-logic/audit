@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { createCalendar, createEvent } from "@audit/application/calendar/commands"
 import { uploadFile } from "@audit/application/files/commands"
 import { createTeam } from "@audit/application/identity/commands"
 import {
@@ -22,25 +21,6 @@ beforeAll(async () => {
   owner = await setupWorkspace(database)
   reader = await addPerson(database, owner, "Quokkaperson Reader", "member")
   const as = runAs(database, owner.actor)
-  const calendar = await as(
-    createCalendar.execute({ name: "Quokkacal", color: "#336699", teamId: null }),
-  )
-  const event = await as(
-    createEvent.execute({
-      calendarId: calendar.id,
-      title: "Quokkaevent review",
-      startsAt: new Date("2026-03-01T23:30:00Z"),
-      endsAt: new Date("2026-03-02T00:30:00Z"),
-      allDay: false,
-      timezone: "UTC",
-      rrule: null,
-      location: "",
-      description: null,
-      attendees: [],
-      reminders: [],
-    }),
-  )
-  ids.event = event.eventId
   const team = await as(createTeam.execute({ name: "Quokkateam", slug: "quokkateam" }))
   ids.team = team
   const project = await as(
@@ -73,12 +53,6 @@ const urlOf = async (q: string, types: string) => {
 }
 
 describe("where a search hit opens", () => {
-  test("an event opens its details on its day", async () => {
-    expect(await urlOf("Quokkaevent", "event")).toEqual([
-      ["event", `/calendar?event=${ids.event}&date=2026-03-01`],
-    ])
-  })
-
   test("a person opens the conversation with them", async () => {
     expect(await urlOf("Quokkaperson", "user")).toEqual([["user", `/dm/${reader.userId}`]])
   })
@@ -107,8 +81,7 @@ describe("where a search hit opens", () => {
     ])
   })
 
-  test("a calendar opens the calendar page and a board its project's board", async () => {
-    expect(await urlOf("Quokkacal", "calendar")).toEqual([["calendar", "/calendar"]])
+  test("a board opens its project's board", async () => {
     expect(await urlOf("Quokkaboard", "board")).toEqual([["board", "/p/QHIT/board"]])
   })
 

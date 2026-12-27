@@ -30,6 +30,7 @@ import {
   type ComponentManifest,
   isBuiltInFeatureId,
   isReservedComponentId,
+  keepsBareNames,
 } from "@audit/domain/components/manifest"
 import type {
   ComponentConsent,
@@ -391,6 +392,12 @@ const installPackage = (
     // A boot component (an auth provider) runs before anyone can sign in: only the image's own.
     if (manifest.phase === "boot" && source !== "bundled") {
       return yield* failed(`${manifest.name} loads before sign-in; only bundled packages may`)
+    }
+    // Bare item and notification names are those of a built-in feature's stored rows.
+    if (keepsBareNames(manifest) && source !== "bundled") {
+      return yield* failed(
+        `${manifest.name} keeps a built-in feature's names; only bundled packages may`,
+      )
     }
     const store = yield* ComponentStore
     const runtime = yield* ComponentRuntime

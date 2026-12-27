@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { CALENDAR_API, api, enableCalendar, randomProjectKey, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -13,6 +13,9 @@ interface CalendarList {
   readonly calendars?: ReadonlyArray<CalendarSummary>
 }
 
+// A fresh workspace has the calendar installed but off.
+test.beforeEach(({ page }) => enableCalendar(page.request))
+
 test("editing a recurring event for all occurrences shows the new title", async ({ page }) => {
   const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
@@ -24,7 +27,7 @@ test("editing a recurring event for all occurrences shows the new title", async 
   const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
     page.request,
     "GET",
-    "/api/calendars",
+    `${CALENDAR_API}/calendars`,
   )
   const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
   const calendar = calendars.find((c) => c.projectId === project.id)
@@ -34,8 +37,7 @@ test("editing a recurring event for all occurrences shows the new title", async 
   const start = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000)
   const end = new Date(start.getTime() + 60 * 60 * 1000)
   const title = unique("Weekly sync")
-  await api(page.request, "POST", `/api/calendars/${calendar.id}/events`, {
-    calendarId: calendar.id,
+  await api(page.request, "POST", `${CALENDAR_API}/calendars/${calendar.id}/events`, {
     title,
     startsAt: start.toISOString(),
     endsAt: end.toISOString(),
@@ -48,7 +50,7 @@ test("editing a recurring event for all occurrences shows the new title", async 
     reminders: [],
   })
 
-  await page.goto(`/p/${key}/calendar`)
+  await page.goto(`/x/calendar/?project=${key}`)
   await page.getByText(title).first().click()
   // The event opens in its details sheet; editing is one step further.
   await page.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).click()
@@ -76,7 +78,7 @@ test("the calendar follows the dark theme from the account menu", async ({ page 
   await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click()
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
 
-  await page.goto("/calendar")
+  await page.goto("/x/calendar/")
   const wrapper = page.locator("[data-calendar-board]").first()
   await expect(wrapper).toBeVisible()
 
@@ -104,15 +106,14 @@ test("the calendar board is built once, after its calendars load", async ({ page
   const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
     page.request,
     "GET",
-    "/api/calendars",
+    `${CALENDAR_API}/calendars`,
   )
   const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
   const calendar = calendars[0]
   if (calendar === undefined) throw new Error("no calendar for the owner")
   const start = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000)
   const title = unique("Board event")
-  await api(page.request, "POST", `/api/calendars/${calendar.id}/events`, {
-    calendarId: calendar.id,
+  await api(page.request, "POST", `${CALENDAR_API}/calendars/${calendar.id}/events`, {
     title,
     startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
@@ -141,14 +142,14 @@ test("the calendar board is built once, after its calendars load", async ({ page
   // Answer the calendar list only after the events: a board mounted before its calendars
   // arrive is then always on screen, and rebuilt, by the time they do.
   const eventsAnswered = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/events",
+    (response) => new URL(response.url()).pathname === `${CALENDAR_API}/events`,
   )
-  await page.route("**/api/calendars", async (route) => {
+  await page.route("**/api/components/calendar/calendars", async (route) => {
     await eventsAnswered
     await route.continue()
   })
 
-  await page.goto("/calendar")
+  await page.goto("/x/calendar/")
   // Events reach the board only once the calendars are known, so the final board is in place.
   // Attached, not visible: earlier runs' events share the hour and can squeeze this chip's text.
   await expect(page.locator("[data-calendar-board]").getByText(title).first()).toBeAttached()
@@ -159,7 +160,7 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
   const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
     page.request,
     "GET",
-    "/api/calendars",
+    `${CALENDAR_API}/calendars`,
   )
   const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
   const calendar = calendars[0]
@@ -170,9 +171,8 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
   const event = await api<{ readonly eventId: string }>(
     page.request,
     "POST",
-    `/api/calendars/${calendar.id}/events`,
+    `${CALENDAR_API}/calendars/${calendar.id}/events`,
     {
-      calendarId: calendar.id,
       title: linkedTitle,
       startsAt: start.toISOString(),
       endsAt: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
@@ -186,7 +186,7 @@ test("an event link opens the event dialog on the calendar", async ({ page }) =>
     },
   )
 
-  await page.goto(`/calendar?event=${event.eventId}`)
+  await page.goto(`/x/calendar/?event=${event.eventId}`)
   // The link opens the event in its details sheet.
   await expect(page.getByRole("dialog").getByRole("heading", { name: linkedTitle })).toBeVisible()
 })
@@ -229,7 +229,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       const listed = await api<CalendarList | ReadonlyArray<CalendarSummary>>(
         page.request,
         "GET",
-        "/api/calendars",
+        `${CALENDAR_API}/calendars`,
       )
       const calendars = Array.isArray(listed) ? listed : ((listed as CalendarList).calendars ?? [])
       const calendar = calendars[0]
@@ -242,9 +242,8 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       const event = await api<{ readonly eventId: string }>(
         page.request,
         "POST",
-        `/api/calendars/${calendar.id}/events`,
+        `${CALENDAR_API}/calendars/${calendar.id}/events`,
         {
-          calendarId: calendar.id,
           title,
           startsAt: `${date}T12:00:00.000Z`,
           endsAt: `${date}T13:00:00.000Z`,
@@ -258,7 +257,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
         },
       )
 
-      await page.goto(`/calendar?view=${view}&date=${date}`)
+      await page.goto(`/x/calendar/?view=${view}&date=${date}`)
       const chip = page
         .locator("[data-calendar-board]")
         .getByRole("button", { name: new RegExp(`^${title}, `) })
@@ -269,7 +268,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       // Mouse: a click on a menu item used to reach the grid and open New event.
       await chip.click({ button: "right" })
       await page.getByRole("menuitem", { name: "Copy link", exact: true }).click()
-      await expect.poll(copied).toContain(`/calendar?event=${event.eventId}`)
+      await expect.poll(copied).toContain(`/x/calendar/?event=${event.eventId}`)
       await chip.click({ button: "right" })
       await page.getByRole("menuitem", { name: "Open", exact: true }).click()
       await expect(details).toBeVisible()
@@ -284,7 +283,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       await expect(copyItem).toBeVisible()
       await expect(details).toHaveCount(0)
       await copyItem.tap()
-      await expect.poll(copied).toContain(`/calendar?event=${event.eventId}`)
+      await expect.poll(copied).toContain(`/x/calendar/?event=${event.eventId}`)
       await expect(newEvent).toHaveCount(0)
       await longPress(page, chip)
       await page.getByRole("menuitem", { name: "Open", exact: true }).tap()
@@ -310,7 +309,7 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
     })
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/calendar?new=1")
+  await page.goto("/x/calendar/?new=1")
   const dialog = page.getByRole("dialog")
   const title = dialog.getByRole("textbox", { name: "Title", exact: true })
   await expect(title).toBeFocused()
@@ -367,7 +366,7 @@ test("the agenda's toolbar fits on one row at 1440 px, with the calendar list op
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/calendar?view=agenda&date=2026-12-24")
+  await page.goto("/x/calendar/?view=agenda&date=2026-12-24")
   const today = page.getByRole("button", { name: "Today", exact: true })
   const create = page.getByRole("button", { name: "New event", exact: true })
   await expect(create).toBeVisible()

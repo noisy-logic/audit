@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import {
+  CALENDAR_API,
+  OWNER_STATE,
+  api,
+  enableCalendar,
+  randomProjectKey,
+  unique,
+} from "./helpers.ts"
 
 // Rows of the cross-reference review that no other spec covered: links from chat, event
 // descriptions and doc comments recorded as backlinks and listed with a label, a task's "Linked
@@ -50,6 +57,7 @@ const backlinksOf = (page: Page, id: string) =>
 test("links from chat, an event description and a doc comment are backlinks with a label", async ({
   page,
 }) => {
+  await enableCalendar(page.request)
   const { key, project, target } = await setup(page)
   const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
     name: unique("matrix room").toLowerCase().replaceAll(" ", "-"),
@@ -62,14 +70,13 @@ test("links from chat, an event description and a doc comment are backlinks with
   const calendars = await api<ReadonlyArray<{ readonly id: string; readonly projectId: string }>>(
     page.request,
     "GET",
-    "/api/calendars",
+    `${CALENDAR_API}/calendars`,
   )
   const calendar = calendars.find((c) => c.projectId === project.id)
   if (calendar === undefined) throw new Error("project calendar was not created")
   const start = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000)
   const eventTitle = unique("Matrix event")
-  await api(page.request, "POST", `/api/calendars/${calendar.id}/events`, {
-    calendarId: calendar.id,
+  await api(page.request, "POST", `${CALENDAR_API}/calendars/${calendar.id}/events`, {
     title: eventTitle,
     description: richDoc({
       type: "mention",

@@ -1,0 +1,80 @@
+{
+  "manifestVersion": 2,
+  "id": "calendar",
+  "name": "Calendar",
+  "version": "1.0.0",
+  "description": {
+    "en": "Calendars for people, teams and projects: events that repeat, invitations, reminders, links to tasks and docs, and an iCal feed.",
+    "es": "Calendarios para personas, equipos y proyectos: eventos que se repiten, invitaciones, recordatorios, enlaces a tareas y documentos, y un feed iCal.",
+    "pt-BR": "Calendários para pessoas, equipes e projetos: eventos recorrentes, convites, lembretes, links para tarefas e documentos e um feed iCal."
+  },
+  "author": "audit",
+  "license": "Apache-2.0",
+  "icon": "calendar",
+  "engines": { "audit": ">=2.1.0 <4" },
+  "server": "dist/server.js",
+  "migrations": "migrations",
+  "permissions": ["members.read", "content.read", "content.write", "notifications"],
+  "contributes": {
+    "itemTypes": [
+      {
+        "name": "calendar",
+        "title": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" },
+        "icon": "calendar",
+        "container": true,
+        "searchable": true,
+        "bare": true
+      },
+      {
+        "name": "event",
+        "title": { "en": "Event", "es": "Evento", "pt-BR": "Evento" },
+        "icon": "calendar-clock",
+        "searchable": true,
+        "bare": true
+      }
+    ],
+    "notifications": [
+      {
+        "kind": "event_invited",
+        "title": {
+          "en": "Invited to an event",
+          "es": "Invitación a un evento",
+          "pt-BR": "Convite para um evento"
+        },
+        "bare": true
+      },
+      {
+        "kind": "event_changed",
+        "title": {
+          "en": "An event you are invited to changed",
+          "es": "Cambió un evento al que te invitaron",
+          "pt-BR": "Mudou um evento para o qual você foi convidado"
+        },
+        "bare": true
+      },
+      {
+        "kind": "event_reminder",
+        "title": {
+          "en": "Event reminders",
+          "es": "Recordatorios de eventos",
+          "pt-BR": "Lembretes de eventos"
+        },
+        "bare": true
+      }
+    ],
+    "events": {
+      "subscribe": [{ "type": "ProjectChanged", "durable": true }],
+      "emit": ["event.changed", "calendar.changed"]
+    },
+    "jobs": [{ "name": "reminder" }],
+    "seed": true,
+    "aliases": [{ "path": "/ical/:file" }, { "path": "/calendar" }, { "path": "/p/:key/calendar" }],
+    "personalData": [
+      { "table": "feed_tokens", "column": "user_id" },
+      { "table": "event_attendees", "column": "principal_id" },
+      { "table": "reminders_sent", "column": "user_id" }
+    ],
+    "sessionlessAccess": [{ "table": "feed_tokens", "column": "user_id" }],
+    "itemLinks": [{ "table": "events", "parent": "recurrence_parent_id", "child": "id" }]
+  }
+}

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { createCalendar, createEvent, deleteCalendar } from "@audit/application/calendar/commands"
 import * as chat from "@audit/application/chat/commands"
 import { createProject } from "@audit/application/projects/commands"
 import { listTrail } from "@audit/application/trail-queries"
 import type { TrailEvent } from "@audit/domain/trail/schema"
+import { calendarEvent, deleteCalendarItem, personalCalendar } from "@audit/testkit/calendar-items"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 
@@ -52,33 +52,10 @@ beforeAll(async () => {
   )(createProject.execute({ key: "TRAILV", name: "Trail view", visibility: "workspace" }))
   projectId = project.id
 
-  const calendar = await runAs(
-    database,
-    owner.actor,
-  )(createCalendar.execute({ name: "Therapy", color: "#336699", teamId: null }))
-  const event = await runAs(
-    database,
-    owner.actor,
-  )(
-    createEvent.execute({
-      calendarId: calendar.id,
-      title: "Session with Dr. Who",
-      startsAt: new Date("2026-03-01T15:00:00Z"),
-      endsAt: new Date("2026-03-01T16:00:00Z"),
-      allDay: false,
-      timezone: "UTC",
-      rrule: null,
-      location: "",
-      description: null,
-      attendees: [],
-      reminders: [],
-    }),
-  )
-  const gone = await runAs(
-    database,
-    owner.actor,
-  )(createCalendar.execute({ name: "Job hunt", color: "#336699", teamId: null }))
-  await runAs(database, owner.actor)(deleteCalendar.execute({ calendarId: gone.id }))
+  const calendar = await personalCalendar(database, owner, "Therapy")
+  const event = await calendarEvent(database, owner, calendar, "Session with Dr. Who")
+  const gone = await personalCalendar(database, owner, "Job hunt")
+  await deleteCalendarItem(database, owner, gone)
 
   const dm = await runAs(database, owner.actor)(chat.openDm.execute({ userIds: [mia.userId] }))
   const message = await runAs(
@@ -92,7 +69,7 @@ beforeAll(async () => {
   // A purged message leaves no entity behind; its rows still name the DM in their details.
   await database.superuser`delete from entities where id = ${purged.id}`
 
-  privateIds = [calendar.id, event.eventId, gone.id, dm.id, message.id, purged.id]
+  privateIds = [calendar, event, gone, dm.id, message.id, purged.id]
 }, 120_000)
 
 afterAll(() => database.drop())

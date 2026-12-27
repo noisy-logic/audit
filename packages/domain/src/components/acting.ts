@@ -22,6 +22,7 @@ export const COMPONENT_COMMANDS: Readonly<Record<string, true>> = {
   "component.item.grant": true,
   "component.item.revoke": true,
   "component.item.record": true,
+  "component.item.references": true,
   "component.notify": true,
   "component.trail": true,
   "component.delegation.revoke": true,

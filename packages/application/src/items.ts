@@ -11,13 +11,12 @@
  */
 import {
   COMPONENT_ENTITY_TYPE,
-  type ComponentEntityType,
   componentEntityType,
   type EntityType,
+  FEATURE_ENTITY_TYPE,
 } from "@audit/domain/entity"
 import { ValidationError } from "@audit/domain/errors"
 import type { EntityId } from "@audit/domain/ids"
-import type { ComponentNotificationKind } from "@audit/domain/notifications/schema"
 import { Context, Effect, Layer, Schema } from "effect"
 
 /** Where an item opens and what it shows besides its title. */
@@ -155,10 +154,14 @@ export const itemRoutes = (items: ReadonlyArray<{ readonly id: string; readonly 
     return new Map<string, ItemRoute>(routes.flat().map((route) => [route.id, route]))
   })
 
-/** A component's entity type as it declares it; the registry names it `<component id>:<name>`. */
+/**
+ * A component's entity type as it declares it; the registry names it `<component id>:<name>`, or
+ * `<name>` alone when it is `bare` (checked against core's own names by the manifest).
+ */
 export interface ItemTypeDeclaration {
   /** Lowercase letters, digits and `_`, starting with a letter. */
   readonly name: string
+  readonly bare: boolean
   /** Grants on it flow down to the items under it, as on a board or a channel. */
   readonly container: boolean
   readonly linkable: boolean
@@ -167,7 +170,7 @@ export interface ItemTypeDeclaration {
 
 /** A registry row: a type and what core does with it. */
 export interface EntityTypeRow {
-  readonly type: ComponentEntityType
+  readonly type: EntityType
   readonly container: boolean
   readonly linkable: boolean
   readonly searchable: boolean
@@ -191,7 +194,7 @@ export interface ItemTypeStoreShape {
   /** Adds `componentId`'s notification kinds; existing ones stay. */
   readonly registerNotificationKinds: (
     componentId: string,
-    kinds: ReadonlyArray<ComponentNotificationKind>,
+    kinds: ReadonlyArray<string>,
   ) => Effect.Effect<void>
   /**
    * The component a registered notification kind belongs to (`null` for core's), or `undefined`
@@ -200,16 +203,18 @@ export interface ItemTypeStoreShape {
   readonly findActiveNotificationKind: (
     kind: string,
   ) => Effect.Effect<{ readonly componentId: string | null } | undefined>
+  /** Linkable item types (not containers) of the components that run: an event, say. */
+  readonly linkableComponentItems: () => Effect.Effect<ReadonlyArray<EntityType>>
 }
 
 export class ItemTypeStore extends Context.Service<ItemTypeStore, ItemTypeStoreShape>()(
   "@audit/application/ItemTypeStore",
 ) {}
 
-/** `<component id>:<name>`, refused unless it has the registry's shape. */
-const componentName = (componentId: string, name: string) => {
-  const full = componentEntityType(componentId, name)
-  return COMPONENT_ENTITY_TYPE.test(full)
+/** `<component id>:<name>` (or a bare `<name>`), refused unless it has the registry's shape. */
+const componentName = (componentId: string, name: string, bare: boolean) => {
+  const full = bare ? name : componentEntityType(componentId, name)
+  return (bare ? FEATURE_ENTITY_TYPE : COMPONENT_ENTITY_TYPE).test(full)
     ? Effect.succeed(full)
     : Effect.fail(
         new ValidationError({
@@ -226,7 +231,7 @@ export const registerComponentItemTypes = (
 ) =>
   Effect.gen(function* () {
     const rows = yield* Effect.forEach(declarations, (declaration) =>
-      Effect.map(componentName(componentId, declaration.name), (type) => ({
+      Effect.map(componentName(componentId, declaration.name, declaration.bare), (type) => ({
         type,
         container: declaration.container,
         linkable: declaration.linkable,
@@ -240,10 +245,12 @@ export const registerComponentItemTypes = (
 /** Registers a component's notification kinds (`<component id>:<name>`) in `notification_kinds`. */
 export const registerComponentNotificationKinds = (
   componentId: string,
-  names: ReadonlyArray<string>,
+  names: ReadonlyArray<{ readonly kind: string; readonly bare: boolean }>,
 ) =>
   Effect.gen(function* () {
-    const kinds = yield* Effect.forEach(names, (name) => componentName(componentId, name))
+    const kinds = yield* Effect.forEach(names, ({ kind, bare }) =>
+      componentName(componentId, kind, bare),
+    )
     if (kinds.length === 0) return
     yield* (yield* ItemTypeStore).registerNotificationKinds(componentId, kinds)
   })

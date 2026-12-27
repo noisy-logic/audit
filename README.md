@@ -26,8 +26,11 @@ until it lands, the server shows a page saying so in the browser, and the API wo
   versions and backlinks.
 - **Chat**: public and private channels, DMs and group DMs, threads, pins, and messages turned into
   tasks.
-- **Calendars**: personal and project calendars, recurrence, attendees with RSVP, reminders, `.ics`
-  import and export, and iCal feeds.
+- **Calendar**, a component that comes with the server (on where it was used, else the owner turns
+  it on): personal, team and project calendars, recurrence, invitations with RSVP, reminders,
+  `.ics` import and export, and a private iCal feed per person.
+- **Components**: Mail and Calendar today; add your own with the
+  [component guide](docs/components/index.md).
 - **Inbox and search**: notifications by push and email with quiet hours; a command palette and
   full-text search across everything you can see.
 - **Administration**: roles and teams, two-factor authentication and passkeys, a hash-chained audit

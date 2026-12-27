@@ -132,11 +132,18 @@ export const componentSchemasLayer = Layer.effect(
                     where id = ${id}`
                   return { _tag: "Refused", reason, first: true }
                 }
+                // No schema: nothing was moved, or it was purged since it was adopted (its schema
+                // went with the moved data). It comes as a fresh install, every migration to run,
+                // and its rule has no data to find.
+                const [schema] = await tx<{ moved: boolean }[]>`
+                  select to_regnamespace(${componentSchemaName(id)}) is not null as moved`
+                const moved = schema?.moved === true
                 const enabled =
                   typeof adoption.enabled === "boolean"
                     ? adoption.enabled
-                    : (await tx.unsafe<{ enabled: boolean }[]>(adoption.enabled))[0]?.enabled ===
-                      true
+                    : moved &&
+                      (await tx.unsafe<{ enabled: boolean }[]>(adoption.enabled))[0]?.enabled ===
+                        true
                 await tx`
                   insert into public.components
                     (id, version, name, manifest, package, sha256, size, status, source, adopted_at,
@@ -144,7 +151,7 @@ export const componentSchemasLayer = Layer.effect(
                   values (${id}, ${row.manifest.version}, ${row.manifest.name},
                     ${row.manifest}, ${row.bytes}, ${row.sha256}, ${row.bytes.byteLength},
                     ${enabled ? "enabled" : "disabled"}, 'bundled', now(), false)`
-                for (const name of adoption.baseline) {
+                for (const name of moved ? adoption.baseline : []) {
                   const file = adoption.files.find((candidate) => candidate.name === name)
                   if (file === undefined) throw new Error(`${id} has no migration ${name}`)
                   await tx`

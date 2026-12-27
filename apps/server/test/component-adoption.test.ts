@@ -83,11 +83,10 @@ const adopt = (db: TestDatabase, adoptions: ReadonlyArray<Adoption>) => {
 beforeAll(async () => {
   ;[upgraded, fresh] = await Promise.all([makeTestDatabase(), makeTestDatabase()])
   for (const db of [upgraded, fresh]) await mkdir(db.config.componentsDir, { recursive: true })
-  const file = await buildMemo(upgraded.config.componentsDir)
+  await buildMemo(upgraded.config.componentsDir)
   await buildMemo(fresh.config.componentsDir)
   adoption = {
     componentId: "memo",
-    bundle: file,
     baseline: ["0001_init.sql"],
     enabled: "select exists (select 1 from component_memo.memos) as enabled",
   }
@@ -152,14 +151,14 @@ test("a component with nothing to take over starts disabled, and one missing its
   const empty = await makeTestDatabase()
   try {
     await mkdir(empty.config.componentsDir, { recursive: true })
-    const file = await buildMemo(empty.config.componentsDir)
+    await buildMemo(empty.config.componentsDir)
     await empty.superuser.unsafe(`create schema component_memo; ${inSchema("component_memo")}`)
-    expect(await adopt(empty, [{ ...adoption, bundle: file }])).toEqual(["memo"])
+    expect(await adopt(empty, [adoption])).toEqual(["memo"])
     const [row] = await empty.superuser`select status from public.components where id = 'memo'`
     expect(row).toEqual({ status: "disabled" })
-    await expect(
-      adopt(empty, [{ ...adoption, componentId: "other", bundle: "other-1.0.0.zip" }]),
-    ).rejects.toThrow("not in the bundled components folder")
+    await expect(adopt(empty, [{ ...adoption, componentId: "other" }])).rejects.toThrow(
+      "No other-<version>.zip is in the bundled components folder",
+    )
   } finally {
     await empty.drop()
   }
@@ -206,12 +205,12 @@ test("someone else's package holding the id is refused loudly, and the start goe
   const held = await makeTestDatabase()
   try {
     await mkdir(held.config.componentsDir, { recursive: true })
-    const file = await buildMemo(held.config.componentsDir)
+    await buildMemo(held.config.componentsDir)
     await held.superuser.unsafe(`create schema component_memo; ${inSchema("component_memo")}`)
     await held.superuser`
       insert into public.components (id, version, name, manifest, package, sha256, size, status, source)
       values ('memo', '0.1.0', 'Memo', '{}', '\\x00', 'x', 1, 'enabled', 'upload')`
-    const memoAdoption = { ...adoption, bundle: file }
+    const memoAdoption = adoption
     expect(await adopt(held, [memoAdoption])).toEqual([])
     expect(await adopt(held, [memoAdoption])).toEqual([])
     const [row] = await held.superuser`

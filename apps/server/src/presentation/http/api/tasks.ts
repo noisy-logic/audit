@@ -9,7 +9,6 @@ export const tasksHandlers: GroupHandlers<"tasks", ServerServices> = {
   boardColumn: ({ params, query }) =>
     taskQueries.boardColumnTasks(params.boardId, params.columnId, query),
   list: ({ params, query }) => taskQueries.listTasks(params.projectId, query),
-  calendar: ({ params, query }) => taskQueries.calendarItems(params.projectId, query),
   mine: () => taskQueries.myTasks(),
   get: ({ params }) => taskQueries.taskDetail(params.taskId),
   byNumber: ({ params }) => taskQueries.taskByNumber(params.projectId, params.number),

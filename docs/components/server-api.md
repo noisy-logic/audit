@@ -161,9 +161,38 @@ What a new project gets (a calendar of its own, say) is made on a durable `Proje
 that existed before it was installed, so the handler must be idempotent.
 
 - `host.items.create(as, { type, title, parentId, restricted? })` returns the new id.
-- `host.items.update`, `remove`, `grant`, `revoke` change one; `host.items.record(as, itemId,
-  action, details)` adds to its history; `host.items.reindex(ids)` asks search to read `index`
-  again.
+  `parentId: null` makes a container of its own outside any project (a person's calendar): any
+  active member may start one, and nobody reads it until the component grants it (as `host.self`,
+  in the same `host.transaction`).
+- `host.items.update(as, itemId, patch, { version? })` changes one and returns its new version;
+  with `version`, a change made from another version is refused with a `Conflict`. An empty patch
+  only marks it changed (search reads `index` again). `remove` bins one with what lies under it
+  (a calendar's events); `grant` and `revoke` change one;
+  `host.items.record(as, itemId, action, details)` adds to its history; `host.items.reindex(ids)`
+  asks search to read `index` again.
+- `host.items.create` may take `creatorOf: itemId`, another of its own items: the new item keeps
+  that item's creator instead of the person acting (the part of a series someone else splits off
+  stays its creator's, who may still delete it). `host.items.titled(type, titles)` lists its own
+  live items of a type by their lowercase title, at most 100 titles at once: what `named` answers
+  from.
+- `host.items.details(ids)` reads its own items back as core keeps them, deleted ones too: title,
+  version, creator and dates, at most 1,000 per call. Show them only to people `readableSql` or
+  `readable` lets see them.
+- `host.references.set(as, itemId, "scheduled_for", targetIds)` sets which tasks, docs or threads
+  one of its items is scheduled for; the targets show it among their backlinks. A target the
+  person cannot read is never removed. Also in `host.transaction` as `tx.references.set`.
+- `host.richText.mask(userId, texts)` gives rich text as a person may see it (links to things
+  they may not read lose their title); `host.richText.store(as, text, previous?)` checks and
+  cleans what a person wrote and puts back the titles they could not see from `previous`.
+- `host.tasks.due(userId, { from, to, projectId? })` lists the tasks a person sees that are due
+  in the window (at most a year), for a calendar.
+- `host.people.team(teamId)` answers a live team's scope (`projectId`, `null` for a workspace
+  team). `host.people.holds` also takes core's workspace permissions by name (`teams.manage`).
+- `host.people.exports(fn)` adds sections of its own to a person's export of their data while it
+  runs; `fn(userId)` answers JSON, only what that person may see.
+- A bundled component that takes over a built-in feature keeps its bare names:
+  `itemTypes[].bare` and `notifications[].bare` in the [manifest](manifest.md). A notification
+  of a bare kind names its item (`itemId`).
 - `host.items.get(userId, itemId)` reads any item as a person may see it (its type, title, parent
   and project), or `null`. `host.items.readable(userId, ids)` filters many at once.
 - `host.references.from` and `to`, and `host.tags.of`, read links and tags as a person may see
@@ -171,7 +200,9 @@ that existed before it was installed, so the handler must be idempotent.
 
 Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`,
 `create`, `update`, `move`, `comment`), `host.docs` (`get`, `create`, `rename`), `host.chat`
-(`post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
+(`get`, `post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
+`host.chat.get` answers a message's channel and the root of the thread it replies in
+(`threadRootId`, `null` for a message that is not a reply).
 
 `host.tasks.update` and `move` take an optional `{ reason }` that the task's history shows with
 the change: `{ text, link? }`, where `text` is a localized text that may contain `{link}` and
@@ -212,7 +243,7 @@ await host.tasks.move(person, taskId, doneColumnId, {
 - `host.trail.record({ action, as, details })` writes the audit log.
 - `host.search.provide(fn)` gives its own search results; `host.search.rank(fn)` ranks core's.
 - `host.cli.command(name, fn)` adds `audit component <id> <name>`; `host.seed(fn)` adds demo
-  data.
+  data: `fn(owner)` acts as the workspace's owner, and runs only while the component is enabled.
 
 ### Durable events
 

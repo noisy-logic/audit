@@ -16,6 +16,7 @@
  * and the server starts without the feature.
  */
 import { CurrentActor } from "@audit/domain/actor"
+import { compareVersions, parseVersion, type Version } from "@audit/domain/components/semver"
 import { ValidationError } from "@audit/domain/errors"
 import { Effect } from "effect"
 import { Transactions } from "../shared/transactions.ts"
@@ -24,10 +25,11 @@ import { inspectPackage } from "./package.ts"
 import { ComponentBundles, ComponentSchemas, ComponentStore } from "./ports.ts"
 
 export interface Adoption {
-  /** The component's id, which its package's manifest must carry. */
+  /**
+   * The component's id, which its package's manifest must carry. Its package is the newest
+   * `<id>-<version>.zip` in the bundled components folder (`COMPONENTS_DIR`).
+   */
   readonly componentId: string
-  /** Its package in the bundled components folder (`COMPONENTS_DIR`), by file name. */
-  readonly bundle: string
   /** Its migrations the core migration already did by moving the feature's tables. */
   readonly baseline: ReadonlyArray<string>
   /**
@@ -35,6 +37,18 @@ export interface Adoption {
    * one row with a boolean `enabled` (such as whether the workspace holds any of its data).
    */
   readonly enabled: boolean | string
+}
+
+/** The newest `<id>-<version>.zip` among the bundled packages' file names, by its version. */
+export const bundleOf = (files: ReadonlyArray<string>, componentId: string): string | undefined => {
+  let best: { readonly file: string; readonly version: Version } | undefined
+  for (const file of files) {
+    if (!file.startsWith(`${componentId}-`) || !file.endsWith(".zip")) continue
+    const version = parseVersion(file.slice(componentId.length + 1, -".zip".length))
+    if (version === null) continue
+    if (best === undefined || compareVersions(version, best.version) > 0) best = { file, version }
+  }
+  return best?.file
 }
 
 /** Adopts each feature whose component has no row yet; returns the ids it adopted now. */
@@ -45,17 +59,19 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
     const store = yield* ComponentStore
     const transactions = yield* Transactions
     const adopted: Array<string> = []
+    const files = adoptions.length === 0 ? [] : yield* bundles.list()
     for (const adoption of adoptions) {
-      const file = yield* bundles.open(adoption.bundle)
-      if (file === undefined) {
+      const name = bundleOf(files, adoption.componentId)
+      const file = name === undefined ? undefined : yield* bundles.open(name)
+      if (name === undefined || file === undefined) {
         return yield* new ValidationError({
-          message: `${adoption.bundle} is not in the bundled components folder: ${adoption.componentId} cannot take over its data`,
+          message: `No ${adoption.componentId}-<version>.zip is in the bundled components folder: ${adoption.componentId} cannot take over its data`,
         })
       }
       const inspected = yield* inspectPackage(file, appVersion)
       if (inspected.manifest.id !== adoption.componentId) {
         return yield* new ValidationError({
-          message: `${adoption.bundle} is ${inspected.manifest.id}, not ${adoption.componentId}`,
+          message: `${name} is ${inspected.manifest.id}, not ${adoption.componentId}`,
         })
       }
       const outcome = yield* schemas.adopt(inspected, {

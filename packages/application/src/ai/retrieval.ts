@@ -45,7 +45,6 @@ const urlFor = (row: ChunkCandidate): string => {
       ? `/p/${row.project_key}/docs/${row.entity_id}`
       : `/docs/${row.entity_id}`
   if (row.type === "message" && row.channel_id !== null) return `/c/${row.channel_id}`
-  if (row.type === "event") return "/calendar"
   return "/"
 }
 

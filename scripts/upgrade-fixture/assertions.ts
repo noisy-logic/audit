@@ -163,20 +163,18 @@ const COUNTS: ReadonlyArray<{ readonly kind: string; readonly sql: string }> = [
   { kind: "pins", sql: "select count(*) as n from pins" },
   { kind: "saved_messages", sql: "select count(*) as n from saved_messages" },
   { kind: "thread_followers", sql: "select count(*) as n from thread_followers" },
-  { kind: "calendars", sql: "select count(*) as n from calendars" },
+  { kind: "calendars", sql: "select count(*) as n from component_calendar.calendars" },
   {
     kind: "events",
-    sql: "select case when recurrence_parent_id is not null then 'override' when rrule is not null then 'series' else 'single' end as g, count(*) as n from events group by 1",
+    sql: "select case when recurrence_parent_id is not null then 'override' when rrule is not null then 'series' else 'single' end as g, count(*) as n from component_calendar.events group by 1",
   },
   {
     kind: "event_attendees",
-    sql: "select principal_type as g, count(*) as n from event_attendees group by 1",
+    sql: "select principal_type as g, count(*) as n from component_calendar.event_attendees group by 1",
   },
-  { kind: "event_reminders", sql: "select count(*) as n from event_reminders" },
-  {
-    kind: "ical_tokens",
-    sql: "select count(*) as n from user_profiles where ical_token_hash is not null",
-  },
+  { kind: "event_reminders", sql: "select count(*) as n from component_calendar.event_reminders" },
+  // The feed addresses, which moved from `user_profiles.ical_token_hash` with the calendar.
+  { kind: "ical_tokens", sql: "select count(*) as n from component_calendar.feed_tokens" },
   { kind: "ai_settings", sql: "select count(*) as n from ai_settings" },
   { kind: "ai_providers", sql: "select count(*) as n from ai_providers" },
   { kind: "ai_conversations", sql: "select count(*) as n from ai_conversations" },
@@ -357,7 +355,7 @@ const readPerson = async (
   for (const [from, to] of eventWindows(cutoff)) {
     const list = await session.call<ReadonlyArray<CalendarEvent>>(
       "GET",
-      `/api/events?from=${from?.toISOString()}&to=${to?.toISOString()}`,
+      `/api/components/calendar/events?from=${from?.toISOString()}&to=${to?.toISOString()}`,
     )
     for (const event of list) events.push(`${event.title} @ ${event.startsAt}`)
   }
@@ -368,7 +366,7 @@ const readPerson = async (
     lists: {
       projects: names(await session.call("GET", "/api/projects")),
       channels: names(await session.call("GET", "/api/chat/channels")),
-      calendars: names(await session.call("GET", "/api/calendars")),
+      calendars: names(await session.call("GET", "/api/components/calendar/calendars")),
       spaceDocs: names(space),
       events: events.toSorted(),
     },

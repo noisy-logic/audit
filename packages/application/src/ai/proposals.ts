@@ -6,7 +6,7 @@
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { AiProposal } from "@audit/domain/ai/schema"
-import { Conflict, Forbidden, NotFound } from "@audit/domain/errors"
+import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import { EntityId, type UserId } from "@audit/domain/ids"
 import { type AiConversationId } from "@audit/domain/ai/ids"
 import { defineJob } from "../shared/jobs.ts"
@@ -57,9 +57,22 @@ const actingPerson = (action: string) =>
 
 const actingUser = (action: string) => Effect.map(actingPerson(action), (actor) => actor.userId)
 
+/**
+ * Commands proposals stored by an earlier version may name, which the assistant no longer runs:
+ * such a proposal still loads, and accepting it is refused with the reason.
+ */
+const RETIRED_COMMANDS: Readonly<Record<string, string>> = {
+  "event.create":
+    "The assistant can no longer create calendar events: the calendar is a component now. Create the event in the calendar.",
+}
+
 /** Runs a stored proposal's command in the current actor's context. */
 export const runStored = (row: { readonly command: string; readonly input: unknown }) => {
   const entry = proposalCommands.find((item) => item.name === row.command)
+  const retired = RETIRED_COMMANDS[row.command]
+  if (entry === undefined && retired !== undefined) {
+    return Effect.fail(new ValidationError({ message: retired, field: "command" }))
+  }
   return entry === undefined
     ? Effect.die(`unknown proposal command ${row.command}`)
     : entry.run(row.input)

@@ -6,7 +6,6 @@
  */
 import type { DocId } from "@audit/domain/ids"
 import { Effect } from "effect"
-import type { CalendarItems, CalendarReads, CalendarStore } from "../calendar/ports.ts"
 import { defineFeature } from "../features.ts"
 import type { GraphReads } from "../graph/ports.ts"
 import { AI_DIGEST_CRON, aiDigestJob, runAiDigests } from "./digest.ts"
@@ -42,13 +41,8 @@ export type AssistantServices =
   | AiModels
   | AiProviderGateway
 
-/** What its tools act on besides core: calendar's and the graph's services. */
-export type AssistantRequirements =
-  | AssistantServices
-  | CalendarStore
-  | CalendarReads
-  | CalendarItems
-  | GraphReads
+/** What its tools act on besides core: the graph's services. */
+export type AssistantRequirements = AssistantServices | GraphReads
 
 /** Conversation retention runs daily at 05:00 UTC. */
 const AI_RETENTION_CRON = "0 5 * * *"

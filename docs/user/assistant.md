@@ -15,7 +15,6 @@ information through read tools:
 - search the workspace (documents are searched section by section, cut at headings; answers cite
   the section they used as a `[[Doc#Heading]]` link that opens at that heading)
 - list your tasks, get a task, get a document
-- list calendar events
 - say who you are
 
 Read tools return only what you could see yourself. If you later lose access to an item a past
@@ -59,7 +58,6 @@ Write tools never change data directly. They create a **proposal**:
 
 - create or update a task, move a task, assign a task
 - create a document, propose a document edit
-- create a calendar event
 - link entities, draft a message
 
 Proposals appear as pending. Approve to run the change with your permissions, or reject it.
@@ -90,7 +88,6 @@ document edit checks the links again with your permissions.
   without sending.
 - **Board**: backlog triage (suggested moves as proposals), summarize a column, break down a task
   into subtasks.
-- **Calendar**: suggest an agenda, summarize the week.
 
 ## Digest
 

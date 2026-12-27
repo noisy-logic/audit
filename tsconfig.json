@@ -24,9 +24,11 @@
     "packages/web-core",
     // Solid JSX and the DOM: checked with its own tsconfig.
     "packages/kit",
-    // Mail's browser modules: checked with apps/web.
+    // The components' browser modules: checked with apps/web.
     "components/mail/src/web",
     "components/mail/test/web",
+    "components/calendar/src/web",
+    "components/calendar/test/web",
     "apps/server/src/notify-messages.ts",
     "apps/server/src/permission-messages.ts"
   ]

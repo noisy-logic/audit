@@ -2,7 +2,6 @@ import { CurrentActor } from "@audit/domain/actor"
 import type { BoardId, ColumnId, ProjectId, TaskId } from "@audit/domain/ids"
 import {
   type BoardColumnQuery,
-  type CalendarQuery,
   ListTasksQuery,
   type ListTasksPageQuery,
   type Relation,
@@ -237,36 +236,6 @@ export const myTasks = () =>
     const cards = yield* toCards(yield* taskRows({ assigneeId: userId, open: true }))
     return [...cards].sort(
       (a, b) => compareDates(a.dueAt, b.dueAt) || b.updatedAt.getTime() - a.updatedAt.getTime(),
-    )
-  })
-
-export const calendarItems = (projectId: ProjectId, query: CalendarQuery) =>
-  Effect.gen(function* () {
-    const authz = yield* Authz
-    yield* authz.requireOn("project.read", projectId)
-    const conditions = yield* filterConditions(query)
-    const cards = yield* toCards(
-      yield* taskRows({
-        ...conditions,
-        projectId,
-        dueFrom: new Date(query.from),
-        dueTo: new Date(query.to),
-      }),
-    )
-    return cards.flatMap((card) =>
-      card.dueAt === null
-        ? []
-        : [
-            {
-              id: card.id,
-              key: card.key,
-              title: card.title,
-              dueAt: card.dueAt,
-              startAt: card.startAt,
-              columnCategory: card.columnCategory,
-              assignees: card.assignees,
-            },
-          ],
     )
   })
 

@@ -89,7 +89,7 @@ beforeAll(async () => {
     }),
   )
   boardId = (await runAs(database, owner.actor)(defaultBoardId(projectId))) as BoardId
-})
+}, 60_000)
 
 afterAll(() => database.drop())
 

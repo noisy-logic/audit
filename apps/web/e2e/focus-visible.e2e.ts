@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { api, enableCalendar, randomProjectKey, unique } from "./helpers.ts"
 
 /** Presses of Tab on each screen: through the skip link, the sidebar and into the page. */
 const TAB_STOPS = 45
@@ -45,6 +45,7 @@ const focusedWithoutIndicator = (page: Page) =>
   })
 
 test("every control reached with Tab shows that it has focus", async ({ page }) => {
+  await enableCalendar(page.request)
   const key = randomProjectKey()
   const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {
     key,
@@ -60,7 +61,7 @@ test("every control reached with Tab shows that it has focus", async ({ page }) 
     "/",
     `/p/${key}/board`,
     "/chat",
-    "/calendar",
+    "/x/calendar/",
     `/docs/${doc.id}`,
     "/admin/members",
     "/settings/profile",

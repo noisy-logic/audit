@@ -1,0 +1,22 @@
+{
+  "name": "@audit/component-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@audit/component-sdk": "workspace:*",
+    "@tanstack/query-core": "5.108.0",
+    "rrule-temporal": "2.3.0",
+    "temporal-polyfill": "1.0.8"
+  },
+  "devDependencies": {
+    "@audit/application": "workspace:*",
+    "@audit/domain": "workspace:*",
+    "@audit/editor": "workspace:*",
+    "@audit/infrastructure": "workspace:*",
+    "@audit/server": "workspace:*",
+    "@audit/testkit": "workspace:*",
+    "effect": "4.1.4"
+  }
+}

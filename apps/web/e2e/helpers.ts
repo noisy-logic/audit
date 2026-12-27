@@ -47,6 +47,17 @@ export const api = async <T>(
   return (await response.json()) as T
 }
 
+/** The bundled calendar's routes. */
+export const CALENDAR_API = "/api/components/calendar"
+
+/**
+ * Turns the bundled calendar on as the owner: a fresh workspace has it installed but off. Turning
+ * it on again when it already is changes nothing.
+ */
+export const enableCalendar = async (request: APIRequestContext): Promise<void> => {
+  await api(request, "POST", "/api/admin/components/calendar/enable", { password: OWNER.password })
+}
+
 /** Signs the browser in through the login form and waits for the app shell. */
 export const signIn = async (page: Page, email: string, password: string) => {
   await page.goto("/login")

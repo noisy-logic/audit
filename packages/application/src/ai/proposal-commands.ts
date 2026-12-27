@@ -7,7 +7,6 @@ import type { Conflict, Forbidden, NotFound, RateLimited, Unauthorized } from "@
 import { ValidationError } from "@audit/domain/errors"
 import { Effect, Schema } from "effect"
 import { applyDocEdit, createDoc } from "../docs/commands.ts"
-import { createEvent } from "../calendar/commands.ts"
 import { postMessage } from "../chat/commands.ts"
 import { createTask, linkTask, moveTask, updateTask } from "../tasks/commands.ts"
 import { linkUnlinkedMention } from "../graph/unlinked.ts"
@@ -52,6 +51,5 @@ export const proposalCommands: ReadonlyArray<RunnableCommand> = [
   runnable("doc.edit.apply", applyDocEdit),
   runnable("doc.mention.link", linkUnlinkedMention),
   runnable("doc.upkeep.apply", applyUpkeepEdit),
-  runnable("event.create", createEvent),
   runnable("message.post", postMessage),
 ]

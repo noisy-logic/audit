@@ -12,6 +12,14 @@ services and links are accepted, names and sizes are checked, routes time out, j
 hooks run in order with their fail policy, and what the code registers must match the manifest.
 Core's services (items, tasks, docs, chat…) are kept in memory and recorded.
 
+Who reads an item follows core's rule, without projects: a person reads an item granted to them;
+a restricted one only so or as its creator; one outside any project (`parentId: null`) only so;
+anything else as its parent, and everyone reads what sits in a project. `host.items.readable` and
+`host.items.readableSql` both answer by it. The test database also has core's `public."user"`,
+`public.entities`, `public.projects` and `public.teams` with only an `id`, holding the people you
+add and the items the component makes, so a migration may name them in a foreign key as on the
+server (projects and teams stay empty).
+
 Start the component with `host.start(server)` and stop with `host.close()`. Then:
 
 | To                                       | Use                                                                                                                                                                                    |
@@ -25,7 +33,7 @@ Start the component with `host.start(server)` and stop with `host.close()`. Then
 | Resolve links as the host does           | `host.linkKey(address)`, `host.resolveLinks(userId, keys)` (cards in the person's `locale`), `host.searchLinks(id, userId, query)`, `host.invalidations`                               |
 | Revoke a delegation as its person        | `host.revokeDelegation(id)`                                                                                                                                                            |
 | Stand in for another component's service | `host.provideService(ref, impl)`, `host.withdrawService(id)`                                                                                                                           |
-| Run its CLI commands and demo data       | `host.runCommand(name, args)`, `host.runSeeds()`                                                                                                                                       |
+| Run its CLI commands and demo data       | `host.runCommand(name, args)`, `host.runSeeds(ownerId)`, `host.personalExport(userId)`                                                                                                 |
 | Read item routes and search              | `host.itemRoutes(type, ids)`, `host.searchProvider()`, `host.ranker()`                                                                                                                 |
 | See what it did                          | `host.sql`, `host.logs`, `host.sentNotifications`, `host.published`, `host.trailEntries`, `host.emitted`, `host.calls`, `host.itemStore`, `host.secretValues`, `host.userSecretValues` |
 | Fake the network                         | `host.dns`, `host.resolved`, `host.remote` (what `host.net.fetch` reaches, by origin)                                                                                                  |
@@ -51,9 +59,11 @@ await host.items.revoke(host.self, itemId, { userId: mia.id })
 expect((await reader.read()).done).toBe(true)
 ```
 
-Its `host.items.readable` follows the same rule: the item's creator, its grantees, and everyone
-unless it is restricted; never a removed item. `host.items.text` and `host.items.textFor` hold
-only the component's own items here, and both need `content.read_all` in the manifest.
+`host.items.text` and `host.items.textFor` hold only the component's own items here, and both need
+`content.read_all` in the manifest.
+
+Bind JSON as text and cast it in SQL (`$1::text::jsonb`): the test database's driver would send a
+string bound to `$1::jsonb` as a JSON string, where the server's sends it as the document.
 
 ## Against the real server: `@audit/component-sdk/testing/server`
 

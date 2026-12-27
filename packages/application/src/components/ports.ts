@@ -263,10 +263,10 @@ export interface ComponentRuntimeShape {
     print: (line: string) => void,
   ) => Effect.Effect<void, ComponentActivationFailed>
   /**
-   * Runs the demo data contributions of `components` (those declaring `seed`), each loaded and
-   * registered but not activated; one that fails is logged and skipped.
+   * Runs the demo data contributions of `components` (those declaring `seed`) as the workspace's
+   * owner, each loaded and registered but not activated; one that fails is logged and skipped.
    */
-  readonly seed: (components: ReadonlyArray<ComponentToRun>) => Effect.Effect<void>
+  readonly seed: (components: ReadonlyArray<ComponentToRun>, ownerId: string) => Effect.Effect<void>
   /** Stops a running component: its stop function, routes, jobs and handlers. */
   readonly deactivate: (id: ComponentId) => Effect.Effect<void>
   /**
@@ -292,11 +292,29 @@ export class ComponentRuntime extends Context.Service<ComponentRuntime, Componen
 export interface ComponentItemRow {
   readonly id: EntityId
   readonly type: string
+  /** The component its type belongs to; `null` for core's types. */
+  readonly componentId: string | null
   readonly title: string
   readonly parentId: EntityId | null
   readonly projectId: ProjectId | null
   readonly restricted: boolean
   readonly container: boolean
+  readonly version: number
+}
+
+/** One of a component's own items as it reads them back (`host.items.details`). */
+export interface ComponentItemDetails {
+  readonly id: EntityId
+  readonly type: string
+  readonly title: string
+  readonly parentId: EntityId | null
+  readonly projectId: ProjectId | null
+  readonly restricted: boolean
+  readonly version: number
+  readonly createdBy: UserId | null
+  readonly createdAt: Date
+  readonly updatedAt: Date
+  readonly deleted: boolean
 }
 
 export type ItemPrincipal = { readonly userId: UserId } | { readonly teamId: string }
@@ -340,6 +358,31 @@ export interface ComponentDataShape {
     id: EntityId,
     options: { readonly lock: boolean },
   ) => Effect.Effect<ComponentItemRow | undefined>
+  /**
+   * The registered type `componentId` stores its item type `name` as (`<id>:<name>` or a bare
+   * `<name>` it owns), with whether it is a container; `undefined` when it has none of that name.
+   */
+  readonly ownItemType: (
+    componentId: string,
+    name: string,
+  ) => Effect.Effect<{ readonly type: string; readonly container: boolean } | undefined>
+  /**
+   * Live items of components that a person started outside any project for themselves (a personal
+   * calendar): no parent, no project, created by them and shared with no team. They go when the
+   * person is deleted, as their private docs do.
+   */
+  readonly personalContainers: (userId: UserId) => Effect.Effect<ReadonlyArray<EntityId>>
+  /** `componentId`'s live items of `type` whose lowercased title is one of `titles`. */
+  readonly titledItems: (
+    componentId: string,
+    type: string,
+    titles: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<{ readonly id: EntityId; readonly title: string }>>
+  /** `componentId`'s own items among `ids`, deleted ones included. */
+  readonly itemDetails: (
+    componentId: string,
+    ids: ReadonlyArray<EntityId>,
+  ) => Effect.Effect<ReadonlyArray<ComponentItemDetails>>
   readonly setGrant: (
     id: EntityId,
     principal: ItemPrincipal,

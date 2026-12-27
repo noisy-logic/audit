@@ -1,5 +1,14 @@
 import { expect, test, type Page } from "@playwright/test"
-import { BASE_URL, api, anotherMember, newMember, randomProjectKey, unique } from "./helpers.ts"
+import {
+  BASE_URL,
+  CALENDAR_API,
+  api,
+  anotherMember,
+  enableCalendar,
+  newMember,
+  randomProjectKey,
+  unique,
+} from "./helpers.ts"
 import { readFile } from "node:fs/promises"
 import { storedZip, zipEntryNames } from "./support/zip.ts"
 
@@ -101,13 +110,14 @@ test.describe("what cannot be opened says so once", () => {
   })
 
   test("a task, channel and event without access", async ({ page, browser }) => {
+    await enableCalendar(page.request)
     const hiddenProject = await project(page, "restricted")
     const hiddenTask = await task(page, hiddenProject.id, unique("Flows hidden task"))
     const channel = await api<{ id: string }>(page.request, "POST", "/api/chat/channels", {
       name: unique("flows-hidden").toLowerCase().replaceAll(" ", "-"),
       kind: "private",
     })
-    const calendar = await api<{ id: string }>(page.request, "POST", "/api/calendars", {
+    const calendar = await api<{ id: string }>(page.request, "POST", `${CALENDAR_API}/calendars`, {
       name: unique("Flows private"),
       color: "#336699",
       teamId: null,
@@ -115,9 +125,8 @@ test.describe("what cannot be opened says so once", () => {
     const event = await api<{ eventId: string }>(
       page.request,
       "POST",
-      `/api/calendars/${calendar.id}/events`,
+      `${CALENDAR_API}/calendars/${calendar.id}/events`,
       {
-        calendarId: calendar.id,
         title: unique("Flows hidden event"),
         startsAt: new Date(Date.now() + 86_400_000).toISOString(),
         endsAt: new Date(Date.now() + 90_000_000).toISOString(),
@@ -150,7 +159,7 @@ test.describe("what cannot be opened says so once", () => {
       await guest.waitForTimeout(1500)
       expect(channelReads).toHaveLength(1)
 
-      await guest.goto(`/calendar?event=${event.eventId}`)
+      await guest.goto(`/x/calendar/?event=${event.eventId}`)
       await expect(guest.getByRole("dialog")).toHaveCount(0)
       await expect(guest.getByText("Event not found")).toHaveCount(1)
     } finally {
@@ -289,7 +298,8 @@ test.describe("everyday flows", () => {
   })
 
   test("a click on an empty month cell starts an event on that day", async ({ page }) => {
-    await page.goto("/calendar?view=month")
+    await enableCalendar(page.request)
+    await page.goto("/x/calendar/?view=month")
     await expect(page.getByRole("button", { name: "New event" }).first()).toBeVisible()
     await page.locator("body").press("m")
     const day = page.getByRole("group", { name: /15/ }).first()

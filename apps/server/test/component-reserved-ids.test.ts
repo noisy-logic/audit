@@ -1,12 +1,12 @@
 /**
- * Ids a component may not take unless it is bundled with the server: a built-in feature's (here
- * `calendar`), and the id of a package in the bundled folder. A bundled package with a built-in
- * feature's id that did not adopt the feature's data neither hides nor purges it.
+ * Ids a component may not take unless it is bundled with the server: a built-in feature's or an
+ * official component's (here `calendar`, which the bundled calendar adopted at start), and the id of
+ * a package in the bundled folder. A bundled package with a built-in feature's id that did not adopt
+ * the feature's data (`assistant`, which still runs in core) neither hides nor purges it.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import * as calendar from "@audit/application/calendar/commands"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
+import { type Person, setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir, mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -21,12 +21,12 @@ let origin: string
 let api: ReturnType<typeof client>
 let owner: Person
 let cookie: string
-let bundledCalendar: string
+let bundledAssistant: string
 
 beforeAll(async () => {
   db = await makeTestDatabase()
   await mkdir(db.config.componentsDir, { recursive: true })
-  bundledCalendar = await buildCustom(db.config.componentsDir, "calendar", SERVER)
+  bundledAssistant = await buildCustom(db.config.componentsDir, "assistant", SERVER)
   await buildCustom(db.config.componentsDir, "gatekeeper", SERVER)
   const port = freePort()
   origin = `http://localhost:${port}`
@@ -67,32 +67,32 @@ test("an upload may take neither a built-in feature's id nor a bundled package's
     expect(response.status).toBe(422)
     expect(await response.text()).toContain(`${id} is reserved for a component bundled`)
   }
-  const [row] = await db.superuser`select count(*)::int as n from public.components`
-  expect(row).toEqual({ n: 0 })
+  // The bundled calendar only, adopted at start.
+  const rows = await db.superuser`select id from public.components`
+  expect(rows).toEqual([{ id: "calendar" }])
 })
 
 test("a bundled package with the feature's id that did not adopt it neither hides nor purges its data", async () => {
-  const calendarId = (
-    await runAs(
-      db,
-      owner.actor,
-    )(calendar.createCalendar.execute({ name: "Team", color: "#336699" }))
-  ).id
-  const installed = await api.install(bundledCalendar, cookie)
+  // The assistant's proposal notifications, registered under its id while it is built in.
+  const [notification] = await db.superuser`
+    insert into public.notifications (user_id, kind, entity_id, group_key)
+    select ${owner.userId}, 'ai_proposal', id, 'ai_proposal:test' from public.entities
+    where id = ${owner.userId} returning id`
+  const installed = await api.install(bundledAssistant, cookie)
   expect(installed.status).toBe(200)
-  expect((await api.post("/api/admin/components/calendar/disable", cookie)).status).toBe(200)
-  const [hidden] = await db.superuser`select audit_hidden_entity_types() as types`
-  expect(hidden?.types).not.toContain("calendar")
+  expect((await api.post("/api/admin/components/assistant/disable", cookie)).status).toBe(200)
+  const [hidden] = await db.superuser`select audit_hidden_notification_kinds() as kinds`
+  expect(hidden?.kinds).not.toContain("ai_proposal")
 
-  expect((await api.post("/api/admin/components/calendar/uninstall", cookie)).status).toBe(200)
-  const purged = await api.post("/api/admin/components/calendar/purge", cookie, {
-    confirm: "calendar",
+  expect((await api.post("/api/admin/components/assistant/uninstall", cookie)).status).toBe(200)
+  const purged = await api.post("/api/admin/components/assistant/purge", cookie, {
+    confirm: "assistant",
   })
   expect(purged.status).toBe(200)
-  expect(await db.superuser`select type from public.entities where id = ${calendarId}`).toEqual([
-    { type: "calendar" },
-  ])
   expect(
-    await db.superuser`select kind from public.notification_kinds where component_id = 'calendar' order by kind`,
-  ).toEqual([{ kind: "event_changed" }, { kind: "event_invited" }, { kind: "event_reminder" }])
+    await db.superuser`select kind from public.notifications where id = ${notification?.id}`,
+  ).toEqual([{ kind: "ai_proposal" }])
+  expect(
+    await db.superuser`select kind from public.notification_kinds where component_id = 'assistant'`,
+  ).toEqual([{ kind: "ai_proposal" }])
 }, 60_000)

@@ -30,6 +30,11 @@ import {
 } from "@audit/domain/components/links"
 import { settingValueProblem } from "@audit/domain/components/settings"
 import { UserId } from "@audit/domain/ids"
+import {
+  hasCapability,
+  isWorkspaceCapability,
+  type WorkspaceCapability,
+} from "@audit/domain/permissions"
 import { isPublicAddress } from "@audit/infrastructure/address"
 import { SQL } from "bun"
 import { Schema } from "effect"
@@ -155,9 +160,12 @@ export interface TestItem {
   readonly id: string
   readonly type: string
   title: string
-  readonly parentId: string
+  readonly parentId: string | null
   restricted: boolean
   readonly createdBy: string | null
+  readonly createdAt: Date
+  updatedAt: Date
+  version: number
   deleted: boolean
   readonly grants: Map<string, string>
   /** What `host.items.text` answers for it; set it to stand for indexed text. */
@@ -315,7 +323,10 @@ export interface TestHost extends ServerHost {
   /** Stops offering it: calls reject with `ServiceUnavailable`. */
   readonly withdrawService: (id: string) => void
   readonly runCommand: (name: string, args?: ReadonlyArray<string>) => Promise<Array<string>>
-  readonly runSeeds: () => Promise<void>
+  /** Runs its demo data as `ownerId`, the workspace's owner, who must be among `people`. */
+  readonly runSeeds: (ownerId: string) => Promise<void>
+  /** What it adds to `userId`'s export of their data (`host.people.exports`). */
+  readonly personalExport: (userId: string) => Promise<Readonly<Record<string, unknown>>>
   /**
    * Runs `register` then `activate` as the host does, and fails as the host would when what it
    * registered differs from the manifest. Returns its stop function.
@@ -496,6 +507,18 @@ const insideTransaction = <A>(name: string, body: () => A): A => {
   return inTransaction.run(name, body)
 }
 
+/**
+ * Core's tables a component's migration may reference (calendar's keys to people, items, projects
+ * and teams), with only their ids: the people this host knows and the items it made. Projects and
+ * teams are never in memory, so theirs stay empty.
+ */
+const CORE_TABLES = `
+  create table public."user" (id uuid primary key);
+  create table public.entities (id uuid primary key);
+  create table public.projects (id uuid primary key);
+  create table public.teams (id uuid primary key);
+`
+
 /** A test host for the component `manifest` describes, with a database of its own. */
 export const createTestHost = async (options: TestHostOptions): Promise<TestHost> => {
   const manifest = options.manifest
@@ -514,6 +537,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     databaseUrl.pathname = `/${name}`
     sql = new SQL(databaseUrl.toString(), { max: 8 })
     await sql.unsafe(`create schema ${schema}`)
+    // The core tables a migration may name in a foreign key, holding the ids of the people and
+    // items this host knows (`CORE_TABLES`).
+    await sql.unsafe(CORE_TABLES)
     if (options.migrations !== undefined) {
       for (const file of (await readdir(options.migrations))
         .filter((entry) => entry.endsWith(".sql"))
@@ -573,7 +599,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     string,
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >()
-  const seeds: Array<(as: Acting) => Promise<void>> = []
+  const seeds: Array<(owner: Person) => Promise<void>> = []
+  const exportHandlers: Array<(userId: string) => Promise<Readonly<Record<string, unknown>>>> = []
   const delegations = new Map<
     string,
     { userId: string; purpose: string; createdAt: Date; revokedAt: Date | null }
@@ -629,10 +656,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     | undefined
 
   /** I/O, which `register` may not do. */
+  /** Rows of `public."user"` for people added since the last call, written before any other. */
+  let mirrored: Promise<unknown> = Promise.resolve()
+  const mirror = (text: string, params: ReadonlyArray<unknown>) => {
+    if (!withDatabase) return
+    mirrored = mirrored.then(() => sql.unsafe(text, [...params]))
+  }
+
   const io = <A>(work: () => Promise<A>): Promise<A> =>
     phase === "register"
       ? Promise.reject(new Error(`${id} called the host during register; do that in activate`))
-      : work()
+      : mirrored.then(work)
 
   const person = (
     userId: string,
@@ -743,6 +777,19 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     })
 
+  /**
+   * Whether `userId` reads `item`, as core decides: their own grant; a restricted item only so or
+   * as its creator; one outside any project (a person's calendar) only so; anything else as its
+   * parent, and every member reads what sits in a project (no projects are kept in memory).
+   */
+  const readsItem = (userId: string, item: TestItem): boolean => {
+    if (item.grants.has(userId)) return true
+    if (item.restricted) return item.createdBy === userId
+    if (item.parentId === null) return false
+    const parent = itemStore.get(item.parentId)
+    return parent === undefined || readsItem(userId, parent)
+  }
+
   const items = {
     create: async (acting: Acting, input: Parameters<ServerHost["items"]["create"]>[1]) =>
       io(async () => {
@@ -750,14 +797,22 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         if (!(contributes.itemTypes ?? []).some((type) => type.name === input.type)) {
           throw new Error(`${input.type} is not among contributes.itemTypes`)
         }
+        const kept = input.creatorOf === undefined ? undefined : itemStore.get(input.creatorOf)
+        if (input.creatorOf !== undefined && (kept === undefined || kept.deleted)) {
+          throw Object.assign(new Error(`No item ${input.creatorOf}`), { _tag: "NotFound" })
+        }
         const itemId = crypto.randomUUID()
+        if (withDatabase) await sql`insert into public.entities (id) values (${itemId})`
         itemStore.set(itemId, {
           id: itemId,
           type: input.type,
           title: input.title,
           parentId: input.parentId,
           restricted: input.restricted ?? false,
-          createdBy: as,
+          createdBy: kept === undefined ? as : kept.createdBy,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          version: 1,
           deleted: false,
           grants: new Map(),
           text: "",
@@ -769,20 +824,39 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       acting: Acting,
       itemId: string,
       patch: { title?: string; restricted?: boolean },
+      updateOptions?: { readonly version?: number },
     ) =>
       io(async () => {
         const item = itemStore.get(itemId)
         if (item === undefined || item.deleted) throw new Error(`No item ${itemId}`)
+        if (updateOptions?.version !== undefined && updateOptions.version !== item.version) {
+          throw Object.assign(new Error("It changed since it was loaded"), { _tag: "Conflict" })
+        }
         if (patch.title !== undefined) item.title = patch.title
         if (patch.restricted !== undefined) item.restricted = patch.restricted
+        item.version += 1
+        item.updatedAt = new Date()
         record("items", "update", actingAs(acting), [itemId, patch])
         await recheckHolds()
+        return item.version
       }),
     remove: async (acting: Acting, itemId: string) =>
       io(async () => {
         const item = itemStore.get(itemId)
         if (item === undefined) throw new Error(`No item ${itemId}`)
-        item.deleted = true
+        // As core: what lies under it goes with it (an event with its calendar).
+        const removed = new Set([item])
+        for (let grew = true; grew;) {
+          grew = false
+          for (const candidate of itemStore.values()) {
+            const parent =
+              candidate.parentId === null ? undefined : itemStore.get(candidate.parentId)
+            if (parent === undefined || removed.has(candidate) || !removed.has(parent)) continue
+            removed.add(candidate)
+            grew = true
+          }
+        }
+        for (const found of removed) found.deleted = true
         record("items", "remove", actingAs(acting, "component.item.delete"), [itemId])
         await recheckHolds()
       }),
@@ -826,12 +900,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () =>
         itemIds.filter((itemId) => {
           const item = itemStore.get(itemId)
-          return (
-            item !== undefined &&
-            !item.deleted &&
-            users.has(userId) &&
-            (!item.restricted || item.createdBy === userId || item.grants.has(userId))
-          )
+          return item !== undefined && !item.deleted && users.has(userId) && readsItem(userId, item)
         }),
       ),
     /** Its own items only: the test host holds no one else's. */
@@ -870,6 +939,11 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       details: Readonly<Record<string, unknown>> = {},
     ) =>
       io(async () => {
+        // As core: a deleted item's history takes nothing more.
+        const item = itemStore.get(itemId)
+        if (item === undefined || item.deleted) {
+          throw Object.assign(new Error(`No item ${itemId}`), { _tag: "NotFound" })
+        }
         trailEntries.push({
           action: `${id}.${action}`,
           userId: actingAs(acting, "component.item.record"),
@@ -878,6 +952,50 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       }),
     reindex: async (itemIds: ReadonlyArray<string>) =>
       io(async () => void record("items", "reindex", null, [itemIds])),
+    titled: async (type: string, titles: ReadonlyArray<string>) =>
+      io(async () => {
+        if (titles.length > 100) throw new Error("At most 100 titles per call")
+        const wanted = new Set(titles)
+        return [...itemStore.values()].flatMap((item) =>
+          item.type === type && !item.deleted && wanted.has(item.title.toLowerCase())
+            ? [{ id: item.id, title: item.title }]
+            : [],
+        )
+      }),
+    details: async (itemIds: ReadonlyArray<string>) =>
+      io(async () =>
+        itemIds.flatMap((itemId) => {
+          const item = itemStore.get(itemId)
+          return item === undefined
+            ? []
+            : [
+                {
+                  id: item.id,
+                  type: item.type,
+                  title: item.title,
+                  parentId: item.parentId,
+                  projectId: null,
+                  restricted: item.restricted,
+                  version: item.version,
+                  createdBy: item.createdBy,
+                  createdAt: item.createdAt,
+                  updatedAt: item.updatedAt,
+                  deleted: item.deleted,
+                },
+              ]
+        }),
+      ),
+  }
+
+  /** In memory: what it set, by item and kind (`host.references.set`). */
+  const setReferences = {
+    set: async (
+      acting: Acting,
+      itemId: string,
+      kind: "scheduled_for",
+      targetIds: ReadonlyArray<string>,
+    ) =>
+      io(async () => void record("references", "set", actingAs(acting), [itemId, kind, targetIds])),
   }
 
   /** Open requests that named items (`endWhenUnreadable`): each ends once its person loses one. */
@@ -902,6 +1020,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
 
   const tasks: ServerHost["tasks"] = {
     get: async (userId, taskId) => io(async () => (record("tasks", "get", userId, [taskId]), null)),
+    due: async (userId, window) =>
+      io(async () => (record("tasks", "due", userId, [window]), [] as Array<TaskSummary>)),
     findByKey: async (userId, key) =>
       io(async () => (record("tasks", "findByKey", userId, [key]), null)),
     create: async (acting, input) =>
@@ -986,6 +1106,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   }
 
   const chat: ServerHost["chat"] = {
+    get: async (userId, messageId) =>
+      io(async () => (record("chat", "get", userId, [messageId]), null)),
     post: async (acting, channelId, markdown, postOptions) =>
       io(async () => {
         record("chat", "post", actingAs(acting), [channelId, markdown, postOptions])
@@ -1099,6 +1221,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           const tx: ComponentTransaction = {
             ...queries(client),
             items,
+            references: setReferences,
             tasks,
             docs,
             chat,
@@ -1284,14 +1407,24 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       // Built-in roles' defaults only: a test that needs an assigned role adds the member as admin.
       holds: async (userId, permission) => {
         const declared = (contributes.permissions ?? []).find((item) => item.name === permission)
-        if (declared === undefined) {
-          throw new Error(`Permission ${permission} is not declared in contributes.permissions`)
+        if (declared === undefined && !isWorkspaceCapability(permission)) {
+          throw new Error(
+            `Permission ${permission} is neither declared in contributes.permissions nor one of core's`,
+          )
         }
         return io(async () => {
           const user = users.get(userId)
-          return user !== undefined && declared.defaultRoles.includes(user.role)
+          return (
+            user !== undefined &&
+            (declared === undefined
+              ? hasCapability(user.role, permission as WorkspaceCapability)
+              : declared.defaultRoles.includes(user.role))
+          )
         })
       },
+      /** No teams in memory: every team is unknown. */
+      team: async (teamId) => io(async () => (record("people", "team", null, [teamId]), null)),
+      exports: (handler) => void exportHandlers.push(handler),
       search: async (viewerId, query, limit) => {
         refuse(userSearchProblem(query, limit))
         return io(async () => {
@@ -1310,7 +1443,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
             .slice(0, limit)
         })
       },
-      add: (user) => void users.set(user.id, user),
+      add: (user) => {
+        users.set(user.id, user)
+        mirror(`insert into public."user" (id) values ($1) on conflict do nothing`, [user.id])
+      },
       remove: (userId) => {
         users.delete(userId)
         void recheckHolds()
@@ -1513,9 +1649,23 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         )
         itemTypes.set(type, impl)
       },
-      readableSql: () => "true",
+      // The ids `readable` keeps for the person now, written into the condition.
+      readableSql: (userId: string, column: string) => {
+        const ids = [...itemStore.values()].flatMap((item) =>
+          !item.deleted && users.has(userId) && readsItem(userId, item) ? [item.id] : [],
+        )
+        return `(${column} = any('{${ids.join(",")}}'::uuid[]))`
+      },
+    },
+    /** In memory: nothing is hidden from anyone, and what is written is stored as it is. */
+    richText: {
+      mask: async (userId, texts) =>
+        io(async () => (record("richText", "mask", userId, []), texts)),
+      store: async (acting, text) =>
+        io(async () => (record("richText", "store", actingAs(acting), []), text)),
     },
     references: {
+      ...setReferences,
       from: async (userId, itemIds) =>
         io(
           async () => (record("references", "from", userId, [itemIds]), [] as Array<ItemReference>),
@@ -1778,8 +1928,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       await command(args, { print: (line) => lines.push(line) })
       return lines
     },
-    runSeeds: async () => {
-      for (const seed of seeds) await seed(self)
+    runSeeds: async (ownerId) => {
+      if (!users.has(ownerId)) throw new Error(`${ownerId} is not a member: add the owner first`)
+      for (const seed of seeds) await seed(person(ownerId))
+    },
+    personalExport: async (userId) => {
+      const sections: Record<string, unknown> = {}
+      for (const handler of exportHandlers) {
+        Object.assign(sections, JSON.parse(JSON.stringify(await handler(userId))) as object)
+      }
+      return sections
     },
     start: async (server) => {
       phase = "register"
@@ -1802,6 +1960,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     registered,
     close: async () => {
       if (admin === null) return
+      // People added just before are still being written.
+      await Promise.allSettled([mirrored])
       await sql.close()
       await admin.unsafe(`drop database if exists ${name} with (force)`)
       await admin.close()

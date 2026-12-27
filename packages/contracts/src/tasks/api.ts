@@ -12,8 +12,6 @@ import {
   BulkDeleteInput,
   BulkLabelInput,
   BulkMoveInput,
-  CalendarItem,
-  CalendarQuery,
   Comment,
   CreateCommentInput,
   CreateSavedFilterInput,
@@ -34,7 +32,7 @@ const taskParams = { params: { taskId: TaskId } }
 const boardParams = { params: { boardId: BoardId } }
 const projectParams = { params: { projectId: ProjectId } }
 
-/** Board, list, calendar, and "my tasks" reads plus task writes. */
+/** Board, list and "my tasks" reads plus task writes. */
 export const TasksApi = HttpApiGroup.make("tasks")
   .add(
     HttpApiEndpoint.get("board", "/api/boards/:boardId/view", {
@@ -57,14 +55,6 @@ export const TasksApi = HttpApiGroup.make("tasks")
       ...projectParams,
       query: ListTasksPageQuery,
       success: TaskListResult,
-      error: CommandErrors,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.get("calendar", "/api/projects/:projectId/calendar", {
-      ...projectParams,
-      query: CalendarQuery,
-      success: Schema.Array(CalendarItem),
       error: CommandErrors,
     }),
   )

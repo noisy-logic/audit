@@ -5,11 +5,7 @@
  */
 import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import { ValidationError } from "@audit/domain/errors"
-import type {
-  ComponentNotificationKind,
-  NotificationChannel,
-  NotificationKind,
-} from "@audit/domain/notifications/schema"
+import type { NotificationChannel, NotificationKind } from "@audit/domain/notifications/schema"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
@@ -238,8 +234,8 @@ export const notifyComponent = (input: ComponentNotifyInput) =>
   })
 
 export interface ComponentKindNotifyInput extends ComponentNotifyInput {
-  /** One of the component's registered kinds. */
-  readonly kind: ComponentNotificationKind
+  /** One of the component's registered kinds, `<id>:<kind>` or a bare one it kept. */
+  readonly kind: NotificationKind
   /** The item it is about, which the recipient must be able to read, or `null` for none. */
   readonly entityId: EntityId | null
   readonly projectId: ProjectId | null

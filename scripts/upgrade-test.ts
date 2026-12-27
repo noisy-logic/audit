@@ -13,10 +13,12 @@
  *
  * See docs/operations/restore-drill.md.
  */
+import { SQL } from "bun"
 import { cp, readdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 import {
   appEnv,
+  buildBundledComponents,
   createDatabase,
   databaseName,
   databaseUrl,
@@ -41,6 +43,13 @@ import {
   readCounts,
   readSnapshot,
 } from "./upgrade-fixture/assertions.ts"
+import {
+  compareCalendarData,
+  compareSchemas,
+  readCalendarData,
+  readReminders,
+  readSchema,
+} from "./upgrade-fixture/calendar.ts"
 import { type AuthFixture, checkAfterRotation, checkCredentials } from "./upgrade-fixture/auth.ts"
 import { Session } from "./upgrade-fixture/client.ts"
 import { type MockOpenAi, startMockOpenAi } from "./upgrade-fixture/mock-openai.ts"
@@ -50,6 +59,81 @@ const fixtureDir = join(root, "scripts/upgrade-fixture/v2.1.0")
 const source = databaseName("upgrade_src")
 const target = databaseName("upgrade_dst")
 const released = databaseName("upgrade_fixture")
+// The fixture as v2.1.0 left it, never migrated; one migrated fresh; one whose reminder fell due while
+// it was down.
+const unmigrated = databaseName("upgrade_raw")
+const fresh = databaseName("upgrade_fresh")
+const lapsed = databaseName("upgrade_lapsed")
+/** The fixture's events with reminders: a series queued for 2099, and one reminded before the backup. */
+const QUEUED_SERIES = "01a2b297-93c1-77a7-a2f5-200ff3da82c3"
+const REMINDED_EVENT = "01a2b297-941c-772f-82f9-7e6a0ab3d3e3"
+/**
+ * Applies `env`'s migration set (`MIGRATIONS_DIR`) and nothing else: `audit migrate` of this build
+ * would also adopt the bundled components' data, which the previous set has not moved yet.
+ */
+/** A pg_dump archive restored into `url` as it is, without migrating it. */
+const restoreDump = async (dump: string, url: string) => {
+  const child = Bun.spawn(["pg_restore", "--no-owner", "--exit-on-error", "--dbname", url, dump], {
+    stdout: "inherit",
+    stderr: "inherit",
+  })
+  if ((await child.exited) !== 0) throw new Error(`pg_restore of ${dump} failed`)
+}
+
+const withSql = async (url: string, work: (sql: SQL) => Promise<void>) => {
+  const sql = new SQL(url)
+  try {
+    await work(sql)
+  } finally {
+    await sql.close()
+  }
+}
+
+/**
+ * Waits until each event's reminders were sent and queued as `expected`, then a little longer, so
+ * one sent twice shows.
+ */
+const checkReminders = async (
+  url: string,
+  expected: Readonly<Record<string, { readonly sent: number; readonly queued: number }>>,
+) => {
+  const read = async () =>
+    Object.fromEntries(
+      await Promise.all(
+        Object.keys(expected).map(async (eventId) => {
+          const { sent, queued } = await readReminders(url, eventId)
+          return [eventId, { sent: sent.length, queued: queued.length }] as const
+        }),
+      ),
+    )
+  const wanted = JSON.stringify(expected)
+  const deadline = Date.now() + 30_000
+  while (JSON.stringify(await read()) !== wanted && Date.now() < deadline) await Bun.sleep(500)
+  await Bun.sleep(5_000)
+  const found = await read()
+  if (JSON.stringify(found) !== wanted) {
+    throw new Error(`reminders: expected ${wanted}, found ${JSON.stringify(found)}`)
+  }
+}
+
+const migrateOnly = async (env: Record<string, string>) => {
+  const script = `
+import { Effect, Redacted } from "effect"
+import { ensureAppLogin } from "@audit/infrastructure/app-login"
+import { migrateDatabase } from "@audit/infrastructure/database"
+const url = Redacted.make(process.env.DATABASE_URL)
+await Effect.runPromise(migrateDatabase(url))
+await Effect.runPromise(ensureAppLogin({ url, migratorUrl: url }))
+`
+  const child = Bun.spawn(["bun", "-e", script], {
+    cwd: join(root, "apps/server"),
+    env,
+    stdout: "inherit",
+    stderr: "inherit",
+  })
+  if ((await child.exited) !== 0) throw new Error("migrating with the previous set failed")
+}
+
 const dirs: string[] = []
 let mock: MockOpenAi | undefined
 let server: RunningServer | undefined
@@ -70,6 +154,8 @@ try {
     `previous migration set: ${previousCount} of ${migrations.length} (without ${newest})`,
   )
 
+  const components = await buildBundledComponents(await tempDir("upgrade-components"))
+  dirs.push(components)
   await createDatabase(source)
   await createDatabase(target)
   const sourceData = await tempDir("upgrade-src")
@@ -83,16 +169,18 @@ try {
     backupDir: backups,
     migrationsDir: previousDir,
     port,
+    componentsDir: components,
   })
   const currentEnv = appEnv({
     database: databaseUrl(target),
     dataDir: targetData,
     backupDir: backups,
     port,
+    componentsDir: components,
   })
 
   step("migrate the source with the previous migration set")
-  await runCli(["migrate"], previousEnv)
+  await migrateOnly(previousEnv)
 
   step("back up the previous-version database")
   const backupOutput = await runCli(["backup"], previousEnv)
@@ -122,7 +210,12 @@ try {
   const releasedPort = freePort()
   const origin = `http://127.0.0.1:${releasedPort}`
   const releasedEnv: Record<string, string> = {
-    ...appEnv({ database: releasedUrl, dataDir: releasedData, port: releasedPort }),
+    ...appEnv({
+      database: releasedUrl,
+      dataDir: releasedData,
+      port: releasedPort,
+      componentsDir: components,
+    }),
     AI_ALLOW_PRIVATE_BASE_URL: "true",
     AUTH_SIGNIN_PER_IP_PER_MINUTE: "1000",
     // The credential checks act as several browsers, each from its own forwarded address.
@@ -155,6 +248,69 @@ try {
   await checkSealedKey(owner, expected.providerId, mock)
   await checkVaultRoundTrip(owner, releasedUrl)
   await checkTrail(owner)
+
+  step("the calendar's data moved into its component unchanged")
+  await createDatabase(unmigrated)
+  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(unmigrated))
+  const moved = compareCalendarData(
+    await readCalendarData(databaseUrl(unmigrated), "v2.1.0"),
+    await readCalendarData(releasedUrl, "component"),
+  )
+  if (moved.length > 0) throw new Error(`the calendar's data changed:\n  ${moved.join("\n  ")}`)
+
+  step("a fresh database has the upgraded one's schema")
+  await createDatabase(fresh)
+  const freshData = await tempDir("upgrade-fresh")
+  dirs.push(freshData)
+  const freshEnv = appEnv({
+    database: databaseUrl(fresh),
+    dataDir: freshData,
+    port: freePort(),
+    componentsDir: components,
+  })
+  await runCli(["migrate"], freshEnv)
+  const schema = compareSchemas(await readSchema(databaseUrl(fresh)), await readSchema(releasedUrl))
+  if (schema.length > 0) throw new Error(`the schemas differ:\n  ${schema.join("\n  ")}`)
+
+  step("reminders sent before the upgrade are not sent again; those queued stay queued once")
+  await checkReminders(releasedUrl, {
+    [REMINDED_EVENT]: { sent: 1, queued: 0 },
+    [QUEUED_SERIES]: { sent: 0, queued: 2 },
+  })
+
+  // The reminded event moved to have started five minutes ago, with its reminder still queued as
+  // v2.1.0 had it a minute before: the server was down from then until after the upgrade. Once the
+  // event is over, nobody would be reminded (the component's tests show that).
+  step("a reminder that fell due while the server was down arrives once")
+  await createDatabase(lapsed)
+  await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(lapsed))
+  await withSql(databaseUrl(lapsed), async (sql) => {
+    const startsAt = new Date(Math.floor(Date.now() / 60_000) * 60_000 - 5 * 60_000)
+    const endsAt = new Date(startsAt.getTime() + 60 * 60_000)
+    await sql`delete from notifications where kind = 'event_reminder'`
+    await sql`update events set starts_at = ${startsAt}, ends_at = ${endsAt} where id = ${REMINDED_EVENT}`
+    await sql`update pgboss.job set state = 'created', completed_on = null,
+        start_after = ${new Date(startsAt.getTime() - 60_000)},
+        singleton_key = ${`${REMINDED_EVENT}:1:${startsAt.getTime()}`},
+        data = jsonb_set(data, '{startsAt}', to_jsonb(${startsAt.toISOString()}::text))
+      where name = 'calendar.reminder' and data ->> 'eventId' = ${REMINDED_EVENT}`
+  })
+  const lapsedPort = freePort()
+  const lapsedData = await tempDir("upgrade-lapsed")
+  dirs.push(lapsedData)
+  const lapsedEnv = appEnv({
+    database: databaseUrl(lapsed),
+    dataDir: lapsedData,
+    port: lapsedPort,
+    componentsDir: components,
+  })
+  await runCli(["migrate"], lapsedEnv)
+  const lapsedServer = await startServer(lapsedEnv, `http://127.0.0.1:${lapsedPort}`)
+  try {
+    await checkReminders(databaseUrl(lapsed), { [REMINDED_EVENT]: { sent: 1, queued: 0 } })
+  } finally {
+    await lapsedServer.stop()
+  }
 
   step("sign in with the credentials v2.1.0 issued")
   const credentials = (await Bun.file(join(fixtureDir, "auth.json")).json()) as AuthFixture
@@ -191,6 +347,9 @@ try {
   await dropDatabase(source)
   await dropDatabase(target)
   await dropDatabase(released)
+  await dropDatabase(unmigrated)
+  await dropDatabase(fresh)
+  await dropDatabase(lapsed)
   for (const dir of dirs) await removeDir(dir)
 }
 

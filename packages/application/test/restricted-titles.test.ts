@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { loadChunks } from "@audit/application/ai/sources"
-import { createCalendar, createEvent, updateEvent } from "@audit/application/calendar/commands"
-import { listEvents } from "@audit/application/calendar/queries"
 import * as chat from "@audit/application/chat/commands"
 import { messagePage } from "@audit/application/chat/queries"
 import {
@@ -20,7 +18,6 @@ import {
   updateDocComment,
 } from "@audit/application/docs/comments"
 import { saveDocContent } from "@audit/application/docs/content"
-import { exportMine } from "@audit/application/people/commands"
 import { readEmbeds } from "@audit/application/docs/embeds"
 import { exportDoc, listAnchors, previewDoc } from "@audit/application/docs/queries"
 import { createProject, deleteProject, restoreProject } from "@audit/application/projects/commands"
@@ -40,7 +37,6 @@ import type {
   TaskId,
   UserId,
 } from "@audit/domain/ids"
-import type { CalendarId } from "@audit/domain/calendar/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToState } from "@audit/editor/ydoc"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
@@ -69,7 +65,6 @@ let notes: DocId
 let taskId: TaskId
 let channelId: ChannelId
 let boardId: BoardId
-let calendarId: CalendarId
 
 const spaceId = WORKSPACE_SPACE_ID as EntityId
 
@@ -143,29 +138,6 @@ beforeAll(async () => {
   channelId = channel.id as ChannelId
   await runAs(database, owner.actor)(chat.postMessage.execute({ channelId, body: body() as never }))
 
-  const calendar = await runAs(
-    database,
-    owner.actor,
-  )(createCalendar.execute({ name: "Team", color: "#336699", projectId: project.id }))
-  calendarId = calendar.id as CalendarId
-  await runAs(
-    database,
-    owner.actor,
-  )(
-    createEvent.execute({
-      calendarId,
-      title: "Review",
-      startsAt: new Date("2026-06-10T15:00:00Z"),
-      endsAt: new Date("2026-06-10T16:00:00Z"),
-      allDay: false,
-      timezone: "UTC",
-      rrule: null,
-      location: "",
-      description: body() as never,
-      attendees: [],
-      reminders: [],
-    }),
-  )
   await runAs(
     database,
     owner.actor,
@@ -225,13 +197,6 @@ describe("titles of targets a reader may not see", () => {
     const page = await runAs(database, ana.actor)(messagePage(channelId, {}, ana.userId as UserId))
     expect(page.messages.length).toBe(1)
     expect(leaks(page.messages)).toBe(false)
-
-    const events = await runAs(
-      database,
-      ana.actor,
-    )(listEvents({ from: "2026-06-01T00:00:00Z", to: "2026-07-01T00:00:00Z" }))
-    expect(events.length).toBe(1)
-    expect(leaks(events)).toBe(false)
 
     const comments = await runAs(database, ana.actor)(listDocComments(notes))
     expect(comments.length).toBe(1)
@@ -401,21 +366,6 @@ describe("a person without access guessing ids", () => {
     expect(value).not.toContain('guess"')
     expect(value).toContain("Restricted item")
   }
-  const event = (description: JsonNode) =>
-    createEvent.execute({
-      calendarId,
-      title: "Ana's",
-      startsAt: new Date("2026-06-11T15:00:00Z"),
-      endsAt: new Date("2026-06-11T16:00:00Z"),
-      allDay: false,
-      timezone: "UTC",
-      rrule: null,
-      location: "",
-      description: description as never,
-      attendees: [],
-      reminders: [],
-    })
-
   test("writes store a guessed target without its title or alias", async () => {
     const as = runAs(database, ana.actor)
     const task = await as(
@@ -443,19 +393,6 @@ describe("a person without access guessing ids", () => {
     const edited = await as(chat.postMessage.execute({ channelId, body: rich(text("x")) as never }))
     await as(chat.editMessage.execute({ messageId: edited.id, body: guess() as never }))
     expectStoredBlind(await stored("messages", "body", edited.id))
-
-    const created = await as(event(guess()))
-    expectStoredBlind(await stored("events", "description", created.eventId))
-  })
-
-  test("the personal export masks event descriptions", async () => {
-    const created = await runAs(database, ana.actor)(event(rich(text("mine"))))
-    // An event Ana wrote whose description holds the real title (as older versions stored it).
-    await database.superuser`update events set description = ${body()} where id = ${created.eventId}`
-    const bundle = await runAs(database, ana.actor)(exportMine.execute(undefined))
-    const events = bundle.events as ReadonlyArray<{ readonly id: string }>
-    expect(events.some((row) => row.id === created.eventId)).toBe(true)
-    expect(leaks(bundle)).toBe(false)
   })
 
   test("a message becomes a task and a thread a doc without the hidden title", async () => {
@@ -550,79 +487,5 @@ describe("edits by a person who reads hidden links masked", () => {
     const aliases = (stored.content ?? []).map((block) => block.content?.[1]?.attrs?.["alias"])
     expect(aliases).toEqual(["first plan", "second plan", "second plan"])
     expect(JSON.stringify(stored)).toContain("moved")
-  })
-
-  test("editing one occurrence or the following ones keeps the series' stored titles", async () => {
-    const description = rich(text("standup "), {
-      type: "wikilink",
-      attrs: {
-        targetType: "doc",
-        targetId: secret,
-        anchor: null,
-        alias: "the plan",
-        title: SECRET,
-      },
-    })
-    const series = await runAs(
-      database,
-      owner.actor,
-    )(
-      createEvent.execute({
-        calendarId,
-        title: "Standup",
-        startsAt: new Date("2026-08-03T09:00:00Z"),
-        endsAt: new Date("2026-08-03T09:15:00Z"),
-        allDay: false,
-        timezone: "UTC",
-        rrule: "FREQ=DAILY;COUNT=10",
-        location: "",
-        description: description as never,
-        attendees: [],
-        reminders: [],
-      }),
-    )
-    // Ana moves one occurrence and renames the following ones; she never touches the text.
-    await runAs(
-      database,
-      ana.actor,
-    )(
-      updateEvent.execute({
-        eventId: series.eventId,
-        patch: {
-          scope: "this",
-          occurrenceStart: new Date("2026-08-04T09:00:00Z"),
-          startsAt: new Date("2026-08-04T10:00:00Z"),
-          endsAt: new Date("2026-08-04T10:15:00Z"),
-          version: series.version,
-        },
-      }),
-    )
-    const current =
-      await database.superuser`select version from entities where id = ${series.eventId}`
-    await runAs(
-      database,
-      ana.actor,
-    )(
-      updateEvent.execute({
-        eventId: series.eventId,
-        patch: {
-          scope: "following",
-          occurrenceStart: new Date("2026-08-07T09:00:00Z"),
-          title: "Standup (new room)",
-          version: current[0]?.version as number,
-        },
-      }),
-    )
-    // The moved occurrence and the new series of the following ones, as stored for everyone.
-    const rows = await database.superuser`
-      select e.description from events e join entities n on n.id = e.id
-      where e.id <> ${series.eventId} and e.calendar_id = ${calendarId}
-        and e.starts_at >= '2026-08-04' and n.deleted_at is null`
-    expect(rows.length).toBe(2)
-    for (const row of rows) {
-      const json = JSON.stringify(row.description)
-      expect(json).toContain(SECRET)
-      expect(json).toContain("the plan")
-    }
   })
 })

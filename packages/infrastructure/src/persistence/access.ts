@@ -20,7 +20,7 @@ import { type SQL, sql } from "drizzle-orm"
  * The entity types of components that are installed but not enabled, as one array: an uncorrelated
  * scalar subquery over `audit_hidden_entity_types()`, so Postgres reads it once per statement however
  * many rows it filters, and the access checks stay small for the planner and JIT. A type whose
- * component has no row (`calendar`, `event`, not extracted yet) is not hidden.
+ * component has no row is not hidden.
  */
 export const hiddenTypes = sql`(select audit_hidden_entity_types())::text[]`
 

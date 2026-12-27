@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { accessItem, accessPerson } from "@audit/application/admin/queries"
-import { createCalendar, createEvent } from "@audit/application/calendar/commands"
 import { createChannel, openDm } from "@audit/application/chat/commands"
 import { createTeam, setTeamMember } from "@audit/application/identity/commands"
 import {
@@ -11,6 +10,7 @@ import {
   setBoardRestricted,
 } from "@audit/application/projects/commands"
 import type { BoardId, EntityId, ProjectId, TeamId } from "@audit/domain/ids"
+import { calendarEvent, personalCalendar } from "@audit/testkit/calendar-items"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, exitAs, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 import { Cause, Exit, Option } from "effect"
@@ -217,11 +217,8 @@ describe("access review", () => {
       database,
       ana.actor,
     )(createChannel.execute({ name: "ana-private", kind: "private" }))
-    const calendar = await runAs(
-      database,
-      ana.actor,
-    )(createCalendar.execute({ name: "Ana personal", color: "#336699" }))
-    const hidden = [dm.id, channel.id, calendar.id] as ReadonlyArray<string>
+    const calendar = await personalCalendar(database, ana, "Ana personal")
+    const hidden = [dm.id, channel.id, calendar] as ReadonlyArray<string>
 
     for (const entityId of hidden) {
       const exit = await exitAs(database, owner.actor)(accessItem(entityId as EntityId))
@@ -246,47 +243,24 @@ describe("access review", () => {
   test("an item reached through an invite does not reveal the calendar above it", async () => {
     const bob = await addPerson(database, owner, "Bob", "admin")
     const sharee = await addPerson(database, owner, "Sharee", "member")
-    const calendar = await runAs(
-      database,
-      ana.actor,
-    )(createCalendar.execute({ name: "Ana secret calendar", color: "#336699" }))
+    const calendar = await personalCalendar(database, ana, "Ana secret calendar")
     await database.superuser`
       insert into access_entries (resource_id, principal_type, principal_id, role)
-      values (${calendar.id}, 'user', ${sharee.userId}, 'editor')`
-    const event = await runAs(
-      database,
-      ana.actor,
-    )(
-      createEvent.execute({
-        calendarId: calendar.id,
-        title: "Dentist",
-        startsAt: new Date("2026-04-01T10:00:00Z"),
-        endsAt: new Date("2026-04-01T11:00:00Z"),
-        allDay: false,
-        timezone: "UTC",
-        rrule: null,
-        location: "",
-        description: null,
-        attendees: [{ principalType: "user", principalId: bob.userId }],
-        reminders: [],
-      }),
-    )
-    const item = await runAs(database, bob.actor)(accessItem(event.eventId as EntityId))
-    expect(item.grants.map((grant) => grant.entityId as string)).not.toContain(calendar.id)
+      values (${calendar}, 'user', ${sharee.userId}, 'editor')`
+    const event = await calendarEvent(database, ana, calendar, "Dentist", [bob])
+    const item = await runAs(database, bob.actor)(accessItem(event))
+    expect(item.grants.map((grant) => grant.entityId as string)).not.toContain(calendar)
     expect(item.grants.map((grant) => grant.entityTitle)).not.toContain("Ana secret calendar")
     expect(item.effective.map((entry) => entry.userId)).toEqual([bob.userId])
   })
 
   test("inspecting a hidden item leaves no audit entry", async () => {
-    const calendar = await runAs(
-      database,
-      ana.actor,
-    )(createCalendar.execute({ name: "Ana hidden", color: "#336699" }))
-    const exit = await exitAs(database, owner.actor)(accessItem(calendar.id as EntityId))
+    const calendar = await personalCalendar(database, ana, "Ana hidden")
+    const exit = await exitAs(database, owner.actor)(accessItem(calendar))
     expect(Exit.isFailure(exit)).toBe(true)
     const rows = await database.superuser`
       select 1 from trail_events
-      where action = 'admin.access_inspected' and entity_id = ${calendar.id}`
+      where action = 'admin.access_inspected' and entity_id = ${calendar}`
     expect(rows).toHaveLength(0)
   })
 })

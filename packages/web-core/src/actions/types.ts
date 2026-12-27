@@ -16,7 +16,6 @@ export type ActionIcon =
   | "bell-off"
   | "bookmark"
   | "bookmark-x"
-  | "calendar-check"
   | "check"
   | "circle-check"
   | "copy"

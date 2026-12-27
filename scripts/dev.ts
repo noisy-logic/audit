@@ -1,8 +1,15 @@
 // Runs the API server and the Vite dev server together. Ctrl+C stops both.
+// The official components are built into `components/dist` first: the server adopts calendar's
+// data from its package at every start and refuses to start without it.
+import { join } from "node:path"
+import { buildBundledComponents, root } from "./ops-lib.ts"
+
+const componentsDir = await buildBundledComponents(join(root, "components/dist"))
 const cwds = ["apps/server", "apps/web"] as const
 
 const children = cwds.map((cwd) =>
   Bun.spawn(["bun", "--cwd", cwd, "run", "dev"], {
+    env: { ...process.env, COMPONENTS_DIR: process.env.COMPONENTS_DIR ?? componentsDir },
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",

@@ -59,7 +59,7 @@ export interface TaskRowFilter {
   readonly open?: true
   /** `true`: completed only; `false`: open only. */
   readonly completed?: boolean
-  /** `dueFrom <= dueAt < dueTo` (the calendar window). */
+  /** `dueFrom <= dueAt < dueTo`: tasks due in a window of time. */
   readonly dueFrom?: Date
   readonly dueTo?: Date
   /** `dueAt >= dueAfter` (the `TaskFilter` bound). */

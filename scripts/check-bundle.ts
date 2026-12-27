@@ -4,7 +4,7 @@
  * The shell is everything `apps/web/dist/index.html` makes the browser fetch before the first
  * route renders: the HTML itself, its classic and module scripts, the module preloads Vite
  * injects for the entry's static imports, and the stylesheets. Route chunks and lazily imported
- * libraries (calendar, editor extras, graph, math) are left out on purpose: they load on demand,
+ * libraries (editor extras, graph, math) are left out on purpose: they load on demand,
  * and this check exists so they stay that way. The translations are budgeted apart: each reader
  * downloads one catalog, their own language. Sizes are gzip level 9, the copy the server sends a
  * browser without brotli (the build writes both; brotli is smaller still).

@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test"
-import { BASE_URL, OWNER_STATE, api, anotherMember, randomProjectKey, unique } from "./helpers.ts"
+import {
+  BASE_URL,
+  OWNER_STATE,
+  api,
+  anotherMember,
+  enableCalendar,
+  randomProjectKey,
+  unique,
+} from "./helpers.ts"
 
 test("an app route opens offline from the service worker's shell, a server path does not", async ({
   page,
@@ -16,7 +24,7 @@ test("an app route opens offline from the service worker's shell, a server path 
     .toBe(true)
   await context.setOffline(true)
   try {
-    await page.goto("/calendar")
+    await page.goto("/inbox")
     await expect(page.getByRole("main")).toBeVisible()
     // A file or API address is never answered with the shell.
     const api = await page.goto("/api/auth/get-session").catch(() => null)
@@ -142,6 +150,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
   context,
   browser,
 }) => {
+  await enableCalendar(page.request)
   const key = randomProjectKey()
   const project = await api<{ readonly id: string }>(page.request, "POST", "/api/projects", {
     key,
@@ -185,7 +194,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
       .getByRole("navigation", { name: "Project views" })
       .getByRole("link", { name: "Calendar", exact: true })
       .click()
-    await expect(page).toHaveURL(new RegExp(`/p/${key}/calendar$`))
+    await expect(page).toHaveURL(new RegExp(`/x/calendar/\\?project=${key}$`))
   } finally {
     await context.setOffline(false)
   }
@@ -309,7 +318,7 @@ test("an edit typed just before leaving a doc online still reaches the server", 
 })
 
 test("an offline reload shows the app at once", async ({ page, context }) => {
-  await page.goto("/calendar")
+  await page.goto("/inbox")
   await controlled(page)
   await context.setOffline(true)
   try {

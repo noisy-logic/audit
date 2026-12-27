@@ -112,10 +112,26 @@ export interface ComponentPeople {
   readonly can: (userId: string, action: string, itemId: string) => Promise<boolean>
   /**
    * Whether an active member holds one of the component's own permissions, by its declared name
-   * (`book` for `rooms:book`): from their built-in role's defaults or a role assigned to them or
-   * their team. With `projectId`, a role assigned on that project counts too.
+   * (`book` for `rooms:book`), or one of core's workspace permissions by its name (`teams.manage`):
+   * from their built-in role's defaults or a role assigned to them or their team. With
+   * `projectId`, a role assigned on that project counts too.
    */
   readonly holds: (userId: string, permission: string, projectId?: string) => Promise<boolean>
+  /**
+   * A live team, workspace-wide (`projectId` null) or a project's own; `null` for anything else.
+   * What an invitation to it reaches: its members, as grants to the team give them.
+   */
+  readonly team: (
+    teamId: string,
+  ) => Promise<{ readonly id: string; readonly projectId: string | null } | null>
+  /**
+   * Adds sections of its own (`{ events: [...] }`) to a person's export of their data, while it
+   * runs; what it returns must be JSON and only what that person may see. Its declared
+   * `personalData` tables are exported in any case.
+   */
+  readonly exports: (
+    handler: (userId: string) => Promise<Readonly<Record<string, unknown>>>,
+  ) => void
   /**
    * Active members as the app's member directory shows them to `viewerId`, emails only where the
    * viewer may see them. Matches `query` in names and visible emails; at most `limit` (1 to 50).
@@ -728,22 +744,40 @@ export interface ItemsService {
    * project. Returns its id. Runs as `as`, who needs the right to create there. Search indexes
    * its title at once and its `index` text once `host.transaction` commits; outside one, call
    * `reindex` after storing what `index` reads.
+   *
+   * `parentId: null` makes a container of its own outside any project (a person's calendar), which
+   * any active member may start: nobody reads it until the component grants it (as `host.self`,
+   * in the same transaction).
    */
   readonly create: (
     as: Acting,
     input: {
       readonly type: string
       readonly title: string
-      readonly parentId: string
+      readonly parentId: string | null
       readonly restricted?: boolean
+      /**
+       * Another of its own items whose creator the new one keeps (the part of a series split
+       * off by someone else stays its creator's): rights such as deleting one's own items hang on
+       * the creator. Without it, the creator is the person `as` acts for.
+       */
+      readonly creatorOf?: string
     },
   ) => Promise<string>
+  /**
+   * Changes its title or restriction, or with an empty patch only marks it changed. Returns its
+   * new version; with `options.version`, a change made from another version fails with
+   * an error whose `_tag` is `"Conflict"` (someone changed it since it was loaded).
+   */
   readonly update: (
     as: Acting,
     itemId: string,
     patch: { readonly title?: string; readonly restricted?: boolean },
-  ) => Promise<void>
-  /** Soft-deletes; core's retention purges it later, with what lies under it. */
+    options?: { readonly version?: number },
+  ) => Promise<number>
+  /**
+   * Soft-deletes it and what lies under it, under one time; core's retention purges them later.
+   */
   readonly remove: (as: Acting, itemId: string) => Promise<void>
   readonly grant: (
     as: Acting,
@@ -799,6 +833,50 @@ export interface ItemsService {
   ) => Promise<void>
   /** Asks search to index these items again (their `index` answers changed). */
   readonly reindex: (itemIds: ReadonlyArray<string>) => Promise<void>
+  /**
+   * Its own live items of its type `type` whose title, in lowercase, is one of `titles` (at most
+   * 100), whoever may see them: what an item type's `named` answers from. Show them only to
+   * people `readable` lets see them.
+   */
+  readonly titled: (
+    type: string,
+    titles: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<{ readonly id: string; readonly title: string }>>
+  /**
+   * Its own items among `itemIds` as core keeps them, deleted ones too (at most 1,000 per call):
+   * the title, version and creator of each, for its own lists. Show them only to people its
+   * `readableSql` or `readable` lets see them.
+   */
+  readonly details: (itemIds: ReadonlyArray<string>) => Promise<ReadonlyArray<ItemDetails>>
+}
+
+/** One of the component's own items as core keeps it. */
+export interface ItemDetails extends ItemSummary {
+  readonly restricted: boolean
+  /** Starts at 1 and grows with every change (`items.update`). */
+  readonly version: number
+  readonly createdBy: string | null
+  readonly createdAt: Date
+  readonly updatedAt: Date
+  /** In the bin: core's retention purges it, or a person restores it. */
+  readonly deleted: boolean
+}
+
+/**
+ * Rich text (the editor's JSON) as people may see it. A link or mention in it names an item by id
+ * and title: show it only as `mask` gives it, and store it only as `store` gives it.
+ */
+export interface RichTextService {
+  /**
+   * The texts as `userId` may see them: a link or mention of something they may not read keeps
+   * its place and loses its title.
+   */
+  readonly mask: (userId: string, texts: ReadonlyArray<unknown>) => Promise<ReadonlyArray<unknown>>
+  /**
+   * The text `as` wrote, cleaned and checked like a doc (refused with a `"ValidationError"`), with
+   * the titles they could not see put back from `previous`, the stored text it replaces.
+   */
+  readonly store: (as: Acting, text: unknown, previous?: unknown) => Promise<unknown>
 }
 
 /** A reference between items as a reader may see it. */
@@ -811,6 +889,17 @@ export interface ItemReference {
 }
 
 export interface ReferencesService {
+  /**
+   * Sets the references of `kind` from one of its items to other items (an event scheduled for a
+   * task, a doc or a thread), as `as`, who needs to edit the item and read each target it adds.
+   * A target they cannot read is never removed. The targets show the item among their backlinks.
+   */
+  readonly set: (
+    as: Acting,
+    itemId: string,
+    kind: "scheduled_for",
+    targetIds: ReadonlyArray<string>,
+  ) => Promise<void>
   /** References from `itemIds` to things the person may read, in one query. */
   readonly from: (
     userId: string,
@@ -860,6 +949,14 @@ export interface TaskChangeOptions {
 
 export interface TasksService {
   readonly get: (userId: string, taskId: string) => Promise<TaskSummary | null>
+  /**
+   * The tasks the person sees whose due date falls in `[from, to)` (at most a year), in one
+   * project or in all; a calendar shows them beside its events.
+   */
+  readonly due: (
+    userId: string,
+    window: { readonly from: Date; readonly to: Date; readonly projectId?: string },
+  ) => Promise<ReadonlyArray<TaskSummary>>
   /** By its key, such as `ENG-142`. */
   readonly findByKey: (userId: string, key: string) => Promise<TaskSummary | null>
   readonly create: (
@@ -918,7 +1015,17 @@ export interface DocsService {
   readonly rename: (as: Acting, docId: string, title: string) => Promise<DocSummary>
 }
 
+/** A chat message as a person may see it. */
+export interface MessageSummary {
+  readonly id: string
+  readonly channelId: string
+  /** The root of the thread it replies in; `null` for a message that is not a reply. */
+  readonly threadRootId: string | null
+}
+
 export interface ChatService {
+  /** A live message the person may read; `null` otherwise. */
+  readonly get: (userId: string, messageId: string) => Promise<MessageSummary | null>
   readonly post: (
     as: Acting,
     channelId: string,
@@ -1296,6 +1403,7 @@ export interface ServerHost {
   readonly services: ComponentServices
   readonly hooks: ComponentHooks
   readonly items: ItemsService
+  readonly richText: RichTextService
   readonly references: ReferencesService
   readonly tags: TagsService
   readonly tasks: TasksService
@@ -1309,13 +1417,17 @@ export interface ServerHost {
   readonly cli: ComponentCli
   /** Sign-in providers: only for a `boot` component that declares `contributes.signIn`. */
   readonly auth: ComponentAuth
-  /** Adds demo data when a workspace is seeded with demo content. */
-  readonly seed: (run: (as: Acting) => Promise<void>) => void
+  /**
+   * Adds demo data when a workspace is seeded with demo content, acting as the workspace's owner.
+   * Runs only while the component is enabled.
+   */
+  readonly seed: (run: (owner: Person) => Promise<void>) => void
 }
 
 /** Core services and its own SQL on one connection: see `ServerHost.transaction`. */
 export interface ComponentTransaction extends ComponentQueries {
-  readonly items: Omit<ItemsService, "define" | "readableSql">
+  readonly items: Omit<ItemsService, "define" | "readableSql" | "titled">
+  readonly references: Pick<ReferencesService, "set">
   readonly tasks: TasksService
   readonly docs: DocsService
   readonly chat: ChatService

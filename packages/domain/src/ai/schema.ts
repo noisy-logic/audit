@@ -1,7 +1,6 @@
 import { Schema } from "effect"
 import { BoardId, ChannelId, DocId, EntityId, TaskId } from "../ids.ts"
 import { AiConversationId, AiMessageId, AiProposalId, AiProviderId } from "./ids.ts"
-import { CalendarId } from "../calendar/ids.ts"
 import { WorkspaceRole } from "../roles.ts"
 
 /** Workspace AI features; each can be switched off on its own. */
@@ -13,7 +12,6 @@ export const AiFeature = Schema.Literals([
   "editor",
   "chat",
   "board",
-  "calendar",
 ])
 export type AiFeature = typeof AiFeature.Type
 
@@ -79,7 +77,6 @@ export const AiFeatureFlags = Schema.Struct({
   editor: Schema.Boolean,
   chat: Schema.Boolean,
   board: Schema.Boolean,
-  calendar: Schema.Boolean,
 })
 export type AiFeatureFlags = typeof AiFeatureFlags.Type
 
@@ -282,7 +279,7 @@ export const AiProposal = Schema.Struct({
 })
 export type AiProposal = typeof AiProposal.Type
 
-/** Actions started from an editor, chat, board or calendar surface. Each one drafts output or
+/** Actions started from an editor, chat or board surface. Each one drafts output or
  * proposals; nothing is written without approval. */
 export const AiActionInput = Schema.Union([
   Schema.Struct({
@@ -313,11 +310,6 @@ export const AiActionInput = Schema.Union([
     action: Schema.Literal("break_down"),
     boardId: BoardId,
     taskId: TaskId,
-  }),
-  Schema.Struct({
-    surface: Schema.Literal("calendar"),
-    action: Schema.Literals(["suggest_agenda", "summarize_week"]),
-    calendarId: CalendarId,
   }),
 ])
 export type AiActionInput = typeof AiActionInput.Type

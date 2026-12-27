@@ -4,6 +4,7 @@
  * and runs. With `COMPONENTS=false` nothing loads, and the owner's list still works.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { addBundledComponents } from "@audit/testkit/bundled-components"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir, readdir, rm } from "node:fs/promises"
@@ -53,6 +54,8 @@ test("an installed component runs again after a restart with an empty data folde
   const cache = join(db.config.dataDir, "components")
   expect((await readdir(cache)).length).toBe(1)
   await rm(db.config.dataDir, { recursive: true, force: true })
+  // The tests keep the bundled folder in the data folder; an image keeps it apart.
+  await addBundledComponents(db.config.componentsDir)
   // A folder no enabled component uses, such as an older version's: removed at start.
   await mkdir(join(cache, "0000-stale"), { recursive: true })
 
@@ -97,7 +100,8 @@ test("safe mode loads nothing, and the list still works", async () => {
     installed: ReadonlyArray<{ id: string; status: string; active: boolean }>
   }
   expect(list.safeMode).toBe(true)
-  expect(list.installed).toEqual([
+  // Beside the bundled calendar, adopted at start and disabled on a workspace that never used it.
+  expect(list.installed.filter((component) => component.id === "probe")).toEqual([
     expect.objectContaining({ id: "probe", status: "enabled", active: false }),
   ])
   const enable = await safe.api.confirmed("/api/admin/components/probe/enable", safe.cookie)

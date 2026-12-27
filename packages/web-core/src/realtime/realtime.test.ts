@@ -122,7 +122,7 @@ describe("realtime task events on the board", () => {
     expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(false)
   })
 
-  test("a task event refreshes the task, task lists and calendars but not unrelated caches", () => {
+  test("a task event refreshes the task and task lists but not unrelated caches", () => {
     const task = keys.task(taskId("a"))
     const otherTask = keys.task(taskId("b"))
     const list = keys.tasks(projectId, {})

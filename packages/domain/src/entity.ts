@@ -42,7 +42,8 @@ export const FEATURE_ENTITY_TYPE = /^[a-z][a-z0-9_]{0,39}$/
 const isCoreEntityType = Schema.is(CoreEntityType)
 
 /**
- * An entity type of a built-in feature: a bare name that is not one of core's. Its type is any
+ * An entity type of a built-in feature, or one a bundled component kept from the feature it
+ * replaced (manifest `itemTypes[].bare`): a bare name that is not one of core's. Its type is any
  * string (the registry, not the compiler, knows which exist), so `entities.type` columns read as
  * entity types without a cast.
  */

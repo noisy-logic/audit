@@ -63,6 +63,7 @@ import {
   type ComponentId,
   isPackagePath,
   type LocalizedText,
+  storedItemType,
 } from "@audit/domain/components/manifest"
 import { COMPONENT_MAX_ENTRIES, type ComponentSearchGroup } from "@audit/domain/components/schema"
 import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
@@ -646,6 +647,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                   entry.id,
                   (contributes.itemTypes ?? []).map((type) => ({
                     name: type.name,
+                    bare: type.bare ?? false,
                     container: type.container ?? false,
                     linkable: type.linkable ?? true,
                     searchable: type.searchable ?? false,
@@ -653,7 +655,10 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                 )
                 yield* registerComponentNotificationKinds(
                   entry.id,
-                  (contributes.notifications ?? []).map((kind) => kind.kind),
+                  (contributes.notifications ?? []).map((kind) => ({
+                    kind: kind.kind,
+                    bare: kind.bare ?? false,
+                  })),
                 )
               }),
             )
@@ -690,7 +695,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           ),
         )
         for (const [name, impl] of entry.itemTypes) {
-          const type = `${entry.id}:${name}`
+          const type = storedItemType(entry.manifest, name)
           const resolver: ItemResolver = {
             types: [type as never],
             // A resolver that fails or is slow gives no route: the item shows as a plain title.
@@ -1596,15 +1601,20 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               }),
             catch: activationFailed,
           }),
-        seed: (components) =>
+        seed: (components, ownerId) =>
           Effect.promise(async () => {
             for (const component of components) {
               if (component.manifest.contributes?.seed !== true) continue
+              // The owner's handle ends with the seeding, whatever the component keeps of it.
+              const seeding = new AbortController()
               await withLoaded(component, async (entry) => {
-                for (const seed of entry.seeds) await seed(entry.host.self)
-              }).catch((error: unknown) =>
-                log(component.id, "error", "Demo data failed", messageOf(error)),
-              )
+                const owner = makePerson(entry.id, ownerId, false, { signal: seeding.signal })
+                for (const seed of entry.seeds) await seed(owner)
+              })
+                .catch((error: unknown) =>
+                  log(component.id, "error", "Demo data failed", messageOf(error)),
+                )
+                .finally(() => seeding.abort())
             }
           }),
         deactivate: (id) => Effect.promise(() => deactivate(id)),
@@ -1704,6 +1714,42 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         rankers,
       )
       yield* Effect.addFinalizer(() => unregisterRankers)
+      // The sections running components add to a person's export (`host.people.exports`). What
+      // they keep for the person is deleted from their declared tables (`personalData`), so
+      // nothing is erased here.
+      const unregisterExports = yield* (yield* Contributions).register(
+        "personalData",
+        "components",
+        {
+          erase: () => Effect.void,
+          export: (_viewer, userId) =>
+            Effect.promise(async () => {
+              const sections: Record<string, unknown> = {}
+              for (const entry of running.values()) {
+                for (const handler of entry.exports) {
+                  if (entry.closed) continue
+                  try {
+                    const answer = await withTimeout(
+                      () => handler(userId),
+                      limits.routeMs,
+                      "personal export",
+                    )
+                    // Plain JSON only: dates become text.
+                    const json = JSON.parse(JSON.stringify(answer)) as unknown
+                    if (typeof json !== "object" || json === null || Array.isArray(json)) {
+                      throw new Error("A personal export answers a JSON object")
+                    }
+                    Object.assign(sections, json)
+                  } catch (error) {
+                    log(entry.id, "warn", "Its part of a personal export failed", messageOf(error))
+                  }
+                }
+              }
+              return sections
+            }),
+        },
+      )
+      yield* Effect.addFinalizer(() => unregisterExports)
       return Context.make(ComponentRuntime, runtime).pipe(
         Context.add(ComponentGateway, gateway),
         Context.add(ComponentHooks, hooksShape),

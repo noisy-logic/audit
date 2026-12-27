@@ -74,7 +74,7 @@ const manifest = self.__WB_MANIFEST
 precacheAndRoute(precacheEntries(manifest, self.navigator.languages))
 cleanupOutdatedCaches()
 
-// Loading any app route (`/calendar`, `/x/mail/…`) gets the precached shell, offline too; the
+// Loading any app route (`/inbox`, `/x/mail/…`) gets the precached shell, offline too; the
 // client router draws the page. Server paths (API, files, hooks, component files) go to the server.
 registerRoute(
   ({ request, url }) =>

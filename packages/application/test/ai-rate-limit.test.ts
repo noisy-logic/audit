@@ -29,7 +29,6 @@ const unlimited: AiSettings = {
     editor: true,
     chat: true,
     board: true,
-    calendar: true,
   },
 }
 

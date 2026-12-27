@@ -262,7 +262,10 @@ describe("the report's operator command and demo data", () => {
       await runtime.runPromise(
         Effect.gen(function* () {
           const rows = yield* (yield* ComponentStore).list()
-          yield* (yield* ComponentRuntime).seed(rows.filter((row) => row.status === "enabled"))
+          yield* (yield* ComponentRuntime).seed(
+            rows.filter((row) => row.status === "enabled"),
+            server.owner.userId,
+          )
         }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "test" })),
       )
     } finally {

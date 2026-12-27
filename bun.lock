@@ -103,6 +103,25 @@
         "@audit/testkit": "workspace:*",
       },
     },
+    "components/calendar": {
+      "name": "@audit/component-calendar",
+      "version": "1.0.0",
+      "dependencies": {
+        "@audit/component-sdk": "workspace:*",
+        "@tanstack/query-core": "5.108.0",
+        "rrule-temporal": "2.3.0",
+        "temporal-polyfill": "1.0.8",
+      },
+      "devDependencies": {
+        "@audit/application": "workspace:*",
+        "@audit/domain": "workspace:*",
+        "@audit/editor": "workspace:*",
+        "@audit/infrastructure": "workspace:*",
+        "@audit/server": "workspace:*",
+        "@audit/testkit": "workspace:*",
+        "effect": "4.1.4",
+      },
+    },
     "components/mail": {
       "name": "@audit/component-mail",
       "version": "0.2.0",
@@ -300,6 +319,7 @@
       "version": "2.1.0",
       "dependencies": {
         "@audit/application": "workspace:*",
+        "@audit/component-sdk": "workspace:*",
         "@audit/db": "workspace:*",
         "@audit/domain": "workspace:*",
         "@audit/infrastructure": "workspace:*",
@@ -369,6 +389,8 @@
     "@audit/component-auth-oidc": ["@audit/component-auth-oidc@workspace:components/auth-oidc"],
 
     "@audit/component-auth-password-api": ["@audit/component-auth-password-api@workspace:components/auth-password-api"],
+
+    "@audit/component-calendar": ["@audit/component-calendar@workspace:components/calendar"],
 
     "@audit/component-example-hello": ["@audit/component-example-hello@workspace:docs/components/example"],
 
