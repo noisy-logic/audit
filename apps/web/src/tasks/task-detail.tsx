@@ -48,6 +48,7 @@ import {
   type TaskPatch,
 } from "@audit/web-core/tasks/update"
 import { watchUnsentWrites } from "@audit/web-core/writes"
+import { errorKind } from "@audit/web-core/errors"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -468,6 +469,9 @@ const TitleField = (props: {
     const title = draft().trim()
     return title !== "" && title !== base && title !== sending()
   }
+  const taskGone = useContext(TaskGoneContext)
+  /** The field is gone (the panel closed, another task opened): a failure can no longer show here. */
+  let left = false
   const commit = (send = props.onSave) => {
     const title = draft().trim()
     if (title === "") return reset(props.value)
@@ -482,6 +486,8 @@ const TitleField = (props: {
         else base = title
       },
       (error: unknown) => {
+        // Gone with the task: the notice in the task's place holds the title already.
+        if (left) return taskGone.gone() ? undefined : offerAgain(title, send, error)
         if (sending() === title) setSending(undefined)
         setFailed(saveErrorMessage(error))
       },
@@ -491,8 +497,8 @@ const TitleField = (props: {
   // (`keepalive` lets that request outlive the page). Offline it cannot leave, so the browser
   // asks before the page closes. A task that went away takes nothing more: the draft goes to the
   // notice in its place, and nothing of the task's own may be read now.
-  const taskGone = useContext(TaskGoneContext)
   onCleanup(() => {
+    left = true
     if (taskGone.gone()) {
       const title = draft().trim()
       if (title !== "" && title !== base) taskGone.keepUnsent(title)
@@ -575,6 +581,31 @@ const TitleField = (props: {
     </div>
   )
 }
+
+/**
+ * A title whose field went away before the server took it: the notice holds it, with the reason,
+ * until it is saved or dismissed, and sends it again on request (not for a deleted task).
+ */
+const offerAgain = (
+  title: string,
+  send: (title: string) => Promise<unknown>,
+  error: unknown,
+): void =>
+  toast({
+    tone: "error",
+    title: t`Title not saved: “${title}”`,
+    description: saveErrorMessage(error),
+    duration: Number.POSITIVE_INFINITY,
+    ...(errorKind(error) === "notFound"
+      ? {}
+      : {
+          action: {
+            label: t`Try again`,
+            onClick: () =>
+              void send(title).catch((again: unknown) => offerAgain(title, send, again)),
+          },
+        }),
+  })
 
 /** Tags as removable pills and a field that suggests the workspace's tags as you type. */
 const TagsField = (props: {

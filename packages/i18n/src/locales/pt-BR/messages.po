@@ -11111,6 +11111,10 @@ msgstr "Cargo"
 #~ msgid "Title (Z to A)"
 #~ msgstr "Título (Z a A)"
 
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Title not saved: “{title}”"
+msgstr "Título não salvo: “{title}”"
+
 #: ../../apps/web/src/kit-strings.ts
 msgid "To"
 msgstr "Para"
@@ -11228,6 +11232,7 @@ msgstr "Confiar neste navegador por 30 dias"
 
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/sign-in.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Try again"
 msgstr "Tentar novamente"
 

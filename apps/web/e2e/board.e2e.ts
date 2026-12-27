@@ -649,6 +649,45 @@ test("a title the server refuses stays in the field with the reason, and Enter s
     .toBe(typed)
 })
 
+test("a title that cannot be saved when the panel closes is offered again, not lost", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Closed unsaved")
+  const task = await createTask(page.request, board, unique("Before close"))
+  await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+  const panel = page.getByRole("dialog", { name: new RegExp(`^#${task.number}\\b`) })
+  const title = panel.getByRole("textbox", { name: "Title", exact: true })
+  await expect(title).toBeVisible()
+  const failing = `**/api/tasks/${task.id}`
+  await page.route(failing, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+      : route.fallback(),
+  )
+  const typed = unique("Typed then closed")
+  await title.fill(typed)
+  await panel.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(panel).toHaveCount(0)
+
+  const kept = page
+    .getByRole("region", { name: "Notifications" })
+    .getByRole("status")
+    .filter({ hasText: typed })
+  await expect(kept).toContainText("Title not saved")
+  // Still offered after the usual few seconds of a notice.
+  await page.waitForTimeout(6_000)
+  await expect(kept).toBeVisible()
+  await page.unroute(failing)
+  await kept.getByRole("button", { name: "Try again", exact: true }).click()
+  await expect
+    .poll(
+      async () =>
+        (await api<{ title: string }>(page.request, "GET", `/api/tasks/${task.id}`)).title,
+    )
+    .toBe(typed)
+  await expect(kept).toHaveCount(0)
+})
+
 test("a task deleted by someone else says so in the panel and on its page, with no field left to edit", async ({
   page,
   browser,

@@ -11120,6 +11120,10 @@ msgstr "Title"
 #~ msgid "Title (Z to A)"
 #~ msgstr "Title (Z to A)"
 
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Title not saved: “{title}”"
+msgstr "Title not saved: “{title}”"
+
 #: ../../apps/web/src/kit-strings.ts
 msgid "To"
 msgstr "To"
@@ -11237,6 +11241,7 @@ msgstr "Trust this browser for 30 days"
 
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/sign-in.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Try again"
 msgstr "Try again"
 

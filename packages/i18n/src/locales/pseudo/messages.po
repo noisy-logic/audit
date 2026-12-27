@@ -10933,6 +10933,10 @@ msgstr ""
 #~ msgid "Title (Z to A)"
 #~ msgstr ""
 
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Title not saved: “{title}”"
+msgstr ""
+
 #: ../../apps/web/src/kit-strings.ts
 msgid "To"
 msgstr ""
@@ -11050,6 +11054,7 @@ msgstr ""
 
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/sign-in.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Try again"
 msgstr ""
 
