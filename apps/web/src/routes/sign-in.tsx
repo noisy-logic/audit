@@ -1,4 +1,6 @@
+import { isOnline } from "@audit/web-core/connection"
 import { mayBeSignedIn, sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
+import { pendingSignOut } from "@audit/web-core/sign-out"
 import { createFileRoute, redirect } from "@tanstack/solid-router"
 import { strictSearch } from "../lib/search.ts"
 import { SignInPage } from "../sign-in.tsx"
@@ -23,6 +25,12 @@ export const validateSignInSearch = (search: Record<string, unknown>): SignInSea
 export const Route = createFileRoute("/sign-in")({
   validateSearch: strictSearch<SignInSearch>(validateSignInSearch),
   beforeLoad: async ({ context }) => {
+    // Offline a query waits for the connection, which left the page blank: it opens at once, and
+    // says the server cannot be reached. Someone still signed in here goes to the app.
+    if (!isOnline()) {
+      if (mayBeSignedIn() && pendingSignOut() === null) throw redirect({ to: "/" })
+      return
+    }
     const [me, setup] = await Promise.all([
       mayBeSignedIn() ? context.queryClient.fetchQuery(sessionQuery).catch(() => null) : null,
       context.queryClient.fetchQuery(setupStatusQuery).catch(() => null),

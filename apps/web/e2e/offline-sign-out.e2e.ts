@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { anotherMember } from "./helpers.ts"
 
-// The sign-out part of `offline.e2e.ts`. The notice works; it waits for the server to end the
-// session: once back online the page's sign-out answers 200, yet `/api/me` still answers 200.
+// The sign-out part of `offline.e2e.ts`.
 
 /** Waits until the service worker controls the page, so an offline load gets the app shell. */
 const controlled = async (page: import("@playwright/test").Page) => {
@@ -33,9 +32,23 @@ test("signing out offline says what happened and ends the session once the serve
     // Until the server ends the session, this browser opens the sign-in page, not their app.
     await shared.goto("/")
     await expect(shared).toHaveURL(/\/sign-in$/)
+    await expect(notice).toBeVisible()
 
+    // The notice stays until the server ended the session, then leaves once: it never blinks
+    // away while the page reloads what it shows.
+    await shared.evaluate(() => {
+      const changes: string[] = []
+      Object.assign(window, { __noticeChanges: changes })
+      let shown = true
+      new MutationObserver(() => {
+        const now = document.body.textContent?.includes("You signed out while offline.") ?? false
+        if (now !== shown) changes.push(now ? "back" : "gone")
+        shown = now
+      }).observe(document.body, { childList: true, subtree: true, characterData: true })
+    })
     await member.context.setOffline(false)
     await expect(notice).toBeHidden({ timeout: 15_000 })
+    expect(await shared.evaluate(() => Reflect.get(window, "__noticeChanges"))).toEqual(["gone"])
     const me = await member.context.request.get("/api/me")
     expect(me.status()).toBe(401)
   } finally {
