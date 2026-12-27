@@ -46,11 +46,33 @@ export const BulkBar = (props: {
     deleteTasksLater(queryClient, props.boardId, ids, first?.key ?? "")
     props.selection.clear()
   }
+  // A toolbar's keys: the arrows move between its buttons (the far end wraps), Home and End go
+  // to its ends.
+  const moveFocus = (event: KeyboardEvent & { currentTarget: HTMLDivElement }) => {
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")]
+    const at = buttons.indexOf(event.target as HTMLButtonElement)
+    if (at < 0) return
+    const forward = getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1
+    const next =
+      event.key === "ArrowRight"
+        ? at + forward
+        : event.key === "ArrowLeft"
+          ? at - forward
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? buttons.length - 1
+              : undefined
+    if (next === undefined) return
+    event.preventDefault()
+    buttons[(next + buttons.length) % buttons.length]?.focus()
+  }
   return (
     <Show when={count() > 0}>
       <div
         role="toolbar"
         aria-label={t`Selected tasks`}
+        onKeyDown={moveFocus}
         class="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-max items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion forced-colors:bg-[Canvas] forced-colors:outline-1 forced-colors:outline-solid md:bottom-6"
       >
         <span class="flex flex-col pe-2">
