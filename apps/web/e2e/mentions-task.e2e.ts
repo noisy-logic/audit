@@ -94,6 +94,9 @@ test("# and the number links a task of the project, chosen by keyboard", async (
   await expect(
     page.getByRole("textbox", { name: "Description" }).locator(`a[href="${href}"]`).first(),
   ).toBeVisible()
+  // Saving straight after the pick closes the editor and keeps the link.
+  await save(page)
+  await expect(page.locator(`.rich-text a[href="${href}"]`).first()).toBeVisible()
 })
 
 test("#tag typed in a description makes a tag; the # menu offers it again", async ({ page }) => {
