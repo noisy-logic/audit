@@ -23,13 +23,15 @@ import Lock from "lucide-solid/icons/lock"
 import Paperclip from "lucide-solid/icons/paperclip"
 import {
   createContext,
+  createComputed,
   createMemo,
-  createResource,
+  createSignal,
   For,
   Match,
   Show,
   Switch,
   useContext,
+  type Accessor,
   type JSX,
 } from "solid-js"
 import { Dynamic } from "solid-js/web"
@@ -144,11 +146,40 @@ export const FileAttachmentCard = (props: {
   </div>
 )
 
+/**
+ * The latest `load(input())`, `undefined` until the first arrives. Not a resource: a resource read
+ * before it resolves suspends the nearest `Suspense`, which would take the whole editor (and the
+ * formula field being typed in) off the page while KaTeX or a grammar loads.
+ */
+const createLoaded = <Input, Value>(
+  input: () => Input,
+  load: (input: Input) => Value | Promise<Value>,
+): Accessor<Value | undefined> => {
+  const [value, setValue] = createSignal<Value>()
+  let latest = 0
+  createComputed(() => {
+    const result = load(input())
+    const run = ++latest
+    if (!(result instanceof Promise)) setValue(() => result)
+    else
+      result.then(
+        (loaded) => {
+          if (run === latest) setValue(() => loaded)
+        },
+        () => undefined,
+      )
+  })
+  return value
+}
+
 /** A formula: its TeX until KaTeX arrives; a formula that does not parse shows the error in place. */
 export const MathTex = (props: { readonly latex: string; readonly display: boolean }) => {
-  const [katex] = createResource(() => loadedKatex() ?? loadKatex())
+  const katex = createLoaded(
+    () => true,
+    () => loadedKatex() ?? loadKatex(),
+  )
   const result = createMemo(() => {
-    const loaded = katex.latest
+    const loaded = katex()
     return loaded === undefined ? null : renderMath(loaded, props.latex, props.display)
   })
   const tag = () => (props.display ? "div" : "span")
@@ -190,14 +221,14 @@ export const MathTex = (props: { readonly latex: string; readonly display: boole
  * else its source and the error.
  */
 export const MermaidDiagram = (props: { readonly source: string }) => {
-  const [diagram] = createResource(
+  const diagram = createLoaded(
     () => props.source,
     (source): Promise<DiagramResult> => renderDiagram(source, isDark()),
   )
   return (
     <div class="mermaid-preview">
       <Show
-        when={diagram.latest}
+        when={diagram()}
         keyed
         fallback={
           <pre>
@@ -227,12 +258,11 @@ export const MermaidDiagram = (props: { readonly source: string }) => {
 /** A code block, coloured once its language's grammar has loaded. */
 export const CodeView = (props: { readonly language: string; readonly code: string }) => {
   const grammar = () => codeGrammar(props.language)
-  const [colourer] = createResource(
-    () => grammar() ?? false,
-    (name) => loadedGrammar(name) ?? loadGrammar(name),
+  const colourer = createLoaded(grammar, (name) =>
+    name === null ? null : (loadedGrammar(name) ?? loadGrammar(name)),
   )
   const parts = createMemo(() => {
-    const loaded = colourer.latest
+    const loaded = colourer()
     if (loaded === undefined || loaded === null) return null
     const runs: Array<{ text: string; classes: string }> = []
     let at = 0

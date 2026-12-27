@@ -4,6 +4,7 @@ import type { Node as PmNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import { isMacPlatform } from "../platform.ts"
+import { changedRanges, type Span } from "./changed-ranges.ts"
 
 /**
  * Fold state of one document for one person: block key → folded. Kept in this browser's
@@ -70,7 +71,12 @@ const foldables = (doc: PmNode): Foldable[] => {
 const isFolded = (folds: Folds, block: Foldable) =>
   folds[block.key] ?? (block.node.type.name === "callout" && block.node.attrs["folded"] === true)
 
-const key = new PluginKey<Folds>("folding")
+interface FoldState {
+  readonly folds: Folds
+  readonly decorations: DecorationSet
+}
+
+const key = new PluginKey<FoldState>("folding")
 
 /**
  * Editing, the toggles are out of the tab order: Tab stays with the text, and the fold shortcuts
@@ -105,9 +111,9 @@ const labelOf = (node: PmNode): string => {
  * heading by a per-heading anchor name. A callout's toggle stays inside the callout (an `aside`
  * takes no name from its content).
  */
-const decorate = (state: EditorState, folds: Folds): DecorationSet => {
+const decorate = (doc: PmNode, folds: Folds): DecorationSet => {
   const decorations: Decoration[] = []
-  const blocks = foldables(state.doc)
+  const blocks = foldables(doc)
   // The end of the folded heading section being walked: headings inside it show no toggle.
   let hiddenUntil = 0
   let headings = 0
@@ -150,16 +156,40 @@ const decorate = (state: EditorState, folds: Folds): DecorationSet => {
     )
     if (!folded || !isHeading) continue
     // A folded heading hides every block after it up to the next heading of its level or higher.
-    const end = sectionEnd(state.doc, block)
+    const end = sectionEnd(doc, block)
     hiddenUntil = Math.max(hiddenUntil, end)
     for (let next = pos + node.nodeSize; next < end;) {
-      const sibling = state.doc.nodeAt(next)
+      const sibling = doc.nodeAt(next)
       if (sibling === null) break
       decorations.push(Decoration.node(next, next + sibling.nodeSize, { class: "fold-hidden" }))
       next += sibling.nodeSize
     }
   }
-  return DecorationSet.create(state.doc, decorations)
+  return DecorationSet.create(doc, decorations)
+}
+
+/** Whether a range of `doc` holds or sits in a heading or a callout. */
+const touchesFoldable = (doc: PmNode, [from, to]: Span): boolean => {
+  let found = false
+  doc.nodesBetween(from, Math.min(to, doc.content.size), (node) => {
+    if (found) return false
+    found = node.type.name === "heading" || node.type.name === "callout"
+    return !found && !node.isTextblock
+  })
+  return found
+}
+
+/**
+ * Whether `tr` may change the toggles: a top-level block came or went, or a heading or callout
+ * changed (its text is its label and key). Typing in a paragraph only moves them.
+ */
+const changesFoldables = (tr: Transaction): boolean => {
+  if (tr.before.childCount !== tr.doc.childCount) return true
+  const { before, after } = changedRanges(tr)
+  return (
+    before.some((span) => touchesFoldable(tr.before, span)) ||
+    after.some((span) => touchesFoldable(tr.doc, span))
+  )
 }
 
 /**
@@ -169,7 +199,7 @@ const decorate = (state: EditorState, folds: Folds): DecorationSet => {
 const foldInto = (tr: Transaction, blockKey: string, folded: boolean): boolean => {
   const block = foldables(tr.doc).find((candidate) => candidate.key === blockKey)
   if (block === undefined) return false
-  tr.setMeta(key, { [blockKey]: folded })
+  tr.setMeta(key, { [blockKey]: folded } satisfies Folds)
   if (!folded) return true
   const { from } = tr.selection
   const isCallout = block.node.type.name === "callout"
@@ -249,20 +279,32 @@ export const Folding = Extension.create<FoldingOptions>({
   addProseMirrorPlugins() {
     const { storageKey } = this.options
     return [
-      new Plugin<Folds>({
+      new Plugin<FoldState>({
         key,
         state: {
-          init: () => readFolds(storageKey),
-          apply: (tr, folds) => {
+          init: (_config, state) => {
+            const folds = readFolds(storageKey)
+            return { folds, decorations: decorate(state.doc, folds) }
+          },
+          apply: (tr, previous) => {
             const change = tr.getMeta(key) as Folds | undefined
-            if (change === undefined) return folds
-            const next = { ...folds, ...change }
-            writeFolds(storageKey, next)
-            return next
+            if (change !== undefined) {
+              const folds = { ...previous.folds, ...change }
+              writeFolds(storageKey, folds)
+              return { folds, decorations: decorate(tr.doc, folds) }
+            }
+            if (!tr.docChanged) return previous
+            // Redrawn only when a heading or callout changed; otherwise the toggles just move.
+            return {
+              folds: previous.folds,
+              decorations: changesFoldables(tr)
+                ? decorate(tr.doc, previous.folds)
+                : previous.decorations.map(tr.mapping, tr.doc),
+            }
           },
         },
         props: {
-          decorations: (state) => decorate(state, key.getState(state) ?? {}),
+          decorations: (state) => key.getState(state)?.decorations,
         },
         // Switching between editing and reading keeps the drawn toggles: retab them.
         view: (initial) => {

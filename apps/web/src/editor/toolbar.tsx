@@ -85,6 +85,22 @@ interface Shown {
   readonly link: boolean
 }
 
+/**
+ * The toolbar's state while no text is selected: one value, so typing (which moves the caret on
+ * every key) changes nothing the toolbar draws.
+ */
+const CLOSED: Shown = {
+  open: false,
+  from: 0,
+  to: 0,
+  bold: false,
+  italic: false,
+  strike: false,
+  code: false,
+  highlight: false,
+  link: false,
+}
+
 /** Copies the selection, or the whole text, as Markdown. */
 export const copyAsMarkdown = (editor: Editor) =>
   navigator.clipboard.writeText(toMarkdown(selectionDoc(editor.state))).then(
@@ -107,8 +123,9 @@ export const BubbleToolbar = (props: {
     props.editor,
     (editor) => {
       const { from, to, empty } = editor.state.selection
+      if (empty || !editor.isEditable) return CLOSED
       return {
-        open: editor.isEditable && !empty && editor.isFocused,
+        open: editor.isFocused,
         from,
         to,
         bold: editor.isActive("bold"),
@@ -314,6 +331,7 @@ export const FindBar = (props: {
       <div class={cx(field("sm"), "w-48 grow")}>
         <input
           ref={(element) => queueMicrotask(() => element.focus())}
+          type="search"
           class={fieldInput}
           aria-label={t`Find`}
           placeholder={t`Find`}

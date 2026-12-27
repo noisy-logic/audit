@@ -133,6 +133,9 @@ const markRanges = (block: PmNode, start: number): MarkRange[] => {
   return ranges
 }
 
+/** This doc's own headings by document: read once per change, not on every redraw. */
+const ownHeadings = new WeakMap<PmNode, ReadonlyMap<string, string>>()
+
 /** Heading id → text of the doc a wikilink points at; `null` while unknown (or not a doc). */
 const headingTexts = (state: EditorState, attrs: Attrs): ReadonlyMap<string, string> | null => {
   if (attrs.targetType !== "doc") return null
@@ -140,11 +143,15 @@ const headingTexts = (state: EditorState, attrs: Attrs): ReadonlyMap<string, str
   const targetId = typeof attrs.targetId === "string" ? attrs.targetId : null
   const sameDoc = targetId === null ? attrs.title === "" : targetId === plugin?.docId
   if (!sameDoc) return targetId === null ? null : (plugin?.anchors.get(targetId) ?? null)
-  return new Map(
+  const known = ownHeadings.get(state.doc)
+  if (known !== undefined) return known
+  const texts = new Map(
     extractAnchors(state.doc.toJSON())
       .filter((anchor) => anchor.kind === "heading")
       .map((anchor) => [anchor.anchorId, anchor.text]),
   )
+  ownHeadings.set(state.doc, texts)
+  return texts
 }
 
 /** A wikilink's anchor as written: a heading by its current text, a block as `^id`. */
@@ -618,6 +625,9 @@ const decorate = (state: EditorState): DecorationSet => {
   return DecorationSet.create(state.doc, decorations)
 }
 
+/** The decorations drawn for each state. */
+const drawn = new WeakMap<EditorState, DecorationSet>()
+
 /** Keeps an open source field on its link or wikilink while the document changes. */
 const mapEditing = (editing: Editing | null, tr: Transaction): Editing | null => {
   if (editing === null || !tr.docChanged) return editing
@@ -863,7 +873,15 @@ export const LivePreview = Extension.create<LivePreviewOptions>({
           }
         },
         props: {
-          decorations: decorate,
+          decorations: (state) => {
+            // ProseMirror asks more than once per state (drawing, reading DOM changes): draw once.
+            let set = drawn.get(state)
+            if (set === undefined) {
+              set = decorate(state)
+              drawn.set(state, set)
+            }
+            return set
+          },
           handleKeyDown: (view, event) => {
             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false
             // Keys belong to an input method while it composes (229: "Process").
