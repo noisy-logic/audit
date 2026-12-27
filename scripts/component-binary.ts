@@ -7,7 +7,7 @@
  * assistant and the graph and calls one route of each: the assistant, with no provider, answers
  * that there is no AI. Everything is removed afterwards. Exits 0 when the routes answer as expected, 1 otherwise.
  */
-import { buildComponent, type BuiltPackage } from "../packages/component-sdk/src/build.ts"
+import { buildComponent } from "../packages/component-sdk/src/build.ts"
 import { basename, join } from "node:path"
 import {
   appEnv,
@@ -145,10 +145,8 @@ try {
     return JSON.stringify(await response.json())
   }
 
-  /** Installs a package and returns what `path`, one of its routes, answers. */
-  const installAndCall = async (built: BuiltPackage, path: string) => {
-    const { id } = built.manifest
-    const file = basename(built.file)
+  /** Installs the bundled `file` of component `id`; what `path`, one of its routes, answers. */
+  const installAndCall = async (id: string, file: string, path: string) => {
     step(`install ${file} through the API and call its ${path}`)
     const inspected = await expectStatus(
       await fetch(`${origin}/api/admin/components/inspect`, {
@@ -179,56 +177,50 @@ try {
     return call(id, path)
   }
 
-  const info = JSON.parse(await installAndCall(probe, "/info")) as Record<string, unknown>
+  /** Installs the official component `id` from the store's list; what its `path` answers. */
+  const installOfficial = async (id: string, path: string) => {
+    const listed = await expectStatus(
+      await fetch(`${origin}/api/admin/components/official`, { headers: { cookie } }),
+      200,
+      "listing the official components",
+    )
+    const { components: official } = (await listed.json()) as {
+      components: ReadonlyArray<{ id: string; file: string; status: string | null }>
+    }
+    const entry = official.find((component) => component.id === id)
+    // A workspace made by create-owner chose none of them.
+    if (entry === undefined || entry.status !== null) {
+      throw new Error(`unexpected store entry for ${id}: ${JSON.stringify(entry)}`)
+    }
+    return installAndCall(id, entry.file, path)
+  }
+
+  const info = JSON.parse(await installAndCall("probe", basename(probe.file), "/info")) as Record<
+    string,
+    unknown
+  >
   if (info.id !== "probe" || info.version !== probe.manifest.version) {
     throw new Error(`unexpected answer: ${JSON.stringify(info)}`)
   }
   // Reads Mail's own table, so its migrations and grants are in place.
-  const accounts = await installAndCall(mail, "/accounts")
+  const accounts = await installAndCall("mail", basename(mail.file), "/accounts")
   const listed = JSON.parse(accounts) as { accounts?: unknown }
   if (!Array.isArray(listed.accounts) || listed.accounts.length > 0) {
     throw new Error(`unexpected answer: ${accounts}`)
   }
-  // Adopted at start and disabled, as on any workspace that never used a calendar.
-  step("enable the adopted calendar and list its calendars")
-  await expectStatus(
-    await fetch(`${origin}/api/admin/components/calendar/enable`, {
-      method: "POST",
-      headers: { origin, cookie, "reauth-proof": await proof() },
-    }),
-    200,
-    "enabling calendar",
-  )
-  const calendars = await call("calendar", "/calendars")
+  // Official, and none of them on a workspace no one chose them for: installed from the store.
+  const calendars = await installOfficial("calendar", "/calendars")
   if (calendars !== "[]") throw new Error(`unexpected answer: ${calendars}`)
-  // Adopted at start and disabled, as on any workspace that never used AI; on, it has no provider.
-  step("enable the adopted assistant and ask whether there is AI")
-  await expectStatus(
-    await fetch(`${origin}/api/admin/components/assistant/enable`, {
-      method: "POST",
-      headers: { origin, cookie, "reauth-proof": await proof() },
-    }),
-    200,
-    "enabling the assistant",
-  )
-  const availability = JSON.parse(await call("assistant", "/availability")) as {
+  // On, it has no provider.
+  const availability = JSON.parse(await installOfficial("assistant", "/availability")) as {
     available?: unknown
     reason?: unknown
   }
   if (availability.available !== false || availability.reason !== "off") {
     throw new Error(`unexpected answer: ${JSON.stringify(availability)}`)
   }
-  // Adopted at start and off, as on any database set up after it: on, it knows core's node types.
-  step("enable the adopted graph and ask for its node types")
-  await expectStatus(
-    await fetch(`${origin}/api/admin/components/graph/enable`, {
-      method: "POST",
-      headers: { origin, cookie, "reauth-proof": await proof() },
-    }),
-    200,
-    "enabling the graph",
-  )
-  const graphTypes = JSON.parse(await call("graph", "/types")) as { types?: unknown }
+  // It knows core's node types.
+  const graphTypes = JSON.parse(await installOfficial("graph", "/types")) as { types?: unknown }
   if (!Array.isArray(graphTypes.types) || !graphTypes.types.includes("doc")) {
     throw new Error(`unexpected answer: ${JSON.stringify(graphTypes)}`)
   }

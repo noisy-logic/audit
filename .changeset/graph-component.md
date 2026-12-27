@@ -6,7 +6,7 @@ The graph is now a component that comes with the server, instead of a part of it
 
 **Stop every running server before you upgrade.**
 
-An upgraded workspace keeps the graph on, and nothing is lost: the graph kept no data of its own, and the links, backlinks, tags and unlinked mentions it draws are part of docs and stay there. A new workspace has the graph installed but off.
+An upgraded workspace keeps the graph on, and nothing is lost: the graph kept no data of its own, and the links, backlinks, tags and unlinked mentions it draws are part of docs and stay there. A new workspace has it when its owner chooses it.
 
 What changes:
 

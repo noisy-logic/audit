@@ -1,11 +1,11 @@
 /**
  * The bundled graph's lifecycle on a real server, after it took the built-in graph's place: a
  * workspace that existed at the first start (an upgraded one) has it on, a database no one set up
- * yet has it off; disabled, its routes and pages are gone and come back with it; uninstalled and
- * installed again it finds its layouts; `COMPONENTS=false` keeps them and runs none of it; purged,
- * it takes its layouts and nothing of core's, and the next start brings it back empty and off; a
- * start that died between the core migration and the adoption adopts on the next one; two servers
- * starting at once adopt it once.
+ * yet keeps nothing of it; disabled, its routes and pages are gone and come back with it;
+ * uninstalled and installed again it finds its layouts; `COMPONENTS=false` keeps them and runs none
+ * of it; purged, it takes its layouts and nothing of core's, and only the store brings it back,
+ * empty; a start that died between the core migration and the adoption adopts on the next one; two
+ * servers starting at once adopt it once.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { createDoc } from "@audit/application/docs/commands"
@@ -151,7 +151,7 @@ describe("the adopted graph", () => {
     expect(await layouts()).toEqual(["Kestrel map"])
   })
 
-  test("purged, it takes its layouts and nothing of core's; the next start brings it back empty and off", async () => {
+  test("purged, it takes its layouts and nothing of core's; only the store brings it back, empty", async () => {
     const before = await entityCounts()
     const references = await db.superuser`select count(*)::int as n from public."references"`
     expect((await admin("uninstall")).status).toBe(200)
@@ -169,19 +169,37 @@ describe("the adopted graph", () => {
 
     await stop()
     await start()
-    expect(await status()).toBe("disabled")
-    expect((await admin("enable")).status).toBe(200)
+    expect(await status()).toBeUndefined()
+    expect((await api.installOfficial("graph", ownerCookie)).status).toBe(200)
     expect(await layouts()).toEqual([])
   })
 })
 
-test("a database no one set up starts it off; two servers starting at once adopt it once", async () => {
+test("a database no one set up keeps nothing of it, with two servers starting at once", async () => {
   const fresh = await makeTestDatabase()
+  const servers = await Promise.all([spawnServer(fresh.config), spawnServer(fresh.config)])
+  try {
+    expect(await fresh.superuser`select id from public.components`).toEqual([])
+    expect(
+      await fresh.superuser`select 1 from pg_namespace where nspname = 'component_graph'`,
+    ).toEqual([])
+    expect(
+      await fresh.superuser`select action from public.trail_events where starts_with(action, 'component.')`,
+    ).toEqual([])
+  } finally {
+    await Promise.all(servers.map((server) => server.crash()))
+    await fresh.drop()
+  }
+})
+
+test("two servers starting at once on an upgraded workspace adopt it once, on", async () => {
+  const fresh = await makeTestDatabase()
+  await setupWorkspace(fresh)
   const servers = await Promise.all([spawnServer(fresh.config), spawnServer(fresh.config)])
   try {
     expect(
       await fresh.superuser`select id, status from public.components where id = 'graph'`,
-    ).toEqual([{ id: "graph", status: "disabled" }])
+    ).toEqual([{ id: "graph", status: "enabled" }])
     const adopted = await fresh.superuser`
       select count(*)::int as n from public.trail_events where action = 'component.adopted'
         and meta -> 'details' ->> 'componentId' = 'graph'`

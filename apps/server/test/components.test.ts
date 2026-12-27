@@ -222,6 +222,7 @@ describe("managing components", () => {
         permissionsPolicy: ["microphone"],
         web: `/components/probe/${probeSha}/web.js`,
         style: `/components/probe/${probeSha}/style.css`,
+        availability: null,
       },
     ])
     expect((await api.get("/api/components", null)).status).toBe(401)

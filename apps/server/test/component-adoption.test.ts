@@ -3,12 +3,15 @@
  * feature, `memo`: its table lived in `public` until a core migration moved it into
  * `component_memo`. The adoption stores the package as the system's, records the migration the move
  * stood in for with its real hash, runs the later ones, and leaves the schema exactly as a fresh
- * install of the same package makes it.
+ * install of the same package makes it. A database nobody set up has nothing to adopt: what the
+ * core migration made goes, unless someone's data may be in it.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { adoptBundledComponents, type Adoption } from "@audit/application/components/adoption"
 import { sha256Hex } from "@audit/application/components/package"
+import { ComponentSchemas } from "@audit/application/components/ports"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
+import { setupWorkspace } from "@audit/testkit/fixtures"
 import { TrailStore } from "@audit/application/trail"
 import { Effect, Exit, ManagedRuntime } from "effect"
 import { mkdir } from "node:fs/promises"
@@ -94,6 +97,7 @@ beforeAll(async () => {
   await upgraded.superuser.unsafe(inSchema("public"))
   await upgraded.superuser`insert into public.memos (id, body) values (${MEMO_ID}, 'kept')`
   await upgraded.superuser.unsafe(CORE_MOVE)
+  await setupWorkspace(upgraded)
 }, 120_000)
 
 afterAll(() => Promise.all([upgraded.drop(), fresh.drop()]), 60_000)
@@ -141,7 +145,20 @@ test("the component takes over the moved data once, as the system's, enabled by 
 
 test("an upgraded database and a fresh install end in the same schema", async () => {
   // A fresh install: nothing moved, so every migration of the package runs.
-  expect(await adopt(fresh, [{ ...adoption, baseline: [], enabled: true }])).toEqual(["memo"])
+  await fresh.superuser`
+    insert into public.components (id, version, name, manifest, package, sha256, size, status, source)
+    values ('memo', '1.0.0', 'Memo', '{}', '\\x00', 'x', 1, 'disabled', 'bundled')`
+  const runtime = ManagedRuntime.make(makeAdoptionLayer({ ...fresh.config, components: false }))
+  await runtime
+    .runPromise(
+      Effect.gen(function* () {
+        return yield* (yield* ComponentSchemas).migrate("memo", [
+          { name: "0001_init.sql", sql: BASELINE, hash: sha256Hex(BASELINE) },
+          { name: "0002_tag.sql", sql: LATER, hash: sha256Hex(LATER) },
+        ])
+      }),
+    )
+    .finally(() => runtime.dispose())
   const [before, after] = await Promise.all([shapeOf(upgraded), shapeOf(fresh)])
   expect(before.columns.length).toBeGreaterThan(0)
   expect(before).toEqual(after)
@@ -152,6 +169,7 @@ test("a component with nothing to take over starts disabled, and one missing its
   try {
     await mkdir(empty.config.componentsDir, { recursive: true })
     await buildMemo(empty.config.componentsDir)
+    await setupWorkspace(empty)
     await empty.superuser.unsafe(`create schema component_memo; ${inSchema("component_memo")}`)
     expect(await adopt(empty, [adoption])).toEqual(["memo"])
     const [row] = await empty.superuser`select status from public.components where id = 'memo'`
@@ -164,11 +182,76 @@ test("a component with nothing to take over starts disabled, and one missing its
   }
 }, 120_000)
 
+test("without the schema the core migration made, nothing is adopted, set up or not", async () => {
+  const bare = await makeTestDatabase()
+  try {
+    await mkdir(bare.config.componentsDir, { recursive: true })
+    await buildMemo(bare.config.componentsDir)
+    expect(await adopt(bare, [adoption])).toEqual([])
+    await setupWorkspace(bare)
+    expect(await adopt(bare, [adoption])).toEqual([])
+    expect(await bare.superuser`select id from public.components`).toEqual([])
+    expect(
+      await bare.superuser`select 1 from pg_namespace where nspname = 'component_memo'`,
+    ).toEqual([])
+  } finally {
+    await bare.drop()
+  }
+}, 120_000)
+
+test("on a database nobody set up, what the core migration made goes unless someone's data may be in it", async () => {
+  const unset = await makeTestDatabase()
+  const schema = async () =>
+    (await unset.superuser`select 1 from pg_namespace where nspname = 'component_memo'`).length
+  const recreate = () =>
+    unset.superuser.unsafe(`create schema component_memo; ${inSchema("component_memo")}`)
+  try {
+    await mkdir(unset.config.componentsDir, { recursive: true })
+    await buildMemo(unset.config.componentsDir)
+    // Empty, as a fresh install's migrations leave it: dropped, and no row written.
+    await recreate()
+    await unset.superuser`
+      insert into public.entity_types (type, component_id) values ('memo', 'memo')`
+    expect(await adopt(unset, [adoption])).toEqual([])
+    expect(await schema()).toBe(0)
+    expect(await unset.superuser`select type from public.entity_types where type = 'memo'`).toEqual(
+      [],
+    )
+    expect(await unset.superuser`select id from public.components`).toEqual([])
+
+    // A row in its tables (a restore under way): kept, nothing written.
+    await recreate()
+    await unset.superuser`insert into component_memo.memos (id, body) values (${MEMO_ID}, 'restored')`
+    expect(await adopt(unset, [adoption])).toEqual([])
+    expect(await unset.superuser`select body from component_memo.memos`).toEqual([
+      { body: "restored" },
+    ])
+    expect(await unset.superuser`select id from public.components`).toEqual([])
+    await unset.superuser`delete from component_memo.memos`
+
+    // An audit entry, a person, a package of someone's: kept too.
+    await unset.superuser`
+      insert into public.components (id, version, name, manifest, package, sha256, size, status, source)
+      values ('other', '1.0.0', 'Other', '{}', '\\x00', 'x', 1, 'disabled', 'upload')`
+    expect(await adopt(unset, [adoption])).toEqual([])
+    expect(await schema()).toBe(1)
+    await unset.superuser`delete from public.components`
+    await setupWorkspace(unset)
+    await unset.superuser`delete from public.workspace`
+    expect(await adopt(unset, [adoption])).toEqual([])
+    expect(await schema()).toBe(1)
+    expect(await unset.superuser`select id from public.components`).toEqual([])
+  } finally {
+    await unset.drop()
+  }
+}, 120_000)
+
 test("an audit entry lost to a crash right after the adoption is written at the next start", async () => {
   const crashed = await makeTestDatabase()
   try {
     await mkdir(crashed.config.componentsDir, { recursive: true })
     const file = await buildMemo(crashed.config.componentsDir)
+    await setupWorkspace(crashed)
     await crashed.superuser.unsafe(`create schema component_memo; ${inSchema("component_memo")}`)
     const memoAdoption = { ...adoption, bundle: file }
     // The process dies as it writes the entry: the adoption's own transaction has committed.

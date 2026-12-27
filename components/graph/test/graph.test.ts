@@ -283,14 +283,7 @@ describe("a project's or the workspace's graph", () => {
 
 describe("other components' items", () => {
   test("an enabled calendar's events are nodes with their day; disabled, they are gone", async () => {
-    const enable = await server.fetch(
-      "POST",
-      "/api/admin/components/calendar/enable",
-      server.ownerCookie,
-      undefined,
-      await server.proof(server.ownerCookie, "components.manage"),
-    )
-    expect(enable.status).toBe(200)
+    expect((await server.enable("calendar")).status).toBe(200)
     const made = await server.fetch("POST", "/api/components/calendar/calendars", miaCookie, {
       name: "Mia's",
       color: "#336699",

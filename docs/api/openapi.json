@@ -3257,6 +3257,13 @@
                   },
                   "timezone": {
                     "type": "string"
+                  },
+                  "components": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 50
                   }
                 },
                 "required": ["token", "workspaceName", "name", "email", "password"],
@@ -3265,6 +3272,146 @@
             }
           },
           "required": true
+        }
+      }
+    },
+    "/api/setup/components": {
+      "get": {
+        "tags": ["setup"],
+        "operationId": "setup.components",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["en", "pt-BR", "es"]
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "locale": {
+                      "type": "string",
+                      "enum": ["en", "pt-BR", "es"]
+                    },
+                    "safeMode": {
+                      "type": "boolean"
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "file": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "permissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "permission": {
+                                  "type": "string",
+                                  "enum": [
+                                    "members.read",
+                                    "content.read",
+                                    "content.write",
+                                    "content.read_all",
+                                    "assistant",
+                                    "network",
+                                    "secrets",
+                                    "notifications",
+                                    "media"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["permission", "title", "description"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "signIn": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["enabled", "disabled", "failed", "blocked", "uninstalled"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "file",
+                          "name",
+                          "version",
+                          "description",
+                          "icon",
+                          "permissions",
+                          "signIn",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["locale", "safeMode", "components"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -53428,7 +53575,8 @@
                             "type": "null"
                           }
                         ]
-                      }
+                      },
+                      "availability": {}
                     },
                     "required": [
                       "id",
@@ -53437,7 +53585,8 @@
                       "contributes",
                       "permissionsPolicy",
                       "web",
-                      "style"
+                      "style",
+                      "availability"
                     ],
                     "additionalProperties": false
                   }
@@ -53992,6 +54141,166 @@
                     }
                   },
                   "required": ["installed", "available", "uploads", "safeMode"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AuthUnavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUnavailableEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/components/official": {
+      "get": {
+        "tags": ["componentsAdmin"],
+        "operationId": "componentsAdmin.official",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["en", "pt-BR", "es"]
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "locale": {
+                      "type": "string",
+                      "enum": ["en", "pt-BR", "es"]
+                    },
+                    "safeMode": {
+                      "type": "boolean"
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "file": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "permissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "permission": {
+                                  "type": "string",
+                                  "enum": [
+                                    "members.read",
+                                    "content.read",
+                                    "content.write",
+                                    "content.read_all",
+                                    "assistant",
+                                    "network",
+                                    "secrets",
+                                    "notifications",
+                                    "media"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["permission", "title", "description"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "signIn": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["enabled", "disabled", "failed", "blocked", "uninstalled"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "file",
+                          "name",
+                          "version",
+                          "description",
+                          "icon",
+                          "permissions",
+                          "signIn",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["locale", "safeMode", "components"],
                   "additionalProperties": false
                 }
               }

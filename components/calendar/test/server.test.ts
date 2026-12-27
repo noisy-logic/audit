@@ -162,16 +162,8 @@ const rich = (...content: ReadonlyArray<JsonNode>): JsonNode => ({
 })
 
 beforeAll(async () => {
-  server = await startTestServer()
+  server = await startTestServer({ enable: ["calendar"] })
   owner = server.owner
-  const enabled = await server.fetch(
-    "POST",
-    "/api/admin/components/calendar/enable",
-    server.ownerCookie,
-    undefined,
-    await server.proof(server.ownerCookie, "components.manage"),
-  )
-  expect(enabled.status).toBe(200)
   for (const name of ["Ana", "Mia", "Bob", "Sam"]) {
     people[name.toLowerCase()] = await server.addMember(name)
   }

@@ -6,8 +6,8 @@
  * `COMPONENTS=false` keeps the data and runs none of it; a start that died between the core
  * migration and the adoption adopts on the next, sealing the moved keys for the component and
  * giving the moved digests their delegation; purged, it takes its tables, secrets and
- * notifications and nothing else, and the next start brings it back empty; two servers starting
- * at once adopt it once.
+ * notifications and nothing else, and only the store brings it back, empty; two servers starting
+ * at once on an upgraded workspace adopt it once.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { createDoc } from "@audit/application/docs/commands"
@@ -290,7 +290,7 @@ describe("the adopted assistant", () => {
     })
   })
 
-  test("purged, it takes its tables, secrets and notifications and nothing else; the next start brings it back empty", async () => {
+  test("purged, it takes its tables, secrets and notifications and nothing else; only the store brings it back, empty", async () => {
     await runAs(
       db,
       owner.actor,
@@ -326,8 +326,8 @@ describe("the adopted assistant", () => {
 
     await stop()
     await start()
-    expect(await status()).toBe("disabled")
-    expect((await admin("enable")).status).toBe(200)
+    expect(await status()).toBeUndefined()
+    expect((await api.installOfficial("assistant", ownerCookie)).status).toBe(200)
     expect(await conversationsOfBen()).toEqual([])
     expect(await json(await api.get(`${BASE}/availability`, benCookie))).toMatchObject({
       available: false,
@@ -336,8 +336,9 @@ describe("the adopted assistant", () => {
   })
 })
 
-test("two servers starting at once adopt it once", async () => {
+test("two servers starting at once on an upgraded workspace adopt it once", async () => {
   const fresh = await makeTestDatabase()
+  await setupWorkspace(fresh)
   const servers = await Promise.all([spawnServer(fresh.config), spawnServer(fresh.config)])
   try {
     expect(

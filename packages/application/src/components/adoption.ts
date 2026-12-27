@@ -12,8 +12,10 @@
  *
  * A database whose workspace is not set up yet has nothing to adopt: what the core migrations
  * made for the feature (an empty schema, its registry rows) is dropped instead, and no row is
- * written (`ComponentSchemas.release`). A fresh install so holds no component nobody chose; the
- * setup turns on the ones its owner picks, as any later install does.
+ * written. A fresh install so holds no component nobody chose; the setup turns on the ones its
+ * owner picks, and the store the others later. Where anything someone made may be in it (people,
+ * a package, a row in its tables: a restore under way), nothing is dropped and an error is
+ * logged. Without that schema (dropped so, or purged) nothing is adopted either.
  *
  * The ids of built-in features are reserved for their bundled component. A row of someone else's
  * package with that id (one installed before the reservation) is refused loudly: it is left
@@ -68,10 +70,7 @@ export const bundleOf = (files: ReadonlyArray<string>, componentId: string): str
   return best?.file
 }
 
-/**
- * Adopts each feature whose component has no row yet, on a set-up workspace; returns the ids it
- * adopted now.
- */
+/** Adopts each feature whose component has no row yet; returns the ids it adopted now. */
 export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVersion: string) =>
   Effect.gen(function* () {
     const bundles = yield* ComponentBundles
@@ -81,7 +80,6 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
     const adopted: Array<string> = []
     const files = adoptions.length === 0 ? [] : yield* bundles.list()
     for (const adoption of adoptions) {
-      if (yield* schemas.release(adoption.componentId)) continue
       const name = bundleOf(files, adoption.componentId)
       const file = name === undefined ? undefined : yield* bundles.open(name)
       if (name === undefined || file === undefined) {
@@ -111,6 +109,13 @@ export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVe
         }
         continue
       }
+      if (outcome._tag === "Deferred") {
+        yield* Effect.logError(
+          `What the core migrations made for ${adoption.componentId} was kept on a database with no workspace: ${outcome.reason}`,
+        )
+        continue
+      }
+      if (outcome._tag === "Absent" || outcome._tag === "Released") continue
       // Now or at an earlier start whose entry a crash cut off.
       yield* transactions.withTransaction(
         Effect.gen(function* () {

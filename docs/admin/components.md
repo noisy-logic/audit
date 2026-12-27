@@ -15,9 +15,10 @@ as the server itself. See [0004](../decisions/0004-components.md).
 ## Where components come from
 
 - **Bundled**: packages shipped with the server, in the folder `COMPONENTS_DIR` (`/app/components`
-  in the container image). They can always be installed. The [calendar](calendar.md), the
-  [assistant](assistant.md) and the [graph](graph.md) are among them: each is installed at start,
-  and on where an upgraded workspace was already using it.
+  in the container image). They can always be installed. Those with a reserved id (below) are the
+  **official components**, such as the [calendar](calendar.md), the [assistant](assistant.md) and
+  the [graph](graph.md). A new workspace has none of them until you choose them; an upgraded one
+  keeps those it was using, on.
 - **Uploaded**: a package (`.zip`, at most 25 MB) you upload. Refused unless the server sets
   `COMPONENT_UPLOADS=true`; leave it off unless you need it.
 
@@ -26,6 +27,26 @@ Some ids are reserved for bundled packages: those of the built-in features (`ass
 `auth-password-api`, `auth-oidc`), bundled here or not, every id a package in the bundled
 folder carries, and the id of a component installed from there. An upload with one of them is
 refused, so it can neither take the place of what the server brings nor its data.
+
+## Choosing them at setup
+
+The setup page lists the official components, in your browser's language, with what each is for
+and the permissions it asks for. Those you choose are installed, migrated and started together
+with the workspace: if one fails to start, or the workspace cannot be made, none of them stays and
+no workspace is made, and the page names the component that failed; try again with or without it.
+Sign-in providers are not offered there: they take effect at the next start and need their settings
+first. Choose none for a minimal workspace; with `COMPONENTS=false`, choosing one is refused.
+
+Until someone chooses them, nothing of the official components is in the database: a server that
+starts on a database nobody has set up removes what the core migrations made for the calendar,
+the assistant and the graph. It never removes anything once a workspace, a person or a package
+exists, or when any of their tables holds a row (a restore under way): it logs an
+error instead. A setup whose server stopped part way is undone at the next start, unless another
+server is running a setup at that moment.
+
+Later, **Admin → Components** lists the official components that came with the server and whether
+each is installed (`GET /api/admin/components/official`). Installing one takes its package from
+the bundled folder, as below.
 
 ## Install and update
 
@@ -70,7 +91,8 @@ the next server start. The rest of the workspace keeps working.
 - **Purge** deletes an uninstalled component's schema and secrets for good, with the items it added
   to the workspace (and the comments, links and grants on them), its notifications and everyone's
   settings for them. Type the component's id to confirm. The items and notifications of a built-in
-  feature count as a component's only once it took over that feature's data at start.
+  feature (such as calendar events) count as its official component's, adopted or installed later;
+  never as those of someone else's package holding its id.
 
 Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
@@ -112,6 +134,9 @@ component loads; the list still shows them, and you can disable or uninstall the
 
 ## API
 
+`GET /api/setup/components` lists the official components the setup offers (until the workspace
+exists) and `POST /api/setup` takes the chosen ones in `components`;
+`GET /api/admin/components/official` lists them for the owner, with their state here;
 `GET /api/admin/components` lists installed and bundled components;
 `POST /api/admin/components/inspect` (a bundled package) and `/upload/inspect` (an uploaded one)
 show what a package asks for; `POST /api/admin/components/install`, `/upload` and
