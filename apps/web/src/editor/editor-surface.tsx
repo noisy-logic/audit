@@ -123,6 +123,8 @@ export interface EditorSurfaceProps extends EditorContext {
   readonly class?: string
   /** Shown above the text, inside the frame (a fixed toolbar, a notice). */
   readonly header?: JSX.Element
+  /** Hands over a way to open the file picker (the composer's Attach button); one picker per editor. */
+  readonly filePicker?: (open: () => void) => void
 }
 
 /** Blocks moved by their grip; the shared schema does not make them draggable itself. */
@@ -430,6 +432,7 @@ const Surface = (props: EditorSurfaceProps) => {
 
   onMount(() => {
     props.onReady?.(live)
+    props.filePicker?.(() => pickFile(null, "file"))
     if (props.autofocus === "end") focusEnd(live)
     else if (props.autofocus === true) focusEditor(live)
   })
@@ -446,6 +449,7 @@ const Surface = (props: EditorSurfaceProps) => {
       <input
         ref={(element) => (filePicker = element)}
         type="file"
+        multiple
         class="sr-only"
         tabIndex={-1}
         aria-hidden="true"

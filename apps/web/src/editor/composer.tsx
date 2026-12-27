@@ -64,7 +64,8 @@ export const Composer = (props: ComposerProps) => {
   const [blank, setBlank] = createSignal(true)
   const [sending, setSending] = createSignal(false)
   let editor: Editor | undefined
-  let picker: HTMLInputElement | undefined
+  // The editor's own file picker: one per composer, taking several files.
+  let pickFile: (() => void) | undefined
   let typedAt = 0
   onCleanup(() => saver.close())
 
@@ -145,6 +146,7 @@ export const Composer = (props: ComposerProps) => {
               return true
             },
           })}
+          filePicker={(open) => (pickFile = open)}
           onReady={(created) => {
             editor = created
             setBlank(created.isEmpty)
@@ -162,29 +164,12 @@ export const Composer = (props: ComposerProps) => {
         />
       </div>
       <Show when={props.upload !== undefined}>
-        {
-          <>
-            <input
-              ref={(element) => (picker = element)}
-              type="file"
-              multiple
-              class="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(event) => {
-                const files = [...(event.currentTarget.files ?? [])]
-                event.currentTarget.value = ""
-                attach(files)
-              }}
-            />
-            <IconButton
-              icon={Paperclip}
-              label={t`Attach file`}
-              disabled={props.disabled}
-              onClick={() => picker?.click()}
-            />
-          </>
-        }
+        <IconButton
+          icon={Paperclip}
+          label={t`Attach file`}
+          disabled={props.disabled}
+          onClick={() => pickFile?.()}
+        />
       </Show>
       {props.actions}
       <IconButton
