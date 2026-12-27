@@ -11,15 +11,20 @@ const nextFrame = () => {
 
 /**
  * happy-dom's `ResizeObserver` never reports. This one does what a browser does: on each frame, it
- * reports every element it watches that is in the document, once, and again after it moved in.
+ * reports every element it watches that is in the document, once, and again after it moved in. It
+ * rests while it watches nothing: some code stops watching without disconnecting, and frames asked
+ * for past the end of this file run in the next one, which may have no document.
  */
 class FrameResizeObserver {
   readonly #targets = new Set<Element>()
   readonly #reported = new Set<Element>()
-  #running = true
-  constructor(readonly callback: ResizeObserverCallback) {
-    const tick = () => {
-      if (!this.#running) return
+  #waiting = false
+  constructor(readonly callback: ResizeObserverCallback) {}
+  #nextFrame() {
+    if (this.#waiting || this.#targets.size === 0) return
+    this.#waiting = true
+    requestAnimationFrame(() => {
+      this.#waiting = false
       const entries = [...this.#targets]
         .filter((target) => target.isConnected && !this.#reported.has(target))
         .map((target) => {
@@ -27,18 +32,17 @@ class FrameResizeObserver {
           return { target, contentRect: target.getBoundingClientRect() } as ResizeObserverEntry
         })
       if (entries.length > 0) this.callback(entries, this as unknown as ResizeObserver)
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
+      this.#nextFrame()
+    })
   }
   observe(target: Element) {
     this.#targets.add(target)
+    this.#nextFrame()
   }
   unobserve(target: Element) {
     this.#targets.delete(target)
   }
   disconnect() {
-    this.#running = false
     this.#targets.clear()
   }
 }
