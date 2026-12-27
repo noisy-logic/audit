@@ -706,7 +706,12 @@ export const DocsReadsLive = Layer.effect(
           sql` or `,
         )
         return db
-          .execute<{ id: string; title: string; project_slug: string | null; content: unknown }>(sql`
+          .execute<{
+            id: string
+            title: string
+            project_slug: string | null
+            content: unknown
+          }>(sql`
             with q as (select ${query} as tsq)
             select e.id, e.title, ${projectSlugFor(viewer, sql`p.id`, sql`p.slug`)} as project_slug,
               d.content
