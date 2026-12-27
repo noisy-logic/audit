@@ -1,10 +1,11 @@
 /**
  * The chat composer's behaviour: Enter sends and Shift+Enter breaks the line, drafts saved as
  * typing pauses, the typing signal, attached files and the `/` commands. The interface draws the
- * box, its toolbar and the menus.
+ * box, its toolbar and the menus. Pages that only show text read `isBlankDoc` here, so nothing in
+ * this file may import the editor itself; Shift+Enter's extension is `editor/chat-newline.ts`.
  */
 import { t as translate } from "@lingui/core/macro"
-import { Extension, type Editor as CoreEditor } from "@tiptap/core"
+import type { Editor as CoreEditor } from "@tiptap/core"
 import type { FileRef } from "@audit/domain/files/schema"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { draftPrefix } from "../person-storage.ts"
@@ -15,25 +16,6 @@ import type { SlashItem } from "../editor/slash.ts"
 export const TYPING_REFRESH_MS = 2000
 const DRAFT_SAVE_MS = 400
 const FORMATTING_KEY = "audit.chatFormatting"
-
-/**
- * Enter sends, so Shift+Enter is the newline: a new line in a code block, a new item in a list,
- * and a line break anywhere else. Runs before the hard-break shortcut.
- */
-export const ChatNewline = Extension.create({
-  name: "chatNewline",
-  priority: 1000,
-  addKeyboardShortcuts() {
-    return {
-      "Shift-Enter": ({ editor }) =>
-        editor.commands.first(({ commands }) => [
-          () => commands.newlineInCode(),
-          () => commands.splitListItem("listItem"),
-          () => commands.splitListItem("taskItem"),
-        ]),
-    }
-  },
-})
 
 /** True when the document has no text and no embedded content. */
 export const isBlankDoc = (doc: RichDoc): boolean => {
