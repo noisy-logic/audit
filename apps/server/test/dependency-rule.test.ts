@@ -13,7 +13,8 @@
  * - `packages/db` (schema and migrations) is a leaf: Drizzle only.
  * - `packages/editor`, `packages/genui` and `packages/i18n` are libraries shared by the web and the
  *   server: no `@audit/*` package and no runtime (`bun`, `node:*`, `Bun.`). Their own tests are not
- *   scanned.
+ *   scanned. The editor reads task refs through `@audit/domain/projects/refs`, the one module that
+ *   makes and reads them.
  * - `packages/web-core` is the browser logic every interface shares: no interface framework
  *   (Solid, its bindings and the kits built on them), no app or kit package, no runtime. Its own
  *   tests are not scanned.
@@ -102,12 +103,15 @@ const PRESENTATION_ENTRIES = [
 ].map((entry) => join(presentation, entry))
 
 /** Shared web and server libraries: no workspace package, no runtime. */
-const sharedLibrary = allowOnly(
-  (specifier) =>
-    !specifier.startsWith("@audit/") &&
-    specifier !== "bun" &&
-    !specifier.startsWith("bun:") &&
-    !specifier.startsWith("node:"),
+const libraryImport = (specifier: string) =>
+  !specifier.startsWith("@audit/") &&
+  specifier !== "bun" &&
+  !specifier.startsWith("bun:") &&
+  !specifier.startsWith("node:")
+const sharedLibrary = allowOnly(libraryImport)
+/** The editor also reads refs through the module that alone makes and reads them. */
+const editorLibrary = allowOnly(
+  (specifier) => libraryImport(specifier) || specifier === "@audit/domain/projects/refs",
 )
 
 const isTestFile = (path: string): boolean => /\.test\.[cm]?[jt]sx?$/.test(path)
@@ -207,7 +211,7 @@ const scopes: ReadonlyArray<Scope> = [
     packageDir: "packages/editor",
     forbidBun: true,
     excludes: isTestFile,
-    violates: sharedLibrary,
+    violates: editorLibrary,
   },
   {
     name: "genui",
