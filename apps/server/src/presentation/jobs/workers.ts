@@ -1,12 +1,5 @@
-import { reembedAll, reembedJob } from "@audit/application/ai/reembed"
-import { startEmbeddingIndexer } from "@audit/application/ai/indexing"
-import { embeddingSyncJob, syncEntity } from "@audit/application/ai/sync"
-import { aiRetentionJob, purgeAiConversations } from "@audit/application/ai/retention"
-import { aiProposalExpireJob, expireProposals } from "@audit/application/ai/proposals"
 import { runVaultImport, vaultImportJob } from "@audit/application/vault/import"
 import type { VaultImportId } from "@audit/domain/docs/vault"
-import { AI_DIGEST_CRON, aiDigestJob, runAiDigests } from "@audit/application/ai/digest"
-import { docUpkeepJob, reviewDoc, startDocUpkeepIndexer } from "@audit/application/ai/doc-upkeep"
 import { docFreshness, docFreshnessJob } from "@audit/application/docs/freshness"
 import {
   compactDocs,
@@ -41,15 +34,14 @@ import {
   remindDueSoon,
   remindOverdue,
 } from "@audit/application/tasks/reminders"
-import { calendarReminder, calendarReminderJob } from "@audit/application/calendar/reminders"
 import { deliverNotification } from "@audit/application/notifications/deliver"
 import { deliverJobs } from "@audit/application/notifications/notify"
 import { inviteMailJob, sendInviteEmail } from "@audit/application/notifications/account-mail"
 import { backfillExternalLinks, linkBackfillJob } from "@audit/application/components/link-backfill"
 import { CurrentActor } from "@audit/domain/actor"
 import type { ApplicationServices } from "@audit/application/services"
-import type { DocId } from "@audit/domain/ids"
 import { Jobs } from "@audit/application/shared/jobs"
+import { Contributions } from "@audit/application/contributions"
 import { Effect, Layer } from "effect"
 
 /** Reminders run hourly, on the hour, in UTC. */
@@ -66,10 +58,6 @@ const DOC_FRESHNESS_CRON = "0 6 * * *"
 const TRAIL_RETENTION_CRON = "0 4 * * *"
 /** Soft-deleted entity purge runs daily at 04:30 UTC. */
 const SOFT_DELETE_RETENTION_CRON = "30 4 * * *"
-/** AI conversation retention runs daily at 05:00 UTC. */
-const AI_RETENTION_CRON = "0 5 * * *"
-/** Pending AI proposals are expired hourly; each has a 24 h window. */
-const AI_PROPOSAL_EXPIRE_CRON = "0 * * * *"
 
 const asSystem = Effect.provideService(CurrentActor, {
   _tag: "system",
@@ -121,9 +109,6 @@ export const jobWorkersLayer = Layer.effectDiscard(
           Effect.provideService(LiveDocuments, liveDocuments),
         ),
     )
-    yield* jobs.work(calendarReminderJob, (data) =>
-      calendarReminder.execute(data).pipe(asSystem, Effect.provide(context)),
-    )
     // One worker per channel: a slow push service never holds email back, nor the reverse.
     for (const job of [deliverJobs.email, deliverJobs.push]) {
       yield* jobs.work(job, (data) =>
@@ -140,30 +125,10 @@ export const jobWorkersLayer = Layer.effectDiscard(
     yield* jobs.work(softDeleteRetentionJob, () =>
       purgeSoftDeleted.pipe(asSystem, Effect.provide(context)),
     )
-    yield* jobs.work(embeddingSyncJob, (data) =>
-      syncEntity(data.entityId).pipe(asSystem, Effect.provide(context)),
-    )
-    yield* jobs.work(reembedJob, () =>
-      reembedAll.execute({}).pipe(asSystem, Effect.provide(context)),
-    )
-    yield* startEmbeddingIndexer
-    yield* startDocUpkeepIndexer
-    yield* jobs.work(aiRetentionJob, () =>
-      purgeAiConversations.execute({}).pipe(asSystem, Effect.provide(context)),
-    )
-    yield* jobs.work(docUpkeepJob, ({ docId }) =>
-      reviewDoc(docId as DocId).pipe(asSystem, Effect.provide(context)),
-    )
-    yield* jobs.work(aiProposalExpireJob, () =>
-      expireProposals().pipe(asSystem, Effect.provide(context)),
-    )
     // Each import runs as its uploader (`runVaultImport` provides them), never as the system.
     yield* jobs.work(vaultImportJob, ({ importId }) =>
       runVaultImport(importId as VaultImportId).pipe(asSystem, Effect.provide(context)),
     )
-    yield* jobs.schedule(aiProposalExpireJob, AI_PROPOSAL_EXPIRE_CRON, {})
-    yield* jobs.work(aiDigestJob, () => runAiDigests.pipe(asSystem, Effect.provide(context)))
-    yield* jobs.schedule(aiDigestJob, AI_DIGEST_CRON, {})
     yield* jobs.schedule(dueSoonJob, REMINDER_CRON, {})
     yield* jobs.schedule(overdueJob, REMINDER_CRON, {})
     yield* jobs.schedule(orphanCleanupJob, FILE_CLEANUP_CRON, {})
@@ -173,6 +138,16 @@ export const jobWorkersLayer = Layer.effectDiscard(
     yield* jobs.schedule(docsCompactJob, DOC_COMPACTION_CRON, {})
     yield* jobs.schedule(trailRetentionJob, TRAIL_RETENTION_CRON, {})
     yield* jobs.schedule(softDeleteRetentionJob, SOFT_DELETE_RETENTION_CRON, {})
-    yield* jobs.schedule(aiRetentionJob, AI_RETENTION_CRON, {})
+    // Built-in features' jobs and their schedules, and their work that follows the event bus.
+    const contributions = yield* Contributions
+    for (const job of contributions.all("jobs")) {
+      yield* jobs.work(job.definition, (data, run) =>
+        job.run(data as never, run).pipe(asSystem, Effect.provide(context)),
+      )
+      if (job.schedule !== undefined) yield* jobs.schedule(job.definition, job.schedule, {})
+    }
+    for (const work of contributions.all("backgroundWork")) {
+      yield* work.start.pipe(asSystem, Effect.provide(context))
+    }
   }),
 )

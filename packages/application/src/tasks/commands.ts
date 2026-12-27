@@ -4,7 +4,7 @@
  * references and enqueues jobs.
  */
 import { ChangeReason } from "@audit/domain/components/links"
-import { actorUserId, CurrentActor } from "@audit/domain/actor"
+import { actorUserId, assistedBy, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import type { ColumnCategory } from "@audit/domain/projects/schema"
 import {
@@ -1042,6 +1042,7 @@ export const createComment = Command.make("comment.create", {
         body,
         bodyText: plainText(body),
         parentCommentId: input.parentCommentId ?? null,
+        assistedBy: assistedBy(yield* CurrentActor),
       })
       yield* watch(input.taskId, userId)
       yield* notifyWatchers({

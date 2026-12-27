@@ -13,7 +13,7 @@ import {
   ConnectionTestResult,
 } from "@audit/domain/ai/schema"
 import type { AiProviderKind } from "@audit/domain/ai/schema"
-import { AiProviderId } from "@audit/domain/ids"
+import { AiProviderId } from "@audit/domain/ai/ids"
 import { Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"

@@ -6,7 +6,9 @@ manages them, under **Admin → Components**.
 ::: danger An installed component can do anything the server can
 A component runs inside the server with its full rights: it can read and change every project,
 doc, chat and account, read the server's secrets, and contact any host. The permissions it lists
-are what its author says it does; they are not enforced. Install only components you trust as much
+are checked by the host API, not a sandbox: without `content.read_all`, `assistant` or `network` the host
+refuses those calls, the others say what its author says it does, and its code can still do anything
+the server can. Install only components you trust as much
 as the server itself. See [0004](../decisions/0004-components.md).
 :::
 
@@ -17,10 +19,27 @@ as the server itself. See [0004](../decisions/0004-components.md).
 - **Uploaded**: a package (`.zip`, at most 25 MB) you upload. Refused unless the server sets
   `COMPONENT_UPLOADS=true`; leave it off unless you need it.
 
+Some ids are reserved for bundled packages: those of the built-in features (`assistant`,
+`calendar`, `graph`) and of the official components (`mail`, `github`, `auth-better-auth`,
+`auth-password-api`, `auth-oidc`), bundled here or not, every id a package in the bundled
+folder carries, and the id of a component installed from there. An upload with one of them is
+refused, so it can neither take the place of what the server brings nor its data.
+
 ## Install and update
 
+First you review the package: its name, version, hash and each permission it asks for, explained
+in your language. Installing or updating takes exactly that package (by its hash) and the
+permissions you accepted. An update asking for a permission the installed version did not have is
+refused until you accept it, and the installed version keeps running meanwhile. The audit entries
+`component.installed` and `component.updated` name the permissions, and an update the new ones
+(`added`). A bundled component the server took over from a built-in feature at an upgrade shows
+when (`adoptedAt`) and its permissions in the component list: review them there. Once a component
+started, its code cannot register anything its manifest does not declare.
+
 Installing asks for your password again (an account without a password enters a code from its
-authenticator app instead). The server then:
+authenticator app instead). The package and your consent are checked first: a package that is not
+the one you reviewed, or that asks for a permission you did not accept, is refused without using
+up that confirmation. The server then:
 
 1. checks the package: no paths outside the package, links or encrypted files, at most 100 MB
    unpacked, a valid manifest, and an `engines.audit` range this server is in;
@@ -48,11 +67,18 @@ the next server start. The rest of the workspace keeps working.
   hidden, in case you install it again.
 - **Purge** deletes an uninstalled component's schema and secrets for good, with the items it added
   to the workspace (and the comments, links and grants on them), its notifications and everyone's
-  settings for them. Type the component's id to confirm.
+  settings for them. Type the component's id to confirm. The items and notifications of a built-in
+  feature count as a component's only once it took over that feature's data at start.
 
 Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
-`component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. Entries a component writes
+`component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. A
+bundled component taking over a built-in feature's data at start leaves `component.adopted`, by
+the system; if the server stops right after the take-over, the entry is written at its next
+start. If an uploaded package already holds that feature's id, the take-over is refused: the
+server starts without the feature, logs an error at every start, leaves that package disabled with
+the reason and records `component.adoption_refused` once. Uninstall and purge that package (its
+schema, which then holds the feature's data, is kept) and restart. Entries a component writes
 itself are named `component.<id>.<action>`.
 
 ## Events a component missed
@@ -85,5 +111,7 @@ component loads; the list still shows them, and you can disable or uninstall the
 ## API
 
 `GET /api/admin/components` lists installed and bundled components;
-`POST /api/admin/components/install`, `/upload` and `/:id/enable|disable|uninstall|purge` manage
-them. See the [endpoint table](../api/endpoints.md).
+`POST /api/admin/components/inspect` (a bundled package) and `/upload/inspect` (an uploaded one)
+show what a package asks for; `POST /api/admin/components/install`, `/upload` and
+`/:id/enable|disable|uninstall|purge` manage them. See the
+[endpoint table](../api/endpoints.md).

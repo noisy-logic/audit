@@ -91,6 +91,11 @@ export const Message = Schema.Struct({
   deletedAt: Schema.NullOr(Schema.Date),
   replyCount: Schema.Int,
   lastReplyAt: Schema.NullOr(Schema.Date),
+  /**
+   * Set when an assistant wrote it for its author: a component's id, `assistant` for the built-in
+   * AI. Show it with the author, as written by the assistant for them.
+   */
+  assistedBy: Schema.NullOr(Schema.String),
   reactions: Schema.Array(Reaction),
   pinned: Schema.Boolean,
   saved: Schema.Boolean,

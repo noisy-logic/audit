@@ -1,15 +1,10 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import {
-  AiUnavailable,
-  Conflict,
-  Forbidden,
-  NotFound,
-  RateLimited,
-  ValidationError,
-} from "../errors.ts"
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { AiUnavailable } from "./errors.ts"
+import { Conflict, Forbidden, NotFound, RateLimited, ValidationError } from "../errors.ts"
 import { Authentication } from "../http.ts"
-import { AiConversationId, AiProposalId, AiProviderId } from "@audit/domain/ids"
+import { MaintenanceJobStatus, MaintenanceQueued } from "@audit/domain/admin/schema"
+import { AiConversationId, AiProposalId, AiProviderId } from "@audit/domain/ai/ids"
 import {
   AiActionInput,
   AiActionResult,
@@ -39,6 +34,18 @@ const AiErrors = [Forbidden, ValidationError, Conflict, NotFound, RateLimited, A
 
 /** Workspace AI administration; owners and admins only (each command checks `ai.configure`). */
 export const AiAdminApi = HttpApiGroup.make("aiAdmin")
+  .add(
+    HttpApiEndpoint.get("reembedStatus", "/api/admin/maintenance/reembed", {
+      success: MaintenanceJobStatus,
+      error: [Forbidden],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("reembed", "/api/admin/maintenance/reembed", {
+      success: MaintenanceQueued,
+      error: [Forbidden, ValidationError, Conflict],
+    }),
+  )
   .add(
     HttpApiEndpoint.get("settings", "/api/admin/ai/settings", {
       success: AiSettings,
@@ -180,3 +187,6 @@ export const AiApi = HttpApiGroup.make("ai")
     }),
   )
   .middleware(Authentication)
+
+/** The assistant's API, served beside core's (`AuditApi`) by the built-in feature. */
+export const AiHttpApi = HttpApi.make("assistant").add(AiAdminApi).add(AiApi)

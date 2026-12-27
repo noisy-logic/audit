@@ -4,20 +4,14 @@
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { NotFound, ValidationError } from "@audit/domain/errors"
-import type {
-  CalendarId,
-  ChannelId,
-  ColumnId,
-  CommentId,
-  ProjectId,
-  TaskId,
-  UserId,
-} from "@audit/domain/ids"
+import type { ChannelId, ColumnId, CommentId, ProjectId, TaskId, UserId } from "@audit/domain/ids"
+import type { CalendarId } from "@audit/domain/calendar/ids"
 import { BoardId, DocId, EntityId } from "@audit/domain/ids"
 import type { EntityType } from "@audit/domain/entity"
 import type { RelationKind, RichDoc } from "@audit/domain/tasks/schema"
 import { Effect, Schema } from "effect"
 import { createEvent } from "../calendar/commands.ts"
+import { CALENDAR_TYPE } from "../calendar/types.ts"
 import { listEvents as listEventsQuery } from "../calendar/queries.ts"
 import { applyDocEdit, createDoc } from "../docs/commands.ts"
 import { contentFingerprint } from "../docs/content.ts"
@@ -424,7 +418,7 @@ export const createEventRequest = (input: {
   Effect.gen(function* () {
     const startsAt = yield* parseDate(input.startsAt, "startsAt")
     const endsAt = yield* parseDate(input.endsAt, "endsAt")
-    const calendar = yield* visibleEntity(input.calendarId, "calendar", "calendar", "calendarId")
+    const calendar = yield* visibleEntity(input.calendarId, CALENDAR_TYPE, "calendar", "calendarId")
     return yield* request({
       command: "event.create",
       schema: createEvent.input,

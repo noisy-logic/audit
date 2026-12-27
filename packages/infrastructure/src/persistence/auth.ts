@@ -580,10 +580,6 @@ export const AuthStoreLive = Layer.effect(
       revokeCredentials: (userId) =>
         Effect.gen(function* () {
           yield* clearBuiltin(userId)
-          yield* db
-            .update(userProfiles)
-            .set({ icalTokenHash: null })
-            .where(eq(userProfiles.userId, userId))
           yield* db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId))
           yield* db
             .delete(authTokens)

@@ -41,6 +41,7 @@ import {
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
+import { Contributions } from "../contributions.ts"
 import {
   checkVersion,
   createEntity,
@@ -51,7 +52,6 @@ import {
 } from "../entities.ts"
 import { diff, emit, record } from "../trail.ts"
 import { initialKeys, keyBetween, keysBetween } from "@audit/domain/ordering"
-import { insertProjectCalendar } from "../calendar/commands.ts"
 import { insertProjectChannel } from "../chat/commands.ts"
 import { assertWritable, projectRow, projectRowAny, projectDetail } from "./read.ts"
 import { boardColumnsWithCounts, loadBoard, boardRow } from "./board-read.ts"
@@ -368,7 +368,15 @@ export const createProject = Command.make("project.create", {
       )
 
       yield* insertProjectChannel(projectId, input.key, userId)
-      yield* insertProjectCalendar(projectId, input.name, userId)
+      // What features give every project (their own containers), inside the same transaction.
+      for (const provisioner of (yield* Contributions).all("projectProvisioners")) {
+        yield* provisioner.provision({
+          id: projectId,
+          key: input.key,
+          name: input.name,
+          createdBy: userId,
+        })
+      }
       yield* authz.rebuild({ containerId: projectId })
       yield* record({
         action: "project.created",

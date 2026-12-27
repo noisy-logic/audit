@@ -14,6 +14,7 @@ export const toComment = (row: {
   readonly parentCommentId: string | null
   readonly resolvedAt: Date | null
   readonly editedAt: Date | null
+  readonly assistedBy: string | null
   readonly createdAt: Date
   readonly version: number
 }) => ({
@@ -34,6 +35,7 @@ export const commentColumns = {
   parentCommentId: comments.parentCommentId,
   resolvedAt: comments.resolvedAt,
   editedAt: comments.editedAt,
+  assistedBy: comments.assistedBy,
   createdAt: entities.createdAt,
   version: entities.version,
 }

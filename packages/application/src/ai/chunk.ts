@@ -104,28 +104,9 @@ export const chunkTask = (
 export const chunkThread = (title: string, root: string, replies: ReadonlyArray<string>): Chunk[] =>
   numberChunks(title, splitLong([root, ...replies].join("\n")))
 
-/** Chunks an event: title, when/where and description. */
-export const chunkEvent = (title: string, details: ReadonlyArray<string>): Chunk[] =>
-  numberChunks(title, splitLong(details.filter((s) => s.trim() !== "").join("\n")))
+/** Chunks an item another feature or a component indexes: its title and its indexed text. */
+export const chunkItem = (title: string, text: string): Chunk[] =>
+  numberChunks(title, splitLong(text.trim()))
 
 /** Content hash used to skip unchanged chunks. Hex SHA-256 of the chunk text. */
 export const contentHash = (text: string): string => sha256Hex(text)
-
-/**
- * Reciprocal rank fusion over ranked lists (rank starts at 1). Ties are broken by key so the
- * order is deterministic. `k` is the standard damping constant.
- */
-export const rrf = (
-  lists: ReadonlyArray<ReadonlyArray<string>>,
-  k = 60,
-): ReadonlyArray<{ readonly key: string; readonly score: number }> => {
-  const scores = new Map<string, number>()
-  for (const list of lists) {
-    list.forEach((key, index) => {
-      scores.set(key, (scores.get(key) ?? 0) + 1 / (k + index + 1))
-    })
-  }
-  return [...scores.entries()]
-    .map(([key, score]) => ({ key, score }))
-    .toSorted((a, b) => b.score - a.score || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-}

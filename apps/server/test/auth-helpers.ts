@@ -89,6 +89,28 @@ export class Browser {
     return answer.body?.proof === undefined ? {} : { "reauth-proof": answer.body.proof }
   }
 
+  /**
+   * Installs (or updates to) a package of the bundled folder as the owner does: inspected first,
+   * then installed with its hash and every permission it asks for accepted.
+   */
+  async installBundled(file: string, proof: Record<string, string>) {
+    const name = file.slice(file.lastIndexOf("/") + 1)
+    const inspected = await this.json<{
+      sha256: string
+      permissions: ReadonlyArray<{ permission: string }>
+    }>("POST", "/api/admin/components/inspect", { file: name })
+    return this.json(
+      "POST",
+      "/api/admin/components/install",
+      {
+        file: name,
+        sha256: inspected.body.sha256,
+        permissions: inspected.body.permissions.map((entry) => entry.permission),
+      },
+      proof,
+    )
+  }
+
   /** Whether the session works for the API: the status of `GET /api/me`. */
   async me() {
     return (await this.send("GET", "/api/me")).status

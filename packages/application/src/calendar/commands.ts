@@ -6,15 +6,8 @@
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
-import {
-  type CalendarId,
-  type EntityId,
-  type EventId,
-  EventId as EventIdSchema,
-  type ProjectId,
-  type TeamId,
-  type UserId,
-} from "@audit/domain/ids"
+import type { EntityId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
+import { type CalendarId, type EventId, EventId as EventIdSchema } from "@audit/domain/calendar/ids"
 import type { ResourceAction } from "@audit/domain/permissions"
 import * as S from "@audit/domain/calendar/schema"
 import { createHash, randomBytes } from "node:crypto"
@@ -34,7 +27,8 @@ import {
 import { notify } from "../notifications/notify.ts"
 import { diff, emit, record } from "../trail.ts"
 import { ReferenceStore, syncContentReferences, syncReferences } from "../references.ts"
-import { eventSearchText } from "../search/text.ts"
+import { followIndexing } from "../contributions.ts"
+import { CALENDAR_FEATURE, CALENDAR_TYPE, EVENT_TYPE, eventSearchText } from "./types.ts"
 import {
   isBoundedRule,
   isOccurrence,
@@ -227,7 +221,7 @@ const insertEvent = (input: {
     const store = yield* CalendarStore
     yield* createEntity({
       id: input.id,
-      type: "event",
+      type: EVENT_TYPE,
       title: input.title,
       searchText: eventSearchText(input.description, input.location),
       parentId: input.calendarId,
@@ -267,6 +261,38 @@ const touchEvent = (id: EventId, changes: EntityChanges = {}) =>
     })
   })
 
+/**
+ * Announces a change as a component does: to the open tabs of everyone who may read `entityId`
+ * (`topic` with ids only) and to components subscribed to `calendar:<topic>.changed`.
+ */
+const announce = (
+  topic: "event" | "calendar",
+  entityId: EntityId,
+  projectId: ProjectId | null,
+  actorId: UserId,
+  data: { readonly kind: string; readonly calendarId: CalendarId; readonly eventId?: EventId },
+) =>
+  Effect.gen(function* () {
+    const base = { entityId, projectId, actorId, version: null }
+    yield* emit({
+      _tag: "ComponentRealtime",
+      ...base,
+      audience: "readers",
+      userId: null,
+      componentId: CALENDAR_FEATURE,
+      topic,
+      data,
+    })
+    yield* emit({
+      _tag: "ComponentEmitted",
+      ...base,
+      componentId: CALENDAR_FEATURE,
+      name: `${topic}.changed`,
+      data,
+    })
+  })
+
+/** An event changed: open tabs and components hear of it, and indexing followers (the assistant). */
 const emitEvent = (
   kind: "created" | "updated" | "deleted" | "rsvp_changed",
   calendarId: CalendarId,
@@ -274,15 +300,9 @@ const emitEvent = (
   projectId: ProjectId | null,
   actorId: UserId,
 ) =>
-  emit({
-    _tag: "EventChanged",
-    kind,
-    entityId: eventId,
-    projectId,
-    actorId,
-    version: null,
-    calendarId,
-    eventId,
+  Effect.gen(function* () {
+    yield* announce("event", eventId, projectId, actorId, { kind, calendarId, eventId })
+    yield* followIndexing([{ id: eventId, type: EVENT_TYPE }], "changed")
   })
 
 const emitCalendar = (
@@ -290,16 +310,7 @@ const emitCalendar = (
   calendarId: CalendarId,
   projectId: ProjectId | null,
   actorId: UserId,
-) =>
-  emit({
-    _tag: "CalendarChanged",
-    kind,
-    entityId: calendarId,
-    projectId,
-    actorId,
-    version: null,
-    calendarId,
-  })
+) => announce("calendar", calendarId, projectId, actorId, { kind, calendarId })
 
 const calendarSummary = (id: CalendarId) =>
   Effect.gen(function* () {
@@ -349,7 +360,7 @@ export const insertProjectCalendar = (projectId: ProjectId, name: string, userId
   Effect.gen(function* () {
     const store = yield* CalendarStore
     const id = yield* newId<CalendarId>()
-    yield* createEntity({ id, type: "calendar", title: name, parentId: projectId, projectId })
+    yield* createEntity({ id, type: CALENDAR_TYPE, title: name, parentId: projectId, projectId })
     yield* store.insertCalendar({
       id,
       ownerUserId: null,
@@ -389,7 +400,7 @@ export const createCalendar = Command.make("calendar.create", {
       const id = yield* newId<CalendarId>()
       yield* createEntity({
         id,
-        type: "calendar",
+        type: CALENDAR_TYPE,
         title: input.name,
         parentId: projectId,
         projectId,
@@ -408,7 +419,7 @@ export const createCalendar = Command.make("calendar.create", {
       yield* record({
         action: "calendar.created",
         entityId: id,
-        entityType: "calendar",
+        entityType: CALENDAR_TYPE,
         projectId,
         details: { name: input.name },
       })
@@ -426,7 +437,7 @@ export const updateCalendar = Command.make("calendar.update", {
       const store = yield* CalendarStore
       const userId = yield* currentUser("calendar.update")
       const calendarId = rawId as CalendarId
-      const row = yield* lockEntity(calendarId, "calendar")
+      const row = yield* lockEntity(calendarId, CALENDAR_TYPE)
       yield* checkVersion(row, patch.version)
       const cal = yield* calendarOf(calendarId)
       yield* writableProject(cal.projectId)
@@ -435,7 +446,7 @@ export const updateCalendar = Command.make("calendar.update", {
       yield* record({
         action: "calendar.updated",
         entityId: calendarId,
-        entityType: "calendar",
+        entityType: CALENDAR_TYPE,
         projectId: cal.projectId,
         details: { name: patch.name ?? null },
       })
@@ -462,7 +473,7 @@ export const deleteCalendar = Command.make("calendar.delete", {
       yield* record({
         action: "calendar.deleted",
         entityId: calendarId,
-        entityType: "calendar",
+        entityType: CALENDAR_TYPE,
         projectId: cal.projectId,
         details: {},
       })
@@ -509,7 +520,7 @@ export const createEvent = Command.make("event.create", {
       yield* record({
         action: "event.created",
         entityId: id,
-        entityType: "event",
+        entityType: EVENT_TYPE,
         projectId: cal.projectId,
         details: { title: event.title },
       })
@@ -833,7 +844,7 @@ export const updateEvent = Command.make("event.update", {
           : { reminders: [...new Set(rawPatch.reminders)] }),
       }
       const eventId = rawId as EventId
-      const entityRow = yield* lockEntity(eventId, "event")
+      const entityRow = yield* lockEntity(eventId, EVENT_TYPE)
       yield* checkVersion(entityRow, patch.version)
       const row = yield* loadEventRow(eventId)
       const series = row.recurrenceParentId ? yield* loadEventRow(row.recurrenceParentId) : row
@@ -871,7 +882,7 @@ export const updateEvent = Command.make("event.update", {
       yield* record({
         action: "event.updated",
         entityId: changedId,
-        entityType: "event",
+        entityType: EVENT_TYPE,
         projectId: yield* projectIdOf(series.id),
         diff: diff(before, patch, [
           "title",
@@ -956,7 +967,7 @@ export const linkEvent = Command.make("event.link", {
       yield* record({
         action: "event.linked",
         entityId: seriesId as EntityId,
-        entityType: "event",
+        entityType: EVENT_TYPE,
         projectId: cal.projectId,
         details: { kind, targetId },
       })
@@ -990,7 +1001,7 @@ export const unlinkEvent = Command.make("event.unlink", {
       yield* record({
         action: "event.unlinked",
         entityId: seriesId as EntityId,
-        entityType: "event",
+        entityType: EVENT_TYPE,
         projectId: cal.projectId,
         details: { kind, targetId: rawTarget },
       })
@@ -1024,7 +1035,7 @@ export const deleteEvent = Command.make("event.delete", {
       const store = yield* CalendarStore
       const actorId = yield* currentUser("event.delete")
       const eventId = rawId as EventId
-      const entityRow = yield* lockEntity(eventId, "event")
+      const entityRow = yield* lockEntity(eventId, EVENT_TYPE)
       yield* checkVersion(entityRow, patch.version)
       const row = yield* loadEventRow(eventId)
       const series = row.recurrenceParentId ? yield* loadEventRow(row.recurrenceParentId) : row
@@ -1066,7 +1077,7 @@ export const deleteEvent = Command.make("event.delete", {
       yield* record({
         action: "event.deleted",
         entityId: series.id,
-        entityType: "event",
+        entityType: EVENT_TYPE,
         projectId,
         details: { scope: patch.scope },
       })
@@ -1097,7 +1108,7 @@ export const rsvp = Command.make("event.rsvp", {
       yield* record({
         action: "event.rsvp_changed",
         entityId: seriesId,
-        entityType: "event",
+        entityType: EVENT_TYPE,
         projectId,
         details: { response },
       })
@@ -1201,7 +1212,7 @@ export const importIcs = Command.make("calendar.import", {
       yield* record({
         action: "calendar.imported",
         entityId: calendarId,
-        entityType: "calendar",
+        entityType: CALENDAR_TYPE,
         projectId: cal.projectId,
         details: { imported: items.length },
       })

@@ -32,7 +32,9 @@ import { jobWorkersLayer } from "./presentation/jobs/workers.ts"
 import { Presence } from "@audit/application/realtime/presence"
 import { createHttpApp } from "./presentation/http/app.ts"
 import { MAX_REQUEST_BODY_BYTES, stagingDir, sweepStaging } from "./presentation/http/body.ts"
-import { RpcUpgrade, rpcLayer } from "./presentation/realtime/rpc.ts"
+import { makeRpcLayer, RpcUpgrade } from "./presentation/realtime/rpc.ts"
+import { adoptions, featureHttp, featureRpcs } from "./features.ts"
+import { adoptBundledComponents } from "@audit/application/components/adoption"
 import { type RpcSocketData, rpcSocketHandlers } from "./presentation/realtime/websocket.ts"
 import type { SocketData } from "./presentation/socket-data.ts"
 import { rateLimiterLayer } from "@audit/infrastructure/rate-limit/in-memory"
@@ -41,6 +43,8 @@ import { sessionsLayer } from "@audit/application/identity/sessions"
 import { SetupToken } from "@audit/application/identity/setup-token"
 import {
   createSocketTracker,
+  rightsSnapshot,
+  trackAccess,
   recheckSession,
   sessionAccessChange,
   resolveSession,
@@ -83,6 +87,8 @@ export interface ServerOptions {
   readonly componentDelivery?: ComponentRuntimeOptions["delivery"]
   /** Sign-in providers registered beside the built-in one before the server listens. */
   readonly authProviders?: ReadonlyArray<AuthProvider>
+  /** How often open sockets and streams are checked again (60 s); tests shorten it. */
+  readonly accessSweepMs?: number
 }
 
 /** Staged upload files untouched this long belong to no running upload. */
@@ -95,6 +101,7 @@ export const startServer = async (
     componentLimits,
     componentDelivery,
     authProviders = [],
+    accessSweepMs,
   }: ServerOptions = {},
 ): Promise<RunningServer> => {
   await Effect.runPromise(migrateDatabase(config.databaseMigratorUrl))
@@ -106,6 +113,8 @@ export const startServer = async (
 
   const infrastructure = makeInfrastructureLayer(config)
   const runtime = ManagedRuntime.make(infrastructure)
+  // Features whose component takes over their data: after the migrations, before anyone connects.
+  await runtime.runPromise(adoptBundledComponents(adoptions, pkg.version))
   // Refuse to start under a secret that cannot open the trail key: every audit write needs it.
   await runtime.runPromise(loadTrailKey)
   // Accounts an older instance created after the upgrade (an invite accepted there) have no
@@ -153,7 +162,7 @@ export const startServer = async (
   const collabRuntime = ManagedRuntime.make(sessions.pipe(Layer.provideMerge(infrastructure)), {
     memoMap: runtime.memoMap,
   })
-  const tracker = createSocketTracker(collabRuntime)
+  const tracker = createSocketTracker(collabRuntime, accessSweepMs)
   const collab = createCollab({ runtime: collabRuntime, tracker })
 
   // Compaction reads the collaboration server's open docs, and resolving links updates them live;
@@ -194,6 +203,7 @@ export const startServer = async (
     }).pipe(Layer.provide(Layer.merge(providers, providerHttp))),
   ).pipe(Layer.provideMerge(liveDocuments), Layer.provideMerge(infrastructure))
 
+  const rpcLayer = makeRpcLayer(featureRpcs.group, featureRpcs.handlers)
   const serverRuntime = ManagedRuntime.make(rpcLayer.pipe(Layer.provideMerge(serverLayer)), {
     memoMap: runtime.memoMap,
   })
@@ -217,19 +227,39 @@ export const startServer = async (
         (status) => status.ready,
         () => false,
       ),
-    components,
+    components: {
+      route: components.route,
+      hook: components.hook,
+      alias: components.alias,
+      asset: components.asset,
+      headers: components.headers,
+      access: (userId, request) => trackAccess(tracker, collabRuntime, userId, request),
+    },
+    features: featureHttp,
   })
 
-  /** Tracks an RPC socket for the access sweep once its session resolves. */
+  /**
+   * Tracks an RPC socket for the access sweep once its session resolves. Its presence scopes were
+   * authorised once, at join, so it also keeps the rights it started under: a role change whose
+   * notice was lost closes it at the reconnect of the instance signals or at the next sweep, and
+   * the client joins again under its new rights.
+   */
   const trackRpc = async (ws: ServerWebSocket<RpcSocketData>) => {
     const session = await resolveSession(collabRuntime, ws.data.headers)
     if (session._tag === "None" || ws.data.closed === true) return
+    const userId = session.value.actor.userId
+    const sameRights = rightsSnapshot(collabRuntime, userId)
     ws.data.untrack = tracker.track({
-      userId: session.value.actor.userId,
+      userId,
       close: (code, reason) => ws.close(code, reason),
       stillAllowed: async () => {
         const current = await recheckSession(collabRuntime, ws.data.headers)
-        return current._tag === "Some" && !current.value.twoFactorRequired
+        return (
+          current._tag === "Some" &&
+          current.value.actor.userId === userId &&
+          !current.value.twoFactorRequired &&
+          (await sameRights())
+        )
       },
       recheckOn: sessionAccessChange,
     })

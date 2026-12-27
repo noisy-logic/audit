@@ -15,6 +15,8 @@ let running: RunningServer
 let origin: string
 let ownerCookie: string
 let memberCookie: string
+let demotedCookie: string
+let demotedId: string
 let projectId: ProjectId
 
 const freePort = (): number => {
@@ -41,13 +43,24 @@ beforeAll(async () => {
   db = await makeTestDatabase()
   const port = freePort()
   origin = `http://localhost:${port}`
-  running = await startServer({ ...db.config, port, url: new URL(origin) }, { gracefulStopMs: 500 })
+  running = await startServer(
+    { ...db.config, port, url: new URL(origin) },
+    { gracefulStopMs: 500, accessSweepMs: 300 },
+  )
   const owner = await setupWorkspace(db)
   const member = await addPerson(db, owner, "Mia", "member")
+  const demoted = await addPerson(db, owner, "Ned", "admin")
+  demotedId = demoted.userId
   const project = await runAs(db, owner.actor)(createProject.execute({ key: "LIVE", name: "Live" }))
+  // Restricted: admins see it by their role, members only once added.
+  await runAs(
+    db,
+    owner.actor,
+  )(createProject.execute({ key: "WATCH", name: "Watched", visibility: "restricted" }))
   projectId = project.id as ProjectId
   ownerCookie = await signIn(owner.email)
   memberCookie = await signIn(member.email)
+  demotedCookie = await signIn(demoted.email)
 }, 60_000)
 
 afterAll(async () => {
@@ -100,6 +113,41 @@ const subscribe = async (cookie: string, scopes: ReadonlyArray<string>) => {
   return { exit: exit.promise, close: () => socket.close() }
 }
 
+/**
+ * Opens `/rpc` with `cookie` and joins presence on `scope`. Resolves with the first presence state,
+ * or with the subscription's exit when it is refused; `closed` settles with the socket's close code.
+ */
+const joinPresence = async (cookie: string, scope: string) => {
+  const socket = new WebSocket(`${origin.replace("http", "ws")}/rpc`, {
+    headers: { cookie, origin },
+  } as Bun.WebSocketOptions)
+  const first = Promise.withResolvers<"joined" | RpcExit>()
+  const closed = Promise.withResolvers<number>()
+  socket.addEventListener("open", () =>
+    socket.send(
+      JSON.stringify({
+        _tag: "Request",
+        id: "1",
+        tag: "presence.join",
+        payload: { scope },
+        headers: [],
+      }),
+    ),
+  )
+  socket.addEventListener("message", (message) => {
+    const data = JSON.parse(String(message.data)) as
+      | { _tag: "Chunk" }
+      | { _tag: "Exit"; exit: RpcExit }
+      | { _tag: "Pong" }
+    if (data._tag === "Chunk") {
+      first.resolve("joined")
+      socket.send(JSON.stringify({ _tag: "Ack", requestId: "1" }))
+    } else if (data._tag === "Exit") first.resolve(data.exit)
+  })
+  socket.addEventListener("close", (event) => closed.resolve(event.code))
+  return { first: await first.promise, closed: closed.promise, close: () => socket.close() }
+}
+
 describe("the realtime position header", () => {
   test("goes only with answers read with a session", async () => {
     const position = async (path: string, cookie?: string) =>
@@ -135,6 +183,24 @@ describe("realtime over /rpc", () => {
     } finally {
       member.close()
       owner.close()
+    }
+  })
+
+  test("a role change whose notice was lost still closes the socket", async () => {
+    const watching = await joinPresence(demotedCookie, "project:WATCH")
+    expect(watching.first).toBe("joined")
+    try {
+      // Changed behind the app's back, as when the notice from another instance never arrived.
+      await db.superuser`update workspace_members set role = 'member' where user_id = ${demotedId}`
+      // A member may not watch the project: a socket opened now is refused.
+      const fresh = await joinPresence(demotedCookie, "project:WATCH")
+      fresh.close()
+      expect(fresh.first).toMatchObject({ _tag: "Failure" })
+      // The open one, which would go on naming who looks at the project, closes for a reconnect
+      // at the next sweep; left open, the test runs into its timeout.
+      expect(await watching.closed).toBe(4403)
+    } finally {
+      watching.close()
     }
   })
 })

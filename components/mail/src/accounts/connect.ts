@@ -26,7 +26,7 @@ export class ConnectError extends Error {
 }
 
 export interface Dialer {
-  readonly net: ComponentNet
+  readonly net: Pick<ComponentNet, "resolvePublic">
   /** Name the SMTP client greets with: the app's own host name. */
   readonly greeting: string
   readonly ca?: ReadonlyArray<string>

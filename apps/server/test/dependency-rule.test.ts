@@ -103,6 +103,12 @@ const PRESENTATION_ENTRIES = [
   "realtime/socket-tracker.ts",
   "realtime/websocket.ts",
   "socket-data.ts",
+  // What the feature registration (`features.ts`) wires: each built-in feature's API and routes.
+  "http/api/ai.ts",
+  "http/api/calendar.ts",
+  "http/api/graph.ts",
+  "http/routes/ical.ts",
+  "realtime/ai-rpc.ts",
 ].map((entry) => join(presentation, entry))
 
 /** Shared web and server libraries: no workspace package, no runtime. */
@@ -477,6 +483,154 @@ describe("layer dependency rule", () => {
       "lucide-solid",
       "solid-js",
       "solid-js/web",
+    ])
+  })
+})
+
+/**
+ * Built-in features that will become components, by the folders and files that are theirs and the
+ * names only they use. Outside those and the one registration file, nothing imports or names them:
+ * core asks the registries they fill (`Contributions`, `ItemResolvers`), as it asks a component.
+ */
+const FEATURES: ReadonlyArray<{
+  readonly name: string
+  readonly paths: ReadonlyArray<string>
+  readonly names: RegExp
+}> = [
+  {
+    name: "calendar",
+    paths: [
+      "packages/domain/src/calendar",
+      "packages/contracts/src/calendar",
+      "packages/application/src/calendar",
+      "packages/infrastructure/src/persistence/calendar.ts",
+      "packages/db/src/schema/calendar.ts",
+      "apps/server/src/presentation/http/api/calendar.ts",
+      "apps/server/src/presentation/http/routes/ical.ts",
+      "packages/web-core/src/calendar",
+    ],
+    names:
+      /\b(calendars|eventAttendees|eventReminders|CalendarId|EventId|CalendarStore|CalendarReads|CalendarItems|CalendarHttpApi|EventChanged|CalendarChanged|icalTokenHash|ical_token_hash|recurrence_parent_id)\b/,
+  },
+  {
+    name: "graph",
+    paths: [
+      "packages/domain/src/graph",
+      "packages/contracts/src/graph",
+      "packages/application/src/graph",
+      "packages/infrastructure/src/persistence/graph.ts",
+      "apps/server/src/presentation/http/api/graph.ts",
+      "packages/web-core/src/graph",
+    ],
+    names: /\b(GraphReads|GraphHttpApi|GraphNodeType)\b/,
+  },
+  {
+    name: "assistant",
+    paths: [
+      "packages/domain/src/ai",
+      "packages/contracts/src/ai",
+      "packages/application/src/ai",
+      "packages/infrastructure/src/ai",
+      "packages/infrastructure/src/persistence/ai",
+      "packages/db/src/schema/ai.ts",
+      "apps/server/src/presentation/http/api/ai.ts",
+      "apps/server/src/presentation/http/api/ai-admin.ts",
+      "apps/server/src/presentation/realtime/ai-rpc.ts",
+      "packages/web-core/src/ai.ts",
+    ],
+    names:
+      /\b(AiModels|AiProviderGateway|AiConfigStore|AiConversationStore|AiProposalStore|AiIndexStore|AiUpkeepStore|AiUsageStore|AiReads|AiHttpApi|AiRpcs|AiUnavailable|AiEndpointPolicy|aiProviders|aiConversations|aiMessages|aiProposals|aiSettings|aiUsage|aiUserPreferences|embeddings)\b/,
+  },
+]
+
+/** The one file that lists the features, with their adapters, APIs and routes. */
+const FEATURE_REGISTRATION = join(root, "apps/server/src/features.ts")
+
+/**
+ * Where core still names a feature's table until its data moves into the feature's component
+ * schema: the schema barrel drizzle-kit reads, and a column on a core table.
+ */
+const UNTIL_DATA_MOVES: Readonly<Record<string, RegExp>> = {
+  "packages/db/src/schema/index.ts": /\.\/(calendar|ai)\.ts/,
+  "packages/db/src/schema/core.ts": /\b(icalTokenHash|ical_token_hash)\b/,
+}
+
+/** Server-side core; the web half (`packages/web-core`) follows when its features bring their own. */
+const CORE_DIRS = [
+  "packages/domain/src",
+  "packages/contracts/src",
+  "packages/application/src",
+  "packages/infrastructure/src",
+  "packages/db/src",
+  "apps/server/src",
+]
+
+/** `@audit/<package>/<path>` as the file it resolves to (`exports: { "./*": "./src/*.ts" }`). */
+const resolveSpecifier = (file: string, specifier: string): string | undefined => {
+  if (specifier.startsWith(".")) return resolve(dirname(file), specifier)
+  const match = /^@audit\/([^/]+)\/(.+)$/.exec(specifier)
+  if (match === null) return undefined
+  const dir = match[1] === "server" ? "apps/server" : `packages/${match[1]}`
+  const sub = match[2]!.startsWith("src/") ? match[2]! : `src/${match[2]}`
+  return join(root, dir, sub.endsWith(".ts") || sub.endsWith(".tsx") ? sub : `${sub}.ts`)
+}
+
+const featureOf = (path: string) =>
+  FEATURES.find((feature) =>
+    feature.paths.some((owned) => isInside(path, join(root, owned)) || path === join(root, owned)),
+  )
+
+/** The code without its comments, so prose may still say what a seam is for. */
+const withoutComments = (text: string) =>
+  text.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/(^|\s)\/\/.*$/gm, "$1")
+
+const featureViolations = (file: string, text: string): ReadonlyArray<string> => {
+  const found: Array<string> = []
+  for (const specifier of specifiersOf(text, file)) {
+    const target = resolveSpecifier(file, specifier)
+    const feature = target === undefined ? undefined : featureOf(target)
+    if (feature !== undefined && UNTIL_DATA_MOVES[relative(root, file)]?.test(specifier) !== true)
+      found.push(`imports ${feature.name}: ${specifier}`)
+  }
+  const exempt = UNTIL_DATA_MOVES[relative(root, file)]
+  const code = withoutComments(text)
+  for (const feature of FEATURES) {
+    for (const line of code.split("\n")) {
+      const name = feature.names.exec(line)?.[0]
+      if (name !== undefined && !(exempt?.test(line) ?? false))
+        found.push(`names ${feature.name}: ${name}`)
+    }
+  }
+  return [...new Set(found)]
+}
+
+describe("built-in features stay out of core", () => {
+  test("outside its own files and the registration, no core file imports or names a feature", () => {
+    const violations: Array<string> = []
+    for (const dir of CORE_DIRS) {
+      for (const file of sourceFiles(join(root, dir))) {
+        if (isTestFile(file) || file === FEATURE_REGISTRATION || featureOf(file) !== undefined)
+          continue
+        for (const rule of featureViolations(file, readFileSync(file, "utf8")))
+          violations.push(`${relative(root, file)}: ${rule}`)
+      }
+    }
+    expect(violations).toEqual([])
+  })
+
+  test("an import or a name of a feature in core is caught", () => {
+    const file = join(root, "packages/application/src/search/example.ts")
+    const source = [
+      `import { calendarFeature } from "@audit/application/calendar/feature"`,
+      `import type { GraphReads } from "../graph/ports.ts"`,
+      `// AiModels in a comment is prose`,
+      `const table = aiProviders`,
+    ].join("\n")
+    expect(featureViolations(file, source)).toEqual([
+      "imports calendar: @audit/application/calendar/feature",
+      "imports graph: ../graph/ports.ts",
+      "names graph: GraphReads",
+      "names assistant: aiProviders",
     ])
   })
 })

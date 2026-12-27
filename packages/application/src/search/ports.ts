@@ -10,12 +10,14 @@ import { Context, type Effect } from "effect"
 export const SNIPPET_MARK_START = "\u0001"
 export const SNIPPET_MARK_END = "\u0002"
 
-/** Indexed core entity types, in the order the reindex walks them; component types come after. */
+/**
+ * Indexed core entity types, in the order the reindex walks them; the types whose resolver indexes
+ * them (features' and components') come after.
+ */
 export const INDEX_SOURCE_KINDS = [
   "task",
   "project",
   "channel",
-  "event",
   "message",
   "comment",
   "doc",
@@ -33,12 +35,6 @@ export type IndexSource =
     }
   | { readonly kind: "project"; readonly id: string; readonly key: string; readonly name: string }
   | { readonly kind: "channel"; readonly id: string; readonly name: string; readonly topic: string }
-  | {
-      readonly kind: "event"
-      readonly id: string
-      readonly description: unknown
-      readonly location: string
-    }
   | {
       readonly kind: "message"
       readonly id: string
@@ -59,12 +55,15 @@ export type IndexSource =
       /** In the trash: its tags wait for a restore, which derives the doc again. */
       readonly deleted: boolean
     }
-  /** A component's item: its title and text, as its type's resolver indexes them. */
+  /** An item whose type's resolver indexes it: its title, text and rich text, as it gives them. */
   | {
-      readonly kind: "component"
+      readonly kind: "item"
       readonly id: string
+      readonly type: EntityType
       readonly title: string
       readonly text: string
+      /** Rich text (the editor's JSON) whose mentions and links are its references. */
+      readonly content: unknown
     }
 
 export interface SearchStoreShape {
@@ -113,7 +112,7 @@ export interface SearchStoreShape {
 
 /**
  * The rebuild the current version needs once: shared search text, snippets and assistant chunks
- * (no titles a reader may not see) and the references of chat, comment and event rich text. A
+ * (no titles a reader may not see) and the references of chat, comment and item rich text. A
  * finished reindex records it; the server queues a reindex at start while it is missing
  * (`queueDerivedUpgrade`), and search shows no snippets until then, as rows older versions wrote
  * may quote hidden titles.

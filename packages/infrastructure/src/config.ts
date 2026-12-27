@@ -1,12 +1,46 @@
 /**
  * Server configuration, read once from the environment at start.
  */
-import type { AppConfigShape, StorageConfig } from "@audit/application/shared/config"
+import type {
+  AppConfigShape,
+  ComponentPrivateHost,
+  StorageConfig,
+} from "@audit/application/shared/config"
 import { Config, Effect, Option, Redacted, Schema } from "effect"
 
 export class InvalidConfig extends Schema.TaggedError<InvalidConfig>()("InvalidConfig", {
   message: Schema.String,
 }) {}
+
+const PRIVATE_HOST_ENTRY = /^([a-z][a-z0-9-]{0,39})=(\[[0-9a-f:.]+\]|[a-z0-9.-]+):(\d{1,5})$/
+
+/**
+ * `COMPONENT_PRIVATE_HOSTS`: comma-separated `<component>=<host>:<port>` entries. A bare host
+ * would open every port of it to every component, so it is refused with the form to use.
+ */
+export const parseComponentPrivateHosts = (raw: string) =>
+  Effect.forEach(
+    raw
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.length > 0),
+    (entry): Effect.Effect<ComponentPrivateHost, InvalidConfig> => {
+      const match = PRIVATE_HOST_ENTRY.exec(entry)
+      const port = Number(match?.[3])
+      if (match === null || port < 1 || port > 65535) {
+        return Effect.fail(
+          new InvalidConfig({
+            message: `COMPONENT_PRIVATE_HOSTS entry "${entry}" must be <component>=<host>:<port>, one component and one port each, such as assistant=ollama:11434 or assistant=[fd00::7]:11434`,
+          }),
+        )
+      }
+      return Effect.succeed({
+        componentId: match[1]!,
+        host: match[2]!.replace(/^\[(.*)\]$/, "$1"),
+        port,
+      })
+    },
+  )
 
 const optionalString = (name: string) =>
   Config.String(name).pipe(Config.option, Config.map(Option.getOrUndefined))
@@ -55,9 +89,6 @@ export const readAppConfig = Effect.gen(function* () {
     signInPerIpPerMinute: yield* Config.Int("AUTH_SIGNIN_PER_IP_PER_MINUTE").pipe(
       Config.withDefault(30),
     ),
-    aiAllowPrivateBaseUrl: yield* Config.Boolean("AI_ALLOW_PRIVATE_BASE_URL").pipe(
-      Config.withDefault(false),
-    ),
     authAllowPrivateUrls: yield* Config.Boolean("AUTH_ALLOW_PRIVATE_URLS").pipe(
       Config.withDefault(false),
     ),
@@ -71,6 +102,9 @@ export const readAppConfig = Effect.gen(function* () {
     componentUploads: yield* Config.Boolean("COMPONENT_UPLOADS").pipe(Config.withDefault(false)),
     componentsDir: yield* Config.String("COMPONENTS_DIR").pipe(
       Config.withDefault("./components/dist"),
+    ),
+    componentPrivateHosts: yield* parseComponentPrivateHosts(
+      yield* Config.String("COMPONENT_PRIVATE_HOSTS").pipe(Config.withDefault("")),
     ),
   }
   return config

@@ -7,15 +7,20 @@ import { jsonToSharedText } from "@audit/editor/text"
 import { Effect } from "effect"
 import {
   type Chunk,
-  chunkEvent,
+  chunkItem,
   chunkSections,
   chunkTask,
   chunkThread,
   type Section,
 } from "./chunk.ts"
+import type { EntityId } from "@audit/domain/ids"
+import { ItemResolvers } from "../items.ts"
 import { AiIndexStore } from "./ports.ts"
 
 export const INDEXABLE_TYPES = ["doc", "task", "message", "event"] as const
+
+export const isIndexable = (type: string): boolean =>
+  (INDEXABLE_TYPES as ReadonlyArray<string>).includes(type)
 
 /** Top-level blocks of a rich-text document; a heading starts a new section, named by its id. */
 const docSections = (root: unknown): ReadonlyArray<Section> => {
@@ -44,7 +49,7 @@ export interface LoadedChunks {
 /** Loads the entity and its chunks. `null` when the entity is gone or not indexable. */
 export const loadChunks = (
   entityId: string,
-): Effect.Effect<LoadedChunks | null, never, AiIndexStore> =>
+): Effect.Effect<LoadedChunks | null, never, AiIndexStore | ItemResolvers> =>
   Effect.gen(function* () {
     const store = yield* AiIndexStore
     const entity = yield* store.findIndexedEntity(entityId)
@@ -75,14 +80,11 @@ export const loadChunks = (
       return { type: "message", chunks: chunkThread(title, root.bodyText, replies) }
     }
 
-    if (entity.type === "event") {
-      const event = yield* store.findEventSource(entityId)
-      if (event === undefined) return null
-      return {
-        type: "event",
-        chunks: chunkEvent(title, [event.location, richText(event.description)]),
-      }
-    }
-
-    return null
+    // Another feature's item (an event): the text its type's resolver indexes.
+    if (!isIndexable(entity.type)) return null
+    const index = (yield* ItemResolvers).forType(entity.type)?.index
+    if (index === undefined) return null
+    const [item] = yield* index([entityId as EntityId])
+    if (item === undefined) return null
+    return { type: entity.type, chunks: chunkItem(title, item.text) }
   })

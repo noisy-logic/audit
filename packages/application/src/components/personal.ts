@@ -12,8 +12,24 @@ import { ComponentData, ComponentStore } from "./ports.ts"
 const componentsWithData = Effect.flatMap(ComponentStore, (store) => store.list())
 
 /**
+ * Deletes the rows of each component's declared `sessionlessAccess` tables that name `userId`
+ * (a feed token), in the running transaction, whatever the component's state. Returns how many.
+ */
+export const withdrawComponentAccess = (userId: UserId) =>
+  Effect.gen(function* () {
+    const data = yield* ComponentData
+    let rows = 0
+    for (const component of yield* componentsWithData) {
+      const tables = component.manifest.contributes?.sessionlessAccess ?? []
+      if (tables.length > 0) rows += yield* data.erasePersonalRows(component.id, tables, userId)
+    }
+    return rows
+  })
+
+/**
  * Deletes what components keep for `userId`: their secrets (in every component, sealed for them
- * alone), settings and delegations, and the rows of each component's declared personal tables.
+ * alone), settings and delegations, and the rows of each component's declared personal and
+ * sessionless-access tables.
  */
 export const erasePersonFromComponents = (userId: UserId) =>
   Effect.gen(function* () {
@@ -25,6 +41,7 @@ export const erasePersonFromComponents = (userId: UserId) =>
       const tables = component.manifest.contributes?.personalData ?? []
       if (tables.length > 0) rows += yield* data.erasePersonalRows(component.id, tables, userId)
     }
+    rows += yield* withdrawComponentAccess(userId)
     return { secrets, rows }
   })
 

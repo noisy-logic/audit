@@ -188,7 +188,7 @@ describe("image proxy", () => {
     ["mixed.mail.test", [IMAGES_ADDRESS, "10.1.2.3"]],
     ["wrongcert.example.test", [IMAGES_ADDRESS]],
   ])
-  const net: ComponentNet = {
+  const net: Pick<ComponentNet, "resolvePublic"> = {
     resolvePublic: async (name) => {
       const addresses = dns.get(name) ?? (isPublicAddress(name) ? [name] : undefined)
       if (addresses === undefined || !addresses.every(isPublicAddress))

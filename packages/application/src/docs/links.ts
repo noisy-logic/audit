@@ -4,6 +4,7 @@
  */
 import { CurrentActor } from "@audit/domain/actor"
 import type { DocAnchor } from "@audit/domain/docs/schema"
+import type { EntityType } from "@audit/domain/entity"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { extractAnchors, extractLinks, mapLinks } from "@audit/editor/links"
@@ -12,10 +13,10 @@ import { Effect } from "effect"
 import {
   findNamedTargets,
   type NamedTarget,
-  type NamedTargetType,
   ReferenceStore,
   syncContentReferences,
 } from "../references.ts"
+import { ItemResolvers } from "../items.ts"
 import { syncDocTags } from "../tags/tags.ts"
 import { DocsReads, DocsStore, type TitledDocRow } from "./ports.ts"
 
@@ -257,10 +258,11 @@ const linkText = (title: string, anchor: string | null) =>
 /**
  * Resolves the unresolved links of each source among what the actor can see, as the portable
  * export writes them. `[[Title]]` is a doc by title or alias, the closest to the source winning (a
- * doc in the same folder, then the same project, then any), or else the one event of that name;
+ * doc in the same folder, then the same project, then any), or else the one item of that name of a
+ * type named by its title (`ItemResolvers.namedByTitle`);
  * `[[ENG-1]]` is a task by key, `[[@Name]]` a person and `[[~name]]` a channel. A link takes the
  * target's title, and an anchor naming a doc heading by its text that heading's id. A name that
- * several items answer equally (two docs as close, two people called Ana, two events) stays
+ * several items answer equally (two docs as close, two people called Ana, two series) stays
  * unresolved and is listed in `ambiguous`; a name nothing answers stays unresolved. One lookup for
  * all sources.
  */
@@ -284,13 +286,14 @@ export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
     const candidates =
       docTitles.length === 0 ? [] : yield* reads.listVisibleDocsTitled(actor, docTitles)
     const titledDocs = (title: string) => candidates.filter((doc) => answersTo(doc, title))
-    // Doc titles no visible doc has may name an event.
+    // Doc titles no visible doc has may name an item of a type named by its title.
+    const titleTypes = (yield* ItemResolvers).namedByTitle()
     const names = open.flatMap((links) =>
       links.flatMap((link) =>
         NAMED_TYPES[link.targetType] === true
-          ? [{ type: link.targetType as NamedTargetType, name: link.title }]
+          ? [{ type: link.targetType as EntityType, name: link.title }]
           : link.targetType === "doc" && titledDocs(link.title).length === 0
-            ? [{ type: "event" as const, name: link.title }]
+            ? titleTypes.map((type) => ({ type, name: link.title }))
             : [],
       ),
     )
@@ -341,7 +344,11 @@ export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
             }
           }
           if (target.targetType === "doc" && titledDocs(target.title).length > 0) return target
-          const type = target.targetType === "doc" ? "event" : target.targetType
+          const type =
+            target.targetType === "doc"
+              ? titleTypes.find((candidate) => named.has(nameKey(candidate, target.title)))
+              : target.targetType
+          if (type === undefined) return target
           const hit = named.get(nameKey(type, target.title))
           if (hit === null) ambiguous.add(linkText(target.title, target.anchor))
           if (hit == null) return target

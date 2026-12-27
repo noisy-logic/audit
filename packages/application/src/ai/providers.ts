@@ -5,7 +5,7 @@
 import { type ProviderConfig, supportsEmbeddings } from "@audit/domain/ai/provider"
 import { NotFound } from "@audit/domain/errors"
 import type { AiProvider } from "@audit/domain/ai/schema"
-import type { AiProviderId } from "@audit/domain/ids"
+import type { AiProviderId } from "@audit/domain/ai/ids"
 import { Secrets } from "../shared/secrets.ts"
 import { Effect, type Redacted } from "effect"
 import { AiConfigStore, type ProviderRecord } from "./ports.ts"

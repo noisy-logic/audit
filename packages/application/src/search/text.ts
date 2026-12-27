@@ -5,7 +5,8 @@
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToSharedText } from "@audit/editor/text"
 
-const joinWords = (...parts: ReadonlyArray<string | null | undefined>) =>
+/** Non-empty parts joined by spaces: an entity's search text from its fields. */
+export const joinWords = (...parts: ReadonlyArray<string | null | undefined>) =>
   parts
     .filter((part): part is string => part !== null && part !== undefined && part.length > 0)
     .join(" ")
@@ -15,8 +16,5 @@ export const taskSearchText = (key: string, description: unknown) =>
   joinWords(key, jsonToSharedText(description as JsonNode | null))
 
 export const projectSearchText = (key: string, name: string) => joinWords(key, name)
-
-export const eventSearchText = (description: unknown, location: string) =>
-  joinWords(jsonToSharedText(description as JsonNode | null), location)
 
 export const channelSearchText = (name: string, topic: string) => joinWords(name, topic)

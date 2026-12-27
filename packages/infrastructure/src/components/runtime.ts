@@ -13,12 +13,8 @@
  * `ServiceUnavailable`.
  */
 import { componentJob, componentScheduleKey, findMember } from "@audit/application/components/host"
-import {
-  ComponentHooks,
-  type ComponentHooksShape,
-  ComponentRankers,
-  type ComponentRankersShape,
-} from "@audit/application/components/hooks"
+import { ComponentHooks, type ComponentHooksShape } from "@audit/application/components/hooks"
+import { Contributions, type Ranker } from "@audit/application/contributions"
 import {
   type ActivationOutcome,
   type ActiveComponent,
@@ -45,13 +41,14 @@ import {
 } from "@audit/application/items"
 import { registerComponentAccess } from "@audit/application/roles/commands"
 import type { ApplicationServices } from "@audit/application/services"
-import { AppConfig } from "@audit/application/shared/config"
+import { AppConfig, type ComponentPrivateHost } from "@audit/application/shared/config"
 import { EventBus } from "@audit/application/shared/event-bus"
 import { Jobs } from "@audit/application/shared/jobs"
 import { Transactions } from "@audit/application/shared/transactions"
 import { ZipArchive } from "@audit/application/shared/zip"
 import type {
   ComponentEvent,
+  ComponentFetchInit,
   ComponentRequest,
   ComponentServer,
   ComponentUserRequest,
@@ -72,6 +69,7 @@ import { parseRange, parseVersion, satisfies } from "@audit/domain/components/se
 import { ValidationError } from "@audit/domain/errors"
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId, UserId } from "@audit/domain/ids"
+import type { EntityType } from "@audit/domain/entity"
 import { Cause, Context, Effect, Exit, Layer, Semaphore, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
@@ -80,12 +78,14 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises"
 import { isIP } from "node:net"
 import { dirname, join, resolve, sep } from "node:path"
 import {
+  isLinkLocalAddress,
   isLocalName,
   isPublicAddress,
   normalizeHost,
   type Resolve,
   resolveHost,
 } from "../address.ts"
+import { type FetchFn, pinnedFetch } from "../pinned-fetch.ts"
 import {
   buildHost,
   declaredSchedule,
@@ -146,11 +146,11 @@ const CONTENT_TYPES: Record<string, string> = {
   css: "text/css; charset=utf-8",
 }
 
-/** What `host.net.resolvePublic` rejects with; `code` says whether a retry may help. */
+/** What `host.net.resolvePublic` and `host.net.fetch` reject with; `code` says whether a retry may help. */
 class NetError extends Error {
   constructor(
     message: string,
-    readonly code: "unresolved" | "not_public",
+    readonly code: "unresolved" | "not_public" | "refused" | "timeout" | "too_large",
   ) {
     super(message)
   }
@@ -200,17 +200,29 @@ export interface ComponentAsset {
   readonly contentType: string
 }
 
+/** A person's hold on one component request, as the server tracks it. */
+export interface MemberRequestAccess {
+  /** Fires when the hold ends. */
+  readonly signal: AbortSignal
+  /** Ends the hold once the person may no longer read any of these items. */
+  readonly endWhenUnreadable: (itemIds: ReadonlyArray<string>) => void
+}
+
 /**
  * The HTTP side of the running components, for the server's routes: a plain promise API the
  * composition hands to the HTTP app.
  */
 export interface ComponentGatewayShape {
-  /** `/api/components/<id><path>`; `undefined` when the component or route does not exist. */
+  /**
+   * `/api/components/<id><path>`; `undefined` when the component or route does not exist.
+   * `access` is the person's hold on this request; their handle ends with it.
+   */
   readonly route: (
     id: string,
     path: string,
     request: Request,
     userId: string,
+    access: MemberRequestAccess,
   ) => Promise<Response | undefined>
   /** `/hooks/<id><path>`; `undefined` when the component or hook does not exist. */
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
@@ -258,6 +270,13 @@ export interface ComponentRuntimeOptions {
   readonly worker?: boolean
   /** How durable events are leased, retried and looked for; tests shorten it. */
   readonly delivery?: Partial<typeof defaultDeliveryPolicy>
+}
+
+/** A date a component gave, or `null` when it gave none or not a date. */
+const validDate = (value: Date | string | undefined): Date | null => {
+  if (value === undefined) return null
+  const date = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
 }
 
 /** A localized manifest text as the registries store it: always an object with `en`. */
@@ -498,6 +517,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         resolvePublic,
         providerHttp,
         connections: Semaphore.makeUnsafe(limits.transactions),
+        fetch: policedFetchWith(resolveHost, config.componentPrivateHosts),
       }
 
       /** Calls a stop function, bounded and logged; it never throws. */
@@ -691,7 +711,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                         projectKey: null,
                         number: null,
                         channelId: null,
-                        startsAt: null,
+                        startsAt: validDate(route.startsAt),
                       })),
                   (error: unknown) => {
                     // A call that was already under way when it stopped is not its fault.
@@ -715,6 +735,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                               id: item.id as EntityId,
                               title: String(item.title),
                               text: String(item.text),
+                              content: item.content ?? null,
                             })),
                         (error: unknown) => {
                           if (!entry.closed) {
@@ -725,6 +746,31 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                       ),
                     ),
                 }),
+            ...(impl.named === undefined
+              ? {}
+              : {
+                  // A lookup that fails or is slow names nothing: the link stays unresolved.
+                  named: (_type: EntityType, names: ReadonlyArray<string>) =>
+                    Effect.promise(() =>
+                      withTimeout(() => impl.named!(names), limits.resolveMs, `${type} names`).then(
+                        (items) =>
+                          items.map((item) => ({
+                            id: String(item.id) as EntityId,
+                            name: String(item.name),
+                            title: String(item.title),
+                          })),
+                        (error: unknown) => {
+                          if (!entry.closed) {
+                            log(entry.id, "warn", `Item names for ${type} failed`, messageOf(error))
+                          }
+                          return []
+                        },
+                      ),
+                    ),
+                }),
+            ...(impl.namedByTitle === true && impl.named !== undefined
+              ? { namedByTitle: [type as EntityType] }
+              : {}),
           }
           entry.removers.push(await runEffect(resolvers.register(resolver)))
         }
@@ -912,6 +958,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         if (problems.length > 0) {
           throw new Error(`Its code does not match its manifest: it ${problems.join("; it ")}`)
         }
+        entry.phase = "running"
         // Its sign-in provider, under its id, until it stops; an id taken (`builtin`) refuses it.
         if (entry.signIn !== undefined) {
           await runEffect(
@@ -1232,7 +1279,9 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         routes: ReadonlyArray<Route>,
         path: string,
         request: Request,
-        user: ComponentUserRequest["user"] | undefined,
+        member:
+          | { readonly user: ComponentUserRequest["user"]; readonly access: MemberRequestAccess }
+          | undefined,
       ): Promise<Response | undefined> => {
         const found = match(routes, request.method, path)
         if (found === undefined) return undefined
@@ -1251,9 +1300,17 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                   request: ComponentRequest | ComponentUserRequest,
                 ) => Promise<Response>
               )(
-                user === undefined
+                member === undefined
                   ? input
-                  : { ...input, user, person: makePerson(entry.id, user.id, false) },
+                  : {
+                      ...input,
+                      user: member.user,
+                      person: makePerson(entry.id, member.user.id, false, {
+                        signal: member.access.signal,
+                      }),
+                      signal: member.access.signal,
+                      endWhenUnreadable: member.access.endWhenUnreadable,
+                    },
               ),
             limits.routeMs,
             `${request.method} ${path}`,
@@ -1275,12 +1332,12 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       }
 
       const gateway: ComponentGatewayShape = {
-        route: async (id, path, request, userId) => {
+        route: async (id, path, request, userId, access) => {
           const entry = running.get(id)
           if (entry === undefined) return undefined
           const member = await runEffect(findMember(userId))
           if (member === null) return new Response(null, { status: 403 })
-          return dispatch(entry, entry.routes, path, request, member)
+          return dispatch(entry, entry.routes, path, request, { user: member, access })
         },
         hook: async (id, path, request) => {
           const entry = running.get(id)
@@ -1611,16 +1668,19 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             return groups.filter((group): group is ComponentSearchGroup => group !== null)
           }),
       })
-      const rankers: ComponentRankersShape = {
+      // One ranker for every running component that ranks: core fuses each of their rankings.
+      const rankers: Ranker = {
         rank: (input) =>
           Effect.promise(async () => {
+            const userId = input.userId
+            if (userId === null) return []
             const rankings = await Promise.all(
               [...running.values()].map(async (entry) => {
                 const ranker = entry.ranker
                 if (ranker === undefined || entry.closed) return []
                 try {
                   const ranked = await withTimeout(
-                    () => ranker({ userId: input.userId, text: input.text, limit: input.limit }),
+                    () => ranker({ userId, text: input.text, limit: input.limit }),
                     limits.searchMs,
                     "ranker",
                   )
@@ -1638,10 +1698,15 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             return rankings.filter((ranking) => ranking.length > 0)
           }),
       }
+      const unregisterRankers = yield* (yield* Contributions).register(
+        "rankers",
+        "components",
+        rankers,
+      )
+      yield* Effect.addFinalizer(() => unregisterRankers)
       return Context.make(ComponentRuntime, runtime).pipe(
         Context.add(ComponentGateway, gateway),
         Context.add(ComponentHooks, hooksShape),
-        Context.add(ComponentRankers, rankers),
       )
     }),
   )
@@ -1672,3 +1737,132 @@ export const resolvePublicWith =
   }
 
 const resolvePublic = resolvePublicWith(resolveHost)
+
+/**
+ * `host.net.fetch`: https to public addresses, connected to the address checked so a second DNS
+ * answer cannot rebind it, and redirects handed back rather than followed (the next hop is a new
+ * call, checked again). A host and port the operator listed for this component
+ * (`COMPONENT_PRIVATE_HOSTS`) may be private and plain http, as a model server on the local network
+ * rarely has TLS; a link-local address (cloud metadata) never, listed or not. Only the standard
+ * request fields go on: Bun's own (`unix`, `proxy`, `tls`…) would bypass the address check, and no
+ * proxy from the environment is used.
+ */
+export const policedFetchWith =
+  (lookup: Resolve, privateHosts: ReadonlyArray<ComponentPrivateHost>, base: FetchFn = fetch) =>
+  (componentId: string) =>
+  async (raw: string, init?: ComponentFetchInit): Promise<Response> => {
+    const timeoutMs = fetchLimit(
+      init?.timeoutMs,
+      FETCH_TIMEOUT_MS,
+      FETCH_MAX_TIMEOUT_MS,
+      "timeoutMs",
+    )
+    const maxBytes = fetchLimit(init?.maxBytes, FETCH_MAX_BYTES, FETCH_MAX_MAX_BYTES, "maxBytes")
+    const deadline = AbortSignal.timeout(timeoutMs)
+    const late = () => new NetError(`${raw} took longer than ${timeoutMs} ms`, "timeout")
+    const expired = Promise.withResolvers<never>()
+    expired.promise.catch(() => undefined)
+    deadline.addEventListener("abort", () => expired.reject(late()), { once: true })
+    /** `work`, or `timeout` once the deadline passes: a lookup that never answers is cut too. */
+    const inTime = <A>(work: Promise<A>): Promise<A> => Promise.race([work, expired.promise])
+    if (!URL.canParse(raw)) throw new NetError(`${raw} is not a URL`, "refused")
+    const url = new URL(raw)
+    if (url.username !== "" || url.password !== "") {
+      throw new NetError("A URL must not carry credentials", "refused")
+    }
+    const host = normalizeHost(url.hostname)
+    const port = Number(url.port || (url.protocol === "http:" ? 80 : 443))
+    const listed = privateHosts.some(
+      (entry) => entry.componentId === componentId && entry.host === host && entry.port === port,
+    )
+    if (url.protocol !== "https:" && !(listed && url.protocol === "http:")) {
+      throw new NetError(`${raw} is not https`, "refused")
+    }
+    let addresses: ReadonlyArray<string>
+    if (listed) {
+      try {
+        addresses = isIP(host) === 0 ? await inTime(lookup(host)) : [host]
+      } catch (error) {
+        if (error instanceof NetError) throw error
+        throw new NetError(`${host} could not be looked up: ${messageOf(error)}`, "unresolved")
+      }
+      if (addresses.length === 0) throw new NetError(`${host} does not resolve`, "unresolved")
+      if (addresses.some(isLinkLocalAddress)) {
+        throw new NetError(`${host} resolves to a link-local address`, "not_public")
+      }
+    } else {
+      addresses = await inTime(resolvePublicWith(lookup)(host))
+    }
+    const signal = init?.signal === undefined ? deadline : AbortSignal.any([init.signal, deadline])
+    const response = await pinnedFetch(addresses[0]!, base)(url, {
+      ...(init?.method === undefined ? {} : { method: init.method }),
+      ...(init?.headers === undefined ? {} : { headers: init.headers }),
+      ...(init?.body === undefined ? {} : { body: init.body }),
+      signal,
+      redirect: "manual",
+      proxy: false,
+    }).catch((error: unknown) => {
+      throw deadline.aborted ? late() : error
+    })
+    return limitedResponse(response, maxBytes, deadline, late)
+  }
+
+/** `host.net.fetch`'s default and largest time limit, from the lookup to the body's last byte. */
+const FETCH_TIMEOUT_MS = 30_000
+const FETCH_MAX_TIMEOUT_MS = 5 * 60_000
+/** Its default and largest answer, counted as the component reads it: after decompression. */
+const FETCH_MAX_BYTES = 10 * 1024 * 1024
+const FETCH_MAX_MAX_BYTES = 100 * 1024 * 1024
+
+/** A limit the component asked for, or the default; refused when not a positive integer under `max`. */
+const fetchLimit = (asked: number | undefined, fallback: number, max: number, name: string) => {
+  if (asked === undefined) return fallback
+  if (!Number.isInteger(asked) || asked <= 0 || asked > max) {
+    throw new NetError(`${name} must be a whole number from 1 to ${max}`, "refused")
+  }
+  return asked
+}
+
+/**
+ * `response` with a body that fails with `too_large` past `maxBytes` (counted on what the
+ * component reads, decompressed) and with `timeout` once `deadline` passes. The encoding and
+ * length headers go, since they describe the compressed body.
+ */
+const limitedResponse = (
+  response: Response,
+  maxBytes: number,
+  deadline: AbortSignal,
+  late: () => NetError,
+): Response => {
+  const source = response.body
+  if (source === null) return response
+  const reader = source.getReader()
+  let size = 0
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let chunk: Awaited<ReturnType<typeof reader.read>>
+      try {
+        chunk = await reader.read()
+      } catch (error) {
+        controller.error(deadline.aborted ? late() : error)
+        return
+      }
+      if (chunk.done) {
+        controller.close()
+        return
+      }
+      size += chunk.value.byteLength
+      if (size > maxBytes) {
+        void reader.cancel().catch(() => undefined)
+        controller.error(new NetError(`The answer is larger than ${maxBytes} bytes`, "too_large"))
+        return
+      }
+      controller.enqueue(chunk.value)
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+  const headers = new Headers(response.headers)
+  headers.delete("content-encoding")
+  headers.delete("content-length")
+  return new Response(body, { status: response.status, statusText: response.statusText, headers })
+}

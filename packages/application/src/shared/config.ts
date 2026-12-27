@@ -38,8 +38,6 @@ export interface AppConfigShape {
   readonly trustProxyHops: number
   /** Sign-in attempts allowed per client IP per minute; each account also has its own lockout. */
   readonly signInPerIpPerMinute: number
-  /** Lets AI provider base URLs point at private, loopback or link-local addresses (tests, local gateways). */
-  readonly aiAllowPrivateBaseUrl: boolean
   /** Lets sign-in provider URLs point at private or loopback addresses (never link-local). */
   readonly authAllowPrivateUrls: boolean
   /**
@@ -57,6 +55,19 @@ export interface AppConfigShape {
   readonly componentUploads: boolean
   /** Folder of bundled component packages (`*.zip`). */
   readonly componentsDir: string
+  /**
+   * Private addresses components may reach (`host.net.fetch`), each for one component and one
+   * port, as the operator listed them: `assistant=ollama:11434`.
+   */
+  readonly componentPrivateHosts: ReadonlyArray<ComponentPrivateHost>
+}
+
+/** One `COMPONENT_PRIVATE_HOSTS` entry: `componentId` may reach `host` on `port`, private or not. */
+export interface ComponentPrivateHost {
+  readonly componentId: string
+  /** Lowercase, without brackets around an IPv6 address. */
+  readonly host: string
+  readonly port: number
 }
 
 export class AppConfig extends Context.Service<AppConfig, AppConfigShape>()(

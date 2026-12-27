@@ -15,8 +15,6 @@ import type {
 import type { EntityType } from "@audit/domain/entity"
 import type { ValidationError } from "@audit/domain/errors"
 import type {
-  AiConversationId,
-  AiProviderId,
   BoardId,
   ChannelId,
   ColumnId,
@@ -27,8 +25,10 @@ import type {
   ProjectId,
   UserId,
 } from "@audit/domain/ids"
+import type { AiConversationId, AiProviderId } from "@audit/domain/ai/ids"
 import type { WorkspaceRole } from "@audit/domain/roles"
 import { Context, type Effect } from "effect"
+import type { Sealed } from "../shared/secrets.ts"
 
 export interface AiProviderGatewayShape {
   /**
@@ -129,6 +129,11 @@ export interface AiConfigStoreShape {
     changes: ProviderChanges,
   ) => Effect.Effect<ProviderRecord | undefined>
   readonly deleteProvider: (providerId: AiProviderId) => Effect.Effect<void>
+  /** Provider keys that are sealed (both a ciphertext and a nonce), for a secret rotation. */
+  readonly listSealedKeys: Effect.Effect<
+    ReadonlyArray<{ readonly id: string; readonly sealed: Sealed }>
+  >
+  readonly updateSealedKey: (id: string, sealed: Sealed) => Effect.Effect<void>
 }
 
 export class AiConfigStore extends Context.Service<AiConfigStore, AiConfigStoreShape>()(
@@ -253,6 +258,26 @@ export interface AiConversationStoreShape {
     userId: UserId,
     preferences: StoredAiPreferences,
   ) => Effect.Effect<void>
+  /** Deletes the person's conversations (with their messages), proposals and preferences. */
+  readonly erasePerson: (userId: UserId) => Effect.Effect<void>
+  /** The person's conversations with their messages, both oldest first, for their export. */
+  readonly exportConversations: (
+    userId: UserId,
+  ) => Effect.Effect<ReadonlyArray<ExportedConversation>>
+}
+
+/** A conversation as a person's export carries it. */
+export interface ExportedConversation {
+  readonly id: string
+  readonly title: string
+  readonly createdAt: Date
+  readonly updatedAt: Date
+  readonly messages: ReadonlyArray<{
+    readonly id: string
+    readonly role: string
+    readonly parts: unknown
+    readonly createdAt: Date
+  }>
 }
 
 export class AiConversationStore extends Context.Service<
@@ -394,9 +419,6 @@ export interface AiIndexStoreShape {
   readonly findMessageSource: (messageId: string) => Effect.Effect<MessageSource | undefined>
   /** Body text of the thread's live replies, oldest first. */
   readonly listThreadReplies: (rootId: string) => Effect.Effect<ReadonlyArray<string>>
-  readonly findEventSource: (
-    eventId: string,
-  ) => Effect.Effect<{ readonly location: string; readonly description: unknown } | undefined>
   /** Live entity ids of the given types. */
   readonly listLiveEntityIds: (types: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>>
   readonly deleteAllEmbeddings: Effect.Effect<void>

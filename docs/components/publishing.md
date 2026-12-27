@@ -15,8 +15,23 @@ may not contain links or paths outside itself.
 ## Install
 
 The server installs zips from its `COMPONENTS_DIR`. The container image builds every folder under
-the repository's `components/` there. The owner installs, and confirms with their password.
-Uploading a zip through the app works only when the server sets `COMPONENT_UPLOADS=true`.
+the repository's `components/` there. Uploading a zip through the app works only when the server
+sets `COMPONENT_UPLOADS=true`.
+
+The owner installs in two steps:
+
+1. **Inspect.** The server checks the package and shows the owner its manifest, its SHA-256 hash
+   and each permission in `permissions`, explained in their language, with what an update adds to
+   the installed version (`POST /api/admin/components/inspect` with `{ file }` for a bundled zip,
+   `POST /api/admin/components/upload/inspect` for an upload). Nothing is stored yet.
+2. **Install.** The owner sends back that hash and the permissions they accepted, and confirms
+   with their password (`POST /api/admin/components/install` with `{ file, sha256, permissions }`,
+   or the upload with the fields `sha256` and `permissions`). A package whose hash differs, or
+   that asks for a permission the owner did not accept, is refused; the password confirmation is
+   not used up by that refusal.
+
+Write each permission's purpose in your component's description: the owner decides on what the
+inspect step shows. The permissions are checked by the host API, not a sandbox.
 
 On install the server runs the migrations, registers the item types, permissions, roles and
 notification kinds, starts the component, and checks its code against its manifest. A component
@@ -39,6 +54,8 @@ start after its migrations ran, the component is turned off, because the old cod
 the new tables.
 
 - Never edit a migration that shipped; add a new file. A changed file is refused.
+- An update that asks for a permission in `permissions` the installed version did not have is
+  refused until the owner inspects it and accepts it; the installed version keeps running.
 - An update that adds a permission to a role people already hold waits for the owner to confirm.
 - Its items, settings, secrets and links stay.
 
@@ -51,4 +68,5 @@ the new tables.
   its id to confirm.
 
 A person's data in its `personalData` tables is exported and deleted with them in every state
-until the purge.
+until the purge. The rows of its `sessionlessAccess` tables go whenever the person's access is
+withdrawn, in every state until the purge.

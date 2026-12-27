@@ -1,6 +1,8 @@
 /**
  * Domain events, published after a command commits. Consumers: realtime fan-out, notifications,
- * search indexing, embeddings and AI doc upkeep. Each feature adds its events to `DomainEvent`.
+ * search indexing and whatever subscribes on the event bus (components, built-in features). A
+ * built-in feature publishes its own changes as a component does (`ComponentRealtime`,
+ * `ComponentEmitted`), never as a core event.
  */
 import { Schema } from "effect"
 import {
@@ -14,8 +16,6 @@ import {
   NotificationId,
   ProjectId,
   TaskId,
-  CalendarId,
-  EventId,
   UserId,
 } from "./ids.ts"
 import { ColumnCategory, ProjectVisibility } from "./projects/schema.ts"
@@ -236,23 +236,6 @@ export const PreferencesChanged = Schema.TaggedStruct("PreferencesChanged", {
 })
 
 /**
- * Events and occurrences. `entityId` is the event id, `calendarId` routes the event to
- * `entity:<calendarId>` subscribers, and the server checks the viewer can read the calendar.
- */
-export const EventChanged = Schema.TaggedStruct("EventChanged", {
-  ...base,
-  calendarId: CalendarId,
-  eventId: EventId,
-  kind: Schema.Literals(["created", "updated", "deleted", "rsvp_changed"]),
-})
-
-export const CalendarChanged = Schema.TaggedStruct("CalendarChanged", {
-  ...base,
-  calendarId: CalendarId,
-  kind: Schema.Literals(["created", "updated", "deleted"]),
-})
-
-/**
  * Who a component's realtime push reaches: one person (`userId`, through their `inbox`), everyone
  * who can read an item (`entityId`, through `workspace` and `entity:<id>`), or every member
  * (through `workspace`).
@@ -285,6 +268,20 @@ export const ComponentEmitted = Schema.TaggedStruct("ComponentEmitted", {
   data: Schema.Record(Schema.String, Schema.Unknown),
 })
 
+/**
+ * Items whose search text, references and other derived data were rebuilt, and why: `changed`
+ * (an edit), `reindex` (a rebuild of the index) or `restored` (back from the bin); or that are
+ * gone for good, `purged` (retention emptied them from the bin), so what was derived from them is
+ * deleted too. One event gathers a transaction's items. It names no text and reaches no browser:
+ * only components holding `content.read_all` subscribe to it, to keep what they derive from item
+ * text in step.
+ */
+export const ItemsIndexed = Schema.TaggedStruct("ItemsIndexed", {
+  ...base,
+  reason: Schema.Literals(["changed", "reindex", "restored", "purged"]),
+  items: Schema.Array(Schema.Struct({ id: EntityId, type: Schema.String })),
+})
+
 /** A component was enabled, disabled, updated or removed: clients reload the enabled list. */
 export const ComponentsChanged = Schema.TaggedStruct("ComponentsChanged", {
   ...base,
@@ -312,10 +309,9 @@ export const DomainEvent = Schema.Union([
   MessageChanged,
   ReadStateChanged,
   PreferencesChanged,
-  EventChanged,
-  CalendarChanged,
   ComponentRealtime,
   ComponentEmitted,
+  ItemsIndexed,
   ComponentsChanged,
 ])
 export type DomainEvent = typeof DomainEvent.Type

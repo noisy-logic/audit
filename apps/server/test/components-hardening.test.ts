@@ -55,7 +55,7 @@ const stop = async () => {
   running = undefined
 }
 
-const install = (file: string) => api.confirmed("/api/admin/components/install", cookie, { file })
+const install = (file: string) => api.install(file, cookie)
 
 const statusOf = async (id: string) => {
   const list = (await (await api.get("/api/admin/components", cookie)).json()) as {
@@ -168,7 +168,10 @@ describe("a client that goes away mid-change", () => {
           "select pg_sleep(1);\nalter table things add column name text;\n",
       },
     )
-    await abandon("/api/admin/components/install", { file: v2 })
+    await abandon("/api/admin/components/install", {
+      file: v2,
+      ...(await api.consentFor(v2, cookie)),
+    })
     const after = await eventually(async () => {
       const row = await statusOf("slow-update")
       return row?.version === "2.0.0" && row.active ? row : undefined

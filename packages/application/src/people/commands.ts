@@ -9,7 +9,8 @@ import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { DocsReads } from "../docs/ports.ts"
-import { softDeleteEntity, softDeleteTree, touchEntity } from "../entities.ts"
+import { Contributions } from "../contributions.ts"
+import { softDeleteTree, touchEntity } from "../entities.ts"
 import { record, emit } from "../trail.ts"
 import { buildPersonalExport } from "./export.ts"
 import { IdentityStore } from "../identity/ports.ts"
@@ -109,8 +110,8 @@ export const transferOwnership = Command.make("people.transferOwnership", {
 /**
  * Removes a member from the workspace and anonymises them. The `user` row survives because
  * trail, comments, and messages reference it; personal state is deleted outright, and so are
- * their personal calendars and private docs (daily notes), which nobody else may keep. Open tasks
- * move to the owner so nothing is left unassigned.
+ * their private docs (daily notes), which nobody else may keep, and what features keep for them
+ * (`PersonalData.erase`). Open tasks move to the owner so nothing is left unassigned.
  */
 export const deleteMember = Command.make("people.deleteMember", {
   input: UserIdSchema,
@@ -140,12 +141,7 @@ export const deleteMember = Command.make("people.deleteMember", {
         yield* store.insertTaskAssignees(openTaskIds, ownerId)
       }
 
-      const ownedCalendars = yield* store.listOwnedCalendars(userId)
-      const ownedEvents =
-        ownedCalendars.length === 0 ? [] : yield* store.listCalendarEvents(ownedCalendars)
-      for (const id of [...ownedCalendars, ...ownedEvents]) {
-        yield* softDeleteEntity(id)
-      }
+      for (const data of (yield* Contributions).all("personalData")) yield* data.erase(userId)
       // Private docs and folders go with whatever sits under them; retention purges them like any
       // deletion.
       const reads = yield* DocsReads

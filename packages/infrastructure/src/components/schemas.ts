@@ -1,13 +1,18 @@
 /**
  * Each component's own Postgres schema, managed through the owner login (DATABASE_MIGRATOR_URL):
- * its migrations, the app role's grants on it, and dropping it on purge. Component migrations are
- * plain SQL files with several statements, which need the simple query protocol, so this adapter
- * uses Bun's client rather than the app's pool.
+ * its migrations, the app role's grants on it, adopting a built-in feature's data, and dropping it
+ * on purge. Component migrations are plain SQL files with several statements, which need the simple
+ * query protocol, so this adapter uses Bun's client rather than the app's pool.
  */
-import { ComponentMigrationFailed, ComponentSchemas } from "@audit/application/components/ports"
+import {
+  type AdoptOutcome,
+  ComponentMigrationFailed,
+  type ComponentMigrationFile,
+  ComponentSchemas,
+} from "@audit/application/components/ports"
 import { AppConfig } from "@audit/application/shared/config"
 import { componentSchemaName } from "@audit/domain/components/manifest"
-import { SQL } from "bun"
+import { SQL, type TransactionSQL } from "bun"
 import { Effect, Layer, Redacted } from "effect"
 import { APP_ROLE } from "../database.ts"
 
@@ -33,6 +38,47 @@ const grants = (schema: string) => [
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+/**
+ * Runs the files not yet recorded for the component, in name order with its schema first on the
+ * search path, then grants the app role its schema. A recorded file whose hash differs fails.
+ * Returns the names it ran.
+ */
+const runPending = async (
+  tx: TransactionSQL,
+  id: string,
+  files: ReadonlyArray<ComponentMigrationFile>,
+): Promise<ReadonlyArray<string>> => {
+  const schema = componentSchemaName(id)
+  await tx.unsafe(`create schema if not exists "${schema}"`)
+  const applied = new Map(
+    (
+      await tx<{ name: string; hash: string }[]>`
+        select name, hash from public.component_migrations where component_id = ${id}`
+    ).map((row) => [row.name, row.hash]),
+  )
+  const ran: Array<string> = []
+  for (const file of files) {
+    const hash = applied.get(file.name)
+    if (hash === file.hash) continue
+    if (hash !== undefined) {
+      throw new Error(`${file.name} changed since it ran; add a new migration instead`)
+    }
+    await tx.unsafe(`set local search_path = "${schema}", public`)
+    try {
+      await tx.unsafe(file.sql)
+    } catch (error) {
+      throw new Error(`${file.name}: ${message(error)}`, { cause: error })
+    }
+    await tx`
+      insert into public.component_migrations (component_id, name, hash)
+      values (${id}, ${file.name}, ${file.hash})`
+    ran.push(file.name)
+  }
+  await tx.unsafe(`set local search_path = public`)
+  for (const statement of grants(schema)) await tx.unsafe(statement)
+  return ran
+}
+
 export const componentSchemasLayer = Layer.effect(
   ComponentSchemas,
   Effect.gen(function* () {
@@ -48,73 +94,109 @@ export const componentSchemasLayer = Layer.effect(
     }
 
     return ComponentSchemas.of({
-      migrate: (id, files) => {
-        const schema = componentSchemaName(id)
-        return Effect.tryPromise({
+      migrate: (id, files) =>
+        Effect.tryPromise({
           try: () =>
             asOwner((db) =>
               db.begin(async (tx) => {
                 await tx.unsafe(BOUNDS)
                 await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
-                await tx.unsafe(`create schema if not exists "${schema}"`)
-                const applied = new Map(
-                  (
-                    await tx<{ name: string; hash: string }[]>`
-                      select name, hash from public.component_migrations where component_id = ${id}`
-                  ).map((row) => [row.name, row.hash]),
-                )
-                const ran: Array<string> = []
-                for (const file of files) {
-                  const hash = applied.get(file.name)
-                  if (hash === file.hash) continue
-                  if (hash !== undefined) {
-                    throw new Error(
-                      `${file.name} changed since it ran; add a new migration instead`,
-                    )
-                  }
-                  await tx.unsafe(`set local search_path = "${schema}", public`)
-                  try {
-                    await tx.unsafe(file.sql)
-                  } catch (error) {
-                    throw new Error(`${file.name}: ${message(error)}`, { cause: error })
-                  }
+                return runPending(tx, id, files)
+              }),
+            ),
+          catch: (error) => new ComponentMigrationFailed({ message: message(error) }),
+        }),
+      adopt: (row, adoption) => {
+        const id = row.manifest.id
+        return Effect.tryPromise({
+          try: () =>
+            asOwner((db) =>
+              db.begin(async (tx): Promise<AdoptOutcome> => {
+                await tx.unsafe(BOUNDS)
+                // The core migrations' lock: instances starting together adopt once, and only
+                // after the migration that moved the feature's tables.
+                await tx`select pg_advisory_xact_lock(hashtext('audit:migrations'))`
+                await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
+                const [present] = await tx<{ source: string; last_error: string | null }[]>`
+                  select source, last_error from public.components where id = ${id}`
+                if (present?.source === "bundled") return { _tag: "Present" }
+                if (present !== undefined) {
+                  // Someone else's package holds the id: it never runs over the feature's data.
+                  const reason = `${id} is the id of a built-in feature whose data only its bundled component may take over; uninstall and purge this ${present.source} package (its schema, which holds the feature's data, stays)`
+                  if (present.last_error === reason)
+                    return { _tag: "Refused", reason, first: false }
+                  await tx`
+                    update public.components
+                    set status = case when status = 'uninstalled' then status else 'disabled' end,
+                      last_error = ${reason}
+                    where id = ${id}`
+                  return { _tag: "Refused", reason, first: true }
+                }
+                const enabled =
+                  typeof adoption.enabled === "boolean"
+                    ? adoption.enabled
+                    : (await tx.unsafe<{ enabled: boolean }[]>(adoption.enabled))[0]?.enabled ===
+                      true
+                await tx`
+                  insert into public.components
+                    (id, version, name, manifest, package, sha256, size, status, source, adopted_at,
+                      adoption_recorded)
+                  values (${id}, ${row.manifest.version}, ${row.manifest.name},
+                    ${row.manifest}, ${row.bytes}, ${row.sha256}, ${row.bytes.byteLength},
+                    ${enabled ? "enabled" : "disabled"}, 'bundled', now(), false)`
+                for (const name of adoption.baseline) {
+                  const file = adoption.files.find((candidate) => candidate.name === name)
+                  if (file === undefined) throw new Error(`${id} has no migration ${name}`)
                   await tx`
                     insert into public.component_migrations (component_id, name, hash)
                     values (${id}, ${file.name}, ${file.hash})`
-                  ran.push(file.name)
                 }
-                await tx.unsafe(`set local search_path = public`)
-                for (const statement of grants(schema)) await tx.unsafe(statement)
-                return ran
+                await runPending(tx, id, adoption.files)
+                return { _tag: "Adopted" }
               }),
             ),
           catch: (error) => new ComponentMigrationFailed({ message: message(error) }),
         })
       },
-      purge: (id) =>
+      purge: (id, { keepSchema }) =>
         Effect.promise(() =>
           asOwner((db) =>
             db.begin(async (tx) => {
               await tx.unsafe(BOUNDS)
               await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
-              await tx.unsafe(`drop schema if exists "${componentSchemaName(id)}" cascade`)
-              // Its entities (and what hangs off them: references, grants, comments) and its
-              // notifications go before its registry rows, which the foreign keys keep until then.
+              if (!keepSchema) {
+                await tx.unsafe(`drop schema if exists "${componentSchemaName(id)}" cascade`)
+              }
+              // Only what it owns: the types and kinds named `<id>:…`, and a built-in feature's
+              // registered under its id only if it adopted that feature's data. Its entities (and
+              // what hangs off them: references, grants, comments) and its notifications go before
+              // its registry rows, which the foreign keys keep until then.
+              const [row] = await tx<{ adopted: boolean }[]>`
+                select adopted_at is not null as adopted from public.components where id = ${id}`
+              const adopted = row?.adopted === true
+              const prefix = `${id}:`
               await tx`
                 delete from public.entities
-                where type in (select type from public.entity_types where component_id = ${id})`
+                where type in (select type from public.entity_types where component_id = ${id}
+                  and (${adopted} or starts_with(type, ${prefix})))`
               await tx`
                 delete from public.notifications
-                where kind in (select kind from public.notification_kinds where component_id = ${id})`
+                where kind in (select kind from public.notification_kinds where component_id = ${id}
+                  and (${adopted} or starts_with(kind, ${prefix})))`
               await tx`
                 delete from public.notification_prefs
-                where kind in (select kind from public.notification_kinds where component_id = ${id})`
+                where kind in (select kind from public.notification_kinds where component_id = ${id}
+                  and (${adopted} or starts_with(kind, ${prefix})))`
               // Its roles (with their assignments) and its permissions (with their place in custom
               // roles) go too: the foreign keys cascade.
               await tx`delete from public.roles where component_id = ${id}`
               await tx`delete from public.permissions where component_id = ${id}`
-              await tx`delete from public.entity_types where component_id = ${id}`
-              await tx`delete from public.notification_kinds where component_id = ${id}`
+              await tx`
+                delete from public.entity_types
+                where component_id = ${id} and (${adopted} or starts_with(type, ${prefix}))`
+              await tx`
+                delete from public.notification_kinds
+                where component_id = ${id} and (${adopted} or starts_with(kind, ${prefix}))`
               // References to its outside things: their keys start with its id, and nothing could
               // resolve them any more.
               await tx`

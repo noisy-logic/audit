@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { rrf } from "@audit/application/ai/chunk"
+import { rrf } from "@audit/application/search/rrf"
 import { runAiDigests, setAiDigest } from "@audit/application/ai/digest"
 import { reviewDoc } from "@audit/application/ai/doc-upkeep"
 import { AiModels, type AiModelsShape } from "@audit/application/ai/models"

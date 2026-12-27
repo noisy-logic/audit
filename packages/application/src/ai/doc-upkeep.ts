@@ -46,18 +46,18 @@ const Findings = Schema.Struct({ findings: Schema.Array(Finding) })
 
 /** Enqueues the debounced review for every doc that links to a changed source. */
 export const scheduleDocUpkeep = (event: DomainEvent) =>
+  event._tag === "TaskChanged" || event._tag === "MessageChanged"
+    ? event.entityId === null
+      ? Effect.void
+      : scheduleUpkeepOfDocsLinkingTo(event.entityId)
+    : Effect.void
+
+/** Enqueues the debounced review for every doc that links to `sourceId`. */
+export const scheduleUpkeepOfDocsLinkingTo = (sourceId: string) =>
   Effect.gen(function* () {
-    if (
-      event._tag !== "TaskChanged" &&
-      event._tag !== "MessageChanged" &&
-      event._tag !== "EventChanged"
-    ) {
-      return
-    }
     const jobs = yield* Jobs
-    if (event.entityId === null) return
     const store = yield* AiUpkeepStore
-    for (const docId of yield* store.listDocsLinkingTo(event.entityId)) {
+    for (const docId of yield* store.listDocsLinkingTo(sourceId)) {
       yield* jobs.enqueue(
         docUpkeepJob,
         { docId },

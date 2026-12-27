@@ -3,7 +3,7 @@
  * the personal data export.
  */
 import type { Actor } from "@audit/domain/actor"
-import type { CalendarId, EventId, TaskId, UserId } from "@audit/domain/ids"
+import type { TaskId, UserId } from "@audit/domain/ids"
 import type { PersonalExport } from "@audit/domain/people/schema"
 import type { WorkspaceRole } from "@audit/domain/roles"
 import { Context, type Effect } from "effect"
@@ -32,19 +32,12 @@ export interface PeopleStoreShape {
     taskIds: ReadonlyArray<TaskId>,
     userId: UserId,
   ) => Effect.Effect<void>
-  /** Calendars the person owns (deleted ones included). */
-  readonly listOwnedCalendars: (userId: UserId) => Effect.Effect<ReadonlyArray<CalendarId>>
-  /** Events of the given calendars (deleted ones included). */
-  readonly listCalendarEvents: (
-    calendarIds: ReadonlyArray<CalendarId>,
-  ) => Effect.Effect<ReadonlyArray<EventId>>
   /**
    * Deletes the person's personal state: sessions, accounts, passkeys, 2FA, verifications,
    * notifications and their settings, push subscriptions, saved filters, recent items, watches,
    * thread follows, saved messages, reactions, channel memberships, their assignments on
-   * `reassignedTaskIds`, project leads, event invitations, access grants, AI conversations (with
-   * their messages), proposals and preferences, team and workspace memberships. Files they
-   * uploaded stay, with no uploader.
+   * `reassignedTaskIds`, project leads, access grants, team and workspace memberships. Files they
+   * uploaded stay, with no uploader. What features keep for them goes through `PersonalData`.
    */
   readonly deletePersonalState: (
     userId: UserId,
@@ -89,11 +82,6 @@ export interface PeopleReadsShape {
     viewer: Actor,
     userId: UserId,
   ) => Effect.Effect<PersonalExport["messages"]>
-  /** Live events `viewer` can see that `userId` created, oldest first. */
-  readonly listExportEvents: (
-    viewer: Actor,
-    userId: UserId,
-  ) => Effect.Effect<PersonalExport["events"]>
   /** Live docs `viewer` can see that `userId` created, oldest first. */
   readonly listExportDocs: (viewer: Actor, userId: UserId) => Effect.Effect<PersonalExport["docs"]>
   /** Live files `viewer` can see that `userId` uploaded, oldest first. */
@@ -101,10 +89,6 @@ export interface PeopleReadsShape {
     viewer: Actor,
     userId: UserId,
   ) => Effect.Effect<PersonalExport["files"]>
-  /** The person's AI conversations with their messages, both oldest first. */
-  readonly listExportAiConversations: (
-    userId: UserId,
-  ) => Effect.Effect<PersonalExport["aiConversations"]>
   /** Trail entries the person made, or the AI or a component made for them, in trail order. */
   readonly listUserTrail: (userId: UserId) => Effect.Effect<PersonalExport["trail"]>
 }

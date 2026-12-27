@@ -3,8 +3,9 @@
  * the user. Write tools never run directly: they hand a command and its preview to `proposals`,
  * which runs it only after a person approves (or immediately for auto-approved low-risk tools).
  */
-import type { AiConversationId } from "@audit/domain/ids"
-import { CalendarId, ChannelId, ColumnId, DocId, EntityId, TaskId, UserId } from "@audit/domain/ids"
+import type { AiConversationId } from "@audit/domain/ai/ids"
+import { ChannelId, ColumnId, DocId, EntityId, TaskId, UserId } from "@audit/domain/ids"
+import { CalendarId } from "@audit/domain/calendar/ids"
 import { RelationKind } from "@audit/domain/tasks/schema"
 import { Effect, Schema } from "effect"
 import * as Tool from "effect/ai/Tool"

@@ -3,7 +3,8 @@
  * a singleton key. A job re-checks that its occurrence is still the next effective start before it
  * notifies, so edits and deletes invalidate queued jobs without needing to find them.
  */
-import type { EventId, UserId } from "@audit/domain/ids"
+import type { UserId } from "@audit/domain/ids"
+import type { EventId } from "@audit/domain/calendar/ids"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"

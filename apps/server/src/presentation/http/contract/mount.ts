@@ -1,6 +1,6 @@
 /**
- * Serves `AuditApi` through Hono: one route per endpoint, each running authentication, decoding and
- * its handler as one effect on the server runtime.
+ * Serves an API (`AuditApi`, a built-in feature's) through Hono: one route per endpoint, each running
+ * authentication, decoding and its handler as one effect on the server runtime.
  */
 import {
   RequestIdempotencyKey,
@@ -8,10 +8,10 @@ import {
   RequestMeta,
 } from "@audit/application/request"
 import { makeRightsCache, RightsCache } from "@audit/application/authz"
-import { AuditApi } from "@audit/contracts/api"
 import { IDEMPOTENCY_KEY_HEADER, IDEMPOTENCY_KEY_PATTERN } from "@audit/contracts/idempotency"
 import { CurrentActor } from "@audit/domain/actor"
 import { Effect, type ManagedRuntime } from "effect"
+import type { HttpApi } from "effect/http-api"
 import type { Hono } from "hono"
 import { CurrentSession, type Sessions } from "@audit/application/identity/sessions"
 import type { AppEnv } from "../env.ts"
@@ -25,7 +25,7 @@ import {
   makeSuccessEncoder,
   RequestRejected,
 } from "./codec.ts"
-import type { ApiHandlers } from "./handlers.ts"
+import type { MountedApi } from "./handlers.ts"
 import { routeTable } from "./route-table.ts"
 
 type AnyHandler<R> = (request: object) => Effect.Effect<unknown, unknown, R>
@@ -33,9 +33,9 @@ type AnyHandler<R> = (request: object) => Effect.Effect<unknown, unknown, R>
 export const mountApi = <R>(
   app: Hono<AppEnv>,
   runtime: ManagedRuntime.ManagedRuntime<R | Sessions, unknown>,
-  handlers: ApiHandlers<R | HttpExchange | CurrentSession>,
+  { api, handlers }: MountedApi<R | HttpExchange | CurrentSession>,
 ): void => {
-  for (const row of routeTable(AuditApi)) {
+  for (const row of routeTable(api as HttpApi.Top)) {
     const groupHandlers = (handlers as unknown as Record<string, Record<string, AnyHandler<R>>>)[
       row.group.identifier
     ]

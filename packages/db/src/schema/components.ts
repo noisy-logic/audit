@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   bytea,
   check,
   index,
@@ -54,6 +55,16 @@ export const components = pgTable(
     source: text("source").notNull().$type<(typeof componentSources)[number]>(),
     installedBy: uuid("installed_by").references(() => user.id, { onDelete: "set null" }),
     installedAt: timestamptz("installed_at").notNull().defaultNow(),
+    /**
+     * When it took over a built-in feature's data (`adoptBundledComponents`): only then do the
+     * feature's item types and notification kinds, registered under its id, count as its own.
+     */
+    adoptedAt: timestamptz("adopted_at"),
+    /**
+     * False from the adoption's commit until its `component.adopted` audit entry is written, in one
+     * transaction with that entry: a crash between the two leaves it for the next start.
+     */
+    adoptionRecorded: boolean("adoption_recorded").notNull().default(true),
     updatedAt: updatedAt(),
   },
   (t) => [

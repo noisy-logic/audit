@@ -1,14 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { Sessions } from "@audit/application/identity/sessions"
+import { AuditApi } from "@audit/contracts/api"
 import { Effect, Layer, Logger, ManagedRuntime, References } from "effect"
 import { Hono } from "hono"
-import type { ApiHandlers } from "../src/presentation/http/contract/handlers.ts"
+import { type ApiHandlers, mountedApi } from "../src/presentation/http/contract/handlers.ts"
 import { mountApi } from "../src/presentation/http/contract/mount.ts"
 import type { AppEnv } from "../src/presentation/http/env.ts"
 import { accessLog } from "../src/presentation/http/middleware/access-log.ts"
 import { requestId } from "../src/presentation/http/middleware/request-id.ts"
 import { icalRoutes } from "../src/presentation/http/routes/ical.ts"
-import type { ServerServices } from "../src/presentation/http/services.ts"
+import type { CalendarServices } from "../src/presentation/http/api/calendar.ts"
 
 const TOKEN = "s3cretTokenValue_abcDEF0123456789"
 
@@ -45,9 +46,9 @@ const loggedUrls = async (paths: ReadonlyArray<string>): Promise<ReadonlyArray<s
   ) as ApiHandlers<never>
   const app = new Hono<AppEnv>()
   app.use(requestId, accessLog(runtime))
-  mountApi(app, runtime, handlers)
+  mountApi(app, runtime, mountedApi(AuditApi, handlers))
   // The feed's services are absent, so it dies; only the logged path matters here.
-  icalRoutes(app, runtime as unknown as ManagedRuntime.ManagedRuntime<ServerServices, unknown>)
+  icalRoutes(app, runtime as unknown as ManagedRuntime.ManagedRuntime<CalendarServices, unknown>)
   app.get("*", (c) => c.text("spa"))
   for (const path of paths) await app.request(path, {}, env)
   await runtime.dispose()

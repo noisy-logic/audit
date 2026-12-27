@@ -25,8 +25,14 @@ export const componentsHandlers: GroupHandlers<"components", ServerServices> = {
 
 export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", HandlerServices> = {
   list: () => components.listComponents,
+  inspect: ({ payload }) => components.inspectBundled(payload.file),
   install: ({ payload }) =>
-    Effect.flatMap(reauthProof, (proof) => components.installBundled(payload.file, proof)),
+    Effect.flatMap(reauthProof, (proof) =>
+      components.installBundled(payload.file, proof, {
+        sha256: payload.sha256,
+        permissions: payload.permissions,
+      }),
+    ),
   enable: ({ params }) =>
     Effect.flatMap(reauthProof, (proof) => components.enableComponent(params.id, proof)),
   disable: ({ params }) => components.disableComponent(params.id),

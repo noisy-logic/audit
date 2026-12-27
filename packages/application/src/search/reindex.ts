@@ -5,15 +5,16 @@ import { isJsonNode } from "@audit/editor/json"
 import { jsonToSharedText } from "@audit/editor/text"
 import { EMPTY_DOC } from "@audit/editor/ydoc"
 import { Cause, Data, Effect, Exit, Schema } from "effect"
-import { AiIndexStore } from "../ai/ports.ts"
-import { embeddingSyncJob, writeChunks } from "../ai/sync.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
+import { followIndexing, type IndexReason } from "../contributions.ts"
 import { syncDocLinks, syncDocReferences } from "../docs/links.ts"
-import { ItemResolvers } from "../items.ts"
+import { type IndexedItem, ItemResolvers } from "../items.ts"
 import { syncContentReferences } from "../references.ts"
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Transactions } from "../shared/transactions.ts"
+import { EventBus } from "../shared/event-bus.ts"
+import { DurableOutbox } from "../components/hooks.ts"
 import { CommandScope, record } from "../trail.ts"
 import {
   DERIVED_UPGRADE,
@@ -22,7 +23,7 @@ import {
   SearchReads,
   SearchStore,
 } from "./ports.ts"
-import { channelSearchText, eventSearchText, projectSearchText, taskSearchText } from "./text.ts"
+import { channelSearchText, projectSearchText, taskSearchText } from "./text.ts"
 
 const Reindexed = Schema.Struct({ updated: Schema.Number, failed: Schema.Number })
 
@@ -47,45 +48,29 @@ const searchText = (source: IndexSource): string => {
       return projectSearchText(source.key, source.name)
     case "channel":
       return channelSearchText(source.name, source.topic)
-    case "event":
-      return eventSearchText(source.description, source.location)
     case "message":
     case "comment":
       return source.bodyText
     case "doc":
       return jsonToSharedText(isJsonNode(source.content) ? source.content : null)
-    case "component":
+    case "item":
       return source.text
   }
-}
-
-/** Kinds whose own content becomes assistant chunks (a comment is chunked inside its task). */
-const CHUNKED: Readonly<Record<IndexSource["kind"], boolean>> = {
-  doc: true,
-  task: true,
-  event: true,
-  message: true,
-  comment: false,
-  project: false,
-  channel: false,
-  component: false,
 }
 
 /**
  * Everything an entity's text yields, rebuilt from the text itself: its search text; a doc's plain
  * text, anchors, tags (live docs only) and references; the mention, wikilink and embed references
- * of a message, comment, task or event; and the assistant chunks of a doc, task, event or thread
- * (removed once it is deleted), with a vector sync queued for the chunks that changed. Chunks are
- * written only where some exist unless `index` (a restored entity is indexed like a changed one).
- * Rebuilds what older versions derived differently (titles in snippets and chunks, chat links not
- * recorded).
+ * of a message, comment, task or an item's rich text; then whatever follows indexing (the
+ * assistant's chunks) is told why it was indexed. Rebuilds what older versions derived differently
+ * (titles in snippets and chunks, chat links not recorded).
  */
-export const rederiveSource = (source: IndexSource, index = false) =>
+export const rederiveSource = (source: IndexSource, reason: IndexReason = "reindex") =>
   Effect.gen(function* () {
     const store = yield* SearchStore
     const id = source.id as EntityId
     const text = searchText(source)
-    if (source.kind === "component") yield* store.updateTitleAndText(source.id, source.title, text)
+    if (source.kind === "item") yield* store.updateTitleAndText(source.id, source.title, text)
     else yield* store.updateSearchText(source.id, text)
     switch (source.kind) {
       case "doc": {
@@ -99,50 +84,60 @@ export const rederiveSource = (source: IndexSource, index = false) =>
         yield* syncContentReferences(id, source.body)
         break
       case "task":
-      case "event":
         yield* syncContentReferences(id, source.description)
         break
+      case "item":
+        if (source.content !== null) yield* syncContentReferences(id, source.content)
+        break
     }
-    if (!CHUNKED[source.kind]) return
-    if (!index && !(yield* (yield* AiIndexStore).hasChunks(source.id))) return
-    if ((yield* writeChunks(source.id)).length === 0) return
-    yield* (yield* Jobs).enqueue(
-      embeddingSyncJob,
-      { entityId: source.id },
-      { singletonKey: `embed:${source.id}` },
+    yield* followIndexing(
+      [{ id, type: source.kind === "item" ? source.type : source.kind }],
+      reason,
     )
+  })
+
+/**
+ * `effect` in a transaction of its own, outside any command: what it announces (`ItemsIndexed`)
+ * reaches durable subscribers with the transaction and everyone else once it committed.
+ */
+export const indexingTransaction = <A, E, R>(name: string, effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const scope = CommandScope.of({ name, events: [], trailEntries: 0 })
+    const outbox = yield* DurableOutbox
+    const result = yield* (yield* Transactions).withTransaction(
+      Effect.suspend(() => {
+        // A transaction that collided is run again: start each attempt with no events.
+        scope.events.length = 0
+        return effect.pipe(Effect.tap(() => outbox.write(scope.events)))
+      }).pipe(Effect.provideService(CommandScope, scope)),
+    )
+    yield* (yield* EventBus).publish(scope.events)
+    return result
   })
 
 /** `rederiveSource` for each source in one transaction, outside any command. */
 const rederiveAll = (sources: ReadonlyArray<IndexSource>) =>
-  Effect.gen(function* () {
-    const transactions = yield* Transactions
-    yield* transactions.withTransaction(
-      Effect.forEach(sources, (source) => rederiveSource(source), { discard: true }).pipe(
-        Effect.provideService(
-          CommandScope,
-          CommandScope.of({ name: "search.reindex", events: [], trailEntries: 0 }),
-        ),
-      ),
-    )
-  })
+  indexingTransaction(
+    "search.reindex",
+    Effect.forEach(sources, (source) => rederiveSource(source), { discard: true }),
+  )
 
 /**
- * What the reindex walks: core's kinds, then each component type whose resolver indexes its items
- * on this instance.
+ * What the reindex walks: core's kinds, then each type whose resolver indexes its items on this
+ * instance (a feature's or a running component's).
  */
-const sourceKinds = Effect.gen(function* () {
+export const sourceKinds = Effect.gen(function* () {
   const resolvers = yield* ItemResolvers
-  const componentTypes = resolvers.indexing().flatMap((resolver) => resolver.types)
-  return [...INDEX_SOURCE_KINDS, ...componentTypes]
+  const indexedTypes = resolvers.indexing().flatMap((resolver) => resolver.types)
+  return [...INDEX_SOURCE_KINDS, ...indexedTypes]
 })
 
 /**
  * One page of sources of `kind` after `afterId`, and the id to continue after (`null` once the
- * page was the last). A component type's page is its ids, with the title and text its resolver
- * gives them; ids it skips keep what they had.
+ * page was the last). A resolver-indexed type's page is its ids, with the title, text and rich
+ * text its resolver gives them; ids it skips keep what they had.
  */
-const pageSources = (
+export const pageSources = (
   kind: (typeof INDEX_SOURCE_KINDS)[number] | EntityType,
   afterId: string | null,
   limit: number,
@@ -158,26 +153,28 @@ const pageSources = (
     const ids = yield* store.listEntityIds(kind, afterId, limit, projectId)
     const index = (yield* ItemResolvers).forType(kind)?.index
     const items = ids.length === 0 || index === undefined ? [] : yield* index(ids)
-    const sources = items.map((item): IndexSource => ({
-      kind: "component",
-      id: item.id,
-      title: item.title,
-      text: item.text,
-    }))
+    const sources = items.map((item) => itemSource(kind, item))
     return { sources, next: ids.length < limit ? null : ids.at(-1)! }
   })
 
+const itemSource = (type: EntityType, item: IndexedItem): IndexSource => ({
+  kind: "item",
+  id: item.id,
+  type,
+  title: item.title,
+  text: item.text,
+  content: item.content ?? null,
+})
+
 /**
- * A component's items indexed again from what their type's resolver gives now: the call a
+ * Items indexed again from what their type's resolver gives now: the call a feature or a
  * component makes after it changes them, inside its own transaction.
  */
 export const indexItems = (type: EntityType, ids: ReadonlyArray<EntityId>) =>
   Effect.gen(function* () {
     const index = (yield* ItemResolvers).forType(type)?.index
     if (index === undefined || ids.length === 0) return
-    for (const item of yield* index(ids)) {
-      yield* rederiveSource({ kind: "component", id: item.id, title: item.title, text: item.text })
-    }
+    for (const item of yield* index(ids)) yield* rederiveSource(itemSource(type, item), "changed")
   })
 
 /** Every entity `projectId` holds, derived again: a restored project comes back up to date. */
@@ -188,7 +185,7 @@ export const rederiveProject = (projectId: ProjectId) =>
       while (true) {
         const page: { readonly sources: ReadonlyArray<IndexSource>; readonly next: string | null } =
           yield* pageSources(kind, afterId, REINDEX_BATCH_SIZE, projectId)
-        for (const source of page.sources) yield* rederiveSource(source, true)
+        for (const source of page.sources) yield* rederiveSource(source, "restored")
         if (page.next === null) break
         afterId = page.next
       }

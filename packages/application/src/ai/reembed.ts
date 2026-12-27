@@ -5,6 +5,9 @@
  */
 import { defineJob, Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
+import { MaintenanceQueued } from "@audit/domain/admin/schema"
+import { maintenanceJobStatus } from "../admin/maintenance.ts"
+import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { record } from "../trail.ts"
 import { currentEmbeddingModel } from "./embeddings.ts"
@@ -42,4 +45,29 @@ export const reembedAll = Command.make("ai.reembed.run", {
       yield* record({ action: "ai.reembedded", details: { count: entities.length } })
       return { queued: entities.length }
     }),
+})
+
+const requireSettings = Effect.gen(function* () {
+  const authz = yield* Authz
+  yield* authz.requireCapability("workspace.settings")
+})
+
+/** An admin's request to re-embed everything, run by the job queue. */
+export const requestReembed = Command.make("maintenance.reembed", {
+  input: Schema.Struct({}),
+  output: MaintenanceQueued,
+  authorize: () => requireSettings,
+  run: () =>
+    Effect.gen(function* () {
+      const jobs = yield* Jobs
+      yield* record({ action: "ai.reembed_requested" })
+      yield* jobs.enqueue(reembedJob, {}, { singletonKey: "ai.reembed" })
+      return { queued: true as const }
+    }),
+})
+
+/** The latest re-embedding request and completion, as the admin maintenance page shows them. */
+export const reembedStatus = Effect.gen(function* () {
+  yield* requireSettings
+  return yield* maintenanceJobStatus("ai.reembed_requested", "ai.reembedded")
 })

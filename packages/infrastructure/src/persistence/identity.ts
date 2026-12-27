@@ -194,7 +194,7 @@ export const IdentityStoreLive = Layer.effect(
       deactivateProfile: (userId, at) =>
         db
           .update(userProfiles)
-          .set({ deactivatedAt: at, icalTokenHash: null })
+          .set({ deactivatedAt: at })
           .where(eq(userProfiles.userId, userId))
           .pipe(Effect.asVoid, Effect.orDie),
       reactivateProfile: (userId) =>

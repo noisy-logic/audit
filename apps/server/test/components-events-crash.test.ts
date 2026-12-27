@@ -112,9 +112,7 @@ test("no durable event is lost or handled twice at once across crashes, and orde
 
   // 1. Killed during a delivery, with two more events committed and not yet delivered.
   const first = await start("during")
-  expect(
-    (await first.api.confirmed("/api/admin/components/install", first.cookie, { file })).status,
-  ).toBe(200)
+  expect((await first.api.install(file, first.cookie)).status).toBe(200)
   const created = await first.api.post("/api/projects", first.cookie, { key: "ONE", name: "One" })
   expect(created.status).toBe(200)
   const one = ((await created.json()) as { id: string }).id

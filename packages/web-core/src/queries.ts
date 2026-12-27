@@ -9,6 +9,7 @@ import type {
   TaskFilter,
 } from "@audit/domain/tasks/schema"
 import { callApi } from "./api.ts"
+import { callCalendarApi } from "./calendar/api.ts"
 import { clearPendingSignOut, endSession, pendingSignOut } from "./sign-out.ts"
 import { LAST_PERSON_KEY } from "./person-storage.ts"
 import { appendColumnPage } from "./board/view.ts"
@@ -296,13 +297,13 @@ export const calendarQuery = (projectId: ProjectId, query: CalendarQuery) =>
 
 export const calendarsQuery = queryOptions({
   queryKey: keys.calendars,
-  queryFn: () => callApi((api) => api.calendar.calendars()),
+  queryFn: () => callCalendarApi((api) => api.calendar.calendars()),
 })
 
 export const calendarEventsQuery = (from: string, to: string) =>
   queryOptions({
     queryKey: keys.calendarEvents(from, to),
-    queryFn: () => callApi((api) => api.calendar.events({ query: { from, to } })),
+    queryFn: () => callCalendarApi((api) => api.calendar.events({ query: { from, to } })),
   })
 
 export const myTasksQuery = queryOptions({

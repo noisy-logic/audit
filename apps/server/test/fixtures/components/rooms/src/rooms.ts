@@ -7,6 +7,10 @@
  * It offers `rooms.availability` to other components, emits `rooms:booked`, rewrites `(booked)` in
  * messages, refuses tasks that try to book a room, puts bookings first in search results, and books
  * standing rooms each night for the people who asked it to, through their delegation.
+ *
+ * It also does what an assistant does: it reads any item's text as the system and answers each
+ * person only from what they may read, follows indexing, streams an answer, fetches from a model
+ * server, and retitles a booking as the assistant for a person.
  */
 import {
   defineComponent,
@@ -84,26 +88,37 @@ const register = (host: ServerHost) => {
   host.items.define("booking", {
     routes: async (ids) =>
       (
-        await host.db.query<{ item_id: string; title: string }>(
-          "select item_id, title from bookings where item_id = any($1::uuid[])",
-          [ids],
-        )
-      ).map((booking) => ({
-        id: booking.item_id,
-        href: `/bookings/${booking.item_id}`,
-        title: booking.title,
-      })),
-    // Only the booking's own words: its room's title is not shown to who cannot see the room.
-    index: async (ids) =>
-      (
         await host.db.query<{ item_id: string; title: string; day: string }>(
           "select item_id, title, day::text from bookings where item_id = any($1::uuid[])",
           [ids],
         )
       ).map((booking) => ({
         id: booking.item_id,
+        href: `/bookings/${booking.item_id}`,
+        title: booking.title,
+        startsAt: `${booking.day}T00:00:00Z`,
+      })),
+    // A series by its title, as `[[Weekly sync]]` names it; its occurrences are not names.
+    named: async (names) =>
+      (
+        await host.db.query<{ item_id: string; title: string }>(
+          "select item_id, title from bookings where series_id is null and lower(title) = any($1::text[])",
+          [names],
+        )
+      ).map((booking) => ({ id: booking.item_id, name: booking.title, title: booking.title })),
+    namedByTitle: true,
+    // Only the booking's own words: its room's title is not shown to who cannot see the room.
+    index: async (ids) =>
+      (
+        await host.db.query<{ item_id: string; title: string; day: string; note: unknown }>(
+          "select item_id, title, day::text, note from bookings where item_id = any($1::uuid[])",
+          [ids],
+        )
+      ).map((booking) => ({
+        id: booking.item_id,
         title: booking.title,
         text: `${booking.title} on ${booking.day}`,
+        content: booking.note,
       })),
   })
 
@@ -205,6 +220,70 @@ const register = (host: ServerHost) => {
       }
     },
   )
+
+  /**
+   * A repeating booking and its first occurrence, in one transaction with core: both items, the
+   * series' note (rich text, whose links become references), a guest's grant and the history entry
+   * commit together. `fail` throws after all of it, to show that nothing stays.
+   */
+  host.http.route("POST", "/rooms/:id/series", async ({ params, request, user, person }) => {
+    const room = await readableRoom(user.id, params.id!)
+    if (room === undefined) return json({}, 404)
+    if (!(await host.people.holds(user.id, "book", room.project_id))) {
+      return json({ error: "Booking needs rooms:book in this project" }, 403)
+    }
+    const input = (await request.json()) as {
+      title: string
+      day: string
+      note: unknown
+      guestId: string
+      fail?: boolean
+    }
+    try {
+      const ids = await host.transaction(async (tx) => {
+        const series = await tx.items.create(person, {
+          type: "booking",
+          title: input.title,
+          parentId: room.item_id,
+          restricted: true,
+        })
+        await tx.query(
+          "insert into bookings (item_id, room_id, title, day, booked_by, note) values ($1, $2, $3, $4, $5, $6)",
+          [series, room.item_id, input.title, input.day, user.id, JSON.stringify(input.note)],
+        )
+        const occurrence = await tx.items.create(person, {
+          type: "booking",
+          title: input.title,
+          parentId: room.item_id,
+        })
+        await tx.query(
+          "insert into bookings (item_id, room_id, title, day, booked_by, series_id) values ($1, $2, $3, $4, $5, $6)",
+          [occurrence, room.item_id, input.title, input.day, user.id, series],
+        )
+        await tx.items.grant(person, series, { userId: input.guestId }, "viewer")
+        await tx.items.record(person, series, "booking.series_created", { day: input.day })
+        await tx.items.reindex([series, occurrence])
+        if (input.fail === true) throw new Error("refused after everything was written")
+        return { series, occurrence }
+      })
+      return json(ids, 201)
+    } catch (error) {
+      return refusal(error, 409)
+    }
+  })
+
+  /** The bookings the person may read, a page at a time after `after` (an id), in id order. */
+  host.http.route("GET", "/bookings", async ({ query, user }) => {
+    const limit = Math.min(Number(query.get("limit") ?? "50"), 100)
+    return json(
+      await host.db.query(
+        `select item_id as id, title from bookings
+         where ${host.items.readableSql(user.id, "item_id")} and item_id > $1
+         order by item_id limit $2`,
+        [query.get("after") ?? "00000000-0000-0000-0000-000000000000", limit],
+      ),
+    )
+  })
 
   /** Asks for the room to be booked every night for the next day, as the signed-in person. */
   host.http.route("POST", "/rooms/:id/standing", async ({ params, user, person }) => {
@@ -311,6 +390,98 @@ const register = (host: ServerHost) => {
       ? { reject: "Book rooms in Rooms, not as tasks" }
       : { title: input.title },
   )
+
+  // --- What an assistant does ------------------------------------------------------------------
+
+  // Every item indexed anywhere, once per event even when delivered again.
+  host.events.on(
+    "ItemsIndexed",
+    async (event) => {
+      for (const item of event.data.items) {
+        await host.db.query(
+          `insert into indexed_items (event_id, reason, item_id, item_type) values ($1, $2, $3, $4)
+           on conflict do nothing`,
+          [event.id, event.data.reason, item.id, item.type],
+        )
+      }
+    },
+    { durable: true },
+  )
+
+  host.http.route("GET", "/indexed", async ({ query }) =>
+    json(
+      await host.db.query(
+        "select reason, item_type from indexed_items where item_id = $1 order by id",
+        [query.get("itemId")],
+      ),
+    ),
+  )
+
+  // Reads the items as the system, then answers from those the person may read.
+  host.http.route("POST", "/ask", async ({ request, user }) => {
+    const { itemIds } = (await request.json()) as { itemIds: ReadonlyArray<string> }
+    const texts = await host.items.text(itemIds)
+    const readable = new Set(await host.items.readable(user.id, itemIds))
+    return json({
+      read: texts.length,
+      answer: texts
+        .filter((item) => readable.has(item.id))
+        .map((item) => ({ id: item.id, text: item.text, replies: item.replies.length })),
+    })
+  })
+
+  // The same, filtered by the host: only what the person may read, nothing deleted.
+  host.http.route("POST", "/ask-for", async ({ request, user }) => {
+    const { itemIds } = (await request.json()) as { itemIds: ReadonlyArray<string> }
+    const texts = await host.items.textFor(user.id, itemIds)
+    return json(
+      texts.map((item) => ({ id: item.id, text: item.text, replies: item.replies.length })),
+    )
+  })
+
+  // An answer token by token, until it is done or the person's access ends.
+  host.http.route("GET", "/stream", async () => {
+    let timer: Timer | undefined
+    const encoder = new TextEncoder()
+    let n = 0
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        timer = setInterval(() => {
+          n += 1
+          controller.enqueue(encoder.encode(`data: token ${n}\n\n`))
+          if (n === 600) {
+            clearInterval(timer)
+            controller.close()
+          }
+        }, 50)
+      },
+      cancel() {
+        clearInterval(timer)
+      },
+    })
+    return new Response(body, { headers: { "content-type": "text/event-stream" } })
+  })
+
+  host.http.route("POST", "/fetch", async ({ request }) => {
+    const { url } = (await request.json()) as { url: string }
+    try {
+      const response = await host.net.fetch(url)
+      return json({ status: response.status, body: await response.text() })
+    } catch (error) {
+      return json({ error: error instanceof Error && "code" in error ? error.code : "failed" }, 502)
+    }
+  })
+
+  // The assistant retitles a booking for the person: history shows the AI, for them.
+  host.http.route("POST", "/bookings/:id/assist", async ({ params, request, person }) => {
+    const { title } = (await request.json()) as { title: string }
+    try {
+      await host.items.update(person.assistant(), params.id!, { title })
+      return json({}, 200)
+    } catch (error) {
+      return refusal(error)
+    }
+  })
 
   // Bookings come first in search results; a transformer only reorders or drops hits.
   host.hooks.transform("search.results", async (results) => [

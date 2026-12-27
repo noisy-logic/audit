@@ -1,8 +1,8 @@
 /**
- * Re-encrypts every value sealed under the previous AUDIT_SECRET_KEY with the current one: AI
- * provider keys (purpose `ai-key`), the trail HMAC key, the workspace VAPID private key (purpose
- * `vapid`), component secrets (purpose `component:<id>`), sign-in providers' secret settings and
- * Better Auth's TOTP secrets and backup codes. One command, so one transaction: either every sealed value moves to the new key or
+ * Re-encrypts every value sealed under the previous AUDIT_SECRET_KEY with the current one: the
+ * values features keep in their own tables (`SealedValues`), the trail HMAC key, the workspace VAPID private key (purpose
+ * `vapid`), component secrets (purpose `component:<id>`), sign-in providers' secret settings and Better Auth's TOTP secrets and
+ * backup codes. One command, so one transaction: either every sealed value moves to the new key or
  * none does.
  */
 import { ValidationError } from "@audit/domain/errors"
@@ -10,6 +10,7 @@ import { CurrentActor } from "@audit/domain/actor"
 import { type Sealed, Secrets, type SecretsShape } from "../shared/secrets.ts"
 import { Effect, Redacted, Schema } from "effect"
 import * as Command from "../command.ts"
+import { Contributions } from "../contributions.ts"
 import { record } from "../trail.ts"
 import { TRAIL_KEY_PURPOSE } from "../trail.ts"
 import { AuthCipher, type AuthCipherShape } from "../identity/ports.ts"
@@ -19,7 +20,6 @@ import { ComponentStore } from "../components/ports.ts"
 import { AuthStore } from "../auth/ports.ts"
 import { resealSettings } from "../auth/provider-settings.ts"
 
-const AI_KEY_PURPOSE = "ai-key"
 const VAPID_PURPOSE = "vapid"
 
 const requireSystem = Effect.gen(function* () {
@@ -71,7 +71,10 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
   Command.make("secrets.rotate", {
     input: Schema.Struct({}),
     output: Schema.Struct({
-      aiKeys: Schema.Number,
+      /** What each feature's values are and how many moved. */
+      sealed: Schema.Array(
+        Schema.Struct({ key: Schema.String, label: Schema.String, count: Schema.Number }),
+      ),
       vapid: Schema.Boolean,
       twoFactor: Schema.Number,
       componentSecrets: Schema.Number,
@@ -86,16 +89,14 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
         const authCurrent = yield* AuthCipher
         const old = current.withKey(previous)
 
-        const keys = yield* store.listSealedAiKeys()
-        for (const key of keys) {
-          const sealed = yield* reseal(
-            old,
-            current,
-            AI_KEY_PURPOSE,
-            { ciphertext: key.ciphertext ?? "", nonce: key.nonce ?? "" },
-            "AI provider key",
-          )
-          yield* store.updateAiKey(key.id, sealed)
+        const contributed: Array<{ key: string; label: string; count: number }> = []
+        for (const values of (yield* Contributions).all("sealedValues")) {
+          const rows = yield* values.list
+          for (const row of rows) {
+            const sealed = yield* reseal(old, current, values.purpose, row.sealed, values.label)
+            yield* values.update(row.id, sealed)
+          }
+          contributed.push({ key: values.key, label: values.label, count: rows.length })
         }
 
         // The trail HMAC key is sealed like the other values; a null key is generated later under
@@ -173,13 +174,18 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
         }
 
         const counts = {
-          aiKeys: keys.length,
           vapid,
           twoFactor: twoFactors.length,
           componentSecrets: componentSecrets.length,
           providerSecrets,
         }
-        yield* record({ action: "secret.rotated", details: counts })
-        return counts
+        yield* record({
+          action: "secret.rotated",
+          details: {
+            ...Object.fromEntries(contributed.map((values) => [values.key, values.count])),
+            ...counts,
+          },
+        })
+        return { sealed: contributed, ...counts }
       }),
   })

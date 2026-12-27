@@ -1,7 +1,8 @@
 /** Token accounting: what each call used, the monthly budget guard, and the admin report. */
 import { Forbidden, RateLimited } from "@audit/domain/errors"
 import type { AiUsageReport, AiUsageRow, AiSettings } from "@audit/domain/ai/schema"
-import type { AiProviderId, UserId } from "@audit/domain/ids"
+import type { UserId } from "@audit/domain/ids"
+import type { AiProviderId } from "@audit/domain/ai/ids"
 import { Effect, Exit } from "effect"
 import { Transactions } from "../shared/transactions.ts"
 import { type AiUsageFeature, AiUsageStore, type UsageEntry } from "./ports.ts"

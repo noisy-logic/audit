@@ -11,8 +11,6 @@ export const CoreEntityType = Schema.Literals([
   "comment",
   "channel",
   "message",
-  "calendar",
-  "event",
   "file",
   "space",
   "folder",
@@ -35,11 +33,38 @@ export const ComponentEntityType = Schema.TemplateLiteral([
 export type ComponentEntityType = typeof ComponentEntityType.Type
 
 /**
- * Everything that has a row in `entities` and can be referenced, searched and audited: a core type
- * or a component's. Whether it is a container, linkable or searchable is the registry's answer
- * (`entity_types`), never a list in code.
+ * The shape of a type a built-in feature registered before components existed: a bare name, as
+ * core's are. It keeps that name when the feature becomes a component (stored rows, links in docs
+ * and the audit log name it), owned by the component's id in `entity_types`.
  */
-export const EntityType = Schema.Union([CoreEntityType, ComponentEntityType])
+export const FEATURE_ENTITY_TYPE = /^[a-z][a-z0-9_]{0,39}$/
+
+const isCoreEntityType = Schema.is(CoreEntityType)
+
+/**
+ * An entity type of a built-in feature: a bare name that is not one of core's. Its type is any
+ * string (the registry, not the compiler, knows which exist), so `entities.type` columns read as
+ * entity types without a cast.
+ */
+export const FeatureEntityType: Schema.Codec<string & {}> = Schema.String.check(
+  Schema.makeFilter<string>((type) =>
+    FEATURE_ENTITY_TYPE.test(type) && !isCoreEntityType(type)
+      ? undefined
+      : "must be a lowercase name that is not one of core's entity types",
+  ),
+)
+export type FeatureEntityType = string & {}
+
+/** `name` as a feature's entity type; throws on a name core owns or of the wrong shape. */
+export const featureEntityType = (name: string): FeatureEntityType =>
+  Schema.decodeUnknownSync(FeatureEntityType)(name)
+
+/**
+ * Everything that has a row in `entities` and can be referenced, searched and audited: a core
+ * type, a built-in feature's or a component's. Whether it is a container, linkable or searchable is
+ * the registry's answer (`entity_types`), never a list in code.
+ */
+export const EntityType = Schema.Union([CoreEntityType, ComponentEntityType, FeatureEntityType])
 export type EntityType = typeof EntityType.Type
 
 /** `mail` and `thread` → `mail:thread`. */

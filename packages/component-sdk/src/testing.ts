@@ -16,6 +16,7 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { componentMayRun } from "@audit/domain/components/acting"
 import { type Registered, contributionProblems } from "@audit/domain/components/contributions"
 import { BEFORE_HOOK_MS, hookFailurePolicy } from "@audit/domain/components/hooks"
 import { type ComponentManifest, componentSchemaName } from "@audit/domain/components/manifest"
@@ -159,6 +160,8 @@ export interface TestItem {
   readonly createdBy: string | null
   deleted: boolean
   readonly grants: Map<string, string>
+  /** What `host.items.text` answers for it; set it to stand for indexed text. */
+  text: string
 }
 
 export interface TestHost extends ServerHost {
@@ -239,6 +242,8 @@ export interface TestHost extends ServerHost {
   readonly itemStore: Map<string, TestItem>
   /** Answers of the fake DNS; unknown names do not resolve. */
   readonly dns: Map<string, ReadonlyArray<string>>
+  /** The outside servers `host.net.fetch` reaches, by origin; any other does not resolve. */
+  readonly remote: Map<string, (request: Request) => Response | Promise<Response>>
   readonly resolved: Array<string>
   /** A handle for a member, as a route gets one in `request.person`. */
   readonly personFor: (userId: string) => Person
@@ -345,6 +350,55 @@ const answer = async (handler: () => Promise<Response>): Promise<Response> => {
   } catch (error) {
     return new Response(null, { status: error instanceof TimedOut ? 504 : 500 })
   }
+}
+
+/**
+ * `response` whose body aborts `access` once read to the end or cancelled, at once without one,
+ * and ends when `access` is aborted first, as the server ends a stream when the hold ends.
+ */
+const endingWith = (response: Response, access: AbortController): Response => {
+  const source = response.body
+  if (source === null) {
+    access.abort()
+    return response
+  }
+  const reader = source.getReader()
+  // Reads only what the caller reads (no read-ahead), and a body that fails fails for the caller
+  // too, instead of ending as if it were complete.
+  const body = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        access.signal.addEventListener(
+          "abort",
+          () => {
+            try {
+              controller.close()
+            } catch {
+              // Already cancelled by the reader, or failed.
+            }
+            void reader.cancel().catch(() => undefined)
+          },
+          { once: true },
+        )
+      },
+      async pull(controller) {
+        const chunk = await reader.read().catch((error: unknown) => {
+          if (!access.signal.aborted) controller.error(error)
+          access.abort()
+          return undefined
+        })
+        if (chunk === undefined || access.signal.aborted) return
+        if (chunk.done) access.abort()
+        else controller.enqueue(chunk.value)
+      },
+      cancel(reason) {
+        access.abort()
+        return reader.cancel(reason)
+      },
+    },
+    { highWaterMark: 0 },
+  )
+  return new Response(body, response)
 }
 
 const queries = (client: SQL): ComponentQueries => ({
@@ -473,7 +527,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     })
   }
 
-  let phase: "register" | "active" = "active"
+  /** `running` once `start` checked its registrations against the manifest. */
+  let phase: "register" | "active" | "running" = "active"
+  /** After `start`, a registration the manifest does not declare is refused, as on the server. */
+  const lateUndeclared = (what: string, declared: boolean) => {
+    if (phase === "running" && !declared) {
+      throw new Error(`${what} after activate is not declared in its manifest`)
+    }
+  }
   let signIn: AuthProviderDefinition | undefined
   const users = new Map<string, ComponentUser>()
   const secretValues = new Map<string, string>()
@@ -531,8 +592,27 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   const runningJobs = new Set<AbortController>()
   const scheduled: Array<{ name: string; cron: string }> = []
   const dns = new Map<string, ReadonlyArray<string>>()
+  const remote = new Map<string, (request: Request) => Response | Promise<Response>>()
+  /** Refuses what the manifest did not ask for, as the server does. */
+  const requirePermission = (
+    permission: ComponentManifest["permissions"][number],
+    what: string,
+  ) => {
+    if (!manifest.permissions.includes(permission)) {
+      throw new Error(`${what} needs the ${permission} permission in the manifest`)
+    }
+  }
   const resolved: Array<string> = []
-  const handles = new WeakMap<object, { userId: string | null; assistant: boolean }>()
+  /** A handle, and where it came from: a request's `signal` or a delegation, as on the server. */
+  const handles = new WeakMap<
+    object,
+    {
+      userId: string | null
+      assistant: boolean
+      signal?: AbortSignal
+      delegationId?: string
+    }
+  >()
   let provider:
     | ((input: {
         userId: string
@@ -554,23 +634,46 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       ? Promise.reject(new Error(`${id} called the host during register; do that in activate`))
       : work()
 
-  const person = (userId: string, assistant = false): Person => {
+  const person = (
+    userId: string,
+    assistant = false,
+    origin: { signal?: AbortSignal; delegationId?: string } = {},
+  ): Person => {
     const handle: Person = Object.freeze({
       kind: assistant ? ("assistant" as const) : ("person" as const),
       userId,
-      assistant: () => person(userId, true),
+      assistant: () => person(userId, true, origin),
     })
-    handles.set(handle, { userId, assistant })
+    handles.set(handle, { userId, assistant, ...origin })
     return handle
   }
   const self: Acting = Object.freeze({ kind: "component" as const, userId: null })
   handles.set(self, { userId: null, assistant: false })
 
   /** The person behind a handle the host made, checked to be an active member. */
-  const actingAs = (acting: Acting): string | null => {
+  const actingAs = (acting: Acting, command?: string): string | null => {
     const handle = handles.get(acting)
     if (handle === undefined)
       throw new Error("Act through request.person, a delegation or host.self")
+    if (
+      command !== undefined &&
+      handle.userId !== null &&
+      !componentMayRun(handle.userId, handle.assistant, command)
+    ) {
+      throw new Error(`Components may not run ${command}`)
+    }
+    if (handle.assistant) requirePermission("assistant", "Acting as the assistant")
+    if (handle.signal?.aborted === true) {
+      throw new Error(
+        "This person's handle ended with the request it came from (the response ended, or their session or access did)",
+      )
+    }
+    if (
+      handle.delegationId !== undefined &&
+      delegations.get(handle.delegationId)?.revokedAt !== null
+    ) {
+      throw new Error("The delegation was revoked")
+    }
     if (handle.userId !== null && !users.has(handle.userId)) {
       throw new Error("That person is no longer an active member")
     }
@@ -657,6 +760,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           createdBy: as,
           deleted: false,
           grants: new Map(),
+          text: "",
         })
         record("items", "create", as, [input])
         return itemId
@@ -672,13 +776,15 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         if (patch.title !== undefined) item.title = patch.title
         if (patch.restricted !== undefined) item.restricted = patch.restricted
         record("items", "update", actingAs(acting), [itemId, patch])
+        await recheckHolds()
       }),
     remove: async (acting: Acting, itemId: string) =>
       io(async () => {
         const item = itemStore.get(itemId)
         if (item === undefined) throw new Error(`No item ${itemId}`)
         item.deleted = true
-        record("items", "remove", actingAs(acting), [itemId])
+        record("items", "remove", actingAs(acting, "component.item.delete"), [itemId])
+        await recheckHolds()
       }),
     grant: async (
       acting: Acting,
@@ -690,7 +796,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         const item = itemStore.get(itemId)
         if (item === undefined) throw new Error(`No item ${itemId}`)
         item.grants.set("userId" in to ? to.userId : to.teamId, role)
-        record("items", "grant", actingAs(acting), [itemId, to, role])
+        record("items", "grant", actingAs(acting, "component.item.grant"), [itemId, to, role])
       }),
     revoke: async (
       acting: Acting,
@@ -699,7 +805,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     ) =>
       io(async () => {
         itemStore.get(itemId)?.grants.delete("userId" in from ? from.userId : from.teamId)
-        record("items", "revoke", actingAs(acting), [itemId, from])
+        record("items", "revoke", actingAs(acting, "component.item.revoke"), [itemId, from])
+        await recheckHolds()
       }),
     get: async (userId: string, itemId: string) => {
       const [readable] = await items.readable(userId, [itemId])
@@ -727,6 +834,35 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           )
         }),
       ),
+    /** Its own items only: the test host holds no one else's. */
+    text: async (itemIds: ReadonlyArray<string>) =>
+      io(async () => {
+        requirePermission("content.read_all", "host.items.text")
+        return itemIds.flatMap((itemId) => {
+          const item = itemStore.get(itemId)
+          return item === undefined
+            ? []
+            : [
+                {
+                  id: item.id,
+                  type: item.type,
+                  title: item.title,
+                  text: item.text,
+                  parentId: item.parentId,
+                  projectId: null,
+                  restricted: item.restricted,
+                  deleted: item.deleted,
+                  replies: [],
+                },
+              ]
+        })
+      }),
+    /** `text` kept to what the person may read; `readable` already leaves deleted items out. */
+    textFor: async (userId: string, itemIds: ReadonlyArray<string>) => {
+      const texts = await items.text(itemIds)
+      const readable = new Set(await items.readable(userId, itemIds))
+      return texts.filter((item) => !item.deleted && readable.has(item.id))
+    },
     record: async (
       acting: Acting,
       itemId: string,
@@ -736,12 +872,22 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () => {
         trailEntries.push({
           action: `${id}.${action}`,
-          userId: actingAs(acting),
+          userId: actingAs(acting, "component.item.record"),
           details: { itemId, ...details },
         })
       }),
     reindex: async (itemIds: ReadonlyArray<string>) =>
       io(async () => void record("items", "reindex", null, [itemIds])),
+  }
+
+  /** Open requests that named items (`endWhenUnreadable`): each ends once its person loses one. */
+  const holds = new Set<{ userId: string; itemIds: Set<string>; access: AbortController }>()
+  const recheckHolds = async () => {
+    for (const hold of holds) {
+      if (hold.itemIds.size === 0) continue
+      const readable = await items.readable(hold.userId, [...hold.itemIds])
+      if (readable.length < hold.itemIds.size) hold.access.abort()
+    }
   }
 
   /** Refuses a reason the server would: a link of a provider it did not declare, or a bad key. */
@@ -846,7 +992,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         return { messageId: crypto.randomUUID() }
       }),
     edit: async (acting, messageId, markdown) =>
-      io(async () => void record("chat", "edit", actingAs(acting), [messageId, markdown])),
+      io(
+        async () =>
+          void record("chat", "edit", actingAs(acting, "message.edit"), [messageId, markdown]),
+      ),
   }
 
   const emitEvent = async (eventName: string, data: Readonly<Record<string, unknown>>) => {
@@ -1162,7 +1311,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         })
       },
       add: (user) => void users.set(user.id, user),
-      remove: (userId) => void users.delete(userId),
+      remove: (userId) => {
+        users.delete(userId)
+        void recheckHolds()
+      },
     },
     http: {
       route: (method, path, handler, routeOptions) =>
@@ -1207,10 +1359,17 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         eventOptions?: ComponentEventOptions,
       ) => {
         const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
+        const durable = eventOptions?.durable === true
+        lateUndeclared(
+          `Event handler for ${type}`,
+          (contributes.events?.subscribe ?? []).some(
+            (event) => event.type === type && (event.durable ?? false) === durable,
+          ),
+        )
         const list = eventHandlers.get(type) ?? []
         list.push({
           handler: handler as (event: ComponentEvent<never>) => Promise<void>,
-          durable: eventOptions?.durable === true,
+          durable,
         })
         eventHandlers.set(type, list)
       },
@@ -1253,8 +1412,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     search: {
-      provide: (search) => void (provider = search),
-      rank: (ranker) => void (rankFn = ranker),
+      provide: (search) => {
+        lateUndeclared("A search provider", contributes.search !== undefined)
+        provider = search
+      },
+      rank: (ranker) => {
+        lateUndeclared("A search ranker", contributes.ranker === true)
+        rankFn = ranker
+      },
     },
     trail: {
       record: async (entry) => {
@@ -1263,7 +1428,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           async () =>
             void trailEntries.push({
               action: entry.action,
-              userId: actingAs(entry.as),
+              userId: actingAs(entry.as, "component.trail"),
               details: entry.details,
             }),
         )
@@ -1283,6 +1448,15 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           })
         }
         return addresses
+      },
+      fetch: async (url, init) => {
+        refuseInTransaction("host.net.fetch")
+        requirePermission("network", "host.net.fetch")
+        const answer = URL.canParse(url) ? remote.get(new URL(url).origin) : undefined
+        if (answer === undefined) {
+          throw Object.assign(new Error(`${url} does not resolve`), { code: "unresolved" })
+        }
+        return answer(new Request(url, init))
       },
     },
     services: {
@@ -1311,21 +1485,34 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     hooks: {
-      before: (hookName, handler, hookOptions) =>
-        void beforeHooks.push({
+      before: (hookName, handler, hookOptions) => {
+        lateUndeclared(`Hook ${hookName}`, (contributes.hooks ?? []).includes(hookName))
+        beforeHooks.push({
           name: hookName,
           priority: hookOptions?.priority ?? 0,
           handler: handler as (input: never, context: never) => Promise<unknown>,
-        }),
-      transform: (transformerName, transformer) =>
-        void transformers.set(
+        })
+      },
+      transform: (transformerName, transformer) => {
+        lateUndeclared(
+          `Transformer ${transformerName}`,
+          (contributes.transformers ?? []).includes(transformerName),
+        )
+        transformers.set(
           transformerName,
           transformer as (value: never, context: never) => Promise<unknown>,
-        ),
+        )
+      },
     },
     items: {
       ...items,
-      define: (type, impl) => void itemTypes.set(type, impl),
+      define: (type, impl) => {
+        lateUndeclared(
+          `Item type ${type}`,
+          (contributes.itemTypes ?? []).some((declared) => declared.name === type),
+        )
+        itemTypes.set(type, impl)
+      },
       readableSql: () => "true",
     },
     references: {
@@ -1356,7 +1543,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     delegations: {
       grant: async (acting, purpose) =>
         io(async () => {
-          const userId = actingAs(acting)
+          const userId = actingAs(acting, "component.delegation.grant")
           if (userId === null || acting.kind !== "person") {
             throw new Error("Only a person, through a component, gives a delegation")
           }
@@ -1371,7 +1558,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           if (found === undefined) throw new Error("No such delegation")
           if (found.revokedAt !== null) throw new Error("The delegation was revoked")
           if (!users.has(found.userId)) throw new Error("The person is no longer an active member")
-          return person(found.userId)
+          return person(found.userId, false, { delegationId })
         }),
       revoke: async (delegationId) => io(() => revokeDelegation(delegationId)),
       list: async () =>
@@ -1387,7 +1574,15 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       onRevoked: (handler) => void revokedHandlers.push(handler),
     },
     revokeDelegation,
-    cli: { command: (commandName, handler) => void cli.set(commandName, handler) },
+    cli: {
+      command: (commandName, handler) => {
+        lateUndeclared(
+          `Command ${commandName}`,
+          (contributes.cli ?? []).some((declared) => declared.name === commandName),
+        )
+        cli.set(commandName, handler)
+      },
+    },
     auth: {
       provider: (definition) => {
         if (contributes.signIn !== true || manifest.phase !== "boot") {
@@ -1416,7 +1611,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     signInProvider: () => signIn,
-    seed: (handler) => void seeds.push(handler),
+    seed: (handler) => {
+      lateUndeclared("Demo data", contributes.seed === true)
+      seeds.push(handler)
+    },
     secretValues,
     logs,
     published,
@@ -1425,6 +1623,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     calls,
     itemStore,
     dns,
+    remote,
     resolved,
     jobQueue,
     scheduled,
@@ -1435,15 +1634,27 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       if (found === null) return new Response("no route", { status: 404 })
       const req = request(`/api/components/${id}${path}`, method, found.route.maxBodyBytes, init)
       if (req === null) return new Response(null, { status: 413 })
-      return answer(() =>
+      // As on the server: the person's handle ends with the response, or with their access to
+      // the items the route named.
+      const access = new AbortController()
+      const hold = { userId: user.id, itemIds: new Set<string>(), access }
+      holds.add(hold)
+      access.signal.addEventListener("abort", () => holds.delete(hold), { once: true })
+      const response = await answer(() =>
         found.route.handler({
           request: req,
           params: found.params,
           query: found.query,
           user,
-          person: person(user.id),
+          person: person(user.id, false, { signal: access.signal }),
+          signal: access.signal,
+          endWhenUnreadable: (itemIds) => {
+            for (const itemId of itemIds) hold.itemIds.add(itemId)
+            void recheckHolds()
+          },
         }),
       )
+      return endingWith(response, access)
     },
     callHook: async (method, path, init) => {
       const found = dispatch(hooks, method, path)
@@ -1585,6 +1796,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         await stop()
         throw new Error(`Its code does not match its manifest: it ${problems.join("; it ")}`)
       }
+      phase = "running"
       return stop
     },
     registered,

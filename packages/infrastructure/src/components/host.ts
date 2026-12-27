@@ -43,6 +43,8 @@ import {
   grantDelegation,
   itemFor,
   itemReferences,
+  itemTexts,
+  itemTextsFor,
   itemTags,
   listProjectsFor,
   moveTaskFor,
@@ -55,7 +57,7 @@ import {
   useDelegation,
 } from "@audit/application/components/services"
 import type { ApplicationServices } from "@audit/application/services"
-import { indexItems } from "@audit/application/search/reindex"
+import { indexingTransaction, indexItems } from "@audit/application/search/reindex"
 import { EventBus } from "@audit/application/shared/event-bus"
 import { Jobs } from "@audit/application/shared/jobs"
 import { Transactions } from "@audit/application/shared/transactions"
@@ -69,6 +71,7 @@ import type {
   ComponentDatabase,
   ComponentEvent,
   ComponentEventOptions,
+  ComponentFetchInit,
   EventRef,
   ComponentQueries,
   ComponentSearchHit,
@@ -95,13 +98,14 @@ import { type ChangeReason, externalKey, isLocalLinkKey } from "@audit/domain/co
 import {
   type ComponentId,
   type ComponentManifest,
+  type ComponentPermission,
   componentSchemaName,
 } from "@audit/domain/components/manifest"
 import { parseRange, parseVersion, satisfies } from "@audit/domain/components/semver"
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId } from "@audit/domain/ids"
 import type { Permission } from "@audit/domain/permissions"
-import { type Context, Effect, Schema, type Semaphore } from "effect"
+import { type Context, Effect, Option, Schema, type Semaphore } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { readableCondition } from "../persistence/component-data.ts"
@@ -184,8 +188,11 @@ export interface HostEntry extends Registrations {
   readonly id: ComponentId
   readonly version: string
   readonly manifest: ComponentManifest
-  /** `register`: only registrations; `active`: everything. */
-  phase: "register" | "active"
+  /**
+   * `register`: only registrations; `active`: everything, while `activate` runs; `running`: its
+   * registrations matched the manifest, and a later one must be declared there too.
+   */
+  phase: "register" | "active" | "running"
   /** Set when it stops or fails to start: every host call from then on is refused. */
   closed: boolean
 }
@@ -198,7 +205,16 @@ export class ServiceUnavailable extends Error {
   }
 }
 
-interface Handle {
+/**
+ * Where a person's handle came from, which it never outlives: a request (its `signal` fires when
+ * the response ends or the person's access does) or a delegation (checked again on every use).
+ */
+export interface PersonOrigin {
+  readonly signal?: AbortSignal
+  readonly delegationId?: string
+}
+
+interface Handle extends PersonOrigin {
   readonly componentId: ComponentId
   readonly userId: string | null
   readonly assistant: boolean
@@ -217,13 +233,14 @@ export const makePerson = (
   componentId: ComponentId,
   userId: string,
   assistant: boolean,
+  origin: PersonOrigin,
 ): Person => {
   const person: Person = Object.freeze({
     kind: assistant ? ("assistant" as const) : ("person" as const),
     userId,
-    assistant: () => makePerson(componentId, userId, true),
+    assistant: () => makePerson(componentId, userId, true, origin),
   })
-  handles.set(person, { componentId, userId, assistant })
+  handles.set(person, { componentId, userId, assistant, ...origin })
   return person
 }
 
@@ -247,6 +264,10 @@ export interface HostContext {
   readonly providerHttp: ProviderHttpShape
   /** Shared by every component: `limits.transactions` connections held by their code at once. */
   readonly connections: Semaphore.Semaphore
+  /** `fetch` under the address policy for one component (`host.net.fetch`). */
+  readonly fetch: (
+    componentId: string,
+  ) => (url: string, init?: ComponentFetchInit) => Promise<Response>
 }
 
 /** Runs a use case for the component, inside whatever transaction is current. */
@@ -266,6 +287,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
   const searchPath = `"${componentSchemaName(id)}", public`
   const timeout = `${limits.statementMs}ms`
   const self = makeSelf(id)
+  const netFetch = context.fetch(id)
 
   const stopped = () => new Error(`${id} has stopped; its host no longer answers`)
   const registering = () => new Error(`${id} called the host during register; do that in activate`)
@@ -276,9 +298,23 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       : entry.phase === "register"
         ? Promise.reject(registering())
         : runEffect(effect)
-  const register = (what: string, add: () => void) => {
+  /**
+   * Adds a registration. Once `activate` is done its registrations were checked against the
+   * manifest, so a later one the manifest does not declare (`declaredInManifest`) is refused: the
+   * owner accepted the manifest, not what the code adds afterwards.
+   */
+  const register = (what: string, add: () => void, declaredInManifest = true) => {
     if (entry.closed) throw new Error(`${what} after the component stopped`)
+    if (entry.phase === "running" && !declaredInManifest) {
+      throw new Error(`${what} after activate is not declared in its manifest`)
+    }
     add()
+  }
+  /** Refuses a call its manifest did not ask for: what the owner agreed to at install. */
+  const declared = (permission: ComponentPermission, what: string) => {
+    if (!manifest.permissions.includes(permission)) {
+      throw new Error(`${what} needs the ${permission} permission in the manifest`)
+    }
   }
 
   /** The actor behind a handle, which must be one the host gave this component. */
@@ -288,7 +324,24 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       if (handle === undefined || handle.componentId !== id) {
         return Effect.die(new Error("Act through request.person, a delegation or host.self"))
       }
-      return componentActor(id, handle.userId, handle.assistant)
+      if (handle.assistant && !manifest.permissions.includes("assistant")) {
+        return Effect.die(new Error("Acting as the assistant needs the assistant permission"))
+      }
+      if (handle.signal?.aborted === true) {
+        return Effect.die(
+          new Error(
+            "This person's handle ended with the request it came from (the response ended, or their session or access did)",
+          ),
+        )
+      }
+      // A revoked delegation, a deactivated person or one no longer meeting the two-factor
+      // policy ends the handle it gave.
+      return handle.delegationId === undefined
+        ? componentActor(id, handle.userId, handle.assistant)
+        : Effect.andThen(
+            useDelegation(id, handle.delegationId),
+            componentActor(id, handle.userId, handle.assistant),
+          )
     })
   const as = <A, E, R>(acting: Acting, effect: Effect.Effect<A, E, R>) =>
     Effect.flatMap(actorOf(acting), (actor) =>
@@ -405,23 +458,24 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
 
   // --- Core services, each on whatever transaction is current ---------------------------------
 
-  /** Search indexes the component's own items again, each from its type's `index` answer. */
+  /**
+   * Search indexes the component's own items again, each from its type's `index` answer. Inside
+   * `host.transaction` it joins it, so what it announces waits for the commit; outside, each item
+   * is a transaction of its own.
+   */
   const reindexing = (itemIds: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const data = yield* ComponentData
-      const transactions = yield* Transactions
+      const outer = yield* Effect.serviceOption(CommandScope)
       for (const itemId of itemIds) {
         const item = yield* data.findItem(itemId as EntityId, { lock: false })
         if (item === undefined || !item.type.startsWith(`${id}:`)) continue
-        yield* transactions.withTransaction(
-          indexItems(item.type as never, [item.id]).pipe(
-            Effect.provideService(
-              CommandScope,
-              CommandScope.of({ name: "component.reindex", events: [], trailEntries: 0 }),
-            ),
-            Effect.provideService(CurrentActor, { _tag: "system", reason: `component:${id}` }),
-          ),
-        )
+        const indexing = indexItems(item.type as never, [item.id])
+        yield* (
+          Option.isSome(outer)
+            ? indexing.pipe(Effect.provideService(CommandScope, outer.value))
+            : indexingTransaction("component.reindex", indexing)
+        ).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: `component:${id}` }))
       }
     })
 
@@ -466,6 +520,14 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     get: (userId: string, itemId: string) => exec(itemFor(userId, itemId)),
     readable: (userId: string, itemIds: ReadonlyArray<string>) =>
       exec(readableItems(userId, itemIds)),
+    text: async (itemIds: ReadonlyArray<string>) => {
+      declared("content.read_all", "host.items.text")
+      return exec(itemTexts(itemIds))
+    },
+    textFor: async (userId: string, itemIds: ReadonlyArray<string>) => {
+      declared("content.read_all", "host.items.textFor")
+      return exec(itemTextsFor(userId, itemIds))
+    },
     record: (
       acting: Acting,
       itemId: string,
@@ -769,13 +831,21 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         typeOrRef: string | EventRef<object>,
         handler: EventHandler,
         options?: ComponentEventOptions,
-      ) =>
-        register("event handler", () => {
-          const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
-          const handlers = entry.events.get(type) ?? []
-          handlers.push({ handler: handler as EventHandler, durable: options?.durable === true })
-          entry.events.set(type, handlers)
-        }),
+      ) => {
+        const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
+        const durable = options?.durable === true
+        register(
+          `Event handler for ${type}`,
+          () => {
+            const handlers = entry.events.get(type) ?? []
+            handlers.push({ handler: handler as EventHandler, durable })
+            entry.events.set(type, handlers)
+          },
+          (contributes.events?.subscribe ?? []).some(
+            (event) => event.type === type && (event.durable ?? false) === durable,
+          ),
+        )
+      },
       emit: (name, data) =>
         run(
           Effect.gen(function* () {
@@ -817,14 +887,26 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         ),
     },
     search: {
-      provide: (provider) => register("search provider", () => (entry.search = provider)),
-      rank: (ranker) => register("search ranker", () => (entry.ranker = ranker)),
+      provide: (provider) =>
+        register(
+          "A search provider",
+          () => (entry.search = provider),
+          contributes.search !== undefined,
+        ),
+      rank: (ranker) =>
+        register("A search ranker", () => (entry.ranker = ranker), contributes.ranker === true),
     },
     trail: {
       record: ({ action, as: acting, details }) =>
         run(as(acting, recordComponentTrail(id, { action, details }))),
     },
-    net: { resolvePublic: context.resolvePublic },
+    net: {
+      resolvePublic: context.resolvePublic,
+      fetch: async (url, init) => {
+        declared("network", "host.net.fetch")
+        return netFetch(url, init)
+      },
+    },
     services: {
       provide: (ref, impl) =>
         register("service", () => {
@@ -858,23 +940,34 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     },
     hooks: {
       before: (name, handler, options) =>
-        register("hook", () =>
-          entry.beforeHooks.push({
-            name,
-            priority: options?.priority ?? 0,
-            handler: handler as BeforeHookEntry["handler"],
-          }),
+        register(
+          `Hook ${name}`,
+          () =>
+            entry.beforeHooks.push({
+              name,
+              priority: options?.priority ?? 0,
+              handler: handler as BeforeHookEntry["handler"],
+            }),
+          (contributes.hooks ?? []).includes(name),
         ),
       transform: (name, transformer) =>
-        register("transformer", () =>
-          entry.transformers.set(
-            name,
-            transformer as (value: never, context: never) => Promise<unknown>,
-          ),
+        register(
+          `Transformer ${name}`,
+          () =>
+            entry.transformers.set(
+              name,
+              transformer as (value: never, context: never) => Promise<unknown>,
+            ),
+          (contributes.transformers ?? []).includes(name),
         ),
     },
     items: {
-      define: (type, impl) => register("item type", () => entry.itemTypes.set(type, impl)),
+      define: (type, impl) =>
+        register(
+          `Item type ${type}`,
+          () => entry.itemTypes.set(type, impl),
+          (contributes.itemTypes ?? []).some((declared) => declared.name === type),
+        ),
       readableSql: (userId, column) => readableCondition(userId as never, column),
       ...itemsService(direct),
     },
@@ -895,14 +988,23 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     delegations: {
       grant: (person, purpose) => run(as(person, grantDelegation.execute({ purpose }))),
       use: (delegationId) =>
-        run(Effect.map(useDelegation(id, delegationId), (userId) => makePerson(id, userId, false))),
+        run(
+          Effect.map(useDelegation(id, delegationId), (userId) =>
+            makePerson(id, userId, false, { delegationId }),
+          ),
+        ),
       revoke: (delegationId) => run(as(self, Effect.asVoid(revokeDelegation(delegationId)))),
       list: () => run(componentDelegations(id)),
       onRevoked: (handler) =>
         register("revocation handler", () => entry.revokedHandlers.push(handler)),
     },
     cli: {
-      command: (name, handler) => register("command", () => entry.cli.set(name, handler)),
+      command: (name, handler) =>
+        register(
+          `Command ${name}`,
+          () => entry.cli.set(name, handler),
+          (contributes.cli ?? []).some((declared) => declared.name === name),
+        ),
     },
     auth: {
       provider: (definition) =>
@@ -931,7 +1033,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
                 },
               ),
     },
-    seed: (handler) => register("demo data", () => entry.seeds.push(handler)),
+    seed: (handler) =>
+      register("Demo data", () => entry.seeds.push(handler), contributes.seed === true),
   }
 }
 

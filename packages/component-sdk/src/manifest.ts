@@ -10,8 +10,9 @@ import type { BeforeHookName, SubscribableEvent, TransformerName } from "./serve
 export type LocalizedText = string | ({ readonly en: string } & Readonly<Record<string, string>>)
 
 /**
- * What a component says it does, shown to the owner before it is installed. A component runs with
- * the server's full rights: this list informs, it does not restrict.
+ * What a component asks for, explained to the owner, who accepts it before the package runs.
+ * Checked by the host API, not a sandbox: `content.read_all`, `assistant` and `network` guard host
+ * calls; the others describe. The component runs with the server's full rights.
  */
 export type ComponentPermission =
   /** Reads names, emails and roles of members. */
@@ -20,7 +21,14 @@ export type ComponentPermission =
   | "content.read"
   /** Creates or changes projects, tasks, docs, chats or events. */
   | "content.write"
-  /** Contacts other servers. */
+  /**
+   * Reads the text of every item as the system, private ones included (`host.items.text`), and
+   * hears when items are indexed (`ItemsIndexed`). It answers each person from what they may read.
+   */
+  | "content.read_all"
+  /** Edits as the assistant on a person's behalf (`person.assistant()`), shown as the AI's. */
+  | "assistant"
+  /** Contacts other servers (`host.net.fetch`). */
   | "network"
   /** Keeps passwords or tokens, encrypted. */
   | "secrets"
@@ -162,6 +170,18 @@ export interface ComponentContributions {
   readonly aliases?: ReadonlyArray<{ readonly path: string }>
   /** Its tables holding a person's data, by the column naming them (deletion and export). */
   readonly personalData?: ReadonlyArray<{ readonly table: string; readonly column: string }>
+  /**
+   * Its tables whose rows let a person in without a session (a feed token), by the column naming
+   * them: the host deletes those rows in the transaction that revokes the person's credentials or
+   * deactivates them, whatever the component's state.
+   */
+  readonly sessionlessAccess?: ReadonlyArray<{ readonly table: string; readonly column: string }>
+  /** Columns naming another of its items besides the parent: purged together by retention. */
+  readonly itemLinks?: ReadonlyArray<{
+    readonly table: string
+    readonly parent: string
+    readonly child: string
+  }>
 }
 
 /** Additions to the Content-Security-Policy while the component is enabled. */

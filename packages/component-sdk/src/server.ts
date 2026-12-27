@@ -95,7 +95,9 @@ export interface Person extends Acting {
   readonly userId: string
   /**
    * The same person with the AI's identity: for edits an assistant made for them. The audit log
-   * shows them as the AI's, and only what the AI may do is allowed.
+   * shows them as the AI's. It may create and update, move, post and notify, but not grant or
+   * revoke access, delegate, delete, edit messages or write audit entries; the messages and
+   * comments it writes are marked `assistedBy`. Needs the `assistant` permission.
    */
   readonly assistant: () => Person
 }
@@ -134,8 +136,25 @@ export interface ComponentRequest {
 
 export interface ComponentUserRequest extends ComponentRequest {
   readonly user: ComponentUser
-  /** The signed-in person, to act as in core services. */
+  /**
+   * The signed-in person, to act as in core services. It works until `signal` fires; after that
+   * every call through it is refused.
+   */
   readonly person: Person
+  /**
+   * Fires when this request's hold on the person ends: its response (a streamed body included) is
+   * done or cancelled, their session, membership, role or rights end or change, or they may no
+   * longer read an item passed to `endWhenUnreadable`. Stop the work it started; `person` ends at
+   * the same moment.
+   */
+  readonly signal: AbortSignal
+  /**
+   * Ends this request's hold (`signal`, `person`, a streamed body) as soon as the person may no
+   * longer read any of `itemIds`: removed from the channel or project, access revoked, the item
+   * deleted. Checked at once, on every access change, and within a minute otherwise. Call it with
+   * the items a streamed answer draws from; calls add to the list.
+   */
+  readonly endWhenUnreadable: (itemIds: ReadonlyArray<string>) => void
 }
 
 export type ComponentMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
@@ -349,10 +368,45 @@ export interface ComponentNet {
    * `code: "not_public"`. Connect to a returned address, not to the name again.
    */
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
+  /**
+   * A request to an outside server under the address policy; needs the `network` permission.
+   * https to public addresses only, connected to the address checked; a host and port the operator
+   * lists for this component in `COMPONENT_PRIVATE_HOSTS` (`<component>=<host>:<port>`) may also be
+   * private and plain http, a link-local address never.
+   * Redirects come back as they are (status 3xx, `Location`): follow one with another call, which
+   * is checked again. Rejects with a `ComponentNetError`.
+   */
+  readonly fetch: (url: string, init?: ComponentFetchInit) => Promise<Response>
+}
+
+/**
+ * What `host.net.fetch` sends: the standard request fields. Nothing else is passed on, so no
+ * runtime option (a Unix socket, a proxy, TLS settings) can route around the address check, and no
+ * proxy from the environment is used.
+ */
+export interface ComponentFetchInit {
+  readonly method?: string
+  readonly headers?: NonNullable<RequestInit["headers"]>
+  readonly body?: NonNullable<RequestInit["body"]> | null
+  readonly signal?: AbortSignal
+  /**
+   * How long the whole call may take, from the lookup to the last byte of the body: 30 seconds by
+   * default, at most 5 minutes. Past it the call, or reading the body, rejects with `timeout`.
+   */
+  readonly timeoutMs?: number
+  /**
+   * The largest answer it reads, counted after decompression: 10 MiB by default, at most 100 MiB.
+   * Past it reading the body rejects with `too_large`.
+   */
+  readonly maxBytes?: number
 }
 
 export interface ComponentNetError extends Error {
-  readonly code: "unresolved" | "not_public"
+  /**
+   * `refused`: not https, credentials in the URL, not a URL or a limit out of range; retrying will
+   * not help. `timeout` and `too_large`: past `timeoutMs` or `maxBytes`.
+   */
+  readonly code: "unresolved" | "not_public" | "refused" | "timeout" | "too_large"
 }
 
 // --- Links to outside things -----------------------------------------------------------------
@@ -601,20 +655,44 @@ export interface ItemTypeImpl {
    * Where each item opens and what it is called, for links, search, notifications and backlinks.
    * Called with ids whose readers were already checked; an id left out has no page.
    */
-  readonly routes: (
-    ids: ReadonlyArray<string>,
-  ) => Promise<
-    ReadonlyArray<{ readonly id: string; readonly href: string | null; readonly title?: string }>
+  readonly routes: (ids: ReadonlyArray<string>) => Promise<
+    ReadonlyArray<{
+      readonly id: string
+      readonly href: string | null
+      readonly title?: string
+      /** When a dated item takes place (an event's start): links to it show its day. */
+      readonly startsAt?: Date | string
+    }>
   >
   /**
    * Title and plain text search indexes for each item. Never put a title of something the item's
    * readers may not see in its text.
    */
-  readonly index?: (
-    ids: ReadonlyArray<string>,
-  ) => Promise<
-    ReadonlyArray<{ readonly id: string; readonly title: string; readonly text: string }>
+  readonly index?: (ids: ReadonlyArray<string>) => Promise<
+    ReadonlyArray<{
+      readonly id: string
+      readonly title: string
+      readonly text: string
+      /**
+       * Its rich text, in the editor's JSON (as `docBlocks` and the web editor give it): its
+       * mentions, links and wikilinks become the item's references, so backlinks show it and
+       * links to outside things are tracked. Indexed when its text is.
+       */
+      readonly content?: unknown
+    }>
   >
+  /**
+   * The live items whose name is one of `names` (lowercase), whoever may see them: what a written
+   * `[[Name]]` may point at. Core keeps those its reader may see; two that answer equally leave
+   * the link unresolved.
+   */
+  readonly named?: (
+    names: ReadonlyArray<string>,
+  ) => Promise<
+    ReadonlyArray<{ readonly id: string; readonly name: string; readonly title: string }>
+  >
+  /** A plain `[[Title]]` that no doc answers may name one of these (through `named`). */
+  readonly namedByTitle?: boolean
 }
 
 /** An item as a person may see it. */
@@ -625,6 +703,21 @@ export interface ItemSummary {
   readonly title: string
   readonly parentId: string | null
   readonly projectId: string | null
+}
+
+/** An item's text as `host.items.text` reads it. */
+export interface ItemText {
+  readonly id: string
+  readonly type: string
+  readonly title: string
+  /** What search indexed: a doc's text, a task's description, a message's body, an item's `index`. */
+  readonly text: string
+  readonly parentId: string | null
+  readonly projectId: string | null
+  readonly restricted: boolean
+  readonly deleted: boolean
+  /** A thread root's live replies, oldest first; empty for anything else. */
+  readonly replies: ReadonlyArray<{ readonly id: string; readonly text: string }>
 }
 
 export interface ItemsService {
@@ -668,11 +761,30 @@ export interface ItemsService {
    * project; `null` when they may not read it or it does not exist.
    */
   readonly get: (userId: string, itemId: string) => Promise<ItemSummary | null>
-  /** Which of `itemIds` the person may read, in one query. */
+  /**
+   * Which of `itemIds` the person may read, in one query: the filter to put between what
+   * `text` read and what a person is shown.
+   */
   readonly readable: (
     userId: string,
     itemIds: ReadonlyArray<string>,
   ) => Promise<ReadonlyArray<string>>
+  /**
+   * The indexed text of any items (core's, features' and other components'), private, restricted
+   * and deleted ones included, read as the system: needs the `content.read_all` permission, which
+   * the owner sees at install. At most 200 per call. A thread's root comes with its replies.
+   * Nothing here is filtered for anyone: answer a person only about what `readable` keeps for them.
+   */
+  readonly text: (itemIds: ReadonlyArray<string>) => Promise<ReadonlyArray<ItemText>>
+  /**
+   * `text` as a person may see it: only the items `userId` may read and that are not deleted, and
+   * of a thread only the replies they may read. Needs `content.read_all` too. The safe way to
+   * read text for an answer to one person.
+   */
+  readonly textFor: (
+    userId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<ItemText>>
   /**
    * A SQL condition, true where the person may read the item whose id is in `column` (such as
    * `t.item_id`), for the component's own list queries: `where ${host.items.readableSql(...)}`.

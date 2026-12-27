@@ -3,7 +3,7 @@ import { Effect, type ManagedRuntime } from "effect"
 import type { Hono } from "hono"
 import type { AppEnv } from "../env.ts"
 import { runResponse } from "../run.ts"
-import type { ServerServices } from "../services.ts"
+import type { CalendarServices } from "../api/calendar.ts"
 
 const notFound = () =>
   new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } })
@@ -14,7 +14,7 @@ const notFound = () =>
  */
 export const icalRoutes = (
   app: Hono<AppEnv>,
-  runtime: ManagedRuntime.ManagedRuntime<ServerServices, unknown>,
+  runtime: ManagedRuntime.ManagedRuntime<CalendarServices, unknown>,
 ): void => {
   app.get("/ical/:file", (c) => {
     const file = c.req.param("file")

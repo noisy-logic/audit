@@ -314,6 +314,7 @@ export const ChatReadsLive = Layer.effect(
             deletedAt: messages.deletedAt,
             replyCount: messages.replyCount,
             lastReplyAt: messages.lastReplyAt,
+            assistedBy: messages.assistedBy,
             createdAt: entities.createdAt,
             version: entities.version,
           })

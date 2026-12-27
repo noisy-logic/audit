@@ -1,11 +1,17 @@
-/** Handlers for the `ai` API group. */
+/** The assistant's API (`AiHttpApi`) and its handlers. */
 import * as aiConversations from "@audit/application/ai/conversations"
 import * as aiProposals from "@audit/application/ai/proposals"
 import { runAiAction } from "@audit/application/ai/actions"
-import type { GroupHandlers } from "../contract/handlers.ts"
+import type { AssistantRequirements } from "@audit/application/ai/feature"
+import { AiHttpApi } from "@audit/contracts/ai/api"
+import { type GroupHandlers, mountedApi } from "../contract/handlers.ts"
 import type { ServerServices } from "../services.ts"
+import { aiAdminHandlers } from "./ai-admin.ts"
 
-export const aiHandlers: GroupHandlers<"ai", ServerServices> = {
+/** What the assistant's handlers need: core's services and its own. */
+export type AssistantServices = ServerServices | AssistantRequirements
+
+const aiHandlers: GroupHandlers<"ai", AssistantServices, typeof AiHttpApi> = {
   status: () => aiConversations.aiStatus,
   conversations: () => aiConversations.listConversations,
   createConversation: ({ payload }) => aiConversations.createConversation.execute(payload),
@@ -23,3 +29,8 @@ export const aiHandlers: GroupHandlers<"ai", ServerServices> = {
   updatePreferences: ({ payload }) => aiConversations.updatePreferences.execute(payload),
   action: ({ payload }) => runAiAction(payload),
 }
+
+export const assistantApi = mountedApi<typeof AiHttpApi, AssistantServices>(AiHttpApi, {
+  ai: aiHandlers,
+  aiAdmin: aiAdminHandlers,
+})

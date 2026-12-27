@@ -5,7 +5,7 @@ import type { UserId } from "@audit/domain/ids"
 import { Effect, Layer, ManagedRuntime } from "effect"
 import { Hono } from "hono"
 import { queryRecord } from "../src/presentation/http/contract/codec.ts"
-import type { ApiHandlers } from "../src/presentation/http/contract/handlers.ts"
+import { type ApiHandlers, mountedApi } from "../src/presentation/http/contract/handlers.ts"
 import { mountApi } from "../src/presentation/http/contract/mount.ts"
 import { routeTable } from "../src/presentation/http/contract/route-table.ts"
 import type { AppEnv } from "../src/presentation/http/env.ts"
@@ -52,7 +52,7 @@ const makeApp = (overrides: Record<string, Record<string, Handler>>) => {
   ) as ApiHandlers<never>
   const app = new Hono<AppEnv>()
   app.use(requestId, clientIp({ trustProxy: false, trustProxyHops: 1 }))
-  mountApi(app, ManagedRuntime.make(sessions), handlers)
+  mountApi(app, ManagedRuntime.make(sessions), mountedApi(AuditApi, handlers))
   return app
 }
 

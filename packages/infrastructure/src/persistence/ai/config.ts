@@ -4,9 +4,9 @@
 import { AiConfigStore, type ProviderRecord } from "@audit/application/ai/ports"
 import { aiProviders, aiSettings } from "@audit/db/schema"
 import type { AiFeatureFlags } from "@audit/domain/ai/schema"
-import type { AiProviderId } from "@audit/domain/ids"
+import type { AiProviderId } from "@audit/domain/ai/ids"
 import type { WorkspaceRole } from "@audit/domain/roles"
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq, isNotNull } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../../database.ts"
 
@@ -104,6 +104,29 @@ export const AiConfigStoreLive = Layer.effect(
         db
           .delete(aiProviders)
           .where(eq(aiProviders.id, providerId))
+          .pipe(Effect.asVoid, Effect.orDie),
+      listSealedKeys: db
+        .select({
+          id: aiProviders.id,
+          ciphertext: aiProviders.keyCiphertext,
+          nonce: aiProviders.keyNonce,
+        })
+        .from(aiProviders)
+        .where(and(isNotNull(aiProviders.keyCiphertext), isNotNull(aiProviders.keyNonce)))
+        .pipe(
+          Effect.map((rows) =>
+            rows.map((row) => ({
+              id: row.id,
+              sealed: { ciphertext: row.ciphertext ?? "", nonce: row.nonce ?? "" },
+            })),
+          ),
+          Effect.orDie,
+        ),
+      updateSealedKey: (id, sealed) =>
+        db
+          .update(aiProviders)
+          .set({ keyCiphertext: sealed.ciphertext, keyNonce: sealed.nonce })
+          .where(eq(aiProviders.id, id))
           .pipe(Effect.asVoid, Effect.orDie),
     })
   }),

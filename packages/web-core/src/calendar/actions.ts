@@ -5,7 +5,7 @@ import type {
   EventScope,
   ResponseStatus,
 } from "@audit/domain/calendar/schema"
-import { callApi } from "../api.ts"
+import { callCalendarApi } from "./api.ts"
 import { keys } from "../queries.ts"
 import { type ActionContext, absoluteHref, copyText, done, runAction } from "../actions/run.ts"
 import type { ActionGroup, EntityAction, TargetOf } from "../actions/types.ts"
@@ -26,7 +26,7 @@ export const eventWrites = (context: ActionContext) => {
     remove: (event: EventOccurrence, scope: EventScope, onDeleted?: () => void) =>
       runAction(
         async () => {
-          await callApi((api) =>
+          await callCalendarApi((api) =>
             api.calendar.deleteEvent({
               params: { eventId: event.eventId },
               payload: { scope, occurrenceStart: event.occurrenceStart, version: event.version },
@@ -40,7 +40,7 @@ export const eventWrites = (context: ActionContext) => {
     rsvp: (event: EventOccurrence, response: ResponseStatus) =>
       runAction(
         () =>
-          callApi((api) =>
+          callCalendarApi((api) =>
             api.calendar.rsvp({ params: { eventId: event.eventId }, payload: { response } }),
           ),
         { invalidate, after: () => done(t`RSVP updated`) },
@@ -55,7 +55,7 @@ export const calendarWrites = (context: ActionContext) => {
     recolour: (calendar: CalendarSummary, color: string) =>
       runAction(
         () =>
-          callApi((api) =>
+          callCalendarApi((api) =>
             api.calendar.updateCalendar({
               params: { calendarId: calendar.id },
               payload: { color, version: calendar.version },
@@ -67,7 +67,7 @@ export const calendarWrites = (context: ActionContext) => {
     regenerateFeed: (onUrl?: (url: string) => void) =>
       runAction(
         async () => {
-          const result = await callApi((api) => api.calendar.regenerateIcalFeed())
+          const result = await callCalendarApi((api) => api.calendar.regenerateIcalFeed())
           onUrl?.(result.url)
         },
         { invalidate, after: () => done(t`Feed link regenerated`) },
@@ -76,7 +76,7 @@ export const calendarWrites = (context: ActionContext) => {
     disableFeed: (onDisabled?: () => void) =>
       runAction(
         async () => {
-          await callApi((api) => api.calendar.disableIcalFeed())
+          await callCalendarApi((api) => api.calendar.disableIcalFeed())
           done(t`Feed link turned off`)
           onDisabled?.()
         },
@@ -86,7 +86,7 @@ export const calendarWrites = (context: ActionContext) => {
     remove: (calendar: CalendarSummary, onDeleted?: () => void) =>
       runAction(
         async () => {
-          await callApi((api) =>
+          await callCalendarApi((api) =>
             api.calendar.deleteCalendar({ params: { calendarId: calendar.id } }),
           )
           done(t`Calendar deleted`)

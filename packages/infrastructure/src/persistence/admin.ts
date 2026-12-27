@@ -10,7 +10,6 @@ import {
 } from "@audit/application/admin/ports"
 import {
   accessEntries,
-  aiProviders,
   entities,
   files,
   invites,
@@ -25,10 +24,11 @@ import {
   workspace,
   workspaceMembers,
 } from "@audit/db/schema"
-import type { FileId, UserId } from "@audit/domain/ids"
+import type { EntityId, FileId, UserId } from "@audit/domain/ids"
 import type { ResourceRole } from "@audit/domain/roles"
 import type { SignupPolicy } from "@audit/domain/identity/schema"
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
+import type { ItemLink } from "@audit/application/contributions"
 import { Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
 import { Db } from "../database.ts"
@@ -50,6 +50,7 @@ const grantColumns = {
 /** One output row of the purge statement. */
 type PurgeRow = {
   readonly kind: "entity" | "blob"
+  readonly entity_id: string | null
   readonly label: string | null
   readonly storage_key: string | null
   readonly thumbnail_key: string | null
@@ -60,6 +61,15 @@ export const AdminStoreLive = Layer.effect(
   Effect.gen(function* () {
     const db = yield* Db
     const sqlClient = yield* SqlClient.SqlClient
+    /** `union all` rows of a contributed link, its names quoted as identifiers. */
+    const linkRows = (link: ItemLink) => {
+      const [schemaOrTable, table] = link.table.split(".")
+      const from =
+        table === undefined
+          ? sqlClient(schemaOrTable!)
+          : sqlClient`${sqlClient(schemaOrTable!)}.${sqlClient(table)}`
+      return sqlClient`union all select ${sqlClient(link.parent)}, ${sqlClient(link.child)} from ${from} where ${sqlClient(link.parent)} is not null`
+    }
     return AdminStore.of({
       updateWorkspace: (settings, columns) =>
         db
@@ -187,7 +197,7 @@ export const AdminStoreLive = Layer.effect(
           Effect.map(([row]) => Number(row?.purged ?? 0)),
           Effect.orDie,
         ),
-      purgeSoftDeleted: (cutoff) =>
+      purgeSoftDeleted: (cutoff, links) =>
         sqlClient<PurgeRow>`
           with recursive links(parent, child) as (
             select parent_id, id from entities where parent_id is not null
@@ -195,8 +205,8 @@ export const AdminStoreLive = Layer.effect(
             union all select target_id, id from comments
             union all select parent_comment_id, id from comments where parent_comment_id is not null
             union all select thread_root_id, id from messages where thread_root_id is not null
-            union all select recurrence_parent_id, id from events where recurrence_parent_id is not null
             union all select board_id, id from tasks
+            ${sqlClient.join(" ", false)(links.map(linkRows))}
           ),
           tree(root, id) as (
             select id, id from entities where deleted_at < ${cutoff}
@@ -213,16 +223,19 @@ export const AdminStoreLive = Layer.effect(
             from files join purged on purged.id = files.id
           ),
           gone as (
-            delete from entities using purged where entities.id = purged.id returning entities.type
+            delete from entities using purged where entities.id = purged.id
+            returning entities.id, entities.type
           )
-          select 'entity' as kind, type as label, null::text as storage_key, null::text as thumbnail_key
+          select 'entity' as kind, id::text as entity_id, type as label,
+            null::text as storage_key, null::text as thumbnail_key
           from gone
           union all
-          select 'blob', null::text, storage_key, thumbnail_key from blobs
+          select 'blob', null::text, null::text, storage_key, thumbnail_key from blobs
         `.pipe(
           Effect.map((rows) =>
             rows.map((row): PurgedRow => ({
               kind: row.kind,
+              entityId: row.entity_id as EntityId | null,
               label: row.label,
               storageKey: row.storage_key,
               thumbnailKey: row.thumbnail_key,
@@ -230,22 +243,6 @@ export const AdminStoreLive = Layer.effect(
           ),
           Effect.orDie,
         ),
-      listSealedAiKeys: () =>
-        db
-          .select({
-            id: aiProviders.id,
-            ciphertext: aiProviders.keyCiphertext,
-            nonce: aiProviders.keyNonce,
-          })
-          .from(aiProviders)
-          .where(and(isNotNull(aiProviders.keyCiphertext), isNotNull(aiProviders.keyNonce)))
-          .pipe(Effect.orDie),
-      updateAiKey: (id, sealed) =>
-        db
-          .update(aiProviders)
-          .set({ keyCiphertext: sealed.ciphertext, keyNonce: sealed.nonce })
-          .where(eq(aiProviders.id, id))
-          .pipe(Effect.asVoid, Effect.orDie),
       findTrailKey: () =>
         db
           .select({ ciphertext: trailKey.keyCiphertext, nonce: trailKey.keyNonce })

@@ -18,6 +18,39 @@ export const ComponentId = Schema.String.check(
 )
 export type ComponentId = typeof ComponentId.Type
 
+/**
+ * Ids of the built-in features, whose data their official component takes over once it moves
+ * (`adoptBundledComponents`): the core migration moves their tables into that id's schema.
+ */
+const BUILT_IN_FEATURE_IDS: Readonly<Record<string, true>> = {
+  assistant: true,
+  calendar: true,
+  graph: true,
+}
+
+/** Whether `id` is a built-in feature's: its official component adopts the feature's data. */
+export const isBuiltInFeatureId = (id: string): boolean => Object.hasOwn(BUILT_IN_FEATURE_IDS, id)
+
+/**
+ * Ids of the official components, held whether or not an installation bundles their package.
+ * The one list: add an official component here.
+ */
+const OFFICIAL_COMPONENT_IDS: Readonly<Record<string, true>> = {
+  mail: true,
+  github: true,
+  "auth-better-auth": true,
+  "auth-password-api": true,
+  "auth-oidc": true,
+}
+
+/**
+ * Whether only a package bundled with the server may take `id`: a built-in feature's or an
+ * official component's. The ids of the packages in the bundled folder are held the same way, at
+ * install.
+ */
+export const isReservedComponentId = (id: string): boolean =>
+  isBuiltInFeatureId(id) || Object.hasOwn(OFFICIAL_COMPONENT_IDS, id)
+
 /** The Postgres schema of a component's own tables: `component_<id with - as _>`. */
 export const componentSchemaName = (id: ComponentId): string =>
   `component_${id.replaceAll("-", "_")}`
@@ -65,6 +98,10 @@ export const ComponentPermission = Schema.Literals([
   "members.read",
   "content.read",
   "content.write",
+  // Every item's text as the system, private ones included (`host.items.text`, `ItemsIndexed`).
+  "content.read_all",
+  // Edits as the assistant on a person's behalf (`person.assistant()`).
+  "assistant",
   "network",
   "secrets",
   "notifications",
@@ -352,6 +389,25 @@ export const ComponentContributions = Schema.Struct({
   personalData: Schema.optionalKey(
     Schema.Array(Schema.Struct({ table: OwnName, column: OwnName })).check(Schema.isMaxLength(30)),
   ),
+  /**
+   * Its tables whose rows let a person in without a session (a calendar feed's token), by the
+   * column naming them: the host deletes those rows in the transaction that revokes the person's
+   * credentials or deactivates them (signing out everywhere, a link taken back), also while the
+   * component is stopped, disabled or uninstalled.
+   */
+  sessionlessAccess: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ table: OwnName, column: OwnName })).check(Schema.isMaxLength(10)),
+  ),
+  /**
+   * Its tables' columns that name another of its items besides the item's parent (an edited
+   * occurrence's series): retention purges such items together, or keeps them all while one is
+   * live, also while it is disabled.
+   */
+  itemLinks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ table: OwnName, parent: OwnName, child: OwnName })).check(
+      Schema.isMaxLength(20),
+    ),
+  ),
 })
 export type ComponentContributions = typeof ComponentContributions.Type
 
@@ -532,6 +588,11 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
     if (first.length === 0 || first.startsWith(":") || RESERVED_SEGMENTS[first] === true)
       return `alias ${alias.path} must start with a fixed segment the app does not serve itself`
   }
+  if (
+    contributes.events?.subscribe?.some((event) => event.type === "ItemsIndexed") === true &&
+    !manifest.permissions.includes("content.read_all")
+  )
+    return "subscribing to ItemsIndexed needs the content.read_all permission"
   if (manifest.phase === "boot" && manifest.server === undefined)
     return "a boot component needs a server module"
   if (contributes.signIn === true && manifest.phase !== "boot")

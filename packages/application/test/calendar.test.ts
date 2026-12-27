@@ -12,7 +12,7 @@ import {
 import { calendarReminder, calendarReminderJob } from "@audit/application/calendar/reminders"
 import { icalFeed, listCalendars, listEvents } from "@audit/application/calendar/queries"
 import { search } from "@audit/application/search/queries"
-import type { CalendarId, EventId } from "@audit/domain/ids"
+import type { CalendarId, EventId } from "@audit/domain/calendar/ids"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, exitAs, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 import { renderIcs, type IcsEvent } from "@audit/application/calendar/ics"

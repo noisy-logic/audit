@@ -7,6 +7,7 @@ import type { EntityId, FileId, UserId } from "@audit/domain/ids"
 import type { SignupPolicy, WorkspaceSettings } from "@audit/domain/identity/schema"
 import type { ResourceRole, WorkspaceRole } from "@audit/domain/roles"
 import { Context, type Effect } from "effect"
+import type { ItemLink } from "../contributions.ts"
 import type { Sealed } from "../shared/secrets.ts"
 
 /** The workspace row; `settings` is the stored JSON, including the internal `vapid` key. */
@@ -46,18 +47,16 @@ export interface SignupRequestRow {
   readonly requestedAt: Date
 }
 
-/** One output row of the soft-delete purge: an entity removed (`label` is its type) or a blob. */
+/**
+ * One output row of the soft-delete purge: an entity removed (`entityId`, `label` is its type) or
+ * a blob.
+ */
 export interface PurgedRow {
   readonly kind: "entity" | "blob"
+  readonly entityId: EntityId | null
   readonly label: string | null
   readonly storageKey: string | null
   readonly thumbnailKey: string | null
-}
-
-export interface SealedAiKey {
-  readonly id: string
-  readonly ciphertext: string | null
-  readonly nonce: string | null
 }
 
 /** A user's TOTP secret and backup codes, both encrypted by the authentication provider. */
@@ -109,13 +108,14 @@ export interface AdminStoreShape {
   /** Runs `trail_purge(days)` (which switches to the retention role) and returns the rows removed. */
   readonly purgeTrail: (retentionDays: number) => Effect.Effect<number>
   /**
-   * Deletes every entity tree soft-deleted before `cutoff` whose rows are all past it; returns the
-   * removed entities and the blobs of purged files.
+   * Deletes every entity tree soft-deleted before `cutoff` whose rows are all past it, trees
+   * following `parent_id`, core's own links and `links`; returns the removed entities and the
+   * blobs of purged files.
    */
-  readonly purgeSoftDeleted: (cutoff: Date) => Effect.Effect<ReadonlyArray<PurgedRow>>
-  /** AI provider keys that have both a ciphertext and a nonce. */
-  readonly listSealedAiKeys: () => Effect.Effect<ReadonlyArray<SealedAiKey>>
-  readonly updateAiKey: (id: string, sealed: Sealed) => Effect.Effect<void>
+  readonly purgeSoftDeleted: (
+    cutoff: Date,
+    links: ReadonlyArray<ItemLink>,
+  ) => Effect.Effect<ReadonlyArray<PurgedRow>>
   /** The sealed trail HMAC key; `undefined` when the row does not exist. */
   readonly findTrailKey: () => Effect.Effect<
     { readonly ciphertext: string | null; readonly nonce: string | null } | undefined

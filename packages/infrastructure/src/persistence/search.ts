@@ -20,7 +20,6 @@ import {
   derivedUpgrades,
   docs,
   entities,
-  events,
   messages,
   projects,
   recentItems,
@@ -210,18 +209,6 @@ export const SearchStoreLive = Layer.effect(
                 .from(channels)
                 .where(after(channels.id))
                 .orderBy(asc(channels.id))
-                .limit(limit)
-                .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
-            case "event":
-              return db
-                .select({
-                  id: events.id,
-                  description: events.description,
-                  location: events.location,
-                })
-                .from(events)
-                .where(after(events.id))
-                .orderBy(asc(events.id))
                 .limit(limit)
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "message":

@@ -1,0 +1,100 @@
+/**
+ * Adopting a built-in feature into the component that replaces it. The core migration that retires
+ * the feature moves its tables into `component_<id>` (with `alter table … set schema`) and grants
+ * nothing else; then, after the migrations and before the server listens, this step stores the
+ * bundled package as the system's and records the migrations whose work the move already did
+ * (its `baseline`) with their real hashes, so a fresh install (which runs them) and an upgraded
+ * database end in the same schema. It runs under the core migrations' lock, once per component,
+ * also with `COMPONENTS=false`: the data is the component's from then on, whether or not it runs.
+ * Each adoption leaves a `component.adopted` audit entry by the system. The adoption commits
+ * marked unrecorded, and the entry is written together with clearing that mark: a crash between
+ * the two leaves the entry for the next start, never loses it.
+ *
+ * The ids of built-in features are reserved for their bundled component. A row of someone else's
+ * package with that id (one installed before the reservation) is refused loudly: it is left
+ * disabled with the reason, an error is logged at every start and an audit entry written once,
+ * and the server starts without the feature.
+ */
+import { CurrentActor } from "@audit/domain/actor"
+import { ValidationError } from "@audit/domain/errors"
+import { Effect } from "effect"
+import { Transactions } from "../shared/transactions.ts"
+import { writeTrail } from "../trail.ts"
+import { inspectPackage } from "./package.ts"
+import { ComponentBundles, ComponentSchemas, ComponentStore } from "./ports.ts"
+
+export interface Adoption {
+  /** The component's id, which its package's manifest must carry. */
+  readonly componentId: string
+  /** Its package in the bundled components folder (`COMPONENTS_DIR`), by file name. */
+  readonly bundle: string
+  /** Its migrations the core migration already did by moving the feature's tables. */
+  readonly baseline: ReadonlyArray<string>
+  /**
+   * Whether it starts enabled: a constant, or a query run as the owner after the move answering
+   * one row with a boolean `enabled` (such as whether the workspace holds any of its data).
+   */
+  readonly enabled: boolean | string
+}
+
+/** Adopts each feature whose component has no row yet; returns the ids it adopted now. */
+export const adoptBundledComponents = (adoptions: ReadonlyArray<Adoption>, appVersion: string) =>
+  Effect.gen(function* () {
+    const bundles = yield* ComponentBundles
+    const schemas = yield* ComponentSchemas
+    const store = yield* ComponentStore
+    const transactions = yield* Transactions
+    const adopted: Array<string> = []
+    for (const adoption of adoptions) {
+      const file = yield* bundles.open(adoption.bundle)
+      if (file === undefined) {
+        return yield* new ValidationError({
+          message: `${adoption.bundle} is not in the bundled components folder: ${adoption.componentId} cannot take over its data`,
+        })
+      }
+      const inspected = yield* inspectPackage(file, appVersion)
+      if (inspected.manifest.id !== adoption.componentId) {
+        return yield* new ValidationError({
+          message: `${adoption.bundle} is ${inspected.manifest.id}, not ${adoption.componentId}`,
+        })
+      }
+      const outcome = yield* schemas.adopt(inspected, {
+        baseline: adoption.baseline,
+        enabled: adoption.enabled,
+        files: inspected.migrations,
+      })
+      if (outcome._tag === "Refused") {
+        yield* Effect.logError(`Adopting ${adoption.componentId} was refused: ${outcome.reason}`)
+        if (outcome.first) {
+          yield* writeTrail({
+            action: "component.adoption_refused",
+            details: { componentId: adoption.componentId, reason: outcome.reason },
+          })
+        }
+        continue
+      }
+      // Now or at an earlier start whose entry a crash cut off.
+      yield* transactions.withTransaction(
+        Effect.gen(function* () {
+          const unrecorded = yield* store.takeUnrecordedAdoption(inspected.manifest.id)
+          if (unrecorded === undefined) return
+          yield* writeTrail({
+            action: "component.adopted",
+            details: {
+              componentId: adoption.componentId,
+              version: unrecorded.version,
+              sha256: unrecorded.sha256,
+              baseline: adoption.baseline,
+            },
+          })
+        }),
+      )
+      if (outcome._tag === "Adopted") {
+        adopted.push(adoption.componentId)
+        yield* Effect.logInfo(
+          `Adopted the built-in feature's data as component ${adoption.componentId}`,
+        )
+      }
+    }
+    return adopted
+  }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "components" }))

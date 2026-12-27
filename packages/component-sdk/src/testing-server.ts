@@ -10,6 +10,8 @@ import { mkdir } from "node:fs/promises"
 import { buildComponent } from "./build.ts"
 import { type RunningServer, startServer } from "@audit/server/src/main.ts"
 import type { ComponentLimits } from "@audit/infrastructure/components/runtime"
+import { parseComponentPrivateHosts } from "@audit/infrastructure/config"
+import { Effect } from "effect"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
 import type { WorkspaceRole } from "@audit/domain/roles"
@@ -59,13 +61,25 @@ export const startTestServer = async (
   options: {
     readonly components?: ReadonlyArray<string>
     readonly limits?: Partial<ComponentLimits>
+    /**
+     * Private addresses components may reach, as `COMPONENT_PRIVATE_HOSTS` lists them:
+     * `<component>=<host>:<port>`, such as `assistant=127.0.0.1:11434`.
+     */
+    readonly privateHosts?: ReadonlyArray<string>
   } = {},
 ): Promise<TestServer> => {
   const db = await makeTestDatabase()
   await mkdir(db.config.componentsDir, { recursive: true })
   const port = freePort()
   const origin = `http://localhost:${port}`
-  const config = { ...db.config, port, url: new URL(origin) }
+  const config = {
+    ...db.config,
+    port,
+    url: new URL(origin),
+    componentPrivateHosts: await Effect.runPromise(
+      parseComponentPrivateHosts((options.privateHosts ?? []).join(",")),
+    ),
+  }
   const serverOptions = {
     gracefulStopMs: 500,
     ...(options.limits === undefined ? {} : { componentLimits: options.limits }),
@@ -117,11 +131,22 @@ export const startTestServer = async (
   const install = async (dir: string) => {
     const built = await buildComponent({ dir, outDir: db.config.componentsDir })
     const file = built.file.slice(built.file.lastIndexOf("/") + 1)
+    // As the owner does: reviewed first, then installed with every permission it asks for.
+    const inspected = await fetchAs("POST", "/api/admin/components/inspect", ownerCookie, { file })
+    if (inspected.status !== 200) return inspected
+    const consent = (await inspected.json()) as {
+      sha256: string
+      permissions: ReadonlyArray<{ permission: string }>
+    }
     return fetchAs(
       "POST",
       "/api/admin/components/install",
       ownerCookie,
-      { file },
+      {
+        file,
+        sha256: consent.sha256,
+        permissions: consent.permissions.map((entry) => entry.permission),
+      },
       await proof(ownerCookie, "components.manage"),
     )
   }

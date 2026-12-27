@@ -1,8 +1,6 @@
 /**
  * Infrastructure layers shared by every entry point: the server, the CLI and the search benchmark.
  */
-import { aiProviderGatewayLayer } from "@audit/infrastructure/ai/gateway"
-import { liveAiModels } from "@audit/infrastructure/ai/models"
 import { inProcessEventBusLayer } from "@audit/infrastructure/events/in-process-event-bus"
 import { blobStoreLayer } from "@audit/infrastructure/blob-store"
 import { AppConfig, type AppConfigShape } from "@audit/application/shared/config"
@@ -26,6 +24,8 @@ import { zipArchiveLayer } from "@audit/infrastructure/zip"
 import { pgBossLayer } from "@audit/infrastructure/jobs"
 import { Layer, Option, Redacted } from "effect"
 import { jobDefinitions } from "@audit/application/jobs"
+import { contributionsLayer } from "@audit/application/contributions"
+import { featureJobs, featuresLayer } from "../features.ts"
 import { observabilityLayer } from "@audit/infrastructure/observability"
 import { componentBundlesLayer } from "@audit/infrastructure/components/bundles"
 import { componentSchemasLayer } from "@audit/infrastructure/components/schemas"
@@ -61,18 +61,18 @@ export const makeInfrastructureLayer = (config: AppConfigShape) => {
     componentBundlesLayer,
     linkImagesLayer(),
     outboundHttp,
-    liveAiModels.pipe(Layer.provide(outboundHttp)),
-    aiProviderGatewayLayer.pipe(Layer.provide(outboundHttp)),
     secretsLayer,
     notificationTransports(config),
     pgBossLayer({
       url: config.databaseUrl,
       setupUrl: config.databaseMigratorUrl,
-      jobs: jobDefinitions,
+      jobs: [...jobDefinitions, ...featureJobs],
     }),
+    contributionsLayer,
   )
+  // The built-in features register into the same registries (`Contributions`, `ItemResolvers`).
   return linkDirectoryLayer.pipe(
-    Layer.provideMerge(services),
+    Layer.provideMerge(featuresLayer.pipe(Layer.provideMerge(services))),
     Layer.provideMerge(instanceSignalsLayer),
     Layer.provideMerge(base),
   )
@@ -84,3 +84,15 @@ export const makeTrailLayer = (config: AppConfigShape) =>
     Layer.provideMerge(databaseLayer({ url: config.databaseUrl, role: APP_ROLE })),
     Layer.provide(Layer.succeed(AppConfig, config)),
   )
+
+/**
+ * What adopting a feature's data needs: the bundled packages, the owner's login and the trail for
+ * its audit entry, no job runner.
+ */
+export const makeAdoptionLayer = (config: AppConfigShape) =>
+  Layer.mergeAll(
+    componentBundlesLayer,
+    componentSchemasLayer,
+    zipArchiveLayer,
+    makeTrailLayer(config),
+  ).pipe(Layer.provide(Layer.succeed(AppConfig, config)))

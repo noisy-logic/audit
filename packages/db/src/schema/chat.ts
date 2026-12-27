@@ -105,6 +105,8 @@ export const messages = pgTable(
     lastReplyAt: timestamptz("last_reply_at"),
     /** Set on messages the workspace AI wrote (weekly digest); shown with an AI label. */
     generatedBy: text("generated_by"),
+    /** The assistant that wrote it for its author: a component's id, `assistant` for the built-in AI. */
+    assistedBy: text("assisted_by"),
   },
   (t) => [
     index("messages_channel_idx").on(t.channelId, t.id.desc()),

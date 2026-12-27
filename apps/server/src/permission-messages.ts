@@ -106,3 +106,65 @@ export const permissionMessages = [
     message: "Sees only what is shared with them; never holds workspace-wide roles.",
   }),
 ]
+
+/**
+ * What each permission a component package asks for means, shown to the owner before it runs
+ * (`@audit/application/components/consent`, `component.permission.<permission>.title`). Keep in
+ * sync with `ComponentPermission` in `@audit/domain/components/manifest`.
+ */
+export const componentPermissionMessages = [
+  msg({
+    id: "component.permissions.enforcement",
+    message:
+      "Permissions are checked by the host API, not a sandbox. Without “Read everything”, “Act as the assistant” or “Contact other servers”, the host refuses those calls; the others describe what the component says it does. Its code runs inside the server and can do anything the server can: install only what you trust as much as the server itself.",
+  }),
+  msg({ id: "component.permission.members.read.title", message: "Read members" }),
+  msg({
+    id: "component.permission.members.read.description",
+    message: "Reads the names, email addresses and roles of the workspace's members.",
+  }),
+  msg({ id: "component.permission.content.read.title", message: "Read content" }),
+  msg({
+    id: "component.permission.content.read.description",
+    message: "Reads the projects, tasks, docs, chats and events of the person using it.",
+  }),
+  msg({ id: "component.permission.content.write.title", message: "Change content" }),
+  msg({
+    id: "component.permission.content.write.description",
+    message: "Creates and changes projects, tasks, docs, chats and events for the person using it.",
+  }),
+  msg({ id: "component.permission.content.read_all.title", message: "Read everything" }),
+  msg({
+    id: "component.permission.content.read_all.description",
+    message:
+      "Reads the text of every item in the workspace, private ones included, and hears when items change, so it can answer each person from what they may read.",
+  }),
+  msg({ id: "component.permission.assistant.title", message: "Act as the assistant" }),
+  msg({
+    id: "component.permission.assistant.description",
+    message:
+      "Makes changes as the AI on a person's behalf. History and the audit log show them as the AI's; it cannot grant access, delete or edit anyone's messages.",
+  }),
+  msg({ id: "component.permission.network.title", message: "Contact other servers" }),
+  msg({
+    id: "component.permission.network.description",
+    message:
+      "Sends requests to servers on the internet, and to private addresses the server's operator listed for it.",
+  }),
+  msg({ id: "component.permission.secrets.title", message: "Keep secrets" }),
+  msg({
+    id: "component.permission.secrets.description",
+    message: "Stores passwords or tokens for other services, encrypted.",
+  }),
+  msg({ id: "component.permission.notifications.title", message: "Send notifications" }),
+  msg({
+    id: "component.permission.notifications.description",
+    message: "Sends notifications to members.",
+  }),
+  msg({ id: "component.permission.media.title", message: "Use camera and microphone" }),
+  msg({
+    id: "component.permission.media.description",
+    message:
+      "Uses the camera, microphone or screen sharing in the browser, when a person allows it.",
+  }),
+]

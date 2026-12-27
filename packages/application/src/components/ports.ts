@@ -38,6 +38,8 @@ export interface StoredComponent {
   readonly installedBy: UserId | null
   readonly installedAt: Date
   readonly updatedAt: Date
+  /** When it was taken over from a built-in feature at an upgrade; `null` when the owner installed it. */
+  readonly adoptedAt: Date | null
 }
 
 /** A checked package as it is stored. */
@@ -78,6 +80,13 @@ export interface ComponentStoreShape {
   ) => Effect.Effect<void>
   /** Drops the package and marks the component uninstalled; its secrets stay. */
   readonly uninstall: (id: ComponentId) => Effect.Effect<void>
+  /**
+   * Marks the adoption of `id` as recorded and answers its version and hash, when it was not yet;
+   * run it in the transaction that writes the `component.adopted` audit entry.
+   */
+  readonly takeUnrecordedAdoption: (
+    id: ComponentId,
+  ) => Effect.Effect<{ readonly version: string; readonly sha256: string } | undefined>
   readonly findSecret: (slot: SecretSlot) => Effect.Effect<Sealed | undefined>
   readonly saveSecret: (slot: SecretSlot, sealed: Sealed) => Effect.Effect<void>
   readonly deleteSecret: (slot: SecretSlot) => Effect.Effect<void>
@@ -139,11 +148,40 @@ export interface ComponentSchemasShape {
     files: ReadonlyArray<ComponentMigrationFile>,
   ) => Effect.Effect<ReadonlyArray<string>, ComponentMigrationFailed>
   /**
-   * Drops the schema with everything in it, the entities of its registered types, its
-   * notifications and their preferences, its registry rows, and its row, migrations and secrets.
+   * Drops the schema with everything in it (unless `keepSchema`), the entities of the types it
+   * owns, its notifications and their preferences, its registry rows, and its row, migrations and
+   * secrets. It owns the types and kinds named `<id>:…`, and those of the built-in feature
+   * registered under its id only once it adopted that feature's data.
    */
-  readonly purge: (id: ComponentId) => Effect.Effect<void>
+  readonly purge: (
+    id: ComponentId,
+    options: { readonly keepSchema: boolean },
+  ) => Effect.Effect<void>
+  /**
+   * Takes over a built-in feature's data for its bundled component, once: under the core
+   * migrations' lock, in one transaction, unless the component already has a row (`Present` when
+   * that row is a bundled package's; `Refused` when someone else's package holds the id, which is
+   * then left disabled with the reason, `first` the run that marked it). Stores the
+   * package as the system's (bundled, `enabled` where `enabled` answers true), records the
+   * `baseline` files as run with their real hashes (the core migration already made what they
+   * make, by moving the feature's tables into the component's schema), runs its later files and
+   * grants the app role its schema. `enabled` is a boolean or a query answering one row with a
+   * boolean `enabled`, run as the owner after the move.
+   */
+  readonly adopt: (
+    row: Omit<ComponentPackageRow, "source" | "installedBy">,
+    adoption: {
+      readonly baseline: ReadonlyArray<string>
+      readonly enabled: boolean | string
+      readonly files: ReadonlyArray<ComponentMigrationFile>
+    },
+  ) => Effect.Effect<AdoptOutcome, ComponentMigrationFailed>
 }
+
+export type AdoptOutcome =
+  | { readonly _tag: "Adopted" }
+  | { readonly _tag: "Present" }
+  | { readonly _tag: "Refused"; readonly reason: string; readonly first: boolean }
 
 export class ComponentSchemas extends Context.Service<ComponentSchemas, ComponentSchemasShape>()(
   "@audit/application/ComponentSchemas",
@@ -284,6 +322,18 @@ export interface ComponentDelegationRow {
  * reads filtered by a viewer (references, tags, files), the readable-items condition for their own
  * SQL, and their delegations.
  */
+export interface ItemTextRow {
+  readonly id: EntityId
+  readonly type: string
+  readonly title: string
+  readonly text: string
+  readonly parentId: EntityId | null
+  readonly projectId: ProjectId | null
+  readonly restricted: boolean
+  readonly deleted: boolean
+  readonly replies: ReadonlyArray<{ readonly id: EntityId; readonly text: string }>
+}
+
 export interface ComponentDataShape {
   /** A live item with its registry flags, or `undefined`; `lock` takes a row lock. */
   readonly findItem: (
@@ -297,6 +347,11 @@ export interface ComponentDataShape {
     grantedBy: UserId | null,
   ) => Effect.Effect<void>
   readonly removeGrant: (id: EntityId, principal: ItemPrincipal) => Effect.Effect<void>
+  /**
+   * The indexed text of `ids` whoever may read them, private and deleted ones included: for a
+   * component holding `content.read_all`. A thread root comes with its live replies.
+   */
+  readonly itemTexts: (ids: ReadonlyArray<EntityId>) => Effect.Effect<ReadonlyArray<ItemTextRow>>
   /** Which of `ids` the person may read. */
   readonly readable: (
     userId: UserId,
@@ -352,7 +407,7 @@ export interface ComponentDataShape {
     tables: ReadonlyArray<PersonalTable>,
     userId: UserId,
   ) => Effect.Effect<Readonly<Record<string, ReadonlyArray<Record<string, unknown>>>>>
-  /** Deletes those rows; returns how many went. */
+  /** Deletes those rows (or a `sessionlessAccess` table's); returns how many went. */
   readonly erasePersonalRows: (
     componentId: ComponentId,
     tables: ReadonlyArray<PersonalTable>,

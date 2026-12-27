@@ -281,7 +281,11 @@ Instances sharing a database tell each other when access is taken away (sessions
 changed, roles changed) over Postgres `LISTEN`/`NOTIFY`, ids only, and close the affected live
 updates and editing connections at once. A listener that loses its connection reconnects and then
 checks every open socket again, since notices sent meanwhile are lost; every socket is also
-checked once a minute.
+checked once a minute. These checks compare the person's role and permissions with those the
+connection started under, not only the session: a live update connection whose person's rights
+changed closes, and the app reconnects under the new rights. Live updates are filtered per event
+by what the person may read at that moment; who is looking at a project, doc or channel
+(presence) was checked when they joined it, so it relies on these checks.
 
 Switching to the built-in provider leaves every earlier password, passkey and second factor
 unusable: each person resets their password. The owner's test for it is choosing their new

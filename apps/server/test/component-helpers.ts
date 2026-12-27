@@ -119,6 +119,33 @@ export const client = (origin: string) => {
     /** A POST confirmed with a fresh proof (`components.manage`). */
     confirmed: async (path: string, cookie: string, body?: unknown) =>
       call("POST", path, cookie, body, await proofHeader(origin, cookie)),
+    /**
+     * What installing the bundled `file` takes besides it, from its inspection: the hash and every
+     * permission it asks for, accepted. A refused inspection gives a consent nothing matches.
+     */
+    consentFor: async (file: string, cookie: string) => {
+      const response = await call("POST", "/api/admin/components/inspect", cookie, { file })
+      if (!response.ok) return { sha256: "0".repeat(64), permissions: [] as string[] }
+      const inspected = (await response.json()) as {
+        sha256: string
+        permissions: ReadonlyArray<{ permission: string }>
+      }
+      return {
+        sha256: inspected.sha256,
+        permissions: inspected.permissions.map((entry) => entry.permission),
+      }
+    },
+    /** Installs (or updates to) the bundled `file` as the owner does: inspected, then accepted. */
+    install: async (file: string, cookie: string) => {
+      const consent = await client(origin).consentFor(file, cookie)
+      return call(
+        "POST",
+        "/api/admin/components/install",
+        cookie,
+        { file, ...consent },
+        await proofHeader(origin, cookie),
+      )
+    },
     put: (path: string, cookie: string | null, body?: unknown) => call("PUT", path, cookie, body),
     patch: (path: string, cookie: string | null, body?: unknown) =>
       call("PATCH", path, cookie, body),

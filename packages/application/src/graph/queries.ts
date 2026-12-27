@@ -7,7 +7,7 @@
  */
 import { CurrentActor } from "@audit/domain/actor"
 import type { EntityRef } from "@audit/domain/docs/schema"
-import type { EntityType } from "@audit/domain/entity"
+import { CoreEntityType, type EntityType } from "@audit/domain/entity"
 import { NotFound, ValidationError } from "@audit/domain/errors"
 import {
   DEFAULT_GRAPH_TYPES,
@@ -20,12 +20,14 @@ import {
 } from "@audit/domain/graph/schema"
 import type { EntityId } from "@audit/domain/ids"
 import { Effect, Schema } from "effect"
+import { EVENT_TYPE } from "../calendar/types.ts"
+import { itemRoutes } from "../items.ts"
 import { type EntityTagRow, type GraphEntityRow, GraphReads } from "./ports.ts"
 
 const tagNodeId = (path: string) => `tag:${path}`
 
 /** Types a global graph starts from; the others join only when linked to one of these. */
-const SCOPE_TYPES: ReadonlyArray<EntityType> = ["doc", "task", "event"]
+const SCOPE_TYPES: ReadonlyArray<EntityType> = ["doc", "task", EVENT_TYPE]
 
 const isNodeType = Schema.is(GraphNodeType)
 
@@ -52,10 +54,30 @@ const refOf = (row: GraphEntityRow): EntityRef => ({
   ...(row.projectKey !== null && row.number !== null
     ? { key: `${row.projectKey}-${row.number}` }
     : {}),
-  ...(row.startsAt === null ? {} : { startsAt: row.startsAt.toISOString() }),
   restricted: false,
   deleted: false,
 })
+
+/**
+ * Nodes of other features' types with the day their item takes place (an event's start), as
+ * their type's resolver gives it.
+ */
+const withDates = (nodes: ReadonlyArray<GraphNode>) =>
+  Effect.gen(function* () {
+    const dated = nodes.flatMap((node) =>
+      node.ref === undefined || isCoreType(node.type) ? [] : [{ id: node.id, type: node.type }],
+    )
+    if (dated.length === 0) return nodes
+    const routes = yield* itemRoutes(dated)
+    return nodes.map((node) => {
+      const startsAt = routes.get(node.id)?.startsAt
+      return startsAt == null || node.ref === undefined
+        ? node
+        : { ...node, ref: { ...node.ref, startsAt: startsAt.toISOString() } }
+    })
+  })
+
+const isCoreType = Schema.is(CoreEntityType)
 
 /** The nodes of one answer, in insertion order, capped at `limit`. */
 class NodeSet {
@@ -263,5 +285,9 @@ export const graph = (query: GraphQuery) =>
         ? yield* globalGraph(query, types, limit)
         : yield* localGraph(query.root, query.depth ?? 1, types, limit)
     const edges = yield* edgesAmong(set, withTags)
-    return { nodes: [...set.nodes.values()], edges, truncated: set.truncated } satisfies Graph
+    return {
+      nodes: yield* withDates([...set.nodes.values()]),
+      edges,
+      truncated: set.truncated,
+    } satisfies Graph
   }).pipe(Effect.withSpan("graph.get"))

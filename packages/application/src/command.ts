@@ -21,6 +21,7 @@ import { relayAccess } from "./realtime/access-signal.ts"
 import type { Secrets } from "./shared/secrets.ts"
 import { Transactions } from "./shared/transactions.ts"
 import { CommandScope, TrailStore, writeTrail } from "./trail.ts"
+import { indexedByEdits } from "./search/indexed-events.ts"
 
 export interface CommandSpec<I, IE, O, OE, E, R, EA, RA, P = void, EP = never, RP = never> {
   readonly input: Schema.Codec<I, IE>
@@ -175,7 +176,11 @@ export const make = <
       const outermost = Option.isNone(parent) || parent.value.outer === true
 
       // A component starts only what its allowlist names; what that command runs is its own.
-      if (actor._tag === "component" && outermost && !componentMayRun(actor.onBehalfOf, name)) {
+      if (
+        actor._tag === "component" &&
+        outermost &&
+        !componentMayRun(actor.onBehalfOf, actor.assistant, name)
+      ) {
         return yield* new Forbidden({ action: name, message: `Components may not run ${name}` })
       }
 
@@ -217,6 +222,8 @@ export const make = <
         // Not a plain assignment: TypeScript would narrow it and miss that `run` may set it.
         Object.assign(scope, { unchanged: false })
         const output = yield* spec.run(input, prepared)
+        // Once per change: an enclosing command gathers its children's edits with its own.
+        if (outermost) indexedByEdits(scope.events)
         if (scope.trailEntries === 0 && scope.unchanged !== true) {
           yield* writeTrail({ action: name })
         }

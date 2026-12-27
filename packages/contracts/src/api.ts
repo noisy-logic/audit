@@ -15,13 +15,10 @@ import { NotificationsApi } from "./notifications/api.ts"
 import { TasksApi } from "./tasks/api.ts"
 import { TrailApi } from "./trail/api.ts"
 import { ChatApi } from "./chat/api.ts"
-import { CalendarApi } from "./calendar/api.ts"
 import { AdminApi, SignupApi } from "./admin/api.ts"
 import { PeopleApi } from "./people/api.ts"
 import { SearchApi } from "./search/api.ts"
 import { TagsApi } from "./tags/api.ts"
-import { AiAdminApi, AiApi } from "./ai/api.ts"
-import { GraphApi } from "./graph/api.ts"
 import {
   ComponentSettingsApi,
   ComponentsAdminApi,
@@ -32,7 +29,10 @@ import {
 import { RolesApi } from "./roles/api.ts"
 import { AuthAdminApi, AuthApi, AuthSessionApi, IdentityLinksApi } from "./auth/api.ts"
 
-/** The REST API served under `/api`, shared by the server and the typed web client. */
+/**
+ * Core's REST API served under `/api`, shared by the server and the typed web client. Built-in
+ * features serve their own APIs beside it, each defined next to the feature.
+ */
 export const AuditApi = HttpApi.make("audit")
   .add(AuthApi)
   .add(AuthSessionApi)
@@ -55,15 +55,11 @@ export const AuditApi = HttpApi.make("audit")
   .add(EntitiesApi)
   .add(NotificationsApi)
   .add(ChatApi)
-  .add(CalendarApi)
   .add(AdminApi)
   .add(SignupApi)
   .add(PeopleApi)
   .add(SearchApi)
   .add(TagsApi)
-  .add(AiAdminApi)
-  .add(AiApi)
-  .add(GraphApi)
   .add(ComponentsApi)
   .add(ComponentsAdminApi)
   .add(DelegationsAdminApi)

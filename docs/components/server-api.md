@@ -50,8 +50,26 @@ const rooms = await host.db.query(
 
 `host.http.route(method, path, handler)` serves `/api/components/<id><path>` to signed-in members.
 The handler gets `request`, `params` (`:name` segments), `query`, `user` (the signed-in person:
-id, name, email, role, locale) and `person` (the handle to act as them). Return a `Response`.
-Bodies are limited to 10 MB unless the route sets `maxBodyBytes`.
+id, name, email, role, locale), `person` (the handle to act as them), `signal` and
+`endWhenUnreadable`. Return a `Response`. Bodies are limited to 10 MB unless the route sets
+`maxBodyBytes`.
+
+`signal` fires when the request's hold on the person ends. Stop what the request started when it
+fires; `person` is refused from that moment, and a streamed body ends with it. The hold ends:
+
+- when the response is done: a streamed body once it ends, or when the browser goes away;
+- at once on this instance and the others when the person's session ends, they are deactivated
+  or their workspace role changes;
+- when their rights differ from those the request started under (role, workspace permissions,
+  permissions on projects, the component's own). These are compared again on every access change,
+  whenever the instances' signal connection comes back (a notice lost while it was down is caught
+  then), and once a minute;
+- when they may no longer read an item the route passed to `endWhenUnreadable(itemIds)`: removed
+  from the channel, project or team, the item's access revoked, the item deleted. That is checked
+  when it is called, on every access change, and once a minute.
+
+Not covered: what a stream drew from items it did not name. If an answer is built from several
+items, name each of them; otherwise check `host.items.readable` yourself before you send more.
 
 `host.http.hook(method, path, handler)` serves `/hooks/<id><path>` without a session, for
 webhooks from other services. Check the caller yourself (a signature). A path declared in
@@ -59,7 +77,8 @@ webhooks from other services. Check the caller yourself (a signature). A path de
 
 ## Act for a person
 
-- In a route, `person` acts for the signed-in person.
+- In a route, `person` acts for the signed-in person, until the route's `signal` fires. Keeping it
+  for later does not work: a later call through it is refused.
 - `host.people.get(userId)`, `host.people.search(viewerId, text, limit)` and
   `host.people.can(userId, action, itemId)` read members and their rights on an item.
   `host.people.holds(userId, permission, projectId?)` checks one of the component's own
@@ -67,7 +86,8 @@ webhooks from other services. Check the caller yourself (a signature). A path de
 - Away from a request (a job), the person must have agreed first. `host.delegations.grant(person,
   purpose)` stores their consent and returns its id; `host.delegations.use(id)` gives a handle when
   it still holds (not revoked, the person active and meeting the two-factor policy), and rejects
-  otherwise. People see and revoke their delegations; `host.delegations.list()` lists them, and
+  otherwise. The handle is checked the same way on every call, so it ends with the delegation.
+  People see and revoke their delegations; `host.delegations.list()` lists them, and
   `host.delegations.onRevoked(handler)` tells the component when one is revoked, by the person or by
   an admin, so it can drop what it kept. `host.delegations.revoke(id)` revokes one itself.
 - `host.self` acts as the component alone: it may create and change only items of its own types.
@@ -91,6 +111,54 @@ host.items.define("room", {
 
 Its items are rows of core's items: grants, links, backlinks, search, the trail and deletion work
 for them as for tasks and docs.
+
+A resolver may say more:
+
+- A route's `startsAt` (a date) makes links to a dated item, such as an event, show its day.
+- `index` may give `content`, the item's rich text in the editor's JSON: its mentions, links and
+  wikilinks become the item's references, so the things it names show it among their backlinks.
+- `named(names)` answers which live items a written `[[Name]]` names (`names` in lowercase),
+  whoever may see them; core keeps what the reader may see, and two equal answers leave the link
+  unresolved. With `namedByTitle: true`, a plain `[[Title]]` that no doc answers may name one of
+  them, as `[[Weekly sync]]` names an event series.
+- `contributes.itemLinks` declares columns that tie its items together besides their parent (an
+  edited occurrence and its series): retention purges them together.
+
+Grants on an item of a container type (`container: true`) flow down to the items under it, as on
+a board: `host.items.grant(as, roomId, { userId }, "viewer")` lets that person read the room's
+bookings too.
+
+Its own lists filter by what a person may read in SQL, and page by key:
+
+```ts
+const page = await host.db.query(
+  `select item_id, title from bookings
+   where ${host.items.readableSql(userId, "item_id")} and item_id > $1
+   order by item_id limit $2`,
+  [after, limit],
+)
+```
+
+One change across core and its own tables goes in `host.transaction`: creating an item, its
+grants, its history and its own rows commit together or not at all.
+
+```ts
+await host.transaction(async (tx) => {
+  const id = await tx.items.create(person, { type: "booking", title, parentId: roomId })
+  await tx.query("insert into bookings (item_id, room_id, note) values ($1, $2, $3)", [
+    id,
+    roomId,
+    note,
+  ])
+  await tx.items.grant(person, id, { userId: guest }, "viewer")
+  await tx.items.record(person, id, "booking.created")
+  await tx.items.reindex([id])
+})
+```
+
+What a new project gets (a calendar of its own, say) is made on a durable `ProjectChanged`
+(`data.kind` is `created`): it reaches the component once per project, also for the projects
+that existed before it was installed, so the handler must be idempotent.
 
 - `host.items.create(as, { type, title, parentId, restricted? })` returns the new id.
 - `host.items.update`, `remove`, `grant`, `revoke` change one; `host.items.record(as, itemId,
@@ -256,9 +324,61 @@ back; `host.services.optional(ref).current` is `undefined` while an optional one
 
 ## Reach other servers
 
+`host.net.fetch(url, init?)` sends a request under the address policy and needs the `network`
+permission. It goes to https addresses that are public, connected to the address it checked, so a
+second DNS answer cannot point it elsewhere. A host and port the operator lists for this component in
+`COMPONENT_PRIVATE_HOSTS`, as `<component>=<host>:<port>` (a model server on the local network:
+`assistant=ollama:11434`), may also be private and plain http; other ports of that host and other
+components stay refused; a link-local address
+(cloud metadata) is never reached. Redirects come back as they are: follow one with another call,
+which is checked again. `init` takes the standard request fields only (`method`, `headers`, `body`,
+`signal`); runtime options such as a Unix socket or a proxy are not passed on, and no proxy from
+the environment is used. Each call has a time limit, from the lookup to the body's last byte (30
+seconds, `timeoutMs` up to 5 minutes), and a size limit on the answer as the component reads it,
+after decompression (10 MiB, `maxBytes` up to 100 MiB). It rejects with `code: "refused"` (not
+https, credentials in the URL, a limit out of range), `"not_public"`, `"unresolved"`, `"timeout"`
+or `"too_large"`; reading the body rejects with the last two as well.
+
 `host.net.resolvePublic(hostname)` resolves a name and rejects when it points at a private
-address, so a component that fetches addresses people give it does not reach the server's own
-network. Connect to the address it returns.
+address, for a component that opens connections of its own (IMAP, SMTP). Connect to the address it
+returns.
+
+## Work as an assistant
+
+An assistant reads more than any one person may, and answers each person only from what they
+may read. Each of these needs a permission in `permissions`, which the owner sees before install.
+
+- `host.items.text(itemIds)` (`content.read_all`) reads the indexed text of any items, core's
+  (docs, tasks, comments, messages), features' and other components', private, restricted and
+  deleted ones included, at most 200 per call. A thread's root comes with its replies. Nothing
+  in it is filtered: before a person sees anything drawn from it, keep only what
+  `host.items.readable(userId, itemIds)` returns for them; for its own tables,
+  `host.items.readableSql(userId, column)` does the same inside a query.
+- `host.items.textFor(userId, itemIds)` (`content.read_all`) is `text` filtered by the host:
+  only the items the person may read and that are not deleted, and of a thread only the replies
+  they may read. Use it whenever the text goes into an answer for one person.
+- `ItemsIndexed` (`content.read_all`) tells it which items had their text derived again and why:
+  `changed` (an edit), `reindex` (an admin rebuilt the search index) or `restored` (back from
+  the bin), or that they are gone for good: `purged` (retention emptied them from the bin; delete
+  what you kept of them). Subscribe with `durable: true` to keep an index of its own in step: a
+  component that was stopped gets the purge once it runs again. One event gathers the items of
+  one change, up to 500.
+- `host.search.rank(fn)` gives core's search its own ranking (semantic, say); core fuses it with
+  the text ranking.
+- A route may stream its answer: return a `Response` whose body is a `ReadableStream`
+  (`text/event-stream` for tokens). The stream ends with the request's hold on the person (see
+  [Answer requests](#answer-requests)): pass the items the answer draws from to
+  `endWhenUnreadable`, so it also ends when the person loses one of them. The client asks again
+  under its new rights.
+- `person.assistant()` (`assistant`) acts as the AI on the person's behalf, and the history and
+  audit log show the change as the AI's, for that person. Text it read can steer it, so it has a
+  shorter list than the person: it may create and update tasks, comments, docs, messages and the
+  component's own items, move tasks, import and rename docs and send notifications; it may not
+  grant or revoke access, give delegations, delete, edit messages, or write audit entries
+  (`host.trail.record`, `host.items.record`). Messages and comments it writes carry
+  `assistedBy` (the component's id) wherever the app returns them and in the person's export, so
+  readers see the assistant wrote them for that person. Anything beyond that list needs the
+  person to do it themselves.
 
 ## Sign people in
 

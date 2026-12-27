@@ -5,13 +5,16 @@
  *   /hooks/<id>/…                   its hooks: no session and no origin check (it verifies callers)
  *   a declared alias (GET)          the hook of the same path of the component that declared it
  *   GET /components/<id>/<sha256>/<file> its web bundle and stylesheet, for signed-in members
- *   POST /api/admin/components/upload  an uploaded package (multipart `file`; `Reauth-Proof` header)
+ *   POST /api/admin/components/upload/inspect  what an uploaded package asks for (multipart `file`)
+ *   POST /api/admin/components/upload  an uploaded package (multipart `file`, `sha256`,
+ *                                      `permissions` comma-separated; `Reauth-Proof` header)
  */
 import * as components from "@audit/application/components/commands"
 import { REAUTH_PROOF_HEADER } from "@audit/domain/auth/schema"
 import { COMPONENT_MAX_PACKED_BYTES } from "@audit/domain/components/schema"
 import { CurrentActor } from "@audit/domain/actor"
 import { Forbidden } from "@audit/domain/errors"
+import type { UserId } from "@audit/domain/ids"
 import { Effect, type ManagedRuntime } from "effect"
 import type { Context, Hono } from "hono"
 import { MULTIPART_OVERHEAD_BYTES } from "../body.ts"
@@ -25,6 +28,7 @@ import {
   MIN_COMPRESSED_BYTES,
 } from "../middleware/compression.ts"
 import type { ServerServices } from "../services.ts"
+import type { RequestAccess } from "../../realtime/socket-tracker.ts"
 import { json, route, stageForm, stagedFile } from "./files.ts"
 
 export interface ComponentAsset {
@@ -34,16 +38,26 @@ export interface ComponentAsset {
 
 /** What the HTTP app needs of the running components. */
 export interface ComponentHttp {
-  /** `undefined` when the component is not running or has no such route. */
+  /**
+   * `undefined` when the component is not running or has no such route. `access` is the person's
+   * hold on the request; their handle ends with it.
+   */
   readonly route: (
     id: string,
     path: string,
     request: Request,
     userId: string,
+    access: RequestAccess,
   ) => Promise<Response | undefined>
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
   /** A stable public path a running component declared as an alias; `undefined` when none. */
   readonly alias: (path: string, request: Request) => Promise<Response | undefined>
+  /**
+   * The person's hold on a member route's request, tracked before the handler runs: it ends with
+   * the response, a streamed body included, or when their session, membership or role does
+   * (`trackAccess`).
+   */
+  readonly access: (userId: UserId, request: Request) => RequestAccess
   /** By the package's hash, which the URL carries. */
   readonly asset: (id: string, sha256: string, file: string) => ComponentAsset | undefined
   /** CSP sources and Permissions-Policy features the running components add. */
@@ -104,21 +118,40 @@ const componentAsset = async (c: Context<AppEnv>, http: ComponentHttp): Promise<
 const restOf = (c: Context<AppEnv>, prefix: string, id: string) =>
   c.req.path.slice(`${prefix}/${id}`.length) || "/"
 
-const upload = (c: Context<AppEnv>) =>
+/** The uploaded package and the form's other fields; only the owner, and only where uploads are on. */
+const uploadedPackage = (c: Context<AppEnv>) =>
   Effect.gen(function* () {
-    // Before the body is read: only the owner, and only where uploads are on.
+    // Before the body is read.
     yield* components.requireUploads
     const form = yield* stageForm(
       c,
       COMPONENT_MAX_PACKED_BYTES + MULTIPART_OVERHEAD_BYTES,
       "The package is larger than 25 MB",
     )
-    const file = yield* stagedFile(form)
+    return { file: yield* stagedFile(form), fields: form.fields }
+  })
+
+const upload = (c: Context<AppEnv>) =>
+  Effect.gen(function* () {
+    const { file, fields } = yield* uploadedPackage(c)
+    // Compared with the package once it is checked: one that is not what the owner reviewed, or
+    // asks for more than they accepted, is refused there.
+    const permissions = fields.get("permissions") ?? ""
     const installed = yield* components.installUpload(
       file.content,
       c.req.header(REAUTH_PROOF_HEADER),
+      {
+        sha256: fields.get("sha256") ?? "",
+        permissions: permissions === "" ? [] : permissions.split(",").map((name) => name.trim()),
+      },
     )
     return json(installed, 200)
+  }).pipe(Effect.scoped)
+
+const inspectUpload = (c: Context<AppEnv>) =>
+  Effect.gen(function* () {
+    const { file } = yield* uploadedPackage(c)
+    return json(yield* components.inspectUpload(file.content), 200)
   }).pipe(Effect.scoped)
 
 export const componentRoutes = (
@@ -126,6 +159,9 @@ export const componentRoutes = (
   runtime: ManagedRuntime.ManagedRuntime<ServerServices, unknown>,
   http: ComponentHttp,
 ): void => {
+  app.post("/api/admin/components/upload/inspect", (c) =>
+    route(runtime, c, "http POST /api/admin/components/upload/inspect", inspectUpload(c)),
+  )
   app.post("/api/admin/components/upload", (c) =>
     route(runtime, c, "http POST /api/admin/components/upload", upload(c)),
   )
@@ -140,10 +176,15 @@ export const componentRoutes = (
           return yield* new Forbidden({ action: "components.use", message: "Only people" })
         }
         const id = c.req.param("id")
+        const access = http.access(actor.userId, c.req.raw)
         const response = yield* Effect.promise(() =>
-          http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId),
-        )
-        return response ?? notFound()
+          http.route(id, restOf(c, "/api/components", id), c.req.raw, actor.userId, access),
+        ).pipe(Effect.onError(() => Effect.sync(access.end)))
+        if (response === undefined) {
+          access.end()
+          return notFound()
+        }
+        return access.bind(response)
       }),
     ),
   )

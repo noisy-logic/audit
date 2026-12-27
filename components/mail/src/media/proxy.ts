@@ -8,7 +8,7 @@ import type { ComponentNet } from "@audit/component-sdk/server"
 import type { Dial } from "../options.ts"
 
 export interface ProxyOptions {
-  readonly net: ComponentNet
+  readonly net: Pick<ComponentNet, "resolvePublic">
   readonly maxBytes: number
   readonly timeoutMs: number
   readonly ca?: ReadonlyArray<string>

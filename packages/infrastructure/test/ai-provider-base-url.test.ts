@@ -2,11 +2,11 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { createProvider, testProvider, updateProvider } from "@audit/application/ai/commands"
 import { CurrentActor } from "@audit/domain/actor"
 import { ValidationError } from "@audit/domain/errors"
-import { AppConfig } from "@audit/application/shared/config"
 import { makeTestDatabase, type TestDatabase, type TestServices } from "@audit/testkit/database"
 import { type Person, setupWorkspace } from "@audit/testkit/fixtures"
 import { Cause, Effect, Exit, Layer, Option } from "effect"
 import { aiProviderGatewayLayer } from "@audit/infrastructure/ai/gateway"
+import { AiEndpointPolicy } from "@audit/infrastructure/ai/policy"
 import * as HttpClient from "effect/http/HttpClient"
 
 const PUBLIC_A = "https://93.184.216.34/v1"
@@ -26,9 +26,9 @@ beforeAll(async () => {
 
 afterAll(() => database.drop(), 60_000)
 
-/** Runs a command as the owner, with `aiAllowPrivateBaseUrl` set as given, and returns its exit. */
+/** Runs a command as the owner, with private base URLs allowed or not, and returns its exit. */
 const run = <A, E>(
-  effect: Effect.Effect<A, E, TestServices | CurrentActor | AppConfig>,
+  effect: Effect.Effect<A, E, TestServices | CurrentActor>,
   allowPrivate = false,
 ) =>
   database.runtime.runPromise(
@@ -38,9 +38,7 @@ const run = <A, E>(
         Effect.provide(
           Layer.fresh(aiProviderGatewayLayer).pipe(
             Layer.provide(Layer.succeed(HttpClient.HttpClient, refusingHttp)),
-            Layer.provide(
-              Layer.succeed(AppConfig, { ...database.config, aiAllowPrivateBaseUrl: allowPrivate }),
-            ),
+            Layer.provide(Layer.succeed(AiEndpointPolicy, { allowPrivate })),
           ),
         ),
       ),
@@ -71,7 +69,7 @@ test("createProvider rejects a plain http base URL", async () => {
   expect(failureTag(await create("http://93.184.216.34/v1"))).toBe("ValidationError")
 })
 
-test("createProvider rejects private hosts unless aiAllowPrivateBaseUrl is set", async () => {
+test("createProvider rejects private hosts unless AI_ALLOW_PRIVATE_BASE_URL is set", async () => {
   expect(failureTag(await create(PRIVATE))).toBe("ValidationError")
   expect(failureTag(await create("https://127.0.0.1:8443/v1"))).toBe("ValidationError")
   expect(failureTag(await create("https://169.254.169.254/latest"))).toBe("ValidationError")

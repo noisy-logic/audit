@@ -97,9 +97,7 @@ test("a job cut off by a crash goes on within seconds, never beside a live run",
 
   // 1. Killed while the job runs; the restarted server runs it again.
   const first = await start("during")
-  expect(
-    (await first.api.confirmed("/api/admin/components/install", first.cookie, { file })).status,
-  ).toBe(200)
+  expect((await first.api.install(file, first.cookie)).status).toBe(200)
   expect((await first.api.post("/api/components/worker/work", first.cookie, { n: 1 })).status).toBe(
     202,
   )

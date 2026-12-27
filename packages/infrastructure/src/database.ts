@@ -62,6 +62,23 @@ export const bundledMigrations: ReadonlyArray<MigrationMeta> = readMigrationFile
 })
 
 /**
+ * Creates a login-less role unless it is there. Roles belong to the whole Postgres server, where the
+ * migration lock of one database does not reach: another database of the same server may create the
+ * role at the same moment, which then counts as there.
+ */
+export const ensureRole = (name: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql.unsafe(`
+      do $$ begin
+        if not exists (select from pg_roles where rolname = '${name}') then
+          create role "${name}" nologin;
+        end if;
+      exception when duplicate_object or unique_violation then null;
+      end $$`)
+  })
+
+/**
  * Applies pending migrations under a transaction-scoped advisory lock, so instances starting
  * together run them once. The app role may read drizzle's journal so `/readyz` can compare it.
  */
@@ -71,6 +88,9 @@ export const runMigrations = Effect.gen(function* () {
   yield* sql.withTransaction(
     Effect.gen(function* () {
       yield* sql`select pg_advisory_xact_lock(hashtext('audit:migrations'))`
+      // The first migration creates them too, without a guard against other databases.
+      yield* ensureRole(APP_ROLE)
+      yield* ensureRole("audit_retention")
       yield* migrate(db, { migrationsFolder })
       yield* sql.unsafe(`grant usage on schema drizzle to "${APP_ROLE}"`)
       yield* sql.unsafe(`grant select on drizzle.__drizzle_migrations to "${APP_ROLE}"`)

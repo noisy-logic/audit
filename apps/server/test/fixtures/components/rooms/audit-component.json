@@ -10,7 +10,15 @@
   "engines": { "audit": ">=2.0.0 <4" },
   "server": "server.js",
   "migrations": "migrations",
-  "permissions": ["members.read", "content.read", "content.write", "notifications"],
+  "permissions": [
+    "members.read",
+    "content.read",
+    "content.write",
+    "content.read_all",
+    "assistant",
+    "network",
+    "notifications"
+  ],
   "provides": { "rooms.availability": "1.2.0" },
   "contributes": {
     "navigation": [{ "page": "/", "label": "Rooms", "icon": "door-open" }],
@@ -56,9 +64,13 @@
     "roles": [{ "name": "booker", "title": "Booker", "permissions": ["book"] }],
     "hooks": ["message.beforeCreate", "task.beforeCreate"],
     "transformers": ["search.results"],
-    "events": { "emit": ["booked"] },
+    "events": {
+      "subscribe": [{ "type": "ItemsIndexed", "durable": true }],
+      "emit": ["booked"]
+    },
     "jobs": [{ "name": "nightly", "schedule": "0 2 * * *" }],
     "personalData": [{ "table": "bookings", "column": "booked_by" }],
+    "itemLinks": [{ "table": "bookings", "parent": "series_id", "child": "item_id" }],
     "links": [{ "id": "room", "title": "Room", "patterns": ["https://rooms.example/r/:id"] }],
     "settings": {
       "workspace": [

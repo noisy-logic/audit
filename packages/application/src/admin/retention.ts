@@ -12,13 +12,18 @@
  *   deleted after the commit. Trail rows stay.
  */
 import { CurrentActor } from "@audit/domain/actor"
+import type { EntityType } from "@audit/domain/entity"
 import { Forbidden } from "@audit/domain/errors"
 import { defaultWorkspaceSettings, type WorkspaceSettings } from "@audit/domain/identity/schema"
 import { BlobStore } from "../shared/blob-store.ts"
 import { defineJob } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
-import { record } from "../trail.ts"
+import { Contributions, type IndexedRef } from "../contributions.ts"
+import { ComponentStore } from "../components/ports.ts"
+import { componentSchemaName } from "@audit/domain/components/manifest"
+import { gatherIndexed } from "../search/indexed-events.ts"
+import { CommandScope, record } from "../trail.ts"
 import { AdminReads, AdminStore } from "./ports.ts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -64,6 +69,23 @@ export const purgeTrail = Command.make("trail.retention", {
 
 export const trailRetentionJob = defineJob("trail.retention", Schema.Struct({}))
 
+/**
+ * The links that hold trees together besides core's: the running features', and those every
+ * component with data declares (its schema stays until it is purged, running or not).
+ */
+const itemLinks = Effect.gen(function* () {
+  const components = yield* (yield* ComponentStore).list()
+  return [
+    ...(yield* Contributions).all("itemLinks"),
+    ...components.flatMap((component) =>
+      (component.manifest.contributes?.itemLinks ?? []).map((link) => ({
+        ...link,
+        table: `${componentSchemaName(component.id)}.${link.table}`,
+      })),
+    ),
+  ]
+})
+
 const deleteBlob = (key: string) =>
   Effect.gen(function* () {
     const blobs = yield* BlobStore
@@ -81,7 +103,8 @@ const deleteBlob = (key: string) =>
  * transaction; returns the blob keys of the purged files so they are deleted after the commit.
  *
  * The `tree` CTE walks each expired entity's descendants along the links that cascade into it
- * (parent, project, comment target and replies, doc and message threads, recurrence, board). A
+ * (parent, project, comment target and replies, message threads, board, and the links features
+ * and components contribute, `ItemLink`). A
  * root is blocked when any row under it is live or still inside the window. The rest are deleted
  * in one statement; the cascades remove type rows and dependents in the same statement.
  */
@@ -95,18 +118,23 @@ export const purgeSoftDeletedRows = Command.make("softdelete.retention", {
       const settings = yield* loadSettings
       const cutoff = new Date(Date.now() - (settings.softDeleteRetentionDays ?? 30) * DAY_MS)
 
-      const rows = yield* store.purgeSoftDeleted(cutoff)
+      const rows = yield* store.purgeSoftDeleted(cutoff, yield* itemLinks)
 
       const byType: Record<string, number> = {}
       const blobKeys: Array<string> = []
+      const gone: Array<IndexedRef> = []
       for (const row of rows) {
         if (row.kind === "entity" && row.label !== null) {
           byType[row.label] = (byType[row.label] ?? 0) + 1
+          if (row.entityId !== null) gone.push({ id: row.entityId, type: row.label as EntityType })
         } else {
           if (row.storageKey !== null) blobKeys.push(row.storageKey)
           if (row.thumbnailKey !== null) blobKeys.push(row.thumbnailKey)
         }
       }
+
+      // Core's derived rows went with the entities (foreign keys); a component's index hears it.
+      gatherIndexed((yield* CommandScope).events, gone, "purged")
 
       const purged = Object.values(byType).reduce((total, count) => total + count, 0)
       if (purged > 0) {

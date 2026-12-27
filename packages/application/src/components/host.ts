@@ -6,7 +6,8 @@
 import { type Actor, CurrentActor } from "@audit/domain/actor"
 import type { ComponentId } from "@audit/domain/components/manifest"
 import { externalKey, parseExternalKey } from "@audit/domain/components/links"
-import { ValidationError } from "@audit/domain/errors"
+import { componentMayRun } from "@audit/domain/components/acting"
+import { Forbidden, ValidationError } from "@audit/domain/errors"
 import {
   notificationProblem,
   realtimeDataProblem,
@@ -353,6 +354,17 @@ export const recordComponentTrail = (
   entry: { readonly action: string; readonly details: Readonly<Record<string, unknown>> },
 ) =>
   Effect.gen(function* () {
+    // Not a command, so the allowlist is checked here: the assistant writes no audit entries.
+    const actor = yield* CurrentActor
+    if (
+      actor._tag === "component" &&
+      !componentMayRun(actor.onBehalfOf, actor.assistant, "component.trail")
+    ) {
+      return yield* new Forbidden({
+        action: "component.trail",
+        message: "Components may not run component.trail",
+      })
+    }
     yield* check(trailActionProblem(entry.action))
     yield* writeTrail({
       action: `component.${id}.${entry.action}`,

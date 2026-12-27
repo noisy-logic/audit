@@ -12,10 +12,10 @@ import { parseTagQuery } from "@audit/domain/tags/schema"
 import { holds } from "@audit/domain/permissions"
 import { Effect } from "effect"
 import { Authz } from "../authz.ts"
-import { rrf } from "../ai/chunk.ts"
-import { ComponentHooks, ComponentRankers } from "../components/hooks.ts"
+import { ComponentHooks } from "../components/hooks.ts"
+import { contributedRankings } from "../contributions.ts"
 import { itemRoutes } from "../items.ts"
-import { semanticEntityIds } from "../ai/retrieval.ts"
+import { rrf } from "./rrf.ts"
 import {
   type SearchFilter,
   type SearchHitRow,
@@ -228,25 +228,17 @@ export const search = (query: SearchQuery) =>
         })
       })
 
-    let semanticIds: ReadonlyArray<string> = []
-    if (q !== "" && cursor.mode !== "trgm") semanticIds = yield* semanticEntityIds(q, {})
-    // Components' rankings of core items (semantic closeness, say), fused like the semantic one.
-    const componentRankings =
-      q !== "" && cursor.mode !== "trgm" && userId !== null
-        ? yield* (yield* ComponentRankers).rank({ userId, text: q, limit: FUSED_POOL })
+    // Contributed rankings of core items (semantic closeness, say), fused with the lexical one.
+    const rankings =
+      q !== "" && cursor.mode !== "trgm"
+        ? yield* contributedRankings({ userId, text: q, limit: FUSED_POOL })
         : []
 
-    if (
-      q !== "" &&
-      (cursor.mode === "fused" || semanticIds.length > 0 || componentRankings.length > 0)
-    ) {
-      // Lexical and semantic rankings fused by reciprocal rank; the page is cut from the fused list.
+    if (q !== "" && (cursor.mode === "fused" || rankings.length > 0)) {
+      // Lexical and contributed rankings fused by reciprocal rank; the page is cut from the fused
+      // list.
       const lexical = (yield* collect("fts", null, FUSED_POOL)).rows
-      const fused = rrf([
-        lexical.map((row) => row.id),
-        [...semanticIds],
-        ...componentRankings.map((ranking) => [...ranking]),
-      ]).map((item) => item.key)
+      const fused = rrf([lexical.map((row) => row.id), ...rankings]).map((item) => item.key)
       const passing = new Set(yield* reads.listVisibleIds(actor, filter, fused))
       const ordered = fused.filter((id) => passing.has(id))
       const start = cursor.offset

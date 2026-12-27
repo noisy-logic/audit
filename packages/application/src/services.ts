@@ -1,18 +1,6 @@
 import type { PasswordBreaches } from "./admin/passwords.ts"
 import type { AdminReads, AdminStore } from "./admin/ports.ts"
-import type { AiModels } from "./ai/models.ts"
-import type {
-  AiConfigStore,
-  AiConversationStore,
-  AiIndexStore,
-  AiProposalStore,
-  AiProviderGateway,
-  AiReads,
-  AiUpkeepStore,
-  AiUsageStore,
-} from "./ai/ports.ts"
 import type { Authz } from "./authz.ts"
-import type { CalendarReads, CalendarStore } from "./calendar/ports.ts"
 import type { ChannelStore, ChatReads, MessageStore } from "./chat/ports.ts"
 import type { IdempotencyStore } from "./command.ts"
 import type { DevReads } from "./dev/ports.ts"
@@ -23,7 +11,6 @@ import type { AuthCipher, IdentityReads, IdentityStore, PasswordHasher } from ".
 import type { AuthStore } from "./auth/ports.ts"
 import type { Mailer } from "./notifications/mail.ts"
 import type { NotificationReads, NotificationStore } from "./notifications/ports.ts"
-import type { GraphReads } from "./graph/ports.ts"
 import type { PushTransport } from "./notifications/push.ts"
 import type { PeopleReads, PeopleStore } from "./people/ports.ts"
 import type { ProjectReads, ProjectStore } from "./projects/ports.ts"
@@ -52,6 +39,7 @@ import type {
   ComponentStore,
 } from "./components/ports.ts"
 import type { ItemResolvers, ItemTypeStore } from "./items.ts"
+import type { Contributions } from "./contributions.ts"
 import type { RoleStore } from "./roles/ports.ts"
 
 /** Every persistence port; the Postgres adapters' `PersistenceLive` provides them. */
@@ -61,7 +49,6 @@ export type PersistencePorts =
   | TrailStore
   | EntityStore
   | ReferenceStore
-  | GraphReads
   | NotificationStore
   | NotificationReads
   | FileStore
@@ -78,8 +65,6 @@ export type PersistencePorts =
   | IdentityStore
   | IdentityReads
   | RealtimeReads
-  | CalendarStore
-  | CalendarReads
   | TaskStore
   | TaskReads
   | SearchStore
@@ -88,13 +73,6 @@ export type PersistencePorts =
   | AdminStore
   | AdminReads
   | DevReads
-  | AiConfigStore
-  | AiUsageStore
-  | AiConversationStore
-  | AiProposalStore
-  | AiIndexStore
-  | AiUpkeepStore
-  | AiReads
   | VaultImportStore
   | ComponentStore
   | ComponentData
@@ -107,6 +85,7 @@ export type PersistencePorts =
 /**
  * Every port the use cases may require. Entry points provide all of it from infrastructure
  * adapters; the transport layers add their own session, rate-limit and realtime services on top.
+ * Built-in features bring their own ports besides these (the server's feature registration).
  */
 export type ApplicationServices =
   | PersistencePorts
@@ -121,8 +100,6 @@ export type ApplicationServices =
   | ZipArchive
   | Mailer
   | PushTransport
-  | AiModels
-  | AiProviderGateway
   | PasswordHasher
   | AuthCipher
   | PasswordBreaches
@@ -131,3 +108,4 @@ export type ApplicationServices =
   | InstanceSignals
   | LinkDirectory
   | LinkImages
+  | Contributions

@@ -3,8 +3,10 @@
  */
 import type { PersistencePorts } from "@audit/application/services"
 import { AiModels } from "@audit/application/ai/models"
-import type { AiProviderGateway } from "@audit/application/ai/ports"
 import { aiProviderGatewayLayer } from "@audit/infrastructure/ai/gateway"
+import { AiEndpointPolicy } from "@audit/infrastructure/ai/policy"
+import { contributionsLayer, type Contributions } from "@audit/application/contributions"
+import { type FeaturePorts, makeFeaturesLayer } from "@audit/server/src/features.ts"
 import type { Authz } from "@audit/application/authz"
 import { PersistenceLive } from "@audit/infrastructure/persistence/index"
 import { AiUnavailable } from "@audit/domain/ai/errors"
@@ -73,7 +75,6 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
   trustProxy: false,
   trustProxyHops: 1,
   signInPerIpPerMinute: 30,
-  aiAllowPrivateBaseUrl: false,
   authAllowPrivateUrls: false,
   authRecovery: false,
   logLevel: "warn",
@@ -82,6 +83,7 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
   components: true,
   componentUploads: false,
   componentsDir: join(dataDir, "bundled-components"),
+  componentPrivateHosts: [],
 })
 
 /** Everything commands and queries need, as in the server. */
@@ -104,8 +106,8 @@ export type TestServices =
   | PasswordHasher
   | AuthCipher
   | PushTransport
-  | AiModels
-  | AiProviderGateway
+  | FeaturePorts
+  | Contributions
   | InstanceSignals
   | LinkDirectory
   | LinkImages
@@ -285,19 +287,24 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
     }),
     webPushTransport(vapidConfig, post, resolve).pipe(Layer.provide(secretsLayer)),
     linkImagesLayer(resolve),
-    // No provider is reachable from tests; AI tests provide fake models explicitly.
+    contributionsLayer,
+  ).pipe(Layer.provideMerge(base))
+  // The built-in features as the server registers them, the assistant's models replaced: no
+  // provider is reachable from tests (AI tests provide fake models explicitly), and base URL
+  // checks run for real (connection tests provide their own gateway over a fake client).
+  const assistantModels = Layer.mergeAll(
     Layer.succeed(AiModels, {
       language: () => Layer.effect(LanguageModel.LanguageModel, Effect.fail(noModels)),
       embedding: () => Layer.effect(EmbeddingModel.EmbeddingModel, Effect.fail(noModels)),
     }),
-    // Base URL checks run for real; connection tests provide their own gateway over a fake client.
     aiProviderGatewayLayer.pipe(
       Layer.provide(Layer.succeed(HttpClient.HttpClient, noOutboundHttp)),
+      Layer.provide(Layer.succeed(AiEndpointPolicy, { allowPrivate: false })),
     ),
-  ).pipe(Layer.provideMerge(base))
+  )
   const runtime = ManagedRuntime.make(
     linkDirectoryLayer.pipe(
-      Layer.provideMerge(layer),
+      Layer.provideMerge(makeFeaturesLayer(assistantModels).pipe(Layer.provideMerge(layer))),
       Layer.provideMerge(instanceSignalsLayer.pipe(Layer.provide(base))),
       Layer.orDie,
     ),

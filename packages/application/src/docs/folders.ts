@@ -244,7 +244,7 @@ export const moveItems = Command.make("doc.move_items", {
         if (entity?.deletedAt !== null || (entity.type !== "doc" && entity.type !== "folder")) {
           return yield* new NotFound({ entity: "entity", id: item.id })
         }
-        types.set(item.id, entity.type)
+        types.set(item.id, entity.type as "doc" | "folder")
       }
       // Every row before the first move, in id order: two bulk moves of the same items in
       // different orders then wait for each other instead of deadlocking.

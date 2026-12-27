@@ -4,9 +4,11 @@
  */
 import { Schema } from "effect"
 import { UserId, Uuid } from "../ids.ts"
+import { LocalizedText as CatalogText } from "../roles/schema.ts"
 import {
   ComponentContributions,
   ComponentId,
+  ComponentManifest,
   ComponentPermission,
   ComponentPermissionsPolicy,
   LocalizedText,
@@ -38,6 +40,17 @@ export type ComponentStatus = typeof ComponentStatus.Type
 export const ComponentSource = Schema.Literals(["bundled", "upload"])
 export type ComponentSource = typeof ComponentSource.Type
 
+/**
+ * One permission a package asks for and what it lets the package do, in every language. Each is
+ * checked by the host API, not a sandbox (`ComponentConsent.enforcement`).
+ */
+export const ComponentPermissionInfo = Schema.Struct({
+  permission: ComponentPermission,
+  title: CatalogText,
+  description: CatalogText,
+})
+export type ComponentPermissionInfo = typeof ComponentPermissionInfo.Type
+
 export const InstalledComponent = Schema.Struct({
   id: ComponentId,
   name: Schema.String,
@@ -45,10 +58,15 @@ export const InstalledComponent = Schema.Struct({
   description: LocalizedText,
   author: Schema.NullOr(Schema.String),
   homepage: Schema.NullOr(Schema.String),
-  permissions: Schema.Array(ComponentPermission),
+  permissions: Schema.Array(ComponentPermissionInfo),
   status: ComponentStatus,
   lastError: Schema.NullOr(Schema.String),
   source: ComponentSource,
+  /**
+   * When the server took it over from a built-in feature at an upgrade, with no owner accepting
+   * its permissions; `null` when the owner installed it.
+   */
+  adoptedAt: Schema.NullOr(Schema.Date),
   /** Whether this server instance is running it now. */
   active: Schema.Boolean,
   installedAt: Schema.Date,
@@ -64,7 +82,7 @@ export const BundledComponent = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   version: Schema.NullOr(Schema.String),
   description: Schema.NullOr(LocalizedText),
-  permissions: Schema.Array(ComponentPermission),
+  permissions: Schema.Array(ComponentPermissionInfo),
   /** Why it cannot be installed (invalid package, other audit version), or `null`. */
   problem: Schema.NullOr(Schema.String),
 })
@@ -117,9 +135,39 @@ export const BundledFileName = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}\.zip$/),
 )
 
-export const InstallBundledInput = Schema.Struct({
-  file: BundledFileName,
+/** A package's SHA-256, lowercase hex. */
+export const PackageHash = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
+
+export const InspectBundledInput = Schema.Struct({ file: BundledFileName })
+export type InspectBundledInput = typeof InspectBundledInput.Type
+
+/**
+ * What the owner reviews before a package runs (`inspect`): its manifest, its hash and each
+ * permission it asks for, explained. Installing or updating it then needs that `sha256` and the
+ * permissions the owner accepted.
+ */
+export const ComponentConsent = Schema.Struct({
+  manifest: ComponentManifest,
+  sha256: PackageHash,
+  permissions: Schema.Array(ComponentPermissionInfo),
+  /** The version installed now, when this package would update it. */
+  installed: Schema.NullOr(
+    Schema.Struct({ version: Schema.String, permissions: Schema.Array(ComponentPermission) }),
+  ),
+  /** What it asks for that the installed version did not: an update waits until these are accepted. */
+  added: Schema.Array(ComponentPermission),
+  /** How the permissions are enforced: checked by the host API, not a sandbox. */
+  enforcement: CatalogText,
 })
+export type ComponentConsent = typeof ComponentConsent.Type
+
+/** The package the owner inspected and the permissions they accepted for it. */
+const Consent = {
+  sha256: PackageHash,
+  permissions: Schema.Array(ComponentPermission),
+}
+
+export const InstallBundledInput = Schema.Struct({ file: BundledFileName, ...Consent })
 export type InstallBundledInput = typeof InstallBundledInput.Type
 
 /** Purging cannot be undone, so the owner types the component's id to confirm it. */

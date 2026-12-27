@@ -5,18 +5,11 @@ import { PeopleReads, PeopleStore } from "@audit/application/people/ports"
 import {
   accessEntries,
   account,
-  aiConversations,
-  aiMessages,
-  aiProposals,
-  aiUserPreferences,
   boardColumns,
-  calendars,
   channelMembers,
   comments,
   docs,
   entities,
-  eventAttendees,
-  events,
   files,
   messages,
   notificationPrefs,
@@ -44,7 +37,7 @@ import {
   watchers,
   workspaceMembers,
 } from "@audit/db/schema"
-import type { CalendarId, EventId, TaskId, UserId } from "@audit/domain/ids"
+import type { TaskId, UserId } from "@audit/domain/ids"
 import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
@@ -109,24 +102,6 @@ export const PeopleStoreLive = Layer.effect(
           .values(taskIds.map((taskId) => ({ taskId, userId })))
           .onConflictDoNothing()
           .pipe(Effect.asVoid, Effect.orDie),
-      listOwnedCalendars: (userId) =>
-        db
-          .select({ id: calendars.id })
-          .from(calendars)
-          .where(eq(calendars.ownerUserId, userId))
-          .pipe(
-            Effect.map((rows) => rows.map((row) => row.id as CalendarId)),
-            Effect.orDie,
-          ),
-      listCalendarEvents: (calendarIds) =>
-        db
-          .select({ id: events.id })
-          .from(events)
-          .where(inArray(events.calendarId, calendarIds))
-          .pipe(
-            Effect.map((rows) => rows.map((row) => row.id as EventId)),
-            Effect.orDie,
-          ),
       deletePersonalState: (userId, reassignedTaskIds) =>
         Effect.gen(function* () {
           yield* db.delete(session).where(eq(session.userId, userId))
@@ -162,19 +137,10 @@ export const PeopleStoreLive = Layer.effect(
             .set({ leadUserId: null })
             .where(eq(projects.leadUserId, userId))
           yield* db
-            .delete(eventAttendees)
-            .where(
-              and(eq(eventAttendees.principalType, "user"), eq(eventAttendees.principalId, userId)),
-            )
-          yield* db
             .delete(accessEntries)
             .where(
               and(eq(accessEntries.principalType, "user"), eq(accessEntries.principalId, userId)),
             )
-          // Messages cascade with their conversation.
-          yield* db.delete(aiProposals).where(eq(aiProposals.userId, userId))
-          yield* db.delete(aiConversations).where(eq(aiConversations.userId, userId))
-          yield* db.delete(aiUserPreferences).where(eq(aiUserPreferences.userId, userId))
           yield* db.update(files).set({ uploadedBy: null }).where(eq(files.uploadedBy, userId))
           yield* db.delete(teamMembers).where(eq(teamMembers.userId, userId))
           yield* db.delete(workspaceMembers).where(eq(workspaceMembers.userId, userId))
@@ -201,7 +167,6 @@ export const PeopleStoreLive = Layer.effect(
               quietStart: null,
               quietEnd: null,
               avatarFileId: null,
-              icalTokenHash: null,
               deactivatedAt: deletedAt,
               deletedAt,
             })
@@ -279,6 +244,7 @@ export const PeopleReadsLive = Layer.effect(
             bodyText: comments.bodyText,
             createdAt: entities.createdAt,
             editedAt: comments.editedAt,
+            assistedBy: comments.assistedBy,
           })
           .from(comments)
           .innerJoin(entities, eq(entities.id, comments.id))
@@ -299,6 +265,7 @@ export const PeopleReadsLive = Layer.effect(
             bodyText: messages.bodyText,
             createdAt: entities.createdAt,
             editedAt: messages.editedAt,
+            assistedBy: messages.assistedBy,
           })
           .from(messages)
           .innerJoin(entities, eq(entities.id, messages.id))
@@ -306,31 +273,6 @@ export const PeopleReadsLive = Layer.effect(
             and(
               eq(messages.authorId, userId),
               isNull(messages.deletedAt),
-              isNull(entities.deletedAt),
-              visibilityCondition(viewer, sql`${entities.id}`),
-            ),
-          )
-          .orderBy(asc(entities.createdAt))
-          .pipe(Effect.orDie),
-      listExportEvents: (viewer, userId) =>
-        db
-          .select({
-            id: events.id,
-            calendarId: events.calendarId,
-            title: entities.title,
-            startsAt: events.startsAt,
-            endsAt: events.endsAt,
-            allDay: events.allDay,
-            timezone: events.timezone,
-            location: events.location,
-            description: events.description,
-            createdAt: entities.createdAt,
-          })
-          .from(events)
-          .innerJoin(entities, eq(entities.id, events.id))
-          .where(
-            and(
-              eq(entities.createdBy, userId),
               isNull(entities.deletedAt),
               visibilityCondition(viewer, sql`${entities.id}`),
             ),
@@ -376,41 +318,6 @@ export const PeopleReadsLive = Layer.effect(
           )
           .orderBy(asc(entities.createdAt))
           .pipe(Effect.orDie),
-      listExportAiConversations: (userId) =>
-        Effect.gen(function* () {
-          const conversations = yield* db
-            .select({
-              id: aiConversations.id,
-              title: aiConversations.title,
-              createdAt: aiConversations.createdAt,
-              updatedAt: aiConversations.updatedAt,
-            })
-            .from(aiConversations)
-            .where(eq(aiConversations.userId, userId))
-            .orderBy(asc(aiConversations.createdAt))
-          const rows = yield* db
-            .select({
-              conversationId: aiMessages.conversationId,
-              id: aiMessages.id,
-              role: aiMessages.role,
-              parts: aiMessages.parts,
-              createdAt: aiMessages.createdAt,
-            })
-            .from(aiMessages)
-            .innerJoin(aiConversations, eq(aiConversations.id, aiMessages.conversationId))
-            .where(eq(aiConversations.userId, userId))
-            .orderBy(asc(aiMessages.createdAt))
-          const byConversation = Map.groupBy(rows, (row) => row.conversationId)
-          return conversations.map((conversation) => ({
-            ...conversation,
-            messages: (byConversation.get(conversation.id) ?? []).map((row) => ({
-              id: row.id,
-              role: row.role,
-              parts: row.parts,
-              createdAt: row.createdAt,
-            })),
-          }))
-        }).pipe(Effect.orDie),
       listUserTrail: (userId) =>
         db
           .select({

@@ -2,11 +2,14 @@
  * Calendar persistence ports: `CalendarStore` for commands and reminder jobs, `CalendarReads` for
  * the calendar list, the occurrence expansion and the iCal feed.
  */
+import type { Actor } from "@audit/domain/actor"
 import type { AttendeeInput, Attendee, ResponseStatus } from "@audit/domain/calendar/schema"
 import type { EntityType } from "@audit/domain/entity"
-import type { CalendarId, EntityId, EventId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
+import type { EntityId, ProjectId, TeamId, UserId } from "@audit/domain/ids"
+import type { CalendarId, EventId } from "@audit/domain/calendar/ids"
 import type { ResourceRole } from "@audit/domain/roles"
 import { Context, type Effect } from "effect"
+import type { ItemResolver } from "../items.ts"
 
 /** An `events` row: a series, a single event or an override of one occurrence. */
 export interface EventRow {
@@ -202,6 +205,15 @@ export interface CalendarStoreShape {
   /** Sets the user's iCal feed token hash, `null` turning the feed off; `false` when the user has
    * no profile. */
   readonly updateIcalTokenHash: (userId: UserId, hash: string | null) => Effect.Effect<boolean>
+
+  /** Calendars the person owns (deleted ones included). */
+  readonly listOwnedCalendars: (userId: UserId) => Effect.Effect<ReadonlyArray<CalendarId>>
+  /** Events of the given calendars (deleted ones included). */
+  readonly listCalendarEvents: (
+    calendarIds: ReadonlyArray<CalendarId>,
+  ) => Effect.Effect<ReadonlyArray<EventId>>
+  /** Removes the person from every event they were invited to. */
+  readonly deleteUserAttendance: (userId: UserId) => Effect.Effect<void>
 }
 
 /** Writes and command-side reads of calendars, events, attendees and reminders. */
@@ -269,7 +281,33 @@ export interface CalendarReadsShape {
   ) => Effect.Effect<ReadonlyArray<string>>
   /** The user whose iCal feed token hashes to `hash`, or `undefined`. */
   readonly findUserByIcalTokenHash: (hash: string) => Effect.Effect<UserId | undefined>
+  /** Live events `viewer` can see that `userId` created, oldest first, for their export. */
+  readonly listExportEvents: (
+    viewer: Actor,
+    userId: UserId,
+  ) => Effect.Effect<ReadonlyArray<ExportedEvent>>
+  /** Every event row, deleted ones included: whether the workspace already holds calendar data. */
+  readonly countEvents: () => Effect.Effect<number>
 }
+
+/** An event as a person's export carries it. */
+export interface ExportedEvent {
+  readonly id: string
+  readonly calendarId: string
+  readonly title: string
+  readonly startsAt: Date
+  readonly endsAt: Date
+  readonly allDay: boolean
+  readonly timezone: string
+  readonly location: string
+  readonly description: unknown
+  readonly createdAt: Date
+}
+
+/** Calendar's item resolver: where its calendars and events open, names and search text. */
+export class CalendarItems extends Context.Service<CalendarItems, ItemResolver>()(
+  "@audit/application/CalendarItems",
+) {}
 
 /** Calendar read models for the API, the AI tools and the iCal feed. */
 export class CalendarReads extends Context.Service<CalendarReads, CalendarReadsShape>()(

@@ -15,6 +15,7 @@
  * 4. Refused: someone has to link the account by hand. So is an identity whose link the person or
  *    an admin removed: steps 2 and 3 never apply to it again.
  */
+import { withdrawAccess } from "../contributions.ts"
 import { CurrentActor } from "@audit/domain/actor"
 import { BUILTIN_PROVIDER } from "@audit/domain/auth/schema"
 import type { UserId } from "@audit/domain/ids"
@@ -83,6 +84,7 @@ const takeOver = (userId: UserId, provider: string, issuer: string) =>
     const store = yield* AuthStore
     const now = new Date()
     yield* store.revokeCredentials(userId)
+    yield* withdrawAccess(userId)
     yield* store.revokeUserSessions(userId, now)
     yield* store.markEmailProven(userId, now)
     yield* record({

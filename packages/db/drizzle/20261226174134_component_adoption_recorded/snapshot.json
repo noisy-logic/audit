@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e61057fb-23f7-4c65-84cc-4a80026ae045",
+  "prevIds": [
+    "a1c45f6a-eca0-4189-8c73-e37d0e1d5302"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "components",
+        "adoption_recorded"
+      ],
+      "writes": [
+        "s|col|public.components.adoption_recorded",
+        "n|col|public.components.adoption_recorded",
+        "e|col|public.components.adoption_recorded"
+      ],
+      "reads": [
+        "n|tbl|public.components",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "components",
+        "name": "adoption_recorded",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

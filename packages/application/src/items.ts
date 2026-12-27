@@ -1,10 +1,9 @@
 /**
  * Item types: what core asks of an entity type besides access. Where an item opens and what it is
- * called (`routes`), which items a written `[[name]]` names (`named`), and a component item's title
- * and text for search (`index`), each answered per type by an `ItemResolver`. Core's types and
- * calendar's resolve through the same seam a component's types do, so links, search and name
- * lookups never join a feature's tables, and calendar can bring its own resolver once it is a
- * component.
+ * called (`routes`), which items a written `[[name]]` names (`named`), and an item's title, text
+ * and rich text for search (`index`), each answered per type by an `ItemResolver`. Core's types,
+ * built-in features' and components' resolve through the same seam, so links, search and name
+ * lookups never join a feature's tables.
  *
  * The persisted half is the `entity_types` and `notification_kinds` registries (`ItemTypeStore`):
  * a component registers its types there as `<component id>:<name>`, and they are hidden while it is
@@ -33,24 +32,28 @@ export interface ItemRoute {
   readonly number: number | null
   /** A message's channel. */
   readonly channelId: EntityId | null
-  /** An event's start, for links to its day. */
+  /** When a dated item takes place, for links to its day. */
   readonly startsAt: Date | null
 }
 
 /** An item a written `[[name]]` names, whoever may see it. */
 export interface NamedItem {
   readonly id: EntityId
-  /** What the link names it by: a task key, a person's, channel's or event's name. */
+  /** What the link names it by: a task key, or a person's, channel's or item's name. */
   readonly name: string
   readonly title: string
 }
 
-/** What search indexes for a component's item. */
+/** What search indexes for an item its type's resolver indexes. */
 export interface IndexedItem {
   readonly id: EntityId
   readonly title: string
   /** Plain text; never a title of something its readers may not see. */
   readonly text: string
+  /**
+   * Rich text in the editor's JSON: its mentions, links and wikilinks become the item's references.
+   */
+  readonly content?: unknown
 }
 
 export interface ItemResolver {
@@ -70,6 +73,11 @@ export interface ItemResolver {
     names: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyArray<NamedItem>>
   /**
+   * Its types a plain `[[Title]]` names when no doc answers to the title (an event series by its
+   * name), through `named`.
+   */
+  readonly namedByTitle?: ReadonlyArray<EntityType>
+  /**
    * Title and text for search of `ids`, live or deleted; an id it skips keeps what it had. Core's
    * types derive theirs from their own rows and leave this out.
    */
@@ -85,6 +93,8 @@ export interface ItemResolversShape {
   readonly forType: (type: string) => ItemResolver | undefined
   /** Every resolver that indexes its items, with its types. */
   readonly indexing: () => ReadonlyArray<ItemResolver>
+  /** The types a plain `[[Title]]` names when no doc answers, in registration order. */
+  readonly namedByTitle: () => ReadonlyArray<EntityType>
 }
 
 /** The resolvers running on this instance: core's from the start, a component's while it runs. */
@@ -114,6 +124,8 @@ export const makeItemResolvers = (initial: ReadonlyArray<ItemResolver>): ItemRes
     forType: (type) => byType.get(type),
     indexing: () =>
       [...new Set(byType.values())].filter((resolver) => resolver.index !== undefined),
+    namedByTitle: () =>
+      [...new Set(byType.values())].flatMap((resolver) => resolver.namedByTitle ?? []),
   }
 }
 

@@ -85,16 +85,13 @@ export interface BacklinkSource {
 }
 
 /**
- * What a wikilink names besides docs: a task by key, a person, a channel or an event by name (as
- * the portable export writes them: `[[ENG-1]]`, `[[@Name]]`, `[[~channel]]`, `[[Event title]]`).
+ * An entity a written `[[ENG-142]]`, `[[@name]]`, `[[~channel]]` or an item's title may point at,
+ * besides docs: whatever type's resolver answers to names (`ItemResolver.named`).
  */
-export type NamedTargetType = "task" | "user" | "channel" | "event"
-
-/** An entity a written `[[ENG-142]]`, `[[@name]]`, `[[~channel]]` or event title may point at. */
 export interface NamedTarget {
   readonly id: EntityId
-  readonly type: NamedTargetType
-  /** What the link names it by: the task key, the person's, channel's or event's name. */
+  readonly type: EntityType
+  /** What the link names it by: the task key, or the person's, channel's or item's name. */
   readonly name: string
   /** The entity's title, which the link stores as its last known title. */
   readonly title: string
@@ -517,16 +514,16 @@ export const externalBacklinks = (key: string) => groupBacklinks({ targetKey: ke
 
 /**
  * Live entities `viewer` can see that wikilinks name: tasks by key (`ENG-142`), people, channels
- * (not DMs) and event series by name, compared ignoring case. Each type's resolver finds the
+ * (not DMs) and the items of other types by name, compared ignoring case. Each type's resolver finds the
  * candidates; one visibility check keeps the ones `viewer` may see.
  */
 export const findNamedTargets = (
   viewer: Actor,
-  names: ReadonlyArray<{ readonly type: NamedTargetType; readonly name: string }>,
+  names: ReadonlyArray<{ readonly type: EntityType; readonly name: string }>,
 ) =>
   Effect.gen(function* () {
     const resolvers = yield* ItemResolvers
-    const byType = new Map<NamedTargetType, Set<string>>()
+    const byType = new Map<EntityType, Set<string>>()
     for (const { type, name } of names) {
       const lower = name.toLowerCase()
       const set = byType.get(type)

@@ -1,7 +1,7 @@
 import { queryOptions } from "../query.ts"
 import type { GraphQuery } from "@audit/domain/graph/schema"
 import type { DocId } from "@audit/domain/ids"
-import { callApi } from "../api.ts"
+import { callGraphApi } from "./api.ts"
 
 export const graphKeys = {
   graph: (query: GraphQuery) => ["graph", query] as const,
@@ -22,7 +22,7 @@ export const graphQuery = (query: GraphQuery) => {
   const params = compact(query)
   return queryOptions({
     queryKey: graphKeys.graph(params),
-    queryFn: () => callApi((api) => api.graph.get({ query: params })),
+    queryFn: () => callGraphApi((api) => api.graph.get({ query: params })),
     staleTime: 60_000,
   })
 }
@@ -30,5 +30,5 @@ export const graphQuery = (query: GraphQuery) => {
 export const unlinkedMentionsQuery = (docId: DocId) =>
   queryOptions({
     queryKey: graphKeys.unlinked(docId),
-    queryFn: () => callApi((api) => api.graph.unlinkedMentions({ params: { docId } })),
+    queryFn: () => callGraphApi((api) => api.graph.unlinkedMentions({ params: { docId } })),
   })
