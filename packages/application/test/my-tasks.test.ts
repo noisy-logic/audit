@@ -57,15 +57,17 @@ const add = async (
   title: string,
   extra: { priority?: Priority; dueAt?: Date; assignees?: ReadonlyArray<UserId> } = {},
 ) =>
-  (await as(owner)(
-    createTask.execute({
-      boardId,
-      columnId,
-      title,
-      ...extra,
-      ...(extra.assignees === undefined ? {} : { assignees: [...extra.assignees] }),
-    }),
-  )).id as TaskId
+  (
+    await as(owner)(
+      createTask.execute({
+        boardId,
+        columnId,
+        title,
+        ...extra,
+        ...(extra.assignees === undefined ? {} : { assignees: [...extra.assignees] }),
+      }),
+    )
+  ).id as TaskId
 
 beforeAll(async () => {
   database = await makeTestDatabase()
@@ -85,7 +87,11 @@ beforeAll(async () => {
   const both = [mia.userId as UserId, owner.userId as UserId]
   await add(openBoard, columns.todo, "Alpha", { priority: "high", dueAt: day(3), assignees: me })
   await add(openBoard, columns.todo, "Bravo", { priority: "low", assignees: me })
-  await add(openBoard, columns.todo, "Charlie", { priority: "urgent", dueAt: day(1), assignees: me })
+  await add(openBoard, columns.todo, "Charlie", {
+    priority: "urgent",
+    dueAt: day(1),
+    assignees: me,
+  })
   await add(openBoard, columns.todo, "Delta", { priority: "high", dueAt: day(1), assignees: both })
   await add(openBoard, columns.in_progress, "Echo", { dueAt: day(2), assignees: me })
   await add(openBoard, columns.backlog, "Foxtrot", { priority: "medium", assignees: me })
