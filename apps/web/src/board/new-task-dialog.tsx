@@ -17,7 +17,7 @@ import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import type { TaskCard } from "@audit/domain/tasks/schema"
-import { createEffect, createSignal, createUniqueId, on, onMount } from "solid-js"
+import { createEffect, createSignal, createUniqueId, on, onMount, Show } from "solid-js"
 
 /**
  * "New task": a title (Enter creates it), and where and for whom: status, assignee, priority, due
@@ -36,6 +36,15 @@ export const NewTaskDialog = (props: {
   onCreated?: (task: TaskCard) => void
   /** Offline, Create waits: everything else stays usable. */
   online: boolean
+  /**
+   * Where projects mix (My tasks): the project it goes to, first. `boardId` and `columns` follow
+   * the choice; until one is made there are none.
+   */
+  project?: {
+    readonly value: string
+    readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
+    readonly onChange: (projectId: string) => void
+  }
 }) => {
   const queryClient = useQueryClient()
   const formId = createUniqueId()
@@ -72,8 +81,23 @@ export const NewTaskDialog = (props: {
     ),
   )
 
+  // Another project has other columns: its first one, unless the caller names one.
+  createEffect(
+    on(
+      () => props.columns,
+      (columns) => {
+        if (!columns.some((candidate) => candidate.id === column()))
+          setColumn(props.columnId ?? columns[0]?.id ?? "")
+      },
+    ),
+  )
+
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
+    if (props.project !== undefined && props.project.value === "") {
+      setError(t`Choose a project for the task.`)
+      return
+    }
     const name = title().trim()
     if (name === "") {
       setError(t`Give the task a title.`)
@@ -152,6 +176,18 @@ export const NewTaskDialog = (props: {
           />
         </Field>
         <div class="grid gap-4 sm:grid-cols-2">
+          <Show when={props.project}>
+            {(project) => (
+              <Select
+                label={t`Project`}
+                class="sm:col-span-2"
+                value={project().value}
+                onChange={project().onChange}
+                placeholder={t`Choose a project`}
+                options={project().options}
+              />
+            )}
+          </Show>
           <Select
             label={t`Status`}
             value={column()}

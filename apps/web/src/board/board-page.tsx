@@ -8,7 +8,9 @@ import { projectSwitcher } from "@audit/web-core/project-path"
 import { projectsQuery } from "@audit/web-core/queries"
 import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
 import { t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
+import type { ColumnId } from "@audit/domain/ids"
+import { deleteTasksLater } from "@audit/web-core/board/delete-later"
+import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import Columns3 from "lucide-solid/icons/columns-3"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
@@ -31,6 +33,7 @@ import { patched, type BoardSearch, type SearchPatch } from "./board-search.ts"
 import { createBoardSelection, scrollMotion } from "./board-selection.ts"
 import { BulkBar } from "./bulk-bar.tsx"
 import { ColumnStrip } from "./column-strip.tsx"
+import { numberedTasks } from "./panel-tasks.tsx"
 
 export interface BoardPageProps {
   readonly search: Accessor<BoardSearch>
@@ -81,6 +84,7 @@ const BoardScreen = (
     },
 ) => {
   const online = useOnline()
+  const queryClient = useQueryClient()
   const rights = () => projectRights(props.project)
   const editable = () => rights().write && online()
   const manageable = () => rights().manage && props.project.status === "active" && online()
@@ -90,7 +94,7 @@ const BoardScreen = (
   const newTask = () => update({ new: "task" })
 
   const data = useBoardData(props)
-  const selection = createBoardSelection(props, data)
+  const selection = createBoardSelection({ key: props.boardId }, data)
   const reorder = createBoardReorder(data, selection)
   const keyboard = createBoardKeyboard({ data, selection, reorder, editable, newTask })
   const dialogs = createBoardDialogs({
@@ -103,11 +107,17 @@ const BoardScreen = (
     online,
   })
   const panel = createBoardPanel({
-    scope: props,
-    update,
+    tasks: numberedTasks({
+      project: props.project,
+      search: props.search,
+      go: (task, replace) => update({ task, comment: undefined }, replace),
+      writable: () => rights().write,
+      members: () => data.members.data ?? [],
+      labels: () => data.labels.data ?? [],
+      columns: data.columns,
+    }),
     data,
     selection,
-    writable: () => rights().write,
     onTitle: (title) => props.onTitle(title),
   })
 
@@ -180,10 +190,13 @@ const BoardScreen = (
       <BoardHeader
         project={props.project}
         boardId={props.boardId}
+        label={t`${props.project.name!} board`}
+        searchLabel={t`Search this board`}
         search={props.search()}
         setSearch={props.setSearch}
         update={update}
         data={data}
+        ready={data.view.data !== undefined && !data.view.isPlaceholderData}
         dialogs={dialogs}
         editable={editable()}
         online={online()}
@@ -278,26 +291,32 @@ const BoardScreen = (
               </p>
             </Show>
             <BoardGrid
-              search={props.search()}
-              update={update}
               data={data}
+              openKey={props.search().task}
+              keyOf={(task) => task.number}
+              onOpen={(task) => update({ task: task.number, comment: undefined })}
+              dim={data.view.isPlaceholderData}
               selection={selection}
               reorder={reorder}
               keyboard={keyboard}
-              dialogs={dialogs}
+              columnMenu={manageable() ? dialogs.columnMenu : undefined}
+              onNewColumn={manageable() ? dialogs.newColumn : undefined}
+              onQuickAdd={(title, columnId) =>
+                data.create({ title, columnId: columnId as ColumnId }).then(dialogs.showAdded)
+              }
               editable={editable()}
               writable={rights().write}
               online={online()}
-              manageable={manageable()}
             />
           </div>
         </Show>
       </Show>
       <BulkBar
-        boardId={props.boardId}
         data={data}
         selection={selection}
-        reorder={reorder}
+        targets={data.columns()}
+        onMove={reorder.moveSelected}
+        onDelete={(ids, label) => deleteTasksLater(queryClient, props.boardId, ids, label)}
         editable={editable()}
       />
       {panel.element}

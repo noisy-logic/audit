@@ -3,7 +3,19 @@ import { readCollapsedColumns, writeCollapsedColumn } from "@audit/web-core/boar
 import { locate } from "@audit/web-core/board/model"
 import { plural, t } from "@lingui/core/macro"
 import { createEffect, createMemo, createSignal, type Accessor } from "solid-js"
-import type { BoardData, BoardScope } from "./board-data.ts"
+import type { BoardData } from "./board-data.ts"
+
+/** What selection, keys and the panel read of the cards: by id, by column, the columns. */
+export type LaneData = Pick<BoardData, "tasks" | "columns" | "column" | "lanes" | "taskName">
+
+/**
+ * Where the folded columns are remembered (a board's id), and the ones folded until the person
+ * folds or opens one there.
+ */
+export interface SelectionStore {
+  readonly key: string
+  readonly folded?: ReadonlyArray<string>
+}
 
 /** How the board scrolls when it moves by itself: at once when motion is reduced. */
 export const scrollMotion = (): ScrollBehavior =>
@@ -33,10 +45,12 @@ export interface BoardSelection {
   readonly quickAdds: Map<string, HTMLInputElement>
 }
 
-export const createBoardSelection = (scope: BoardScope, data: BoardData): BoardSelection => {
+export const createBoardSelection = (store: SelectionStore, data: LaneData): BoardSelection => {
   const [selected, setSelected] = createSignal<ReadonlySet<string>>(new Set())
   const [active, setActive] = createSignal<string>()
-  const [collapsed, setCollapsedColumns] = createSignal(readCollapsedColumns(scope.boardId))
+  const [collapsed, setCollapsedColumns] = createSignal(
+    readCollapsedColumns(store.key, store.folded),
+  )
   const reveals = new Map<string, (id: string) => void>()
   const quickAdds = new Map<string, HTMLInputElement>()
   let board: HTMLElement | undefined
@@ -104,7 +118,7 @@ export const createBoardSelection = (scope: BoardScope, data: BoardData): BoardS
   }
 
   const setCollapsed = (columnId: string, value: boolean) => {
-    setCollapsedColumns(writeCollapsedColumn(scope.boardId, columnId, value))
+    setCollapsedColumns(writeCollapsedColumn(store.key, columnId, value, store.folded))
     // Focus stays on the toggle, which is redrawn in the column's other shape.
     const column = data.column(columnId)?.name ?? ""
     requestAnimationFrame(() => {

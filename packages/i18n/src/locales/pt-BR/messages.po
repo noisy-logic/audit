@@ -165,8 +165,10 @@ msgstr "{0, plural, one {# tarefa selecionada} other {# tarefas selecionadas}}"
 #~ msgid "{0, plural, one {# task shown} other {# tasks shown}}"
 #~ msgstr "{0, plural, one {# tarefa exibida} other {# tarefas exibidas}}"
 
+#. placeholder {0}: count()
 #. placeholder {0}: data().all()
 #: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "{0, plural, one {# task} other {# tasks}}"
 msgstr "{0, plural, one {# tarefa} other {# tarefas}}"
 
@@ -239,7 +241,6 @@ msgstr "{0, plural, one {# tarefa restaurada} other {# tarefas restauradas}}"
 
 #. placeholder {0}: project().name
 #. placeholder {0}: props.project.name
-#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/board-page.tsx
 msgid "{0} board"
 msgstr "Quadro de {0}"
@@ -317,6 +318,12 @@ msgstr "{0} está agora na posição {position} de {total}."
 #: ../../apps/web/src/routes/_app.p.$key.board.tsx
 #~ msgid "{0} is viewing"
 #~ msgstr "{0} está visualizando"
+
+#. placeholder {0}: project().name
+#. placeholder {0}: props.project.name
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "{0} list"
+msgstr "Lista de {0}"
 
 #. placeholder {0}: channel.mentions
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -443,12 +450,22 @@ msgstr "Opções de {0}"
 #~ msgid "{0} selected"
 #~ msgstr "{0} selecionados"
 
+#. placeholder {0}: nameOf(refused[0]!)
+#: ../../apps/web/src/my-tasks/my-tasks-data.ts
+msgid "{0} stays where it is: its project has no {name} column."
+msgstr "{0} fica onde está: o projeto dela não tem uma coluna {name}."
+
 #. placeholder {0}: column.taskCount
 #. placeholder {0}: node.tasks
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 #~ msgid "{0} tasks"
 #~ msgstr "{0} tarefas"
+
+#. placeholder {0}: refused.length
+#: ../../apps/web/src/my-tasks/my-tasks-data.ts
+msgid "{0} tasks stay where they are: their projects have no {name} column."
+msgstr "{0} tarefas ficam onde estão: os projetos delas não têm uma coluna {name}."
 
 #. placeholder {0}: channel.unread
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -1086,7 +1103,7 @@ msgid "Actions"
 msgstr "Ações"
 
 #. placeholder {0}: data().taskName(menuFor() ?? "")
-#. placeholder {0}: shortTaskRef(props.task.number)
+#. placeholder {0}: name()
 #: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Actions for {0}"
@@ -1288,7 +1305,10 @@ msgstr "Adicionar coluna"
 #~ msgstr ""
 
 #. placeholder {0}: shortTaskRef(task.number)
+#. placeholder {0}: task.ref ?? ""
 #: ../../apps/web/src/board/board-dialogs.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Added {0}"
 msgstr "Adicionada em {0}"
 
@@ -1762,9 +1782,11 @@ msgstr "{0} atribuída a {name}."
 
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "Assignee"
 msgstr "Responsável"
 
+#: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Assignees"
 msgstr "Responsáveis"
@@ -1996,6 +2018,7 @@ msgid "Blocks"
 msgstr "Bloqueia"
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/shell/shortcuts-help.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 #: ../web-core/src/actions/projects.ts
@@ -2067,6 +2090,7 @@ msgstr "Identidade visual"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/kit-strings.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 msgid "Breadcrumb"
@@ -2374,8 +2398,10 @@ msgid "Check this field and try again."
 msgstr "Confira este campo e tente de novo."
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/projects/project-context.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Check your connection and try again."
 msgstr "Confira sua conexão e tente de novo."
 
@@ -2458,9 +2484,13 @@ msgstr "Escolha uma nova senha"
 #~ msgid "Choose a person to see what they can reach."
 #~ msgstr "Escolha uma pessoa para ver o que ela pode acessar."
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Choose a project"
-#~ msgstr "Escolha um projeto"
+#: ../../apps/web/src/board/new-task-dialog.tsx
+msgid "Choose a project"
+msgstr "Escolha um projeto"
+
+#: ../../apps/web/src/board/new-task-dialog.tsx
+msgid "Choose a project for the task."
+msgstr "Escolha um projeto para a tarefa."
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Choose a team to see and manage its members."
@@ -2513,6 +2543,8 @@ msgstr "Limpar"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/kit-strings.ts
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Clear filters"
 msgstr "Limpar filtros"
 
@@ -3044,6 +3076,7 @@ msgstr "Não foi possível exportar o cofre."
 msgid "Could not join. Check the fields and try again."
 msgstr "Não foi possível entrar. Confira os campos e tente de novo."
 
+#: ../../apps/web/src/my-tasks/my-tasks-data.ts
 #: ../web-core/src/board/mutations.ts
 msgid "Could not load more tasks."
 msgstr "Não foi possível carregar mais tarefas."
@@ -3067,6 +3100,10 @@ msgstr "Não foi possível mover a tarefa."
 #: ../web-core/src/board/mutations.ts
 msgid "Could not move the tasks."
 msgstr "Não foi possível mover as tarefas."
+
+#: ../../apps/web/src/my-tasks/my-tasks-data.ts
+msgid "Could not move the tasks. They are back where they were."
+msgstr "Não foi possível mover as tarefas. Elas voltaram para onde estavam."
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Could not remove the link."
@@ -3238,6 +3275,8 @@ msgstr "Criar canais públicos"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Create task"
 msgstr "Criar tarefa"
@@ -3797,7 +3836,7 @@ msgstr "Concluída"
 #~ msgid "Drafted reply"
 #~ msgstr "Resposta redigida"
 
-#. placeholder {0}: shortTaskRef(props.task.number)
+#. placeholder {0}: name()
 #: ../../apps/web/src/board/task-card.tsx
 msgid "Drag {0}"
 msgstr "Arrastar {0}"
@@ -3838,7 +3877,8 @@ msgstr "cartão arrastável"
 #~ msgid "Dropped."
 #~ msgstr "Solto."
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-table.tsx
 msgid "Due"
 msgstr "Vence"
 
@@ -5350,7 +5390,12 @@ msgstr "O quadro pode ser lido, mas não alterado."
 #~ msgid "Its events are deleted with it."
 #~ msgstr "Os eventos dele são excluídos junto."
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "Its tasks can be read but not changed."
+msgstr "As tarefas dele podem ser lidas, mas não alteradas."
+
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Its tasks live on a board; ask a project manager to add one."
 msgstr "As tarefas ficam em um quadro; peça a quem gerencia o projeto para adicionar um."
 
@@ -5485,7 +5530,7 @@ msgstr "Tipo de trabalho"
 msgid "Knowledge"
 msgstr "Conhecimento"
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/task-filters.ts
 msgid "Label"
 msgstr "Rótulo"
 
@@ -5547,6 +5592,10 @@ msgstr "Última atividade"
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Last updated"
 #~ msgstr "Última atualização"
+
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "Layout"
+msgstr "Layout"
 
 #: ../../apps/web/src/projects/projects-page.tsx
 msgid "Lead"
@@ -5744,6 +5793,8 @@ msgstr "Links"
 #~ msgid "Links, mentions and tags in and out of this doc appear here."
 #~ msgstr "Links, menções e tags que entram e saem deste documento aparecem aqui."
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/navigation.ts
 msgid "List"
@@ -5787,6 +5838,10 @@ msgstr "Carregando"
 #~ msgid "Loading members"
 #~ msgstr "Carregando membros"
 
+#: ../../apps/web/src/task-list/task-table.tsx
+msgid "Loading more tasks…"
+msgstr "Carregando mais tarefas…"
+
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #~ msgid "Loading older messages…"
 #~ msgstr "Carregando mensagens antigas…"
@@ -5798,6 +5853,10 @@ msgstr "Carregando"
 #: ../../apps/web/src/tasks/task-loader.tsx
 msgid "Loading task…"
 msgstr "Carregando a tarefa…"
+
+#: ../../apps/web/src/task-list/task-table.tsx
+msgid "Loading tasks…"
+msgstr "Carregando tarefas…"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Loading teams"
@@ -6010,7 +6069,7 @@ msgstr "Marcado como não lido"
 #~ msgid "Maybe"
 #~ msgstr "Talvez"
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/task-filters.ts
 msgid "Me"
 msgstr "Eu"
 
@@ -6351,13 +6410,20 @@ msgstr "Mover para cima"
 #~ msgid "Moved {0} documents."
 #~ msgstr "{0} documentos movidos."
 
+#. placeholder {0}: going.length
 #. placeholder {0}: ids.length
 #: ../../apps/web/src/board/board-reorder.ts
+#: ../../apps/web/src/my-tasks/my-tasks-data.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Moved {0} tasks to {name}."
 msgstr "{0} tarefas movidas para {name}."
 
 #. placeholder {0}: data.taskName(ids[0] ?? "")
+#. placeholder {0}: nameOf(going[0]!)
+#. placeholder {0}: rows.taskName(ids[0] ?? "")
 #: ../../apps/web/src/board/board-reorder.ts
+#: ../../apps/web/src/my-tasks/my-tasks-data.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Moved {0} to {name}."
 msgstr "{0} movida para {name}."
 
@@ -6402,6 +6468,7 @@ msgstr "A movimentação de {key} foi cancelada."
 #~ msgid "Muted"
 #~ msgstr "Silenciado"
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "My tasks"
 msgstr "Minhas tarefas"
@@ -6653,7 +6720,9 @@ msgstr "Nova resposta de {actor}"
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/shell/shortcuts-help.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "New task"
 msgstr "Nova tarefa"
 
@@ -6669,7 +6738,7 @@ msgstr "Nova tarefa"
 #~ msgid "Next"
 #~ msgstr "Próximo"
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/task-filters.ts
 msgid "Next 7 days"
 msgstr "Próximos 7 dias"
 
@@ -6793,6 +6862,7 @@ msgstr "Ainda não há descrição."
 #~ msgstr "Ainda n�o h� documentos"
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/board/task-filters.ts
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "No due date"
 msgstr "Sem data de vencimento"
@@ -7127,12 +7197,14 @@ msgid "No tasks found."
 msgstr "Nenhuma tarefa encontrada."
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "No tasks match these filters."
 msgstr "Nenhuma tarefa corresponde a estes filtros."
 
-#: ../../apps/web/src/routes/_app.p.$key.list.tsx
-#~ msgid "No tasks yet"
-#~ msgstr "Ainda não há tarefas"
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "No tasks yet"
+msgstr "Ainda não há tarefas"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "No team selected"
@@ -7265,9 +7337,9 @@ msgstr "Não é você? Use outra conta"
 msgid "Nothing"
 msgstr "Nada"
 
-#: ../../apps/web/src/routes/_app.my-tasks.tsx
-#~ msgid "Nothing assigned to you"
-#~ msgstr "Nada atribuído a você"
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "Nothing assigned to you"
+msgstr "Nada atribuído a você"
 
 #: ../../apps/web/src/components/graph/local-graph-pane.tsx
 #~ msgid "Nothing connected yet."
@@ -7525,6 +7597,8 @@ msgstr "Só você a vê; mude para ela pelo quadro."
 #~ msgstr "abrir"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -7805,7 +7879,7 @@ msgstr "acima do limite"
 msgid "overdue"
 msgstr "atrasada"
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/task-filters.ts
 #: ../../apps/web/src/projects/projects-page.tsx
 msgid "Overdue"
 msgstr "Atrasada"
@@ -8046,6 +8120,7 @@ msgstr "Fixar"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Pin to the sidebar"
 msgstr "Fixar na barra lateral"
 
@@ -8128,8 +8203,9 @@ msgstr "Principal"
 #~ msgid "Principal"
 #~ msgstr "Principal"
 
-#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Priority"
@@ -8165,6 +8241,7 @@ msgstr "Privacidade"
 #~ msgid "Private channels that {0} belongs to. Opening one is read-only and recorded in the audit log. Direct messages stay private."
 #~ msgstr "Canais privados dos quais {0} faz parte. Abrir um é somente leitura e fica anotado no registro de auditoria. As mensagens diretas continuam privadas."
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 msgid "Private project"
 msgstr "Projeto privado"
@@ -8177,6 +8254,8 @@ msgstr "Perfil"
 #~ msgid "Profile saved"
 #~ msgstr "Perfil salvo"
 
+#: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/shell/palette.tsx
 #: ../web-core/src/navigation.ts
 msgid "Project"
@@ -8241,6 +8320,7 @@ msgstr "Visualizações do projeto"
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/shell/sidebar-nav.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 #: ../web-core/src/navigation.ts
@@ -8556,6 +8636,10 @@ msgstr "Recentes"
 #: ../../apps/web/src/components/editor/mobile-toolbar.tsx
 #~ msgid "Redo"
 #~ msgstr "Refazer"
+
+#: ../../apps/web/src/task-list/task-table.tsx
+msgid "Ref"
+msgstr "Ref."
 
 #: ../web-core/src/actions/entity.ts
 #: ../web-core/src/actions/tasks.ts
@@ -9271,6 +9355,10 @@ msgstr "Buscar"
 #~ msgid "Search messages"
 #~ msgstr "Pesquisar mensagens"
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "Search my tasks"
+msgstr "Pesquisar nas minhas tarefas"
+
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Search options"
 #~ msgstr "Opções de busca"
@@ -9309,11 +9397,16 @@ msgstr "Buscar projetos"
 #~ msgid "Search teams"
 #~ msgstr "Buscar equipes"
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/board-page.tsx
 msgid "Search this board"
 msgstr "Buscar neste quadro"
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "Search this list"
+msgstr "Pesquisar nesta lista"
+
 #: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "Search titles and #numbers"
 msgstr "Buscar títulos e #números"
 
@@ -9373,8 +9466,10 @@ msgstr "Só vê o que é compartilhado com ele; nunca tem papéis no espaço de 
 msgid "Select"
 msgstr "Selecionar"
 
-#. placeholder {0}: shortTaskRef(props.task.number)
+#. placeholder {0}: name()
+#. placeholder {0}: nameOf(shown())
 #: ../../apps/web/src/board/task-card.tsx
+#: ../../apps/web/src/task-list/task-table.tsx
 msgid "Select {0}"
 msgstr "Selecionar {0}"
 
@@ -9426,9 +9521,9 @@ msgstr "Selecionar os cartões no meio"
 #~ msgid "Select the doc, or extend the selection"
 #~ msgstr "Selecionar o documento ou ampliar a seleção"
 
-#: ../../apps/web/src/components/filter-bar.tsx
-#~ msgid "Selected"
-#~ msgstr "Selecionado"
+#: ../../apps/web/src/task-list/task-table.tsx
+msgid "Selected"
+msgstr "Selecionado"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "Selected documents"
@@ -9990,6 +10085,7 @@ msgstr "Iniciar novos projetos."
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Status"
 msgstr "Status"
@@ -10100,6 +10196,7 @@ msgstr "Trocar {label}"
 #~ msgstr "Trocar idioma"
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Switch project"
 msgstr "Trocar de projeto"
 
@@ -10149,7 +10246,7 @@ msgstr "Tabela"
 #~ msgid "Tabs and panes"
 #~ msgstr "Abas e painéis"
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/task-filters.ts
 msgid "Tag"
 msgstr "Etiqueta"
 
@@ -10165,6 +10262,7 @@ msgstr "Etiqueta"
 #~ msgid "tags"
 #~ msgstr "tags"
 
+#: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
 msgid "Tags"
@@ -10272,6 +10370,14 @@ msgstr "Título da tarefa"
 #~ msgid "Tasks"
 #~ msgstr "Tarefas"
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "Tasks added to the board show here."
+msgstr "As tarefas adicionadas ao quadro aparecem aqui."
+
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "Tasks assigned to you in any project show here."
+msgstr "As tarefas atribuídas a você em qualquer projeto aparecem aqui."
+
 #: ../../apps/web/src/board/board-grid.tsx
 msgid "Tasks by column"
 msgstr "Tarefas por coluna"
@@ -10284,6 +10390,11 @@ msgstr "Tarefas por coluna"
 #: ../../apps/web/src/board/column-dialog.tsx
 msgid "Tasks in a Done or Canceled column count as finished."
 msgstr "Tarefas em uma coluna Concluído ou Cancelado contam como terminadas."
+
+#. placeholder {0}: props.project.name
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "Tasks of {0}"
+msgstr "Tarefas de {0}"
 
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 #~ msgid "Tasks of this project are listed here, with their status, priority and due date."
@@ -10582,6 +10693,10 @@ msgstr "O documento vai para a lixeira. Desfazer o traz de volta."
 #: ../../apps/web/src/routes/signup.tsx
 #~ msgid "The link works once. Ask again here if it does not arrive."
 #~ msgstr "O link funciona uma vez. Peça de novo aqui se ele não chegar."
+
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "The list could not load"
+msgstr "Não foi possível carregar a lista"
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "The logo, accent colour and default theme shown to everyone in the workspace."
@@ -11012,7 +11127,12 @@ msgstr "Este projeto não tem quadro"
 #~ msgid "This project has no board."
 #~ msgstr "Este projeto não tem quadro."
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "This project has no tasks yet"
+msgstr "Este projeto ainda não tem tarefas"
+
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "This project is archived"
 msgstr "Este projeto está arquivado"
 
@@ -11118,6 +11238,7 @@ msgstr "Esses dados não funcionaram. Confira e tente de novo."
 #~ msgid "Times in {timezone}"
 #~ msgstr "Horários em {timezone}"
 
+#: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Title"
 msgstr "Cargo"
@@ -11154,7 +11275,7 @@ msgstr "para navegar"
 msgid "to select"
 msgstr "para escolher"
 
-#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/board/task-filters.ts
 msgid "Today"
 msgstr "Hoje"
 
@@ -12332,6 +12453,10 @@ msgstr "Seu nome"
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
 #~ msgid "Your source-mode changes are still not saved: a version of the document could not be saved first, or the Markdown cannot be saved. They are kept here."
 #~ msgstr "Suas alterações do modo fonte ainda não foram salvas: não foi possível salvar uma versão do documento antes, ou o Markdown não pode ser salvo. Elas ficam guardadas aqui."
+
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "Your tasks could not load"
+msgstr "Não foi possível carregar suas tarefas"
 
 #: ../../apps/web/src/components/docs/daily-note.tsx
 #~ msgid "Your tasks due this day"

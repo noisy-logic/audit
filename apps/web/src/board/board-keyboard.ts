@@ -5,9 +5,8 @@ import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
 import { t } from "@lingui/core/macro"
 import { createEffect, on, onCleanup, onMount, type Accessor } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
-import type { BoardData } from "./board-data.ts"
 import type { BoardReorder } from "./board-reorder.ts"
-import type { BoardSelection } from "./board-selection.ts"
+import type { BoardSelection, LaneData } from "./board-selection.ts"
 
 /** The board's keys, and the focus that stays on the board when a card moves away under it. */
 export interface BoardKeyboard {
@@ -26,9 +25,9 @@ export interface BoardKeyboard {
 }
 
 export const createBoardKeyboard = (options: {
-  readonly data: BoardData
+  readonly data: LaneData
   readonly selection: BoardSelection
-  readonly reorder: BoardReorder
+  readonly reorder: Pick<BoardReorder, "moving">
   readonly editable: Accessor<boolean>
   readonly newTask: () => void
 }): BoardKeyboard => {

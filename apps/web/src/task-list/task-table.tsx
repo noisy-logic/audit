@@ -1,0 +1,328 @@
+import { shortTaskRef } from "@audit/domain/projects/refs"
+import type { TaskCard } from "@audit/domain/tasks/schema"
+import { Avatar } from "@audit/kit/avatar"
+import { PriorityMark, type Priority as MarkPriority } from "@audit/kit/board"
+import { createAttachedRef } from "@audit/kit/attached.ts"
+import { cx } from "@audit/kit/recipes.ts"
+import { Skeleton } from "@audit/kit/skeleton"
+import { createVirtualRows } from "@audit/kit/virtualizer.ts"
+import type { ListSort } from "@audit/web-core/tasks/mine"
+import { priorityNames } from "@audit/web-core/tasks/labels"
+import { t } from "@lingui/core/macro"
+import ArrowDown from "lucide-solid/icons/arrow-down"
+import ArrowUp from "lucide-solid/icons/arrow-up"
+import Check from "lucide-solid/icons/check"
+import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
+import { createEffect, createMemo, createSelector, For, Index, Show, type JSX } from "solid-js"
+import type { BoardKeyboard } from "../board/board-keyboard.ts"
+import type { TaskKey } from "../board/board-panel.tsx"
+import type { BoardSelection } from "../board/board-selection.ts"
+import { dueLabel } from "../board/dates.ts"
+import { ROWS, type TaskRows } from "./list-data.ts"
+
+/** Each row's height: one line, and a 44 px target on touch screens. */
+const ROW = 44
+
+/** The columns the list sorts by, and the server's sort for each. */
+type SortColumn = "ref" | "priority" | "due"
+const SORTS: Record<SortColumn, ListSort["sort"]> = {
+  ref: "number",
+  priority: "priority",
+  due: "dueAt",
+}
+
+/**
+ * A project's tasks, or My tasks, as a table: title, ref, status, priority, assignees, due date
+ * and tags, sorted by the server. It draws only the rows in view and loads the next page as the
+ * end comes near, so thousands of rows stay fast. A row opens its task in the side panel; the
+ * keys, the selection and the bulk bar are the board's.
+ */
+export const TaskTable = (props: {
+  label: string
+  rows: TaskRows
+  order: ListSort
+  onOrder: (order: ListSort) => void
+  /** The status a row shows: its column's name, or its column category where projects mix. */
+  status: (task: TaskCard) => string
+  /** Where projects mix: each row's project, and its full name. */
+  projectName?: (task: TaskCard) => string | undefined
+  memberName: (userId: string) => string
+  labelName: (labelId: string) => string | undefined
+  openKey: TaskKey | undefined
+  keyOf: (task: TaskCard) => TaskKey
+  onOpen: (task: TaskCard) => void
+  selection: BoardSelection
+  keyboard: BoardKeyboard
+  editable: boolean
+  /** Shown in place of the rows when there are none. */
+  empty: JSX.Element
+}) => {
+  const [scroller, scrollerRef] = createAttachedRef<HTMLDivElement>()
+  const rows = () => props.rows.rows()
+  const virtual = createVirtualRows<HTMLDivElement>({
+    get count() {
+      return rows().length
+    },
+    getScrollElement: () => scroller() ?? null,
+    estimateSize: () => ROW,
+    get getItemKey() {
+      const ids = rows()
+      return (index: number) => ids[index]?.id ?? index
+    },
+    overscan: 10,
+  })
+  // The next page comes in before the end is reached.
+  createEffect(() => {
+    const last = virtual.rows().at(-1)?.index ?? 0
+    if (last >= rows().length - 20) props.rows.loadMore()
+  })
+  // The board's keys move along the rows; a row out of view scrolls in first.
+  props.selection.reveals.set(ROWS, (id) => {
+    const index = rows().findIndex((task) => task.id === id)
+    if (index >= 0) virtual.instance.scrollToIndex(index, { align: "auto" })
+  })
+
+  const isTabStop = createSelector(() => props.selection.tabStop())
+  const isSelected = createSelector(
+    () => props.selection.selected(),
+    (id: string, selected) => selected.has(id),
+  )
+  const selecting = createMemo(() => props.selection.selected().size > 0)
+  const isOpen = createSelector(() => props.openKey)
+  const nameOf = (task: TaskCard) =>
+    props.projectName === undefined
+      ? shortTaskRef(task.number)
+      : (task.ref ?? shortTaskRef(task.number))
+
+  const sortOf = (column: SortColumn) =>
+    props.order.sort === SORTS[column]
+      ? props.order.dir === "asc"
+        ? "ascending"
+        : "descending"
+      : "none"
+  const sortBy = (column: SortColumn) =>
+    props.onOrder({
+      sort: SORTS[column],
+      dir: props.order.sort === SORTS[column] && props.order.dir === "asc" ? "desc" : "asc",
+    })
+
+  const grid = "grid grid-cols-(--task-list-cols) items-center md:grid-cols-(--task-list-cols-wide)"
+  const cell = "min-w-0 truncate px-2"
+  const wide = "max-md:hidden"
+
+  const SortHeader = (header: { column: SortColumn; label: string; class?: string }) => (
+    <div role="columnheader" aria-sort={sortOf(header.column)} class={cx(cell, header.class)}>
+      <button
+        type="button"
+        class="-mx-1 inline-flex min-h-8 items-center gap-1 rounded-sm px-1 font-semibold text-fg-strong hover:bg-tint pointer-coarse:min-h-11"
+        onClick={() => sortBy(header.column)}
+      >
+        {header.label}
+        {(() => {
+          const sort = sortOf(header.column)
+          const Icon =
+            sort === "ascending" ? ArrowUp : sort === "descending" ? ArrowDown : ChevronsUpDown
+          return (
+            <Icon size={14} aria-hidden="true" class={sort === "none" ? "text-fg-subtle" : ""} />
+          )
+        })()}
+      </button>
+    </div>
+  )
+
+  return (
+    <div
+      role="table"
+      aria-label={props.label}
+      aria-rowcount={props.rows.total() + 1}
+      class={cx(
+        "flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-8 lg:px-10 short:flex-none",
+        !props.rows.ready() && props.rows.rows().length > 0 && "opacity-60",
+      )}
+    >
+      <div role="rowgroup">
+        <div
+          role="row"
+          aria-rowindex={1}
+          class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle")}
+        >
+          <div role="columnheader" class="px-2">
+            <span class="sr-only">{t`Selected`}</span>
+          </div>
+          <div role="columnheader" class={cx(cell, "font-semibold text-fg-strong")}>
+            {t`Title`}
+          </div>
+          <SortHeader column="ref" label={t`Ref`} class={wide} />
+          <div role="columnheader" class={cx(cell, wide, "font-semibold text-fg-strong")}>
+            {t`Status`}
+          </div>
+          <SortHeader column="priority" label={t`Priority`} class={wide} />
+          <div role="columnheader" class={cx(cell, wide, "font-semibold text-fg-strong")}>
+            {t`Assignees`}
+          </div>
+          <SortHeader column="due" label={t`Due`} />
+          <div role="columnheader" class={cx(cell, wide, "font-semibold text-fg-strong")}>
+            {t`Tags`}
+          </div>
+        </div>
+      </div>
+      <Show
+        when={props.rows.ready() || rows().length > 0}
+        fallback={
+          <div aria-busy="true" class="flex flex-col gap-2 py-2">
+            <p class="sr-only">{t`Loading tasks…`}</p>
+            <Index each={[0, 1, 2, 3, 4, 5]}>{() => <Skeleton class="h-8" />}</Index>
+          </div>
+        }
+      >
+        <Show when={rows().length > 0} fallback={props.empty}>
+          <div
+            ref={scrollerRef}
+            role="rowgroup"
+            // The one lane of rows, where the board's keys and panel look for a row.
+            data-column-id={ROWS}
+            class="min-h-0 flex-1 overflow-y-auto short:max-h-(--board-short)"
+          >
+            <div class="relative w-full" style={{ height: `${virtual.total()}px` }}>
+              <For each={virtual.rows().map((row) => row.index)}>
+                {(index) => {
+                  const task = () => rows()[index]
+                  return (
+                    <Show when={task()}>
+                      {(shown) => {
+                        const id = () => shown().id
+                        const due = () => dueLabel(shown())
+                        const tags = () => [
+                          ...shown().labels.flatMap((label) => props.labelName(label) ?? []),
+                          ...shown().tags.map((tag) => `#${tag}`),
+                        ]
+                        return (
+                          <div
+                            role="row"
+                            aria-rowindex={index + 2}
+                            aria-selected={props.editable ? isSelected(id()) : undefined}
+                            data-task-id={id()}
+                            class={cx(
+                              grid,
+                              "group/row absolute inset-x-0 top-0 h-11 border-b border-hairline text-sm hover:bg-tint",
+                              (isSelected(id()) || isOpen(props.keyOf(shown()))) && "bg-tint",
+                            )}
+                            style={{
+                              transform: `translateY(${virtual.rows().find((row) => row.index === index)?.start ?? 0}px)`,
+                            }}
+                          >
+                            <div role="cell" class="flex justify-center">
+                              <Show when={props.editable}>
+                                <button
+                                  type="button"
+                                  role="checkbox"
+                                  tabIndex={isTabStop(id()) ? 0 : -1}
+                                  aria-checked={isSelected(id())}
+                                  aria-label={t`Select ${nameOf(shown())}`}
+                                  class={cx(
+                                    "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
+                                    isSelected(id())
+                                      ? "bg-checked ring-checked"
+                                      : "bg-surface ring-control",
+                                    !selecting() &&
+                                      !isSelected(id()) &&
+                                      "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
+                                  )}
+                                  onClick={() => props.selection.toggle(id(), !isSelected(id()))}
+                                >
+                                  <Show when={isSelected(id())}>
+                                    <Check size={12} stroke-width={3} aria-hidden="true" />
+                                  </Show>
+                                </button>
+                              </Show>
+                            </div>
+                            <div role="cell" class={cx(cell, "flex flex-col")}>
+                              <button
+                                type="button"
+                                id={`board-card-${id()}`}
+                                tabIndex={isTabStop(id()) ? 0 : -1}
+                                aria-current={isOpen(props.keyOf(shown())) ? "true" : undefined}
+                                dir="auto"
+                                class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                                onFocus={() => props.selection.setActive(id())}
+                                onKeyDown={(event) => props.keyboard.titleKey(event, id())}
+                                onClick={(event) => {
+                                  if (props.editable && (event.ctrlKey || event.metaKey))
+                                    props.selection.toggle(id(), !isSelected(id()))
+                                  else if (props.editable && event.shiftKey)
+                                    props.selection.selectRun(id())
+                                  else props.onOpen(shown())
+                                }}
+                              >
+                                {shown().title}
+                              </button>
+                              <Show when={props.projectName?.(shown())}>
+                                {(project) => (
+                                  <span class="truncate text-xs text-fg-subtle">{project()}</span>
+                                )}
+                              </Show>
+                            </div>
+                            <div
+                              role="cell"
+                              class={cx(cell, wide, "font-mono text-fg-subtle tabular-nums")}
+                            >
+                              {nameOf(shown())}
+                            </div>
+                            <div role="cell" class={cx(cell, wide)}>
+                              {props.status(shown())}
+                            </div>
+                            <div role="cell" class={cx(cell, wide, "flex items-center gap-1.5")}>
+                              <Show
+                                when={shown().priority === "none" ? undefined : shown().priority}
+                              >
+                                {(priority) => (
+                                  <>
+                                    <PriorityMark
+                                      priority={priority() as MarkPriority}
+                                      decorative
+                                    />
+                                    {priorityNames()[priority()]}
+                                  </>
+                                )}
+                              </Show>
+                            </div>
+                            <div role="cell" class={cx(cell, wide, "flex items-center -space-x-1")}>
+                              <For each={shown().assignees.slice(0, 3)}>
+                                {(user) => <Avatar size="xs" name={props.memberName(user)} />}
+                              </For>
+                              <span class="sr-only">
+                                {shown().assignees.map(props.memberName).join(", ")}
+                              </span>
+                            </div>
+                            <div
+                              role="cell"
+                              class={cx(
+                                cell,
+                                "tabular-nums",
+                                due()?.overdue && "font-medium text-danger",
+                              )}
+                            >
+                              {due()?.text ?? ""}
+                            </div>
+                            <div role="cell" class={cx(cell, wide, "text-fg-subtle")}>
+                              {tags().join(" ")}
+                            </div>
+                          </div>
+                        )
+                      }}
+                    </Show>
+                  )
+                }}
+              </For>
+            </div>
+            <Show when={props.rows.loadingMore()}>
+              <p role="status" class="py-3 text-center text-sm text-fg-subtle">
+                {t`Loading more tasks…`}
+              </p>
+            </Show>
+          </div>
+        </Show>
+      </Show>
+    </div>
+  )
+}

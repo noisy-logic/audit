@@ -50,11 +50,34 @@ then use the arrow keys. Screen readers announce each step.
 
 ## Filters, views and bulk actions
 
-- Filter by text, assignee, label, priority, column type, due date range, or "mentions me".
-- Save a filter as a **saved view** (name up to 80 characters) and delete it later.
-- Group a list by none, column, assignee, priority or label. Sort by position, priority, due date,
-  last update, or number.
-- Select several tasks to move them, assign them, add a label, or delete them (after confirmation).
+- Filter by text, assignee, priority, due date (overdue, today, the next 7 days, or no due date),
+  tag, or label. The filters are in the address, so a filtered page can be shared.
+- Save a filter as a **saved view** (name up to 80 characters), rename it or delete it later. The
+  board and the list share their saved views.
+- Select several tasks (`Ctrl/⌘`+click, `Shift`+click for a run, or `X` on a focused task) to move
+  them, assign them, or delete them; a deletion can be undone for a few seconds.
+
+## List
+
+The **List** page shows a project's tasks as a table: title, number, status, priority, assignees,
+due date and tags. Sort it by number, priority or due date from the column headers. It has the
+board's filters, saved views, selection and side panel; the arrow keys move between rows.
+
+## My tasks
+
+**My tasks** gathers tasks from every project you can see, assigned to you by default. Remove the
+assignee filter to see everyone's tasks, or pick someone else. It opens as a board whose columns are
+the column types: Backlog, To do, In progress, Done and Canceled. Done and Canceled hold only the
+tasks changed in the last 14 days and start folded. Within a column, tasks are ordered by due date,
+then by priority.
+
+Each card shows its project and its full name (`engineering#34`). Drop a card on another column to
+move it to the first column of that type in its own project; if its project has none, the card
+stays and a message says why. Dropping it within its column changes nothing.
+
+Switch between **Board** and **List** at the end of the filter bar. Your choice is remembered and
+is part of the address. My tasks also filters by project; a label filter appears once one project
+is chosen. **New task** asks which project the task goes to.
 
 ## URLs
 

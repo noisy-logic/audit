@@ -62,6 +62,7 @@ export const filtersOf = ({
 export const duePresetOf = (query: ListTasksQuery, now: Date = new Date()): DuePreset | undefined =>
   query.due ??
   DuePreset.literals.find((preset) => {
+    if (preset === "none") return false
     const range = dueWindow(preset, now)
     return range.dueAfter === query.dueAfter && range.dueBefore === query.dueBefore
   })

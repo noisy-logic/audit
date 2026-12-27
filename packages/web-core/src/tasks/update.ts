@@ -14,6 +14,7 @@ import { errorKind, validationField } from "../errors.ts"
 import { keys, taskDetailQuery } from "../queries.ts"
 import { mutationOptions } from "../query.ts"
 import { toast } from "../toast.ts"
+import { syncMyTask, syncProjectListRow } from "./mine.ts"
 import { sendRequest } from "../writes.ts"
 
 /** The fields of a patch, without the version it was made on. */
@@ -98,7 +99,8 @@ export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
       placeOnBoards(queryClient, card)
       void queryClient.invalidateQueries({ queryKey: keys.task(taskId) })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
-      void queryClient.invalidateQueries({ queryKey: keys.mine })
+      void syncMyTask(queryClient, card.id)
+      void syncProjectListRow(queryClient, card.projectId, card.boardId, card.id)
     },
     onError: (error, patch, context) => {
       // Deleted meanwhile, or its project closed to this person: the task's view and the project

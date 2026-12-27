@@ -34,11 +34,6 @@ import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-const compareDates = (a: Date | null, b: Date | null) => {
-  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1
-  return a.getTime() - b.getTime()
-}
-
 // --- Page cursors -------------------------------------------------------------
 
 /** A cursor carries its sort, so a cursor from another sort is rejected instead of misread. */
@@ -301,7 +296,10 @@ export const myTasksView = (query: MyTasksQuery) =>
             { sort: "due", dir: "asc", after: undefined, limit },
           ),
         ),
-        reads.countByCategory(actor, { ...conditions, ...(only === undefined ? {} : { category: only }) }),
+        reads.countByCategory(actor, {
+          ...conditions,
+          ...(only === undefined ? {} : { category: only }),
+        }),
         reads.listCategoryTargets(actor, conditions),
       ],
       { concurrency: "unbounded" },
@@ -381,7 +379,10 @@ export const myTaskState = (taskId: TaskId, filter: MyTasksFilter) =>
     const actor = yield* CurrentActor
     const conditions = yield* myTasksConditions(filter)
     const [rows, counts] = yield* Effect.all(
-      [reads.listTasks(actor, { ...conditions, id: taskId }), reads.countByCategory(actor, conditions)],
+      [
+        reads.listTasks(actor, { ...conditions, id: taskId }),
+        reads.countByCategory(actor, conditions),
+      ],
       { concurrency: "unbounded" },
     )
     const [card] = yield* toCards(rows)

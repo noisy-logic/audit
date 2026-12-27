@@ -1,0 +1,218 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { anotherMember, api, unique } from "./helpers.ts"
+
+interface Project {
+  readonly id: string
+  readonly slug: string
+  readonly name: string
+  readonly boardId: string
+  readonly columns: ReadonlyMap<string, string>
+}
+
+const project = async (request: APIRequestContext, label: string): Promise<Project> => {
+  const name = unique(label)
+  const created = await api<{ id: string; slug: string }>(request, "POST", "/api/projects", {
+    name,
+  })
+  const [board] = await api<ReadonlyArray<{ id: string }>>(
+    request,
+    "GET",
+    `/api/projects/${created.id}/boards`,
+  )
+  const view = await api<{ columns: ReadonlyArray<{ id: string; name: string }> }>(
+    request,
+    "GET",
+    `/api/boards/${board!.id}/view`,
+  )
+  return {
+    ...created,
+    name,
+    boardId: board!.id,
+    columns: new Map(view.columns.map((column) => [column.name, column.id])),
+  }
+}
+
+const task = (
+  request: APIRequestContext,
+  where: Project,
+  title: string,
+  extra: Record<string, unknown> = {},
+) =>
+  api<{ id: string; number: number }>(request, "POST", `/api/boards/${where.boardId}/tasks`, {
+    title,
+    columnId: where.columns.get("To do"),
+    ...extra,
+  })
+
+const table = (page: Page, where: Project) =>
+  page.getByRole("table", { name: `Tasks of ${where.name}`, exact: true })
+const row = (page: Page, where: Project, title: string) =>
+  table(page, where)
+    .getByRole("row")
+    .filter({
+      has: page.getByRole("button", { name: title, exact: true }),
+    })
+
+test("the list shows the project's tasks as a table, sorted by the server", async ({ page }) => {
+  const where = await project(page.request, "List table")
+  const low = await task(page.request, where, "Low one", { priority: "low" })
+  await task(page.request, where, "Urgent one", {
+    priority: "urgent",
+    dueAt: "2030-01-02T00:00:00.000Z",
+  })
+  await api(page.request, "PATCH", `/api/tasks/${low.id}`, { tags: ["e2e-list"] })
+
+  await page.goto(`/p/${where.slug}/list`)
+  const urgent = row(page, where, "Urgent one")
+  await expect(urgent).toBeVisible()
+  await expect(urgent.getByRole("cell", { name: "To do", exact: true })).toBeVisible()
+  await expect(urgent.getByRole("cell", { name: "Urgent", exact: true })).toBeVisible()
+  await expect(row(page, where, "Low one").getByRole("cell", { name: "#e2e-list" })).toBeVisible()
+  await expect(
+    row(page, where, "Low one").getByRole("cell", { name: `#${low.number}`, exact: true }),
+  ).toBeVisible()
+
+  const priority = page.getByRole("columnheader", { name: "Priority" })
+  await priority.getByRole("button").click()
+  await expect(priority).toHaveAttribute("aria-sort", "ascending")
+  await expect(page).toHaveURL(/sort=priority/)
+  const titles = () =>
+    table(page, where).locator("[data-task-id] button[id^='board-card-']").allInnerTexts()
+  await expect.poll(titles).toEqual(["Low one", "Urgent one"])
+  await priority.getByRole("button").click()
+  await expect(priority).toHaveAttribute("aria-sort", "descending")
+  await expect.poll(titles).toEqual(["Urgent one", "Low one"])
+})
+
+test("the list's filters and saved views are the board's", async ({ page }) => {
+  const where = await project(page.request, "List filters")
+  await task(page.request, where, "High priority", { priority: "high" })
+  await task(page.request, where, "No priority")
+
+  await page.goto(`/p/${where.slug}/list`)
+  await page.getByRole("button", { name: "Filter", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Priority" }).click()
+  await page.getByRole("menuitemradio", { name: "High" }).click()
+  await expect(page).toHaveURL(/priority=high/)
+  await expect(row(page, where, "High priority")).toBeVisible()
+  await expect(row(page, where, "No priority")).toHaveCount(0)
+
+  await page.getByRole("button", { name: /^View: / }).click()
+  await page.getByRole("menuitem", { name: "Save as a view…", exact: true }).click()
+  const name = unique("Urgent work")
+  const dialog = page.getByRole("dialog", { name: "Save view" })
+  await dialog.getByLabel("Name").fill(name)
+  await dialog.getByRole("button", { name: "Save view" }).click()
+  await expect(page.getByRole("button", { name: `View: ${name}` })).toBeVisible()
+
+  // The same view on the board.
+  await page.goto(`/p/${where.slug}/board`)
+  await page.getByRole("button", { name: /^View: / }).click()
+  await page.getByRole("menuitemradio", { name }).click()
+  await expect(page.getByRole("button", { name: "High priority", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "No priority", exact: true })).toHaveCount(0)
+})
+
+test("selected rows move together from the bulk bar", async ({ page }) => {
+  const where = await project(page.request, "List bulk")
+  await task(page.request, where, "First pick")
+  await task(page.request, where, "Second pick")
+  await page.goto(`/p/${where.slug}/list`)
+
+  await page.getByRole("button", { name: "First pick", exact: true }).focus()
+  await page.keyboard.press("x")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("x")
+  const bar = page.getByRole("toolbar", { name: "Selected tasks" })
+  await expect(bar).toContainText("2 selected")
+  await bar.getByRole("button", { name: "Move to" }).click()
+  await page.getByRole("menuitem", { name: "Done", exact: true }).click()
+  await expect(
+    row(page, where, "First pick").getByRole("cell", { name: "Done", exact: true }),
+  ).toBeVisible()
+  await expect(
+    row(page, where, "Second pick").getByRole("cell", { name: "Done", exact: true }),
+  ).toBeVisible()
+})
+
+test("a row opens the side panel; up and down walk the list; Escape gives focus back", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List panel")
+  const first = await task(page.request, where, "Panel first")
+  const second = await task(page.request, where, "Panel second")
+  await page.goto(`/p/${where.slug}/list`)
+  await page.getByRole("button", { name: "Panel first", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`task=${first.number}`))
+  const panel = page.getByRole("dialog", { name: /Panel first/ })
+  await expect(panel).toBeVisible()
+  await panel.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(page).toHaveURL(new RegExp(`task=${second.number}`))
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toBeHidden()
+  await expect(page.getByRole("button", { name: "Panel second", exact: true })).toBeFocused()
+})
+
+test("someone else's change patches the row, and takes it out once it no longer matches", async ({
+  page,
+  browser,
+}) => {
+  const where = await project(page.request, "List live")
+  const created = await task(page.request, where, "Live row", { priority: "high" })
+  const someone = await anotherMember(page, browser)
+  try {
+    await page.goto(`/p/${where.slug}/list?priority=high`)
+    await expect(row(page, where, "Live row")).toBeVisible()
+    await api(someone.page.request, "POST", `/api/tasks/${created.id}/move`, {
+      columnId: where.columns.get("In progress"),
+    })
+    await expect(
+      row(page, where, "Live row").getByRole("cell", { name: "In progress", exact: true }),
+    ).toBeVisible()
+    await api(someone.page.request, "PATCH", `/api/tasks/${created.id}`, {
+      title: "Live row renamed",
+    })
+    await expect(row(page, where, "Live row renamed")).toBeVisible()
+    await api(someone.page.request, "PATCH", `/api/tasks/${created.id}`, { priority: "low" })
+    await expect(row(page, where, "Live row renamed")).toHaveCount(0)
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("hundreds of tasks: only the rows in view are drawn, and the rest load on scrolling", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List long")
+  for (let start = 0; start < 300; start += 50)
+    await Promise.all(
+      Array.from({ length: 50 }, (_, index) =>
+        task(page.request, where, `Row ${String(start + index).padStart(3, "0")}`),
+      ),
+    )
+  await page.goto(`/p/${where.slug}/list?sort=number`)
+  await expect(table(page, where)).toHaveAttribute("aria-rowcount", "301")
+  await expect(row(page, where, "Row 000")).toBeVisible()
+  expect(await page.locator("[data-task-id]").count()).toBeLessThan(80)
+  const scroller = table(page, where).getByRole("rowgroup").nth(1)
+  for (let step = 0; step < 20; step += 1) await scroller.evaluate((node) => node.scrollBy(0, 4000))
+  await expect(row(page, where, "Row 299")).toBeVisible()
+})
+
+test("at phone width the list fits; the project switcher keeps the list", async ({ page }) => {
+  const where = await project(page.request, "List phone")
+  await task(page.request, where, "Phone row")
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto(`/p/${where.slug}/list`)
+  await expect(page.getByRole("button", { name: "Phone row", exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const other = await project(page.request, "List switch")
+  await page.goto(`/p/${where.slug}/list`)
+  await page.getByRole("button", { name: "Switch project" }).click()
+  await page.getByRole("link", { name: other.name, exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${other.slug}/list`))
+  await expect(page.getByRole("link", { name: "List", exact: true }).first()).toBeVisible()
+})

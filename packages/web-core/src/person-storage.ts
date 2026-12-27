@@ -13,6 +13,7 @@ const SINGLE_KEYS = [
   "audit.unsavedSource",
   "audit.lastChannel",
   "audit.sidebar.pins",
+  "audit.myTasks.layout",
 ] as const
 
 /** The last signed-in person, kept so an offline reload still opens the app (`sessionQuery`). */

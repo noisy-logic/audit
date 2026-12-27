@@ -1,9 +1,7 @@
 import { LinkButton } from "@audit/kit/button"
 import { createMedia, PHONE } from "@audit/kit/media.ts"
 import { SidePanel } from "@audit/kit/sheet"
-import { shortTaskRef } from "@audit/domain/projects/refs"
 import { cardStep, locate } from "@audit/web-core/board/model"
-import { taskHref } from "@audit/web-core/entity-links"
 import { isStrayTyping, registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { t } from "@lingui/core/macro"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
@@ -21,17 +19,31 @@ import {
   type JSX,
 } from "solid-js"
 import { useSidebarRail } from "../shell/sidebar-rail.ts"
-import { TaskDetailView } from "../tasks/task-detail.tsx"
-import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
-import type { BoardData, BoardScope } from "./board-data.ts"
-import type { UpdateSearch } from "./board-search.ts"
-import { scrollMotion, type BoardSelection } from "./board-selection.ts"
+import { TaskSkeleton } from "../tasks/task-loader.tsx"
+import { scrollMotion, type BoardSelection, type LaneData } from "./board-selection.ts"
 
 /** The task panel's width on this device. */
 const PANEL_WIDTH_KEY = "audit.taskPanel.width"
 const PANEL_WIDTH = 440
 /** Longer than any browser takes to scroll the board back smoothly. */
 const SCROLL_BACK_MS = 800
+
+/** How the address names the open task: its number on a board, its id where projects mix. */
+export type TaskKey = string | number
+
+/** Which task the panel shows, as the address names it, and how it is drawn. */
+export interface PanelTasks {
+  readonly open: Accessor<TaskKey | undefined>
+  readonly comment: Accessor<string | undefined>
+  /** Opens a task (`undefined`: closes the panel), replacing the history entry when `replace`. */
+  readonly go: (key: TaskKey | undefined, replace?: boolean) => void
+  readonly keyOf: (task: TaskCard) => TaskKey
+  /** The panel's title: the task's name, its card when the page shows it. */
+  readonly name: (key: TaskKey, card: TaskCard | undefined) => string
+  readonly href: (key: TaskKey, card: TaskCard | undefined) => string
+  /** The task's fields; `onTitle` hears its title once it is loaded. */
+  readonly body: (key: TaskKey, onTitle: (title: string) => void) => JSX.Element
+}
 
 /** The side panel with the open task, and the room the board makes for it. */
 export interface BoardPanel {
@@ -44,16 +56,14 @@ export interface BoardPanel {
 }
 
 export const createBoardPanel = (options: {
-  readonly scope: BoardScope
-  readonly update: UpdateSearch
-  readonly data: BoardData
+  readonly tasks: PanelTasks
+  readonly data: LaneData
   readonly selection: BoardSelection
-  readonly writable: Accessor<boolean>
   /** Names the open task for the tab, `undefined` when none is. */
   readonly onTitle: (title: string | undefined) => void
 }): BoardPanel => {
-  const { scope, data, selection } = options
-  const open = () => scope.search().task !== undefined
+  const { tasks: shown, data, selection } = options
+  const open = () => shown.open() !== undefined
   // From 1280 px the board makes room for the panel instead of going under it.
   const phone = createMedia(PHONE)
   const wide = createMedia("(min-width: 80rem)")
@@ -62,10 +72,10 @@ export const createBoardPanel = (options: {
   )
   // The task the panel shows: the last one opened, kept while the panel slides out, so it does
   // not empty itself on the way.
-  const [panelTask, setPanelTask] = createSignal(scope.search().task)
+  const [panelTask, setPanelTask] = createSignal(shown.open())
   createEffect(() => {
-    const number = scope.search().task
-    if (number !== undefined) setPanelTask(number)
+    const key = shown.open()
+    if (key !== undefined) setPanelTask(key)
   })
   /**
    * Each opening of the panel, and each task it moves to while open, is a turn. The task's fields,
@@ -94,20 +104,22 @@ export const createBoardPanel = (options: {
       { defer: true },
     ),
   )
-  // Inside its own project a task is named by its number alone.
-  const shownRef = () => shortTaskRef(panelTask() ?? 0)
-  // The card is found by its number once; after that, by its id while it keeps that number.
+  // The card is found by its key once; after that, by its id while it keeps that key.
   let lastShown: TaskCard | undefined
   const shownCard = createMemo(() => {
-    const number = panelTask()
-    if (number === undefined) return undefined
+    const key = panelTask()
+    if (key === undefined) return undefined
     const tasks = data.tasks()
     const known = lastShown === undefined ? undefined : tasks.get(lastShown.id)
-    if (known?.number === number) return (lastShown = known)
+    if (known !== undefined && shown.keyOf(known) === key) return (lastShown = known)
     lastShown = undefined
-    for (const task of tasks.values()) if (task.number === number) return (lastShown = task)
+    for (const task of tasks.values()) if (shown.keyOf(task) === key) return (lastShown = task)
     return undefined
   })
+  const shownRef = () => {
+    const key = panelTask()
+    return key === undefined ? "" : shown.name(key, shownCard())
+  }
   const openId = () => (open() ? shownCard()?.id : undefined)
   /** The title of the task the panel loaded, for a task the board does not show (filtered out). */
   const [loadedTitle, setLoadedTitle] = createSignal("")
@@ -273,7 +285,7 @@ export const createBoardPanel = (options: {
         const task = next === undefined ? undefined : data.tasks().get(next)
         if (task === undefined) return
         event.preventDefault()
-        options.update({ task: task.number, comment: undefined }, true)
+        shown.go(shown.keyOf(task), true)
       },
     })
     onCleanup(stop)
@@ -283,10 +295,10 @@ export const createBoardPanel = (options: {
     <SidePanel
       open={open()}
       onOpenChange={(next) => {
-        if (!next) options.update({ task: undefined, comment: undefined })
+        if (!next) shown.go(undefined)
       }}
       // A comment link focuses that comment once it is drawn, not the panel's first control.
-      focusOnOpen={scope.search().comment === undefined}
+      focusOnOpen={shown.comment() === undefined}
       width={width()}
       onWidthChange={(next) => {
         setWidth(next)
@@ -312,7 +324,7 @@ export const createBoardPanel = (options: {
           variant="ghost"
           size="sm"
           icon={ArrowUpRight}
-          href={taskHref(scope.project.slug!, panelTask() ?? 0)}
+          href={shown.href(panelTask() ?? 0, shownCard())}
         >
           {t`Open as page`}
         </LinkButton>
@@ -330,23 +342,7 @@ export const createBoardPanel = (options: {
             </Show>
           }
         >
-          {(number) => (
-            <TaskLoader project={scope.project} number={number}>
-              {(task) => {
-                createEffect(() => setLoadedTitle(task().title))
-                return (
-                  <TaskDetailView
-                    task={task()}
-                    projectWritable={options.writable()}
-                    members={data.members.data ?? []}
-                    labels={data.labels.data ?? []}
-                    columns={data.columns()}
-                    comment={scope.search().comment}
-                  />
-                )
-              }}
-            </TaskLoader>
-          )}
+          {(key) => shown.body(key, setLoadedTitle)}
         </Show>
       </Suspense>
     </SidePanel>
