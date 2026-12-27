@@ -1,6 +1,6 @@
 import type { ComponentSearchGroup } from "@audit/domain/components/schema"
 import type { SearchHit } from "@audit/domain/search/schema"
-import { displayTaskRef } from "@audit/domain/projects/refs"
+import { displayTaskRef, shortTaskRef } from "@audit/domain/projects/refs"
 import { EmptyState } from "@audit/kit/empty"
 import { PageHeader } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
@@ -93,14 +93,19 @@ export const SearchPage = (props: {
   const groups = (): ReadonlyArray<ComponentSearchGroup> =>
     (components.data ?? []).filter((group) => group.hits.length > 0)
 
-  /** What and where a hit is: its type, a task's ref, its project. */
+  /** What and where a hit is: its type, its project, a task's number. */
   const hintOf = (hit: SearchHit) => {
     const task = /^\/p\/([^/]+)\/t\/(\d+)/.exec(hit.url)
-    const ref =
-      task === null ? undefined : displayTaskRef(decodeURIComponent(task[1]!), Number(task[2]))
     const project =
       hit.projectId === null ? undefined : visible().find((one) => one.id === hit.projectId)
-    return [typeLabelOne(hit.type), ref, project?.name].filter(Boolean).join(" · ")
+    // The project is named once: by its name before "#36", or in the ref when only that is known.
+    const ref =
+      task === null
+        ? undefined
+        : project?.name
+          ? shortTaskRef(Number(task[2]))
+          : displayTaskRef(decodeURIComponent(task[1]!), Number(task[2]))
+    return [typeLabelOne(hit.type), project?.name, ref].filter(Boolean).join(" · ")
   }
 
   // ↓ from the field to the first result; ↑ and ↓ between results; ↑ from the first back up.

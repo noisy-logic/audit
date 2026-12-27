@@ -8160,6 +8160,10 @@ msgstr "No matches"
 #~ msgid "No members match these filters"
 #~ msgstr "No members match these filters"
 
+#: ../../apps/web/src/home/home-page.tsx
+msgid "No mentions or replies waiting"
+msgstr "No mentions or replies waiting"
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 #~ msgid "No mentions."
 #~ msgstr "No mentions."
@@ -14584,8 +14588,8 @@ msgstr "You will stop receiving messages from this channel."
 #~ msgstr "You:"
 
 #: ../../apps/web/src/home/home-page.tsx
-msgid "You're all caught up"
-msgstr "You're all caught up"
+#~ msgid "You're all caught up"
+#~ msgstr "You're all caught up"
 
 #: ../../apps/web/src/sign-in.tsx
 #~ msgid "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."

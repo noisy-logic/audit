@@ -8059,6 +8059,10 @@ msgstr ""
 #~ msgid "No members match these filters"
 #~ msgstr ""
 
+#: ../../apps/web/src/home/home-page.tsx
+msgid "No mentions or replies waiting"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 #~ msgid "No mentions."
 #~ msgstr ""
@@ -14375,8 +14379,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/home/home-page.tsx
-msgid "You're all caught up"
-msgstr ""
+#~ msgid "You're all caught up"
+#~ msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 #~ msgid "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."

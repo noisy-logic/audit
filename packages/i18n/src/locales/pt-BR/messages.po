@@ -8156,6 +8156,10 @@ msgstr "Nenhum resultado"
 #~ msgid "No members match these filters"
 #~ msgstr "Nenhum membro corresponde a estes filtros"
 
+#: ../../apps/web/src/home/home-page.tsx
+msgid "No mentions or replies waiting"
+msgstr "Nenhuma menção ou resposta pendente"
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 #~ msgid "No mentions."
 #~ msgstr "Nenhuma menção."
@@ -14576,8 +14580,8 @@ msgstr "Você deixará de receber mensagens deste canal."
 #~ msgstr "Você:"
 
 #: ../../apps/web/src/home/home-page.tsx
-msgid "You're all caught up"
-msgstr "Você está em dia"
+#~ msgid "You're all caught up"
+#~ msgstr "Você está em dia"
 
 #: ../../apps/web/src/sign-in.tsx
 #~ msgid "Your {label} account is not linked to anyone in this workspace yet. Ask an administrator to add you."

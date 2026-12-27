@@ -184,7 +184,7 @@ export const HomePage = (props: { me: () => Me }) => {
               <Show when={!inbox.isPending} fallback={<SkeletonText lines={3} />}>
                 <Show
                   when={waiting().length > 0}
-                  fallback={<Quiet>{t`You're all caught up`}</Quiet>}
+                  fallback={<Quiet>{t`No mentions or replies waiting`}</Quiet>}
                 >
                   <ul aria-label={t`Waiting for you`}>
                     <For each={waiting().slice(0, ROWS)}>

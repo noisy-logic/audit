@@ -81,3 +81,24 @@ export const snippetParts = (snippet: string): ReadonlyArray<SnippetPart> => {
   }
   return parts
 }
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * A result's title and excerpt as they are shown. An excerpt that only repeats the title is left
+ * out, and the words found are marked in the title instead.
+ */
+export const hitTexts = (
+  title: string,
+  snippet: string,
+): { readonly title: ReadonlyArray<SnippetPart>; readonly excerpt: ReadonlyArray<SnippetPart> } => {
+  const parts = snippetParts(snippet)
+  const text = parts.map((part) => part.text).join("")
+  if (!title.includes(text.trim())) return { title: [{ text: title, mark: false }], excerpt: parts }
+  const words = parts.flatMap((part) => (part.mark ? [escapeRegExp(part.text)] : []))
+  if (words.length === 0) return { title: [{ text: title, mark: false }], excerpt: [] }
+  const marked = title
+    .split(new RegExp(`(${words.join("|")})`))
+    .map((piece, index) => ({ text: piece, mark: index % 2 === 1 }))
+  return { title: marked.filter((part) => part.text !== ""), excerpt: [] }
+}
