@@ -33,6 +33,7 @@ export default defineConfig({
           { text: "Components", link: "/admin/components" },
           { text: "Sign-in", link: "/admin/sign-in" },
           { text: "Calendar", link: "/admin/calendar" },
+          { text: "AI assistant", link: "/admin/assistant" },
           { text: "GitHub", link: "/admin/github" },
         ],
       },
@@ -56,6 +57,7 @@ export default defineConfig({
         items: [
           { text: "Writing a component", link: "/components/" },
           { text: "Example: Calendar", link: "/components/calendar" },
+          { text: "Example: Assistant", link: "/components/assistant" },
           { text: "Interface kit", link: "/components/kit" },
         ],
       },

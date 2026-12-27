@@ -1,8 +1,10 @@
 # AI assistant
 
-AI is **off** until an admin enables it, then turns on features one by one. A user can use AI only
-if their workspace role is in the allowed roles (default: owner, admin, member; guests are excluded)
-and a default provider is configured.
+The assistant is a component that comes with the server: the owner turns it on, and an admin then
+enables AI and turns on features one by one (see the [admin guide](../admin/assistant.md)). A user
+can use AI only if their workspace role is in the allowed roles (default: owner, admin, member;
+guests are excluded) and a default provider is configured. Its conversations are at
+`/x/assistant/`, and your own settings at `/x/assistant/settings`.
 
 When AI is enabled, text needed for each request is sent to the provider the admin configured. See
 [security model](/security#ai-data-handling).
@@ -43,7 +45,7 @@ answer stays Markdown, and the assistant is told to prefer plain text for short 
   information and the same wikilinks, so a pasted or inserted answer keeps its references and
   backlinks. Exports and the history sent back to the model use the same text version.
 
-Generated answers are on by default. Turn them off for yourself in **Settings → Assistant**; your
+Generated answers are on by default. Turn them off for yourself in your assistant settings; your
 answers, including earlier ones, are then shown as text and the instructions for blocks are no
 longer sent to the provider. When an admin turns them off for the workspace, the switch is disabled
 and says why.
@@ -63,7 +65,7 @@ Write tools never change data directly. They create a **proposal**:
 Proposals appear as pending. Approve to run the change with your permissions, or reject it.
 Proposals expire after 24 hours. You receive an inbox notification when a proposal is created.
 
-Two tools can be approved automatically if you turn them on in **Settings → Assistant**
+Two tools can be approved automatically if you turn them on in your assistant settings
 (**Changes without review**): `link_entities` and `draft_message`. All other tools always need your approval.
 
 ## Links the assistant writes
@@ -91,8 +93,26 @@ document edit checks the links again with your permissions.
 
 ## Digest
 
-Each project may opt in to a weekly digest. It is posted to the project's public channel on Monday
-at 09:00 UTC, covering the last seven days, and is marked as generated.
+Someone who may change a project's settings can turn on its weekly digest, and choose one of the
+project's channels for it (by default the project's own). It is posted on Monday at 09:00 UTC,
+covering the last seven days, written by the assistant for that person and marked as the
+assistant's. It holds only tasks every reader of the channel may read; a week where none of them
+changed posts nothing.
+
+Turning it on gives the assistant a delegation to post for you, listed with your other
+delegations. The digest stops, and you get a notification saying why, when you revoke that
+delegation, lose the right to change the project's settings or to read the channel, or the channel
+is gone.
+
+## Doc upkeep
+
+Doc upkeep is yours to turn on, in your assistant settings; it is off until you do. While it is
+on, when a task or message one of your docs links to changes, the assistant reviews that doc (once
+things are quiet for a minute) and suggests fixes to text that no longer matches. Your docs are
+those you edited last, or own when nobody edited them since. Each suggestion shows as the
+assistant's comment on the quoted passage; one inside a single paragraph also reaches you as a
+proposal, and accepting it changes only that paragraph. A passage is suggested once. Turning it on
+gives the assistant a delegation; turning it off or revoking the delegation stops it.
 
 ## Usage budget
 

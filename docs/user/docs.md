@@ -323,9 +323,9 @@ dialog; nothing changes until you copy or apply them. **Link unlinked mentions**
 the mentions listed in the doc's unlinked-mentions section into links; see
 [AI assistant](./assistant.md#one-shot-actions).
 
-When the document upkeep feature is on, linked tasks, messages and events that change can produce
-suggested text fixes as AI-tagged comments. The person who last edited the doc also gets each fix
-as a proposal aimed at the block (paragraph, heading, list item) holding the quoted text, by its
-block id. Approving it changes that block only; if the block was edited or deleted since, approval
-answers that the paragraph changed and nothing is written. Once the edit is applied, its suggestion
-comment is resolved.
+When you turn on [doc upkeep](./assistant.md#doc-upkeep) for yourself, linked tasks and messages
+that change can produce suggested text fixes in your docs, as the assistant's comments. A fix
+inside one paragraph also reaches you as a proposal for that paragraph, by its block id. Approving
+it changes that paragraph only; if it was edited or deleted since, approval answers that the
+paragraph changed and nothing is written. Once the edit is applied, its suggestion comment is
+resolved.

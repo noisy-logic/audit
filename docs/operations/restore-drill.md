@@ -39,7 +39,9 @@ It runs two upgrades and exits 0 when both pass.
    - who sees what: for each person, which items show their title, which open, and which projects, channels, calendars, docs and events they list;
    - every link with its source and target, and the backlinks of the probed items;
    - the order of docs in every tree;
-   - the AI provider's sealed key still opens (a local mock provider answers only that key, on port 47821);
+   - the assistant's data (`scripts/upgrade-fixture/assistant.ts`): every conversation, message, proposal, setting, preference, usage row, provider and passage, and the proposals' notifications, read column by column, equal what v2.1.0 kept; the provider key is the assistant's secret now; after the first start, a passage whose text the rebuild changed waits for its vector and every other keeps it;
+   - no request reaches a provider through restore, migration and first start; the sealed key then still opens when the admin tests the provider (a local mock provider answers only that key, on port 47821);
+   - from raw restores of the fixture: digests move with their channel and a delegation, one whose project lost its channel stops and its person is told, an upkeep comment and a digest message become the assistant's; a workspace that never used AI keeps the assistant off and loses nothing; the assistant's first migration makes the schema its move left;
    - the audit log verifies, through `audit trail verify` and the API;
    - the sign-in credentials v2.1.0 issued (`auth.json`: TOTP secrets, backup codes, a passkey's key, a trusted-device cookie, a reset link, a session cookie), through the HTTP API: password plus TOTP signs in; an unused backup code works once and the one used in v2.1.0 never; the passkey signs in; TOTP turns off and on again; the trusted device skips the second step and counts as one; the reset link sets a new password once; a v2.1.0 session cookie no longer signs in; the deactivated person, who holds all of these, gets in by none of them;
    - after `audit rotate-secret` to a new `AUDIT_SECRET_KEY`: TOTP, the passkey and the sealed AI key still work, and the trusted device is asked for the second step again (its cookie was signed with the old key).
@@ -96,7 +98,7 @@ Both print a one-time password link that is valid for 24 hours. `create-owner` c
 
 ```sh
 audit reindex   # rebuilds the search index and prints the number of entries updated
-audit reembed   # queues embedding for every item; the running server processes the queue
+audit component assistant reembed   # queues embedding for every item; the running server processes the queue
 ```
 
 ## CI
