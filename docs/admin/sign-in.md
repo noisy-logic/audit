@@ -56,7 +56,7 @@ For a company that runs [Better Auth](https://www.better-auth.com) for its own s
    - **Mail and password here** (on by default): people type them into this app's form and the
      app passes them to their `/sign-in/email`. Their two-factor (`/two-factor/verify-totp`,
      backup codes) is asked here as the second step.
-   - **Their site's session** (`sharedSession`): offers "Continue with your <site> session" when
+   - **Their site's session** (`sharedSession`): offers "Continue with your \<site\> session" when
      both run under one parent domain and their cookie is set for it (`crossSubDomainCookies`).
      Name the button (`siteName`). For confirming it is you, give their **sign-in page**. People
      see whom their session signs in as and confirm it: any host of the parent domain can set that
