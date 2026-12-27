@@ -70,6 +70,10 @@ breaks a link.
 - `[[@name]]` links to a person, `[[~name]]` to a channel, and a title with a file extension
   (`[[report.pdf]]`) to a file. A doc title starting with `@` or `~` is written with a backslash
   before it.
+- A folder is written with a `/` after its name, `[[Guides/]]`, and a project the same way,
+  `[[engineering/]]`: Obsidian links no folder, and this form keeps a folder link a folder link
+  through a vault export and import. A doc title that ends in `/` is written with a backslash
+  before it.
 - Imported without the lossless comment, a wikilink is unresolved: it has no target id, and the
   anchor holds the heading text until links are resolved.
 - The lossless comment is `<!--audit:` type `:` id `#` anchor `-->`. The id is empty for an
@@ -81,14 +85,17 @@ breaks a link.
 A project is named by its address, its slug (`engineering` for a project called Engineering). A
 task is named as on GitHub, everything else in a project by a path:
 
-| Written                                           | Means                                                                                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `engineering#34`                                  | task 34 of the project `engineering`, anywhere                                                                           |
-| `#34`                                             | task 34 of the project the text belongs to (a doc, task, comment or the project's channel); plain text outside a project |
-| `[[engineering#34\|text]]`, `![[engineering#34]]` | the same task with its own text, and embedded                                                                            |
-| `[[engineering/Onboarding]]`                      | the doc or event called Onboarding in the project, at any depth                                                          |
-| `[[engineering/Guides/Onboarding]]`               | the same with its folders, needed when the short form names two                                                          |
-| `[[Onboarding]]`                                  | a doc of that title: in the same folder first, then in the same project, then anywhere you can see                       |
+| Written                                                       | Means                                                                                                                    |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `engineering#34`                                              | task 34 of the project `engineering`, anywhere                                                                           |
+| `#34`                                                         | task 34 of the project the text belongs to (a doc, task, comment or the project's channel); plain text outside a project |
+| `[[engineering#34\|text]]`, `![[engineering#34]]`             | the same task with its own text, and embedded                                                                            |
+| `[[engineering/Onboarding]]`                                  | the doc, folder, file or event called Onboarding in the project, at any depth                                            |
+| `[[engineering/Guides/Onboarding]]`                           | the same with its folders, needed when the short form names two                                                          |
+| `[[engineering/Guides/]]`, `[[Guides/]]`                      | only a folder                                                                                                            |
+| `[[engineering/budget.xlsx]]`, `![[engineering/diagram.png]]` | a file, linked and embedded                                                                                              |
+| `[[engineering]]`, `[[engineering/]]`                         | the project itself (`[[engineering]]` only when no doc, as below, has that name)                                         |
+| `[[Onboarding]]`                                              | a doc of that title: in the same folder first, then in the same project, then anywhere you can see                       |
 
 - In running text a ref follows a space, the start of a line, an opening bracket or quote, and no
   letter, digit, `_`, `-`, `/` or `#` comes right after its number. `owner/repo#34` is GitHub's and
@@ -103,6 +110,35 @@ task is named as on GitHub, everything else in a project by a path:
   heading `34` of the doc `engineering`, as in Obsidian.
 - `[[a/b]]` is first a doc whose whole title is `a/b`, then `b` in the project `a`, then `b` in a
   folder `a`, as Obsidian reads a path.
+
+When several kinds of things share a name, the first kind that has one wins, in this order, so a
+link means what Obsidian makes of the same text:
+
+| The name, as written                                   | Looked for as, in order                                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| with a file extension other than `.md` (`budget.xlsx`) | file, doc, folder, event or component item                                      |
+| any other name (`Guides`, `engineering`)               | doc (by title or alias), project (by its slug), folder, event or component item |
+| ending in `/` (`Guides/`, `engineering/`)              | project (by its slug), folder                                                   |
+
+- Obsidian links notes and attachments, never folders: a doc comes before a folder of the same name
+  and an attachment before a note, as in Obsidian.
+- After `engineering/` each kind is looked for in that project first, at any depth, then as
+  Obsidian reads the whole text as a path. Before the kinds, a doc whose whole title is the text
+  comes first.
+- Within one kind the closest wins (the same folder, then the same project, then the shortest
+  path; inside a named project two are never closer than each other). Two as close leave the link
+  unresolved, and no later kind is tried: on import the report lists it as ambiguous, and opening
+  the link says that several things have the name and asks for a longer one.
+- A file sits where the doc it is attached to sits.
+- An event, or an item of a component's type, answers to its name only when its component says so:
+  a component registers its type with `named` and `namedByTitle` (the calendar does for events), and
+  its items then come last, in the order the components started. Two items of one type with the
+  name are ambiguous.
+- Only what you can see answers. A folder or file you cannot see, or one in a project you cannot
+  see, is never matched, so a link names nothing hidden and says nothing about it.
+- Backlinks and the graph count folders and files like any linked item, and backlinks a project
+  too. A link stores the target's id, so renaming or moving a folder, a file's doc or a project
+  keeps it working, and a deleted one shows as deleted until it is restored.
 - Projects you may not see answer as if they did not exist.
 - Inside its own project an item is shown short (`#34`, `Onboarding`), elsewhere long
   (`engineering#34`, `engineering/Onboarding`).
