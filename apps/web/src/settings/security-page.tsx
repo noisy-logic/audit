@@ -25,8 +25,11 @@ import {
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import KeyRound from "lucide-solid/icons/key-round"
-import { createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js"
+import { createSignal, createUniqueId, For, lazy, Match, Show, Suspense, Switch } from "solid-js"
 import { applyChange, SettingsScreen, usePending } from "./frame.tsx"
+
+/** The QR code and its library load only on the step that shows them. */
+const TotpQr = lazy(() => import("./totp-qr.tsx"))
 
 /**
  * Security: the password, an authenticator app and passkeys (where the sign-in provider lets the
@@ -292,14 +295,25 @@ const TwoFactorSection = (props: { base: string; enabled: boolean }) => {
               {(verify) => (
                 <>
                   <p class="text-base text-fg">
-                    {t`In your authenticator app, add an account with this key, or open the link on this device.`}
+                    {t`Scan the code with your authenticator app, or add an account there with the key. On this device, open the link instead.`}
                   </p>
-                  <code class="rounded-md bg-fill px-3 py-2 font-mono text-base break-all select-all">
-                    {totpSecret(verify().uri)}
-                  </code>
-                  <a class="text-base text-accent underline" href={verify().uri}>
-                    {t`Open in authenticator app`}
-                  </a>
+                  <div class="flex flex-col items-start gap-4 sm:flex-row">
+                    <Suspense fallback={<div class="size-40 shrink-0 rounded-md bg-fill" />}>
+                      <TotpQr
+                        uri={verify().uri}
+                        label={t`QR code holding the key shown beside it`}
+                      />
+                    </Suspense>
+                    <div class="flex min-w-0 flex-1 flex-col gap-2">
+                      <span class="text-sm text-fg-subtle">{t`Key`}</span>
+                      <code class="rounded-md bg-fill px-3 py-2 font-mono text-base break-all select-all">
+                        {totpSecret(verify().uri)}
+                      </code>
+                      <a class="text-base text-accent underline" href={verify().uri}>
+                        {t`Open in authenticator app`}
+                      </a>
+                    </div>
+                  </div>
                   <Field label={t`Code from the app`} error={error()}>
                     <Input
                       inputmode="numeric"
