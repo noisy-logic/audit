@@ -606,6 +606,8 @@ test("two projects of one name are told apart by their address, also when deleti
       .getByRole("button", { name: `More actions: ${name} /p/${slug}`, exact: true })
       .click()
     await page.getByRole("menuitem", { name: "Pin to the sidebar", exact: true }).click()
+  }
+  for (const slug of [first.slug, second.slug]) {
     await expect(
       sidebar.getByRole("link", { name: `${name} /p/${slug}`, exact: true }),
     ).toBeVisible()
