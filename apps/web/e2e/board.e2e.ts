@@ -109,7 +109,7 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
   const card = todo
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: title, exact: true }) })
-  const grip = card.getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
+  const grip = card.getByRole("button", { name: /^Drag #\d+$/ })
   const gripName = (await grip.getAttribute("aria-label")) ?? ""
   const taskName = gripName.replace("Drag ", "")
 
@@ -252,9 +252,9 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   // Tab goes from the focused card to its own grip and menu, then leaves the cards. The select
   // box joins them only while a selection is being made.
   await page.keyboard.press("Tab")
-  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Drag [A-Z]+-\d+$/)
+  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Drag #\d+$/)
   await page.keyboard.press("Tab")
-  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Actions for [A-Z]+-\d+$/)
+  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Actions for #\d+$/)
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).not.toHaveAttribute("data-card-title", "")
 
@@ -382,7 +382,7 @@ test("someone else's move during a keyboard drag shows at once, and the drag sti
     const card = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: mine, exact: true }) })
-    const grip = card.getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
+    const grip = card.getByRole("button", { name: /^Drag #\d+$/ })
     const taskName = ((await grip.getAttribute("aria-label")) ?? "").replace("Drag ", "")
     await grip.focus()
     await page.keyboard.press("Space")
@@ -517,11 +517,12 @@ test("a task on a board shared alone opens by its id, its project named only as 
   const someone = await anotherMember(page, browser)
   try {
     const me = await api<{ userId: string }>(someone.context.request, "GET", "/api/me")
-    await api(page.request, "POST", `/api/boards/${board.boardId}/access`, {
-      principalType: "user",
-      principalId: me.userId,
-      role: "viewer",
+    // The grant answers no content.
+    const granted = await page.request.post(`/api/boards/${board.boardId}/access`, {
+      data: { principalType: "user", principalId: me.userId, role: "viewer" },
+      headers: { origin: BASE_URL },
     })
+    expect(granted.ok()).toBe(true)
     const reader = someone.page
     await reader.goto(`/t/${task.id}`)
     await expect(reader.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title)
@@ -549,7 +550,8 @@ test("the palette finds a task by its ref, and by its number inside its project"
   const found = page.getByRole("option", { name: new RegExp(title) })
 
   await page.goto("/projects")
-  await page.keyboard.press("ControlOrMeta+k")
+  await expect(page.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible()
+  await page.locator("body").press("ControlOrMeta+k")
   await search.fill(task.ref)
   await expect(found).toBeVisible()
   await expect(found).toContainText(task.ref)
@@ -561,7 +563,7 @@ test("the palette finds a task by its ref, and by its number inside its project"
   await expect(
     page.getByRole("button", { name: `Actions for #${task.number}`, exact: true }),
   ).toBeVisible()
-  await page.keyboard.press("ControlOrMeta+k")
+  await page.locator("body").press("ControlOrMeta+k")
   await search.fill(`#${task.number}`)
   await expect(found).toBeVisible()
   await found.click()
@@ -1368,7 +1370,7 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
   // "Move to" from the card's menu: said, and focus stays on the card in its new column.
   const card = page.getByRole("button", { name: "Plain 0", exact: true })
   await card.focus()
-  await page.getByRole("button", { name: `Actions for ${slug}-1`, exact: true }).focus()
+  await page.getByRole("button", { name: "Actions for #1", exact: true }).focus()
   await page.keyboard.press("Enter")
   await page.getByRole("menuitem", { name: "Move to", exact: true }).press("ArrowRight")
   await page.getByRole("menuitem", { name: last, exact: true }).press("Enter")
