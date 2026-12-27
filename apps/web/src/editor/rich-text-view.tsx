@@ -10,8 +10,18 @@ import { cx } from "@audit/kit/recipes.ts"
 import { externalAddresses } from "@audit/web-core/editor/link-cards"
 import { followLink, linkTarget } from "@audit/web-core/links"
 import { useNavigate } from "@tanstack/solid-router"
-import { createMemo, createUniqueId, For, Match, Show, Switch, type JSX } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import {
+  createContext,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  onCleanup,
+  Show,
+  untrack,
+  useContext,
+  type JSX,
+} from "solid-js"
+import { insert } from "solid-js/web"
 import {
   CodeView,
   EmbedBlock,
@@ -75,50 +85,41 @@ const MARK_TAGS: Readonly<Record<string, string>> = {
   highlight: "mark",
 }
 
-/** Text in its marks, the link outermost so the whole styled run is one link. */
-const Text = (props: { readonly node: JsonNode }) => {
-  const styled = (index: number): JSX.Element => {
-    const marks = props.node.marks ?? []
-    if (index >= marks.length) return props.node.text ?? ""
+/**
+ * Text in its marks, the link outermost so the whole styled run is one link. Built once: stored
+ * text never changes in place (an edit brings new nodes), so nothing here follows anything.
+ */
+const renderText = (node: JsonNode): JSX.Element => {
+  const marks = node.marks ?? []
+  let styled: JSX.Element = node.text ?? ""
+  for (let index = marks.length - 1; index >= 0; index--) {
     const mark = marks[index]
-    // An open comment's highlight, drawn as the editor's (`editor/comments-anchor`).
-    if (mark?.type === "comment")
-      return (
-        <span class="rounded-sm bg-warning-tint" data-comment-id={String(mark.attrs?.["id"] ?? "")}>
-          {styled(index + 1)}
-        </span>
-      )
-    const tag = MARK_TAGS[mark?.type ?? ""]
-    return tag === undefined ? (
-      styled(index + 1)
-    ) : (
-      <Dynamic component={tag}>{styled(index + 1)}</Dynamic>
-    )
+    // An open comment is drawn as the editor highlights it (`editor/comments-anchor`).
+    const tag = mark?.type === "comment" ? "span" : MARK_TAGS[mark?.type ?? ""]
+    if (tag === undefined) continue
+    const element = document.createElement(tag)
+    if (mark?.type === "comment") {
+      element.className = "rounded-sm bg-warning-tint"
+      element.dataset["commentId"] = String(mark.attrs?.["id"] ?? "")
+    }
+    element.append(styled as Node | string)
+    styled = element
   }
-  const href = () => {
-    const link = props.node.marks?.find((mark) => mark.type === "link")
-    const value = link?.attrs?.["href"]
-    return typeof value === "string" ? value : undefined
-  }
-  return (
-    <Show when={href()} fallback={styled(0)}>
-      {(link) => <RichLink href={link()}>{styled(0)}</RichLink>}
-    </Show>
-  )
+  const href = marks.find((mark) => mark.type === "link")?.attrs?.["href"]
+  return typeof href === "string" ? <RichLink href={href}>{styled}</RichLink> : styled
 }
 
 /** A checklist item in the editor's markup; its read-only box is named by the item's text. */
-const TaskItem = (props: { readonly node: JsonNode; readonly variant: RichTextVariant }) => {
+const renderTaskItem = (node: JsonNode, variant: RichTextVariant): JSX.Element => {
   const id = createUniqueId()
-  const checked = () => attr(props.node, "checked") === true
+  const checked = attr(node, "checked") === true
+  const children = renderNodes(childrenOf(node), variant)
   return (
-    <li data-type="taskItem" data-checked={checked() ? "true" : "false"}>
+    <li data-type="taskItem" data-checked={checked ? "true" : "false"}>
       <span data-task-check="">
-        <input type="checkbox" checked={checked()} disabled aria-labelledby={id} />
+        <input type="checkbox" checked={checked} disabled aria-labelledby={id} />
       </span>
-      <div id={id}>
-        <Nodes nodes={childrenOf(props.node)} variant={props.variant} />
-      </div>
+      <div id={id}>{children}</div>
     </li>
   )
 }
@@ -128,21 +129,21 @@ const cellSpan = (node: JsonNode, name: string) => {
   return typeof value === "number" && Number.isInteger(value) && value > 1 ? value : undefined
 }
 
-const Nodes = (props: {
-  readonly nodes: ReadonlyArray<JsonNode>
-  readonly variant: RichTextVariant
-}) => <For each={props.nodes}>{(node) => <Node node={node} variant={props.variant} />}</For>
+const renderNodes = (nodes: ReadonlyArray<JsonNode>, variant: RichTextVariant): JSX.Element =>
+  nodes.map((node) => renderNode(node, variant))
 
-const Node = (props: {
-  readonly node: JsonNode
-  readonly variant: RichTextVariant
-}): JSX.Element => {
-  const node = () => props.node
-  const children = () => <Nodes nodes={childrenOf(props.node)} variant={props.variant} />
-  const text = (name: string, fallback = "") => stringAttr(props.node, name) || fallback
+/**
+ * One node and what it holds, drawn once as plain elements: a list draws dozens of messages at a
+ * time, and a component with a computation for every node (and every possible type of it) was
+ * most of their cost. Values are taken into constants before the markup, where the compiler would
+ * otherwise follow each call.
+ */
+const renderNode = (node: JsonNode, variant: RichTextVariant): JSX.Element => {
+  const text = (name: string, fallback = "") => stringAttr(node, name) || fallback
   const optional = (name: string) => text(name) || undefined
+  const nested = () => renderNodes(childrenOf(node), variant)
   const code = () =>
-    childrenOf(props.node)
+    childrenOf(node)
       .map((child) => child.text ?? "")
       .join("")
   const linkAttrs = () => ({
@@ -152,211 +153,244 @@ const Node = (props: {
     alias: optional("alias") ?? null,
     title: text("title"),
   })
-  return (
-    <Switch
-      fallback={
-        <Show when={childrenOf(props.node).length > 0}>
-          <div>{children()}</div>
-        </Show>
-      }
-    >
-      <Match when={node().type === "text"}>
-        <Text node={props.node} />
-      </Match>
-      <Match when={node().type === "paragraph"}>
-        <p>{children()}</p>
-      </Match>
-      <Match when={node().type === "heading"}>
-        <Dynamic
-          component={`h${Math.min(Math.max(Number(attr(props.node, "level")) || 1, 1), 6)}`}
-          id={optional("id")}
-        >
-          {children()}
-        </Dynamic>
-      </Match>
-      <Match when={node().type === "blockquote"}>
-        <blockquote>{children()}</blockquote>
-      </Match>
-      <Match when={node().type === "bulletList"}>
-        <ul>{children()}</ul>
-      </Match>
-      <Match when={node().type === "orderedList"}>
-        <ol start={cellSpan(props.node, "start")}>{children()}</ol>
-      </Match>
-      <Match when={node().type === "listItem"}>
-        <li>{children()}</li>
-      </Match>
-      <Match when={node().type === "taskList"}>
-        <ul data-type="taskList">{children()}</ul>
-      </Match>
-      <Match when={node().type === "taskItem"}>
-        <TaskItem node={props.node} variant={props.variant} />
-      </Match>
-      <Match when={node().type === "codeBlock"}>
-        <Show
-          when={text("language") === "mermaid" && props.variant === "doc" && code().trim() !== ""}
-          fallback={
-            <ComponentBlockView
-              language={text("language")}
-              source={code()}
-              fallback={<CodeView language={text("language")} code={code()} />}
-            />
-          }
-        >
-          <MermaidDiagram source={code()} />
-        </Show>
-      </Match>
-      <Match when={node().type === "horizontalRule"}>
-        <hr />
-      </Match>
-      <Match when={node().type === "hardBreak"}>
-        <br />
-      </Match>
-      <Match when={node().type === "image"}>
-        <Show when={STORED_FILE_SRC.test(text("src"))}>
-          <img src={text("src")} alt={text("alt")} loading="lazy" />
-        </Show>
-      </Match>
-      <Match when={node().type === "table"}>
+  const wrap = (tag: string) => {
+    const element = document.createElement(tag)
+    insert(element, nested())
+    return element
+  }
+  switch (node.type) {
+    case "text":
+      return renderText(node)
+    case "paragraph":
+      return wrap("p")
+    case "heading": {
+      const element = wrap(`h${Math.min(Math.max(Number(attr(node, "level")) || 1, 1), 6)}`)
+      const id = optional("id")
+      if (id !== undefined) element.id = id
+      return element
+    }
+    case "blockquote":
+      return wrap("blockquote")
+    case "bulletList":
+      return wrap("ul")
+    case "orderedList": {
+      const element = wrap("ol")
+      const start = cellSpan(node, "start")
+      if (start !== undefined) element.setAttribute("start", String(start))
+      return element
+    }
+    case "listItem":
+      return wrap("li")
+    case "taskList": {
+      const element = wrap("ul")
+      element.dataset["type"] = "taskList"
+      return element
+    }
+    case "taskItem":
+      return renderTaskItem(node, variant)
+    case "codeBlock": {
+      const language = text("language")
+      const source = code()
+      return language === "mermaid" && variant === "doc" && source.trim() !== "" ? (
+        <MermaidDiagram source={source} />
+      ) : (
+        <ComponentBlockView
+          language={language}
+          source={source}
+          fallback={<CodeView language={language} code={source} />}
+        />
+      )
+    }
+    case "horizontalRule":
+      return document.createElement("hr")
+    case "hardBreak":
+      return document.createElement("br")
+    case "image": {
+      const src = text("src")
+      const alt = text("alt")
+      return STORED_FILE_SRC.test(src) ? <img src={src} alt={alt} loading="lazy" /> : null
+    }
+    case "table": {
+      const rows = nested()
+      return (
         <div class="rich-table">
           <table>
-            <tbody>{children()}</tbody>
+            <tbody>{rows}</tbody>
           </table>
         </div>
-      </Match>
-      <Match when={node().type === "tableRow"}>
-        <tr>{children()}</tr>
-      </Match>
-      <Match when={node().type === "tableHeader" || node().type === "tableCell"}>
-        <Dynamic
-          component={node().type === "tableHeader" ? "th" : "td"}
-          colSpan={cellSpan(props.node, "colspan")}
-          rowSpan={cellSpan(props.node, "rowspan")}
-        >
-          {children()}
-        </Dynamic>
-      </Match>
-      <Match when={node().type === "callout"}>
-        <aside
-          data-callout=""
-          data-type={text("type", "note")}
-          data-title={optional("title")}
-          data-foldable={attr(props.node, "foldable") === true ? "" : undefined}
-          data-folded={
-            attr(props.node, "foldable") === true && attr(props.node, "folded") === true
-              ? ""
-              : undefined
-          }
-        >
-          {children()}
-        </aside>
-      </Match>
-      <Match when={node().type === "mention"}>
-        <MentionChip id={text("id")} type={text("type")} label={text("label", text("id"))} />
-      </Match>
-      <Match when={node().type === "wikilink"}>
-        <WikilinkChip attrs={linkAttrs()} />
-      </Match>
-      <Match when={node().type === "tag"}>
-        <TagChip path={text("path")} />
-      </Match>
-      <Match when={node().type === "taskEmbed"}>
-        <Show
-          when={props.variant === "doc"}
-          fallback={
-            <p>
-              <MentionChip id={text("taskId")} type="task" label={text("taskId")} />
-            </p>
-          }
-        >
-          <TaskEmbedCard taskId={text("taskId")} />
-        </Show>
-      </Match>
-      <Match when={node().type === "fileAttachment"}>
-        <FileAttachmentCard
-          fileId={text("fileId")}
-          name={text("name", "file")}
-          size={Number(attr(props.node, "size") ?? 0) || 0}
-        />
-      </Match>
-      <Match when={node().type === "embed"}>
-        <Show
-          when={props.variant === "doc"}
-          fallback={
-            <p>
-              <WikilinkChip attrs={{ ...linkAttrs(), alias: null }} />
-            </p>
-          }
-        >
-          <EmbedBlock {...linkAttrs()} renderDoc={(doc) => <RichTextView doc={doc} />} />
-        </Show>
-      </Match>
-      <Match when={node().type === "mathInline" || node().type === "mathBlock"}>
-        <MathTex latex={text("latex")} display={node().type === "mathBlock"} />
-      </Match>
-      <Match when={node().type === "footnoteRef"}>
-        <sup data-footnote-ref="" data-id={optional("id")}>
-          {text("id")}
-        </sup>
-      </Match>
-      <Match when={node().type === "footnotes"}>
-        <section data-footnotes="">{children()}</section>
-      </Match>
-      <Match when={node().type === "footnote"}>
-        <div data-footnote="" data-id={optional("id")}>
-          {children()}
-        </div>
-      </Match>
-    </Switch>
-  )
+      )
+    }
+    case "tableRow":
+      return wrap("tr")
+    case "tableHeader":
+    case "tableCell": {
+      const element = wrap(node.type === "tableHeader" ? "th" : "td")
+      const colSpan = cellSpan(node, "colspan")
+      const rowSpan = cellSpan(node, "rowspan")
+      if (colSpan !== undefined) element.setAttribute("colspan", String(colSpan))
+      if (rowSpan !== undefined) element.setAttribute("rowspan", String(rowSpan))
+      return element
+    }
+    case "callout": {
+      const element = wrap("aside")
+      const foldable = attr(node, "foldable") === true
+      const title = optional("title")
+      element.dataset["callout"] = ""
+      element.dataset["type"] = text("type", "note")
+      if (title !== undefined) element.dataset["title"] = title
+      if (foldable) element.dataset["foldable"] = ""
+      if (foldable && attr(node, "folded") === true) element.dataset["folded"] = ""
+      return element
+    }
+    case "mention": {
+      const id = text("id")
+      const type = text("type")
+      const label = text("label", id)
+      return <MentionChip id={id} type={type} label={label} />
+    }
+    case "wikilink": {
+      const attrs = linkAttrs()
+      return <WikilinkChip attrs={attrs} />
+    }
+    case "tag": {
+      const path = text("path")
+      return <TagChip path={path} />
+    }
+    case "taskEmbed": {
+      const taskId = text("taskId")
+      return variant === "doc" ? (
+        <TaskEmbedCard taskId={taskId} />
+      ) : (
+        <p>
+          <MentionChip id={taskId} type="task" label={taskId} />
+        </p>
+      )
+    }
+    case "fileAttachment": {
+      const fileId = text("fileId")
+      const name = text("name", "file")
+      const size = Number(attr(node, "size") ?? 0) || 0
+      return <FileAttachmentCard fileId={fileId} name={name} size={size} />
+    }
+    case "embed": {
+      const attrs = linkAttrs()
+      const asLink = { ...attrs, alias: null }
+      return variant === "doc" ? (
+        <EmbedBlock {...attrs} renderDoc={(doc) => <RichTextView doc={doc} />} />
+      ) : (
+        <p>
+          <WikilinkChip attrs={asLink} />
+        </p>
+      )
+    }
+    case "mathInline":
+    case "mathBlock": {
+      const latex = text("latex")
+      const display = node.type === "mathBlock"
+      return <MathTex latex={latex} display={display} />
+    }
+    case "footnoteRef": {
+      const element = document.createElement("sup")
+      const id = optional("id")
+      element.dataset["footnoteRef"] = ""
+      if (id !== undefined) element.dataset["id"] = id
+      element.textContent = text("id")
+      return element
+    }
+    case "footnotes": {
+      const element = wrap("section")
+      element.dataset["footnotes"] = ""
+      return element
+    }
+    case "footnote": {
+      const element = wrap("div")
+      const id = optional("id")
+      element.dataset["footnote"] = ""
+      if (id !== undefined) element.dataset["id"] = id
+      return element
+    }
+    default:
+      return childrenOf(node).length > 0 ? wrap("div") : null
+  }
 }
 
 /**
- * Rich text read-only, in the shared `rich-text` styles. With `linkCards`, outside addresses a
- * link provider recognises get a card under the text.
+ * Inside a group (`RichTextGroup`), its texts share one link menu and one preview renderer instead
+ * of each building its own.
  */
-/** A doc's text inside a link's preview. */
-const renderPreview = (doc: unknown) => <RichTextView doc={doc} variant="compact" />
+const InGroup = createContext(false)
 
+/** A doc's text inside a link's preview: on its own, out of any group (it shows in a portal). */
+const renderPreview = (doc: unknown) => (
+  <InGroup.Provider value={false}>
+    <RichTextView doc={doc} variant="compact" />
+  </InGroup.Provider>
+)
+
+/**
+ * Many texts in a list (a conversation): one link menu and one preview renderer for all of them.
+ * Each text's own were most of what a message cost to draw.
+ */
+export const RichTextGroup = (props: { readonly children: JSX.Element }) => (
+  <ChipMenu>
+    <DocRendererContext.Provider value={renderPreview}>
+      <InGroup.Provider value={true}>{props.children}</InGroup.Provider>
+    </DocRendererContext.Provider>
+  </ChipMenu>
+)
+
+/** How long a text with link cards is on screen before they are asked for (ms). */
+const CARDS_AFTER = 400
+
+/**
+ * Rich text read-only, in the shared `rich-text` styles. With `linkCards`, outside addresses a
+ * link provider recognises get a card under the text, once the text has been on screen for a
+ * moment: a list scrolled through quickly asks for none.
+ */
 export const RichTextView = (props: {
   readonly doc: unknown
   readonly variant?: RichTextVariant
   readonly linkCards?: boolean
   readonly class?: string
 }) => {
+  const grouped = useContext(InGroup)
   const root = createMemo(() => (isJsonNode(props.doc) ? props.doc : null))
+  const [settled, setSettled] = createSignal(false)
+  if (untrack(() => props.linkCards) === true) {
+    const timer = window.setTimeout(() => setSettled(true), CARDS_AFTER)
+    onCleanup(() => window.clearTimeout(timer))
+  }
   const addresses = createMemo(
-    () => (props.linkCards === true ? externalAddresses(props.doc) : []),
+    () => (settled() && props.linkCards === true ? externalAddresses(props.doc) : []),
     [],
     {
       equals: (a, b) => a.length === b.length && a.every((address, index) => address === b[index]),
     },
   )
-  return (
+  const view = (
     <Show when={root()}>
       {(doc) => (
-        <ChipMenu>
-          <DocRendererContext.Provider value={renderPreview}>
-            <div>
-              <div
-                class={cx(
-                  "rich-text text-base",
-                  props.variant === "compact" && "rich-text-compact",
-                  props.class,
-                )}
-              >
-                <Nodes nodes={childrenOf(doc())} variant={props.variant ?? "doc"} />
-              </div>
-              <Show when={addresses().length > 0}>
-                <LinkCards
-                  addresses={addresses()}
-                  variant={props.variant === "compact" ? "inline" : "card"}
-                />
-              </Show>
-            </div>
-          </DocRendererContext.Provider>
-        </ChipMenu>
+        <div>
+          <div
+            class={cx(
+              "rich-text text-base",
+              props.variant === "compact" && "rich-text-compact",
+              props.class,
+            )}
+          >
+            {renderNodes(childrenOf(doc()), props.variant ?? "doc")}
+          </div>
+          <Show when={addresses().length > 0}>
+            <LinkCards
+              addresses={addresses()}
+              variant={props.variant === "compact" ? "inline" : "card"}
+            />
+          </Show>
+        </div>
       )}
     </Show>
   )
+  // A context, read once: whether the text is in a group never changes for it.
+  // oxlint-disable-next-line solid/components-return-once
+  return grouped ? view : <RichTextGroup>{view}</RichTextGroup>
 }
