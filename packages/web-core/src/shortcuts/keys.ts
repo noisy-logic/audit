@@ -53,7 +53,12 @@ const followTyping = (event: KeyboardEvent) => {
   if (MODIFIERS[event.key] === true) return
   const target = event.target
   if (target instanceof Element && target.closest(FIELD) !== null) {
-    typing = { field: target, at: event.timeStamp, lost: false }
+    // Escape, Enter and Tab leave or close the field on purpose (the palette, a dialog): what is
+    // pressed after them is meant for the page.
+    typing =
+      event.key === "Escape" || event.key === "Enter" || event.key === "Tab"
+        ? undefined
+        : { field: target, at: event.timeStamp, lost: false }
     return
   }
   const bare = target === document.body || target === document.documentElement

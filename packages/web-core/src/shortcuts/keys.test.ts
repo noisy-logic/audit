@@ -38,6 +38,18 @@ describe("letters typed into a field that goes away", () => {
     expect(ran).toEqual(["n"])
   })
 
+  test("a field closed with Escape hands the next keys to the page", () => {
+    const ran = shortcuts()
+    const field = document.body.appendChild(document.createElement("input"))
+    field.focus()
+    press(field, "z")
+    // Escape closes the palette the field was in: it goes, and focus with it.
+    press(field, "Escape")
+    field.remove()
+    for (const key of ["g", "p"]) press(document.body, key)
+    expect(ran).toEqual(["g p"])
+  })
+
   test("a field still there that was left on purpose hands the next key to the page", () => {
     const ran = shortcuts()
     const field = document.body.appendChild(document.createElement("input"))
