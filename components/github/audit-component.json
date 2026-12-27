@@ -14,7 +14,7 @@
   "engines": { "audit": ">=2.1.0 <4" },
   "server": "dist/server.js",
   "migrations": "migrations",
-  "permissions": ["members.read", "content.read", "network", "secrets"],
+  "permissions": ["members.read", "content.read", "content.write", "network", "secrets"],
   "contributes": {
     "permissions": [
       {
@@ -35,6 +35,69 @@
       }
     ],
     "settings": {
+      "project": [
+        {
+          "key": "move_on_finish",
+          "label": {
+            "en": "Move the task when its issue or pull request is closed or merged",
+            "es": "Mover la tarea cuando su issue o pull request se cierre o se fusione",
+            "pt-BR": "Mover a tarefa quando a issue ou o pull request for fechado ou mesclado"
+          },
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "finish_column",
+          "label": { "en": "Move it to", "es": "Moverla a", "pt-BR": "Movê-la para" },
+          "help": {
+            "en": "A column of the task's board. Empty: the first column of the done category.",
+            "es": "Una columna del tablero de la tarea. Vacío: la primera columna de la categoría terminada.",
+            "pt-BR": "Uma coluna do quadro da tarefa. Vazio: a primeira coluna da categoria concluída."
+          },
+          "type": "string",
+          "default": ""
+        },
+        {
+          "key": "move_on_reopen",
+          "label": {
+            "en": "Move it back when the item is reopened",
+            "es": "Devolverla cuando el elemento se reabra",
+            "pt-BR": "Voltar a tarefa quando o item for reaberto"
+          },
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "wait_for_all",
+          "label": {
+            "en": "Only when every tracked item is finished",
+            "es": "Solo cuando todos los elementos seguidos terminen",
+            "pt-BR": "Só quando todos os itens acompanhados terminarem"
+          },
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "follow_title",
+          "label": {
+            "en": "The title follows the first item",
+            "es": "El título sigue al primer elemento",
+            "pt-BR": "O título acompanha o primeiro item"
+          },
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "follow_assignees",
+          "label": {
+            "en": "Assignees follow the first item (people with a linked GitHub account)",
+            "es": "Los responsables siguen al primer elemento (personas con cuenta de GitHub vinculada)",
+            "pt-BR": "Os responsáveis acompanham o primeiro item (pessoas com conta do GitHub vinculada)"
+          },
+          "type": "boolean",
+          "default": false
+        }
+      ],
       "workspace": [
         {
           "key": "enterprise_hosts",
@@ -111,12 +174,22 @@
         "patterns": ["https://*/:owner/:repo", "https://*/:owner/:repo/*"]
       }
     ],
-    "events": { "subscribe": [{ "type": "MembersChanged", "durable": true }] },
+    "events": {
+      "subscribe": [
+        { "type": "MembersChanged", "durable": true },
+        { "type": "TaskChanged", "durable": true }
+      ]
+    },
     "jobs": [
       { "name": "process" },
       { "name": "sync", "schedule": "* * * * *" },
+      { "name": "track", "schedule": "*/10 * * * *" },
       { "name": "lookup" }
     ],
-    "personalData": [{ "table": "accounts", "column": "user_id" }]
+    "personalData": [
+      { "table": "accounts", "column": "user_id" },
+      { "table": "trackers", "column": "user_id" },
+      { "table": "tracked", "column": "tracked_by" }
+    ]
   }
 }

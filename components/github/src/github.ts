@@ -22,6 +22,8 @@ import { Repositories, type Repository } from "./repositories.ts"
 import { registerRoutes } from "./routes.ts"
 import { States } from "./states.ts"
 import { Sync, SYNC_JOB } from "./sync.ts"
+import { Tracking, TRACK_JOB } from "./tracking.ts"
+import { registerTrackingRoutes } from "./tracking-routes.ts"
 import { Visibility } from "./visibility.ts"
 
 /** GitHub sends payloads up to 25 MB. */
@@ -51,6 +53,7 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
     const accounts = new Accounts(host, apps, policy, timings, now, async (userId) => {
       await visibility.forget({ userId })
       await host.links.invalidateViewer(userId, LINK)
+      await tracking.personChanged(userId)
     })
     const visibility = new Visibility(host, apps, accounts, repositories, timings, now, eventsReach)
     const cards = new Cards(
@@ -61,13 +64,16 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
         (await eventsReach(repository)) ? timings.cardWithEventsMs : timings.cardWithoutEventsMs,
       now,
     )
-    const changedHost = async (name: string) => {
-      await visibility.forget({ host: name })
-      await host.links.invalidateViewer("*", LINK)
-    }
+    // Installations changed: everyone's answers about the host go, and tracking looks again.
+    const changedHost = (name: string) => events.everyone(name)
     const installations = new Installations(host, apps, repositories, policy, changedHost)
     const events = new Events(host, apps, accounts, repositories, installations, cards, visibility)
     const sync = new Sync(host, apps, accounts, deliveries, events, timings, now)
+    const tracking = new Tracking(host, apps, accounts, repositories, visibility, policy)
+    events.onItemsChanged((name, repository, numbers, signal) =>
+      tracking.itemsChanged(name, repository, numbers, signal),
+    )
+    events.onAccessChanged((name) => tracking.accessChanged(name))
 
     await policy.load()
     await repositories.load()
@@ -148,9 +154,15 @@ export const createGitHubServer = (options: GitHubOptions = {}): ComponentServer
       "MembersChanged",
       async (event) => {
         await accounts.revokeInactive(event.data.userId)
+        await tracking.personChanged(event.data.userId)
       },
       { durable: true },
     )
+
+    host.jobs.handle(TRACK_JOB, async (data, { signal }) => tracking.run(data, signal))
+    host.events.on("TaskChanged", (event) => tracking.taskChanged(event), { durable: true })
+    host.delegations.onRevoked(({ userId }) => tracking.revoked(userId))
+    registerTrackingRoutes(host, tracking)
 
     registerRoutes({
       host,

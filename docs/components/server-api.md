@@ -199,10 +199,15 @@ that existed before it was installed, so the handler must be idempotent.
   them.
 
 Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`,
-`create`, `update`, `move`, `comment`), `host.docs` (`get`, `create`, `rename`), `host.chat`
-(`get`, `post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
+`columns`, `create`, `update`, `move`, `comment`), `host.docs` (`get`, `create`, `rename`),
+`host.chat` (`get`, `post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
 `host.chat.get` answers a message's channel and the root of the thread it replies in
 (`threadRootId`, `null` for a message that is not a reply).
+
+`host.tasks.columns(userId, boardId)` lists a board's columns in order, each with its `id`, `name`
+and `category` (`backlog`, `todo`, `in_progress`, `done`, `canceled`), or `null` when the person
+may not read the board. Columns are renamed, moved and deleted: keep a column's id only as a
+preference, and look for a column of the category you want when it is gone.
 
 `host.tasks.update` and `move` take an optional `{ reason }` that the task's history shows with
 the change: `{ text, link? }`, where `text` is a localized text that may contain `{link}` and

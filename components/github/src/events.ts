@@ -49,7 +49,19 @@ const KIND_EVENTS: Readonly<Record<string, ReadonlyArray<string>>> = {
   push: ["commit", "file", "repo"],
 }
 
+/** Told when issues or pull requests of a repository may have changed (tracking listens). */
+export type ItemsChanged = (
+  host: string,
+  repository: number,
+  numbers: ReadonlyArray<number>,
+  /** The job's: stops every request to GitHub the listener makes. */
+  signal: AbortSignal,
+) => Promise<void>
+
 export class Events {
+  private readonly listeners: Array<ItemsChanged> = []
+  private readonly accessListeners: Array<(host: string) => Promise<void>> = []
+
   constructor(
     private readonly host: ServerHost,
     private readonly apps: Apps,
@@ -108,12 +120,32 @@ export class Events {
     if (ITEM_EVENTS.has(delivery.event)) {
       const number = payload.issue?.number ?? payload.pull_request?.number
       if (typeof number !== "number") return
-      await this.stale(app.host, repositoryId, { numbers: [number] })
+      await this.itemsChanged(app.host, repositoryId, [number], signal)
       return
     }
     const kinds = KIND_EVENTS[delivery.event]
     if (kinds === undefined) return
     await this.stale(app.host, repositoryId, { kinds })
+  }
+
+  onItemsChanged(listener: ItemsChanged): void {
+    this.listeners.push(listener)
+  }
+
+  /** Told when what people may see on a host may have changed. */
+  onAccessChanged(listener: (host: string) => Promise<void>): void {
+    this.accessListeners.push(listener)
+  }
+
+  /** Issues or pull requests changed: their cards are fetched again, and listeners told. */
+  async itemsChanged(
+    host: string,
+    repository: number,
+    numbers: ReadonlyArray<number>,
+    signal: AbortSignal,
+  ): Promise<void> {
+    await this.stale(host, repository, { numbers })
+    for (const listener of this.listeners) await listener(host, repository, numbers, signal)
   }
 
   /** Cards to fetch again; the host tells the tabs showing them. */
@@ -130,6 +162,7 @@ export class Events {
   async everyone(host: string): Promise<void> {
     await this.visibility.forget({ host })
     await this.host.links.invalidateViewer("*", LINK)
+    for (const listener of this.accessListeners) await listener(host)
   }
 
   /**
@@ -200,5 +233,6 @@ export class Events {
       await this.host.links.invalidate(LINK, keys)
       await this.host.links.invalidateViewer("*", LINK, keys)
     }
+    for (const listener of this.accessListeners) await listener(host)
   }
 }

@@ -1024,6 +1024,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () => (record("tasks", "due", userId, [window]), [] as Array<TaskSummary>)),
     findByKey: async (userId, key) =>
       io(async () => (record("tasks", "findByKey", userId, [key]), null)),
+    columns: async (userId, boardId) =>
+      io(async () => (record("tasks", "columns", userId, [boardId]), null)),
     create: async (acting, input) =>
       io(async () => {
         record("tasks", "create", actingAs(acting), [input])
