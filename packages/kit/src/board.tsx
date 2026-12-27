@@ -112,9 +112,10 @@ export const BoardColumn = (props: BoardColumnProps) => {
           </h2>
           <span
             class={cx(
-              "rounded-full px-1.5 text-xs leading-5",
+              // A plain number beside the name, the same in both themes; past the limit, a red pill.
+              "rounded-full text-xs leading-5",
               strip && "max-md:hidden",
-              over() ? "bg-danger-tint" : "bg-tint",
+              over() && "bg-danger-tint px-1.5",
             )}
           >
             {count()}
