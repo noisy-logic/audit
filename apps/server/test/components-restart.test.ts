@@ -15,6 +15,8 @@ import { buildProbe, client, freePort, signIn } from "./component-helpers.ts"
 let db: TestDatabase
 let running: RunningServer | undefined
 let email: string
+/** The probe's cache folder, named by its package's SHA-256. */
+let probeSha: string
 
 const start = async (components = true) => {
   const port = freePort()
@@ -35,7 +37,10 @@ const stop = async () => {
 beforeAll(async () => {
   db = await makeTestDatabase()
   await mkdir(db.config.componentsDir, { recursive: true })
-  await buildProbe(db.config.componentsDir)
+  const probe = await buildProbe(db.config.componentsDir)
+  probeSha = new Bun.CryptoHasher("sha256")
+    .update(await Bun.file(join(db.config.componentsDir, probe)).bytes())
+    .digest("hex")
   email = (await setupWorkspace(db)).email
 }, 60_000)
 
@@ -52,7 +57,9 @@ test("an installed component runs again after a restart with an empty data folde
   await stop()
 
   const cache = join(db.config.dataDir, "components")
-  expect((await readdir(cache)).length).toBe(1)
+  // The probe's folder beside the bundled graph's, which is on where a workspace exists.
+  const unpacked = await readdir(cache)
+  expect(unpacked).toContain(probeSha)
   await rm(db.config.dataDir, { recursive: true, force: true })
   // The tests keep the bundled folder in the data folder; an image keeps it apart.
   await addBundledComponents(db.config.componentsDir)
@@ -63,10 +70,8 @@ test("an installed component runs again after a restart with an empty data folde
   const notes = await second.api.get("/api/components/probe/notes", second.cookie)
   expect(notes.status).toBe(200)
   expect(await notes.json()).toEqual([{ id: 1, body: "kept in postgres" }])
-  const kept = await readdir(cache)
-  expect(kept).toHaveLength(1)
-  expect(kept[0]).toMatch(/^[0-9a-f]{64}$/)
-  expect((await second.api.get(`/components/probe/${kept[0]}/web.js`, second.cookie)).status).toBe(
+  expect((await readdir(cache)).sort()).toEqual(unpacked.sort())
+  expect((await second.api.get(`/components/probe/${probeSha}/web.js`, second.cookie)).status).toBe(
     200,
   )
   await stop()
@@ -75,17 +80,16 @@ test("an installed component runs again after a restart with an empty data folde
 test("files changed in the cache are replaced from the stored package at the next start", async () => {
   const cache = join(db.config.dataDir, "components")
   const first = await start()
-  const [sha] = await readdir(cache)
   const original = await (
-    await first.api.get(`/components/probe/${sha}/web.js`, first.cookie)
+    await first.api.get(`/components/probe/${probeSha}/web.js`, first.cookie)
   ).text()
   await stop()
-  await Bun.write(join(cache, sha!, "web.js"), "tampered")
-  await Bun.write(join(cache, sha!, "server.js"), "throw new Error('tampered')")
+  await Bun.write(join(cache, probeSha, "web.js"), "tampered")
+  await Bun.write(join(cache, probeSha, "server.js"), "throw new Error('tampered')")
 
   const second = await start()
   expect(
-    await (await second.api.get(`/components/probe/${sha}/web.js`, second.cookie)).text(),
+    await (await second.api.get(`/components/probe/${probeSha}/web.js`, second.cookie)).text(),
   ).toBe(original)
   expect((await second.api.get("/api/components/probe/notes", second.cookie)).status).toBe(200)
   await stop()
