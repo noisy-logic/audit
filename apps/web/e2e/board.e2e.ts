@@ -87,7 +87,8 @@ test("the New project dialog shows the address its name gives and creates the pr
   await page.goto("/projects?new=1")
   const projectDialog = page.getByRole("dialog", { name: "New project", exact: true })
   await projectDialog.getByLabel("Name", { exact: true }).fill(projectName)
-  await expect(projectDialog).toContainText(`/p/${slug}`)
+  // The address is isolated in its sentence (U+2068 … U+2069), so a right-to-left one stays whole.
+  await expect(projectDialog).toContainText(`/p/\u2068${slug}\u2069`)
   await projectDialog.getByRole("button", { name: "Create project", exact: true }).click()
   await expect(projectDialog).toBeHidden()
   await expect(page).toHaveURL(new RegExp(`/p/${slug}/board$`))
