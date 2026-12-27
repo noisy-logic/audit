@@ -51,7 +51,8 @@ const infoFile = process.argv[2]
 if (infoFile === undefined) throw new Error("usage: bun e2e/support/auth-lab.ts <info file>")
 
 const root = join(import.meta.dir, "../../../..")
-const webDist = join(root, "apps/web/dist")
+/** The built web app; the end-to-end run says where, as it may test the one inside an image. */
+const webDist = process.env.E2E_WEB_DIST ?? join(root, "apps/web/dist")
 /** Their password, at every provider: not the app's own, so a sign-in shows which one answered. */
 const THEIRS = "their-password-1"
 const TOTP_SECRET = "JBSWY3DPEHPK3PXP"
