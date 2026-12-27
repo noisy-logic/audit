@@ -101,11 +101,13 @@ export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
       void queryClient.invalidateQueries({ queryKey: keys.mine })
     },
     onError: (error, patch, context) => {
-      // Deleted meanwhile: the task's view asks again, learns it is gone, and says so. Nothing is
-      // written back first, which would show the fields again until that answer.
-      if (errorKind(error) === "notFound")
+      // Deleted meanwhile, or its project closed to this person: the task's view and the project
+      // list ask again, learn which is gone, and say so. Nothing is written back first, which
+      // would show the fields again until that answer.
+      if (errorKind(error) === "notFound") {
         void queryClient.invalidateQueries({ queryKey: keys.task(taskId) })
-      else if (context?.before !== undefined)
+        void queryClient.invalidateQueries({ queryKey: keys.projects, exact: true })
+      } else if (context?.before !== undefined)
         queryClient.setQueryData(keys.task(taskId), context.before)
       // A title keeps what was typed in its field, with this reason beside it.
       if (patch.title !== undefined) return
@@ -121,7 +123,7 @@ export const saveErrorMessage = (error: unknown): string => {
     case "validation":
       return t`That value was not accepted.`
     case "notFound":
-      return t`This task was deleted.`
+      return t`This task was deleted, or you no longer have access to it.`
     case "network":
       return t`Not saved: no connection. It is kept here.`
     default:

@@ -11041,8 +11041,11 @@ msgstr "This task changed elsewhere. The board was refreshed."
 #~ msgid "This task changed while you were editing"
 #~ msgstr "This task changed while you were editing"
 
-#: ../../apps/web/src/tasks/task-loader.tsx
 #: ../web-core/src/tasks/update.ts
+msgid "This task was deleted, or you no longer have access to it."
+msgstr "This task was deleted, or you no longer have access to it."
+
+#: ../../apps/web/src/tasks/task-loader.tsx
 msgid "This task was deleted."
 msgstr "This task was deleted."
 
@@ -11120,7 +11123,7 @@ msgstr "Title"
 #~ msgid "Title (Z to A)"
 #~ msgstr "Title (Z to A)"
 
-#: ../../apps/web/src/tasks/task-detail.tsx
+#: ../../apps/web/src/tasks/task-loader.tsx
 msgid "Title not saved: “{title}”"
 msgstr "Title not saved: “{title}”"
 

@@ -5,6 +5,7 @@ import { link } from "@audit/kit/recipes.ts"
 import { SkeletonText, Skeleton } from "@audit/kit/skeleton"
 import { copyText } from "@audit/web-core/actions/run"
 import { errorKind } from "@audit/web-core/errors"
+import { type Notice, toast } from "@audit/web-core/toast"
 import { keys, taskDetailQuery } from "@audit/web-core/queries"
 import { taskByNumberQuery } from "@audit/web-core/tasks/queries"
 import { t } from "@lingui/core/macro"
@@ -17,6 +18,7 @@ import {
   ErrorBoundary,
   For,
   Match,
+  onCleanup,
   Show,
   Switch,
   type Accessor,
@@ -39,6 +41,17 @@ interface TaskGone {
 export const TaskGoneContext = createContext<TaskGone>({
   gone: () => false,
   keepUnsent: () => undefined,
+})
+
+/**
+ * A title that never reached the server, held in a notice until dismissed. One notice per title:
+ * the field and the "deleted" notice may both hand the same one over as they go.
+ */
+export const unsavedTitleNotice = (title: string): Notice => ({
+  id: `unsaved-title:${title}`,
+  tone: "error",
+  title: t`Title not saved: “${title}”`,
+  duration: Number.POSITIVE_INFINITY,
 })
 
 /** A task while it loads: its title and property rows, in their places. */
@@ -97,6 +110,17 @@ export const TaskLoader = (props: {
     return kind === "notFound" || kind === "forbidden"
   }
   const [unsent, setUnsent] = createSignal<string>()
+  // Gone may mean the whole project closed to this person: the project list asks again, and the
+  // page says "Project not found" in place of the board if so.
+  createEffect(() => {
+    if (gone()) void queryClient.invalidateQueries({ queryKey: keys.projects, exact: true })
+  })
+  // The notice goes (the panel closed, the project gone) with a title it still holds: a last
+  // word, so it is never lost unseen.
+  onCleanup(() => {
+    const title = unsent()
+    if (title !== undefined) toast(unsavedTitleNotice(title))
+  })
   const Back = () => (
     <Link to="/p/$slug/board" params={{ slug: props.project.slug! }} class={link}>
       {t`Back to the board`}

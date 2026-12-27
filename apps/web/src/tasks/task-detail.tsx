@@ -71,7 +71,7 @@ import {
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { RichTextView } from "./rich-text-view.tsx"
-import { TaskGoneContext } from "./task-loader.tsx"
+import { TaskGoneContext, unsavedTitleNotice } from "./task-loader.tsx"
 import { TaskRef } from "./task-ref.tsx"
 
 export interface TaskDetailProps {
@@ -486,10 +486,14 @@ const TitleField = (props: {
         else base = title
       },
       (error: unknown) => {
-        // Gone with the task: the notice in the task's place holds the title already.
-        if (left) return taskGone.gone() ? undefined : offerAgain(title, send, error)
+        if (left) return offerAgain(title, send, error)
         if (sending() === title) setSending(undefined)
-        setFailed(saveErrorMessage(error))
+        // Not found: the task or its project went away, and Enter would fail the same way.
+        setFailed(
+          errorKind(error) === "notFound"
+            ? saveErrorMessage(error)
+            : `${saveErrorMessage(error)} ${t`What you typed is kept; press Enter to try again.`}`,
+        )
       },
     )
   }
@@ -545,11 +549,7 @@ const TitleField = (props: {
         }}
       />
       <Show when={failed()}>
-        {(reason) => (
-          <FieldError id={`${titleId}-error`}>
-            {reason()} {t`What you typed is kept; press Enter to try again.`}
-          </FieldError>
-        )}
+        {(reason) => <FieldError id={`${titleId}-error`}>{reason()}</FieldError>}
       </Show>
       <Show
         when={!props.online && (unsaved() || sending() !== undefined) && failed() === undefined}
@@ -592,10 +592,8 @@ const offerAgain = (
   error: unknown,
 ): void =>
   toast({
-    tone: "error",
-    title: t`Title not saved: “${title}”`,
+    ...unsavedTitleNotice(title),
     description: saveErrorMessage(error),
-    duration: Number.POSITIVE_INFINITY,
     ...(errorKind(error) === "notFound"
       ? {}
       : {

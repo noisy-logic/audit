@@ -11032,8 +11032,11 @@ msgstr "Esta tarefa foi alterada em outro lugar. O quadro foi atualizado."
 #~ msgid "This task changed while you were editing"
 #~ msgstr "Esta tarefa foi alterada enquanto você editava"
 
-#: ../../apps/web/src/tasks/task-loader.tsx
 #: ../web-core/src/tasks/update.ts
+msgid "This task was deleted, or you no longer have access to it."
+msgstr "Esta tarefa foi excluída, ou você não tem mais acesso a ela."
+
+#: ../../apps/web/src/tasks/task-loader.tsx
 msgid "This task was deleted."
 msgstr "Esta tarefa foi excluída."
 
@@ -11111,7 +11114,7 @@ msgstr "Cargo"
 #~ msgid "Title (Z to A)"
 #~ msgstr "Título (Z a A)"
 
-#: ../../apps/web/src/tasks/task-detail.tsx
+#: ../../apps/web/src/tasks/task-loader.tsx
 msgid "Title not saved: “{title}”"
 msgstr "Título não salvo: “{title}”"
 

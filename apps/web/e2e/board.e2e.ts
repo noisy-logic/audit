@@ -688,6 +688,38 @@ test("a title that cannot be saved when the panel closes is offered again, not l
   await expect(kept).toHaveCount(0)
 })
 
+test("someone taken out of a project while typing a title is told the project is gone, not the task", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Closed to members")
+  const task = await createTask(page.request, board, unique("Shared for now"))
+  const someone = await anotherMember(page, browser)
+  try {
+    const theirs = someone.page
+    await theirs.goto(`/p/${board.slug}/board?task=${task.number}`)
+    const title = theirs.getByRole("textbox", { name: "Title", exact: true })
+    await title.click()
+    await theirs.keyboard.press("End")
+    const typed = `${await title.inputValue()} and mine`
+    await theirs.keyboard.type(" and mine")
+    // The owner closes the project to everyone not added to it.
+    await api(page.request, "POST", `/api/projects/${board.projectId}/restricted`, {
+      restricted: true,
+    })
+    await theirs.keyboard.press("Enter")
+    await expect(theirs.getByRole("heading", { name: "Project not found" })).toBeVisible()
+    await expect(theirs.getByText("press Enter to try again")).toHaveCount(0)
+    await expect(theirs.getByText("This task was deleted.", { exact: true })).toHaveCount(0)
+    // What was typed is not lost without a word.
+    await expect(
+      theirs.getByRole("region", { name: "Notifications" }).getByText(typed, { exact: false }),
+    ).toBeVisible()
+  } finally {
+    await someone.context.close()
+  }
+})
+
 test("a task deleted by someone else says so in the panel and on its page, with no field left to edit", async ({
   page,
   browser,
