@@ -83,7 +83,10 @@ export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
     onMutate: async (patch: TaskPatch) => {
       await queryClient.cancelQueries({ queryKey: keys.task(taskId), exact: true })
       const before = queryClient.getQueryData<TaskDetail>(keys.task(taskId))
-      if (before !== undefined) {
+      // A task known to be gone stays gone: writing it back would take away the "deleted" its
+      // view shows, and the fields would come back for a change the server will refuse.
+      const gone = errorKind(queryClient.getQueryState(keys.task(taskId))?.error) === "notFound"
+      if (before !== undefined && !gone) {
         queryClient.setQueryData<TaskDetail>(keys.task(taskId), { ...before, ...patch })
       }
       return { before }
@@ -98,10 +101,12 @@ export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
       void queryClient.invalidateQueries({ queryKey: keys.mine })
     },
     onError: (error, patch, context) => {
-      if (context?.before !== undefined) queryClient.setQueryData(keys.task(taskId), context.before)
-      // Deleted meanwhile: the task's view asks again, learns it is gone, and says so.
+      // Deleted meanwhile: the task's view asks again, learns it is gone, and says so. Nothing is
+      // written back first, which would show the fields again until that answer.
       if (errorKind(error) === "notFound")
         void queryClient.invalidateQueries({ queryKey: keys.task(taskId) })
+      else if (context?.before !== undefined)
+        queryClient.setQueryData(keys.task(taskId), context.before)
       // A title keeps what was typed in its field, with this reason beside it.
       if (patch.title !== undefined) return
       toast({ tone: "error", title: saveErrorMessage(error) })

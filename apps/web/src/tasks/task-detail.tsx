@@ -64,11 +64,13 @@ import {
   onCleanup,
   onMount,
   Show,
+  useContext,
   type JSX,
 } from "solid-js"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { RichTextView } from "./rich-text-view.tsx"
+import { TaskGoneContext } from "./task-loader.tsx"
 import { TaskRef } from "./task-ref.tsx"
 
 export interface TaskDetailProps {
@@ -487,8 +489,15 @@ const TitleField = (props: {
   }
   // Leaving with a draft sends it: closing the panel, another task, the browser's Back, a reload
   // (`keepalive` lets that request outlive the page). Offline it cannot leave, so the browser
-  // asks before the page closes.
+  // asks before the page closes. A task that went away takes nothing more: the draft goes to the
+  // notice in its place, and nothing of the task's own may be read now.
+  const taskGone = useContext(TaskGoneContext)
   onCleanup(() => {
+    if (taskGone.gone()) {
+      const title = draft().trim()
+      if (title !== "" && title !== base) taskGone.keepUnsent(title)
+      return
+    }
     if (unsaved() && !props.readOnly) commit()
   })
   onMount(() => {

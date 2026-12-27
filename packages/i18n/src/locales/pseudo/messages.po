@@ -2836,6 +2836,10 @@ msgstr ""
 msgid "Copied as Markdown"
 msgstr ""
 
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Copied what you typed"
+msgstr ""
+
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 #: ../../apps/web/src/components/ai/generated/library.tsx
@@ -2905,6 +2909,10 @@ msgstr ""
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
 #~ msgid "Copy the text"
 #~ msgstr ""
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Copy what you typed"
+msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 #~ msgid "Corrected text"
@@ -5226,8 +5234,8 @@ msgstr ""
 #~ msgid "Items you open show up here."
 #~ msgstr ""
 
-#. placeholder {0}: slug()
-#. placeholder {1}: slug()
+#. placeholder {0}: isolated(slug())
+#. placeholder {1}: isolated(slug())
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 msgid "Its address: /p/{0}. Tasks are named {1}#12; a number is added when another project has it."
 msgstr ""
@@ -10546,6 +10554,10 @@ msgstr ""
 
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "The tasks stay as they are."
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "The title you typed was not saved:"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx

@@ -687,6 +687,102 @@ test("a task deleted by someone else says so in the panel and on its page, with 
   }
 })
 
+test("a title half typed when someone else deletes the task stays readable and copyable, and nothing goes blank", async ({
+  page,
+  browser,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  const errors: Array<string> = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const board = await projectWithBoard(page.request, "Deleted while typing")
+  const someone = await anotherMember(page, browser)
+  try {
+    for (const where of ["panel", "page"] as const) {
+      const task = await createTask(someone.page.request, board, unique(`Typed ${where}`))
+      await page.goto(
+        where === "panel"
+          ? `/p/${board.slug}/board?task=${task.number}`
+          : `/p/${board.slug}/t/${task.number}`,
+      )
+      const title = page.getByRole("textbox", { name: "Title", exact: true })
+      await title.click()
+      await page.keyboard.press("End")
+      await page.keyboard.type(" and my half typed words")
+      const typed = (await title.inputValue()).trim()
+
+      const response = await someone.page.request.post(`/api/tasks/${task.id}/delete`, {
+        data: {},
+        headers: { origin: BASE_URL },
+      })
+      expect(response.ok()).toBe(true)
+      const notice = page.getByRole("alert").filter({ hasText: "This task was deleted." })
+      await expect(notice).toBeVisible({ timeout: 15_000 })
+      await expect(title).toHaveCount(0)
+      await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+      await notice.getByRole("button", { name: "Copy what you typed", exact: true }).click()
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(typed)
+
+      // Keys and time change nothing: the notice and the page around it stay.
+      await page.keyboard.press("Enter")
+      await page.waitForTimeout(1_500)
+      await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+      await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible()
+      if (where === "panel") {
+        await page.keyboard.press("Escape")
+        await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board$`))
+      }
+    }
+    expect(errors).toEqual([])
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("a title saved after an unnoticed delete gets the deleted notice with the title, never a blank", async ({
+  page,
+  browser,
+}) => {
+  const errors: Array<string> = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const board = await projectWithBoard(page.request, "Saved after delete")
+  const someone = await anotherMember(page, browser)
+  try {
+    const task = await createTask(someone.page.request, board, unique("Unnoticed"))
+    await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+    const title = page.getByRole("textbox", { name: "Title", exact: true })
+    await expect(title).toBeVisible()
+    // The page does not learn of the delete until it saves: the task still answers as it was.
+    const before = await (await page.request.get(`/api/tasks/${task.id}`)).text()
+    const stale = `**/api/tasks/${task.id}`
+    await page.route(stale, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 200, contentType: "application/json", body: before })
+        : route.fallback(),
+    )
+    const response = await someone.page.request.post(`/api/tasks/${task.id}/delete`, {
+      data: {},
+      headers: { origin: BASE_URL },
+    })
+    expect(response.ok()).toBe(true)
+    const typed = unique("Saved too late")
+    await title.fill(typed)
+    await page.unroute(stale)
+    await title.press("Enter")
+
+    const notice = page.getByRole("alert").filter({ hasText: "This task was deleted." })
+    await expect(notice).toBeVisible()
+    await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+    await page.waitForTimeout(1_500)
+    await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board$`))
+    expect(errors).toEqual([])
+  } finally {
+    await someone.context.close()
+  }
+})
+
 test("a tag and a link search are typed in full, in the panel and on the task page, and run no shortcut", async ({
   page,
 }) => {

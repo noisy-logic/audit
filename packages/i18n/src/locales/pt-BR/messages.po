@@ -2896,6 +2896,10 @@ msgstr "Copiado"
 msgid "Copied as Markdown"
 msgstr "Copiado como Markdown"
 
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Copied what you typed"
+msgstr "O que você digitou foi copiado"
+
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 #: ../../apps/web/src/components/ai/generated/library.tsx
@@ -2965,6 +2969,10 @@ msgstr "Copiar texto"
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
 #~ msgid "Copy the text"
 #~ msgstr "Copiar o texto"
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Copy what you typed"
+msgstr "Copiar o que você digitou"
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 #~ msgid "Corrected text"
@@ -5307,8 +5315,8 @@ msgstr "Não vai pedir código aqui de novo. Não use em computador compartilhad
 #~ msgid "Items you open show up here."
 #~ msgstr "Os itens que você abre aparecem aqui."
 
-#. placeholder {0}: slug()
-#. placeholder {1}: slug()
+#. placeholder {0}: isolated(slug())
+#. placeholder {1}: isolated(slug())
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 msgid "Its address: /p/{0}. Tasks are named {1}#12; a number is added when another project has it."
 msgstr "Seu endereço: /p/{0}. As tarefas se chamam {1}#12; um número é acrescentado quando outro projeto já o tem."
@@ -10717,6 +10725,10 @@ msgstr "Não foi possível carregar a tarefa. Confira sua conexão."
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "The tasks stay as they are."
 msgstr "As tarefas ficam como estão."
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "The title you typed was not saved:"
+msgstr "O título que você digitou não foi salvo:"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "The vault has more than {VAULT_MAX_ENTRIES} files and folders."
