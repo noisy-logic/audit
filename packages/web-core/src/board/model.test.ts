@@ -4,7 +4,15 @@ import type { BoardId, ColumnId, EntityId, ProjectId, TaskId } from "@audit/doma
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import { appendColumnPage } from "./view.ts"
 import { patchBoardView } from "../tasks/realtime.ts"
-import { dropPosition, keyboardTarget, optimisticMove, placeCard } from "./model.ts"
+import {
+  dropPosition,
+  keyboardTarget,
+  laneOf,
+  lanesOf,
+  optimisticMove,
+  placeCard,
+  validateBoardSearch,
+} from "./model.ts"
 
 const todo = "col-todo" as ColumnId
 const doing = "col-doing" as ColumnId
@@ -24,6 +32,7 @@ const card = (id: string, columnId: ColumnId, position: string): TaskCard => ({
   labels: [],
   tags: [],
   parentId: null,
+  parentKey: null,
   startAt: null,
   dueAt: null,
   estimate: null,
@@ -33,6 +42,7 @@ const card = (id: string, columnId: ColumnId, position: string): TaskCard => ({
   commentCount: 0,
   version: 1,
   updatedAt: new Date(0),
+  canDelete: true,
 })
 
 /** "To do" shows a and b of its four cards; "Doing" shows c, its only card. */
@@ -86,7 +96,7 @@ describe("board view cache", () => {
       version: 1,
       columnCategory: "in_progress" as const,
     }
-    const optimistic = optimisticMove(view(), request)
+    const optimistic = optimisticMove(view(), request).view
     const confirmed = placeCard(optimistic, { ...card("a", doing, "d"), version: 2 })
     expect(shape(confirmed)).toEqual({ ids: ["b", "c", "a"], counts: [3, 2] })
     expect(confirmed.columns[0]!.overWipLimit).toBe(false)
@@ -112,6 +122,28 @@ describe("board view cache", () => {
       counts: [3, 2],
     })
   })
+  test("a move leaves the columns it does not touch as they were, and their order is not worked out again", () => {
+    const before = view()
+    const third = {
+      ...before.columns[1]!,
+      id: "col-done" as ColumnId,
+      tasks: [card("x", "col-done" as ColumnId, "x")],
+    }
+    const board = { ...before, columns: [...before.columns, third] }
+    const lane = laneOf(third.tasks)
+    const moved = placeCard(board, card("a", doing, "d"))
+    expect(moved.columns[2]).toBe(third)
+    expect(laneOf(moved.columns[2]!.tasks)).toBe(lane)
+    expect(lanesOf(moved)).toEqual({ [todo]: ["b"], [doing]: ["c", "a"], "col-done": ["x"] })
+  })
+
+  test("a card lands after the cards of its position, as a full sort would put it", () => {
+    const tied = placeCard(view(), card("a", doing, "c"))
+    expect(tied.columns[1]!.tasks.map((task): string => task.id)).toEqual(["c", "a"])
+    const first = placeCard(view(), card("b", doing, "0"))
+    expect(first.columns[1]!.tasks.map((task): string => task.id)).toEqual(["b", "c"])
+  })
+
   test("a card the view does not show is left to its page instead of being added", () => {
     const unloaded = placeCard(view(), card("z", todo, "z"))
     expect(shape(unloaded)).toEqual(shape(view()))
@@ -157,5 +189,21 @@ describe("keyboard drag", () => {
       position: 2,
       total: 2,
     })
+  })
+})
+
+describe("the board's address", () => {
+  test("a filter the server would refuse is dropped and the others stay", () => {
+    const label = "01a2b363-73df-7306-9ef0-7300e0b1de6c"
+    expect(
+      validateBoardSearch({
+        priority: "zzz",
+        assigneeId: "garbage",
+        dueBefore: "x",
+        dueAfter: "2026-12-01",
+        labelId: label,
+        text: "retry",
+      }),
+    ).toEqual({ dueAfter: "2026-12-01", labelId: label, text: "retry" } as never)
   })
 })

@@ -2,7 +2,7 @@ import { Toast, toaster } from "@kobalte/core/toast"
 import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import CircleCheck from "lucide-solid/icons/circle-check"
 import X from "lucide-solid/icons/x"
-import { Show, type JSX } from "solid-js"
+import { onCleanup, Show, type JSX } from "solid-js"
 import { Portal } from "solid-js/web"
 import { cx, iconButton } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
@@ -15,14 +15,30 @@ export type ToastOptions = {
   action?: { label: string; onClick: () => void }
   /** Stays until closed (errors the person must read). */
   persistent?: boolean
+  /**
+   * How long it stays, in milliseconds (5 s by default). The time stops while the toast is hovered
+   * or focused and while the page is in the background, and runs again after.
+   */
+  duration?: number
+  /**
+   * Called once when the toast goes away without its action being used: its time ran out, or it
+   * was closed or swiped away. What the action would undo happens here, so Undo is offered exactly
+   * as long as it can work.
+   */
+  onExpire?: () => void
 }
 
 const ToastView = (props: ToastOptions & { toastId: number }) => {
   const strings = useStrings()
+  let acted = false
+  onCleanup(() => {
+    if (!acted) props.onExpire?.()
+  })
   return (
     <Toast
       toastId={props.toastId}
       persistent={props.persistent}
+      duration={props.duration}
       priority={props.tone === "danger" ? "high" : "low"}
       class="flex w-full items-start gap-3 rounded-xl bg-surface px-4 py-3 text-base text-fg ring-1 ring-line shadow-lg toast-motion"
     >
@@ -45,6 +61,7 @@ const ToastView = (props: ToastOptions & { toastId: number }) => {
               type="button"
               class="mt-1.5 rounded-sm text-sm font-medium text-link hover:underline"
               onClick={() => {
+                acted = true
                 action().onClick()
                 toaster.dismiss(props.toastId)
               }}
@@ -81,7 +98,7 @@ export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
         limit={4}
         swipeDirection="right"
       >
-        <Toast.List class="fixed inset-x-4 bottom-4 z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-toast" />
+        <Toast.List class="fixed inset-x-4 bottom-(--toast-bottom) z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:w-toast" />
       </Toast.Region>
     </Portal>
   )

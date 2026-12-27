@@ -3,9 +3,12 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import { BoardId, ColumnId, CommentId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
+import { ProjectKey } from "@audit/domain/projects/schema"
 import {
+  BoardCardState,
   BoardColumnPage,
   BoardColumnQuery,
+  BoardPage,
   BoardView,
   BoardViewQuery,
   BulkAssignInput,
@@ -15,6 +18,7 @@ import {
   Comment,
   CreateCommentInput,
   CreateSavedFilterInput,
+  RenameSavedFilterInput,
   CreateTaskInput,
   DeleteTaskInput,
   LinkInput,
@@ -23,6 +27,7 @@ import {
   SavedFilter,
   TaskCard,
   TaskDetail,
+  TaskFilter,
   TaskListResult,
   UpdateCommentInput,
   UpdateTaskInput,
@@ -43,10 +48,26 @@ export const TasksApi = HttpApiGroup.make("tasks")
     }),
   )
   .add(
+    HttpApiEndpoint.get("boardPage", "/api/projects/key/:key/board", {
+      params: { key: ProjectKey },
+      query: BoardViewQuery,
+      success: BoardPage,
+      error: CommandErrors,
+    }),
+  )
+  .add(
     HttpApiEndpoint.get("boardColumn", "/api/boards/:boardId/columns/:columnId/tasks", {
       params: { boardId: BoardId, columnId: ColumnId },
       query: BoardColumnQuery,
       success: BoardColumnPage,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("boardCard", "/api/boards/:boardId/tasks/:taskId/card", {
+      params: { boardId: BoardId, taskId: TaskId },
+      query: TaskFilter,
+      success: BoardCardState,
       error: CommandErrors,
     }),
   )
@@ -199,6 +220,14 @@ export const TasksApi = HttpApiGroup.make("tasks")
     HttpApiEndpoint.post("createSavedFilter", "/api/projects/:projectId/saved-filters", {
       ...projectParams,
       payload: CreateSavedFilterInput,
+      success: SavedFilter,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("renameSavedFilter", "/api/saved-filters/:filterId", {
+      params: { filterId: EntityId },
+      payload: RenameSavedFilterInput,
       success: SavedFilter,
       error: CommandErrors,
     }),

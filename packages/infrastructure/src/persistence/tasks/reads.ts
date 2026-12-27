@@ -35,6 +35,7 @@ import type {
   UserId,
 } from "@audit/domain/ids"
 import type { Actor } from "@audit/domain/actor"
+import type { ResourceRole } from "@audit/domain/roles"
 import type { ColumnCategory } from "@audit/domain/projects/schema"
 import type { Priority, RelationKind } from "@audit/domain/tasks/schema"
 import {
@@ -53,6 +54,7 @@ import {
 } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../../database.ts"
+import { rolesOnEntities } from "../access.ts"
 import { visibilityCondition } from "../authz.ts"
 import { carriesTags } from "../tags.ts"
 import { commentColumns, toComment } from "./comments.ts"
@@ -412,6 +414,16 @@ export const TaskReadsLive = Layer.effect(
             Effect.orDie,
           ),
 
+      rolesOn: (userId, taskIds) =>
+        db
+          .execute<{ entity_id: string; role: ResourceRole }>(rolesOnEntities([userId], taskIds))
+          .pipe(
+            Effect.map(
+              (result) =>
+                new Map(result.rows.map((row) => [row.entity_id as TaskId, row.role] as const)),
+            ),
+            Effect.orDie,
+          ),
       countComments: (taskIds) =>
         db
           .select({ targetId: comments.targetId, count: sql<number>`count(*)::int` })

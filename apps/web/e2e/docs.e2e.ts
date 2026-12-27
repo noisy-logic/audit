@@ -516,3 +516,22 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   await expect(tree.locator(":focus")).toHaveCount(0)
   await expect(item(zulu.title)).toHaveAttribute("tabindex", "0")
 })
+
+test("right-clicking a doc tree row deletes the doc after confirmation", async ({ page }) => {
+  const key = randomProjectKey()
+  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    key,
+    name: unique("Tree project"),
+  })
+  const title = unique("Tree doc")
+  await api<CreatedDoc>(page.request, "POST", "/api/docs", { parentId: project.id, title })
+  await page.goto(`/p/${key}/docs`)
+
+  const row = page.getByRole("treeitem", { name: title, exact: true })
+  await expect(row).toBeVisible()
+  await row.click({ button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click()
+
+  await expect(row).toHaveCount(0)
+})

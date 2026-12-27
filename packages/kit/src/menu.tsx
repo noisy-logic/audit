@@ -2,10 +2,12 @@ import { ContextMenu as ContextBase } from "@kobalte/core/context-menu"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import Check from "lucide-solid/icons/check"
 import ChevronRight from "lucide-solid/icons/chevron-right"
-import { Index, Match, Show, Switch, type JSX } from "solid-js"
+import { createSignal, Index, Match, Show, Switch, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 import { cx, groupLabel, item, popup, separator, shortcut } from "./recipes.ts"
+import { focusMovedOn } from "./return-focus.ts"
 
 /**
  * Every menu (dropdown, context menu, row menu, split button) is described by the same entries
@@ -34,6 +36,8 @@ export type MenuEntry =
       value: string
       options: ReadonlyArray<{ value: string; label: string }>
       onChange: (value: string) => void
+      /** A choice closes the menu (one pick ends the task, as for a filter); it stays open by default. */
+      closeOnSelect?: boolean
     }
   | { type: "group"; label: string; entries: ReadonlyArray<MenuEntry> }
   | { type: "submenu"; label: string; icon?: Icon; entries: ReadonlyArray<MenuEntry> }
@@ -111,7 +115,11 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
               >
                 <Index each={radio().options}>
                   {(option) => (
-                    <P.RadioItem class={item} value={option().value} closeOnSelect={false}>
+                    <P.RadioItem
+                      class={item}
+                      value={option().value}
+                      closeOnSelect={radio().closeOnSelect === true}
+                    >
                       <span class={slot}>
                         <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
                       </span>
@@ -136,7 +144,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                   <ChevronRight size={16} aria-hidden="true" class="ms-auto opacity-40" />
                 </P.SubTrigger>
                 <P.Portal>
-                  <P.SubContent class={popup}>
+                  <P.SubContent {...passEscapeWhenClosed()} class={popup}>
                     <Entries parts={P} entries={sub().entries} />
                   </P.SubContent>
                 </P.Portal>
@@ -179,6 +187,8 @@ export type MenuProps = {
   entries: ReadonlyArray<MenuEntry>
   trigger: TriggerRender
   placement?: "bottom-start" | "bottom-end" | "top-start" | "top-end" | "right-start"
+  /** At least as wide as its trigger (a switcher in a header), instead of as wide as its items. */
+  matchTriggerWidth?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
@@ -193,7 +203,16 @@ export const Menu = (props: MenuProps) => (
   >
     <DropdownMenu.Trigger as={(trigger: object) => props.trigger(trigger)} />
     <DropdownMenu.Portal>
-      <DropdownMenu.Content class={popup}>
+      <DropdownMenu.Content
+        {...passEscapeWhenClosed()}
+        onCloseAutoFocus={leaveMovedFocus}
+        class={cx(
+          popup,
+          // Never wider than the room the screen leaves: long entries are cut, not off screen.
+          "max-w-(--kb-popper-content-available-width)",
+          props.matchTriggerWidth && "w-(--kb-popper-anchor-width)",
+        )}
+      >
         <Entries parts={DropdownMenu} entries={props.entries} />
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
@@ -201,20 +220,104 @@ export const Menu = (props: MenuProps) => (
 )
 
 export type ContextMenuProps = {
+  /** The menu's name (`Actions for ENG-11`): one menu serves many items. */
+  label?: string
+  /** Read only while the menu is open, so a menu shared by many items builds one item's entries. */
   entries: ReadonlyArray<MenuEntry>
   /** The area that opens the menu on right click, long press or Shift+F10. */
   children: JSX.Element
   class?: string
+  /**
+   * Whether a right click or long press on this element of the area opens the menu (else the
+   * browser's own does); a menu shared by many items notes here which one it opens for.
+   */
+  accepts?: (target: Element) => boolean
+  onOpenChange?: (open: boolean) => void
+  /**
+   * Hands over a way to open the menu under an element of the area (an item's "…" button), so
+   * one menu serves many items instead of each carrying its own. From the keyboard it starts on
+   * its first item, as a menu button does.
+   */
+  opener?: (openAt: (anchor: HTMLElement, fromKeyboard: boolean) => void) => void
 }
 
-/** The same menu, opened on the area it wraps. */
-export const ContextMenu = (props: ContextMenuProps) => (
-  <ContextBase>
-    <ContextBase.Trigger class={props.class}>{props.children}</ContextBase.Trigger>
-    <ContextBase.Portal>
-      <ContextBase.Content class={popup}>
-        <Entries parts={ContextBase} entries={props.entries} />
-      </ContextBase.Content>
-    </ContextBase.Portal>
-  </ContextBase>
-)
+/**
+ * The same menu, opened on the area it wraps. Opened from the keyboard (Shift+F10, the menu key) it
+ * starts on its first item, as a menu button does; a right click leaves the pointer to choose.
+ */
+export const ContextMenu = (props: ContextMenuProps) => {
+  let fromKeyboard = false
+  let content: HTMLDivElement | undefined
+  const closed = passEscapeWhenClosed()
+  const [refused, setRefused] = createSignal(false)
+  const ask = (event: Event) =>
+    setRefused(
+      props.accepts !== undefined &&
+        !(event.target instanceof Element && props.accepts(event.target)),
+    )
+  const openAt = (anchor: HTMLElement, keyboard: boolean) => {
+    // Kobalte opens a context menu at the point of a `contextmenu` event: under the anchor here.
+    const box = anchor.getBoundingClientRect()
+    fromKeyboard = keyboard
+    anchor.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: box.left,
+        clientY: box.bottom + 4,
+      }),
+    )
+  }
+  props.opener?.(openAt)
+  return (
+    <ContextBase onOpenChange={(open) => props.onOpenChange?.(open)}>
+      <ContextBase.Trigger
+        class={props.class}
+        disabled={refused()}
+        onKeyDown={(event: KeyboardEvent) => {
+          // Opened here, not left to the browser: macOS and some engines fire no `contextmenu`.
+          if ((event.shiftKey && event.key === "F10") || event.key === "ContextMenu") {
+            if (!(event.target instanceof HTMLElement)) return
+            event.preventDefault()
+            openAt(event.target, true)
+          }
+        }}
+        onContextMenu={ask}
+        onPointerDown={(event: PointerEvent) => {
+          fromKeyboard = false
+          ask(event)
+        }}
+      >
+        {props.children}
+      </ContextBase.Trigger>
+      <ContextBase.Portal>
+        {/* Kobalte opens a context menu with focus on the menu itself, and puts it back there after
+            the first item takes it; from the keyboard each such return goes on to the first item. */}
+        <ContextBase.Content
+          ref={(element) => {
+            content = element
+            closed.ref(element)
+          }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
+          onCloseAutoFocus={leaveMovedFocus}
+          aria-label={props.label}
+          class={popup}
+          onFocusIn={(event: FocusEvent) => {
+            if (fromKeyboard && event.target === content)
+              content.querySelector<HTMLElement>("[role^=menuitem]")?.focus()
+          }}
+          onKeyDown={(event: KeyboardEvent) => {
+            if (event.key !== "Shift" && event.key !== "F10") fromKeyboard = false
+          }}
+        >
+          <Entries parts={ContextBase} entries={props.entries} />
+        </ContextBase.Content>
+      </ContextBase.Portal>
+    </ContextBase>
+  )
+}
+
+/** A menu whose item moved focus on (opened a panel, a dialog) leaves it there on closing. */
+const leaveMovedFocus = (event: Event) => {
+  if (focusMovedOn(event)) event.preventDefault()
+}

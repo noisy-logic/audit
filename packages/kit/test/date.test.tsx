@@ -3,6 +3,7 @@ import { createSignal } from "solid-js"
 import {
   Calendar,
   DateField,
+  dateExample,
   DateRangeField,
   parseDate,
   parseTime,
@@ -29,9 +30,82 @@ describe("parseDate", () => {
   test("reads ISO dates and the locale's day order, and refuses impossible dates", () => {
     expect(parseDate("2026-3-14")).toBe("2026-03-14")
     expect(parseDate("14/03/2026", "pt-BR")).toBe("2026-03-14")
+    expect(parseDate("30/01/2027", "es")).toBe("2027-01-30")
     expect(parseDate("03/14/2026", "en-US")).toBe("2026-03-14")
+    expect(parseDate("3/14/27", "en-US")).toBe("2027-03-14")
     expect(parseDate("2026-02-30")).toBeNull()
-    expect(parseDate("tomorrow")).toBeNull()
+    expect(parseDate("soon")).toBeNull()
+  })
+
+  test("a day without a year is the next time it comes, never a past one", () => {
+    const today = "2026-12-26"
+    expect(parseDate("Jan 30", "en-US", today)).toBe("2027-01-30")
+    expect(parseDate("30 January", "en", today)).toBe("2027-01-30")
+    expect(parseDate("26 December", "en", today)).toBe("2026-12-26")
+    expect(parseDate("31 dic", "es", today)).toBe("2026-12-31")
+    expect(parseDate("30/01", "pt-BR", today)).toBe("2027-01-30")
+    expect(parseDate("1/30", "en-US", today)).toBe("2027-01-30")
+    expect(parseDate("29/02", "es", today)).toBe("2028-02-29")
+  })
+
+  test("reads a day and a month name in the locale's words, with a year", () => {
+    expect(parseDate("30 January 2027", "en")).toBe("2027-01-30")
+    expect(parseDate("Jan 30, 2027", "en-US")).toBe("2027-01-30")
+    expect(parseDate("30 de jan. de 2027", "pt-BR")).toBe("2027-01-30")
+    expect(parseDate("30 enero 2027", "es")).toBe("2027-01-30")
+    expect(parseDate("30 Smarch", "en")).toBeNull()
+  })
+
+  test("reads days named from today in en, es and pt-BR, and English everywhere", () => {
+    const today = "2026-12-26" // a Saturday
+    expect(parseDate("tomorrow", "en", today)).toBe("2026-12-27")
+    expect(parseDate("Today", "en-US", today)).toBe("2026-12-26")
+    expect(parseDate("yesterday", "en", today)).toBe("2026-12-25")
+    expect(parseDate("mañana", "es", today)).toBe("2026-12-27")
+    expect(parseDate("manana", "es", today)).toBe("2026-12-27")
+    expect(parseDate("pasado mañana", "es", today)).toBe("2026-12-28")
+    expect(parseDate("amanhã", "pt-BR", today)).toBe("2026-12-27")
+    expect(parseDate("depois de amanhã", "pt-BR", today)).toBe("2026-12-28")
+    expect(parseDate("tomorrow", "pt-BR", today)).toBe("2026-12-27")
+    expect(parseDate("in 3 days", "en", today)).toBe("2026-12-29")
+    expect(parseDate("dentro de 2 semanas", "es", today)).toBe("2027-01-09")
+    expect(parseDate("em 10 dias", "pt-BR", today)).toBe("2027-01-05")
+    expect(parseDate("friday", "en", today)).toBe("2027-01-01")
+    expect(parseDate("Sat", "en", today)).toBe("2027-01-02")
+    expect(parseDate("viernes", "es", today)).toBe("2027-01-01")
+    expect(parseDate("sexta", "pt-BR", today)).toBe("2027-01-01")
+    expect(parseDate("next friday", "en", today)).toBe("2027-01-01")
+    expect(parseDate("this Fri", "en", today)).toBe("2027-01-01")
+    expect(parseDate("el próximo viernes", "es", today)).toBe("2027-01-01")
+    expect(parseDate("viernes que viene", "es", today)).toBe("2027-01-01")
+    expect(parseDate("na próxima sexta", "pt-BR", today)).toBe("2027-01-01")
+    expect(parseDate("next week", "en", today)).toBe("2027-01-02")
+    expect(parseDate("next month", "en", "2027-01-31")).toBe("2027-02-28")
+    expect(parseDate("next", "en", today)).toBeNull()
+  })
+
+  test("a two-digit year after a month's name is this century's", () => {
+    expect(parseDate("3 mar 25", "en")).toBe("2025-03-03")
+    expect(parseDate("Jan 30 27", "en-US")).toBe("2027-01-30")
+    expect(parseDate("3 mar. 27", "es")).toBe("2027-03-03")
+  })
+
+  test("a number over 12 can only be the day; otherwise numbers follow the reader's order", () => {
+    const today = "2026-12-26"
+    expect(parseDate("30/01/2027", "en", today)).toBe("2027-01-30")
+    expect(parseDate("30.1.27", "en-US", today)).toBe("2027-01-30")
+    expect(parseDate("1/30/2027", "pt-BR", today)).toBe("2027-01-30")
+    expect(parseDate("30/01", "en", today)).toBe("2027-01-30")
+    expect(parseDate("13/13/2027", "en", today)).toBeNull()
+    expect(parseDate("1.2.2027", "en", today, "de-DE")).toBe("2027-02-01")
+    expect(parseDate("1.2.2027", "en", today, "en-US")).toBe("2027-01-02")
+    expect(parseDate("2027.01.30", "en", today)).toBe("2027-01-30")
+  })
+
+  test("the example a refused date offers is today's, in the locale's numbers", () => {
+    expect(dateExample("en-US", "2026-12-26")).toBe("12/26/2026")
+    expect(dateExample("pt-BR", "2026-12-26")).toBe("26/12/2026")
+    expect(parseDate(dateExample("es", "2027-01-30"), "es")).toBe("2027-01-30")
   })
 })
 
@@ -89,6 +163,51 @@ describe("DateField and Calendar", () => {
     expectFocus(screen.getByRole("button", { name: "Wednesday, 15 April 2026" }))
     await user.keyboard("{Enter}")
     expect(date()).toBe("2026-04-15")
+  })
+
+  test("tells the form at once when the typed text is not a date, and again once it is", async () => {
+    const validity: Array<boolean> = []
+    const { screen, user } = render(() => (
+      <DateField
+        label="Due"
+        value=""
+        onChange={() => {}}
+        onValidity={(valid) => validity.push(valid)}
+      />
+    ))
+    const input = screen.getByRole("textbox", { name: "Due" })
+    await user.click(input)
+    await user.paste("soon")
+    expect(validity).toEqual([false])
+    await user.clear(input)
+    expect(validity).toEqual([false, true])
+    await user.paste("2027-01-30")
+    expect(validity).toEqual([false, true])
+    await user.paste("x")
+    await user.tab()
+    expect(validity).toEqual([false, true, false])
+    expect(input.getAttribute("aria-invalid")).toBe("true")
+  })
+
+  test("text that is not a date says the saved date stays, as the field no longer shows it", async () => {
+    const [date, setDate] = createSignal("2027-01-22")
+    const { screen, user } = render(() => (
+      <DateField
+        label="Due date"
+        value={date()}
+        onChange={setDate}
+        display={(iso) => (iso === "2027-01-22" ? "January 22, 2027" : iso)}
+      />
+    ))
+    const input = screen.getByRole("textbox", { name: "Due date" })
+    await user.clear(input)
+    await user.type(input, "someday")
+    await user.tab()
+    expect(date()).toBe("2027-01-22")
+    expect(input.getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByText(/^Not a date, so it stays January 22, 2027\./).id).toBe(
+      input.getAttribute("aria-describedby") ?? "",
+    )
   })
 
   test("a range whose end comes first is an error on the end", () => {

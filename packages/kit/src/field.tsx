@@ -99,7 +99,7 @@ export const FieldError = (props: { id?: string; children: JSX.Element }) => (
 )
 
 export type InputProps = JSX.InputHTMLAttributes<HTMLInputElement> & {
-  size?: "sm" | "base"
+  size?: "sm" | "base" | "row"
   /** Glyph at the start of the field. */
   icon?: Icon
   /** Text or a control at the end (a unit, a clear button). */
@@ -247,13 +247,13 @@ export const SearchField = (props: SearchFieldProps) => {
           local.onValueChange("")
         }
       }}
-      class={cx("[&_input::-webkit-search-cancel-button]:hidden", rest.class)}
+      class={cx("field-soft [&_input::-webkit-search-cancel-button]:hidden", rest.class)}
       end={
         <Show
           when={local.value !== ""}
           fallback={
             <Show when={local.shortcut}>
-              <kbd class={kbd}>{local.shortcut}</kbd>
+              <kbd class={cx(kbd, "pointer-coarse:hidden")}>{local.shortcut}</kbd>
             </Show>
           }
         >
@@ -261,7 +261,13 @@ export const SearchField = (props: SearchFieldProps) => {
             type="button"
             class={cx(iconButton("ghost", "xs"), "-me-1.5")}
             aria-label={strings.clear}
-            onClick={() => local.onValueChange("")}
+            onClick={(event) => {
+              // Focus stays in the field, where the person goes on typing; found first, since the
+              // button leaves once the field is empty.
+              const input = event.currentTarget.closest("[data-slot=field]")?.querySelector("input")
+              local.onValueChange("")
+              input?.focus()
+            }}
           >
             <X size={12} aria-hidden="true" />
           </button>

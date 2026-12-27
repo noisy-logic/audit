@@ -1,7 +1,33 @@
 import { describe, expect, test } from "bun:test"
-import { awaitsResults, matchesQuery, movesHighlight, preferredRow } from "./match.ts"
+import {
+  awaitsResults,
+  matchesQuery,
+  movesHighlight,
+  openProjectFirst,
+  preferredRow,
+  taskKeyQuery,
+} from "./match.ts"
 
 describe("palette matching", () => {
+  test("a task written as its project's key and number is searched by its key", () => {
+    const keys = ["ENG", "FIN"]
+    expect(taskKeyQuery("eng 40", keys)).toBe("ENG-40")
+    expect(taskKeyQuery(" Eng40 ", keys)).toBe("ENG-40")
+    expect(taskKeyQuery("fin-7", keys)).toBe("FIN-7")
+    expect(taskKeyQuery("ops 40", keys)).toBe("ops 40")
+    expect(taskKeyQuery("eng retry", keys)).toBe("eng retry")
+  })
+
+  test("the open project's hits come first, each part in the search's order", () => {
+    const hits = [
+      { id: 1, projectId: "fin" },
+      { id: 2, projectId: "eng" },
+      { id: 3, projectId: null },
+      { id: 4, projectId: "eng" },
+    ]
+    expect(openProjectFirst(hits, "eng").map((hit) => hit.id)).toEqual([2, 4, 1, 3])
+    expect(openProjectFirst(hits, undefined)).toBe(hits)
+  })
   test("every word typed must start a word of the label or its keywords", () => {
     expect(matchesQuery(["My tasks", "assigned"], "ta")).toBe(true)
     expect(matchesQuery(["My tasks", "assigned"], "my ass")).toBe(true)

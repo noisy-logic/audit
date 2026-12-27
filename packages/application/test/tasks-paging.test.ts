@@ -4,6 +4,7 @@ import { createProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { createTask } from "@audit/application/tasks/commands"
 import {
+  boardCard,
   boardColumnTasks,
   boardView,
   listTasks,
@@ -269,6 +270,30 @@ describe("board column paging", () => {
     const counts = Object.fromEntries(view.columns.map((column) => [column.id, column.taskCount]))
     expect(counts[todoColumnId]).toBe(0)
     expect(counts[doneColumnId]).toBe(2)
+  })
+
+  test("one card comes as the board shows it under filters, with the board's counts", async () => {
+    const alpha = openIds[0]!
+    const plain = await runAs(database, owner.actor)(boardCard(boardId, alpha, {}))
+    expect(plain.card?.id).toBe(alpha)
+    const counts = Object.fromEntries(plain.counts.map((row) => [row.columnId, row.taskCount]))
+    expect(counts[todoColumnId]).toBe(openIds.length + 1)
+    expect(counts[doneColumnId]).toBe(2)
+
+    // Alpha is high priority: under "urgent" it is not on the board, and the count follows.
+    const urgent = await runAs(
+      database,
+      owner.actor,
+    )(boardCard(boardId, alpha, { priority: "urgent" }))
+    expect(urgent.card).toBeNull()
+    expect(urgent.counts).toEqual([{ columnId: todoColumnId, taskCount: 1 }])
+  })
+
+  test("a card the caller cannot see comes as no card, and is left out of the counts", async () => {
+    const hidden = await runAs(database, member.actor)(boardCard(boardId, secretId, {}))
+    expect(hidden.card).toBeNull()
+    const counts = Object.fromEntries(hidden.counts.map((row) => [row.columnId, row.taskCount]))
+    expect(counts[todoColumnId]).toBe(openIds.length)
   })
 
   test("a column of another board answers NotFound", async () => {

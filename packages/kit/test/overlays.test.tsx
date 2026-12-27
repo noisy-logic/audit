@@ -43,7 +43,9 @@ describe("Breadcrumbs", () => {
       />
     ))
     expect(screen.getByRole("navigation", { name: "Breadcrumbs" })).toBeTruthy()
-    expect(screen.getByText("Website").getAttribute("aria-current")).toBe("page")
+    expect(
+      screen.getByText("Website").closest("[aria-current]")?.getAttribute("aria-current"),
+    ).toBe("page")
     await user.click(screen.getByRole("button", { name: "Star this board" }))
     expect(starred).toBe(true)
     await user.click(screen.getByRole("button", { name: "Switch Board" }))
@@ -55,6 +57,70 @@ describe("Breadcrumbs", () => {
     ])
     await user.keyboard("plat")
     expect(switcher.getAllByRole("link").map((link) => link.textContent)).toEqual(["Platform"])
+  })
+
+  test("a code stays whole and a right-to-left name reads in its own direction", async () => {
+    const { screen, user } = render(() => (
+      <Breadcrumbs
+        type={{ label: "Projects", href: "#projects" }}
+        object="مشروع الإطلاق"
+        objectCode="RTL"
+        siblings={[
+          { id: "rtl", label: "مشروع الإطلاق", code: "RTL", href: "#rtl" },
+          { id: "eng", label: "Engineering", code: "ENG", href: "#eng" },
+        ]}
+        switchLabel="Switch project"
+      />
+    ))
+    const name = screen.getByText("مشروع الإطلاق")
+    expect(name.getAttribute("dir")).toBe("auto")
+    expect(name.textContent).toBe("مشروع الإطلاق")
+    await user.click(screen.getByRole("button", { name: "Switch project" }))
+    await settle()
+    const switcher = within(screen.getByRole("dialog", { name: "Switch project" }))
+    expect(
+      switcher.getByRole("link", { name: "RTL مشروع الإطلاق" }).getAttribute("aria-current"),
+    ).toBe("page")
+    await user.keyboard("eng")
+    expect(switcher.getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
+      "ENG Engineering",
+    ])
+  })
+
+  test("in the switcher, Enter opens the one project found and Escape closes with text typed", async () => {
+    const opened: Array<string> = []
+    const { screen, user } = render(() => (
+      <Breadcrumbs
+        type={{ label: "Projects", href: "#projects" }}
+        object="Engineering"
+        siblings={[
+          { id: "eng", label: "Engineering", href: "#eng" },
+          { id: "mkt", label: "Marketing", href: "#mkt" },
+        ]}
+        switchLabel="Switch project"
+      />
+    ))
+    const follow = (event: MouseEvent) => {
+      if (!(event.target instanceof HTMLAnchorElement)) return
+      event.preventDefault()
+      opened.push(event.target.getAttribute("href") ?? "")
+    }
+    document.addEventListener("click", follow)
+    const trigger = screen.getByRole("button", { name: "Switch project" })
+    await user.click(trigger)
+    await settle()
+    await user.keyboard("mark{Enter}")
+    expect(opened).toEqual(["#mkt"])
+    await settle()
+    expect(screen.queryByRole("dialog", { name: "Switch project" })).toBeNull()
+
+    await user.click(trigger)
+    await settle()
+    await user.keyboard("eng{Escape}")
+    await settle()
+    expect(screen.queryByRole("dialog", { name: "Switch project" })).toBeNull()
+    expectFocus(trigger)
+    document.removeEventListener("click", follow)
   })
 })
 
@@ -70,5 +136,41 @@ describe("Toast", () => {
     expect(undone).toBe(true)
     await settle()
     expect(screen.queryByText("Task archived")).toBeNull()
+  })
+
+  test("stays while hovered for as long as it was given, and expires only when it goes", async () => {
+    let expired = 0
+    let undone = 0
+    const { screen, user } = render(() => <Toaster />)
+    toast({
+      title: "Deleted ENG-409",
+      duration: 150,
+      action: { label: "Undo", onClick: () => undone++ },
+      onExpire: () => expired++,
+    })
+    await settle()
+    await user.hover(screen.getByText("Deleted ENG-409"))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy()
+    expect(expired).toBe(0)
+    await user.unhover(screen.getByText("Deleted ENG-409"))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByText("Deleted ENG-409")).toBeNull()
+    expect([expired, undone]).toEqual([1, 0])
+  })
+
+  test("an action used is not an expiry", async () => {
+    let expired = 0
+    const { screen, user } = render(() => <Toaster />)
+    toast({
+      title: "Deleted",
+      action: { label: "Undo", onClick: () => {} },
+      onExpire: () => expired++,
+    })
+    await settle()
+    await user.click(screen.getByRole("button", { name: "Undo" }))
+    await settle()
+    expect(screen.queryByText("Deleted")).toBeNull()
+    expect(expired).toBe(0)
   })
 })

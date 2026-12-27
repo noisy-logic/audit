@@ -211,6 +211,21 @@ const spawnAudit = (
         { stdout: io.stdout, stderr: io.stderr },
       )
 
+/** The web app inside the image, copied out: what the specs' own servers serve then. */
+const webFilesOf = async (from: string): Promise<string> => {
+  const out = await mkdtemp(join(tmpdir(), "audit-e2e-web-"))
+  const holder = `${containerName}-web`
+  if ((await runToEnd(["docker", "create", "--name", holder, from], root)) !== 0)
+    throw new Error(`could not open ${from}`)
+  try {
+    if ((await runToEnd(["docker", "cp", `${holder}:/app/web/dist/.`, out], root)) !== 0)
+      throw new Error(`${from} ships no web app`)
+  } finally {
+    await runToEnd(["docker", "rm", holder], root)
+  }
+  return out
+}
+
 const stopAudit = async (proc: Bun.Subprocess, name: string) => {
   if (image === undefined) proc.kill()
   else await runToEnd(["docker", "stop", "--time", "30", name], root)
@@ -319,6 +334,7 @@ try {
       E2E_MODEL_PORT: String(modelPort),
       E2E_SETUP_TOKEN: setupToken,
       E2E_MAIL_PORTS_FILE: mailPortsFile,
+      E2E_WEB_DIST: image === undefined ? join(webDir, "dist") : await webFilesOf(image),
       ...mailEnv,
     },
   )

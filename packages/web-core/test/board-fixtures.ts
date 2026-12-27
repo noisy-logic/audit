@@ -32,6 +32,7 @@ export const card = (
   labels: [],
   tags: [],
   parentId: null,
+  parentKey: null,
   startAt: null,
   dueAt: null,
   estimate: null,
@@ -41,6 +42,7 @@ export const card = (
   commentCount: 0,
   version: 1,
   updatedAt: new Date(0),
+  canDelete: true,
   ...extra,
 })
 

@@ -1,0 +1,316 @@
+import type { Me } from "@audit/domain/identity/schema"
+import { isWorkspaceAdmin, roleAtLeast } from "@audit/domain/roles"
+import { cx, iconButton } from "@audit/kit/recipes.ts"
+import type { CommandItem } from "@audit/kit/command"
+import { createMedia } from "@audit/kit/media.ts"
+import { Sidebar, SidebarCollapse } from "@audit/kit/sidebar"
+import {
+  entryPath,
+  navEntriesFor,
+  projectKeyFromPath,
+  sidebarViewFor,
+  type NavEntry,
+} from "@audit/web-core/navigation"
+import { registerPaletteShortcut } from "@audit/web-core/palette/store"
+import { projectsQuery } from "@audit/web-core/queries"
+import { quickFindQuery } from "@audit/web-core/search"
+import { registerHelpShortcut, openShortcutsHelp } from "@audit/web-core/shortcuts/help-store"
+import { registerNavigationShortcuts } from "@audit/web-core/shortcuts/navigation"
+import {
+  rememberWorkspacePath,
+  sidebarBackPath,
+  sidebarCollapsed,
+  sidebarWidth,
+} from "@audit/web-core/sidebar"
+import { signOut } from "@audit/web-core/sign-out-flow"
+import { resolveTheme } from "@audit/web-core/theme"
+import { t } from "@lingui/core/macro"
+import { useQueries, useQuery } from "@tanstack/solid-query"
+import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
+import CircleHelp from "lucide-solid/icons/circle-question-mark"
+import FolderPlus from "lucide-solid/icons/folder-plus"
+import Keyboard from "lucide-solid/icons/keyboard"
+import LogOut from "lucide-solid/icons/log-out"
+import PanelLeft from "lucide-solid/icons/panel-left"
+import SunMoon from "lucide-solid/icons/sun-moon"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  untrack,
+  type Accessor,
+  type JSX,
+} from "solid-js"
+import { ConfirmHost } from "../actions/entity-menu.tsx"
+import { fromStore, useNavigationEntries, useSystemDark } from "../lib/reactive.ts"
+import { ConnectionNotice } from "./connection-notice.tsx"
+import { hasScreen, navIcon } from "./nav.ts"
+import { Palette } from "./palette.tsx"
+import { PhoneBar } from "./phone-bar.tsx"
+import { ReauthDialog } from "./reauth-dialog.tsx"
+import { ShortcutsHelp } from "./shortcuts-help.tsx"
+import { railRequested } from "./sidebar-rail.ts"
+import { SidebarNav, WorkspaceMenu } from "./sidebar-nav.tsx"
+import { chooseTheme, useTheme } from "./theme.ts"
+import { createTopBarSlot, TopBar, TopBarProvider } from "./top-bar.tsx"
+import { UserMenu } from "./user-menu.tsx"
+
+/**
+ * The signed-in frame: the sidebar (a drawer and a bottom bar on phones), the top bar, the page,
+ * the command palette and the keyboard map. Every list of places comes from the navigation
+ * registry, less the places this interface has no page for yet.
+ */
+export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => {
+  const router = useRouter()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const pathname = () => location().pathname
+  const projectKey = () => projectKeyFromPath(pathname())
+  const view = () => sidebarViewFor(pathname())
+  const theme = useTheme(props.me)
+  const systemDark = useSystemDark()
+  const chosenCollapsed = fromStore(sidebarCollapsed)
+  // Below 1280 px a part of the page may ask for room (a task open beside the board): the sidebar
+  // shows its rail meanwhile, unless the person opens it again themselves.
+  const narrow = createMedia("(max-width: 79.99rem)")
+  const [released, setReleased] = createSignal(false)
+  createEffect(on(railRequested, () => setReleased(false)))
+  const railed = () => railRequested() && narrow() && !released()
+  const collapsed = () => chosenCollapsed() || railed()
+  const setCollapsed = (next: boolean) => {
+    if (!next && railed()) setReleased(true)
+    if (!next && !chosenCollapsed()) return
+    sidebarCollapsed.set(next)
+  }
+  const width = fromStore(sidebarWidth)
+  const [drawer, setDrawer] = createSignal(false)
+  const slot = createTopBarSlot()
+
+  const projects = useQuery(() => projectsQuery)
+  const recents = useQuery(() => quickFindQuery(""))
+  const projectList = () => (projects.data ?? []).filter((project) => !project.metadataOnly)
+  const project = () => projectList().find((candidate) => candidate.key === projectKey())
+  const recentList = createMemo(() =>
+    (recents.data ?? []).filter((hit) => hasScreen(router, hit.url)),
+  )
+
+  const access = () => ({
+    admin: isWorkspaceAdmin(props.me().role),
+    manager: roleAtLeast(project()?.myRole ?? "viewer", "manager"),
+  })
+  const allEntries = useNavigationEntries()
+  /** The places this interface has a page for; components' pages come with their own. */
+  const hasPage = (entry: NavEntry) =>
+    entry.id.startsWith("component:") || hasScreen(router, entryPath(entry, projectKey() ?? "_"))
+  // An entry that applies only sometimes (a feature that may be off) is asked about once it has a
+  // page; until the answer comes it stays out, so nothing shows and then goes.
+  const gated = createMemo(() =>
+    allEntries().filter((entry) => entry.available !== undefined && hasPage(entry)),
+  )
+  const gates = useQueries(() => ({
+    queries: gated().map((entry) => ({
+      queryKey: entry.available?.queryKey ?? [],
+      queryFn: () => entry.available?.queryFn() ?? Promise.resolve(false),
+      staleTime: 60_000,
+    })),
+  }))
+  const shown = (entry: NavEntry) =>
+    hasPage(entry) &&
+    (entry.available === undefined || gates[gated().indexOf(entry)]?.data === true)
+  const entries = createMemo(() => allEntries().filter(shown))
+
+  // The sidebar slides forward into a project and back out of it.
+  const [direction, setDirection] = createSignal<"forward" | "back">("forward")
+  createEffect(
+    on(view, (next, previous) => {
+      if (previous !== undefined) setDirection(next === "workspace" ? "back" : "forward")
+    }),
+  )
+  // "Back" leads to the workspace page the project was entered from.
+  createEffect(() => {
+    if (view() === "workspace") rememberWorkspacePath(location().href)
+  })
+  const backHref = createMemo(() => {
+    view()
+    return untrack(() => sidebarBackPath()) ?? "/projects"
+  })
+  // A navigation closes the phone drawer.
+  createEffect(on(pathname, () => setDrawer(false), { defer: true }))
+
+  onMount(() => {
+    const stops = [
+      registerPaletteShortcut(),
+      registerHelpShortcut(),
+      registerNavigationShortcuts((path) => void navigate({ href: path }), shown),
+    ]
+    onCleanup(() => {
+      for (const stop of stops) stop()
+    })
+  })
+
+  const toggleTheme = () =>
+    chooseTheme(resolveTheme(theme(), systemDark()) === "dark" ? "light" : "dark")
+
+  const commands = (): ReadonlyArray<CommandItem> => [
+    {
+      id: "new-project",
+      label: t`New project`,
+      icon: FolderPlus,
+      onSelect: () => void navigate({ to: "/projects", search: { new: true } }),
+    },
+    {
+      id: "theme",
+      label:
+        resolveTheme(theme(), systemDark()) === "dark"
+          ? t`Switch to the light theme`
+          : t`Switch to the dark theme`,
+      icon: SunMoon,
+      keywords: [t`Theme`, t`Dark`, t`Light`],
+      onSelect: toggleTheme,
+    },
+    {
+      id: "sidebar",
+      label: collapsed() ? t`Expand the sidebar` : t`Collapse the sidebar`,
+      icon: PanelLeft,
+      onSelect: () => setCollapsed(!collapsed()),
+    },
+    {
+      id: "shortcuts",
+      label: t`Keyboard shortcuts`,
+      icon: Keyboard,
+      shortcut: "?",
+      onSelect: openShortcutsHelp,
+    },
+    {
+      id: "sign-out",
+      label: t`Sign out`,
+      icon: LogOut,
+      onSelect: () => void signOut(props.me().userId),
+    },
+  ]
+
+  const places = (): ReadonlyArray<CommandItem> =>
+    navEntriesFor(entries(), "palette", access())
+      .filter((entry) => entry.group !== "project" || projectKey() !== undefined)
+      .map((entry) => ({
+        id: `place:${entry.id}`,
+        label: entry.label(),
+        icon: navIcon(entry.icon),
+        keywords: entry.keywords,
+        shortcut: entry.goKey === undefined ? undefined : `G ${entry.goKey.toUpperCase()}`,
+        onSelect: () => void navigate({ href: entryPath(entry, projectKey()) }),
+      }))
+
+  return (
+    <TopBarProvider slot={slot}>
+      <div class="flex h-dvh overflow-hidden bg-surface text-fg">
+        <a
+          href="#main"
+          class="fixed start-3 top-3 z-50 -translate-y-20 rounded-lg bg-surface px-3 py-2 text-base font-medium text-fg-strong shadow-lg ring-1 ring-line focus:translate-y-0"
+        >
+          {t`Skip to content`}
+        </a>
+        <Sidebar
+          label={t`Primary`}
+          collapsed={collapsed()}
+          onCollapsedChange={setCollapsed}
+          width={width()}
+          onWidthChange={(next) => sidebarWidth.set(next)}
+          mobileOpen={drawer()}
+          mobileSide="end"
+          onMobileOpenChange={setDrawer}
+          header={
+            <WorkspaceMenu
+              name={props.me().workspace.name}
+              entries={[
+                {
+                  label: t`New project`,
+                  icon: FolderPlus,
+                  onSelect: () => void navigate({ to: "/projects", search: { new: true } }),
+                },
+                {
+                  label: t`Keyboard shortcuts`,
+                  icon: Keyboard,
+                  shortcut: "?",
+                  onSelect: openShortcutsHelp,
+                },
+                { type: "separator" },
+                {
+                  label: t`Sign out`,
+                  icon: LogOut,
+                  onSelect: () => void signOut(props.me().userId),
+                },
+              ]}
+            />
+          }
+          footer={
+            <>
+              <SidebarCollapse />
+              <button
+                type="button"
+                class={cx(
+                  iconButton("ghost", "sm"),
+                  "text-fg-subtle hover:text-fg pointer-coarse:hidden",
+                )}
+                aria-label={t`Keyboard shortcuts`}
+                aria-keyshortcuts="?"
+                onClick={openShortcutsHelp}
+              >
+                <CircleHelp size={16} aria-hidden="true" />
+              </button>
+            </>
+          }
+        >
+          <SidebarNav
+            me={props.me()}
+            pathname={pathname()}
+            view={view()}
+            direction={direction()}
+            projectKey={projectKey()}
+            project={project()}
+            access={access()}
+            entries={entries}
+            projects={projectList}
+            recents={recentList}
+            backHref={backHref()}
+          />
+        </Sidebar>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <TopBar slot={slot} end={<UserMenu me={props.me()} theme={theme} />} />
+          <main
+            id="main"
+            tabIndex={-1}
+            class="relative flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
+          >
+            {props.children}
+          </main>
+          <PhoneBar
+            entries={() =>
+              navEntriesFor(entries(), "phone-tab", access()).filter(
+                (entry) => entry.group !== "project",
+              )
+            }
+            pathname={pathname()}
+            onMore={() => setDrawer(true)}
+          />
+        </div>
+        <Palette commands={commands} places={places} projects={projectList} />
+        <ShortcutsHelp
+          places={() =>
+            entries().flatMap((entry) =>
+              entry.goKey === undefined
+                ? []
+                : [{ keys: ["G", entry.goKey.toUpperCase()], label: entry.label() }],
+            )
+          }
+        />
+        <ConnectionNotice />
+        <ConfirmHost />
+        <ReauthDialog />
+      </div>
+    </TopBarProvider>
+  )
+}

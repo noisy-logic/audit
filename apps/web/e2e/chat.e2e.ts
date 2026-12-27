@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { BASE_URL, OWNER, api, anotherMember, paragraph, signIn, unique } from "./helpers.ts"
+import {
+  BASE_URL,
+  OWNER,
+  api,
+  anotherMember,
+  paragraph,
+  randomProjectKey,
+  signIn,
+  unique,
+} from "./helpers.ts"
 
 interface Channel {
   readonly id: string
@@ -643,4 +652,41 @@ test("a followed thread whose root was deleted says so, and phones show one head
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole("heading", { name: "Threads", level: 1 })).toHaveCount(1)
   await expect(page.getByRole("link", { name: /^Back to /, includeHidden: false })).toHaveCount(1)
+})
+
+test("the New channel dialog and Create task on a message create what they say", async ({
+  page,
+}) => {
+  const key = randomProjectKey()
+  const projectName = unique("Message tasks")
+  await api(page.request, "POST", "/api/projects", { key, name: projectName })
+
+  const channelName = unique("dialog room").toLowerCase().replaceAll(" ", "-")
+  await page.goto("/chat")
+  await page.getByRole("button", { name: "New channel", exact: true }).click()
+  const channelDialog = page.getByRole("dialog", { name: "New channel", exact: true })
+  await channelDialog.getByLabel("Name", { exact: true }).fill(channelName)
+  await channelDialog.getByRole("button", { name: "Create channel", exact: true }).click()
+  await expect(channelDialog).toBeHidden()
+  await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/)
+
+  const messageText = unique("Turn me into a task")
+  const composer = page.getByRole("textbox", { name: /^Message / })
+  await composer.click()
+  await page.keyboard.type(messageText)
+  await page.keyboard.press("Enter")
+  const message = page.getByRole("article").filter({ hasText: messageText }).first()
+  await message.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Create task", exact: true }).click()
+  const taskDialog = page.getByRole("dialog", { name: "Create task from message", exact: true })
+  await taskDialog.getByRole("combobox", { name: "Project" }).click()
+  await page.getByRole("option", { name: new RegExp(projectName) }).click()
+  // The project list is still closing: its options would match too.
+  await expect(page.getByRole("option")).toHaveCount(0)
+  await taskDialog.getByRole("combobox", { name: "Board" }).click()
+  await page.getByRole("option").first().click()
+  await taskDialog.getByRole("button", { name: "Create task", exact: true }).click()
+  await expect(taskDialog).toBeHidden()
+  await page.goto(`/p/${key}/board`)
+  await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
 })

@@ -1,0 +1,89 @@
+import type { Me } from "@audit/domain/identity/schema"
+import { LOCALE_NAMES, LOCALES, type Locale } from "@audit/i18n"
+import { Avatar } from "@audit/kit/avatar"
+import { Menu } from "@audit/kit/menu"
+import { cx, iconButton } from "@audit/kit/recipes.ts"
+import { i18n } from "@audit/web-core/i18n"
+import { changeLocaleMutation } from "@audit/web-core/locale"
+import { openShortcutsHelp } from "@audit/web-core/shortcuts/help-store"
+import { signOut } from "@audit/web-core/sign-out-flow"
+import type { ThemeMode } from "@audit/web-core/theme"
+import { t } from "@lingui/core/macro"
+import { useMutation, useQueryClient } from "@tanstack/solid-query"
+import Keyboard from "lucide-solid/icons/keyboard"
+import Languages from "lucide-solid/icons/languages"
+import LogOut from "lucide-solid/icons/log-out"
+import SunMoon from "lucide-solid/icons/sun-moon"
+import type { Accessor } from "solid-js"
+import { chooseTheme } from "./theme.ts"
+
+/** The person's menu at the end of the top bar: theme, language, shortcuts, sign out. */
+export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
+  const queryClient = useQueryClient()
+  const changeLocale = useMutation(() => changeLocaleMutation(props.me, queryClient))
+  return (
+    <Menu
+      placement="bottom-end"
+      entries={[
+        {
+          type: "group",
+          label: props.me.email,
+          entries: [
+            {
+              type: "submenu",
+              label: t`Theme`,
+              icon: SunMoon,
+              entries: [
+                {
+                  type: "radio",
+                  value: props.theme(),
+                  onChange: (value) => chooseTheme(value as ThemeMode),
+                  options: [
+                    { value: "light", label: t`Light` },
+                    { value: "dark", label: t`Dark` },
+                    { value: "system", label: t`System` },
+                  ],
+                },
+              ],
+            },
+            {
+              type: "submenu",
+              label: t`Language`,
+              icon: Languages,
+              entries: [
+                {
+                  type: "radio",
+                  value: i18n.locale,
+                  onChange: (value) => changeLocale.mutate(value as Locale),
+                  // Each language is named in itself, so nobody has to read a language they do not know.
+                  options: LOCALES.map((locale) => ({
+                    value: locale,
+                    label: LOCALE_NAMES[locale],
+                  })),
+                },
+              ],
+            },
+            {
+              label: t`Keyboard shortcuts`,
+              icon: Keyboard,
+              shortcut: "?",
+              onSelect: openShortcutsHelp,
+            },
+          ],
+        },
+        { type: "separator" },
+        { label: t`Sign out`, icon: LogOut, onSelect: () => void signOut(props.me.userId) },
+      ]}
+      trigger={(trigger) => (
+        <button {...trigger} type="button" class={cx(iconButton("ghost", "base"), "rounded-full")}>
+          {/* Named by hidden text, not aria-label: the initials shown are a picture of the name,
+              and a label that does not contain what is visible confuses voice control. */}
+          <span class="sr-only">{t`Account: ${props.me.displayName}`}</span>
+          <span aria-hidden="true" class="contents">
+            <Avatar name={props.me.displayName} size="sm" />
+          </span>
+        </button>
+      )}
+    />
+  )
+}

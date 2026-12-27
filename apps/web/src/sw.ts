@@ -43,7 +43,17 @@ interface WorkerScope {
     >
   }
   skipWaiting(): Promise<void>
-  addEventListener(type: "install" | "activate", listener: () => void): void
+  addEventListener(
+    type: "install",
+    listener: (event: {
+      /** Chromium's static routing: these requests never reach the worker. */
+      addRoutes?: (
+        rules: ReadonlyArray<{ condition: { urlPattern: string }; source: "network" }>,
+      ) => Promise<void>
+      waitUntil(p: Promise<unknown>): void
+    }) => void,
+  ): void
+  addEventListener(type: "activate", listener: () => void): void
   addEventListener(
     type: "message",
     listener: (event: { data: unknown; waitUntil(p: Promise<unknown>): void }) => void,
@@ -110,8 +120,19 @@ sw.addEventListener("message", (event) => {
   )
 })
 
-sw.addEventListener("install", () => {
+sw.addEventListener("install", (event) => {
   void sw.skipWaiting()
+  // The API goes straight to the network: the worker has nothing to answer it with, and in
+  // Chromium a `keepalive` write passed through it is dropped when the page closes, so a draft
+  // sent on the way out (a task's title) would be lost. A browser that refuses the rule still
+  // installs the worker.
+  if (event.addRoutes !== undefined) {
+    event.waitUntil(
+      event
+        .addRoutes([{ condition: { urlPattern: "/api/*" }, source: "network" }])
+        .catch(() => undefined),
+    )
+  }
 })
 
 sw.addEventListener("activate", () => {

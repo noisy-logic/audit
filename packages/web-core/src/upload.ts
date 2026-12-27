@@ -3,6 +3,7 @@ import { FileRef } from "@audit/domain/files/schema"
 import type { EntityId } from "@audit/domain/ids"
 import { Schema } from "effect"
 import { ApiError } from "./api.ts"
+import { sendRequest } from "./writes.ts"
 
 const tagByStatus: Record<number, string> = {
   400: "ValidationError",
@@ -46,7 +47,7 @@ const postFile = async <S extends Schema.ConstraintDecoder<unknown>>(
   form: FormData,
   schema: S,
 ): Promise<S["Type"]> => {
-  const response = await fetch(url, {
+  const response = await sendRequest(globalThis.fetch, url, {
     method: "POST",
     body: form,
     credentials: "same-origin",
@@ -67,7 +68,10 @@ export const responseError = async (response: Response): Promise<ApiError> => {
  * file is saved from an object URL.
  */
 export const downloadWorkspaceExport = async (): Promise<void> => {
-  const response = await fetch("/api/admin/export", { method: "POST", credentials: "same-origin" })
+  const response = await sendRequest(globalThis.fetch, "/api/admin/export", {
+    method: "POST",
+    credentials: "same-origin",
+  })
   if (!response.ok) throw await responseError(response)
   const url = URL.createObjectURL(await response.blob())
   const link = document.createElement("a")

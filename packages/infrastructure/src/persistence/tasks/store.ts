@@ -345,13 +345,48 @@ export const TaskStoreLive = Layer.effect(
             Effect.orDie,
           ),
 
-      findSavedFilterOwner: (filterId) =>
+      findSavedFilter: (filterId) =>
         db
-          .select({ userId: savedFilters.userId })
+          .select({
+            id: savedFilters.id,
+            userId: savedFilters.userId,
+            projectId: savedFilters.projectId,
+            name: savedFilters.name,
+            filter: savedFilters.filter,
+          })
           .from(savedFilters)
           .where(eq(savedFilters.id, filterId))
           .pipe(
-            Effect.map(([row]) => row?.userId as UserId | undefined),
+            Effect.map(([row]) =>
+              row === undefined
+                ? undefined
+                : {
+                    ...row,
+                    id: row.id as EntityId,
+                    userId: row.userId as UserId,
+                    projectId: (row.projectId as ProjectId | null) ?? null,
+                  },
+            ),
+            Effect.orDie,
+          ),
+
+      renameSavedFilter: (filterId, name) =>
+        db
+          .update(savedFilters)
+          .set({ name })
+          .where(eq(savedFilters.id, filterId))
+          .returning({
+            id: savedFilters.id,
+            projectId: savedFilters.projectId,
+            name: savedFilters.name,
+            filter: savedFilters.filter,
+          })
+          .pipe(
+            Effect.map(([row]) => ({
+              ...row!,
+              id: row!.id as EntityId,
+              projectId: (row!.projectId as ProjectId | null) ?? null,
+            })),
             Effect.orDie,
           ),
 

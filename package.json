@@ -10,7 +10,7 @@
   ],
   "type": "module",
   "scripts": {
-    "typecheck": "bunx --bun effect-tsgo tsc -p tsconfig.json && bunx --bun effect-tsgo tsc -p apps/web/tsconfig.json && bunx --bun effect-tsgo tsc -p packages/kit/tsconfig.json",
+    "typecheck": "bunx --bun effect-tsgo tsc -p tsconfig.json && bunx --bun effect-tsgo tsc -p packages/web-core/tsconfig.json && bunx --bun effect-tsgo tsc -p apps/web/tsconfig.json && bunx --bun effect-tsgo tsc -p packages/kit/tsconfig.json",
     "lint": "oxlint && bun packages/kit/style-check.ts",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
@@ -53,6 +53,9 @@
   "overrides": {
     "glob": "14.0.6",
     "katex": "0.19.1"
+  },
+  "patchedDependencies": {
+    "@tanstack/solid-query@5.108.10": "patches/@tanstack%2Fsolid-query@5.108.10.patch"
   },
   "trustedDependencies": [
     "better-auth-scjwt"

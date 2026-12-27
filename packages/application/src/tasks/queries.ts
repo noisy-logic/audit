@@ -2,6 +2,7 @@ import { CurrentActor } from "@audit/domain/actor"
 import type { BoardId, ColumnId, ProjectId, TaskId } from "@audit/domain/ids"
 import {
   type BoardColumnQuery,
+  type BoardViewQuery,
   ListTasksQuery,
   type ListTasksPageQuery,
   type Relation,
@@ -18,6 +19,9 @@ import { currentUser } from "../current-user.ts"
 import { readReasons } from "../notifications/links.ts"
 import { maskRichFields, maskRichText } from "../references.ts"
 import { NotFound, ValidationError } from "@audit/domain/errors"
+import { ProjectReads } from "../projects/ports.ts"
+import { projectLabels } from "../projects/queries.ts"
+import { projectSummary } from "../projects/read.ts"
 import { filterConditions, taskRows, toCards } from "./cards.ts"
 import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./ports.ts"
 
@@ -206,6 +210,27 @@ export const boardColumnTasks = (boardId: BoardId, columnId: ColumnId, query: Bo
     }
   })
 
+/**
+ * One task as the board shows it under `filter`, and the board's column counts under it: what a
+ * client needs to patch its cached board after the task changed elsewhere, without reloading it.
+ * The card is `null` when the caller cannot see the task or it does not match.
+ */
+export const boardCard = (boardId: BoardId, taskId: TaskId, filter: TaskFilter) =>
+  Effect.gen(function* () {
+    const reads = yield* TaskReads
+    const authz = yield* Authz
+    yield* authz.requireOn("board.read", boardId)
+    const actor = yield* CurrentActor
+    const conditions = { ...(yield* filterConditions(filter)), boardId }
+    const rows = yield* reads.listTasks(actor, { ...conditions, id: taskId })
+    const heads = yield* reads.listBoardHeads(actor, conditions, 1)
+    const [card] = yield* toCards(rows)
+    return {
+      card: card ?? null,
+      counts: heads.totals.map((row) => ({ columnId: row.columnId, taskCount: row.total })),
+    }
+  })
+
 /** One page of the project's visible tasks, sorted, then grouped within the page. */
 export const listTasks = (projectId: ProjectId, query: ListTasksPageQuery) =>
   Effect.gen(function* () {
@@ -333,4 +358,29 @@ export const savedFiltersOf = (projectId: ProjectId) =>
         Effect.orDie,
       ),
     )
+  })
+
+/**
+ * The board page of the project with this key among those the caller sees in the sidebar: its
+ * default board with the first page of each column, its labels and the caller's saved filters.
+ * Projects seen as metadata only are not found, as on the page.
+ */
+export const boardPage = (key: string, query: BoardViewQuery) =>
+  Effect.gen(function* () {
+    const reads = yield* ProjectReads
+    const visible = yield* reads.listProjects(
+      yield* reads.listVisibleProjectIds(yield* CurrentActor),
+    )
+    const row = visible.find((candidate) => candidate.key === key)
+    const project = row === undefined ? undefined : yield* projectSummary(row.id)
+    if (project === undefined || project.metadataOnly) {
+      return yield* new NotFound({ entity: "project", id: key })
+    }
+    return {
+      projectId: project.id,
+      view:
+        project.defaultBoardId === null ? null : yield* boardView(project.defaultBoardId, query),
+      labels: yield* projectLabels(project.id),
+      savedFilters: yield* savedFiltersOf(project.id),
+    }
   })

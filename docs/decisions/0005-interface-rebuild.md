@@ -42,8 +42,8 @@ Every Spanish and Brazilian Portuguese string of the old interface stays in the 
 screens need no new translations where they say the same thing. `lingui extract` never drops a
 message whose source is gone: it keeps it, with its translations, as an obsolete entry (`#~`) of
 each `.po` file, and when a source uses the same message again, `bun run i18n:extract` brings it
-back with the translations it had. Compiled catalogs ship the obsolete entries too, so they stay
-inside their size budget only while the old strings are reused.
+back with the translations it had. `bun run i18n:compile` leaves the obsolete
+entries out, so nobody downloads strings of screens that do not exist.
 
 The rule: **never run `lingui extract --clean`** (and add no script that does) until the last
 SolidJS screen is in. The change that empties `apps/web/e2e/pending.ts` runs `lingui extract
@@ -55,3 +55,12 @@ SolidJS screen is in. The change that empties `apps/web/e2e/pending.ts` runs `li
   later release; integrations and scripts use the API as before.
 - Old screens can still be read in the history, in any commit before this change (`v2.1.0`, say).
 - `bun run test:web-coverage` measures `packages/web-core/src`, the logic the new interface reuses.
+
+## Update: the shell and the board
+
+The first SolidJS screens are in: sign-in and the pages around it, the shell (sidebar, top bar,
+palette, phone bar), the projects list and the board with its task panel. "/" opens Projects until
+there is a home screen. Their specs (board, shell, the board parts of the context menu, focus,
+setup, sign-up and invite) are off the pending list; what they said about screens still to come
+(chat, calendar, docs) moved into those screens' specs, and the administrator's side of sign-up
+uses the API until the admin console is back.

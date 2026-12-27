@@ -32,6 +32,34 @@ describe("SidePanel", () => {
     expect(open()).toBe(false)
   })
 
+  test("below 768 px it is a modal sheet: the page behind is hidden and a tap outside closes it", async () => {
+    const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
+      .happyDOM
+    happy.setViewport({ width: 375, height: 812 })
+    try {
+      const [open, setOpen] = createSignal(true)
+      const { screen } = render(() => (
+        <>
+          <Button>Behind</Button>
+          <SidePanel open={open()} onOpenChange={setOpen} title="WEB-128">
+            <p>Details</p>
+          </SidePanel>
+        </>
+      ))
+      await settle()
+      expect(screen.getByRole("dialog", { name: "WEB-128" }).getAttribute("aria-modal")).toBe(
+        "true",
+      )
+      // The page behind is out of reach for screen readers and focus while the sheet is open.
+      expect(screen.queryByRole("button", { name: "Behind" })).toBeNull()
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+      await settle()
+      expect(open()).toBe(false)
+    } finally {
+      happy.setViewport({ width: 1024, height: 768 })
+    }
+  })
+
   test("its edge resizes it from the keyboard between 320 and 480 px", async () => {
     const { screen, user } = render(() => (
       <SidePanel open onOpenChange={() => {}} title="Thread">

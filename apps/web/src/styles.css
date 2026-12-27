@@ -1,60 +1,27 @@
-:root {
-  color-scheme: light;
-  --surface: #ffffff;
-  --fg: #27272a;
-  --fg-strong: #09090b;
-  --link: #4338ca;
-  --focus: #4f46e5;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  background: var(--surface);
-  color: var(--fg);
+@import "tailwindcss";
+@import "@audit/kit/kit.css";
+
+@source ".";
+
+/* The route the keyboard user lands on after a navigation: focused, but not outlined. */
+[data-route-focus]:focus {
+  outline: none;
 }
 
-/* `theme-init.js` sets `dark` from the stored choice, or from the system when there is none. */
-:root.dark {
-  color-scheme: dark;
-  --surface: #18181b;
-  --fg: #d4d4d8;
-  --fg-strong: #fafafa;
-  --link: #a5b4fc;
-  --focus: #a5b4fc;
+/* On phones the bottom bar (49 px over the safe area) is there: toasts rise above it. */
+@media (max-width: 47.99rem) {
+  html:has([data-phone-bar]) {
+    --toast-bottom: calc(3.0625rem + var(--safe-bottom) + 1rem);
+  }
 }
 
-body {
-  margin: 0;
-}
-
-main {
-  box-sizing: border-box;
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 4rem 1.5rem;
-}
-
-h1 {
-  margin: 1.5rem 0 1rem;
-  color: var(--fg-strong);
-  font-size: 1.5rem;
-  line-height: 1.25;
-}
-
-p {
-  margin: 0 0 1rem;
-}
-
-ul {
-  margin: 1.5rem 0 0;
-  padding-inline-start: 1.25rem;
-}
-
-a {
-  color: var(--link);
-  text-underline-offset: 0.2em;
-}
-
-a:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 2px;
+/*
+ * A short window (200 to 400 % zoom, a phone on its side): the page scrolls, not the board alone,
+ * so its header and column strip scroll away; the board is as tall as the main area shows.
+ */
+@media (max-height: 32rem) {
+  #main {
+    container: main / size;
+    --board-short: 100cqh;
+  }
 }

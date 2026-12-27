@@ -77,14 +77,16 @@ export const authRoutes = (
   )
 
   // Opening the link only shows a button: link previews and scanners fetch it with GET or HEAD,
-  // and must not use it up. The form posts back to this same address.
+  // and must not use it up. The form posts back to this same address. The link's token never
+  // leaves the origin (`same-origin`); `no-referrer` would also make browsers send `Origin: null`
+  // with the form, which the origin guard refuses.
   app.get(`${RECOVERY_PATH}:token`, () => {
-    const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Recover sign-in</title></head><body><main><h1>Recover sign-in</h1><p>This one-time link signs the owner in to the sign-in settings only.</p><form method="post"><button type="submit">Continue</button></form></main></body></html>`
+    const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="same-origin"><title>Recover sign-in</title></head><body><main><h1>Recover sign-in</h1><p>This one-time link signs the owner in to the sign-in settings only.</p><form method="post"><button type="submit">Continue</button></form></main></body></html>`
     return new Response(page, {
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
-        "referrer-policy": "no-referrer",
+        "referrer-policy": "same-origin",
       },
     })
   })

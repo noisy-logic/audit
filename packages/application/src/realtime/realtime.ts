@@ -55,6 +55,7 @@ const personalEvents: Partial<Record<DomainEvent["_tag"], true>> = {
   NotificationChanged: true,
   ReadStateChanged: true,
   PreferencesChanged: true,
+  SavedFiltersChanged: true,
 }
 
 /** Event kinds announcing a soft deletion, after which `entity.read` fails for everyone. */

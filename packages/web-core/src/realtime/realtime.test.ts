@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test"
 import { QueryClient, type QueryKey } from "@tanstack/query-core"
 import type { DomainEvent } from "@audit/domain/events"
 import type { DocId, EntityId, UserId } from "@audit/domain/ids"
-import type { BoardView, ListTasksQuery } from "@audit/domain/tasks/schema"
+import type { BoardCardState, BoardView, ListTasksQuery } from "@audit/domain/tasks/schema"
+import { apiRequests, serveApi } from "../../test/api.ts"
 import {
   boardId,
   boardView,
@@ -61,6 +62,21 @@ const viewOf = (queryClient: QueryClient, query: ListTasksQuery = allTasks) =>
 const stale = (queryClient: QueryClient, key: QueryKey) =>
   queryClient.getQueryState(key)?.isInvalidated ?? false
 
+/** Answers the board's one-card requests with `answer` of the request's address. */
+const serveCard = (answer: (url: URL) => BoardCardState) =>
+  serveApi((request) =>
+    request.url.pathname.endsWith("/card") ? Response.json(answer(request.url)) : undefined,
+  )
+
+/** Lets the requests the events started finish: a few turns of the event loop, no clock. */
+const settled = async () => {
+  for (let turn = 0; turn < 20; turn++) {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    setImmediate(resolve)
+    await promise
+  }
+}
+
 describe("realtime task events on the board", () => {
   test("a move by someone else moves the card in every cached view of the board", () => {
     const queryClient = cacheWith()
@@ -100,19 +116,86 @@ describe("realtime task events on the board", () => {
     })
   })
 
-  test("a move of a card the view has not loaded refetches the view instead of guessing", () => {
+  test("a move of a card the view has not loaded asks for that card, not the whole board", async () => {
     const queryClient = cacheWith()
+    serveCard(() => ({
+      card: card("z", done, "z", { version: 2 }),
+      counts: [
+        { columnId: todo, taskCount: 3 },
+        { columnId: doing, taskCount: 1 },
+        { columnId: done, taskCount: 1 },
+      ],
+    }))
     deliver(queryClient, taskEvent("z", { columnId: done, position: "z" }))
-    expect(viewOf(queryClient)).toEqual(boardView())
-    expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(true)
+    await settled()
+    expect(columnsOf(viewOf(queryClient))).toEqual([
+      { ids: [taskId("a"), taskId("b")], count: 3, over: false },
+      { ids: [taskId("c")], count: 1, over: false },
+      { ids: [taskId("z")], count: 1, over: false },
+    ])
+    expect(apiRequests.every((request) => request.url.pathname.endsWith("/card"))).toBe(true)
+    expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(false)
   })
 
-  test("an edit cannot be patched from the event, so the board views refetch", () => {
+  test("an edit comes as the card each view's filters show, or leaves a view it no longer fits", async () => {
     const queryClient = cacheWith()
+    const counts = (todoCount: number) => [
+      { columnId: todo, taskCount: todoCount },
+      { columnId: doing, taskCount: 1 },
+    ]
+    serveCard((url) =>
+      url.searchParams.get("priority") === "urgent"
+        ? { card: null, counts: counts(3) }
+        : { card: card("a", todo, "a", { title: "Renamed", version: 2 }), counts: counts(4) },
+    )
     deliver(queryClient, taskEvent("a", { kind: "updated", title: "Renamed" }))
-    expect(viewOf(queryClient)).toEqual(boardView())
+    await settled()
+    expect(viewOf(queryClient)?.columns[0]?.tasks[0]?.title).toBe("Renamed")
+    expect(columnsOf(viewOf(queryClient, urgent))?.[0]).toEqual({
+      ids: [taskId("b")],
+      count: 3,
+      over: false,
+    })
+    // One request per set of filters, and no view is loaded again.
+    expect(apiRequests).toHaveLength(2)
+    expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(false)
+    expect(stale(queryClient, keys.boardView(boardId, urgent))).toBe(false)
+  })
+
+  test("an edit the person may not see takes the card off the board without showing it", async () => {
+    const queryClient = cacheWith()
+    serveCard(() => ({ card: null, counts: [{ columnId: todo, taskCount: 3 }] }))
+    deliver(queryClient, taskEvent("a", { kind: "updated", title: "Secret" }))
+    await settled()
+    const shown = viewOf(queryClient)?.columns.flatMap((column) => column.tasks) ?? []
+    expect(shown.map((task) => task.id)).not.toContain(taskId("a"))
+    expect(columnsOf(viewOf(queryClient))?.[1]?.count).toBe(0)
+  })
+
+  test("a card past what a column has loaded waits for its page; the count still follows", async () => {
+    const queryClient = cacheWith()
+    serveCard(() => ({
+      card: card("y", todo, "y"),
+      counts: [
+        { columnId: todo, taskCount: 5 },
+        { columnId: doing, taskCount: 1 },
+      ],
+    }))
+    deliver(queryClient, taskEvent("y", { kind: "created" }))
+    await settled()
+    expect(columnsOf(viewOf(queryClient))?.[0]).toEqual({
+      ids: [taskId("a"), taskId("b")],
+      count: 5,
+      over: true,
+    })
+  })
+
+  test("a view whose card cannot be fetched is loaded again, so it heals", async () => {
+    const queryClient = cacheWith()
+    serveApi(() => Response.json({ _tag: "Unavailable" }, { status: 503 }))
+    deliver(queryClient, taskEvent("a", { kind: "updated" }))
+    await settled()
     expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(true)
-    expect(stale(queryClient, keys.boardView(boardId, urgent))).toBe(true)
   })
 
   test("events of another board leave this board's views alone", () => {
@@ -139,6 +222,7 @@ describe("realtime task events on the board", () => {
   test("adding, moving or deleting a task refreshes its project's open count; an edit does not", () => {
     const project = keys.project(projectId)
     const seeded = () => cacheWith((client) => client.setQueryData(project, {}))
+    serveCard(() => ({ card: null, counts: [] }))
     for (const kind of ["created", "moved", "deleted", "restored"] as const) {
       const queryClient = seeded()
       deliver(queryClient, taskEvent("z", { kind }))
@@ -298,12 +382,20 @@ describe("events replayed after a reconnect", () => {
     expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(false)
   })
 
-  test("a replayed deletion of a card already gone refetches the view rather than guess", () => {
+  test("a replayed deletion of a card already gone takes the server's count rather than guess", async () => {
     const queryClient = cacheWith()
+    serveCard(() => ({
+      card: null,
+      counts: [
+        { columnId: todo, taskCount: 3 },
+        { columnId: doing, taskCount: 1 },
+      ],
+    }))
     deliver(queryClient, taskEvent("a", { kind: "deleted" }))
     deliver(queryClient, taskEvent("a", { kind: "deleted" }))
+    await settled()
     expect(columnsOf(viewOf(queryClient))?.[0]?.count).toBe(3)
-    expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(true)
+    expect(stale(queryClient, keys.boardView(boardId, allTasks))).toBe(false)
   })
 })
 

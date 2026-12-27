@@ -4,6 +4,8 @@ import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import X from "lucide-solid/icons/x"
 import { For, Show, type JSX } from "solid-js"
+import { Avatar } from "./avatar.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import type { Icon } from "./button.tsx"
 import {
   badge,
@@ -16,6 +18,7 @@ import {
   item,
   label,
   popup,
+  row,
 } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
 
@@ -25,6 +28,8 @@ export type Option = {
   /** Second line, muted. */
   description?: string
   icon?: Icon
+  /** A person: their avatar leads the option and its pill, as on cards. */
+  person?: { name: string; src?: string }
   disabled?: boolean
 }
 
@@ -37,17 +42,22 @@ type Common = {
   help?: JSX.Element
   error?: JSX.Element
   disabled?: boolean
-  size?: "sm" | "base"
+  /** `row`: a property row, label beside a quiet value (see `row` in recipes). */
+  size?: "sm" | "base" | "row"
   /** Shown and focusable, but not changeable. */
   readOnly?: boolean
   class?: string
 }
 
-const listbox = "peer popup-max-h overflow-y-auto outline-none"
-const popupWidth = "w-(--kb-popper-anchor-width) min-w-menu"
+const listbox = "peer min-h-0 shrink overflow-y-auto outline-none"
+// The popup, padding included, fits the room below (or above) its field; its list scrolls inside.
+const popupWidth = "flex flex-col popup-max-h w-(--kb-popper-anchor-width) min-w-menu"
 
 const OptionRow = (props: { option: Option }) => (
   <>
+    <Show when={props.option.person}>
+      {(person) => <Avatar name={person().name} src={person().src} size="xs" decorative />}
+    </Show>
     {props.option.icon && (
       <props.option.icon size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
     )}
@@ -71,7 +81,7 @@ export const Select = (props: SelectProps) => {
   const selected = () => props.options.find((option) => option.value === props.value) ?? null
   return (
     <SelectBase<Option>
-      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       options={[...props.options]}
       optionValue="value"
       optionTextValue="label"
@@ -96,7 +106,9 @@ export const Select = (props: SelectProps) => {
         </SelectBase.Item>
       )}
     >
-      <SelectBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+      <SelectBase.Label
+        class={cx(props.size === "row" ? row.label : label, props.hideLabel && "sr-only")}
+      >
         {props.label}
       </SelectBase.Label>
       {/* The native select only matters inside forms; elsewhere it is a focusable element hidden from screen readers. */}
@@ -134,7 +146,7 @@ export const Select = (props: SelectProps) => {
         <SelectBase.ErrorMessage class={errorText}>{props.error}</SelectBase.ErrorMessage>
       </Show>
       <SelectBase.Portal>
-        <SelectBase.Content class={cx(popup, popupWidth)}>
+        <SelectBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
           <SelectBase.Listbox class={listbox} />
         </SelectBase.Content>
       </SelectBase.Portal>
@@ -153,7 +165,7 @@ export const Combobox = (props: ComboboxProps) => {
   const selected = () => props.options.find((option) => option.value === props.value) ?? null
   return (
     <ComboBase<Option>
-      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       options={[...props.options]}
       optionValue="value"
       optionTextValue="label"
@@ -182,7 +194,9 @@ export const Combobox = (props: ComboboxProps) => {
         </ComboBase.Item>
       )}
     >
-      <ComboBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+      <ComboBase.Label
+        class={cx(props.size === "row" ? row.label : label, props.hideLabel && "sr-only")}
+      >
         {props.label}
       </ComboBase.Label>
       <ComboBase.Control
@@ -190,11 +204,8 @@ export const Combobox = (props: ComboboxProps) => {
         class={cx(field(props.size), "pe-1")}
         data-invalid={props.error ? "" : undefined}
       >
-        <ComboBase.Input class={fieldInput} />
-        <ComboBase.Trigger
-          class={iconButton("ghost", "sm")}
-          aria-label={props.placeholder ?? strings.moreOptions}
-        >
+        <ComboBase.Input class={fieldInput} onKeyDown={enterTakesFirst} />
+        <ComboBase.Trigger class={iconButton("ghost", "sm")} aria-label={strings.showOptions}>
           <ComboBase.Icon>
             <ChevronsUpDown size={14} aria-hidden="true" />
           </ComboBase.Icon>
@@ -211,13 +222,31 @@ export const Combobox = (props: ComboboxProps) => {
         <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
       </Show>
       <ComboBase.Portal>
-        <ComboBase.Content class={cx(popup, popupWidth)}>
+        <ComboBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
           <ComboBase.Listbox class={listbox} />
           <ComboEmpty />
         </ComboBase.Content>
       </ComboBase.Portal>
     </ComboBase>
   )
+}
+
+/**
+ * Enter after typing takes the first match when the person has not moved through the list: Kobalte
+ * highlights nothing while filtering, so its own Enter would do nothing. An ArrowDown first
+ * highlights the first option, and Kobalte's Enter then picks it.
+ */
+const enterTakesFirst = (event: KeyboardEvent) => {
+  const input = event.currentTarget
+  if (
+    event.key !== "Enter" ||
+    !(input instanceof HTMLInputElement) ||
+    input.value.trim() === "" ||
+    input.getAttribute("aria-expanded") !== "true" ||
+    input.hasAttribute("aria-activedescendant")
+  )
+    return
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
 }
 
 // Kobalte renders an empty listbox when nothing matches; this line says so (`peer-empty`).
@@ -239,7 +268,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
   const selected = () => props.options.filter((option) => props.value.includes(option.value))
   return (
     <ComboBase<Option>
-      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       multiple
       options={[...props.options]}
       optionValue="value"
@@ -266,26 +295,35 @@ export const MultiSelect = (props: MultiSelectProps) => {
         </ComboBase.Item>
       )}
     >
-      <ComboBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+      <ComboBase.Label
+        class={cx(props.size === "row" ? row.label : label, props.hideLabel && "sr-only")}
+      >
         {props.label}
       </ComboBase.Label>
       <ComboBase.Control<Option>
         data-slot="field"
-        class={cx(field(props.size), "h-auto min-h-9 items-center gap-1 py-1 pe-1")}
+        class={cx(
+          field(props.size),
+          "h-auto items-center gap-1 py-1 pe-1",
+          props.size === "row" ? "min-h-8.5" : "min-h-9",
+        )}
         data-invalid={props.error ? "" : undefined}
       >
         {(state) => (
           <>
-            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5">
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
               <For each={state.selectedOptions()}>
                 {(option) => (
-                  <span
-                    class={cx(badge("neutral"), "pe-0.5 pointer-coarse:h-11 pointer-coarse:ps-3")}
-                  >
+                  <span class={cx(badge("neutral"), "pe-0.5", option.person && "ps-0")}>
+                    <Show when={option.person}>
+                      {(person) => (
+                        <Avatar name={person().name} src={person().src} size="xs" decorative />
+                      )}
+                    </Show>
                     {option.label}
                     <button
                       type="button"
-                      class="inline-flex size-4 items-center justify-center rounded-full hover:bg-fill pointer-coarse:size-11"
+                      class="inline-flex size-4 items-center justify-center rounded-full hover:bg-fill touch-hit"
                       aria-label={strings.remove(option.label)}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={() => state.remove(option)}
@@ -295,12 +333,17 @@ export const MultiSelect = (props: MultiSelectProps) => {
                   </span>
                 )}
               </For>
-              <ComboBase.Input class={cx(fieldInput, "h-6 min-w-20 basis-20")} />
+              <ComboBase.Input
+                class={cx(
+                  fieldInput,
+                  // Beside chips the input takes what the line has left and grows only while typing, so
+                  // it never puts an empty line under them.
+                  "h-6 min-w-4 basis-4 focus:min-w-20 focus:basis-20",
+                )}
+                onKeyDown={enterTakesFirst}
+              />
             </div>
-            <ComboBase.Trigger
-              class={iconButton("ghost", "sm")}
-              aria-label={props.placeholder ?? strings.moreOptions}
-            >
+            <ComboBase.Trigger class={iconButton("ghost", "sm")} aria-label={strings.showOptions}>
               <ComboBase.Icon>
                 <ChevronsUpDown size={14} aria-hidden="true" />
               </ComboBase.Icon>
@@ -319,7 +362,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
         <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
       </Show>
       <ComboBase.Portal>
-        <ComboBase.Content class={cx(popup, popupWidth)}>
+        <ComboBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
           <ComboBase.Listbox class={listbox} />
           <ComboEmpty />
         </ComboBase.Content>

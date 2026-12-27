@@ -423,3 +423,17 @@ describe("deleting a task with subtasks", () => {
     expect(failureTag(gone)).toBe("NotFound")
   })
 })
+
+describe("a card says whether its reader may delete it", () => {
+  test("its creator as an editor, or a manager; nobody else", async () => {
+    const others = await create(owner, "Someone else's")
+    const own = await create(people.editor, "The editor's own")
+    const canDelete = async (role: Role, taskId: string) =>
+      (await runAs(database, people[role].actor)(taskDetail(taskId as TaskId))).canDelete
+    expect(await canDelete("viewer", others.id)).toBe(false)
+    expect(await canDelete("commenter", others.id)).toBe(false)
+    expect(await canDelete("editor", others.id)).toBe(false)
+    expect(await canDelete("editor", own.id)).toBe(true)
+    expect(await canDelete("manager", others.id)).toBe(true)
+  })
+})

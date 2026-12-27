@@ -16,7 +16,7 @@ import {
   Wikilink,
   extensions as sharedExtensions,
 } from "@audit/editor/extensions"
-import { isSafeHref } from "@audit/editor/sanitize"
+import { isSafeHref } from "@audit/editor/href"
 import { MarkdownPaste } from "./markdown-clipboard.ts"
 import { MarkdownShortcuts } from "./markdown-shortcuts.ts"
 import { mathNodes } from "./math-nodes.ts"

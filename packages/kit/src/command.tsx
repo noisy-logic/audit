@@ -9,6 +9,7 @@ import {
   createSignal,
   createUniqueId,
   For,
+  on,
   Show,
   type JSX,
 } from "solid-js"
@@ -46,6 +47,15 @@ export type CommandPaletteProps = {
   /** Shown with an empty query, under the results ("Search tips": `doc:`, `task:`). */
   tips?: JSX.Element
   empty?: JSX.Element
+  /**
+   * Results for the query typed are still on their way: Enter then waits for them and runs the
+   * highlighted one once they are in, unless the person moved the highlight themselves.
+   */
+  busy?: boolean
+  /** The item highlighted while the person has not moved the highlight (else the first). */
+  preferred?: string
+  /** The search found more than it shows: said under the results, and read with their count. */
+  more?: boolean
 }
 
 const matches = (item: CommandItem, query: string) => {
@@ -76,17 +86,35 @@ export const CommandPalette = (props: CommandPaletteProps) => {
       .filter((group) => group.items.length > 0),
   )
   const flat = createMemo(() => groups().flatMap((group) => group.items))
+  const more = () =>
+    props.more === true && props.query.trim() !== "" && !props.busy && flat().length > 0
   const [active, setActive] = createSignal(0)
+  const [moved, setMoved] = createSignal(false)
+  const [waiting, setWaiting] = createSignal(false)
+  createEffect(
+    on(
+      () => props.query,
+      () => setMoved(false),
+    ),
+  )
   createEffect(() => {
-    flat()
-    setActive(0)
+    const items = flat()
+    if (moved()) return
+    const preferred = items.findIndex((item) => item.id === props.preferred)
+    setActive(Math.max(preferred, 0))
+  })
+  // Enter pressed before the results were in runs the highlighted result once they are.
+  createEffect(() => {
+    if (!waiting() || props.busy) return
+    setWaiting(false)
+    run(flat()[active()])
   })
   const optionId = (item: CommandItem) => `${id}-${item.id}`
   createEffect(() => {
     const item = flat()[active()]
     if (item) document.getElementById(optionId(item))?.scrollIntoView({ block: "nearest" })
   })
-  const run = (item: CommandItem | undefined) => {
+  function run(item: CommandItem | undefined) {
     if (item === undefined) return
     props.onOpenChange(false)
     item.onSelect()
@@ -94,12 +122,13 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   return (
     <Base.Root open={props.open} onOpenChange={props.onOpenChange}>
       <Base.Portal>
-        <Base.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion" />
+        {/* No motion: the palette is opened from the keyboard many times a day. */}
+        <Base.Overlay class="fixed inset-0 z-50 bg-backdrop" />
         <div class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-(--dialog-top)">
           <Base.Content
             aria-label={props.label}
             onCloseAutoFocus={returnFocus}
-            class="flex max-h-(--dialog-max) w-full max-w-dialog-lg flex-col overflow-hidden rounded-xl bg-elevated shadow-dialog ring-1 ring-line outline-none popup-motion"
+            class="flex max-h-(--dialog-max) w-full max-w-dialog-lg flex-col overflow-hidden rounded-xl bg-elevated shadow-dialog ring-1 ring-line outline-none"
           >
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface ring-1 ring-fill">
               <div class="flex h-11.5 shrink-0 items-center gap-3 border-b border-hairline px-4">
@@ -118,18 +147,24 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                   onInput={(event) => props.onQueryChange(event.currentTarget.value)}
                   onKeyDown={(event) => {
                     const count = flat().length
-                    if (event.key === "ArrowDown" && count > 0) setActive((active() + 1) % count)
+                    const move = (index: number) => {
+                      setMoved(true)
+                      setActive(index)
+                    }
+                    if (event.key === "ArrowDown" && count > 0) move((active() + 1) % count)
                     else if (event.key === "ArrowUp" && count > 0)
-                      setActive((active() - 1 + count) % count)
-                    else if (event.key === "Home" && event.ctrlKey) setActive(0)
-                    else if (event.key === "End" && event.ctrlKey) setActive(count - 1)
-                    else if (event.key === "Enter") run(flat()[active()])
-                    else return
+                      move((active() - 1 + count) % count)
+                    else if (event.key === "Home" && event.ctrlKey) move(0)
+                    else if (event.key === "End" && event.ctrlKey) move(count - 1)
+                    else if (event.key === "Enter") {
+                      if (props.busy && !moved()) setWaiting(true)
+                      else run(flat()[active()])
+                    } else return
                     event.preventDefault()
                   }}
                   class="h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-placeholder"
                 />
-                <kbd class={kbd}>Esc</kbd>
+                <kbd class={cx(kbd, "pointer-coarse:hidden")}>Esc</kbd>
               </div>
               <div
                 id={`${id}-list`}
@@ -138,8 +173,9 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                 class="min-h-0 flex-1 overflow-y-auto p-2 scroll-quiet"
               >
                 <For each={groups()}>
-                  {(group) => {
-                    const labelId = `${id}-${group.label}`
+                  {(group, index) => {
+                    // By position: a label with a space ("Go to") would name two ids.
+                    const labelId = `${id}-group-${index()}`
                     return (
                       <div role="group" aria-labelledby={labelId} class="pb-1">
                         <p
@@ -159,6 +195,9 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                 id={optionId(item)}
                                 role="option"
                                 aria-selected={highlighted()}
+                                aria-keyshortcuts={
+                                  item.shortcut?.includes(" ") ? undefined : item.shortcut
+                                }
                                 data-highlighted={highlighted() || undefined}
                                 class="flex min-h-9.5 cursor-default items-center gap-3 rounded-lg px-2 py-1.5 text-base text-fg data-highlighted:bg-tint pointer-coarse:min-h-11"
                                 onPointerMove={() => setActive(flat().indexOf(item))}
@@ -176,20 +215,34 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                     )
                                   }}
                                 </Show>
-                                <span class="min-w-0 truncate">{item.label}</span>
-                                <Show when={item.hint}>
-                                  <span class="min-w-0 truncate text-sm text-fg-subtle">
-                                    {item.hint}
-                                  </span>
-                                </Show>
-                                <span class="ms-auto flex shrink-0 items-center gap-2">
+                                {/* On phones the hint (key, project) goes under the title, which keeps the width. */}
+                                <span class="flex min-w-0 items-baseline gap-3 max-sm:flex-col max-sm:gap-0">
+                                  <span class="max-w-full min-w-0 truncate">{item.label}</span>
+                                  <Show when={item.hint}>
+                                    <span class="max-w-1/2 shrink-0 truncate text-sm text-fg-subtle max-sm:max-w-full">
+                                      {item.hint}
+                                    </span>
+                                  </Show>
+                                </span>
+                                {/* The highlighted row shows ↵ (what Enter runs) in place of its
+                                    shortcut; shortcuts are read as aria-keyshortcuts, not as part
+                                    of the name, and touch screens show none. */}
+                                <span class="ms-auto grid shrink-0 items-center justify-items-end text-xs text-fg-subtle *:col-start-1 *:row-start-1">
                                   <Show when={item.shortcut}>
-                                    <span class="text-xs text-fg-subtle">{item.shortcut}</span>
+                                    <span
+                                      class={cx(
+                                        "pointer-coarse:hidden",
+                                        highlighted() && "invisible",
+                                      )}
+                                      aria-hidden="true"
+                                    >
+                                      {item.shortcut}
+                                    </span>
                                   </Show>
                                   <CornerDownLeft
                                     size={14}
                                     aria-hidden="true"
-                                    class={cx("text-fg-subtle", !highlighted() && "invisible")}
+                                    class={cx(!highlighted() && "invisible")}
                                   />
                                 </span>
                               </div>
@@ -200,15 +253,28 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                     )
                   }}
                 </For>
-                <Show when={flat().length === 0}>
-                  {props.empty ?? (
-                    <p class="px-2 py-6 text-center text-base text-fg-subtle">
-                      {strings.noResults}
-                    </p>
-                  )}
-                </Show>
-                <Show when={props.query === "" && props.tips}>{props.tips}</Show>
               </div>
+              <Show when={flat().length === 0}>
+                {props.empty ?? (
+                  <p class="px-2 py-6 text-center text-base text-fg-subtle">{strings.noResults}</p>
+                )}
+              </Show>
+              <Show when={props.query === "" && props.tips}>
+                <div class="px-2 pb-2">{props.tips}</div>
+              </Show>
+              <Show when={more()}>
+                <p class="px-2 pt-1 pb-2 text-sm text-fg-subtle">{strings.moreResults}</p>
+              </Show>
+              {/* How many results the query found, read once they are in. */}
+              <p role="status" class="sr-only">
+                {props.query.trim() === "" || props.busy
+                  ? ""
+                  : flat().length === 0
+                    ? strings.noResults
+                    : more()
+                      ? `${strings.results(flat().length)}. ${strings.moreResults}`
+                      : strings.results(flat().length)}
+              </p>
             </div>
             <div class="flex h-11 shrink-0 items-center gap-4 px-4 text-xs text-fg-subtle max-sm:hidden">
               <span class="inline-flex items-center gap-1">

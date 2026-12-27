@@ -30,6 +30,16 @@ export type ColumnCategory = typeof ColumnCategory.Type
 export const Color = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/))
 
 /** A project as listed in the sidebar and admin console. */
+/** How busy a project is, as the project list shows it, counted over the tasks the caller can read. */
+export const ProjectActivity = Schema.Struct({
+  openTaskCount: Schema.Int,
+  /** Open tasks whose due day is before today (UTC). */
+  overdueTaskCount: Schema.Int,
+  /** The last change to the project or one of its tasks. */
+  lastActivityAt: Schema.Date,
+})
+export type ProjectActivity = typeof ProjectActivity.Type
+
 export const ProjectSummary = Schema.Struct({
   id: ProjectId,
   key: ProjectKey,
@@ -42,13 +52,15 @@ export const ProjectSummary = Schema.Struct({
   /** Admins see restricted projects as metadata only: no name and no boards. */
   metadataOnly: Schema.Boolean,
   defaultBoardId: Schema.NullOr(BoardId),
+  leadUserId: Schema.NullOr(UserId),
+  /** `null` when only metadata is visible. */
+  activity: Schema.NullOr(ProjectActivity),
   version: Schema.Int,
 })
 export type ProjectSummary = typeof ProjectSummary.Type
 
 export const ProjectDetail = Schema.Struct({
   ...ProjectSummary.fields,
-  leadUserId: Schema.NullOr(UserId),
   taskCount: Schema.Int,
   openTaskCount: Schema.Int,
   archivedAt: Schema.NullOr(Schema.Date),

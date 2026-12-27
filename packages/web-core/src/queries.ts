@@ -2,7 +2,13 @@ import { infiniteQueryOptions, queryOptions } from "./query.ts"
 import { Option, Schema } from "effect"
 import { Me } from "@audit/domain/identity/schema"
 import type { BoardId, ColumnId, ProjectId, TaskId, TeamId } from "@audit/domain/ids"
-import type { BoardView, ListTasksQuery, TaskFilter } from "@audit/domain/tasks/schema"
+import {
+  type BoardColumnPage,
+  type BoardView,
+  type ListTasksQuery,
+  TASK_PAGE_DEFAULT,
+  type TaskFilter,
+} from "@audit/domain/tasks/schema"
 import { callApi } from "./api.ts"
 import { clearPendingSignOut, endSession, pendingSignOut } from "./sign-out.ts"
 import { LAST_PERSON_KEY } from "./person-storage.ts"
@@ -10,6 +16,12 @@ import { appendColumnPage } from "./board/view.ts"
 import { errorKind } from "./errors.ts"
 
 const decodeMe = Schema.decodeUnknownOption(Me)
+
+/**
+ * How long a read a route's loader made counts as current. Realtime events invalidate what
+ * changes, so this only keeps the page that mounts right after its loader from asking again.
+ */
+export const LOADED_STALE_TIME = 30_000
 
 /**
  * Query keys. Realtime events invalidate these by prefix (see `realtime.ts`): every project-scoped
@@ -69,6 +81,13 @@ const rememberMe = (me: Me | null): void => {
 }
 
 /**
+ * Whether this browser may hold a session: someone signed in here before, or a sign-out waits for
+ * the server. Public pages ask `sessionQuery` only then, since asking with nobody signed in
+ * answers 401, which the browser logs as an error.
+ */
+export const mayBeSignedIn = () => lastMe() !== undefined || pendingSignOut() !== null
+
+/**
  * The signed-in user, or `null` when there is no session. Never throws on 401. When the server
  * cannot be reached, the person stays signed in as last seen (the frame says it is offline); only
  * the server saying "not signed in" signs them out. A sign-out made while offline (`endSession`)
@@ -119,6 +138,7 @@ export const workspaceQuery = queryOptions({
 export const membersQuery = queryOptions({
   queryKey: keys.members,
   queryFn: () => callApi((api) => api.members.list()),
+  staleTime: LOADED_STALE_TIME,
 })
 
 /** Admin dashboard counts, storage and sign-up posture. Owners and admins only. */
@@ -197,22 +217,20 @@ export const labelsQuery = (projectId: ProjectId) =>
   queryOptions({
     queryKey: keys.labels(projectId),
     queryFn: () => callApi((api) => api.boards.labels({ params: { projectId } })),
+    staleTime: LOADED_STALE_TIME,
   })
 
 export const savedFiltersQuery = (projectId: ProjectId) =>
   queryOptions({
     queryKey: keys.savedFilters(projectId),
     queryFn: () => callApi((api) => api.tasks.savedFilters({ params: { projectId } })),
+    staleTime: LOADED_STALE_TIME,
   })
 
 // --- Tasks ------------------------------------------------------------------
 
-/** The column of `view` with this id; columns never leave a view while merging pages. */
-const columnOf = (view: BoardView, columnId: string) =>
-  view.columns.find((column) => column.id === columnId)
-
 /** The filters of a list or board query, without its sort and grouping. */
-const filtersOf = ({
+export const taskFilterOf = ({
   sort: _sort,
   sortDir: _sortDir,
   groupBy: _groupBy,
@@ -225,37 +243,59 @@ export const fetchColumnPage = (
   columnId: ColumnId,
   query: ListTasksQuery,
   cursor: string,
+  limit?: number,
 ) =>
   callApi((api) =>
     api.tasks.boardColumn({
       params: { boardId, columnId },
-      query: { ...filtersOf(query), cursor },
+      query: { ...taskFilterOf(query), cursor, ...(limit === undefined ? {} : { limit }) },
     }),
   )
 
+/** The most cards one page may hold (`TaskPageLimit`). */
+const PAGE_MAX = 200
+
 /**
- * The board with the first page of each column. A refetch (a realtime event, a retry) loads again
- * the pages a column had already loaded, so columns the user expanded stay expanded.
+ * The board with the first page of each column. A refetch (a retry, a missed realtime event)
+ * loads again as many cards as each column had loaded, so columns the user expanded stay expanded:
+ * in pages as large as the server allows, the columns side by side.
  */
 export const boardViewQuery = (boardId: BoardId, query: ListTasksQuery) =>
   queryOptions({
     queryKey: keys.boardView(boardId, query),
     queryFn: async ({ client, queryKey }): Promise<BoardView> => {
-      let view = await callApi((api) => api.tasks.board({ params: { boardId }, query }))
       const previous = client.getQueryData<BoardView>(queryKey)
+      const loaded = new Map(previous?.columns.map((column) => [column.id, column.tasks.length]))
+      const most = Math.max(0, ...loaded.values())
+      const limit = most > TASK_PAGE_DEFAULT ? Math.min(most, PAGE_MAX) : undefined
+      let view = await callApi((api) =>
+        api.tasks.board({
+          params: { boardId },
+          query: limit === undefined ? query : { ...query, limit },
+        }),
+      )
       if (previous === undefined) return view
+      const pages = await Promise.all(
+        view.columns.map(async (first) => {
+          const want = loaded.get(first.id) ?? 0
+          const more: Array<BoardColumnPage> = []
+          let count = first.tasks.length
+          let cursor = first.nextCursor
+          while (cursor !== null && count < want) {
+            const page = await fetchColumnPage(boardId, first.id, query, cursor, PAGE_MAX)
+            more.push(page)
+            count += page.tasks.length
+            cursor = page.nextCursor
+          }
+          return { id: first.id, more }
+        }),
+      )
       // Column by column, so a card that moved between columns is merged only once.
-      for (const { id } of view.columns) {
-        const loaded = columnOf(previous, id)?.tasks.length ?? 0
-        let column = columnOf(view, id)
-        while (column?.nextCursor != null && column.tasks.length < loaded) {
-          const page = await fetchColumnPage(boardId, id, query, column.nextCursor)
-          view = appendColumnPage(view, id, page)
-          column = columnOf(view, id)
-        }
-      }
+      for (const { id, more } of pages)
+        for (const page of more) view = appendColumnPage(view, id, page)
       return view
     },
+    staleTime: LOADED_STALE_TIME,
   })
 
 /** The first page of a list query, for pickers that search tasks by text. */

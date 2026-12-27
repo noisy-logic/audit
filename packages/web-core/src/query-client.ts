@@ -6,17 +6,27 @@ import {
   type QueryKey,
 } from "@tanstack/query-core"
 import { errorKind, type ErrorKind } from "./errors.ts"
+import { watchUnsentWrites } from "./writes.ts"
 
-/** Failures that asking again cannot fix: the item is gone, hidden from this person, or the session ended. */
+/**
+ * Failures that asking again cannot fix: the item is gone, hidden from this person, the session
+ * ended, or the server refused the request itself (a filter it does not accept).
+ */
 const FINAL: Partial<Record<ErrorKind, true>> = {
   notFound: true,
   forbidden: true,
   unauthorized: true,
+  validation: true,
 }
 
-/** Retries a failed query up to three times, but never one the server refused or could not find. */
+/**
+ * Retries a failed query up to three times, but never one the server refused or could not find,
+ * nor one whose request or answer did not fit its schema: that fails the same way every time.
+ */
 export const shouldRetry = (failureCount: number, error: unknown): boolean =>
-  failureCount < 3 && FINAL[errorKind(error)] !== true
+  failureCount < 3 &&
+  FINAL[errorKind(error)] !== true &&
+  !(typeof error === "object" && error !== null && "_tag" in error && error._tag === "SchemaError")
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== "object" || value === null) return false
@@ -118,9 +128,12 @@ class LiveQueryClient extends QueryClient {
   }
 }
 
-/** The app's query client: a missing or forbidden item answers at once instead of after retries. */
-export const createQueryClient = () =>
-  new LiveQueryClient({
+/**
+ * The app's query client: a missing or forbidden item answers at once instead of after retries. A
+ * change waiting for the connection counts as a write on its way: closing the page warns.
+ */
+export const createQueryClient = () => {
+  const client = new LiveQueryClient({
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
@@ -129,3 +142,11 @@ export const createQueryClient = () =>
       },
     },
   })
+  watchUnsentWrites(() =>
+    client
+      .getMutationCache()
+      .getAll()
+      .some((mutation) => mutation.state.isPaused),
+  )
+  return client
+}

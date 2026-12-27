@@ -4,7 +4,7 @@
  * in place; a further page of a column joins its view.
  */
 import { t } from "@lingui/core/macro"
-import type { QueryClient } from "@tanstack/query-core"
+import type { QueryClient, QueryKey } from "@tanstack/query-core"
 import type { BoardId, ColumnId, LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { BoardView, ListTasksQuery, Priority, TaskCard } from "@audit/domain/tasks/schema"
 import { announce } from "../announce.ts"
@@ -13,11 +13,80 @@ import { errorKind } from "../errors.ts"
 import { fetchColumnPage, keys } from "../queries.ts"
 import { mutationOptions } from "../query.ts"
 import { toast } from "../toast.ts"
-import { optimisticMove, placeCard, type MoveRequest } from "./model.ts"
+import {
+  optimisticMove,
+  optimisticMoveMany,
+  placeCard,
+  undoMoves,
+  type MoveRequest,
+  type ShownMove,
+} from "./model.ts"
+import { saveTaskPatch } from "../tasks/update.ts"
+import { syncBoardCard } from "./card-sync.ts"
 import { appendColumnPage } from "./view.ts"
 
 /** Prefix matching every cached board view of one board (all query variants). */
 const viewsKey = (boardId: BoardId) => ["board", boardId, "view"] as const
+
+/**
+ * What a move changed in each cached view, to put back if the server refuses it: only the moved
+ * cards, never a copy of the board (a board of thousands of cards would be copied on each move).
+ */
+interface ShownMoves {
+  readonly views: ReadonlyArray<readonly [QueryKey, ReadonlyArray<ShownMove>]>
+}
+
+/** Shows `change` in every cached view of the board at once; returns what it changed. */
+const showMoves = async (
+  queryClient: QueryClient,
+  boardId: BoardId,
+  change: (view: BoardView) => { view: BoardView; moves: ReadonlyArray<ShownMove> },
+): Promise<ShownMoves> => {
+  await queryClient.cancelQueries({ queryKey: viewsKey(boardId) })
+  const views: Array<readonly [QueryKey, ReadonlyArray<ShownMove>]> = []
+  for (const [key, view] of queryClient.getQueriesData<BoardView>({
+    queryKey: viewsKey(boardId),
+  })) {
+    if (view === undefined) continue
+    const next = change(view)
+    if (next.moves.length === 0) continue
+    queryClient.setQueryData(key, next.view)
+    views.push([key, next.moves])
+  }
+  return { views }
+}
+
+const undoShownMoves = (queryClient: QueryClient, shown: ShownMoves | undefined) => {
+  for (const [key, moves] of shown?.views ?? [])
+    queryClient.setQueryData<BoardView>(key, (view) =>
+      view === undefined ? view : undoMoves(view, moves),
+    )
+}
+
+/**
+ * This page's moves of each card: how many wait for the server, the card as the server last had
+ * it while they wait, and the version the server gave the last one. Moves of one board go out one
+ * after the other (their mutation scope), so a second move of a card made before the first was
+ * answered is sent with the version the first one got, instead of being refused as a conflict
+ * with itself; and a refused move puts the card back where the server has it, not where an
+ * earlier move still on its way showed it.
+ */
+interface OwnMoves {
+  readonly waiting: Map<string, number>
+  readonly origins: Map<string, TaskCard>
+  readonly versions: Map<string, number>
+}
+const ownMovesByClient = new WeakMap<QueryClient, OwnMoves>()
+const ownMoves = (queryClient: QueryClient): OwnMoves => {
+  let own = ownMovesByClient.get(queryClient)
+  if (own === undefined) {
+    own = { waiting: new Map(), origins: new Map(), versions: new Map() }
+    ownMovesByClient.set(queryClient, own)
+  }
+  return own
+}
+/** One queue per board for its moves, single or several cards. */
+const movesScope = (boardId: BoardId) => ({ id: `board-moves:${boardId}` })
 
 export type BulkAction =
   | { readonly _tag: "move"; readonly taskIds: ReadonlyArray<TaskId>; readonly columnId: ColumnId }
@@ -43,36 +112,63 @@ export interface UpdateCardInput {
 
 export const moveTaskMutation = (queryClient: QueryClient, boardId: BoardId) =>
   mutationOptions({
+    scope: movesScope(boardId),
     mutationFn: (request: MoveRequest) =>
       callApi((api) =>
         api.tasks.move({
           params: { taskId: request.taskId },
           payload: {
             columnId: request.columnId,
-            afterTaskId: request.afterTaskId,
-            version: request.version,
+            ...(request.afterTaskId === undefined ? {} : { afterTaskId: request.afterTaskId }),
+            version: Math.max(
+              request.version,
+              ownMoves(queryClient).versions.get(request.taskId) ?? 0,
+            ),
           },
         }),
       ),
     onMutate: async (request: MoveRequest) => {
-      await queryClient.cancelQueries({ queryKey: viewsKey(boardId) })
-      const snapshot = queryClient.getQueriesData<BoardView>({ queryKey: viewsKey(boardId) })
-      for (const [key, view] of snapshot) {
-        if (view !== undefined) queryClient.setQueryData(key, optimisticMove(view, request))
-      }
-      return { snapshot }
+      const own = ownMoves(queryClient)
+      own.waiting.set(request.taskId, (own.waiting.get(request.taskId) ?? 0) + 1)
+      const shown = await showMoves(queryClient, boardId, (view) => optimisticMove(view, request))
+      const before = shown.views[0]?.[1][0]?.before
+      if (before !== undefined && !own.origins.has(request.taskId))
+        own.origins.set(request.taskId, before)
+      return shown
     },
     onSuccess: (card: TaskCard) => {
+      const own = ownMoves(queryClient)
+      own.versions.set(card.id, card.version)
+      // A later move of the card is on its way: the card stays where that one shows it, and goes
+      // back here if that one is refused.
+      if ((own.waiting.get(card.id) ?? 0) > 1) return void own.origins.set(card.id, card)
       for (const [key, view] of queryClient.getQueriesData<BoardView>({
         queryKey: viewsKey(boardId),
       })) {
         if (view !== undefined) queryClient.setQueryData(key, placeCard(view, card))
       }
     },
-    onError: (error, _request, context) => {
-      for (const [key, view] of context?.snapshot ?? []) {
-        if (view !== undefined) queryClient.setQueryData(key, view)
-      }
+    onSettled: (_card, _error, request) => {
+      const { waiting, origins } = ownMoves(queryClient)
+      const left = (waiting.get(request.taskId) ?? 1) - 1
+      if (left > 0) return void waiting.set(request.taskId, left)
+      waiting.delete(request.taskId)
+      origins.delete(request.taskId)
+    },
+    onError: (error, request, context) => {
+      // Where the server has the card: an earlier move of it may have been answered meanwhile.
+      const origin = ownMoves(queryClient).origins.get(request.taskId)
+      undoShownMoves(
+        queryClient,
+        origin === undefined || context === undefined
+          ? context
+          : {
+              views: context.views.map(([key, moves]) => [
+                key,
+                moves.map((move) => ({ ...move, before: origin })),
+              ]),
+            },
+      )
       toast({
         tone: "error",
         title:
@@ -88,17 +184,17 @@ export const moveTaskMutation = (queryClient: QueryClient, boardId: BoardId) =>
 
 export const updateCardMutation = (queryClient: QueryClient, boardId: BoardId) =>
   mutationOptions({
+    // The card may be older than the task: a change elsewhere does not undo this person's choice.
     mutationFn: (input: UpdateCardInput) =>
-      callApi((api) =>
-        api.tasks.update({
-          params: { taskId: input.taskId },
-          payload: {
-            version: input.version,
-            ...(input.assignees === undefined ? {} : { assignees: [...input.assignees] }),
-            ...(input.labels === undefined ? {} : { labels: [...input.labels] }),
-            ...(input.priority === undefined ? {} : { priority: input.priority }),
-          },
-        }),
+      saveTaskPatch(
+        queryClient,
+        input.taskId,
+        {
+          ...(input.assignees === undefined ? {} : { assignees: [...input.assignees] }),
+          ...(input.labels === undefined ? {} : { labels: [...input.labels] }),
+          ...(input.priority === undefined ? {} : { priority: input.priority }),
+        },
+        input.version,
       ),
     onSuccess: (card: TaskCard) => {
       for (const [key, view] of queryClient.getQueriesData<BoardView>({
@@ -118,6 +214,23 @@ export const updateCardMutation = (queryClient: QueryClient, boardId: BoardId) =
       })
       void queryClient.invalidateQueries({ queryKey: viewsKey(boardId) })
     },
+  })
+
+/** Several cards moved together: they show at once at the end of the column, as the server puts them. */
+export const moveManyMutation = (queryClient: QueryClient, boardId: BoardId) =>
+  mutationOptions({
+    scope: movesScope(boardId),
+    mutationFn: ({ taskIds, columnId }: { taskIds: ReadonlyArray<TaskId>; columnId: ColumnId }) =>
+      callApi((api) => api.tasks.bulkMove({ payload: { taskIds: [...taskIds], columnId } })),
+    onMutate: ({ taskIds, columnId }) =>
+      showMoves(queryClient, boardId, (view) => optimisticMoveMany(view, taskIds, columnId)),
+    onError: (_error, _input, context) => {
+      undoShownMoves(queryClient, context)
+      toast({ tone: "error", title: t`Could not move the tasks.` })
+    },
+    // Each card as the server placed it: past what a column has loaded, it waits for its page.
+    onSettled: (_result, _error, { taskIds }) =>
+      Promise.all(taskIds.map((taskId) => syncBoardCard(queryClient, boardId, taskId))),
   })
 
 /** Bulk changes; `null` when the tasks may sit on several boards (My tasks). */
@@ -176,7 +289,7 @@ export const createTaskMutation = (queryClient: QueryClient, boardId: BoardId) =
     onSuccess: async (task) => {
       // Quick add keeps focus in its field: the new card appearing elsewhere needs saying.
       announce(t`Added ${task.key}: ${task.title}`)
-      await queryClient.invalidateQueries({ queryKey: viewsKey(boardId) })
+      await syncBoardCard(queryClient, boardId, task.id)
     },
     onError: () => {
       toast({ tone: "error", title: t`Could not create the task.` })

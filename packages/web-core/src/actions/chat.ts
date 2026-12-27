@@ -3,7 +3,6 @@ import type { Me } from "@audit/domain/identity/schema"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { callApi } from "../api.ts"
-import { readerText } from "../editor/restricted-clipboard.ts"
 import { channelHref, messageHref } from "../entity-links.ts"
 import { type ActionContext, absoluteHref, copyText, done, go, runAction } from "./run.ts"
 import type { ActionGroup, EntityAction, TargetOf } from "./types.ts"
@@ -190,9 +189,11 @@ export const messageActions = (
         icon: "copy",
         disabled: deleted,
         run: () => {
-          void readerText(context.queryClient, message.body as JsonNode).then((text) =>
-            copyText(text, t`Text copied`),
-          )
+          // The editor's schema loads only when text is copied: the action list is part of every
+          // page, the editor is not.
+          void import("../editor/restricted-clipboard.ts")
+            .then(({ readerText }) => readerText(context.queryClient, message.body as JsonNode))
+            .then((text) => copyText(text, t`Text copied`))
         },
       },
       {

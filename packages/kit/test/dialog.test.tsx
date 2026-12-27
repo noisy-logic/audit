@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { createSignal } from "solid-js"
+import { createSignal, Show } from "solid-js"
 import { Button } from "../src/button.tsx"
 import { ConfirmDialog, Dialog, TypedConfirmDialog } from "../src/dialog.tsx"
 import { Field, Input } from "../src/field.tsx"
+import { Menu } from "../src/menu.tsx"
 import { expectFocus, focused, render, settle } from "./dom.ts"
 
 describe("Dialog", () => {
@@ -29,7 +30,8 @@ describe("Dialog", () => {
     await settle()
     const dialog = screen.getByRole("dialog", { name: "Rename project" })
     expect(dialog.getAttribute("aria-describedby")).toBe(screen.getByText("Links keep working.").id)
-    expect(dialog.contains(focused())).toBe(true)
+    // It opens on its first field, not on the header's close button.
+    expectFocus(screen.getByRole("textbox", { name: "Name" }))
     for (let step = 0; step < 4; step++) {
       await user.tab()
       expect(dialog.contains(focused())).toBe(true)
@@ -38,6 +40,80 @@ describe("Dialog", () => {
     await settle()
     expect(screen.queryByRole("dialog")).toBeNull()
     expectFocus(opener)
+  })
+
+  test("gives focus back to the opener's successor when the page drew it again meanwhile", async () => {
+    const [open, setOpen] = createSignal(false)
+    const [version, setVersion] = createSignal(0)
+    const { screen, user } = render(() => (
+      <>
+        <Show when={version() + 1} keyed>
+          {(_version) => (
+            <Button id="card-7" onClick={() => setOpen(true)}>
+              Card
+            </Button>
+          )}
+        </Show>
+        <Dialog open={open()} onOpenChange={setOpen} title="Theme">
+          <p>Dark</p>
+        </Dialog>
+      </>
+    ))
+    await user.click(screen.getByRole("button", { name: "Card" }))
+    await settle()
+    setVersion(1)
+    await user.keyboard("{Escape}")
+    await settle()
+    expectFocus(screen.getByRole("button", { name: "Card" }))
+  })
+
+  test("opened from a menu's item, it keeps focus while open and gives it to the menu's button however it closes", async () => {
+    const [open, setOpen] = createSignal(false)
+    const { screen, user } = render(() => (
+      <>
+        <Menu
+          entries={[{ label: "Save as a view…", onSelect: () => setOpen(true) }]}
+          trigger={(trigger) => <Button {...trigger}>Views</Button>}
+        />
+        <Dialog open={open()} onOpenChange={setOpen} title="Save view">
+          <Field label="Name">
+            <Input value="Sprint" />
+          </Field>
+        </Dialog>
+      </>
+    ))
+    const views = screen.getByRole("button", { name: "Views" })
+    await user.click(views)
+    await user.click(await screen.findByRole("menuitem", { name: "Save as a view…" }))
+    await settle()
+    const field = screen.getByRole("textbox", { name: "Name" })
+    let lost = 0
+    field.addEventListener("focusout", () => lost++)
+    // As long as the kit used to go on giving focus back.
+    for (let turn = 0; turn < 6; turn++) await settle()
+    expect(lost).toBe(0)
+    expectFocus(field)
+    // Closed by the page, as a submit does, not by a key or its own button.
+    setOpen(false)
+    await settle()
+    await settle()
+    expectFocus(views)
+  })
+
+  test("opens on the field marked data-autofocus when a choice comes before it", async () => {
+    const { screen } = render(() => (
+      <Dialog open onOpenChange={() => {}} title="Confirm it is you">
+        <label>
+          <input type="radio" name="way" checked />
+          Password
+        </label>
+        <Field label="Password">
+          <Input type="password" data-autofocus="" />
+        </Field>
+      </Dialog>
+    ))
+    await settle()
+    expectFocus(screen.getByLabelText("Password", { selector: "input[type=password]" }))
   })
 })
 

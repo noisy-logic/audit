@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import {
-  RICH_DOC_LIMITS,
-  RichDocError,
-  isSafeHref,
-  isValidRichDoc,
-  sanitizeRichDoc,
-} from "../src/sanitize.ts"
+import { RICH_DOC_LIMITS, RichDocError, isValidRichDoc, sanitizeRichDoc } from "../src/sanitize.ts"
+import { isSafeHref } from "../src/href.ts"
 
 const ID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b"
 const FILE = "/files/6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4c"

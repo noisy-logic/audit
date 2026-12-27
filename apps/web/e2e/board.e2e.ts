@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test"
-import { api, enableCalendar, paragraph, randomProjectKey, unique } from "./helpers.ts"
+import {
+  anotherMember,
+  api,
+  BASE_URL,
+  paragraph,
+  randomProjectKey,
+  taskNumber,
+  unique,
+} from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -22,15 +30,10 @@ test("a card dragged to another column stays there after reload", async ({ page 
   await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).press("Enter")
 
   const card = todo.getByRole("button", { name: title, exact: true })
-  // `has` locators resolve inside each candidate card, so anchor the title match at the page.
-  const handle = todo
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("button", { name: title, exact: true }) })
-    .getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
   await expect(card).toBeVisible()
 
-  // Pointer drag: dnd-kit's pointer sensor needs movement past its activation distance.
-  const from = await handle.boundingBox()
+  // The whole card drags, once the pointer moves past a few pixels.
+  const from = await card.boundingBox()
   const to = await inProgress.boundingBox()
   if (from === null || to === null) throw new Error("board columns are not laid out")
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
@@ -79,22 +82,15 @@ test("every way to start a new task creates it", async ({ page }) => {
   await page.getByRole("option", { name: "Create task", exact: true }).click()
   await createInDialog(unique("From the palette"))
 
-  // Home's New task menu.
-  await page.goto("/")
-  await page.getByRole("button", { name: "New task", exact: true }).click()
-  await page.getByRole("menuitem", { name: new RegExp(`${key}`) }).click()
-  await createInDialog(unique("From home"))
-
   // Quick add in the column.
+  await page.goto(`/p/${key}/board`)
   const quick = unique("From quick add")
   await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).fill(quick)
   await page.getByRole("textbox", { name: "Add a task to To do", exact: true }).press("Enter")
   await expect(todo.getByRole("button", { name: quick, exact: true })).toBeVisible()
 })
 
-test("the create dialogs of projects, chat and calendar create what they say", async ({ page }) => {
-  await enableCalendar(page.request)
-  // New project.
+test("the New project dialog creates the project", async ({ page }) => {
   const key = randomProjectKey()
   const projectName = unique("Dialog project")
   await page.goto("/projects?new=1")
@@ -105,46 +101,6 @@ test("the create dialogs of projects, chat and calendar create what they say", a
   await expect(projectDialog).toBeHidden()
   await page.goto(`/p/${key}/board`)
   await expect(page.getByRole("region", { name: "To do", exact: true })).toBeVisible()
-
-  // New channel.
-  const channelName = unique("dialog room").toLowerCase().replaceAll(" ", "-")
-  await page.goto("/chat")
-  await page.getByRole("button", { name: "New channel", exact: true }).click()
-  const channelDialog = page.getByRole("dialog", { name: "New channel", exact: true })
-  await channelDialog.getByLabel("Name", { exact: true }).fill(channelName)
-  await channelDialog.getByRole("button", { name: "Create channel", exact: true }).click()
-  await expect(channelDialog).toBeHidden()
-  await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/)
-
-  // Create task from a message.
-  const messageText = unique("Turn me into a task")
-  const composer = page.getByRole("textbox", { name: /^Message / })
-  await composer.click()
-  await page.keyboard.type(messageText)
-  await page.keyboard.press("Enter")
-  const message = page.getByRole("article").filter({ hasText: messageText }).first()
-  await message.click({ button: "right" })
-  await page.getByRole("menuitem", { name: "Create task", exact: true }).click()
-  const taskDialog = page.getByRole("dialog", { name: "Create task from message", exact: true })
-  await taskDialog.getByRole("combobox", { name: "Project" }).click()
-  await page.getByRole("option", { name: new RegExp(projectName) }).click()
-  // The project list is still closing: its options would match too.
-  await expect(page.getByRole("option")).toHaveCount(0)
-  await taskDialog.getByRole("combobox", { name: "Board" }).click()
-  await page.getByRole("option").first().click()
-  await taskDialog.getByRole("button", { name: "Create task", exact: true }).click()
-  await expect(taskDialog).toBeHidden()
-  await page.goto(`/p/${key}/board`)
-  await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
-
-  // New event.
-  const eventTitle = unique("Dialog event")
-  await page.goto("/x/calendar/?new=1&view=agenda")
-  const eventDialog = page.getByRole("dialog")
-  await eventDialog.getByLabel("Title", { exact: true }).fill(eventTitle)
-  await eventDialog.locator("button[type=submit][form=event-form]").click()
-  await expect(eventDialog).toBeHidden()
-  await expect(page.getByText(eventTitle).first()).toBeVisible()
 })
 
 test("a keyboard drag announces the column the card lands in and keeps focus on its grip", async ({
@@ -170,7 +126,7 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
 
   await grip.focus()
   await page.keyboard.press("Space")
-  const live = page.locator("[id^='DndLiveRegion']")
+  const live = page.locator("[data-announcer]")
   await expect(live).toContainText(`${taskKey} is over To do, position`)
   // The drag listens for arrow keys a moment after the lift.
   await page.waitForTimeout(250)
@@ -247,8 +203,8 @@ test("a missing task says so at once, and a key in any case leads to the project
   await expect(page.getByText("Task not found.")).toBeVisible({ timeout: 3_000 })
   expect(missing.length).toBeLessThanOrEqual(2)
 
-  await page.goto(`/p/${key.toLowerCase()}/list`)
-  await expect(page).toHaveURL(new RegExp(`/p/${key}/list$`))
+  await page.goto(`/p/${key.toLowerCase()}/board`)
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/board$`))
   await page.goto(`/p/${key}`)
   await expect(page).toHaveURL(new RegExp(`/p/${key}/board$`))
 })
@@ -307,21 +263,22 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   await expect(one).toBeFocused()
   await expect(add).toHaveValue("")
 
-  // Tab goes from the focused card to its own grip, checkbox and menu, then leaves the cards.
+  // Tab goes from the focused card to its own grip and menu, then leaves the cards. The select
+  // box joins them only while a selection is being made.
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Drag [A-Z]+-\d+$/)
-  await page.keyboard.press("Tab")
-  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Select [A-Z]+-\d+$/)
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Actions for [A-Z]+-\d+$/)
   await page.keyboard.press("Tab")
   await expect(page.locator(":focus")).not.toHaveAttribute("data-card-title", "")
 
-  // Collapsing a column keeps focus on its toggle.
-  await todo.getByRole("button", { name: "Collapse To do", exact: true }).click()
+  // Collapsing a column from its menu leaves focus on the folded column; expanding it brings
+  // focus back to the column's menu.
+  await todo.getByRole("button", { name: "To do options", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Collapse", exact: true }).click()
   await expect(page.getByRole("button", { name: "Expand To do", exact: true })).toBeFocused()
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("button", { name: "Collapse To do", exact: true })).toBeFocused()
+  await expect(todo.getByRole("button", { name: "To do options", exact: true })).toBeFocused()
 })
 
 test("a card dropped in the middle of an empty column lands in it", async ({ page }) => {
@@ -349,4 +306,1031 @@ test("a card dropped in the middle of an empty column lands in it", async ({ pag
   await expect(target.getByRole("button", { name: title, exact: true })).toBeVisible()
   await page.reload()
   await expect(target.getByRole("button", { name: title, exact: true })).toBeVisible()
+})
+
+interface Created {
+  readonly key: string
+  readonly projectId: string
+  readonly boardId: string
+  readonly columns: ReadonlyMap<string, string>
+}
+
+/** A project with its board and the board's columns by name. */
+const projectWithBoard = async (
+  request: Parameters<typeof api>[0],
+  label: string,
+  extra: Record<string, unknown> = {},
+): Promise<Created> => {
+  const key = randomProjectKey()
+  const project = await api<ProjectDetail>(request, "POST", "/api/projects", {
+    key,
+    name: unique(label),
+    ...extra,
+  })
+  const [board] = await api<ReadonlyArray<{ readonly id: string }>>(
+    request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  const view = await api<{ columns: ReadonlyArray<{ id: string; name: string }> }>(
+    request,
+    "GET",
+    `/api/boards/${board!.id}/view`,
+  )
+  return {
+    key,
+    projectId: project.id,
+    boardId: board!.id,
+    columns: new Map(view.columns.map((column) => [column.name, column.id])),
+  }
+}
+
+test("a board of 2,000 tasks opens at once and draws only the cards on screen", async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const board = await projectWithBoard(page.request, "Big board")
+  for (let start = 0; start < 2000; start += 25) {
+    await Promise.all(
+      Array.from({ length: 25 }, (_, index) =>
+        api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+          title: `Bulk task ${start + index}`,
+        }),
+      ),
+    )
+  }
+  const started = Date.now()
+  await page.goto(`/p/${board.key}/board`)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  await expect(backlog.getByRole("listitem").first()).toBeVisible()
+  expect(Date.now() - started).toBeLessThan(5_000)
+  await expect(page.getByText("2,000 tasks", { exact: true })).toBeVisible()
+  // Virtualised: a screenful of cards, not two thousand.
+  expect(await page.locator("[data-card-title]").count()).toBeLessThan(80)
+
+  // The column keeps up with scrolling: the next cards are drawn as it moves (the first card,
+  // the board's tab stop, stays drawn too).
+  const second = await backlog.locator("[data-card-title]").nth(1).textContent()
+  await backlog.locator("[data-card-title]").first().hover()
+  for (let turn = 0; turn < 10; turn++) await page.mouse.wheel(0, 2_000)
+  await expect(backlog.locator("[data-card-title]").nth(1)).not.toHaveText(second ?? "")
+  expect(await page.locator("[data-card-title]").count()).toBeLessThan(80)
+})
+
+test("someone else's move during a keyboard drag shows at once, and the drag still lands", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Live moves")
+  const mine = unique("Carried")
+  const theirs = unique("Moved by them")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: mine })
+  const other = await api<{ readonly id: string }>(
+    page.request,
+    "POST",
+    `/api/boards/${board.boardId}/tasks`,
+    { title: theirs },
+  )
+  const someone = await anotherMember(page, browser)
+  try {
+    await page.goto(`/p/${board.key}/board`)
+    const card = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: mine, exact: true }) })
+    const grip = card.getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
+    const taskKey = ((await grip.getAttribute("aria-label")) ?? "").replace("Drag ", "")
+    await grip.focus()
+    await page.keyboard.press("Space")
+    const live = page.locator("[data-announcer]")
+    await expect(live).toContainText(`${taskKey} is over Backlog, position`)
+    await page.waitForTimeout(250)
+    await page.keyboard.press("ArrowRight")
+    await expect(live).toContainText(`${taskKey} is over To do`)
+
+    // While the card is held, another person moves another card.
+    await api(someone.page.request, "POST", `/api/tasks/${other.id}/move`, {
+      columnId: board.columns.get("In progress"),
+      afterTaskId: null,
+    })
+    const inProgress = page.getByRole("region", { name: "In progress", exact: true })
+    await expect(inProgress.getByRole("button", { name: theirs, exact: true })).toBeVisible()
+
+    await page.keyboard.press("Space")
+    await expect(live).toContainText(`${taskKey} was dropped in To do.`)
+    await page.reload()
+    await expect(
+      page
+        .getByRole("region", { name: "To do", exact: true })
+        .getByRole("button", { name: mine, exact: true }),
+    ).toBeVisible()
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("offline, the board says so and sends no changes until the connection is back", async ({
+  page,
+  context,
+}) => {
+  const board = await projectWithBoard(page.request, "Offline board")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: unique("Kept") })
+  await page.goto(`/p/${board.key}/board`)
+  const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  await expect(add).toBeVisible()
+
+  await context.setOffline(true)
+  await expect(page.getByText(/You are offline/).first()).toBeVisible()
+  // The field stays and keeps what is typed; Enter adds nothing until the connection is back.
+  await add.fill("Typed offline")
+  await add.press("Enter")
+  await expect(add).toHaveValue("Typed offline")
+  await expect(add).toBeFocused()
+  await expect(page.getByRole("button", { name: /^Drag / })).toHaveCount(0)
+  await expect(page.locator("[data-card-title]")).toHaveCount(1)
+
+  await context.setOffline(false)
+  await expect(page.getByText("Back online").first()).toBeVisible()
+  await expect(add).toBeVisible()
+})
+
+test("a member who may only view the board reads it and cannot change it", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Read only", { memberRole: "viewer" })
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: unique("Look") })
+  const someone = await anotherMember(page, browser)
+  try {
+    const viewer = someone.page
+    await viewer.goto(`/p/${board.key}/board`)
+    await expect(viewer.getByText(/You can view this board/)).toBeVisible()
+    await expect(viewer.locator("[data-card-title]")).toHaveCount(1)
+    await expect(viewer.getByRole("textbox", { name: /^Add a task to / })).toHaveCount(0)
+    await expect(viewer.getByRole("button", { name: "New task", exact: true })).toHaveCount(0)
+    await expect(viewer.getByRole("button", { name: /^Drag / })).toHaveCount(0)
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("an archived project's board can be read but not changed", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Archived")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title: unique("Old") })
+  await api(page.request, "POST", `/api/projects/${board.projectId}/archive`, {})
+  await page.goto(`/p/${board.key}/board`)
+  await expect(page.getByText("This project is archived", { exact: true })).toBeVisible()
+  await expect(page.locator("[data-card-title]")).toHaveCount(1)
+  await expect(page.getByRole("textbox", { name: /^Add a task to / })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Drag / })).toHaveCount(0)
+})
+
+/** Creates a task through the API in the board's first column, or in `columnId`. */
+const createTask = (
+  request: Parameters<typeof api>[0],
+  board: Created,
+  title: string,
+  columnId?: string,
+) =>
+  api<{ readonly id: string; readonly key: string }>(
+    request,
+    "POST",
+    `/api/boards/${board.boardId}/tasks`,
+    columnId === undefined ? { title } : { title, columnId },
+  )
+
+test("a title being typed survives changes from elsewhere, and a new title from elsewhere is offered", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Drafts")
+  const task = await createTask(page.request, board, unique("Original"))
+  const someone = await anotherMember(page, browser)
+  try {
+    await page.goto(`/p/${board.key}/board?task=${taskNumber(task.key)}`)
+    const panel = page.getByRole("dialog", { name: new RegExp(`^${task.key}`) })
+    const title = panel.getByRole("textbox", { name: "Title", exact: true })
+    await title.click()
+    await page.keyboard.press("End")
+    await page.keyboard.type(" with my words")
+    const draft = (await title.inputValue()).trim()
+
+    // Another person changes something else: the task refetches, the draft stays.
+    await api(someone.page.request, "PATCH", `/api/tasks/${task.id}`, { priority: "high" })
+    await expect(panel.getByText("High", { exact: true })).toBeVisible()
+    await expect(title).toHaveValue(draft)
+    await expect(title).toBeFocused()
+
+    // They change the title itself: the draft stays and their title is offered.
+    const theirs = unique("Their title")
+    await api(someone.page.request, "PATCH", `/api/tasks/${task.id}`, { title: theirs })
+    await expect(panel.getByRole("status").filter({ hasText: theirs })).toBeVisible()
+    await expect(title).toHaveValue(draft)
+
+    // Enter saves the draft and stays in the field.
+    await page.keyboard.press("Enter")
+    await expect(title).toBeFocused()
+    await expect(panel.getByRole("status").filter({ hasText: theirs })).toHaveCount(0)
+    await page.reload()
+    await expect(
+      page.getByRole("dialog").getByRole("textbox", { name: "Title", exact: true }),
+    ).toHaveValue(draft)
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("a title the server refuses stays in the field with the reason, and Enter sends it again", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Failed save")
+  const task = await createTask(page.request, board, unique("Before"))
+  await page.goto(`/p/${board.key}/board?task=${taskNumber(task.key)}`)
+  const panel = page.getByRole("dialog", { name: new RegExp(`^${task.key}`) })
+  const title = panel.getByRole("textbox", { name: "Title", exact: true })
+  await expect(title).toBeVisible()
+
+  // The server fails every change to the task for now.
+  const failing = `**/api/tasks/${task.id}`
+  await page.route(failing, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+      : route.fallback(),
+  )
+  const typed = unique("Typed and kept")
+  await title.fill(typed)
+  await title.press("Enter")
+  await expect(panel.getByRole("alert").filter({ hasText: "What you typed is kept" })).toBeVisible()
+  await expect(title).toHaveValue(typed)
+  await expect(title).toHaveAttribute("aria-invalid", "true")
+  await expect(title).toBeFocused()
+
+  // The server takes it again: Enter saves the same text, and the reason goes.
+  await page.unroute(failing)
+  await title.press("Enter")
+  await expect(panel.getByRole("alert").filter({ hasText: "What you typed is kept" })).toHaveCount(
+    0,
+  )
+  await expect
+    .poll(
+      async () =>
+        (await api<{ title: string }>(page.request, "GET", `/api/tasks/${task.id}`)).title,
+    )
+    .toBe(typed)
+})
+
+test("a task deleted by someone else says so in the panel and on its page, with no field left to edit", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Deleted elsewhere")
+  const someone = await anotherMember(page, browser)
+  try {
+    // Theirs to delete: they created both.
+    const inPanel = await createTask(someone.page.request, board, unique("Gone from the panel"))
+    const onPage = await createTask(someone.page.request, board, unique("Gone from the page"))
+    const remove = async (id: string) => {
+      const response = await someone.page.request.post(`/api/tasks/${id}/delete`, {
+        data: {},
+        headers: { origin: BASE_URL },
+      })
+      expect(response.ok()).toBe(true)
+    }
+
+    await page.goto(`/p/${board.key}/board?task=${taskNumber(inPanel.key)}`)
+    const panel = page.getByRole("dialog", { name: new RegExp(`^${inPanel.key}`) })
+    await expect(panel.getByRole("textbox", { name: "Title", exact: true })).toBeVisible()
+    await remove(inPanel.id)
+    await expect(panel.getByText("This task was deleted.", { exact: true })).toBeVisible()
+    await expect(panel.getByRole("textbox")).toHaveCount(0)
+    await expect(panel.getByRole("link", { name: "Back to the board", exact: true })).toBeVisible()
+
+    await page.goto(`/p/${board.key}/t/${taskNumber(onPage.key)}`)
+    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toBeVisible()
+    await remove(onPage.id)
+    await expect(page.getByText("This task was deleted.", { exact: true })).toBeVisible()
+    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveCount(0)
+    await page.getByRole("link", { name: "Back to the board", exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/p/${board.key}/board`))
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("a title typed and not yet saved is saved when the page reloads or the browser goes back", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Leave with a draft")
+  const task = await createTask(page.request, board, unique("Start"))
+  const saved = () =>
+    expect.poll(
+      async () =>
+        (await api<{ title: string }>(page.request, "GET", `/api/tasks/${task.id}`)).title,
+    )
+  const title = page.getByRole("dialog").getByRole("textbox", { name: "Title", exact: true })
+
+  // Reload with the draft in the field, no Enter and no blur.
+  await page.goto(`/p/${board.key}/board?task=${taskNumber(task.key)}`)
+  const beforeReload = unique("Typed before the reload")
+  await title.fill(beforeReload)
+  await page.reload()
+  await saved().toBe(beforeReload)
+  await expect(title).toHaveValue(beforeReload)
+
+  // The browser's Back closes the panel; the draft goes with it to the server.
+  await page.goto(`/p/${board.key}/board`)
+  await page.goto(`/p/${board.key}/board?task=${taskNumber(task.key)}`)
+  const beforeBack = unique("Typed before Back")
+  await title.fill(beforeBack)
+  await page.goBack()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await saved().toBe(beforeBack)
+  await expect(page.locator("[data-card-title]").filter({ hasText: beforeBack })).toBeVisible()
+
+  // The same on the task's own page.
+  await page.goto(`/p/${board.key}/t/${taskNumber(task.key)}`)
+  // The tab names the task by its key and title.
+  await expect(page).toHaveTitle(new RegExp(`^${task.key} ${beforeBack} · `))
+  const onPage = page.getByRole("textbox", { name: "Title", exact: true })
+  const typedOnPage = unique("Typed on the page")
+  await onPage.fill(typedOnPage)
+  await page.goBack()
+  await saved().toBe(typedOnPage)
+})
+
+test("moving selected cards says where they went and keeps focus on the first of them", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Bulk move")
+  const one = await createTask(page.request, board, unique("Bulk one"))
+  const two = await createTask(page.request, board, unique("Bulk two"))
+  await page.goto(`/p/${board.key}/board`)
+  const first = page.locator(`[data-task-id="${one.id}"] [data-card-title]`)
+  await first.focus()
+  await page.keyboard.press("x")
+  await page.locator(`[data-task-id="${two.id}"] [data-card-title]`).focus()
+  await page.keyboard.press("x")
+  const bar = page.getByRole("toolbar", { name: "Selected tasks" })
+  // The toolbar's buttons are reached with the arrows, the far end wrapping, and Home and End.
+  const moveTo = bar.getByRole("button", { name: "Move to", exact: true })
+  await moveTo.focus()
+  await page.keyboard.press("ArrowRight")
+  await expect(bar.getByRole("button", { name: "Assign", exact: true })).toBeFocused()
+  await page.keyboard.press("End")
+  await expect(bar.getByRole("button", { name: "Clear the selection" })).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(moveTo).toBeFocused()
+  await page.keyboard.press("ArrowLeft")
+  await expect(bar.getByRole("button", { name: "Clear the selection" })).toBeFocused()
+  await page.keyboard.press("Home")
+  await expect(moveTo).toBeFocused()
+  await moveTo.click()
+  await page.getByRole("menuitem", { name: "In progress", exact: true }).click()
+
+  await expect(page.locator("[data-announcer]")).toContainText("Moved 2 tasks to In progress.")
+  const inProgress = page.getByRole("region", { name: "In progress", exact: true })
+  await expect(inProgress.locator(`[data-task-id="${one.id}"] [data-card-title]`)).toBeFocused()
+})
+
+test("when someone else moves the card you are on, focus stays in the column and the move is said", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Moved away")
+  const gone = await createTask(page.request, board, unique("Leaving"))
+  const next = await createTask(page.request, board, unique("Staying"))
+  const someone = await anotherMember(page, browser)
+  try {
+    await page.goto(`/p/${board.key}/board`)
+    await page.locator(`[data-task-id="${gone.id}"] [data-card-title]`).focus()
+    await api(someone.page.request, "POST", `/api/tasks/${gone.id}/move`, {
+      columnId: board.columns.get("Done"),
+      afterTaskId: null,
+    })
+    await expect(page.locator("[data-announcer]")).toContainText(`${gone.key} moved to Done.`)
+    await expect(page.locator(`[data-task-id="${next.id}"] [data-card-title]`)).toBeFocused()
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("New task starts in its title, and refuses an empty title or a due date that is not one", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "New task focus")
+  await page.goto(`/p/${board.key}/board?new=task`)
+  const dialog = page.getByRole("dialog", { name: "New task", exact: true })
+  const title = dialog.getByLabel("Task title", { exact: true })
+  await expect(title).toBeFocused()
+
+  await dialog.getByRole("button", { name: "Create task", exact: true }).click()
+  await expect(title).toBeFocused()
+  await expect(dialog.getByText("Give the task a title.", { exact: true })).toBeVisible()
+
+  const name = unique("Dated")
+  await title.fill(name)
+  const due = dialog.getByLabel("Due date", { exact: true })
+  await due.fill("someday soon")
+  await due.press("Tab")
+  await dialog.getByRole("button", { name: "Create task", exact: true }).click()
+  await expect(due).toBeFocused()
+  await expect(dialog).toBeVisible()
+  await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0)
+})
+
+test("while New task saves, its buttons keep their width and place", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Slow create")
+  await page.goto(`/p/${board.key}/board?new=task`)
+  const dialog = page.getByRole("dialog", { name: "New task", exact: true })
+  await dialog.getByLabel("Task title", { exact: true }).fill(unique("Slow"))
+  const create = dialog.getByRole("button", { name: "Create task" })
+  const cancel = dialog.getByRole("button", { name: "Cancel", exact: true })
+  // The layout's own numbers: the dialog's way in and the press scale what is drawn for a moment.
+  const layout = async () => ({
+    create: await create.evaluate((button: HTMLElement) => [button.offsetLeft, button.offsetWidth]),
+    cancel: await cancel.evaluate((button: HTMLElement) => [button.offsetLeft, button.offsetWidth]),
+  })
+  const before = await layout()
+  await page.route("**/api/**", async (route) => {
+    if (route.request().method() === "POST")
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await route.continue()
+  })
+  await create.click()
+  await expect(create).toHaveAttribute("aria-busy", "true")
+  expect(await layout()).toEqual(before)
+  expect(await create.evaluate((element) => getComputedStyle(element).opacity)).toBe("1")
+  await expect(dialog).toBeHidden()
+})
+
+test("the card menu moves a card up, down, to the top and to the bottom of its column", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Reorder")
+  const tasks = []
+  for (const label of ["First", "Second", "Third"])
+    tasks.push(await createTask(page.request, board, unique(label)))
+  await page.goto(`/p/${board.key}/board`)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  const order = () =>
+    backlog
+      .locator("[data-task-id]")
+      .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset["taskId"]))
+  const last = tasks[2]!
+  const moveBy = async (item: string) => {
+    await backlog.getByRole("button", { name: `Actions for ${last.key}`, exact: true }).click()
+    await page.getByRole("menuitem", { name: "Position", exact: true }).click()
+    await page.getByRole("menuitem", { name: item, exact: true }).click()
+  }
+  await moveBy("Move to top")
+  await expect.poll(order).toEqual([last.id, tasks[0]!.id, tasks[1]!.id])
+  await expect(page.locator("[data-announcer]")).toContainText(
+    `${last.key} is now at position 1 of 3.`,
+  )
+  await moveBy("Move down")
+  await expect.poll(order).toEqual([tasks[0]!.id, last.id, tasks[1]!.id])
+  await moveBy("Move to bottom")
+  await expect.poll(order).toEqual([tasks[0]!.id, tasks[1]!.id, last.id])
+  await page.reload()
+  await expect.poll(order).toEqual([tasks[0]!.id, tasks[1]!.id, last.id])
+})
+
+test("an open card sits whole beside the panel, the board shows whole columns, and closing scrolls back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Panel room")
+  const names = [...board.columns.keys()]
+  const lastColumn = names.at(-1)!
+  const far = await createTask(
+    page.request,
+    board,
+    unique("Far card"),
+    board.columns.get(lastColumn),
+  )
+  for (const name of names.slice(0, -1))
+    await createTask(page.request, board, unique(`In ${name}`), board.columns.get(name))
+  await page.goto(`/p/${board.key}/board`)
+  const scroller = page.getByRole("region", { name: "Tasks by column", exact: true })
+  const before = await scroller.evaluate((element) => element.scrollLeft)
+
+  await page.locator(`[data-task-id="${far.id}"] [data-card-title]`).click()
+  const panel = page.getByRole("dialog", { name: new RegExp(`^${far.key}\\s?: Far card`) })
+  await expect(panel).toBeVisible()
+  // The card, whole, left of the panel; the first column shown starts at the board's edge.
+  await expect
+    .poll(async () => {
+      const card = await page.locator(`[data-task-id="${far.id}"] article`).boundingBox()
+      const side = await panel.boundingBox()
+      return card !== null && side !== null && card.x + card.width <= side.x
+    })
+    .toBe(true)
+  const cut = () =>
+    scroller.evaluate((element) => {
+      const area = element.getBoundingClientRect()
+      const start = area.left + Number.parseFloat(getComputedStyle(element).paddingLeft)
+      return [...element.querySelectorAll("[data-column-id]")].some((column) => {
+        const box = column.getBoundingClientRect()
+        return box.left < start - 1 && box.right > start + 1
+      })
+    })
+  // Once the board has finished moving.
+  await expect.poll(cut).toBe(false)
+
+  const position = () => scroller.evaluate((element) => element.scrollLeft)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect.poll(position).toBe(before)
+
+  // Closed while the board is still moving there, and opened again while it is moving back, twice
+  // in a row: the place it goes back to is still the one the person had it at.
+  const title = page.locator(`[data-task-id="${far.id}"] [data-card-title]`)
+  await title.click()
+  for (let round = 0; round < 2; round++) {
+    await expect.poll(position).toBeGreaterThan(before)
+    await page.keyboard.press("Escape")
+    await expect(panel).toBeHidden()
+    await title.click()
+    await expect(panel).toBeVisible()
+  }
+  await expect.poll(cut).toBe(false)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect.poll(position).toBe(before)
+})
+
+test("a task added at the end of a long column comes into view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Long column")
+  await Promise.all(
+    Array.from({ length: 30 }, (_, index) => createTask(page.request, board, `Filler ${index}`)),
+  )
+  await page.goto(`/p/${board.key}/board`)
+  // A column with cards shows its quick add under the pointer.
+  await page.getByRole("region", { name: "Backlog", exact: true }).hover()
+  const add = page.getByRole("textbox", { name: "Add a task to Backlog", exact: true })
+  const title = unique("Just added")
+  await add.fill(title)
+  await add.press("Enter")
+  await expect(page.getByRole("button", { name: title, exact: true })).toBeInViewport()
+  await expect(add).toBeFocused()
+})
+
+test("on a phone, a strip of the columns says which one is shown and jumps to another", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const board = await projectWithBoard(page.request, "Phone strip")
+  await page.goto(`/p/${board.key}/board`)
+  const strip = page.getByRole("navigation", { name: "Columns", exact: true })
+  const names = [...board.columns.keys()]
+  await expect(strip.getByRole("button", { name: new RegExp(`^${names[0]}`) })).toHaveAttribute(
+    "aria-current",
+    "true",
+  )
+  const last = names.at(-1)!
+  await strip.getByRole("button", { name: new RegExp(`^${last}`) }).click()
+  await expect(page.getByRole("region", { name: last, exact: true })).toBeInViewport({ ratio: 0.9 })
+  await expect(strip.getByRole("button", { name: new RegExp(`^${last}`) })).toHaveAttribute(
+    "aria-current",
+    "true",
+  )
+})
+
+test("on a phone the top bar names the project and the strip the column, with its menu, once each", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const board = await projectWithBoard(page.request, "Phone names")
+  const first = [...board.columns.keys()][0]!
+  await createTask(page.request, board, unique("On the phone"))
+  await page.goto(`/p/${board.key}/board`)
+  const strip = page.getByRole("navigation", { name: "Columns", exact: true })
+  await expect(strip.getByRole("button", { name: new RegExp(`^${first}`) })).toBeVisible()
+
+  // Named once each: the page's heading and the column's are read, not shown (it, or a box
+  // around it, is cut to a pixel).
+  const shown = async (selector: string) =>
+    page.locator(selector).evaluateAll((elements) =>
+      elements
+        .filter((element) => {
+          for (let at: Element | null = element; at !== null; at = at.parentElement) {
+            if (at.getBoundingClientRect().width <= 1) return false
+          }
+          return true
+        })
+        .map((element) => element.textContent),
+    )
+  expect(await shown("main h1")).toEqual([])
+  expect(await shown("main h2")).toEqual([])
+  await expect(page.getByRole("heading", { level: 2, name: first, exact: true })).toHaveCount(1)
+
+  // The strip carries the column's menu.
+  await page.getByRole("button", { name: `${first} options`, exact: true }).click()
+  await expect(page.getByRole("menuitem", { name: "Rename…", exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  // No empty band: the search row, the strip and the first card follow one another closely.
+  const gaps = await page.evaluate(() => {
+    const search = document.querySelector("main [role=search]")!.getBoundingClientRect()
+    const nav = document.querySelector("nav[aria-label=Columns]")!.getBoundingClientRect()
+    const card = document.querySelector("[data-card-title]")!.getBoundingClientRect()
+    return { toStrip: nav.top - search.bottom, toCard: card.top - nav.bottom }
+  })
+  expect(gaps.toStrip).toBeLessThanOrEqual(16)
+  expect(gaps.toCard).toBeLessThanOrEqual(48)
+})
+
+test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a column fills the view", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Zoomed")
+  for (const index of [1, 2, 3, 4, 5, 6]) await createTask(page.request, board, `Zoomed ${index}`)
+  // 1440 × 900 and 1280 × 1024 screens at 200 and 400 %.
+  for (const [width, height] of [
+    [720, 450],
+    [320, 256],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/p/${board.key}/board`)
+    const column = page.getByRole("region", { name: [...board.columns.keys()][0], exact: true })
+    await expect(column.locator("[data-card-title]").first()).toBeVisible()
+    await page.locator("main").evaluate((main) => main.scrollTo(0, main.scrollHeight))
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector("main")!
+      const view = main.getBoundingClientRect()
+      const heading = document.querySelector("main h1")!.getBoundingClientRect()
+      const first = document.querySelector("[data-column-id]")!.getBoundingClientRect()
+      return {
+        scrolls: main.scrollHeight > main.clientHeight,
+        headingGone: heading.bottom <= view.top,
+        // The column takes the view's height, less the board's own padding.
+        columnShare: first.height / main.clientHeight,
+      }
+    })
+    expect(layout.scrolls, `${width}×${height}`).toBe(true)
+    expect(layout.headingGone, `${width}×${height}`).toBe(true)
+    expect(layout.columnShare, `${width}×${height}`).toBeGreaterThan(0.9)
+  }
+})
+
+/** The ids of a column's cards in order, every page of it, as the server has them. */
+const columnOrder = async (request: Parameters<typeof api>[0], board: Created, column: string) => {
+  interface Page {
+    readonly tasks: ReadonlyArray<{ readonly id: string }>
+    readonly nextCursor: string | null
+  }
+  const columnId = board.columns.get(column)!
+  const view = await api<{ columns: ReadonlyArray<Page & { readonly id: string }> }>(
+    request,
+    "GET",
+    `/api/boards/${board.boardId}/view`,
+  )
+  const first = view.columns.find((candidate) => candidate.id === columnId)!
+  const ids = first.tasks.map((task) => task.id)
+  let cursor = first.nextCursor
+  while (cursor !== null) {
+    const page: Page = await api<Page>(
+      request,
+      "GET",
+      `/api/boards/${board.boardId}/columns/${columnId}/tasks?cursor=${encodeURIComponent(cursor)}`,
+    )
+    ids.push(...page.tasks.map((task) => task.id))
+    cursor = page.nextCursor
+  }
+  return ids
+}
+
+test("the card menu moves a card to the bottom of a column longer than what is loaded", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const board = await projectWithBoard(page.request, "Long reorder")
+  const tasks = []
+  // One after another, so the column's order is the order they were made in.
+  for (let index = 0; index < 52; index++)
+    tasks.push(await createTask(page.request, board, `Row ${String(index).padStart(2, "0")}`))
+  const first = tasks[0]!
+  await page.goto(`/p/${board.key}/board`)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  await backlog.getByRole("button", { name: `Actions for ${first.key}`, exact: true }).click()
+  await page.getByRole("menuitem", { name: "Position", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Move to bottom", exact: true }).click()
+  await expect(page.locator("[data-announcer]")).toContainText(
+    `${first.key} is now at position 52 of 52.`,
+  )
+  await expect
+    .poll(async () => (await columnOrder(page.request, board, "Backlog")).at(-1))
+    .toBe(first.id)
+})
+
+test("a column whose next cards were overtaken by another column's still loads the rest", async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Overtaken")
+  const backlogId = board.columns.get("Backlog")!
+  const todoId = board.columns.get("To do")!
+  for (const [columnId, count] of [
+    [backlogId, 101],
+    [todoId, 60],
+  ] as const) {
+    for (let start = 0; start < count; start += 25)
+      await Promise.all(
+        Array.from({ length: Math.min(25, count - start) }, (_, index) =>
+          createTask(page.request, board, `Card ${start + index}`, columnId),
+        ),
+      )
+  }
+  // Backlog's pages arrive late, so To do's page is asked for while Backlog's is on its way.
+  await page.route(`**/api/boards/*/columns/${backlogId}/tasks*`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await route.continue()
+  })
+  await page.goto(`/p/${board.key}/board`)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  const todo = page.getByRole("region", { name: "To do", exact: true })
+  const toEnd = async (column: typeof backlog) => {
+    await column.locator("[data-card-title]").first().hover()
+    for (let turn = 0; turn < 8; turn++) await page.mouse.wheel(0, 3_000)
+  }
+  await expect(backlog.locator("[data-card-title]").first()).toBeVisible()
+  await toEnd(backlog)
+  await toEnd(todo)
+  await expect(todo.locator('li[data-index="59"]')).toBeAttached()
+  // Backlog's second page lands; scrolled to its end again, its last card loads too.
+  await expect
+    .poll(
+      async () => {
+        await toEnd(backlog)
+        return backlog.locator('li[data-index="99"]').count()
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(1)
+  await expect
+    .poll(
+      async () => {
+        await toEnd(backlog)
+        return backlog.locator('li[data-index="100"]').count()
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(1)
+})
+
+test("after a status change in the panel, Escape leaves focus on the task's card", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Status focus")
+  const task = await createTask(page.request, board, unique("Restatus"))
+  await page.goto(`/p/${board.key}/board`)
+  await page.locator(`[data-task-id="${task.id}"] [data-card-title]`).click()
+  const panel = page.getByRole("dialog", { name: new RegExp(`^${task.key}`) })
+  await panel.getByRole("button", { name: /^Status/ }).click()
+  await page.getByRole("option", { name: "Done", exact: true }).click()
+  const done = page.getByRole("region", { name: "Done", exact: true })
+  await expect(done.locator(`[data-task-id="${task.id}"]`)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(done.locator(`[data-task-id="${task.id}"] [data-card-title]`)).toBeFocused()
+})
+
+test("while the board first loads, its outline shows", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Slow board")
+  // The first load asks for the board by key; later ones by id.
+  for (const url of ["**/api/projects/key/*/board*", "**/api/boards/*/view*"])
+    await page.route(url, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+      await route.continue()
+    })
+  await page.goto(`/p/${board.key}/board`)
+  await expect(page.locator("main [aria-busy='true']").first()).toBeVisible()
+  await expect(page.getByRole("region", { name: "Tasks by column", exact: true })).toBeVisible()
+})
+
+test("an address with filters the board cannot use opens the board with the ones it can", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Bad address")
+  const title = unique("Findable")
+  await createTask(page.request, board, title)
+  await createTask(page.request, board, unique("Other"))
+  await page.goto(
+    `/p/${board.key}/board?priority=zzz&assigneeId=garbage&dueBefore=x&text=${encodeURIComponent(title)}`,
+  )
+  const columns = page.getByRole("region", { name: "Tasks by column", exact: true })
+  await expect(columns).toBeVisible({ timeout: 5_000 })
+  await expect(columns.getByRole("button", { name: title, exact: true })).toBeVisible()
+  await expect(page.locator("[data-card-title]")).toHaveCount(1)
+  await expect(page.getByRole("searchbox", { name: "Search this board" })).toHaveValue(title)
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0)
+})
+
+test("renaming a saved view keeps the view and gives it its new name", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Views")
+  const view = await api<{ readonly id: string }>(
+    page.request,
+    "POST",
+    `/api/projects/${board.projectId}/saved-filters`,
+    { name: "Urgent", filter: { priority: "urgent" } },
+  )
+  await page.goto(`/p/${board.key}/board?priority=urgent&view=${view.id}`)
+  const views = page.getByRole("button", { name: /^View: / })
+  await expect(views).toHaveText("Urgent")
+  await views.click()
+  await page.getByRole("menuitem", { name: "Rename view…", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Rename view", exact: true })
+  const name = dialog.getByLabel("Name", { exact: true })
+  // The old name starts selected: typing replaces it.
+  await expect(name).toBeFocused()
+  await page.keyboard.type("On fire")
+  await expect(name).toHaveValue("On fire")
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(views).toHaveText("On fire")
+  await expect(views).toBeFocused()
+  expect(new URL(page.url()).searchParams.get("view")).toBe(view.id)
+  const saved = await api<ReadonlyArray<{ readonly id: string; readonly name: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${board.projectId}/saved-filters`,
+  )
+  expect(saved.map((one) => [one.id, one.name])).toEqual([[view.id, "On fire"]])
+})
+
+test("saved views are one button: it switches, saves, deletes, and the header stays one tidy block", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Many views")
+  const task = await createTask(page.request, board, unique("Open beside"))
+  const long = "L".repeat(20) + " a view name of eighty characters, the longest one allowed ."
+  expect(long).toHaveLength(80)
+  for (const [name, priority] of [
+    ["Next sprint candidates", "high"],
+    ["Urgent only", "urgent"],
+    ["Waiting on review", "medium"],
+    ["Unassigned backlog", "low"],
+    [long, "none"],
+  ] as const) {
+    await api(page.request, "POST", `/api/projects/${board.projectId}/saved-filters`, {
+      name,
+      filter: { priority },
+    })
+  }
+  await page.goto(`/p/${board.key}/board`)
+  const views = page.getByRole("button", { name: /^View: / })
+  await expect(views).toHaveText("All tasks")
+  // No row of view tabs: one button opens the list.
+  await expect(page.getByRole("radio")).toHaveCount(0)
+
+  // Switching to the long view shows its filters; filters matching no view name none of them.
+  await views.click()
+  await page.getByRole("menuitemradio", { name: long, exact: true }).click()
+  await expect(views).toHaveText(long)
+  await expect(page.getByRole("button", { name: /^Remove Priority/ })).toBeVisible()
+
+  // Header checks: a task open, a filter on, three widths. Nothing lies on anything, nothing
+  // scrolls sideways, and the title keeps its first letters.
+  await page.goto(
+    `${new URL(page.url()).pathname}${new URL(page.url()).search}&task=${taskNumber(task.key)}`,
+  )
+  await expect(page.getByRole("dialog", { name: new RegExp(`^${task.key}`) })).toBeVisible()
+  for (const width of [1440, 1200, 1024]) {
+    await page.setViewportSize({ width, height: 900 })
+    const measure = () =>
+      page.evaluate(() => {
+        const header = document.querySelector("main header")
+        const panel = document.querySelector("[role=dialog]")?.getBoundingClientRect()
+        const parts = [...(header?.querySelectorAll("button, input, h1") ?? [])]
+          .filter((element) => element.getBoundingClientRect().width > 0)
+          .filter((element) => element.closest(".sr-only") === null)
+        const overlaps: Array<string> = []
+        parts.forEach((one, index) => {
+          const a = one.getBoundingClientRect()
+          for (const other of parts.slice(index + 1)) {
+            if (one.contains(other) || other.contains(one)) continue
+            const b = other.getBoundingClientRect()
+            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+            if (x > 1 && y > 1) overlaps.push(`${one.textContent} / ${other.textContent}`)
+          }
+        })
+        const main = document.querySelector("main")
+        return {
+          overlaps,
+          underPanel: parts.filter(
+            (element) => panel !== undefined && element.getBoundingClientRect().right > panel.left,
+          ).length,
+          sideways: Math.max(0, (main?.scrollWidth ?? 0) - (main?.clientWidth ?? 0)),
+          titleKept: (header?.querySelector("h1")?.getBoundingClientRect().width ?? 0) > 60,
+        }
+      })
+    // The panel's room follows the width a frame later.
+    await expect
+      .poll(measure, { message: `${width} px` })
+      .toEqual({ overlaps: [], underPanel: 0, sideways: 0, titleKept: true })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // Filters that match a saved view are that view; other filters can be saved as a new one.
+  await page.goto(`/p/${board.key}/board?priority=urgent`)
+  await expect(views).toHaveText("Urgent only")
+  await page.goto(`/p/${board.key}/board?text=sprint`)
+  await expect(views).toHaveText("Unsaved filters")
+  await views.click()
+  await page.getByRole("menuitem", { name: "Save as a view…", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Save view", exact: true })
+  const name = dialog.getByLabel("Name", { exact: true })
+  // An empty name is refused and the field keeps focus; a name past 80 characters says so.
+  await dialog.getByRole("button", { name: "Save view", exact: true }).click()
+  await expect(name).toBeFocused()
+  await name.fill(`${long}!`)
+  await dialog.getByRole("button", { name: "Save view", exact: true }).click()
+  await expect(dialog.getByText(/Keep the name to 80 characters/)).toBeVisible()
+  await expect(name).toBeFocused()
+  await name.fill("Sprint words")
+  await name.press("Enter")
+  await expect(dialog).toBeHidden()
+  await expect(views).toHaveText("Sprint words")
+  await expect(views).toBeFocused()
+
+  // Deleting goes back to all tasks, with focus on the button.
+  await views.click()
+  await page.getByRole("menuitem", { name: "Delete view…", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete view" }).click()
+  await expect(views).toHaveText("All tasks")
+  await expect(views).toBeFocused()
+})
+
+test("rows keep their own heights after a filter is cleared, and the card menu keeps focus", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Rows project")
+  const key = board.key
+  // Short and tagged (taller) cards alternate; only the tagged ones match the search.
+  for (let index = 0; index < 12; index += 1) {
+    await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+      title: index % 2 === 0 ? `Plain ${index}` : `Tall ${index}`,
+      ...(index % 2 === 0 ? {} : { tags: ["area/one", "area/two", "area/three"] }),
+    })
+  }
+  await page.goto(`/p/${key}/board`)
+  const [first] = [...board.columns.keys()]
+  const last = [...board.columns.keys()].at(-1)!
+  const lane = page.getByRole("list", { name: first, exact: true })
+  await expect(lane.getByRole("listitem")).toHaveCount(12)
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  await search.fill("Tall")
+  await expect(lane.getByRole("listitem")).toHaveCount(6)
+  await search.fill("")
+  await expect(lane.getByRole("listitem")).toHaveCount(12)
+  await expect
+    .poll(() =>
+      lane.evaluate((list) => {
+        const boxes = [...list.querySelectorAll(":scope > li[data-row-for]")]
+          .map((row) => row.firstElementChild!.getBoundingClientRect())
+          .toSorted((a, b) => a.top - b.top)
+        return boxes.slice(1).every((box, at) => box.top - boxes[at]!.bottom >= 0)
+      }),
+    )
+    .toBe(true)
+
+  // "Move to" from the card's menu: said, and focus stays on the card in its new column.
+  const card = page.getByRole("button", { name: "Plain 0", exact: true })
+  await card.focus()
+  await page.getByRole("button", { name: `Actions for ${key}-1`, exact: true }).focus()
+  await page.keyboard.press("Enter")
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).press("ArrowRight")
+  await page.getByRole("menuitem", { name: last, exact: true }).press("Enter")
+  const done = page.getByRole("region", { name: last, exact: true })
+  await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
+  await page.waitForTimeout(1000)
+  await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
+})
+
+test("a search says how many of the board's tasks it shows once the total is in, and its end says the board is whole", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Said counts")
+  for (const title of ["Vendor contract", "Plain one", "Plain two"])
+    await createTask(page.request, board, title)
+  // The board's total comes slowly: until it is in, nothing may claim one.
+  await page.route(
+    (url) => url.pathname.endsWith("/view") && url.searchParams.get("limit") === "1",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+      await route.continue()
+    },
+  )
+  await page.goto(`/p/${board.key}/board`)
+  await expect(page.getByRole("button", { name: "Plain two", exact: true })).toBeVisible()
+  const live = page.locator("[data-announcer]")
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  await search.fill("vendor")
+  await expect(page.getByRole("button", { name: "Plain two", exact: true })).toBeHidden()
+  await expect(live).not.toContainText("Showing 1 of 1")
+  await expect(live).toContainText("Showing 1 of 3 tasks")
+  await search.fill("")
+  await expect(live).toContainText("Showing all 3 tasks")
 })

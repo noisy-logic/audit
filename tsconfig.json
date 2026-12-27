@@ -15,16 +15,18 @@
     "components/*/test",
     "components/*/example",
     "docs/components/example/src",
-    "docs/components/example/test"
+    "docs/components/example/test",
+    // The sign-in spec's servers: server code, run by Bun outside the browser.
+    "apps/web/e2e/support/auth-lab.ts"
   ],
   "exclude": [
     "**/node_modules",
     "**/dist",
-    // Browser code: checked with apps/web.
+    // Browser code: checked with its own tsconfig.
     "packages/web-core",
     // Solid JSX and the DOM: checked with its own tsconfig.
     "packages/kit",
-    // The components' browser modules: checked with apps/web.
+    // The components' browser modules: checked with packages/web-core.
     "components/mail/src/web",
     "components/mail/test/web",
     "components/calendar/src/web",

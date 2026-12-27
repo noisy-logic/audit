@@ -6,8 +6,10 @@ import type { ServerServices } from "../services.ts"
 
 export const tasksHandlers: GroupHandlers<"tasks", ServerServices> = {
   board: ({ params, query }) => taskQueries.boardView(params.boardId, query),
+  boardPage: ({ params, query }) => taskQueries.boardPage(params.key, query),
   boardColumn: ({ params, query }) =>
     taskQueries.boardColumnTasks(params.boardId, params.columnId, query),
+  boardCard: ({ params, query }) => taskQueries.boardCard(params.boardId, params.taskId, query),
   list: ({ params, query }) => taskQueries.listTasks(params.projectId, query),
   mine: () => taskQueries.myTasks(),
   get: ({ params }) => taskQueries.taskDetail(params.taskId),
@@ -40,6 +42,8 @@ export const tasksHandlers: GroupHandlers<"tasks", ServerServices> = {
   savedFilters: ({ params }) => taskQueries.savedFiltersOf(params.projectId),
   createSavedFilter: ({ params, payload }) =>
     taskCommands.createSavedFilter.execute({ projectId: params.projectId, ...payload }),
+  renameSavedFilter: ({ params, payload }) =>
+    taskCommands.renameSavedFilter.execute({ filterId: params.filterId, ...payload }),
   deleteSavedFilter: ({ params }) =>
     taskCommands.deleteSavedFilter.execute({ filterId: params.filterId }),
 }

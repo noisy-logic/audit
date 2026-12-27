@@ -6,6 +6,11 @@ This runs the audit server and PostgreSQL 18 with pgvector from `deploy/compose.
 
 - Docker with Compose v2.
 - A public HTTPS origin for the instance (a reverse proxy in front of port 3000 is recommended).
+  Let the proxy speak HTTP/2 (or HTTP/3) to browsers. The server itself speaks HTTP/1.1, where a
+  browser opens at most six connections and the app's first page waits on its files in turn; over
+  HTTP/2 they all come over one connection at once, which on a slow phone connection shortens the
+  first load by seconds. Caddy does this by default; for nginx add `http2 on;` to the `server`
+  block.
 
 ## 1. Get the code
 

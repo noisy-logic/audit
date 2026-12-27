@@ -1,4 +1,5 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
+import { Equal } from "effect"
 import { installFakeFetch } from "./api.ts"
 
 type Globals = Record<string, PropertyDescriptor | undefined>
@@ -30,6 +31,18 @@ export const enterDom = () => {
   if (bun !== null) return
   const before = Object.getOwnPropertyDescriptors(globalThis)
   GlobalRegistrator.register({ url: "http://localhost/" })
+  // happy-dom's `Response`, `Headers`, `Request`… hold its window under a symbol key, which a
+  // browser's never expose; the registrator copied that window onto the global scope, so it is a
+  // second object. Effect hashes a failure structurally, through every key and getter: a failed
+  // call carries its `Response`, so hashing it walked the whole window and every node and style
+  // object its getters create, and once a few component files had run it never ended. Hashed by
+  // reference, the page's objects are what a browser's are: things without a structure to walk.
+  const symbol = Object.getOwnPropertySymbols(Response.prototype).find(
+    (s) => s.description === "window",
+  )
+  for (const page of [globalThis, document, symbol && Reflect.get(Response.prototype, symbol)]) {
+    if (typeof page === "object" && page !== null) Equal.byReferenceUnsafe(page)
+  }
   // After registration, which replaces `fetch`.
   installFakeFetch()
   const after = Object.getOwnPropertyDescriptors(globalThis)

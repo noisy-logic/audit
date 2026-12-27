@@ -236,6 +236,16 @@ export const PreferencesChanged = Schema.TaggedStruct("PreferencesChanged", {
 })
 
 /**
+ * A person's saved views of a project: one was saved, renamed or deleted. Saved views are their
+ * own, so this goes to their `inbox` only, and their other tabs refetch the list.
+ */
+export const SavedFiltersChanged = Schema.TaggedStruct("SavedFiltersChanged", {
+  ...base,
+  userId: UserId,
+  kind: Schema.Literals(["created", "renamed", "deleted"]),
+})
+
+/**
  * Who a component's realtime push reaches: one person (`userId`, through their `inbox`), everyone
  * who can read an item (`entityId`, through `workspace` and `entity:<id>`), or every member
  * (through `workspace`).
@@ -309,6 +319,7 @@ export const DomainEvent = Schema.Union([
   MessageChanged,
   ReadStateChanged,
   PreferencesChanged,
+  SavedFiltersChanged,
   ComponentRealtime,
   ComponentEmitted,
   ItemsIndexed,

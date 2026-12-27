@@ -8,17 +8,20 @@ import {
   createContext,
   createSignal,
   createUniqueId,
+  Match,
   onCleanup,
   onMount,
   Show,
+  Switch,
   useContext,
   type Accessor,
   type JSX,
 } from "solid-js"
 import { Badge } from "./badge.tsx"
 import type { Icon } from "./button.tsx"
-import { cx, iconButton, kbd, navIcon, navRow } from "./recipes.ts"
+import { cx, iconButton, kbd, navIcon, navRail, navRow } from "./recipes.ts"
 import { ResizeHandle } from "./resizable.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
 import { useStrings } from "./strings.tsx"
@@ -27,12 +30,15 @@ type SidebarState = {
   /** Labels shown: expanded, or a collapsed rail that peeks open under the pointer or focus. */
   wide: Accessor<boolean>
   collapsed: Accessor<boolean>
+  /** In the phone drawer, which has no breadcrumb or top bar switcher beside it. */
+  mobile: Accessor<boolean>
   toggle: () => void
 }
 
 const SidebarContext = createContext<SidebarState>({
   wide: () => true,
   collapsed: () => false,
+  mobile: () => false,
   toggle: () => {},
 })
 
@@ -48,11 +54,14 @@ export type SidebarProps = {
   /** Below 768 px the sidebar is a drawer, opened by the top bar's menu button. */
   mobileOpen: boolean
   onMobileOpenChange: (open: boolean) => void
+  /** The edge the phone drawer comes from: the side of the button that opens it (`start` by default). */
+  mobileSide?: "start" | "end"
   width?: number
   onWidthChange?: (width: number) => void
 }
 
-const RAIL = 57
+// A 34 px square row with the content's 14 px on each side, and the edge.
+const RAIL = 63
 
 /**
  * The app sidebar: 260 px with a `line` edge, resizable from 200 to 480 px, collapsing to a 57 px
@@ -60,12 +69,16 @@ const RAIL = 57
  * is in it. Below 768 px it is a 260 px drawer with a trapped focus that Escape or a swipe closes.
  */
 export const Sidebar = (props: SidebarProps) => {
+  const strings = useStrings()
   const [peek, setPeek] = createSignal(false)
   const id = createUniqueId()
   const width = () => props.width ?? 260
   const wide = () => !props.collapsed || peek()
   const toggle = () => props.onCollapsedChange(!props.collapsed)
-  const drag = createSheetDrag("x-left", () => props.onMobileOpenChange(false))
+  const closed = passEscapeWhenClosed()
+  const drag = createSheetDrag(props.mobileSide === "end" ? "x-right" : "x-left", () =>
+    props.onMobileOpenChange(false),
+  )
   const returnFocus = createReturnFocus(() => props.mobileOpen)
 
   onMount(() => {
@@ -82,12 +95,25 @@ export const Sidebar = (props: SidebarProps) => {
 
   const panel = (mobile: boolean) => (
     <SidebarContext.Provider
-      value={{ wide: () => mobile || wide(), collapsed: () => !mobile && props.collapsed, toggle }}
+      value={{
+        wide: () => mobile || wide(),
+        collapsed: () => !mobile && props.collapsed,
+        mobile: () => mobile,
+        toggle,
+      }}
     >
       <div class="flex h-14.5 shrink-0 items-center border-b border-line px-3">{props.header}</div>
       <div class="flex min-h-0 flex-1 flex-col">{props.children}</div>
       <Show when={props.footer}>
-        <div class="flex h-12 shrink-0 items-center gap-1 border-t border-line px-3">
+        <div
+          class={cx(
+            "flex shrink-0 items-center gap-1 border-t border-line",
+            // The rail stacks the footer's buttons, so none sticks out of it.
+            mobile || wide() ? "h-12 px-3" : "flex-col py-2",
+            // The drawer on a touch screen has nothing for it (no rail, no keys): no empty bar.
+            mobile && "pointer-coarse:hidden",
+          )}
+        >
           {props.footer}
         </div>
       </Show>
@@ -126,6 +152,7 @@ export const Sidebar = (props: SidebarProps) => {
                 onResize={(next) => props.onWidthChange?.(next)}
                 edge="end"
                 label={props.label}
+                name={strings.resizeSidebar}
                 controls={id}
                 class="mx-0"
               />
@@ -137,10 +164,17 @@ export const Sidebar = (props: SidebarProps) => {
         <Dialog.Portal>
           <Dialog.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion md:hidden" />
           <Dialog.Content
-            ref={drag.surface}
+            ref={(element: HTMLElement) => {
+              drag.surface(element)
+              closed.ref(element)
+            }}
+            onEscapeKeyDown={closed.onEscapeKeyDown}
             onCloseAutoFocus={returnFocus}
             aria-label={props.label}
-            class="fixed inset-y-0 left-0 z-50 flex w-sidebar max-w-full flex-col bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none drawer-motion md:hidden"
+            class={cx(
+              "fixed inset-y-0 z-50 flex w-sidebar max-w-full flex-col bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none md:hidden",
+              props.mobileSide === "end" ? "right-0 drawer-motion-end" : "left-0 drawer-motion",
+            )}
             onPointerDown={drag.onPointerDown}
             onPointerMove={drag.onPointerMove}
             onPointerUp={drag.onPointerUp}
@@ -175,7 +209,7 @@ export const SidebarSearch = (props: { label: string; shortcut?: string; onClick
         fallback={
           <button
             type="button"
-            class={navRow}
+            class={navRail}
             aria-label={props.label}
             onClick={() => props.onClick()}
           >
@@ -191,7 +225,7 @@ export const SidebarSearch = (props: { label: string; shortcut?: string; onClick
           <Search size={16} aria-hidden="true" class="shrink-0" />
           <span class="min-w-0 flex-1 truncate text-start">{props.label}</span>
           <Show when={props.shortcut}>
-            <kbd class={kbd}>{props.shortcut}</kbd>
+            <kbd class={cx(kbd, "pointer-coarse:hidden")}>{props.shortcut}</kbd>
           </Show>
         </button>
       </Show>
@@ -238,14 +272,23 @@ export type SidebarItemProps = {
   onOpenChange?: (open: boolean) => void
 }
 
-/** A 34 px row: 16 px icon, 12 px gap, 13 px medium label; `tint` on hover and when current. */
+/**
+ * A 34 px row: 16 px icon, 12 px gap, 13 px medium label; `tint` on hover and when current. With
+ * sub-rows and `href` the row is a link and a chevron at its end opens and closes them; with
+ * sub-rows only, the whole row does.
+ */
 export const SidebarItem = (props: SidebarItemProps) => {
   const sidebar = useSidebar()
+  const strings = useStrings()
   const subId = createUniqueId()
-  const content = () => (
+  const nested = () => props.children !== undefined
+  const content = (chevron: boolean) => (
     <>
       {props.icon && <props.icon size={16} aria-hidden="true" class={navIcon} />}
-      <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
+      <span
+        dir="auto"
+        class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}
+      >
         {props.label}
       </span>
       <Show when={sidebar.wide() && props.badge !== undefined}>
@@ -253,7 +296,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
           {props.badge}
         </Badge>
       </Show>
-      <Show when={sidebar.wide() && props.children !== undefined}>
+      <Show when={chevron && sidebar.wide() && nested()}>
         <ChevronRight
           size={16}
           aria-hidden="true"
@@ -262,37 +305,59 @@ export const SidebarItem = (props: SidebarItemProps) => {
       </Show>
     </>
   )
+  const link = (withToggle: boolean) => (
+    <a
+      href={props.href}
+      class={sidebar.wide() ? cx(navRow, withToggle && "pe-9") : navRail}
+      aria-current={props.current ? "page" : undefined}
+      onClick={() => props.onClick?.()}
+    >
+      {content(false)}
+    </a>
+  )
   return (
     <li>
-      <Show
-        when={props.children === undefined && props.href !== undefined}
-        fallback={
+      <Switch>
+        <Match when={props.href !== undefined && !nested()}>{link(false)}</Match>
+        <Match when={props.href !== undefined && nested()}>
+          <div class="relative">
+            {link(sidebar.wide())}
+            <Show when={sidebar.wide()}>
+              <button
+                type="button"
+                class="absolute end-1.5 top-1/2 flex size-6.5 -translate-y-1/2 items-center justify-center rounded-md text-fg-subtle hover:bg-fill hover:text-fg focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:size-11"
+                aria-label={
+                  props.open
+                    ? strings.collapseColumn(props.label)
+                    : strings.expandColumn(props.label)
+                }
+                aria-expanded={props.open === true}
+                aria-controls={props.open ? subId : undefined}
+                onClick={() => props.onOpenChange?.(!props.open)}
+              >
+                <ChevronRight
+                  size={16}
+                  aria-hidden="true"
+                  class={cx("shrink-0", props.open && "rotate-90")}
+                />
+              </button>
+            </Show>
+          </div>
+        </Match>
+        <Match when={true}>
           <button
             type="button"
-            class={navRow}
+            class={sidebar.wide() ? navRow : navRail}
             aria-current={props.current ? "page" : undefined}
-            aria-expanded={props.children !== undefined ? props.open === true : undefined}
-            aria-controls={
-              props.children !== undefined && props.open && sidebar.wide() ? subId : undefined
-            }
-            onClick={() =>
-              props.children !== undefined ? props.onOpenChange?.(!props.open) : props.onClick?.()
-            }
+            aria-expanded={nested() ? props.open === true : undefined}
+            aria-controls={nested() && props.open && sidebar.wide() ? subId : undefined}
+            onClick={() => (nested() ? props.onOpenChange?.(!props.open) : props.onClick?.())}
           >
-            {content()}
+            {content(true)}
           </button>
-        }
-      >
-        <a
-          href={props.href}
-          class={navRow}
-          aria-current={props.current ? "page" : undefined}
-          onClick={() => props.onClick?.()}
-        >
-          {content()}
-        </a>
-      </Show>
-      <Show when={props.children !== undefined && props.open && sidebar.wide()}>
+        </Match>
+      </Switch>
+      <Show when={nested() && props.open && sidebar.wide()}>
         <ul
           id={subId}
           class="relative mt-px flex flex-col gap-px ps-7 before:absolute before:inset-y-0 before:left-4.5 before:w-px before:bg-line"
@@ -318,29 +383,55 @@ export const SidebarSubItem = (props: {
       aria-current={props.current ? "page" : undefined}
       onClick={() => props.onClick?.()}
     >
-      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+      <span dir="auto" class="min-w-0 flex-1 truncate text-start">
+        {props.label}
+      </span>
     </a>
   </li>
 )
 
 export const SidebarSeparator = () => <hr class="mx-3 my-3 border-line" />
 
-/** The "Back" row at the top of a sliding view. */
-export const SidebarBack = (props: { label: string; onClick: () => void }) => {
+/**
+ * The "Back" row at the top of a sliding view, named "Back to <label>". With `href` it is a link
+ * (the page the view was entered from), else a button.
+ */
+export const SidebarBack = (props: { label: string; href?: string; onClick?: () => void }) => {
   const strings = useStrings()
   const sidebar = useSidebar()
-  return (
-    <button
-      type="button"
-      class={cx(navRow, "mb-2 text-fg-subtle")}
-      onClick={() => props.onClick()}
-      aria-label={`${strings.back}: ${props.label}`}
-    >
+  const content = () => (
+    <>
       <ArrowLeft size={16} aria-hidden="true" class={navIcon} />
       <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
         {props.label}
       </span>
-    </button>
+    </>
+  )
+  return (
+    <Show
+      when={props.href}
+      fallback={
+        <button
+          type="button"
+          class={cx(sidebar.wide() ? navRow : navRail, "mb-2 text-fg-subtle")}
+          onClick={() => props.onClick?.()}
+          aria-label={strings.backTo(props.label)}
+        >
+          {content()}
+        </button>
+      }
+    >
+      {(href) => (
+        <a
+          href={href()}
+          class={cx(sidebar.wide() ? navRow : navRail, "mb-2 text-fg-subtle")}
+          onClick={() => props.onClick?.()}
+          aria-label={strings.backTo(props.label)}
+        >
+          {content()}
+        </a>
+      )}
+    </Show>
   )
 }
 
@@ -377,7 +468,8 @@ export const SidebarCollapse = () => {
   return (
     <button
       type="button"
-      class={iconButton("ghost", "sm")}
+      // Phones show the sidebar as a drawer, which has nothing to collapse to.
+      class={cx(iconButton("ghost", "sm"), "text-fg-subtle hover:text-fg max-md:hidden")}
       aria-label={sidebar.collapsed() ? strings.expandSidebar : strings.collapseSidebar}
       aria-keyshortcuts="Control+\\"
       onClick={() => sidebar.toggle()}

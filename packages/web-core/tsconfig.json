@@ -1,0 +1,19 @@
+{
+  // The browser logic every interface shares, with Mail's browser modules: checked on its own, with
+  // the strict optional-property rule the Solid app has to relax for Kobalte.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "bun"]
+  },
+  "include": [
+    "src",
+    "test",
+    "../i18n/src",
+    "../../components/mail/src/web",
+    "../../components/mail/test/web",
+    "../../components/calendar/src/web",
+    "../../components/calendar/test/web",
+    "../../components/mail/test/support/hoodiecrow.d.ts"
+  ]
+}

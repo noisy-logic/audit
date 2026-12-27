@@ -2,29 +2,121 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#4f46e5" />
     <meta name="color-scheme" content="light dark" />
+    <!-- A private workspace: its pages stay out of search results. -->
+    <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script src="/theme-init.js"></script>
     <title>audit</title>
+    <style>
+      /*
+       * A still outline of the app's frame, painted before the scripts arrive. The boot script
+       * (route-preload.ts) shows it on the app's pages to someone this browser remembers signed in;
+       * the app draws over it and removes it once the first page is in. Sizes follow the frame:
+       * shell/app-shell.tsx, the kit's sidebar, shell/top-bar.tsx and shell/phone-bar.tsx.
+       */
+      #boot-shell {
+        display: none;
+      }
+      html[data-boot-shell] #boot-shell {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        display: flex;
+        background: var(--surface);
+      }
+      #boot-shell * {
+        box-sizing: border-box;
+      }
+      .boot-sidebar {
+        display: none;
+        flex-direction: column;
+        flex-shrink: 0;
+        width: var(--boot-sidebar, 260px);
+        border-inline-end: 1px solid var(--line);
+      }
+      .boot-head,
+      .boot-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 58px;
+        border-bottom: 1px solid var(--line);
+      }
+      .boot-head {
+        padding-inline: 18px;
+      }
+      .boot-mark,
+      .boot-avatar {
+        flex-shrink: 0;
+        fill: var(--skeleton);
+      }
+      .boot-name {
+        width: 112px;
+        height: 12px;
+        border-radius: 4px;
+        background: var(--skeleton);
+      }
+      .boot-search {
+        height: 34px;
+        margin: 12px 14px 0;
+        border-radius: 0.5rem;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      html[data-boot-rail] .boot-name,
+      html[data-boot-rail] .boot-search {
+        display: none;
+      }
+      .boot-foot {
+        height: 48px;
+        margin-top: auto;
+        border-top: 1px solid var(--line);
+      }
+      .boot-page {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .boot-bar {
+        justify-content: flex-end;
+        padding-inline-end: 20px;
+      }
+      .boot-tabs {
+        height: calc(49px + var(--safe-bottom));
+        margin-top: auto;
+        border-top: 1px solid var(--line);
+      }
+      @media (min-width: 48rem) {
+        .boot-sidebar {
+          display: flex;
+        }
+        .boot-tabs {
+          display: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <main>
-      <img src="/icon.svg" alt="" width="48" height="48" />
-      <h1 data-text="title">This interface is being rebuilt</h1>
-      <p data-text="replaced">
-        The web interface of this audit server is being replaced by a new one. Until it is ready,
-        this page is all the server shows in a browser.
-      </p>
-      <p data-text="api">
-        Your data stays as it is, and the API keeps working for scripts and other apps.
-      </p>
-      <ul>
-        <li><a href="/api/openapi.json" data-text="openapi">API description (OpenAPI)</a></li>
-        <li><a href="/healthz" data-text="health">Server health</a></li>
-      </ul>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="root"></div>
+    <div id="boot-shell" aria-hidden="true">
+      <div class="boot-sidebar">
+        <div class="boot-head">
+          <svg class="boot-mark" width="24" height="24"><rect width="24" height="24" rx="6" /></svg>
+          <div class="boot-name"></div>
+        </div>
+        <div class="boot-search"></div>
+        <div class="boot-foot"></div>
+      </div>
+      <div class="boot-page">
+        <div class="boot-bar">
+          <svg class="boot-avatar" width="28" height="28"><circle cx="14" cy="14" r="14" /></svg>
+        </div>
+        <div class="boot-tabs"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

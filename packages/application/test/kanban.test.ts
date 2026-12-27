@@ -252,6 +252,21 @@ describe("task positions", () => {
     expect(ids.indexOf(moving.id)).toBe(2)
     expect(ids.at(-1)).toBe(last.id)
   })
+
+  test("a move that names no task to follow puts the card last in its column", async () => {
+    const { boardId } = await newProject("EPOS")
+    const create = (title: string) =>
+      runAs(database, owner.actor)(createTask.execute({ boardId, title }))
+    const first = await create("First")
+    await create("Second")
+    await create("Third")
+    await runAs(
+      database,
+      owner.actor,
+    )(moveTask.execute({ taskId: first.id as TaskId, columnId: first.columnId as ColumnId }))
+    const ids = (await columnPositions(first.columnId)).map((row) => row.id)
+    expect(ids.at(-1)).toBe(first.id)
+  })
 })
 
 describe("task changes in the trail", () => {

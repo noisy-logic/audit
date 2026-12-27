@@ -1,7 +1,8 @@
 import { Breadcrumbs as Base } from "@kobalte/core/breadcrumbs"
+import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Star from "lucide-solid/icons/star"
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createSignal, For, on, onMount, Show, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
 import { SearchField } from "./field.tsx"
 import { Popover } from "./popover.tsx"
@@ -10,51 +11,167 @@ import { useStrings } from "./strings.tsx"
 
 export type PageHeaderProps = {
   title: JSX.Element
-  /** 24 px glyph before the title. */
+  /** 24 px glyph before the title (20 px when compact). */
   icon?: Icon
+  /** How many the page lists ("12"), muted beside the title; a short `subtitle` takes its place. */
+  count?: JSX.Element
+  /** One short line beside the title, where a list page has its count. */
+  subtitle?: JSX.Element
+  /** A longer explanation under the row; directory and settings pages only, never compact. */
   description?: JSX.Element
-  /** Buttons at the top right: secondary first, primary last, 40 px. */
+  /** At the end of the row: secondary first, primary last, 36 px like every control in it. */
   actions?: JSX.Element
   /** A badge after the title (status, version). */
   badge?: JSX.Element
+  /**
+   * `compact`: one 36 px row with an 18 px title for a page whose content needs the height (a
+   * board), `toolbar` between the title and the actions. Short of room (a panel beside it,
+   * narrower than `--container-header`), the title truncates and the count is read, not shown,
+   * before the row wraps; children style themselves for it with `@max-header:`.
+   */
+  size?: "base" | "compact"
+  /** Compact only: the page's own controls (search, filters), given the room the row has left. */
+  toolbar?: JSX.Element
+  /**
+   * `false`: below 768 px the app's top bar names the page already, so the title row is read but
+   * not shown (the heading still takes focus after a navigation).
+   */
+  phoneTitle?: boolean
   class?: string
 }
 
-/** The head of a directory page: 30 px semibold title, 16 px muted description, no rule under it. */
-export const PageHeader = (props: PageHeaderProps) => (
-  <header class={cx("flex items-start justify-between gap-4", props.class)}>
-    <div class="min-w-0">
-      <div class="flex min-w-0 items-center gap-1.5">
-        <Show when={props.icon}>
-          {(icon) => {
-            const Glyph = icon()
-            return <Glyph size={24} aria-hidden="true" class="shrink-0 text-fg-subtle" />
-          }}
+/**
+ * The head of every page: title, its count or a short subtitle, and the actions in one row; 36 px
+ * controls in it, pills keep their own height and sit on the row's centre. No rule under it.
+ */
+export const PageHeader = (props: PageHeaderProps) => {
+  const compact = () => props.size === "compact"
+  let heading: HTMLHeadingElement | undefined
+  // Compact, the title gives way to the toolbar down to 112 px, or its whole width when shorter
+  // (a fixed minimum would leave a gap after a short name), and no further. Measured again when
+  // the title changes and once the fonts are in.
+  const keepTitle = () => {
+    if (heading === undefined || !compact()) return
+    heading.style.minWidth = "0"
+    heading.style.minWidth = `${Math.min(TITLE_KEEPS, heading.scrollWidth)}px`
+  }
+  createEffect(
+    on(
+      () => props.title,
+      () => requestAnimationFrame(keepTitle),
+    ),
+  )
+  onMount(() => void document.fonts?.ready.then(keepTitle))
+  return (
+    <header class={cx("flex min-w-0 flex-col gap-1.5", compact() && "@container", props.class)}>
+      <div
+        class={cx(
+          "flex min-h-9 min-w-0 items-center",
+          // One row when compact: the toolbar wraps inside itself, once the title has given way. On
+          // phones the toolbar takes a row of its own.
+          compact() ? "gap-3 max-md:flex-wrap" : "flex-wrap gap-x-4 gap-y-3",
+        )}
+      >
+        <div
+          class={cx(
+            "flex items-baseline",
+            // Short of room, the title truncates, down to 112 px of its own (the count beside it
+            // stays whole), before the toolbar gives up anything.
+            compact() ? "min-w-min shrink-99 gap-2" : "min-w-0 gap-2.5",
+            props.phoneTitle === false && "max-md:sr-only max-md:min-w-0",
+          )}
+        >
+          <Show when={props.icon}>
+            {(icon) => {
+              const Glyph = icon()
+              return (
+                <Glyph
+                  size={compact() ? 20 : 24}
+                  aria-hidden="true"
+                  class="shrink-0 self-center text-fg-subtle"
+                />
+              )
+            }}
+          </Show>
+          {/* The page heading: focus lands on it after a navigation (`data-route-focus`). */}
+          <h1
+            ref={(element) => (heading = element)}
+            class={cx(
+              compact() ? page.compactTitle : page.title,
+              "min-w-0 break-words outline-none",
+              compact() && "truncate",
+            )}
+            tabIndex={-1}
+            data-route-focus=""
+            dir="auto"
+          >
+            {props.title}
+          </h1>
+          <Show when={props.badge}>
+            <span class="shrink-0 self-center">{props.badge}</span>
+          </Show>
+          <Show when={props.count ?? props.subtitle}>
+            <span
+              class={cx(
+                compact() ? "text-base @max-header:sr-only" : "text-lg",
+                "min-w-0 truncate text-fg-subtle",
+                props.count !== undefined && "shrink-0 tabular-nums",
+              )}
+            >
+              {props.count ?? props.subtitle}
+            </span>
+          </Show>
+        </div>
+        <Show when={compact() && props.toolbar}>
+          <div class="flex min-w-0 flex-auto items-center max-md:basis-full">{props.toolbar}</div>
         </Show>
-        <h1 class={cx(page.title, "min-w-0 break-words")}>{props.title}</h1>
-        <Show when={props.badge}>
-          <span class="ms-1.5 shrink-0 self-center">{props.badge}</span>
+        <Show when={props.actions}>
+          <div class="ms-auto flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
         </Show>
       </div>
-      <Show when={props.description}>
-        <p class={cx(page.description, "mt-1.5")}>{props.description}</p>
+      <Show when={!compact() && props.description}>
+        <p class={page.description}>{props.description}</p>
       </Show>
-    </div>
-    <Show when={props.actions}>
-      <div class="flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
-    </Show>
-  </header>
-)
+    </header>
+  )
+}
 
-export type Sibling = { id: string; label: string; href: string }
+/** Pixels of a compact title kept in view however little room the row has. */
+const TITLE_KEEPS = 112
+
+/** `code`: a short id shown before the label ("ENG"), kept whole while a long label is cut. */
+export type Sibling = { id: string; label: string; code?: string; href: string }
+
+/**
+ * A code and a name, the name in its own direction: a right-to-left name is cut at its own end,
+ * not at the start the code's direction would give it.
+ */
+const CodedName = (props: { code?: string; name: string }) => (
+  <>
+    <Show when={props.code}>
+      <span class="shrink-0">{props.code}</span>
+    </Show>
+    <span dir="auto" class="min-w-0 truncate">
+      {props.name}
+    </span>
+  </>
+)
 
 export type BreadcrumbsProps = {
   /** The type: links back to its list. */
   type: { label: string; href: string; icon?: Icon }
   /** The object, strong; omit on lists. */
   object?: string
+  /** The object's short id, before its name ("ENG"). */
+  objectCode?: string
+  /** The object's own page, when `page` follows it. */
+  objectHref?: string
+  /** A view of the object ("Board"), after it; it is then the current page. */
+  page?: string
   /** Other objects of the type, offered by the ⌃⌄ switcher. */
   siblings?: ReadonlyArray<Sibling>
+  /** Names the switcher (defaults to "Switch <type>"). */
+  switchLabel?: string
   starred?: boolean
   onStarredChange?: (starred: boolean) => void
   starLabel?: string
@@ -91,18 +208,23 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
           </li>
           <li class="flex min-w-0 items-center gap-0.5">
             <Base.Link
-              current
-              class="truncate px-1 font-medium text-fg-strong"
-              title={props.object}
+              current={props.page === undefined}
+              href={props.page === undefined ? undefined : props.objectHref}
+              class="flex min-w-0 gap-1 rounded-md px-1 font-medium text-fg-strong"
+              title={
+                props.objectCode === undefined
+                  ? props.object
+                  : `${props.objectCode} ${props.object ?? ""}`
+              }
             >
-              {props.object}
+              <CodedName code={props.objectCode} name={props.object ?? ""} />
             </Base.Link>
             <Show when={props.siblings}>
               {(siblings) => (
                 <Switcher
-                  label={props.type.label}
+                  label={props.switchLabel ?? strings.switchTo(props.type.label)}
                   siblings={siblings()}
-                  current={props.object ?? ""}
+                  current={{ label: props.object ?? "", code: props.objectCode }}
                 />
               )}
             </Show>
@@ -122,42 +244,89 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
               </button>
             </Show>
           </li>
+          <Show when={props.page}>
+            <li
+              class="flex shrink-0 items-center text-fg-placeholder max-sm:hidden"
+              aria-hidden="true"
+            >
+              <Base.Separator />
+            </li>
+            <li class="flex shrink-0 items-center max-sm:hidden">
+              <Base.Link current class="px-1 text-fg-strong">
+                {props.page}
+              </Base.Link>
+            </li>
+          </Show>
         </Show>
       </ol>
     </Base>
   )
 }
 
-const Switcher = (props: { label: string; siblings: ReadonlyArray<Sibling>; current: string }) => {
+const Switcher = (props: {
+  label: string
+  siblings: ReadonlyArray<Sibling>
+  current: { label: string; code?: string }
+}) => {
   const strings = useStrings()
   const [query, setQuery] = createSignal("")
-  const shown = createMemo(() =>
-    props.siblings.filter((sibling) => sibling.label.toLowerCase().includes(query().toLowerCase())),
-  )
+  const shown = createMemo(() => {
+    const wanted = query().toLowerCase()
+    return props.siblings.filter((sibling) =>
+      `${sibling.code ?? ""} ${sibling.label}`.toLowerCase().includes(wanted),
+    )
+  })
+  const isCurrent = (sibling: Sibling) =>
+    sibling.label === props.current.label && sibling.code === props.current.code
+  const [open, setOpen] = createSignal(false)
+  let list: HTMLUListElement | undefined
+  // In the search: Enter opens the first project listed, Escape closes at once, typed text or
+  // not (ahead of the field's own Escape, which would only clear it).
+  const keys = (event: KeyboardEvent) => {
+    if (!(event.target instanceof HTMLInputElement)) return
+    if (event.key === "Enter") {
+      event.preventDefault()
+      list?.querySelector("a")?.click()
+    } else if (event.key === "Escape") {
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+    }
+  }
   return (
     <Popover
       placement="bottom-start"
-      label={strings.switchTo(props.label)}
+      label={props.label}
       class="w-switcher p-1.5"
+      open={open()}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setQuery("")
+      }}
       trigger={(trigger) => (
         <button
           {...trigger}
           type="button"
           class={iconButton("ghost", "sm")}
-          aria-label={strings.switchTo(props.label)}
+          aria-label={props.label}
         >
           <ChevronsUpDown size={14} aria-hidden="true" class="text-fg-subtle" />
         </button>
       )}
     >
-      <SearchField
-        size="sm"
-        value={query()}
-        onValueChange={setQuery}
-        aria-label={strings.search}
-        placeholder={strings.search}
-      />
-      <ul class="mt-1.5 flex max-h-72 flex-col overflow-y-auto">
+      <div
+        ref={(element) => element.addEventListener("keydown", keys, { capture: true })}
+        class="contents"
+      >
+        <SearchField
+          size="sm"
+          value={query()}
+          onValueChange={setQuery}
+          aria-label={strings.search}
+          placeholder={strings.search}
+        />
+      </div>
+      <ul ref={(element) => (list = element)} class="mt-1.5 flex max-h-72 flex-col overflow-y-auto">
         <For
           each={shown()}
           fallback={<li class="px-2 py-1.5 text-base text-fg-subtle">{strings.noResults}</li>}
@@ -166,10 +335,20 @@ const Switcher = (props: { label: string; siblings: ReadonlyArray<Sibling>; curr
             <li>
               <a
                 href={sibling.href}
-                class={cx(item, "hover:bg-tint")}
-                aria-current={sibling.label === props.current ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                aria-label={
+                  sibling.code === undefined ? undefined : `${sibling.code} ${sibling.label}`
+                }
+                class={cx(item, "hover:bg-tint aria-[current=page]:font-medium")}
+                aria-current={isCurrent(sibling) ? "page" : undefined}
               >
-                <span class="truncate">{sibling.label}</span>
+                <span class="flex min-w-0 flex-1 gap-1">
+                  <CodedName code={sibling.code} name={sibling.label} />
+                </span>
+                {/* The project open now, marked by more than its spoken `aria-current`. */}
+                <Show when={isCurrent(sibling)}>
+                  <Check size={14} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                </Show>
               </a>
             </li>
           )}

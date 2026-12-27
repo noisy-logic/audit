@@ -3,6 +3,7 @@
  * visibility-filtered task lists, cards and detail views.
  */
 import type { Actor } from "@audit/domain/actor"
+import type { ResourceRole } from "@audit/domain/roles"
 import type {
   BoardId,
   ColumnId,
@@ -199,6 +200,11 @@ export interface TaskReadsShape {
     viewer: Actor,
     parentIds: ReadonlyArray<TaskId>,
   ) => Effect.Effect<ReadonlyArray<SubtaskCount>>
+  /** `userId`'s effective role on each of these tasks that they hold one on. */
+  readonly rolesOn: (
+    userId: UserId,
+    taskIds: ReadonlyArray<TaskId>,
+  ) => Effect.Effect<ReadonlyMap<TaskId, ResourceRole>>
   /** Live comment counts per task. */
   readonly countComments: (
     taskIds: ReadonlyArray<TaskId>,
@@ -404,7 +410,11 @@ export interface TaskStoreShape {
   readonly insertComment: (comment: NewComment) => Effect.Effect<void>
   readonly updateComment: (commentId: CommentId, patch: CommentPatch) => Effect.Effect<void>
   readonly insertSavedFilter: (filter: NewSavedFilter) => Effect.Effect<SavedFilterRow>
-  readonly findSavedFilterOwner: (filterId: EntityId) => Effect.Effect<UserId | undefined>
+  /** The saved view and whose it is, `undefined` when there is none. */
+  readonly findSavedFilter: (
+    filterId: EntityId,
+  ) => Effect.Effect<(SavedFilterRow & { readonly userId: UserId }) | undefined>
+  readonly renameSavedFilter: (filterId: EntityId, name: string) => Effect.Effect<SavedFilterRow>
   readonly deleteSavedFilter: (filterId: EntityId) => Effect.Effect<void>
   /**
    * Open, live tasks to remind about: due within a day and not yet reminded (`due_soon`), or past

@@ -191,10 +191,17 @@ const RELATIVE_UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, numbe
   ["minute", 60],
 ]
 
-/** "3 hours ago" / "vor 3 Stunden" in the UI locale; "now" for anything under a minute. */
-export const relativeTime = (date: Date, now: Date = new Date()): string => {
+/**
+ * "3 hours ago" / "vor 3 Stunden" in the UI locale; "now" for anything under a minute. `short` for
+ * narrow columns: "3 hr. ago".
+ */
+export const relativeTime = (
+  date: Date,
+  now: Date = new Date(),
+  style: Intl.RelativeTimeFormatStyle = "long",
+): string => {
   const seconds = (date.getTime() - now.getTime()) / 1000
-  const formatter = new Intl.RelativeTimeFormat(i18n.locale, { numeric: "auto" })
+  const formatter = new Intl.RelativeTimeFormat(i18n.locale, { numeric: "auto", style })
   for (const [unit, size] of RELATIVE_UNITS) {
     if (Math.abs(seconds) >= size) return formatter.format(Math.round(seconds / size), unit)
   }

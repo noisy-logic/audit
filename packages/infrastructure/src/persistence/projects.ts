@@ -114,6 +114,30 @@ export const ProjectReadsLive = Layer.effect(
             ),
             Effect.orDie,
           ),
+      listTaskActivity: (viewer, projectIds, today) =>
+        db
+          .select({
+            projectId: tasks.projectId,
+            openTaskCount: sql<number>`count(*) filter (where ${tasks.completedAt} is null)::int`,
+            overdueTaskCount: sql<number>`count(*) filter (where ${tasks.completedAt} is null and ${tasks.dueAt} < ${today})::int`,
+            lastChangedAt: sql<Date>`max(${entities.updatedAt})`.mapWith(entities.updatedAt),
+          })
+          .from(tasks)
+          .innerJoin(entities, eq(entities.id, tasks.id))
+          .where(
+            and(
+              inArray(tasks.projectId, [...projectIds]),
+              isNull(entities.deletedAt),
+              visibilityCondition(viewer, sql`${tasks.id}`),
+            ),
+          )
+          .groupBy(tasks.projectId)
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row) => ({ ...row, projectId: row.projectId as ProjectId })),
+            ),
+            Effect.orDie,
+          ),
       countTasks: (viewer, projectId) =>
         db
           .select({

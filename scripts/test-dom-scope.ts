@@ -18,7 +18,7 @@
  */
 import { plugin } from "bun"
 import { join } from "node:path"
-import { compileSolid, isKitSource } from "../packages/kit/test/solid-compile.ts"
+import { compileSolid, isSolidSource } from "../packages/kit/test/solid-compile.ts"
 
 const DOM_ENV = join(import.meta.dir, "../packages/web-core/test/dom-env.ts")
 const SCOPE = "test-scope:"
@@ -33,7 +33,7 @@ plugin({
       const source = await Bun.file(path).text()
       // On the first line, so stack traces keep their line numbers.
       const contents = `import ${JSON.stringify(SCOPE + path)};${source}`
-      if (isKitSource(path)) return { contents: await compileSolid(contents, path), loader: "ts" }
+      if (isSolidSource(path)) return { contents: await compileSolid(contents, path), loader: "ts" }
       return { contents, loader: path.endsWith(".tsx") ? "tsx" : "ts" }
     })
     build.onResolve({ filter: /^test-scope:/ }, ({ path }) => ({

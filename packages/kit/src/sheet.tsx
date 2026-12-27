@@ -4,8 +4,10 @@ import * as Base from "@kobalte/core/dialog"
 import X from "lucide-solid/icons/x"
 import { createSignal, createUniqueId, Show, type JSX } from "solid-js"
 import { IconButton } from "./button.tsx"
+import { createMedia, PHONE } from "./media.ts"
 import { cx } from "./recipes.ts"
 import { ResizeHandle } from "./resizable.tsx"
+import { passEscapeWhenClosed } from "./escape.ts"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
 import { useStrings } from "./strings.tsx"
@@ -20,34 +22,61 @@ export type SidePanelProps = {
   footer?: JSX.Element
   /** Width in px, 320 to 480, resizable from its left edge. */
   width?: number
+  /** Called while it is resized, so the page can keep room for it and remember the width. */
+  onWidthChange?: (width: number) => void
+  /** Whether opening it focuses its first control; `false` when the page focuses a part of it. */
+  focusOnOpen?: boolean
 }
 
 /**
  * Details beside the page (a task, a thread): a right panel at 768 px and wider that leaves the
- * page usable, a full-height sheet with a backdrop on phones. Escape closes it.
+ * page usable; below, a modal sheet over a backdrop that holds focus until it closes. Escape, or
+ * a tap on the backdrop on phones, closes it.
  */
 export const SidePanel = (props: SidePanelProps) => {
   const strings = useStrings()
+  const phone = createMedia(PHONE)
   const [width, setWidth] = createSignal(props.width ?? 400)
   const id = createUniqueId()
+  const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
+  let heading: HTMLElement | undefined
   const returnFocus = createReturnFocus(() => props.open)
   return (
     <Base.Root
       open={props.open}
       onOpenChange={props.onOpenChange}
-      modal={false}
-      preventScroll={false}
+      modal={phone()}
+      preventScroll={phone()}
     >
       <Base.Portal>
+        <Show when={phone()}>
+          <Base.Overlay class="fixed inset-0 z-40 bg-backdrop backdrop-motion" />
+        </Show>
         <Base.Content
           id={id}
-          ref={drag.surface}
+          tabIndex={-1}
+          ref={(element) => {
+            drag.surface(element)
+            closed.ref(element)
+          }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
+          // Its heading takes focus, so its name is read and its first control (the resize handle)
+          // does not light up. Inside the trap, not on its edge: Shift+Tab from there wraps within
+          // the sheet instead of leaving for the page under it. A page that focuses a part opts out.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            if (props.focusOnOpen !== false) heading?.focus({ preventScroll: true })
+          }}
           onCloseAutoFocus={returnFocus}
-          onInteractOutside={(event) => event.preventDefault()}
+          aria-modal={phone() || undefined}
+          // Beside the page, a click on the page leaves it open; on phones the backdrop closes it.
+          onInteractOutside={(event) => {
+            if (!phone()) event.preventDefault()
+          }}
           class={cx(
-            "fixed z-40 flex flex-col bg-surface outline-none",
-            "max-md:inset-x-0 max-md:bottom-0 max-md:max-h-(--sheet-max) max-md:rounded-t-xl max-md:ring-1 max-md:ring-line max-md:shadow-lg max-md:sheet-motion max-md:pb-(--safe-bottom)",
+            "fixed z-40 flex flex-col bg-surface outline-none short:overflow-y-auto",
+            "max-md:inset-x-0 max-md:bottom-0 max-md:h-(--sheet-max) max-md:rounded-t-xl max-md:ring-1 max-md:ring-line max-md:shadow-lg max-md:sheet-motion max-md:pb-(--safe-bottom)",
             "md:inset-y-0 md:right-0 md:w-(--panel-width) md:border-s md:border-line md:panel-motion",
           )}
           style={{ "--panel-width": `${width()}px` }}
@@ -67,14 +96,22 @@ export const SidePanel = (props: SidePanelProps) => {
               size={width()}
               min={320}
               max={480}
-              onResize={setWidth}
+              onResize={(next) => {
+                setWidth(next)
+                props.onWidthChange?.(next)
+              }}
               edge="start"
-              label={strings.resize}
+              label={strings.resizePanel}
+              name={strings.resizePanel}
               controls={id}
             />
           </div>
-          <header class="flex min-h-14.5 shrink-0 items-center gap-2 border-b border-line px-4 max-md:min-h-12">
-            <Base.Title class="min-w-0 flex-1 truncate text-lg font-semibold text-fg-strong">
+          <div class="flex min-h-14.5 shrink-0 items-center gap-2 border-b border-line px-4 max-md:min-h-12">
+            <Base.Title
+              ref={(element: HTMLElement) => (heading = element)}
+              tabIndex={-1}
+              class="min-w-0 flex-1 truncate text-lg font-semibold text-fg-strong outline-none"
+            >
               {props.title}
             </Base.Title>
             {props.actions}
@@ -83,8 +120,10 @@ export const SidePanel = (props: SidePanelProps) => {
                 <IconButton {...close} label={strings.close} icon={X} size="sm" tooltip={false} />
               )}
             />
-          </header>
-          <div class="min-h-0 flex-1 overflow-y-auto p-4">{props.children}</div>
+          </div>
+          <div class="min-h-0 flex-1 overflow-y-auto p-4 short:flex-none short:overflow-visible">
+            {props.children}
+          </div>
           <Show when={props.footer}>
             <footer class="flex shrink-0 justify-end gap-2 border-t border-hairline p-4">
               {props.footer}
@@ -108,6 +147,7 @@ export type BottomSheetProps = {
  * viewport, a 40×4 px handle to swipe it down, safe-area padding under it.
  */
 export const BottomSheet = (props: BottomSheetProps) => {
+  const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   const returnFocus = createReturnFocus(() => props.open)
   return (
@@ -115,9 +155,13 @@ export const BottomSheet = (props: BottomSheetProps) => {
       <Base.Portal>
         <Base.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion" />
         <Base.Content
-          ref={drag.surface}
+          ref={(element: HTMLElement) => {
+            drag.surface(element)
+            closed.ref(element)
+          }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
           onCloseAutoFocus={returnFocus}
-          class="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-(--sheet-max) w-full max-w-dialog-md flex-col rounded-t-xl bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none sheet-motion"
+          class="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-(--sheet-max) w-full max-w-dialog-md flex-col rounded-t-xl bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none sheet-motion short:overflow-y-auto"
         >
           <div
             class="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center"
@@ -132,7 +176,9 @@ export const BottomSheet = (props: BottomSheetProps) => {
           <Base.Title class="px-4 pb-2 text-lg font-semibold text-fg-strong">
             {props.title}
           </Base.Title>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{props.children}</div>
+          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4 short:flex-none short:overflow-visible">
+            {props.children}
+          </div>
         </Base.Content>
       </Base.Portal>
     </Base.Root>

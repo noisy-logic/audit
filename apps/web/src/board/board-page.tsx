@@ -1,0 +1,302 @@
+import { Banner } from "@audit/kit/banner"
+import { Button, IconButton } from "@audit/kit/button"
+import { EmptyState, ErrorState } from "@audit/kit/empty"
+import { Breadcrumbs } from "@audit/kit/page"
+import { page } from "@audit/kit/recipes.ts"
+import { errorKind } from "@audit/web-core/errors"
+import { projectsQuery } from "@audit/web-core/queries"
+import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
+import { t } from "@lingui/core/macro"
+import { useQuery } from "@tanstack/solid-query"
+import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
+import Columns3 from "lucide-solid/icons/columns-3"
+import FolderKanban from "lucide-solid/icons/folder-kanban"
+import Plus from "lucide-solid/icons/plus"
+import X from "lucide-solid/icons/x"
+import { createSignal, Show, Suspense, type Accessor } from "solid-js"
+import { fromStore, useOnline } from "../lib/reactive.ts"
+import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
+import { usePageTitle } from "../shell/page-title.ts"
+import { usePaletteCommands } from "../shell/palette.tsx"
+import { useTopBar } from "../shell/top-bar.tsx"
+import { useBoardData, type BoardScope } from "./board-data.ts"
+import { createBoardDialogs } from "./board-dialogs.tsx"
+import { BoardGrid } from "./board-grid.tsx"
+import { BoardHeader } from "./board-header.tsx"
+import { createBoardKeyboard } from "./board-keyboard.ts"
+import { createBoardPanel } from "./board-panel.tsx"
+import { createBoardReorder } from "./board-reorder.ts"
+import { patched, type BoardSearch, type SearchPatch } from "./board-search.ts"
+import { createBoardSelection, scrollMotion } from "./board-selection.ts"
+import { BulkBar } from "./bulk-bar.tsx"
+import { ColumnStrip } from "./column-strip.tsx"
+
+export interface BoardPageProps {
+  readonly search: Accessor<BoardSearch>
+  /** Changes the address: filters, the open task, the new-task request. */
+  readonly setSearch: (next: BoardSearch, options?: { replace?: boolean }) => void
+}
+
+/** The project's board, or why there is none. */
+export const BoardPage = (props: BoardPageProps) => {
+  const project = useProject()
+  // With a task open, the tab names it, so two tabs of one board can be told apart.
+  const [openTitle, setOpenTitle] = createSignal<string>()
+  usePageTitle(() => openTitle() ?? t`${project().name} board`)
+  return (
+    <Show
+      when={project().defaultBoardId}
+      keyed
+      fallback={
+        <div class={page.frame}>
+          <EmptyState
+            page
+            icon={Columns3}
+            title={t`This project has no board`}
+            description={t`Its tasks live on a board; ask a project manager to add one.`}
+          />
+        </div>
+      }
+    >
+      {(boardId) => (
+        // Solid Query suspends while the board first loads: its outline shows meanwhile.
+        <Suspense fallback={<ProjectSkeleton />}>
+          <BoardScreen {...props} project={project()} boardId={boardId} onTitle={setOpenTitle} />
+        </Suspense>
+      )}
+    </Show>
+  )
+}
+
+/**
+ * The board of one project: the parts below each own one concern (data, selection, reorder and
+ * drag, keyboard, dialogs, panel); this screen wires them and draws the page around the columns.
+ */
+const BoardScreen = (
+  props: BoardPageProps &
+    BoardScope & {
+      /** Names the open task for the tab, `undefined` when none is. */
+      onTitle: (title: string | undefined) => void
+    },
+) => {
+  const online = useOnline()
+  const rights = () => projectRights(props.project)
+  const editable = () => rights().write && online()
+  const manageable = () => rights().manage && props.project.status === "active" && online()
+  const update = (patch: SearchPatch, replace = false) =>
+    props.setSearch(patched(props.search(), patch), { replace })
+  const clear = () => props.setSearch({})
+  const newTask = () => update({ new: "task" })
+
+  const data = useBoardData(props)
+  const selection = createBoardSelection(props, data)
+  const reorder = createBoardReorder(data, selection)
+  const keyboard = createBoardKeyboard({ data, selection, reorder, editable, newTask })
+  const dialogs = createBoardDialogs({
+    scope: props,
+    clear,
+    update,
+    data,
+    selection,
+    writable: () => rights().write,
+    online,
+  })
+  const panel = createBoardPanel({
+    scope: props,
+    update,
+    data,
+    selection,
+    writable: () => rights().write,
+    onTitle: (title) => props.onTitle(title),
+  })
+
+  const projects = useQuery(() => projectsQuery)
+  const pinned = fromStore(pinnedProjects)
+  usePaletteCommands(() => [
+    ...(editable()
+      ? [
+          {
+            id: "create-task",
+            label: t`Create task`,
+            icon: Plus,
+            shortcut: "N",
+            keywords: [t`New task`],
+            onSelect: newTask,
+          },
+        ]
+      : []),
+    ...(data.filtered()
+      ? [{ id: "clear-filters", label: t`Clear filters`, icon: X, onSelect: clear }]
+      : []),
+  ])
+  useTopBar({
+    crumbs: () => (
+      <Breadcrumbs
+        label={t`Breadcrumb`}
+        type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
+        object={props.project.name}
+        objectCode={props.project.key}
+        objectHref={`/p/${props.project.key}/board`}
+        page={t`Board`}
+        siblings={(projects.data ?? [])
+          .filter((candidate) => !candidate.metadataOnly && candidate.status !== "deleted")
+          .map((candidate) => ({
+            id: candidate.id,
+            label: candidate.name,
+            code: candidate.key,
+            href: `/p/${candidate.key}/board`,
+          }))}
+        switchLabel={t`Switch project`}
+        starred={pinned().includes(props.project.id)}
+        onStarredChange={(next) => setPinned(props.project.id, next)}
+        starLabel={t`Pin to the sidebar`}
+      />
+    ),
+    actions: () => (
+      <Show when={editable()}>
+        <IconButton
+          class="md:hidden"
+          variant="primary"
+          label={t`New task`}
+          icon={Plus}
+          tooltip={false}
+          onClick={newTask}
+        />
+      </Show>
+    ),
+    phone: { title: props.project.name, back: { label: t`Projects`, href: "/projects" } },
+  })
+
+  return (
+    <div
+      // A short window: the page grows and `main` scrolls (`styles.css`).
+      class="flex min-h-0 flex-1 flex-col short:flex-none"
+      onFocusIn={keyboard.onFocusIn}
+      onFocusOut={keyboard.onFocusOut}
+      style={{
+        "padding-inline-end": panel.room() === 0 ? undefined : `${panel.room()}px`,
+      }}
+    >
+      <BoardHeader
+        project={props.project}
+        boardId={props.boardId}
+        search={props.search()}
+        setSearch={props.setSearch}
+        update={update}
+        data={data}
+        dialogs={dialogs}
+        editable={editable()}
+        online={online()}
+        phone={panel.phone()}
+        cover={panel.cover()}
+      />
+      <Show when={props.project.status === "archived"}>
+        <div class="px-4 pt-3 md:px-8 lg:px-10">
+          <Banner tone="info" title={t`This project is archived`}>
+            {t`Its board can be read but not changed.`}
+          </Banner>
+        </div>
+      </Show>
+      <Show when={props.project.status === "active" && !rights().write}>
+        <div class="px-4 pt-3 md:px-8 lg:px-10">
+          <Banner tone="info">
+            {t`You can view this board. Ask a project manager if you need to change it.`}
+          </Banner>
+        </div>
+      </Show>
+      <Show
+        when={!(data.view.isError && data.view.data === undefined)}
+        fallback={
+          <div class={page.frame}>
+            {/* Filters the server refuses fail every time: asking again cannot help, clearing can. */}
+            <Show
+              when={data.filtered() && errorKind(data.view.error) === "validation"}
+              fallback={
+                <ErrorState
+                  title={t`The board could not load`}
+                  description={t`Check your connection and try again.`}
+                  onRetry={() => void data.view.refetch()}
+                />
+              }
+            >
+              <div role="alert">
+                <EmptyState
+                  icon={CircleAlert}
+                  title={t`These filters do not work`}
+                  description={t`The address holds a filter the board cannot use.`}
+                  actions={<Button onClick={clear}>{t`Clear filters`}</Button>}
+                />
+              </div>
+            </Show>
+          </div>
+        }
+      >
+        <Show when={data.view.data !== undefined}>
+          <ColumnStrip
+            columns={data.columns()}
+            board={selection.board}
+            menu={
+              manageable()
+                ? (columnId) => {
+                    const index = data.columns().findIndex((column) => column.id === columnId)
+                    const column = data.columns()[index]
+                    return column === undefined ? [] : dialogs.columnMenu(column, index)
+                  }
+                : undefined
+            }
+            onJump={(columnId) => {
+              const target = selection
+                .board()
+                ?.querySelector<HTMLElement>(`[data-column-id="${columnId}"]`)
+              target?.scrollIntoView({
+                inline: "start",
+                block: "nearest",
+                behavior: scrollMotion(),
+              })
+            }}
+          />
+          <div class="relative flex min-h-0 flex-1 flex-col short:flex-none">
+            {/* Over the empty board, not above it: typing does not push the columns down. */}
+            <Show when={data.filtered() && data.shown() === 0 && !data.view.isPlaceholderData}>
+              <p
+                class="absolute start-1/2 top-16 z-10 -translate-x-1/2 rounded-lg bg-surface px-4 py-3 text-base text-fg-subtle shadow-lg ring-1 ring-line"
+                role="status"
+              >
+                {t`No tasks match these filters.`}{" "}
+                <button
+                  type="button"
+                  class="rounded-sm font-medium text-link hover:underline"
+                  onClick={clear}
+                >
+                  {t`Clear filters`}
+                </button>
+              </p>
+            </Show>
+            <BoardGrid
+              search={props.search()}
+              update={update}
+              data={data}
+              selection={selection}
+              reorder={reorder}
+              keyboard={keyboard}
+              dialogs={dialogs}
+              editable={editable()}
+              writable={rights().write}
+              online={online()}
+              manageable={manageable()}
+            />
+          </div>
+        </Show>
+      </Show>
+      <BulkBar
+        boardId={props.boardId}
+        data={data}
+        selection={selection}
+        reorder={reorder}
+        editable={editable()}
+      />
+      {panel.element}
+      {dialogs.element}
+    </div>
+  )
+}

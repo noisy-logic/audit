@@ -10,6 +10,8 @@ const root = mkdtempSync(join(tmpdir(), "audit-static-"))
 mkdirSync(join(root, "assets"))
 writeFileSync(join(root, "index.html"), "<!doctype html><div id=root></div>")
 writeFileSync(join(root, "assets", "app-1234.js"), "export {}")
+writeFileSync(join(root, "theme-init.js"), "document.documentElement.dataset.theme = 'light'")
+writeFileSync(join(root, "sw.js"), "self.skipWaiting()")
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const app = new Hono<AppEnv>()
@@ -27,6 +29,14 @@ describe("the built web app", () => {
     expect(response.status).toBe(404)
     expect(response.headers.get("content-type")).not.toContain("text/html")
     expect(response.headers.get("cache-control")).toBe("no-store")
+  })
+
+  test("a file that keeps its name is cached a while; the service worker is checked each time", async () => {
+    const theme = await app.request("/theme-init.js")
+    expect(theme.headers.get("cache-control")).toContain("max-age=3600")
+    expect(theme.headers.get("last-modified")).not.toBeNull()
+    const worker = await app.request("/sw.js")
+    expect(worker.headers.get("cache-control")).toBe("no-cache")
   })
 
   test("gives any other path the page, for the client router", async () => {

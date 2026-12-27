@@ -6,7 +6,7 @@ import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound } from "@audit/domain/errors"
 import type { ProjectId } from "@audit/domain/ids"
 import type { ProjectDetail, ProjectSummary } from "@audit/domain/projects/schema"
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 import { ProjectReads } from "./ports.ts"
 
 /** A project row including soft-deleted ones (admin list, restore). */
@@ -43,8 +43,12 @@ export const defaultBoardId = (projectId: ProjectId) =>
     return found?.boardId ?? null
   })
 
+/** The later of the project's own last change and its tasks'. */
+const latest = (project: Date, tasks: Date | undefined) =>
+  tasks === undefined || tasks < project ? project : tasks
+
 /**
- * Sidebar and admin shape, for many projects at once, in the order given; three queries whatever
+ * Sidebar and admin shape, for many projects at once, in the order given; four queries whatever
  * their number. A project the caller holds no role on is metadata only: its name is replaced by its
  * key and it has no default board. An unknown id fails with NotFound.
  */
@@ -69,6 +73,16 @@ export const projectSummaries = (projectIds: ReadonlyArray<ProjectId>) =>
             row.boardId,
           ]),
     )
+    const now = yield* Clock.currentTimeMillis
+    const today = new Date(now - (now % 86_400_000))
+    const activity = new Map(
+      withRole.length === 0
+        ? []
+        : (yield* reads.listTaskActivity(actor, withRole, today)).map((row) => [
+            row.projectId,
+            row,
+          ]),
+    )
     return yield* Effect.forEach(projectIds, (projectId) => {
       const row = rows.get(projectId)
       if (row === undefined) return Effect.fail(new NotFound({ entity: "project", id: projectId }))
@@ -84,6 +98,14 @@ export const projectSummaries = (projectIds: ReadonlyArray<ProjectId>) =>
         myRole,
         metadataOnly,
         defaultBoardId: metadataOnly ? null : (boards.get(projectId) ?? null),
+        leadUserId: row.leadUserId,
+        activity: metadataOnly
+          ? null
+          : {
+              openTaskCount: activity.get(projectId)?.openTaskCount ?? 0,
+              overdueTaskCount: activity.get(projectId)?.overdueTaskCount ?? 0,
+              lastActivityAt: latest(row.updatedAt, activity.get(projectId)?.lastChangedAt),
+            },
         version: row.version,
       } satisfies ProjectSummary)
     })
@@ -100,7 +122,6 @@ export const projectDetail = (projectId: ProjectId) =>
     const counts = yield* reads.countTasks(yield* CurrentActor, projectId)
     return {
       ...summary,
-      leadUserId: row.leadUserId,
       taskCount: counts.taskCount,
       openTaskCount: counts.openTaskCount,
       // Projects keep no archive timestamp; the entity's last change is the archive time while archived.

@@ -1,10 +1,11 @@
-import { expect, test, type Page } from "@playwright/test"
-import { BASE_URL, unique } from "./helpers.ts"
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { BASE_URL, api, unique } from "./helpers.ts"
 
 // Self sign-up asks for a name (optional) and an email only. The applicant then reaches the invite
 // link (mailed, or copied by an administrator after approval) and chooses a password on the join page.
 // The default e2e server has no SMTP, so requests wait for approval. The owner session comes from the
-// project's storageState; visitors start with an empty one.
+// project's storageState; visitors start with an empty one. The administrator's side (policy,
+// approvals) goes through the API until the admin console is rebuilt.
 
 const PASSWORD = "a fresh password 123"
 const ALLOWED_DOMAIN = "signup.e2e.test"
@@ -27,10 +28,29 @@ const joinWith = async (page: Page, link: string) => {
 }
 
 const trySignIn = async (page: Page, email: string) => {
-  await page.goto("/login")
+  await page.goto("/sign-in")
   await page.getByLabel("Email", { exact: true }).fill(email)
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
+}
+
+/** Sets the workspace sign-up policy as the owner; `origin` is the server `request` talks to. */
+const signupPolicy = async (
+  request: APIRequestContext,
+  mode: "closed" | "domains",
+  origin = BASE_URL,
+) => {
+  const response = await request.fetch("/api/workspace", {
+    method: "PATCH",
+    data: { signupPolicy: { mode, domains: mode === "closed" ? [] : [ALLOWED_DOMAIN] } },
+    headers: { origin },
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+}
+
+interface PendingSignup {
+  readonly id: string
+  readonly email: string
 }
 
 test("sign-up by approval: request, reject, approve, copy link, join and sign in", async ({
@@ -42,11 +62,7 @@ test("sign-up by approval: request, reject, approve, copy link, join and sign in
   const outsider = `${unique("outsider").replaceAll(" ", ".").toLowerCase()}@elsewhere.e2e.test`
 
   // The owner allows one domain. The policy is restored to closed at the end.
-  await page.goto("/admin/security")
-  await page.getByText("Open to listed email domains", { exact: true }).click()
-  await page.getByLabel("Allowed email domains").fill(ALLOWED_DOMAIN)
-  await page.getByRole("button", { name: "Save", exact: true }).first().click()
-  await expect(page.getByLabel("Allowed email domains")).toHaveValue(ALLOWED_DOMAIN)
+  await signupPolicy(page.request, "domains")
 
   const visitor = await browser.newContext({
     baseURL: BASE_URL,
@@ -71,37 +87,33 @@ test("sign-up by approval: request, reject, approve, copy link, join and sign in
     // Nothing is signed in before approval.
     await trySignIn(guest, applicant)
     await expect(guest.getByRole("alert")).toBeVisible()
-    await expect(guest).toHaveURL(/\/login$/)
+    await expect(guest).toHaveURL(/\/sign-in$/)
 
-    await page.goto("/admin/members")
-    await expect(page.getByText("Pending sign-ups", { exact: true })).toBeVisible()
-    await expect(page.getByRole("row").filter({ hasText: applicant })).toHaveCount(1)
-    await expect(page.getByRole("row").filter({ hasText: rejected })).toHaveCount(1)
-    await expect(page.getByRole("row").filter({ hasText: outsider })).toHaveCount(0)
+    const pending = await api<ReadonlyArray<PendingSignup>>(
+      page.request,
+      "GET",
+      "/api/admin/signups",
+    )
+    const find = (email: string) => pending.filter((signup) => signup.email === email)
+    expect(find(applicant)).toHaveLength(1)
+    expect(find(rejected)).toHaveLength(1)
+    expect(find(outsider)).toHaveLength(0)
 
-    await page
-      .getByRole("row")
-      .filter({ hasText: rejected })
-      .getByRole("button", { name: "Reject", exact: true })
-      .click()
-    await expect(page.getByRole("row").filter({ hasText: rejected })).toHaveCount(0)
-
-    await page
-      .getByRole("row")
-      .filter({ hasText: applicant })
-      .getByRole("button", { name: "Approve", exact: true })
-      .click()
-    await expect(page.getByRole("row").filter({ hasText: applicant })).toHaveCount(0)
-
-    // The approval shows the invite link; the admin passes it on to the applicant.
-    const link = await page
-      .getByText(/\/join\/\S+/)
-      .first()
-      .innerText()
+    const rejecting = await page.request.post(
+      `/api/admin/signups/${find(rejected)[0]!.id}/reject`,
+      { headers: { origin: BASE_URL } },
+    )
+    expect(rejecting.ok()).toBe(true)
+    const approved = await api<{ url: string }>(
+      page.request,
+      "POST",
+      `/api/admin/signups/${find(applicant)[0]!.id}/approve`,
+    )
+    const link = approved.url
     expect(link).toMatch(/\/join\/\S+/)
 
     await joinWith(guest, link)
-    await expect(guest).toHaveURL(/\/$/)
+    await expect(guest).toHaveURL(/\/projects$/)
     await expect(guest.locator("main").first()).toBeVisible()
 
     // The invite is single use: the same link no longer works.
@@ -111,7 +123,7 @@ test("sign-up by approval: request, reject, approve, copy link, join and sign in
     // The new password signs in on its own.
     await guest.context().clearCookies()
     await trySignIn(guest, applicant)
-    await expect(guest).toHaveURL(/\/$/)
+    await expect(guest).toHaveURL(/\/projects$/)
 
     // A rejected request never opens an account.
     const stranger = await browser.newContext({
@@ -122,20 +134,13 @@ test("sign-up by approval: request, reject, approve, copy link, join and sign in
       const rejectedGuest = await stranger.newPage()
       await trySignIn(rejectedGuest, rejected)
       await expect(rejectedGuest.getByRole("alert")).toBeVisible()
-      await expect(rejectedGuest).toHaveURL(/\/login$/)
+      await expect(rejectedGuest).toHaveURL(/\/sign-in$/)
     } finally {
       await stranger.close()
     }
   } finally {
     await visitor.close()
-    // Restore the closed policy only while the page is alive; after a timeout it is already gone and
-    // a navigation here would replace the real failure with "target closed".
-    if (!page.isClosed()) {
-      await page.goto("/admin/security")
-      await page.getByLabel("Closed: people join only by invitation").check()
-      await page.getByRole("button", { name: "Save", exact: true }).first().click()
-      await expect(page.getByLabel("Allowed email domains")).toBeDisabled()
-    }
+    await signupPolicy(page.request, "closed")
   }
 })
 
@@ -169,16 +174,12 @@ test("sign-up by email: mailed invite joins the workspace; a newer request repla
     await owner.getByLabel("New password", { exact: true }).fill("correct horse battery staple")
     await owner.getByRole("button", { name: "Change password", exact: true }).click()
     await expect(owner.getByText("Password changed", { exact: true })).toBeVisible()
-    await owner.goto("/login")
+    await owner.goto("/sign-in")
     await owner.getByLabel("Email", { exact: true }).fill("owner@e2e.test")
     await owner.getByLabel("Password", { exact: true }).fill("correct horse battery staple")
     await owner.getByRole("button", { name: "Sign in", exact: true }).click()
-    await expect(owner).toHaveURL(/\/$/)
-    await owner.goto("/admin/security")
-    await owner.getByText("Open to listed email domains", { exact: true }).click()
-    await owner.getByLabel("Allowed email domains").fill(ALLOWED_DOMAIN)
-    await owner.getByRole("button", { name: "Save", exact: true }).first().click()
-    await expect(owner.getByLabel("Allowed email domains")).toHaveValue(ALLOWED_DOMAIN)
+    await expect(owner).toHaveURL(/\/projects$/)
+    await signupPolicy(owner.request, "domains", mailUrl)
   } finally {
     await ownerContext.close()
   }
@@ -213,12 +214,12 @@ test("sign-up by email: mailed invite joins the workspace; a newer request repla
     await expect(guest.getByText("Invite unavailable", { exact: true })).toBeVisible()
 
     await joinWith(guest, secondLink ?? "")
-    await expect(guest).toHaveURL(/\/$/)
+    await expect(guest).toHaveURL(/\/projects$/)
     await expect(guest.locator("main").first()).toBeVisible()
 
     await guest.context().clearCookies()
     await trySignIn(guest, applicant)
-    await expect(guest).toHaveURL(/\/$/)
+    await expect(guest).toHaveURL(/\/projects$/)
   } finally {
     await visitor.close()
   }
@@ -233,7 +234,7 @@ test("signed out, the pages carry the workspace's name and accent, and say what 
   })
   try {
     const guest = await visitor.newPage()
-    await guest.goto("/login")
+    await guest.goto("/sign-in")
     await expect(guest.getByText("E2E Workspace", { exact: true })).toBeVisible()
     // The workspace's accent (#4f46e5), not the stock one.
     await expect

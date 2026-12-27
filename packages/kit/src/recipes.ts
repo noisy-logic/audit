@@ -54,7 +54,9 @@ const buttonVariants: Record<ButtonVariant, string> = {
 const press =
   "relative inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap " +
   "transition-transform active:scale-98 disabled:pointer-events-none disabled:opacity-50 " +
-  "aria-disabled:pointer-events-none aria-disabled:opacity-50"
+  "aria-disabled:pointer-events-none aria-disabled:opacity-50 " +
+  // A button at work is blocked, not off: it keeps its full colour.
+  "disabled:aria-busy:opacity-100"
 
 export const button = (variant: ButtonVariant = "secondary", size: Size = "base") =>
   cx(press, buttonSizes[size], buttonVariants[variant], coarse)
@@ -66,13 +68,24 @@ export const iconButton = (variant: ButtonVariant = "ghost", size: Size = "base"
 export const link =
   "rounded-sm text-link font-medium underline-offset-2 hover:underline decoration-1"
 
+/**
+ * A value edited in place (a title, a tag input, a column name, a property row): no edge at rest,
+ * `tint` under the pointer, white with the 1.5 px focus ring while edited, the danger ring while
+ * invalid. Add the size and padding; `field("row")` is built on it.
+ */
+export const quietField = "field-quiet rounded-lg"
+
 /** Field shell: 36 px (26 px inside cards), 8 px radius, white, the 3:1 ring. */
-export const field = (size: "sm" | "base" = "base") =>
+export const field = (size: "sm" | "base" | "row" = "base") =>
   cx(
-    "flex w-full min-w-0 items-center bg-surface text-fg field-ring",
+    "flex w-full min-w-0 items-center text-fg",
+    // A property row's value: 34 px, the edge only under the pointer or with focus.
+    size === "row" ? quietField : "bg-surface field-ring",
     size === "base"
       ? "h-9 gap-2 rounded-lg px-3 text-base"
-      : "h-6.5 gap-1.5 rounded-md px-2 text-sm",
+      : size === "row"
+        ? "h-8.5 gap-2 px-2.5 text-base"
+        : "h-6.5 gap-1.5 rounded-md px-2 text-sm",
     // Disabled: half opacity (also Kobalte triggers, which carry `data-disabled`). Read only: the
     // `elevated` fill, so it reads as a value, not an input.
     "has-disabled:opacity-50 aria-disabled:opacity-50 data-disabled:opacity-50 disabled:opacity-50 has-[[readonly]]:bg-elevated data-readonly:bg-elevated",
@@ -87,20 +100,27 @@ export const label = "text-base font-medium text-fg"
 export const help = "text-sm text-fg-subtle"
 export const errorText = "text-sm text-danger"
 
+/** A property row: its label on the left (13 px, muted), the value on the right, 34 px high. */
+export const row = {
+  root: "flex min-w-0 flex-row items-center gap-3",
+  label: "w-28 shrink-0 text-sm text-fg-subtle",
+}
+
 /** Popups: menus, selects, popovers, the switcher. */
 export const popup =
   "z-50 min-w-menu overflow-hidden rounded-lg bg-surface p-1.5 text-base text-fg ring-1 ring-line shadow-lg outline-none popup-motion"
 
-/** An item in a menu, listbox or palette. */
+/** An item in a menu, listbox or palette: 34 px like a sidebar or property row, taller with a second line. */
 export const item = cx(
-  "relative flex w-full cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-start text-base outline-none",
+  "relative flex w-full cursor-default select-none items-center gap-2 rounded-md px-2 py-1 min-h-8.5 text-start text-base outline-none",
   "hover:bg-tint data-highlighted:bg-tint focus-inset data-disabled:pointer-events-none data-disabled:opacity-50",
   coarse,
 )
 
 export const groupLabel = "px-2 pt-2 pb-1 text-xs font-semibold text-fg-subtle"
 export const separator = "-mx-1.5 my-1.5 h-px bg-hairline"
-export const shortcut = "ms-auto ps-4 text-xs text-fg-subtle"
+/** A key hint at the end of an item; hidden on touch, where nobody has the keys. */
+export const shortcut = "ms-auto ps-4 text-xs text-fg-subtle pointer-coarse:hidden"
 
 /** Layered card: an `elevated` tray holding a white panel. */
 export const layer = {
@@ -125,7 +145,7 @@ const tones: Record<Tone, string> = {
 
 export const badge = (tone: Tone = "neutral") =>
   cx(
-    "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium",
+    "inline-flex h-5 max-w-full min-w-0 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium",
     tones[tone],
   )
 
@@ -141,11 +161,20 @@ export const dotTones: Record<Tone, string> = {
   danger: "bg-danger",
 }
 
+const navStates = "hover:bg-tint aria-[current=page]:bg-tint data-active:bg-tint focus-inset"
+
 /** Sidebar and tree rows: 34 px, 13 px medium, `tint` on hover and when current. */
 export const navRow = cx(
   "group/nav flex h-8.5 w-full min-w-0 items-center gap-3 rounded-lg px-3 text-sm font-medium text-fg outline-none",
-  "hover:bg-tint aria-[current=page]:bg-tint data-active:bg-tint focus-inset",
+  navStates,
   coarse,
+)
+
+/** A row of the collapsed sidebar rail: its icon in a 34 px square (44 px on touch). */
+export const navRail = cx(
+  "group/nav flex size-8.5 shrink-0 items-center justify-center rounded-lg text-sm font-medium text-fg outline-none",
+  navStates,
+  coarseSquare,
 )
 
 /** Icons in nav rows: muted, the current row's in the text colour. */
@@ -194,6 +223,8 @@ export const page = {
   settings: "max-w-settings",
   form: "max-w-form",
   title: "text-3xl font-semibold text-fg-strong",
+  /** The title of a compact header (a board), on its 36 px row. */
+  compactTitle: "text-lg font-semibold text-fg-strong",
   description: "text-lg text-fg-subtle",
 }
 

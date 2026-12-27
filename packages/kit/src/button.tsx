@@ -31,6 +31,10 @@ export type ButtonProps = Native & {
   collapse?: boolean
 }
 
+// Variants whose edge is a ring, which forced colours drop: they get an outline there instead.
+const hasEdge = (variant: ButtonVariant = "secondary") =>
+  variant === "secondary" || variant === "outline" || variant === "secondary-destructive"
+
 export const Button = (props: ButtonProps) => {
   const [local, rest] = splitProps(props, [
     "variant",
@@ -60,17 +64,39 @@ export const Button = (props: ButtonProps) => {
           cx("max-sm:px-0 max-sm:pointer-coarse:min-w-11", square[local.size ?? "base"]),
         local.class,
       )}
+      data-edge={hasEdge(local.variant) ? "" : undefined}
       aria-busy={local.loading || undefined}
       disabled={rest.disabled || local.loading}
     >
+      {/* The spinner takes the icon's place, or without one sits over the hidden label: the
+          button keeps its width, so nothing beside it moves. */}
       <Show
         when={local.loading}
         fallback={local.icon && <local.icon size={size()} aria-hidden="true" />}
       >
-        <Spinner size={size()} />
+        <Show
+          when={local.icon}
+          fallback={
+            <span class="absolute inset-0 flex items-center justify-center">
+              <Spinner size={size()} />
+            </span>
+          }
+        >
+          <Spinner size={size()} />
+        </Show>
       </Show>
-      <span class={local.collapse ? "truncate max-sm:sr-only" : "truncate"}>{local.children}</span>
-      {local.trailing && <local.trailing size={size()} class="opacity-60" aria-hidden="true" />}
+      <span
+        class={cx(
+          "truncate",
+          local.collapse && "max-sm:sr-only",
+          local.loading && !local.icon && "opacity-0",
+        )}
+      >
+        {local.children}
+      </span>
+      {local.trailing && (
+        <local.trailing size={size()} class="shrink-0 opacity-60" aria-hidden="true" />
+      )}
     </button>
   )
 }
@@ -217,7 +243,11 @@ export type LinkButtonProps = JSX.AnchorHTMLAttributes<HTMLAnchorElement> & {
 export const LinkButton = (props: LinkButtonProps) => {
   const [local, rest] = splitProps(props, ["variant", "size", "icon", "class", "children"])
   return (
-    <a {...rest} class={cx(button(local.variant, local.size), local.class)}>
+    <a
+      {...rest}
+      class={cx(button(local.variant, local.size), local.class)}
+      data-edge={hasEdge(local.variant) ? "" : undefined}
+    >
       {local.icon && <local.icon size={iconSize[local.size ?? "base"]} aria-hidden="true" />}
       <span class="truncate">{local.children}</span>
     </a>

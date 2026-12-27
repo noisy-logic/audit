@@ -7,6 +7,10 @@
  * and every reactive DOM API throw; its server builds re-export the browser development builds
  * instead, the same files Vite serves in the gallery. (A runtime `onResolve` does not run for
  * package imports, so the redirect happens on load.)
+ *
+ * The web app's sources go through it too. They use Lingui's macro, which only runs at build time:
+ * loaded here, it is web-core's runtime stand-in (`mock.module` does not reach modules this plugin
+ * loads), where messages read as their English source.
  */
 import { transformAsync } from "@babel/core"
 import { plugin } from "bun"
@@ -15,8 +19,11 @@ import { dirname, join } from "node:path"
 import solid from "babel-preset-solid"
 
 const KIT = join(import.meta.dir, "..")
-/** Kit sources compiled by Solid: the package and its gallery, tests included. */
-export const isKitSource = (path: string) => path.startsWith(KIT + "/") && path.endsWith(".tsx")
+const MACRO_STAND_IN = join(import.meta.dir, "../../web-core/test/lingui-macro.ts")
+const WEB = join(import.meta.dir, "../../../apps/web")
+/** Sources compiled by Solid: the kit and its gallery, and the web app, tests included. */
+export const isSolidSource = (path: string) =>
+  (path.startsWith(KIT + "/") || path.startsWith(WEB + "/")) && path.endsWith(".tsx")
 
 export const compileSolid = async (source: string, path: string) => {
   const result = await transformAsync(source, {
@@ -38,10 +45,17 @@ plugin({
       contents: `export * from ${JSON.stringify(join(dirname(path), "dev.js"))}`,
       loader: "js",
     }))
-    // Test files are compiled by the scope plugin, which also prefixes them (see its header).
-    build.onLoad({ filter: /\/packages\/kit\/.*(?<!\.test)\.tsx$/ }, async ({ path }) => ({
-      contents: await compileSolid(await Bun.file(path).text(), path),
-      loader: "ts",
+    build.onLoad({ filter: /\/@lingui\/core\/macro\/index\.mjs$/ }, () => ({
+      contents: `export * from ${JSON.stringify(MACRO_STAND_IN)}`,
+      loader: "js",
     }))
+    // Test files are compiled by the scope plugin, which also prefixes them (see its header).
+    build.onLoad(
+      { filter: /\/(packages\/kit|apps\/web)\/.*(?<!\.test)\.tsx$/ },
+      async ({ path }) => ({
+        contents: await compileSolid(await Bun.file(path).text(), path),
+        loader: "ts",
+      }),
+    )
   },
 })

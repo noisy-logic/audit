@@ -9,7 +9,8 @@ test("first-run setup creates the workspace and signs the owner in", async ({ pa
   await page.getByLabel("Password", { exact: true }).fill(OWNER.password)
   await page.getByRole("button", { name: "Create workspace", exact: true }).click()
 
-  await expect(page).toHaveURL(/\/$/)
+  // The app opens on Projects: there is no home screen yet.
+  await expect(page).toHaveURL(/\/projects$/)
   await page.context().storageState({ path: OWNER_STATE })
 })
 

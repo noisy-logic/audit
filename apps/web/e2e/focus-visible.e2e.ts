@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { api, enableCalendar, randomProjectKey, unique } from "./helpers.ts"
+import { api, randomProjectKey, unique } from "./helpers.ts"
 
 /** Presses of Tab on each screen: through the skip link, the sidebar and into the page. */
 const TAB_STOPS = 45
@@ -45,27 +45,24 @@ const focusedWithoutIndicator = (page: Page) =>
   })
 
 test("every control reached with Tab shows that it has focus", async ({ page }) => {
-  await enableCalendar(page.request)
   const key = randomProjectKey()
   const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {
     key,
     name: unique("Focus project"),
   })
-  const doc = await api<{ id: string }>(page.request, "POST", "/api/docs", {
-    parentId: project.id,
-    title: unique("Focus doc"),
+  const boards = await api<ReadonlyArray<{ id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  // A card on the board and a task for the side panel.
+  await api(page.request, "POST", `/api/boards/${boards[0]!.id}/tasks`, {
+    title: unique("Focus task"),
   })
   await page.emulateMedia({ reducedMotion: "reduce" })
   const hidden: string[] = []
-  for (const path of [
-    "/",
-    `/p/${key}/board`,
-    "/chat",
-    "/x/calendar/",
-    `/docs/${doc.id}`,
-    "/admin/members",
-    "/settings/profile",
-  ]) {
+  // The screens the interface has; the rest join this list as they are rebuilt.
+  for (const path of ["/projects", `/p/${key}/board`, `/p/${key}/board?task=1`]) {
     await page.goto(path)
     await expect(page.locator("main").first()).toBeVisible()
     await page.waitForLoadState("networkidle")

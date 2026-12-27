@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect"
-import { ListTasksQuery, type TaskCard } from "@audit/domain/tasks/schema"
+import { dueWindow, ListTasksQuery, type TaskCard } from "@audit/domain/tasks/schema"
 
 /** Keys that hold plain strings; TanStack's default search parser turns "123" into a number. */
 const STRING_KEYS = ["assigneeId", "labelId", "tag", "dueAfter", "dueBefore", "text"] as const
@@ -15,7 +15,7 @@ export function parseTaskSearch(search: Record<string, unknown>): ListTasksQuery
     const text = typeof value === "string" ? value : typeof value === "number" ? String(value) : ""
     if (text.trim() !== "") normalized[key] = text.trim()
   }
-  for (const key of ["priority", "category", "sort", "sortDir", "groupBy"] as const) {
+  for (const key of ["priority", "category", "due", "sort", "sortDir", "groupBy"] as const) {
     const value = search[key]
     if (typeof value === "string" && value !== "") normalized[key] = value
   }
@@ -40,6 +40,7 @@ export const CLEARED_FILTERS: TaskSearchPatch = {
   tag: undefined,
   dueAfter: undefined,
   dueBefore: undefined,
+  due: undefined,
   mentionsMe: undefined,
   completed: undefined,
 }
@@ -65,6 +66,7 @@ export function countActiveFilters(query: ListTasksQuery): number {
     query.category,
     query.dueAfter,
     query.dueBefore,
+    query.due,
     query.text,
     query.mentionsMe,
     query.completed,
@@ -108,11 +110,12 @@ export function matchesTaskQuery(task: TaskCard, query: ListTasksQuery): boolean
     return false
   }
   const due = task.dueAt?.getTime()
-  if (query.dueAfter !== undefined && (due === undefined || due < dayStart(query.dueAfter))) {
-    return false
+  const window = query.due === undefined ? undefined : dueWindow(query.due)
+  for (const after of [query.dueAfter, window?.dueAfter]) {
+    if (after !== undefined && (due === undefined || due < dayStart(after))) return false
   }
-  if (query.dueBefore !== undefined && (due === undefined || due >= dayStart(query.dueBefore))) {
-    return false
+  for (const before of [query.dueBefore, window?.dueBefore]) {
+    if (before !== undefined && (due === undefined || due >= dayStart(before))) return false
   }
   return true
 }

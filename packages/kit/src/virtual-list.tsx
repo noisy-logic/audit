@@ -1,5 +1,6 @@
 import { createVirtualizer } from "@tanstack/solid-virtual"
 import { For, type JSX } from "solid-js"
+import { createAttachedRef } from "./attached.ts"
 import { cx } from "./recipes.ts"
 
 export type VirtualListProps<Item> = {
@@ -17,18 +18,18 @@ export type VirtualListProps<Item> = {
  * `list` whose items carry their position, so screen readers still say "12 of 4000".
  */
 export const VirtualList = <Item,>(props: VirtualListProps<Item>) => {
-  let scroller: HTMLElement | undefined
+  const [scroller, scrollerRef] = createAttachedRef<HTMLElement>()
   const virtualizer = createVirtualizer({
     get count() {
       return props.items.length
     },
-    getScrollElement: () => scroller ?? null,
+    getScrollElement: () => scroller() ?? null,
     estimateSize: () => props.estimate ?? 45,
     overscan: 8,
   })
   return (
     <section
-      ref={(element) => (scroller = element)}
+      ref={scrollerRef}
       class={cx("min-h-0 overflow-y-auto", props.class)}
       // A scrolling region takes focus so it can be scrolled from the keyboard (WCAG 2.1.1).
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex

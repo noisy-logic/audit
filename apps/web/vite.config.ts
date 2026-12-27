@@ -1,11 +1,17 @@
 import { lingui } from "@lingui/vite-plugin"
+import tailwindcss from "@tailwindcss/vite"
+import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import { fileURLToPath, URL } from "node:url"
 import { defineConfig, type Plugin, type ProxyOptions } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
+import solid from "vite-plugin-solid"
 import { heavyPageFiles, lazyLibraryFiles, type BuiltFile } from "./precache.ts"
 import { routePreload } from "./route-preload.ts"
 
 const API_ORIGIN = "http://localhost:3000"
+
+/** The largest module, in bytes before minifying, the shared chunk takes. */
+const SHARED_MODULE_MAX = 4 * 1024
 const linguiConfigPath = fileURLToPath(
   new URL("../../packages/i18n/lingui.config.ts", import.meta.url),
 )
@@ -56,7 +62,12 @@ const proxy = {
 
 export default defineConfig({
   plugins: [
+    // Each page is its own chunk (`?tsr-split=component`), which `route-preload.ts` reads.
+    tanstackRouter({ target: "solid", autoCodeSplitting: true }),
+    // Macros are expanded before Solid compiles the JSX.
     ...lingui({ macroTransform: true, configPath: linguiConfigPath }),
+    solid(),
+    tailwindcss(),
     findLazyFiles,
     routePreload(),
     VitePWA({
@@ -95,6 +106,19 @@ export default defineConfig({
           return locale === undefined
             ? "assets/[name]-[hash].js"
             : `assets/locale-${locale}-[hash].js`
+        },
+        codeSplitting: {
+          groups: [
+            {
+              // Small modules several pages share (an icon, a link helper, a store) would each be
+              // a file of a few hundred bytes, and over HTTP/1.1 every file costs a round trip:
+              // they go into one file instead.
+              name: "shared",
+              test: /[\\/](apps[\\/]web[\\/]src|packages[\\/](kit|web-core)[\\/]src|lucide-solid)[\\/]/,
+              minShareCount: 2,
+              maxModuleSize: SHARED_MODULE_MAX,
+            },
+          ],
         },
       },
     },

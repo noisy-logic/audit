@@ -1,6 +1,8 @@
 import type { DomainEvent } from "@audit/domain/events"
+import type { TaskId } from "@audit/domain/ids"
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import type { QueryClient } from "@tanstack/query-core"
+import { syncBoardCard } from "../board/card-sync.ts"
 import { keys } from "../queries.ts"
 import type { RealtimeFeature } from "../realtime/cache.ts"
 import { linkedEntityKeys } from "../realtime/linked.ts"
@@ -69,19 +71,31 @@ export const patchBoardView = (view: BoardView, event: TaskChangedEvent): BoardV
   }
 }
 
-/** Patches the event into every cached view of its board, or refetches the views it cannot. */
+/**
+ * Patches the event into every cached view of its board. What the event cannot say exactly (an
+ * edit, a new or restored task, a move or delete of a card the view has not loaded) comes from
+ * the server for that one card, never by loading the board again.
+ */
 const patchBoardViews = (queryClient: QueryClient, event: TaskChangedEvent) => {
-  if (event.boardId === null) return
+  if (event.boardId === null || event.entityId === null) return
   const patchable = event.kind === "moved" || event.kind === "deleted"
   const cached = queryClient.getQueriesData<BoardView>({
     queryKey: ["board", event.boardId, "view"],
   })
+  let unpatched = false
   for (const [key, view] of cached) {
     if (view === undefined) continue
     const patched = patchable ? patchBoardView(view, event) : undefined
-    if (patched === undefined) void queryClient.invalidateQueries({ queryKey: key })
+    if (patched === undefined) unpatched = true
     else queryClient.setQueryData(key, patched)
   }
+  if (unpatched)
+    void syncBoardCard(
+      queryClient,
+      event.boardId,
+      event.entityId as TaskId,
+      event.version ?? undefined,
+    )
 }
 
 /** Boards, task lists, task details and the features' views of tasks (`taskViewKeys`). */
@@ -113,8 +127,19 @@ export const tasksRealtime: RealtimeFeature = {
       ],
     },
     CommentChanged: { invalidate: (event) => [["task", event.taskId]] },
+    // The person's own saved views, changed in another of their tabs.
+    SavedFiltersChanged: { invalidate: () => [["saved-filters"]] },
   },
   get liveKeys() {
-    return [["boards"], ["board"], ["tasks"], ["task"], ...taskViewKeys(), ["mine"], ["labels"]]
+    return [
+      ["boards"],
+      ["board"],
+      ["tasks"],
+      ["task"],
+      ...taskViewKeys(),
+      ["mine"],
+      ["labels"],
+      ["saved-filters"],
+    ]
   },
 }

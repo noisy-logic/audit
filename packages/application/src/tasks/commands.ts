@@ -30,13 +30,14 @@ import {
   CreateTaskInput,
   LinkInput,
   MoveTaskInput,
+  RenameSavedFilterInput,
   SavedFilter,
   TaskCard,
   UpdateCommentInput,
   UpdateTaskInput,
 } from "@audit/domain/tasks/schema"
 import { Effect, Schema, type Types } from "effect"
-import { type TaskPatch, TaskReads, TaskStore } from "./ports.ts"
+import { type SavedFilterRow, type TaskPatch, TaskReads, TaskStore } from "./ports.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { askBefore } from "../components/hooks.ts"
@@ -55,7 +56,7 @@ import {
 } from "../entities.ts"
 import { maskRichFields, syncContentReferences } from "../references.ts"
 import { taskSearchText } from "../search/text.ts"
-import { record, emit, diff } from "../trail.ts"
+import { record, emit, diff, nothingChanged } from "../trail.ts"
 import { Jobs } from "../shared/jobs.ts"
 import { taskRows, toCards } from "./cards.ts"
 import { extractMentions } from "@audit/editor/mentions"
@@ -1214,6 +1215,7 @@ export const createSavedFilter = Command.make("saved_filter.create", {
         name: input.name,
         filter: input.filter,
       })
+      yield* savedFiltersChanged(userId, row.projectId, "created")
       return {
         id: row.id,
         projectId: row.projectId,
@@ -1223,21 +1225,76 @@ export const createSavedFilter = Command.make("saved_filter.create", {
     }),
 })
 
-export const deleteSavedFilter = Command.make("saved_filter.delete", {
-  input: Schema.Struct({ filterId: EntityId }),
-  output: Schema.Void,
-  authorize: (input) =>
-    Effect.gen(function* () {
-      const store = yield* TaskStore
-      const userId = yield* currentUser("saved_filter.delete")
-      const owner = yield* store.findSavedFilterOwner(input.filterId)
-      if (owner === undefined || owner !== userId) {
-        return yield* new NotFound({ entity: "saved_filter", id: input.filterId })
-      }
-    }),
+/** Tells the person's other tabs that their saved views of `projectId` changed. */
+const savedFiltersChanged = (
+  userId: UserId,
+  projectId: ProjectId | null,
+  kind: "created" | "renamed" | "deleted",
+) =>
+  emit({
+    _tag: "SavedFiltersChanged",
+    userId,
+    kind,
+    entityId: null,
+    projectId,
+    actorId: userId,
+    version: null,
+  })
+
+/**
+ * A saved view the person owns, for renaming or deleting it. Someone else's is reported as missing,
+ * so nobody learns which views others keep.
+ */
+const ownSavedFilter = (filterId: EntityId, command: string) =>
+  Effect.gen(function* () {
+    const store = yield* TaskStore
+    const userId = yield* currentUser(command)
+    const found = yield* store.findSavedFilter(filterId)
+    if (found === undefined || found.userId !== userId) {
+      return yield* new NotFound({ entity: "saved_filter", id: filterId })
+    }
+    return found
+  })
+
+export const renameSavedFilter = Command.make("saved_filter.rename", {
+  input: Schema.Struct({ filterId: EntityId, ...RenameSavedFilterInput.fields }),
+  output: SavedFilter,
+  authorize: (input) => ownSavedFilter(input.filterId, "saved_filter.rename"),
   run: (input) =>
     Effect.gen(function* () {
       const store = yield* TaskStore
+      const before = yield* ownSavedFilter(input.filterId, "saved_filter.rename")
+      const view = (row: SavedFilterRow): SavedFilter => ({
+        id: row.id,
+        projectId: row.projectId,
+        name: row.name,
+        filter: row.filter as SavedFilter["filter"],
+      })
+      if (before.name === input.name) {
+        yield* nothingChanged
+        return view(before)
+      }
+      const row = yield* store.renameSavedFilter(input.filterId, input.name)
+      yield* record({
+        action: "saved_filter.renamed",
+        entityType: "saved_filter",
+        projectId: row.projectId,
+        details: { filterId: row.id, from: before.name, to: row.name },
+      })
+      yield* savedFiltersChanged(before.userId, row.projectId, "renamed")
+      return view(row)
+    }),
+})
+
+export const deleteSavedFilter = Command.make("saved_filter.delete", {
+  input: Schema.Struct({ filterId: EntityId }),
+  output: Schema.Void,
+  authorize: (input) => ownSavedFilter(input.filterId, "saved_filter.delete"),
+  run: (input) =>
+    Effect.gen(function* () {
+      const store = yield* TaskStore
+      const found = yield* ownSavedFilter(input.filterId, "saved_filter.delete")
       yield* store.deleteSavedFilter(input.filterId)
+      yield* savedFiltersChanged(found.userId, found.projectId, "deleted")
     }),
 })

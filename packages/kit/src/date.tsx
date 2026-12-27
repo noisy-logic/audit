@@ -13,7 +13,7 @@ import {
 } from "solid-js"
 import { FieldError, FieldHelp, FieldLabel, Input } from "./field.tsx"
 import { Popover } from "./popover.tsx"
-import { cx, iconButton } from "./recipes.ts"
+import { cx, iconButton, row } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
 
 const pad = (value: number) => String(value).padStart(2, "0")
@@ -36,41 +36,32 @@ export const parseTime = (text: string): string | null => {
   return `${pad(hours)}:${pad(minutes)}`
 }
 
-/** Reads a typed date: ISO "2026-03-14", or day, month and year in the locale's order. */
-export const parseDate = (text: string, locale?: string): string | null => {
-  const trimmed = text.trim()
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed)
-  const parts = iso
-    ? [iso[1], iso[2], iso[3]]
-    : /^(\d{1,4})[./ -](\d{1,2})[./ -](\d{1,4})$/.exec(trimmed)?.slice(1)
-  if (parts === undefined) return null
-  let year: number
-  let month: number
-  let day: number
-  if (iso) [year, month, day] = parts.map(Number) as [number, number, number]
-  else {
-    const order = new Intl.DateTimeFormat(locale, {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date(2000, 0, 2))
-      .filter((part) => part.type !== "literal")
-      .map((part) => part.type)
-    const values = Object.fromEntries(order.map((type, index) => [type, Number(parts[index])]))
-    year = values.year ?? Number.NaN
-    month = values.month ?? Number.NaN
-    day = values.day ?? Number.NaN
-    if (year < 100) year += 2000
+/** Lower case, without accents or repeated spaces, so "Mañana" and "manana" read the same. */
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\.$/, "")
+
+/** The reader's language first, English always understood too. */
+const tagsOf = (locale?: string) => (locale === undefined ? ["en"] : [locale, "en"])
+
+/** The month (1–12) a word names in `locale` or English, long or short ("Jan", "janeiro"). */
+const monthOf = (word: string, locale?: string): number | undefined => {
+  const wanted = fold(word)
+  for (const tag of tagsOf(locale)) {
+    for (const style of ["long", "short"] as const) {
+      const format = new Intl.DateTimeFormat(tag, { month: style, timeZone: "UTC" })
+      for (let month = 0; month < 12; month++) {
+        const name = fold(format.format(new Date(Date.UTC(2000, month, 1))))
+        if (name === wanted || (wanted.length >= 3 && name.startsWith(wanted))) return month + 1
+      }
+    }
   }
-  const date = new Date(Date.UTC(year, month - 1, day))
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  )
-    return null
-  return `${year}-${pad(month)}-${pad(day)}`
+  return undefined
 }
 
 const isoOf = (date: Date) =>
@@ -81,10 +72,175 @@ const shift = (iso: string, days: number) => {
   date.setUTCDate(date.getUTCDate() + days)
   return isoOf(date)
 }
-const today = () => {
+/** The same day `months` later, or that month's last day when it has no such day. */
+const shiftMonths = (iso: string, months: number) => {
+  const date = dateOf(iso)
+  const day = date.getUTCDate()
+  date.setUTCDate(1)
+  date.setUTCMonth(date.getUTCMonth() + months)
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
+  date.setUTCDate(Math.min(day, last))
+  return isoOf(date)
+}
+/** Today where the reader is, as an ISO date. */
+const todayIso = () => {
   const now = new Date()
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+/** The ISO date, or null when the day does not exist in that month and year. */
+const validIso = (year: number, month: number, day: number): string | null => {
+  const date = new Date(Date.UTC(year, month - 1, day))
+  date.setUTCFullYear(year)
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+    ? isoOf(date)
+    : null
+}
+
+/** A day and month without a year mean the next time they come: today or later (29 February waits for a leap year). */
+const nextOccurrence = (month: number, day: number, today: string): string | null => {
+  const year = Number(today.slice(0, 4))
+  for (let offset = 0; offset <= 8; offset++) {
+    const iso = validIso(year + offset, month, day)
+    if (iso !== null && iso >= today) return iso
+  }
+  return null
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * Words around a weekday that change nothing: it already means the next one after today ("next
+ * friday", "this fri", "el próximo viernes", "viernes que viene", "na próxima sexta").
+ */
+const weekdayWords =
+  /^(?:(?:on|next|this|el|la|este|esta|proximo|proxima|na|no|nesta|neste)\s+)*|\s+(?:que viene|que vem|proximo|proxima)$/g
+
+/**
+ * A day named relative to today in `locale` or English: "today", "tomorrow", "yesterday",
+ * "pasado mañana", "in 3 days", "em 2 semanas", "next week", "next month", or a weekday
+ * ("friday", "next friday", "sexta"), which means the next one after today.
+ */
+const parseRelativeDay = (text: string, locale: string | undefined, today: string) => {
+  const wanted = fold(text)
+  if (wanted === "") return null
+  const weekday = wanted.replace(weekdayWords, "")
+  for (const tag of tagsOf(locale)) {
+    const named = new Intl.RelativeTimeFormat(tag, { numeric: "auto" })
+    for (let days = -1; days <= 2; days++) {
+      if (fold(named.format(days, "day")) === wanted) return shift(today, days)
+    }
+    if (fold(named.format(1, "week")) === wanted) return shift(today, 7)
+    if (fold(named.format(1, "month")) === wanted) return shiftMonths(today, 1)
+    const counted = new Intl.RelativeTimeFormat(tag, { numeric: "always" })
+    for (const [unit, size] of [
+      ["day", 1],
+      ["week", 7],
+    ] as const) {
+      for (const count of [1, 37]) {
+        const pattern = escapeRegExp(fold(counted.format(count, unit))).replace(
+          String(count),
+          "(\\d{1,3})",
+        )
+        const match = new RegExp(`^${pattern}$`).exec(wanted)
+        if (match !== null) return shift(today, Number(match[1]) * size)
+      }
+    }
+    if (weekday.length >= 3) {
+      for (const style of ["long", "short"] as const) {
+        const format = new Intl.DateTimeFormat(tag, { weekday: style, timeZone: "UTC" })
+        for (let days = 1; days <= 7; days++) {
+          const name = fold(format.format(dateOf(shift(today, days))))
+          if (name === weekday || name.startsWith(weekday)) return shift(today, days)
+        }
+      }
+    }
+  }
+  return null
+}
+
+/** A year as typed: two digits are this century's ("27" is 2027). */
+const fullYear = (typed: string) => Number(typed) + (typed.length <= 2 ? 2000 : 0)
+
+/** A day written with its month's name ("30 January", "Jan 30, 2027", "3 mar 25", "30 de jan."). */
+const parseNamedDate = (text: string, locale: string | undefined, today: string) => {
+  const match =
+    /^(\d{1,2})\.?\s+(?:de\s+)?([\p{L}.]+)\.?(?:,?\s+(?:de\s+)?(\d{4}|\d{2}))?$/u.exec(text) ??
+    /^([\p{L}.]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}|\d{2}))?$/u.exec(text)
+  if (match === null) return null
+  const [day, word] = /^\d/.test(match[1] ?? "") ? [match[1], match[2]] : [match[2], match[1]]
+  const month = monthOf(word ?? "", locale)
+  if (month === undefined) return null
+  return match[3] === undefined
+    ? nextOccurrence(month, Number(day), today)
+    : validIso(fullYear(match[3]), month, Number(day))
+}
+
+/** The order the locale writes day, month and year in numbers ("en-US": month, day, year). */
+const numericOrder = (locale?: string) =>
+  new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date(2000, 0, 2))
+    .filter((part) => part.type !== "literal")
+    .map((part) => part.type)
+
+/**
+ * The reader's own locale, as the browser has it ("en-GB", "de-DE"): typed numbers follow its
+ * order of day and month, whatever language the app speaks.
+ */
+export const readerLocale = (fallback?: string): string | undefined =>
+  (typeof navigator === "undefined" ? undefined : navigator.language) || fallback
+
+/**
+ * Reads a typed date. Understood: ISO "2026-03-14"; numbers in the order of `numbers` (the
+ * locale's own by default), the year optional ("14/03", "3/14/27"), where a part over 12 can only
+ * be the day ("30/01/2027" anywhere); the month by its name ("30 January", "Jan 30", "3 mar 25",
+ * "30 de jan."); and days named from today ("tomorrow", "mañana", "next friday", "in 3 days"), in
+ * `locale` or English. Without a year, the next time that day comes is meant. `today` is an ISO
+ * date, the reader's today by default.
+ */
+export const parseDate = (
+  text: string,
+  locale?: string,
+  today: string = todayIso(),
+  numbers: string | undefined = locale,
+): string | null => {
+  const trimmed = text.trim()
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed)
+  if (iso) return validIso(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+  const parts = /^(\d{1,4})[./ -](\d{1,2})(?:[./ -](\d{1,4}))?\.?$/.exec(trimmed)
+  if (parts === null) {
+    return parseNamedDate(trimmed, locale, today) ?? parseRelativeDay(trimmed, locale, today)
+  }
+  // Four digits first are a year, whatever the locale: "2027.01.30".
+  const order =
+    (parts[1]?.length ?? 0) > 2 ? (["year", "month", "day"] as const) : numericOrder(numbers)
+  const values: Record<string, number> =
+    parts[3] === undefined
+      ? // Day and month only, in the order the locale writes them.
+        Object.fromEntries(
+          order
+            .filter((type) => type !== "year")
+            .map((type, index) => [type, Number(parts[index + 1])]),
+        )
+      : Object.fromEntries(order.map((type, index) => [type, Number(parts[index + 1])]))
+  // A month over 12 is a day written first, or last: "30/01" in a month-first locale.
+  let { day = Number.NaN, month = Number.NaN } = values
+  if (month > 12 && day <= 12) [day, month] = [month, day]
+  if (parts[3] === undefined) return nextOccurrence(month, day, today)
+  const year = values.year ?? Number.NaN
+  return validIso(year < 100 ? year + 2000 : year, month, day)
+}
+
+/** A date the reader would type, in the locale's numbers: today's, so it is never a stale one. */
+export const dateExample = (locale?: string, today: string = todayIso()) =>
+  new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(dateOf(today))
 
 type TextFieldBase = {
   label: JSX.Element
@@ -186,7 +342,7 @@ export type CalendarProps = {
  */
 export const Calendar = (props: CalendarProps) => {
   const strings = useStrings()
-  const [active, setActive] = createSignal(props.value || today())
+  const [active, setActive] = createSignal(props.value || todayIso())
   const cells = new Map<string, HTMLButtonElement>()
   const month = createMemo(() => active().slice(0, 7))
   const weekStart = () => props.weekStart ?? 1
@@ -283,11 +439,11 @@ export const Calendar = (props: CalendarProps) => {
                         tabIndex={iso === active() ? 0 : -1}
                         aria-label={label(iso)}
                         aria-pressed={iso === props.value}
-                        aria-current={iso === today() ? "date" : undefined}
+                        aria-current={iso === todayIso() ? "date" : undefined}
                         class={cx(
                           "inline-flex size-9 items-center justify-center rounded-md text-base tabular-nums hover:bg-tint pointer-coarse:size-11",
                           iso.slice(0, 7) !== month() ? "text-fg-subtle" : "text-fg",
-                          iso === today() && "font-semibold text-link",
+                          iso === todayIso() && "font-semibold text-link",
                           iso === props.value &&
                             "bg-checked font-medium text-checked-fg hover:bg-checked",
                         )}
@@ -330,46 +486,106 @@ export type DateFieldProps = TextFieldBase & {
   value: string
   onChange: (value: string) => void
   locale?: string
+  /** `row`: a property row, label beside a quiet value (see `row` in recipes). */
+  size?: "base" | "row"
+  /** How the date reads while the field is not being edited ("30 January"); ISO otherwise. */
+  display?: (iso: string) => string
+  placeholder?: string
+  /**
+   * Whether the typed text is a date (or empty), as soon as it changes: `false` the moment it is
+   * not, `true` once it is again. A form refuses to submit while it is `false`.
+   */
+  onValidity?: (valid: boolean) => void
 }
 
-/** A date typed (ISO or the locale's order) or picked from a calendar. */
+/** A date typed in any form `parseDate` reads ("tomorrow", "30/01", "Jan 30") or picked from a calendar. */
 export const DateField = (props: DateFieldProps) => {
   const strings = useStrings()
   const id = createUniqueId()
   const [text, setText] = createSignal(props.value)
   const [invalid, setInvalid] = createSignal(false)
   const [open, setOpen] = createSignal(false)
-  createEffect(() => setText(props.value))
+  const [editing, setEditing] = createSignal(false)
+  let valid = true
+  const report = (next: boolean) => {
+    if (next === valid) return
+    valid = next
+    props.onValidity?.(next)
+  }
+  // A value set from outside (another person, a reset) replaces whatever was typed.
+  createEffect(() => {
+    setText(props.value)
+    report(true)
+  })
+  /** Read in words while untouched, typed in any form while edited. */
+  const shown = () =>
+    !editing() &&
+    !invalid() &&
+    props.display !== undefined &&
+    text() === props.value &&
+    text() !== ""
+      ? props.display(text())
+      : text()
   const commit = () => {
     if (text().trim() === "") {
       setInvalid(false)
       props.onChange("")
       return
     }
-    const parsed = parseDate(text(), props.locale)
+    const parsed = parse(text())
     setInvalid(parsed === null)
     if (parsed !== null) {
       setText(parsed)
       props.onChange(parsed)
     }
   }
-  const error = () => props.error ?? (invalid() ? strings.invalidDate : undefined)
+  // Words in the app's language; numbers in the reader's own order, and the example too.
+  const numbers = () => readerLocale(props.locale)
+  const parse = (typed: string) => parseDate(typed, props.locale, undefined, numbers())
+  // Text that is not a date leaves the saved one as it was: the message names it, as the field
+  // no longer shows it.
+  const error = () => {
+    if (props.error !== undefined) return props.error
+    if (!invalid()) return undefined
+    const example = dateExample(numbers())
+    return props.value === ""
+      ? strings.invalidDate(example)
+      : strings.invalidDateKept(props.display?.(props.value) ?? props.value, example)
+  }
   return (
-    <div class={cx("flex min-w-0 flex-col gap-1.5", props.class)}>
-      <FieldLabel for={id}>{props.label}</FieldLabel>
+    <div
+      class={cx(
+        props.size === "row" ? cx(row.root, "flex-wrap") : "flex min-w-0 flex-col gap-1.5",
+        props.class,
+      )}
+    >
+      <Show when={props.size === "row"} fallback={<FieldLabel for={id}>{props.label}</FieldLabel>}>
+        <label for={id} class={row.label}>
+          {props.label}
+        </label>
+      </Show>
       <Input
         id={id}
+        size={props.size === "row" ? "row" : "base"}
         autocomplete="off"
-        placeholder="2026-03-14"
-        value={text()}
+        placeholder={props.placeholder}
+        value={shown()}
         disabled={props.disabled}
         readOnly={props.readOnly}
         invalid={error() !== undefined}
         aria-describedby={error() ? `${id}-error` : props.help ? `${id}-help` : undefined}
-        onInput={(event) => setText(event.currentTarget.value)}
-        onBlur={commit}
+        onInput={(event) => {
+          const typed = event.currentTarget.value
+          setText(typed)
+          report(typed.trim() === "" || parse(typed) !== null)
+        }}
+        onFocus={() => setEditing(true)}
+        onBlur={() => {
+          setEditing(false)
+          commit()
+        }}
         onKeyDown={(event) => event.key === "Enter" && commit()}
-        class="w-44 pe-1"
+        class={props.size === "row" ? "min-w-0 flex-1 pe-1" : "w-44 pe-1"}
         end={
           <Popover
             open={open()}
@@ -394,6 +610,7 @@ export const DateField = (props: DateFieldProps) => {
               locale={props.locale}
               onSelect={(iso) => {
                 setInvalid(false)
+                report(true)
                 props.onChange(iso)
                 setOpen(false)
               }}
@@ -401,15 +618,13 @@ export const DateField = (props: DateFieldProps) => {
           </Popover>
         }
       />
-      <Show
-        when={error()}
-        fallback={
-          <Show when={props.help}>
-            <FieldHelp id={`${id}-help`}>{props.help}</FieldHelp>
+      <Show when={error() ?? props.help}>
+        {/* In a property row the message takes its own line, under the value, not beside it. */}
+        <div class={props.size === "row" ? "-mt-2 basis-full ps-31" : "contents"}>
+          <Show when={error()} fallback={<FieldHelp id={`${id}-help`}>{props.help}</FieldHelp>}>
+            <FieldError id={`${id}-error`}>{error()}</FieldError>
           </Show>
-        }
-      >
-        <FieldError id={`${id}-error`}>{error()}</FieldError>
+        </div>
       </Show>
     </div>
   )

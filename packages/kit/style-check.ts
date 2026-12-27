@@ -284,6 +284,9 @@ export const checkRepository = async () => {
       const file = join(directory, path)
       // This check names what it forbids, and its test feeds it forbidden values on purpose.
       if (file.endsWith("style-check.ts") || file.endsWith("style-check.test.ts")) continue
+      // End-to-end specs hold mail fixtures and read computed colours back: data, not interface.
+      // The web manifest names the installed app's window colour, which browsers take as a literal.
+      if (file.startsWith("apps/web/e2e/") || file === "apps/web/vite.config.ts") continue
       const text = await Bun.file(join(ROOT, file)).text()
       problems.push(...(file.endsWith(".css") ? checkCss(file, text) : checkScript(file, text)))
     }

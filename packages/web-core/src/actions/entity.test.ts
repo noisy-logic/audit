@@ -12,6 +12,7 @@ import type { Me } from "@audit/domain/identity/schema"
 import type { DocId, EntityId, FolderId, UserId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { apiRequests, serveApi } from "../../test/api.ts"
+import { card, todo } from "../../test/board-fixtures.ts"
 import { type Notice, setToaster } from "../toast.ts"
 import type { EntityActionData } from "./entity.ts"
 import type { ActionContext } from "./run.ts"
@@ -216,5 +217,14 @@ describe("a project's delete", () => {
       title: "You don't have permission to do that.",
       tone: "error",
     })
+  })
+})
+
+describe("a task's delete", () => {
+  test("is offered only on a card the server says the person may delete", () => {
+    const offered = (canDelete: boolean) =>
+      find({ kind: "task", task: card("a", todo, "a0", { canDelete }) }, "delete") !== undefined
+    expect(offered(false)).toBe(false)
+    expect(offered(true)).toBe(true)
   })
 })
