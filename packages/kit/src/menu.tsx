@@ -206,7 +206,12 @@ export const Menu = (props: MenuProps) => (
       <DropdownMenu.Content
         {...passEscapeWhenClosed()}
         onCloseAutoFocus={leaveMovedFocus}
-        class={cx(popup, props.matchTriggerWidth && "w-(--kb-popper-anchor-width)")}
+        class={cx(
+          popup,
+          // Never wider than the room the screen leaves: long entries are cut, not off screen.
+          "max-w-(--kb-popper-content-available-width)",
+          props.matchTriggerWidth && "w-(--kb-popper-anchor-width)",
+        )}
       >
         <Entries parts={DropdownMenu} entries={props.entries} />
       </DropdownMenu.Content>
