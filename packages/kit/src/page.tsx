@@ -326,7 +326,7 @@ const Switcher = (props: {
           placeholder={strings.search}
         />
       </div>
-      <ul ref={list} class="mt-1.5 flex max-h-72 flex-col overflow-y-auto">
+      <ul ref={(element) => (list = element)} class="mt-1.5 flex max-h-72 flex-col overflow-y-auto">
         <For
           each={shown()}
           fallback={<li class="px-2 py-1.5 text-base text-fg-subtle">{strings.noResults}</li>}
