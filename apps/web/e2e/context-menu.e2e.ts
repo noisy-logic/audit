@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { api, unique } from "./helpers.ts"
+import { api, openBoard, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -73,7 +73,7 @@ test("Shift+F10 opens the task menu from the keyboard and Escape returns focus t
 }) => {
   const title = unique("Keyboard task")
   const { slug } = await projectWithTask(page, title)
-  await page.goto(`/p/${slug}/board`)
+  await openBoard(page, slug)
 
   const card = page
     .getByRole("region", { name: "Backlog", exact: true })

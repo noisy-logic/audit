@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test"
-import { anotherMember, api, BASE_URL, paragraph, unique } from "./helpers.ts"
+import { expect, test, type Locator } from "@playwright/test"
+import { anotherMember, api, BASE_URL, openBoard, paragraph, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -100,7 +100,7 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
   const { slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     name: unique("Keyboard drag"),
   })
-  await page.goto(`/p/${slug}/board`)
+  await openBoard(page, slug)
   const title = unique("Carry me")
   const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
   await add.fill(title)
@@ -203,7 +203,7 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   const { slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     name: unique("Board keys"),
   })
-  await page.goto(`/p/${slug}/board`)
+  await openBoard(page, slug)
   const todo = page.getByRole("region", { name: "To do", exact: true })
   const inProgress = page.getByRole("region", { name: "In progress", exact: true })
   const first = unique("Key one")
@@ -734,7 +734,7 @@ test("moving selected cards says where they went and keeps focus on the first of
   const board = await projectWithBoard(page.request, "Bulk move")
   const one = await createTask(page.request, board, unique("Bulk one"))
   const two = await createTask(page.request, board, unique("Bulk two"))
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   const first = page.locator(`[data-task-id="${one.id}"] [data-card-title]`)
   await first.focus()
   await page.keyboard.press("x")
@@ -771,7 +771,7 @@ test("when someone else moves the card you are on, focus stays in the column and
   const next = await createTask(page.request, board, unique("Staying"))
   const someone = await anotherMember(page, browser)
   try {
-    await page.goto(`/p/${board.slug}/board`)
+    await openBoard(page, board.slug)
     await page.locator(`[data-task-id="${gone.id}"] [data-card-title]`).focus()
     await api(someone.page.request, "POST", `/api/tasks/${gone.id}/move`, {
       columnId: board.columns.get("Done"),
@@ -840,7 +840,7 @@ test("the card menu moves a card up, down, to the top and to the bottom of its c
   const tasks = []
   for (const label of ["First", "Second", "Third"])
     tasks.push(await createTask(page.request, board, unique(label)))
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   const backlog = page.getByRole("region", { name: "Backlog", exact: true })
   const order = () =>
     backlog
@@ -935,7 +935,7 @@ test("a task added at the end of a long column comes into view", async ({ page }
   await Promise.all(
     Array.from({ length: 30 }, (_, index) => createTask(page.request, board, `Filler ${index}`)),
   )
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   // A column with cards shows its quick add under the pointer.
   await page.getByRole("region", { name: "Backlog", exact: true }).hover()
   const add = page.getByRole("textbox", { name: "Add a task to Backlog", exact: true })
@@ -1155,7 +1155,7 @@ test("after a status change in the panel, Escape leaves focus on the task's card
 }) => {
   const board = await projectWithBoard(page.request, "Status focus")
   const task = await createTask(page.request, board, unique("Restatus"))
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   await page.locator(`[data-task-id="${task.id}"] [data-card-title]`).click()
   const panel = page.getByRole("dialog", { name: new RegExp(`^#${task.number}\\b`) })
   await panel.getByRole("button", { name: /^Status/ }).click()
@@ -1165,6 +1165,55 @@ test("after a status change in the panel, Escape leaves focus on the task's card
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
   await expect(done.locator(`[data-task-id="${task.id}"] [data-card-title]`)).toBeFocused()
+})
+
+test("on a board reached through the app, what closes gives focus back to what opened it", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Focus back")
+  const first = await createTask(page.request, board, unique("First"))
+  const second = await createTask(page.request, board, unique("Second"))
+  await openBoard(page, board.slug)
+  const card = (task: { readonly id: string }) =>
+    page.locator(`[data-task-id="${task.id}"] [data-card-title]`)
+  const dialog = page.getByRole("dialog")
+  /** Opens with `open`, closes with Escape, and expects focus back on `opener`. */
+  const roundTrip = async (opener: Locator, open: () => Promise<void>) => {
+    await open()
+    await expect(dialog.first()).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(dialog).toHaveCount(0)
+    await expect(opener).toBeFocused()
+    // And it stays there: nothing takes it once the overlay is gone.
+    await page.waitForTimeout(300)
+    await expect(opener).toBeFocused()
+  }
+
+  const newTask = page.getByRole("button", { name: "New task", exact: true })
+  await roundTrip(newTask, () => newTask.click())
+  await card(first).focus()
+  await roundTrip(card(first), () => page.keyboard.press("n"))
+  await roundTrip(card(first), () => page.keyboard.press("Shift+?"))
+  await roundTrip(card(first), () => page.keyboard.press("Control+k"))
+  const addColumn = page.getByRole("button", { name: "Add column", exact: true })
+  await roundTrip(addColumn, () => addColumn.click())
+  const menu = page.getByRole("button", { name: /^View: / })
+  await menu.click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toBeFocused()
+  await page.waitForTimeout(300)
+  await expect(menu).toBeFocused()
+
+  // Deleting a card from its menu leaves focus on the card that takes its place; Undo, on the
+  // card it brings back.
+  await card(first).focus()
+  await page.keyboard.press("Shift+F10")
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  await expect(card(first)).toHaveCount(0)
+  await expect(card(second)).toBeFocused()
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(card(first)).toBeFocused()
 })
 
 test("while the board first loads, its outline shows", async ({ page }) => {
@@ -1346,7 +1395,7 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
       ...(index % 2 === 0 ? {} : { tags: ["area/one", "area/two", "area/three"] }),
     })
   }
-  await page.goto(`/p/${slug}/board`)
+  await openBoard(page, slug)
   const [first] = [...board.columns.keys()]
   const last = [...board.columns.keys()].at(-1)!
   const lane = page.getByRole("list", { name: first, exact: true })
