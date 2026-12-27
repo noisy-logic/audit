@@ -344,6 +344,30 @@ describe("realtime events for components", () => {
     expect(stale(queryClient, componentsKey)).toBe(false)
     expect(stale(queryClient, keys.notifications)).toBe(false)
   })
+
+  test("links.changed asks again only for the link cards that show one of its keys", () => {
+    const shown = ["links", "preview", "https://github.com/acme/api/issues/1"]
+    const other = ["links", "preview", "https://github.com/acme/api/issues/2"]
+    const queryClient = cacheWith((client) => {
+      client.setQueryData(shown, [
+        { url: shown[2], key: "github:item:acme/api#1", view: { state: "hidden" } },
+      ])
+      client.setQueryData(other, [
+        { url: other[2], key: "github:item:acme/api#2", view: { state: "hidden" } },
+      ])
+    })
+    deliver(queryClient, {
+      _tag: "ComponentRealtime",
+      audience: "user",
+      userId: "00000000-0000-4000-8000-0000000000e1" as UserId,
+      componentId: "github",
+      topic: "links.changed",
+      data: { keys: ["github:item:acme/api#1"] },
+      ...base,
+    })
+    expect(stale(queryClient, shown)).toBe(true)
+    expect(stale(queryClient, other)).toBe(false)
+  })
 })
 
 describe("realtime events for the person's own settings", () => {

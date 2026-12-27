@@ -9,6 +9,8 @@
 import type {
   ComponentApi,
   ItemReference,
+  LinkCardData,
+  LinkPreview,
   Readable,
   WebContext,
   WebUser,
@@ -108,6 +110,43 @@ const apiOf = (componentId: string): ComponentApi => {
   }
 }
 
+/** A JSON answer of one of the app's routes; a failure as the component's API reports it. */
+const readJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const response = await globalThis.fetch(path, { credentials: "same-origin", ...init })
+  if (!response.ok) throw await failureOf(response)
+  return (await response.json()) as T
+}
+
+/**
+ * Its own link providers through the app's links API: previews of addresses and a provider's
+ * search, each only for keys of this component (`<id>:<link>:…`).
+ */
+const linksOf = (componentId: string): WebContext["links"] => {
+  const own = (key: string) => key.startsWith(`${componentId}:`)
+  return {
+    preview: async (addresses) =>
+      addresses.length === 0
+        ? []
+        : (
+            await readJson<ReadonlyArray<LinkPreview>>("/api/links/preview", {
+              method: "POST",
+              headers: { accept: "application/json", "content-type": "application/json" },
+              body: JSON.stringify({ addresses: addresses.slice(0, 20) }),
+            })
+          ).filter((preview) => own(preview.key)),
+    search: async (link, query, limit) => {
+      const params = new URLSearchParams({ component: componentId, link, q: query })
+      if (limit !== undefined) params.set("limit", String(limit))
+      return (
+        await readJson<ReadonlyArray<{ url: string; key: string; card: LinkCardData }>>(
+          `/api/links/search?${params}`,
+          { headers: { accept: "application/json" } },
+        )
+      ).filter((result) => own(result.key))
+    },
+  }
+}
+
 /** Where an item opens: the reference's own page, never one the person may not see. */
 export const itemHrefOf = (item: ItemReference): string | undefined =>
   item.restricted || item.deleted ? undefined : item.href
@@ -160,4 +199,5 @@ export const createWebContext = (
   },
   availability,
   richText: deps.richText,
+  links: linksOf(component.id),
 })

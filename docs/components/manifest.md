@@ -70,17 +70,18 @@ Every key is optional. What the server module registers must be exactly what the
 
 Each field of a `settings` form is `{ key, label, help?, type, default?, options?, required? }`.
 
-| `type`                         | Value                                                              |
-| ------------------------------ | ------------------------------------------------------------------ |
-| `boolean`                      | `true` or `false`                                                  |
-| `string`                       | text up to 1,000 characters                                        |
-| `text`                         | text up to 20,000 characters                                       |
-| `number`                       | a finite number                                                    |
-| `select`                       | one of `options` (`{ value, label }`)                              |
-| `multiselect`                  | a list of `options` values                                         |
-| `url`                          | an `http` or `https` address                                       |
-| `secret`                       | text, stored encrypted, never sent back to a browser; no `default` |
-| `member`, `project`, `channel` | the id of one the person changing it may see                       |
+| `type`                         | Value                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `boolean`                      | `true` or `false`                                                        |
+| `string`                       | text up to 1,000 characters                                              |
+| `text`                         | text up to 20,000 characters                                             |
+| `number`                       | a finite number                                                          |
+| `select`                       | one of `options` (`{ value, label }`)                                    |
+| `multiselect`                  | a list of `options` values                                               |
+| `url`                          | an `http` or `https` address                                             |
+| `secret`                       | text, stored encrypted, never sent back to a browser; no `default`       |
+| `member`, `project`, `channel` | the id of one the person changing it may see                             |
+| `column`                       | a column of one of the project's boards, picked from them; projects only |
 
 The workspace's form is changed by people with the workspace settings right (owners and admins);
 the owner alone for a `phase: "boot"` component. A project's form needs that project's settings

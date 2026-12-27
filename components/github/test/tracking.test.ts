@@ -116,6 +116,12 @@ afterAll(async () => {
   fake?.stop()
 })
 
+test("the finish column is one of the project's own columns, never another's", async () => {
+  await expect(setProject({ finish_column: crypto.randomUUID() })).rejects.toThrow(/422/)
+  await setProject({ finish_column: column("in_progress") })
+  await setProject({ finish_column: null })
+})
+
 test("only someone whose own GitHub account sees the item may track it", async () => {
   const item = fake.item(vault, { title: "Private work" })
   const task = await newTask("Ship it")
@@ -383,7 +389,7 @@ test("a finishing column that is deleted falls back to the first column of its c
   fake.touch(two, { state: "CLOSED" })
   await fake.deliver("issues", payload(api, two, "closed"))
   await settle(next.id, (now) => now.columnId === column("done"))
-  await setProject({ finish_column: "" })
+  await setProject({ finish_column: null })
 })
 
 test("an item naming the task's ref is suggested, never tracked by itself", async () => {

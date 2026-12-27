@@ -12,7 +12,7 @@ import {
 } from "@audit/web-core/admin"
 import { localized } from "@audit/web-core/extensions/text"
 import { i18n } from "@audit/web-core/i18n"
-import { membersQuery, projectsQuery } from "@audit/web-core/queries"
+import { boardsQuery, membersQuery, projectsQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import {
@@ -50,6 +50,23 @@ export const SchemaSettingsForm = (props: {
   const [pending, run] = usePending()
   // The server checks each value against the manifest; the host only draws what it declared.
   const fields = () => (view.data?.fields ?? []) as ReadonlyArray<SettingField>
+  // Only a project's form has columns, and only one with a `column` field asks for its boards.
+  const boards = useQuery(() => ({
+    ...boardsQuery(props.projectId ?? ("" as ProjectId)),
+    enabled: props.projectId !== undefined && fields().some((field) => field.type === "column"),
+  }))
+  const columnOptions = () => {
+    const list = boards.data ?? []
+    return [
+      { value: "", label: t`None` },
+      ...list.flatMap((board) =>
+        board.columns.map((column) => ({
+          value: column.id,
+          label: list.length > 1 ? `${board.name} · ${column.name}` : column.name,
+        })),
+      ),
+    ]
+  }
   const valueOf = (field: SettingField) =>
     field.key in typed() ? typed()[field.key] : (view.data?.values[field.key] ?? field.default)
   const set = (key: string, value: unknown) => setTyped((current) => ({ ...current, [key]: value }))
@@ -153,6 +170,16 @@ export const SchemaSettingsForm = (props: {
                         placeholder={secretSet() ? t`Set; leave empty to keep it` : undefined}
                         value={String(typed()[field.key] ?? "")}
                         onInput={(event) => set(field.key, event.currentTarget.value)}
+                      />
+                    </Match>
+                    <Match when={field.type === "column"}>
+                      <Select
+                        label={text(field.label)}
+                        hideLabel
+                        class="sm:w-72"
+                        value={String(valueOf(field) ?? "")}
+                        options={columnOptions()}
+                        onChange={(value) => set(field.key, value === "" ? null : value)}
                       />
                     </Match>
                     <Match when={field.type === "select"}>

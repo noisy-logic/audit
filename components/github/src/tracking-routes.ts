@@ -23,6 +23,59 @@ const item = (params: Readonly<Record<string, string>>) => {
 }
 
 export const registerTrackingRoutes = (host: ServerHost, tracking: Tracking): void => {
+  /** The projects where a task made from a card can go: live ones with a board. */
+  host.http.route("GET", "/projects", async ({ user }) =>
+    json(
+      (await host.projects.list(user.id))
+        .filter((project) => !project.archived && project.defaultBoardId !== null)
+        .map((project) => ({ id: project.id, name: project.name, slug: project.slug })),
+    ),
+  )
+
+  /**
+   * A task made from an issue's or pull request's card, tracking it. The title is what the person
+   * wrote (the card's, by default): they chose to show it to everyone who sees the project.
+   */
+  host.http.route("POST", "/tasks", async ({ person, request }) => {
+    const body = (await request.json().catch(() => ({}))) as {
+      projectId?: unknown
+      title?: unknown
+      url?: unknown
+    }
+    const title = typeof body.title === "string" ? body.title.trim() : ""
+    if (
+      typeof body.projectId !== "string" ||
+      typeof body.url !== "string" ||
+      body.url.length > 2000 ||
+      title === "" ||
+      title.length > 500
+    ) {
+      return json({ message: "Give a project, a title and the item's address" }, 400)
+    }
+    const project = await host.projects.get(person.userId, body.projectId)
+    if (project === null || project.defaultBoardId === null)
+      return json({ message: "No such project" }, 404)
+    let task
+    try {
+      task = await host.tasks.create(person, {
+        boardId: project.defaultBoardId,
+        title,
+        markdown: body.url,
+      })
+    } catch {
+      return json({ message: "You may not add tasks to this project" }, 403)
+    }
+    const refused = await tracking.add(person, task.id, body.url, false)
+    return json(
+      {
+        taskId: task.id,
+        number: task.number,
+        projectSlug: project.slug,
+        notTracked: refused?.message ?? null,
+      },
+      201,
+    )
+  })
   host.http.route("GET", "/tasks/:taskId/tracking", async ({ params, user }) => {
     const view = await tracking.view(user.id, params.taskId ?? "")
     return view === null ? json({ message: "No such task" }, 404) : json(view)

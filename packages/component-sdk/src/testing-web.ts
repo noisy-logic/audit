@@ -8,6 +8,8 @@ import { QueryClient } from "@tanstack/query-core"
 import {
   resolveSlot,
   type ItemReference,
+  type LinkCardData,
+  type LinkView,
   type Mounted,
   type SlotSource,
   type ToastOptions,
@@ -34,6 +36,13 @@ export interface TestContextOptions {
   readonly confirm?: boolean
   /** What its server's availability said. */
   readonly availability?: unknown
+  /** What `links.preview` answers for an address; left out, the address is not its own. */
+  readonly links?: (url: string) => LinkView | undefined
+  /** What `links.search` answers. */
+  readonly linkSearch?: (
+    link: string,
+    query: string,
+  ) => ReadonlyArray<{ readonly url: string; readonly key: string; readonly card: LinkCardData }>
 }
 
 export interface TestContext {
@@ -152,6 +161,14 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     itemHref,
     withProof: (_action, request) => request({ "reauth-proof": "test-proof" }),
     availability,
+    links: {
+      preview: async (addresses) =>
+        addresses.flatMap((url) => {
+          const view = options.links?.(url)
+          return view === undefined ? [] : [{ url, key: `${componentId}:link:${url}`, view }]
+        }),
+      search: async (link, query) => options.linkSearch?.(link, query) ?? [],
+    },
     richText: {
       // A plain text area and a paragraph stand in for the app's editor: the text's first
       // paragraph, as `{ type: "doc" }` JSON in and out.

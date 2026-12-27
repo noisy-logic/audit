@@ -92,6 +92,8 @@ export type SettingType =
   | "member"
   | "project"
   | "channel"
+  /** A column of one of the project's boards; project settings only. */
+  | "column"
 
 export interface SettingField {
   readonly key: string

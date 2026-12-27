@@ -5,15 +5,18 @@ releases and comments into cards, wherever people write them: chat, docs, tasks 
 only reads from GitHub. It works with github.com and with GitHub Enterprise Server.
 
 It is bundled with the server. The owner installs it under **Admin → Components**; then people
-with the **Set up GitHub** permission (owners and admins by default) set it up on its page.
+with the **Set up GitHub** permission (owners and admins by default) set it up on its page
+(**Set up GitHub** in the command palette, or the component's settings under **Admin**). The page
+says it plainly: Audit never writes to GitHub.
 
 ## Registering a GitHub App
 
 Audit talks to GitHub as a GitHub App that you register from Audit, without copying keys by hand.
 
-1. On the GitHub page, choose **Register an app**: the host (github.com or one of your Enterprise
-   hosts) and the organization that should own the app (recommended, see below). Without an
-   organization the app belongs to your personal GitHub account.
+1. On the GitHub page, under **Register a GitHub App**: the host (github.com or one of your
+   Enterprise hosts) and the organization that should own the app (recommended, see below), then
+   **Register on GitHub**. Without an organization the app belongs to your personal GitHub
+   account; the page warns before you go on.
 2. Your browser goes to GitHub with the app's settings filled in, through a page of Audit that
    posts them there. Audit's pages may only send forms to Audit itself; that one page, which only
    the admin who started the flow can open in the browser they started it in, may send its form to
@@ -27,6 +30,9 @@ Audit talks to GitHub as a GitHub App that you register from Audit, without copy
 
 The flow only works for the admin who started it, in the browser they started it in, within 10
 minutes. A link someone else started, or one opened twice, is refused.
+
+Each app on the page shows its owner. When a person owns it, a warning says so, what it means, and
+links to the app's **Advanced** settings on GitHub where you transfer it.
 
 Let an organization own the app. Whoever owns it on GitHub can create new private keys and client
 secrets for it, and so act as Audit towards GitHub. An app owned by your personal account stays
@@ -54,8 +60,10 @@ An installation counts in Audit only once an admin's own GitHub account reaches 
 GitHub, with that admin's token, which installations they can see. An address GitHub sends back
 after installing can be forged, so it is never trusted on its own.
 
+- **Install on an account** takes you to GitHub to install the app; back on the page the
+  installation is confirmed with your own account.
 - Installations made on GitHub directly (for example by an organization owner) appear as
-  **pending**; confirm them on the GitHub page.
+  **Waiting for confirmation**; **Confirm** them on the GitHub page.
 - Installations on accounts outside **Organizations and accounts allowed** are refused.
 - **Remove** forgets an installation in Audit and deletes the cards it fetched at once; cards of
   public repositories are fetched again through another installation, if there is one. To
@@ -94,6 +102,9 @@ way is in use for each app, and whether it works:
   changed. Cards are then reused for one minute instead of a day.
 
 Audit never trusts the order or the content of an event: it only learns what to fetch again.
+
+**Show deliveries** under an app lists its latest 50 deliveries: the event, when and how it arrived
+(webhook or delivery log), and whether it was handled, waits, or keeps failing with GitHub's error.
 
 A delivery Audit cannot handle (GitHub failing, its limit spent) is tried again half a minute later,
 then less and less often, while the deliveries behind it go on. Deliveries that can take access away
@@ -178,7 +189,8 @@ re-encrypts both.
 ## Tasks that track issues and pull requests
 
 Project managers choose, in the project's GitHub settings, what tracked items change: moving the
-task when an item is closed or merged (to a chosen column, or the first done column), moving it back
+task when an item is closed or merged (to a column picked from the project's boards, or the first
+done column), moving it back
 when reopened, waiting until every item is finished, and whether the title and assignees follow the
 first item. For an item of a private repository, the title and assignees follow only once the
 person who tracks it agreed for that item, after being shown who can see the task; a manager cannot

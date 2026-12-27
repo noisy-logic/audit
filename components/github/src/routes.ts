@@ -327,6 +327,45 @@ export const registerRoutes = (deps: RouteDeps): void => {
     return toPage(host, "/", { registered: state.app })
   })
 
+  /**
+   * The app's latest deliveries, newest first, and whether each was handled, waits to be tried
+   * again or failed: for the setup page. Payloads stay on the server.
+   */
+  host.http.route(
+    "GET",
+    "/apps/:app/deliveries",
+    admin(async (request) => {
+      const app = await appParam(request)
+      if (app === null) return problem(404, "No such app")
+      const rows = await host.db.query<{
+        id: string
+        event: string
+        source: string
+        received_at: Date
+        attempts: number
+        retry_at: Date | null
+        processed_at: Date | null
+        error: string | null
+      }>(
+        `select id, event, source, received_at, attempts, retry_at, processed_at, error
+         from deliveries where app = $1 order by received_at desc limit 50`,
+        [app.id],
+      )
+      return json(
+        rows.map((row) => ({
+          id: row.id,
+          event: row.event,
+          source: row.source,
+          receivedAt: row.received_at.toISOString(),
+          attempts: row.attempts,
+          state: row.processed_at !== null ? "handled" : row.error !== null ? "failing" : "waiting",
+          retryAt: row.retry_at?.toISOString() ?? null,
+          error: row.error,
+        })),
+      )
+    }),
+  )
+
   /** The page where the admin installs the app on an account (again, for another one). */
   host.http.route(
     "POST",

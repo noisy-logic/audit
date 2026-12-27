@@ -89,6 +89,9 @@ const turnOn = async (request: APIRequestContext, id: string): Promise<void> => 
 /** Turns the bundled calendar on as the owner (`turnOn`). */
 export const enableCalendar = (request: APIRequestContext) => turnOn(request, "calendar")
 
+/** Turns the bundled GitHub on as the owner (`turnOn`). */
+export const enableGitHub = (request: APIRequestContext) => turnOn(request, "github")
+
 /** The bundled assistant's routes. */
 export const ASSISTANT_API = "/api/components/assistant"
 

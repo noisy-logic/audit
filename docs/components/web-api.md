@@ -135,9 +135,18 @@ in one quiet line.
 
 ### A link card
 
+The app asks the component's link provider what the reader may see of the address and hands the
+answer to the card: `view` is `visible` with the card, `hidden` (it may not exist, or the reader may
+not see it; draw a line that says nothing of it), or `connect` with the page where the reader links
+an account. `variant` is `card` under a description or a doc and `inline`, one compact row, in
+comments and messages. When the thing changes (the provider's server calls
+`host.links.invalidate`), the app asks again and the card gets the new `view` as an update.
+
 ```tsx
 linkCards: {
-  issue: solid((props: LinkCardProps) => <IssueCard url={props.url} />)
+  issue: solid((props: LinkCardProps) =>
+    props.view.state === "visible" ? <IssueCard card={props.view.card} /> : <a href={props.url}>{props.url}</a>,
+  ),
 }
 ```
 
@@ -261,6 +270,7 @@ available: (context) => {
 | `withProof`    | runs a request and, when the server asks the person to confirm it is them, asks and runs it again with `Reauth-Proof`                                                                                                                   |
 | `availability` | what its server's `host.http.availability` said for this person                                                                                                                                                                         |
 | `richText`     | the app's rich text: `edit(element, props)` draws its editor, `view(element, { value })` its reader; loaded the first time one is drawn                                                                                                 |
+| `links`        | its own link providers as the person sees them: `preview(addresses)` (at most 20) and `search(link, query, limit?)`, with the app's caches and limits. `links.changed` on `onRealtime` names keys to ask for again                      |
 
 ### Rich text
 
@@ -372,7 +382,8 @@ markup from server data into the page as HTML; a component that does is responsi
 ## Testing
 
 `mountSlot(slot, props, options)` from `@audit/component-sdk/testing/web` mounts a slot into the
-test's document with a context held in memory: `routes` answers its API calls, and the result
+test's document with a context held in memory: `routes` answers its API calls, `links` and
+`linkSearch` what `context.links` answers, and the result
 records toasts and navigations, delivers realtime messages with `publish`, and counts realtime
 handlers still subscribed (`listeners()`), so a test can check that `unmount` left nothing behind.
 See the example's [web test](first-component.md#the-test).

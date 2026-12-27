@@ -11,8 +11,9 @@ export const MAX_SETTING_STRING = 1_000
 export const MAX_SETTING_TEXT = 20_000
 
 /**
- * Why `value` does not fit `field`, or `null`. References (`member`, `project`, `channel`) are
- * checked here as ids only; the host checks that they name something the person may see.
+ * Why `value` does not fit `field`, or `null`. References (`member`, `project`, `channel`,
+ * `column`) are checked here as ids only; the host checks that they name something the person may
+ * see, and a `column` one of the project's boards.
  */
 export const settingValueProblem = (field: SettingField, value: unknown): string | null => {
   switch (field.type) {
@@ -58,6 +59,7 @@ export const settingValueProblem = (field: SettingField, value: unknown): string
     case "member":
     case "project":
     case "channel":
+    case "column":
       return typeof value === "string" &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
         ? null

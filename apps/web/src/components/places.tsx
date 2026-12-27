@@ -120,12 +120,20 @@ export const ComponentEmbed = (props: EmbedProps) => {
 }
 
 /** A link a component recognises, drawn as its card. */
-export const ComponentLinkCard = (props: LinkCardProps & { readonly componentId: string }) => (
+export const ComponentLinkCard = (
+  props: Omit<LinkCardProps, "key"> & { readonly componentId: string; readonly linkKey: string },
+) => (
   <ComponentSlot
     componentId={props.componentId}
     size="sm"
     pick={(state) => state.web.linkCards?.[props.link]}
-    props={{ link: props.link, url: props.url }}
+    props={{
+      link: props.link,
+      url: props.url,
+      key: props.linkKey,
+      view: props.view,
+      variant: props.variant,
+    }}
   />
 )
 

@@ -177,6 +177,7 @@ export const SettingType = Schema.Literals([
   "member",
   "project",
   "channel",
+  "column",
 ])
 export type SettingType = typeof SettingType.Type
 

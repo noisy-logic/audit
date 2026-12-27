@@ -61,6 +61,7 @@ const buildComponents = async (): Promise<string> => {
   )
   await buildComponent({ dir: broken, outDir: out })
   await buildMail(out)
+  await buildGitHub(out)
   await buildComponent({ dir: join(root, "components/calendar"), outDir: out })
   await buildComponent({ dir: join(root, "components/assistant"), outDir: out })
   await buildComponent({ dir: join(root, "components/graph"), outDir: out })
@@ -115,6 +116,46 @@ export default createMailServer({
     return address === MAIL_ADDRESS && ports[port] !== undefined
       ? { host: "127.0.0.1", port: ports[port] }
       : { host: address, port }
+  },
+})
+`,
+  )
+  await buildComponent({ dir, outDir: out })
+}
+
+/** Where the GitHub spec's fake GitHub writes its address once it listens. */
+const githubFile = join(mailPortsDir, "github.json")
+
+/**
+ * GitHub, for the GitHub spec. Its server talks to the spec's fake GitHub (the one of the
+ * component's own tests) for the Enterprise host `github.e2e.test` only, which never resolves, so
+ * no request leaves for github.com. Only this build has the seam: the package's entry passes no
+ * transport. The browser's visits to that host are played by the spec.
+ */
+const buildGitHub = async (out: string) => {
+  const github = join(root, "components/github")
+  const dir = await mkdtemp(join(tmpdir(), "audit-e2e-github-"))
+  await cp(join(github, "audit-component.json"), join(dir, "audit-component.json"))
+  await cp(join(github, "migrations"), join(dir, "migrations"), { recursive: true })
+  await cp(join(github, "src/style.css"), join(dir, "src/style.css"))
+  // The web half as it ships: its imports resolve from the package's own folder.
+  await Bun.write(
+    join(dir, "src/web.tsx"),
+    `export { default } from ${JSON.stringify(join(github, "src/web.tsx"))}\n`,
+  )
+  await Bun.write(
+    join(dir, "src/server.ts"),
+    `import { readFileSync } from "node:fs"
+import { createGitHubServer } from ${JSON.stringify(join(github, "src/github.ts"))}
+export default createGitHubServer({
+  timings: { webhookQuietMs: 60_000 },
+  transport: async (host, url, init) => {
+    if (host !== "github.e2e.test") throw new Error(host + " is not reachable in the end-to-end tests")
+    const { origin } = JSON.parse(readFileSync(${JSON.stringify(githubFile)}, "utf8"))
+    const real = new URL(url)
+    const headers = new Headers(init.headers)
+    headers.set("x-fake-host", real.hostname)
+    return fetch(origin + real.pathname + real.search, { ...init, headers, redirect: "manual" })
   },
 })
 `,
@@ -340,6 +381,7 @@ try {
       E2E_MODEL_PORT: String(modelPort),
       E2E_SETUP_TOKEN: setupToken,
       E2E_MAIL_PORTS_FILE: mailPortsFile,
+      E2E_GITHUB_FILE: githubFile,
       E2E_WEB_DIST: image === undefined ? join(webDir, "dist") : await webFilesOf(image),
       ...mailEnv,
     },

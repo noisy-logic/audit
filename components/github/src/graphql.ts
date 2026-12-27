@@ -5,14 +5,15 @@
 
 const FRAGMENTS: Readonly<Record<string, string>> = {
   Who: "fragment Who on Actor { login avatarUrl }",
-  Labels: "fragment Labels on Labelable { labels(first: 10) { nodes { name color } } }",
+  Labels: "fragment Labels on Labelable { labels(first: 20) { nodes { name color } } }",
   Issue: `fragment Issue on Issue {
-  __typename number title state stateReason url updatedAt
+  __typename number title state stateReason url updatedAt comments { totalCount }
   repository { databaseId nameWithOwner isPrivate visibility }
   author { ...Who } assignees(first: 10) { nodes { login avatarUrl } } ...Labels
 }`,
   Pull: `fragment Pull on PullRequest {
   __typename number title state isDraft merged url updatedAt reviewDecision
+  comments { totalCount } additions deletions changedFiles
   repository { databaseId nameWithOwner isPrivate visibility }
   author { ...Who } assignees(first: 10) { nodes { login avatarUrl } } ...Labels
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -68,6 +69,7 @@ interface Common {
   readonly labels: {
     readonly nodes: ReadonlyArray<{ readonly name: string; readonly color: string }>
   }
+  readonly comments: { readonly totalCount: number }
 }
 
 export interface GqlIssue extends Common {
@@ -80,6 +82,9 @@ export interface GqlPull extends Common {
   readonly isDraft: boolean
   readonly merged: boolean
   readonly reviewDecision: string | null
+  readonly additions: number
+  readonly deletions: number
+  readonly changedFiles: number
   readonly commits: {
     readonly nodes: ReadonlyArray<{
       readonly commit: { readonly statusCheckRollup: { readonly state: string } | null }

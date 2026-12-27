@@ -28,6 +28,8 @@
     "../../docs/components/example/test/web",
     "../../components/calendar/src/web",
     "../../components/calendar/src/web.tsx",
+    "../../components/github/src/web",
+    "../../components/github/src/web.tsx",
     "../../components/calendar/test/web",
     "../../components/mail/src/web",
     "../../components/mail/src/web.tsx",

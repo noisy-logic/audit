@@ -103,7 +103,18 @@ const TEXT = {
   stars: { en: "Stars", es: "Estrellas", "pt-BR": "Estrelas" },
   language: { en: "Language", es: "Lenguaje", "pt-BR": "Linguagem" },
   lines: { en: "Lines", es: "Líneas", "pt-BR": "Linhas" },
+  comments: { en: "Comments", es: "Comentarios", "pt-BR": "Comentários" },
+  size: { en: "Size", es: "Tamaño", "pt-BR": "Tamanho" },
 } as const satisfies Record<string, LocalizedText>
+
+/** A count worth a field: none at zero. */
+const count = (value: number) => (value > 0 ? String(value) : undefined)
+
+/** A pull request's size as GitHub shows it: lines added and removed, then files. */
+const sizeOf = (pull: GqlPull) =>
+  pull.additions + pull.deletions === 0
+    ? undefined
+    : `+${pull.additions} −${pull.deletions} · ${pull.changedFiles}`
 
 /**
  * The kind of a card as the cache records it, for events that make some kinds stale: by its icon,
@@ -141,7 +152,13 @@ export const issueCard = (item: GqlIssue | GqlPull): LinkCard => {
         : item.stateReason === "NOT_PLANNED" || item.stateReason === "DUPLICATE"
           ? { label: TEXT.notPlanned, tone: "closed" as const }
           : { label: TEXT.completed, tone: "done" as const }
-    return { kind: TEXT.issue, icon: "circle-dot", status, ...common }
+    return {
+      kind: TEXT.issue,
+      icon: "circle-dot",
+      status,
+      fields: fields([[TEXT.comments, count(item.comments.totalCount)]]),
+      ...common,
+    }
   }
   const status = item.merged
     ? { label: TEXT.merged, tone: "done" as const }
@@ -158,6 +175,8 @@ export const issueCard = (item: GqlIssue | GqlPull): LinkCard => {
     fields: fields([
       [TEXT.checks, checks === undefined ? undefined : checksLabel[checks]],
       [TEXT.review, item.reviewDecision === null ? undefined : reviewLabel[item.reviewDecision]],
+      [TEXT.size, sizeOf(item)],
+      [TEXT.comments, count(item.comments.totalCount)],
     ]),
     ...common,
   }

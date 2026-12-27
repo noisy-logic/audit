@@ -11,7 +11,9 @@
   "author": "audit",
   "license": "Apache-2.0",
   "icon": "github",
-  "engines": { "audit": ">=2.1.0 <4" },
+  "engines": {
+    "audit": ">=2.1.0 <4"
+  },
   "server": "dist/server.js",
   "migrations": "migrations",
   "permissions": ["members.read", "content.read", "content.write", "network", "secrets"],
@@ -48,14 +50,17 @@
         },
         {
           "key": "finish_column",
-          "label": { "en": "Move it to", "es": "Moverla a", "pt-BR": "Movê-la para" },
-          "help": {
-            "en": "A column of the task's board. Empty: the first column of the done category.",
-            "es": "Una columna del tablero de la tarea. Vacío: la primera columna de la categoría terminada.",
-            "pt-BR": "Uma coluna do quadro da tarefa. Vazio: a primeira coluna da categoria concluída."
+          "label": {
+            "en": "Move it to",
+            "es": "Moverla a",
+            "pt-BR": "Movê-la para"
           },
-          "type": "string",
-          "default": ""
+          "help": {
+            "en": "A column of the project's boards. None: the first done column of the task's board.",
+            "es": "Una columna de los tableros del proyecto. Ninguna: la primera columna terminada del tablero de la tarea.",
+            "pt-BR": "Uma coluna dos quadros do projeto. Nenhuma: a primeira coluna concluída do quadro da tarefa."
+          },
+          "type": "column"
         },
         {
           "key": "move_on_reopen",
@@ -165,31 +170,126 @@
             }
           ]
         }
-      ]
+      ],
+      "panels": ["workspace", "user"]
     },
     "links": [
       {
         "id": "item",
         "title": "GitHub",
-        "patterns": ["https://*/:owner/:repo", "https://*/:owner/:repo/*"]
+        "patterns": ["https://*/:owner/:repo", "https://*/:owner/:repo/*"],
+        "card": true
       }
     ],
     "events": {
       "subscribe": [
-        { "type": "MembersChanged", "durable": true },
-        { "type": "TaskChanged", "durable": true }
+        {
+          "type": "MembersChanged",
+          "durable": true
+        },
+        {
+          "type": "TaskChanged",
+          "durable": true
+        }
       ]
     },
     "jobs": [
-      { "name": "process" },
-      { "name": "sync", "schedule": "* * * * *" },
-      { "name": "track", "schedule": "*/10 * * * *" },
-      { "name": "lookup" }
+      {
+        "name": "process"
+      },
+      {
+        "name": "sync",
+        "schedule": "* * * * *"
+      },
+      {
+        "name": "track",
+        "schedule": "*/10 * * * *"
+      },
+      {
+        "name": "lookup"
+      }
     ],
     "personalData": [
-      { "table": "accounts", "column": "user_id" },
-      { "table": "trackers", "column": "user_id" },
-      { "table": "tracked", "column": "tracked_by" }
+      {
+        "table": "accounts",
+        "column": "user_id"
+      },
+      {
+        "table": "trackers",
+        "column": "user_id"
+      },
+      {
+        "table": "tracked",
+        "column": "tracked_by"
+      }
+    ],
+    "pages": [
+      {
+        "path": "/",
+        "title": {
+          "en": "GitHub",
+          "es": "GitHub",
+          "pt-BR": "GitHub"
+        }
+      },
+      {
+        "path": "/connect",
+        "title": {
+          "en": "Your GitHub account",
+          "es": "Tu cuenta de GitHub",
+          "pt-BR": "Sua conta do GitHub"
+        }
+      },
+      {
+        "path": "/find",
+        "title": {
+          "en": "Find on GitHub",
+          "es": "Buscar en GitHub",
+          "pt-BR": "Buscar no GitHub"
+        }
+      }
+    ],
+    "sections": [
+      {
+        "id": "task_github",
+        "on": "task",
+        "title": {
+          "en": "GitHub",
+          "es": "GitHub",
+          "pt-BR": "GitHub"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "id": "find",
+        "title": {
+          "en": "Find GitHub issues and pull requests",
+          "es": "Buscar issues y pull requests de GitHub",
+          "pt-BR": "Buscar issues e pull requests do GitHub"
+        },
+        "keywords": ["github", "issue", "pull request", "pr"]
+      },
+      {
+        "id": "connect",
+        "title": {
+          "en": "Connect your GitHub account",
+          "es": "Conectar tu cuenta de GitHub",
+          "pt-BR": "Conectar sua conta do GitHub"
+        },
+        "keywords": ["github", "account"]
+      },
+      {
+        "id": "setup",
+        "title": {
+          "en": "Set up GitHub",
+          "es": "Configurar GitHub",
+          "pt-BR": "Configurar o GitHub"
+        },
+        "keywords": ["github", "app", "installation", "webhook"]
+      }
     ]
-  }
+  },
+  "web": "web.js",
+  "style": "style.css"
 }
