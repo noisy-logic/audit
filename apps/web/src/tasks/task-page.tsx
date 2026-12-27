@@ -6,7 +6,7 @@ import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import { boardColumnsQuery } from "../board/columns-query.ts"
-import { projectRights, useProject } from "../projects/project-context.tsx"
+import { useProject } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
@@ -62,7 +62,7 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
               <TaskDetailView
                 task={task()}
                 layout="page"
-                projectWritable={projectRights(project()).write}
+                projectWritable={project().status === "active"}
                 members={members.data ?? []}
                 labels={labels.data ?? []}
                 columns={board.data?.columns ?? []}

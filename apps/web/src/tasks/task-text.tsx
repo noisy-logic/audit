@@ -182,15 +182,19 @@ export const Comments = (props: {
   const author = (id: string) =>
     props.members.find((member) => member.userId === id)?.displayName ?? t`Someone`
   const canManage = () => props.task.myRole === "manager"
-  // A reply whose comment is gone shows on its own rather than not at all.
+  const byId = createMemo(
+    () => new Map<string, Comment>(props.task.comments.map((comment) => [comment.id, comment])),
+  )
+  // Threads hold ids, not comments: a refetch brings new objects for the same comments, and the
+  // lists keep their items (and the focus on a button in them) as long as the ids stay. A reply
+  // whose comment is gone shows on its own rather than not at all.
   const threads = createMemo(() => {
-    const ids = new Set(props.task.comments.map((comment) => comment.id))
-    const roots: Comment[] = []
-    const replies = new Map<string, Comment[]>()
+    const roots: string[] = []
+    const replies = new Map<string, string[]>()
     for (const comment of props.task.comments) {
       const parent = comment.parentCommentId
-      if (parent === null || !ids.has(parent)) roots.push(comment)
-      else replies.set(parent, [...(replies.get(parent) ?? []), comment])
+      if (parent === null || !byId().has(parent)) roots.push(comment.id)
+      else replies.set(parent, [...(replies.get(parent) ?? []), comment.id])
     }
     return { roots, replies }
   })
@@ -206,15 +210,37 @@ export const Comments = (props: {
     close()
   }
   const draftKey = () => `task:${props.task.id}:comment`
-  const item = (comment: Comment) => ({
-    task: props.task,
-    comment,
-    author: author(comment.authorId),
-    own: comment.authorId === props.me,
-    canComment: props.canComment,
-    canDelete: comment.authorId === props.me || canManage(),
-    highlighted: comment.id === props.highlight,
-  })
+  /** What a comment's view reads, live: the comment as last fetched and what the reader may do. */
+  const item = (id: string): CommentItemProps => {
+    // A comment being removed keeps its last state until its item goes.
+    let last = byId().get(id) as Comment
+    const comment = () => (last = byId().get(id) ?? last)
+    return {
+      get task() {
+        return props.task
+      },
+      get comment() {
+        return comment()
+      },
+      get author() {
+        return author(comment().authorId)
+      },
+      get own() {
+        return comment().authorId === props.me
+      },
+      get canComment() {
+        return props.canComment
+      },
+      // The server lets an author delete with the right to comment, anyone else as a manager;
+      // both only while the project is writable, which `canComment` already says.
+      get canDelete() {
+        return props.canComment && (comment().authorId === props.me || canManage())
+      },
+      get highlighted() {
+        return id === props.highlight
+      },
+    }
+  }
   return (
     <section aria-labelledby="task-comments" class="flex flex-col gap-2">
       <h3 id="task-comments" class="text-sm font-medium text-fg-subtle">
@@ -226,10 +252,10 @@ export const Comments = (props: {
       <Show when={threads().roots.length > 0}>
         <ol class="flex flex-col gap-3">
           <For each={threads().roots}>
-            {(comment) => (
+            {(id) => (
               <CommentThread
-                {...item(comment)}
-                replies={threads().replies.get(comment.id) ?? []}
+                {...item(id)}
+                replies={threads().replies.get(id) ?? []}
                 replyProps={item}
               />
             )}
@@ -283,7 +309,7 @@ interface CommentItemProps {
   readonly comment: Comment
   readonly author: string
   readonly own: boolean
-  /** The reader may write comments: reply, and resolve their own. */
+  /** The reader may write comments: reply, and edit and resolve their own. */
   readonly canComment: boolean
   readonly canDelete: boolean
   readonly highlighted: boolean
@@ -296,8 +322,9 @@ interface CommentItemProps {
  */
 const CommentThread = (
   props: CommentItemProps & {
-    readonly replies: ReadonlyArray<Comment>
-    readonly replyProps: (comment: Comment) => CommentItemProps
+    /** The ids of its replies. */
+    readonly replies: ReadonlyArray<string>
+    readonly replyProps: (id: string) => CommentItemProps
   },
 ) => {
   const queryClient = useQueryClient()
@@ -334,9 +361,9 @@ const CommentThread = (
           class="ms-6 flex flex-col gap-1 border-s border-line ps-2"
         >
           <For each={props.replies}>
-            {(comment) => (
+            {(id) => (
               <li>
-                <CommentItem {...props.replyProps(comment)} />
+                <CommentItem {...props.replyProps(id)} />
               </li>
             )}
           </For>
@@ -376,10 +403,13 @@ const CommentItem = (
   const [deleting, setDeleting] = createSignal(false)
   const [busy, setBusy] = createSignal(false)
   let edit: HTMLButtonElement | undefined
+  let resolveButton: HTMLButtonElement | undefined
   let item: HTMLDivElement | undefined
   const resolved = () => props.comment.resolvedAt !== null
+  // The server lets only the author change a comment, and only with the right to comment.
+  const canEdit = () => props.canComment && props.own
   // Replies follow their comment: only a comment itself is resolved.
-  const canResolve = () => props.canComment && props.own && props.comment.parentCommentId === null
+  const canResolve = () => canEdit() && props.comment.parentCommentId === null
   onMount(() => {
     if (!props.highlighted) return
     requestAnimationFrame(() => {
@@ -402,6 +432,8 @@ const CommentItem = (
     close()
   }
   const setResolved = async (value: boolean) => {
+    // The button is disabled while it works, which takes the focus from it: it gets it back.
+    const focused = document.activeElement === resolveButton
     setBusy(true)
     try {
       await callApi((api) =>
@@ -418,6 +450,7 @@ const CommentItem = (
       })
     } finally {
       setBusy(false)
+      if (focused) resolveButton?.focus()
     }
   }
   const remove = async () => {
@@ -486,10 +519,11 @@ const CommentItem = (
         <Show
           when={
             !editing() &&
-            (props.onReply !== undefined || canResolve() || props.own || props.canDelete)
+            (props.onReply !== undefined || canResolve() || canEdit() || props.canDelete)
           }
         >
-          <div class="flex flex-wrap gap-1">
+          {/* Pulled back by the buttons' own padding so their words line up with the text. */}
+          <div class="-ms-1.5 flex flex-wrap gap-1">
             <Show when={props.onReply}>
               {(onReply) => (
                 <Button
@@ -505,6 +539,7 @@ const CommentItem = (
             </Show>
             <Show when={canResolve()}>
               <Button
+                ref={(element) => (resolveButton = element)}
                 size="xs"
                 variant="ghost"
                 loading={busy()}
@@ -513,7 +548,7 @@ const CommentItem = (
                 {resolved() ? t`Reopen` : t`Resolve`}
               </Button>
             </Show>
-            <Show when={props.own}>
+            <Show when={canEdit()}>
               <Button
                 ref={(element) => (edit = element)}
                 size="xs"

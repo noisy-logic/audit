@@ -77,7 +77,10 @@ import { TaskRef } from "./task-ref.tsx"
 
 export interface TaskDetailProps {
   readonly task: TaskDetail
-  /** The project's own permission to write (an archived project is read-only). */
+  /**
+   * The project takes changes: it is not archived. What this person may change follows from their
+   * role on the task (a commenter comments, an editor edits).
+   */
   readonly projectWritable: boolean
   readonly members: ReadonlyArray<Member>
   readonly labels: ReadonlyArray<Label>
