@@ -3,10 +3,10 @@
  * confirms it, and the request it runs. The interface draws the menu (context menu, row menu,
  * command palette), runs the queries a kind reads once the menu opens (`taskActionQueries`,
  * `docActionQueries`, `folderActionQueries`, the session) and passes their state in `data`.
+ * Features add the actions of their own kinds with `registerWebFeature` (`actions`).
  */
 import { t } from "@lingui/core/macro"
 import type { Me } from "@audit/domain/identity/schema"
-import { calendarActions, eventActions } from "../calendar/actions.ts"
 import { entityHref } from "../entity-links.ts"
 import { channelActions, messageActions } from "./chat.ts"
 import { type DocActionData, docActions } from "./docs.ts"
@@ -16,7 +16,7 @@ import { notificationActions } from "./notifications.ts"
 import { projectActions } from "./projects.ts"
 import { type ActionContext, absoluteHref, copyText, go } from "./run.ts"
 import { type TaskActionData, taskActions } from "./tasks.ts"
-import type { ActionGroup, EntityTarget, TargetOf } from "./types.ts"
+import type { ActionGroup, EntityTarget, FeatureTargets, TargetOf } from "./types.ts"
 
 /**
  * Actions for a mention or wikilink chip, derived from its resolved reference, or for a plain
@@ -58,6 +58,33 @@ export interface EntityActionData {
   readonly folder?: Omit<FolderActionData, "me">
 }
 
+/** The actions of a feature's target kind. */
+export type TargetActions<Target> = (
+  context: ActionContext,
+  target: Target,
+  data: EntityActionData,
+) => ReadonlyArray<ActionGroup>
+
+/** A feature's actions by the target kinds it declared in `FeatureTargets`. */
+export type FeatureActions = {
+  readonly [Kind in keyof FeatureTargets]?: TargetActions<FeatureTargets[Kind]>
+}
+
+const featureActions = new Map<string, TargetActions<never>>()
+
+/**
+ * Adds a feature's actions by target kind until the returned function is called.
+ * `registerWebFeature` calls it.
+ */
+export const registerFeatureActions = (actions: FeatureActions): (() => void) => {
+  const added = Object.entries(actions) as Array<[string, TargetActions<never>]>
+  for (const [kind, list] of added) featureActions.set(kind, list)
+  return () => {
+    for (const [kind, list] of added)
+      if (featureActions.get(kind) === list) featureActions.delete(kind)
+  }
+}
+
 const NOTHING = { data: undefined, pending: false }
 
 /** The action groups for `target`. */
@@ -85,16 +112,17 @@ export const entityActions = (
       return channelActions(context, target)
     case "message":
       return messageActions(context, target, data.me)
-    case "event":
-      return eventActions(context, target)
     case "member":
       return memberActions(context, target, data.me)
     case "notification":
       return notificationActions(context, target)
-    case "calendar":
-      return calendarActions(context, target)
     case "entity":
     case "link":
       return linkActions(context, target)
+    default: {
+      // A feature's kind (`never` while no feature declares one): its actions take its target.
+      const feature: { readonly kind: string } = target
+      return featureActions.get(feature.kind)?.(context, target as never, data) ?? []
+    }
   }
 }

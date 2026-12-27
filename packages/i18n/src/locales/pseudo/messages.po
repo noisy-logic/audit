@@ -1187,7 +1187,7 @@ msgstr ""
 #~ msgid "Agenda"
 #~ msgstr ""
 
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/ai-feature.ts
 msgid "AI"
 msgstr ""
 
@@ -1559,7 +1559,7 @@ msgstr ""
 #~ msgid "Assignments"
 #~ msgstr ""
 
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/ai-feature.ts
 msgid "Assistant"
 msgstr ""
 
@@ -1871,8 +1871,7 @@ msgstr ""
 #~ msgid "By provider"
 #~ msgstr ""
 
-#: ../web-core/src/actions/projects.ts
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/calendar/feature.ts
 msgid "Calendar"
 msgstr ""
 
@@ -4227,7 +4226,7 @@ msgstr ""
 #~ msgid "graph"
 #~ msgstr ""
 
-#: ../web-core/src/navigation.ts
+#: ../web-core/src/graph/feature.ts
 msgid "Graph"
 msgstr ""
 

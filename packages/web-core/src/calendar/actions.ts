@@ -6,12 +6,29 @@ import type {
   ResponseStatus,
 } from "@audit/domain/calendar/schema"
 import { callCalendarApi } from "./api.ts"
-import { keys } from "../queries.ts"
+import { calendarKeys } from "./queries.ts"
 import { type ActionContext, absoluteHref, copyText, done, runAction } from "../actions/run.ts"
 import type { ActionGroup, EntityAction, TargetOf } from "../actions/types.ts"
 
+declare module "../actions/types.ts" {
+  /** The calendar's targets: an event occurrence, and a calendar of the person. */
+  interface FeatureTargets {
+    readonly event: {
+      readonly kind: "event"
+      readonly event: EventOccurrence
+      readonly onOpen?: (() => void) | undefined
+    }
+    readonly calendar: {
+      readonly kind: "calendar"
+      readonly calendar: CalendarSummary
+      readonly onEdit?: (() => void) | undefined
+      readonly onImport?: (() => void) | undefined
+    }
+  }
+}
+
 const invalidateCalendars = (context: ActionContext) => async () => {
-  await context.queryClient.invalidateQueries({ queryKey: keys.calendars })
+  await context.queryClient.invalidateQueries({ queryKey: calendarKeys.calendars })
   await context.queryClient.invalidateQueries({ queryKey: ["calendar-events"] })
 }
 

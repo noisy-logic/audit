@@ -54,15 +54,6 @@ describe("inboxHref", () => {
       { entityId: "doc1" as EntityId, payload: { commentId: "c9" } },
       "/docs/doc1?comment=c9",
     ],
-    [
-      "reminder opens the event on its day",
-      {
-        kind: "event_reminder",
-        entityId: "ev1" as EntityId,
-        payload: { startsAt: "2026-06-11T09:00:00.000Z" },
-      },
-      "/calendar?event=ev1&date=2026-06-11",
-    ],
     ["new member", { kind: "invite_accepted", entityId: "u1" as EntityId }, "/dm/u1"],
     ["AI proposal has no page", { kind: "ai_proposal" }, null],
   ])("%s", (_name, fields, expected) => {

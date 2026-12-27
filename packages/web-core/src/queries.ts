@@ -2,14 +2,8 @@ import { infiniteQueryOptions, queryOptions } from "./query.ts"
 import { Option, Schema } from "effect"
 import { Me } from "@audit/domain/identity/schema"
 import type { BoardId, ColumnId, ProjectId, TaskId, TeamId } from "@audit/domain/ids"
-import type {
-  BoardView,
-  CalendarQuery,
-  ListTasksQuery,
-  TaskFilter,
-} from "@audit/domain/tasks/schema"
+import type { BoardView, ListTasksQuery, TaskFilter } from "@audit/domain/tasks/schema"
 import { callApi } from "./api.ts"
-import { callCalendarApi } from "./calendar/api.ts"
 import { clearPendingSignOut, endSession, pendingSignOut } from "./sign-out.ts"
 import { LAST_PERSON_KEY } from "./person-storage.ts"
 import { appendColumnPage } from "./board/view.ts"
@@ -41,11 +35,8 @@ export const keys = {
     ["board", boardId, "view", query] as const,
   labels: (projectId: ProjectId) => ["labels", projectId] as const,
   tasks: (projectId: ProjectId, query: ListTasksQuery) => ["tasks", projectId, query] as const,
-  calendar: (projectId: ProjectId, query: CalendarQuery) => ["calendar", projectId, query] as const,
   task: (taskId: TaskId) => ["task", taskId] as const,
   savedFilters: (projectId: ProjectId) => ["saved-filters", projectId] as const,
-  calendars: ["calendars"] as const,
-  calendarEvents: (from: string, to: string) => ["calendar-events", from, to] as const,
   notifications: ["notifications"] as const,
   notificationList: (archived: boolean) => ["notifications", "list", archived] as const,
   notificationSettings: ["notifications", "settings"] as const,
@@ -287,23 +278,6 @@ export const taskListPagesQuery = (projectId: ProjectId, query: ListTasksQuery) 
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
-  })
-
-export const calendarQuery = (projectId: ProjectId, query: CalendarQuery) =>
-  queryOptions({
-    queryKey: keys.calendar(projectId, query),
-    queryFn: () => callApi((api) => api.tasks.calendar({ params: { projectId }, query })),
-  })
-
-export const calendarsQuery = queryOptions({
-  queryKey: keys.calendars,
-  queryFn: () => callCalendarApi((api) => api.calendar.calendars()),
-})
-
-export const calendarEventsQuery = (from: string, to: string) =>
-  queryOptions({
-    queryKey: keys.calendarEvents(from, to),
-    queryFn: () => callCalendarApi((api) => api.calendar.events({ query: { from, to } })),
   })
 
 export const myTasksQuery = queryOptions({

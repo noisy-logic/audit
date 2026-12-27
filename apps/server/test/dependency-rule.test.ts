@@ -489,8 +489,9 @@ describe("layer dependency rule", () => {
 
 /**
  * Built-in features that will become components, by the folders and files that are theirs and the
- * names only they use. Outside those and the one registration file, nothing imports or names them:
- * core asks the registries they fill (`Contributions`, `ItemResolvers`), as it asks a component.
+ * names only they use. Outside those and the registration files, nothing imports or names them:
+ * core asks the registries they fill (`Contributions`, `ItemResolvers`, `registerWebFeature`), as
+ * it asks a component.
  */
 const FEATURES: ReadonlyArray<{
   readonly name: string
@@ -510,7 +511,7 @@ const FEATURES: ReadonlyArray<{
       "packages/web-core/src/calendar",
     ],
     names:
-      /\b(calendars|eventAttendees|eventReminders|CalendarId|EventId|CalendarStore|CalendarReads|CalendarItems|CalendarHttpApi|EventChanged|CalendarChanged|icalTokenHash|ical_token_hash|recurrence_parent_id)\b/,
+      /\b(calendars|eventAttendees|eventReminders|CalendarId|EventId|CalendarStore|CalendarReads|CalendarItems|CalendarHttpApi|EventChanged|CalendarChanged|icalTokenHash|ical_token_hash|recurrence_parent_id|EventOccurrence|CalendarSummary|callCalendarApi|calendarKeys|calendarRealtime|calendarWebFeature)\b/,
   },
   {
     name: "graph",
@@ -522,7 +523,7 @@ const FEATURES: ReadonlyArray<{
       "apps/server/src/presentation/http/api/graph.ts",
       "packages/web-core/src/graph",
     ],
-    names: /\b(GraphReads|GraphHttpApi|GraphNodeType)\b/,
+    names: /\b(GraphReads|GraphHttpApi|GraphNodeType|callGraphApi|graphKeys|graphWebFeature)\b/,
   },
   {
     name: "assistant",
@@ -537,14 +538,18 @@ const FEATURES: ReadonlyArray<{
       "apps/server/src/presentation/http/api/ai-admin.ts",
       "apps/server/src/presentation/realtime/ai-rpc.ts",
       "packages/web-core/src/ai.ts",
+      "packages/web-core/src/ai-feature.ts",
     ],
     names:
-      /\b(AiModels|AiProviderGateway|AiConfigStore|AiConversationStore|AiProposalStore|AiIndexStore|AiUpkeepStore|AiUsageStore|AiReads|AiHttpApi|AiRpcs|AiUnavailable|AiEndpointPolicy|aiProviders|aiConversations|aiMessages|aiProposals|aiSettings|aiUsage|aiUserPreferences|embeddings)\b/,
+      /\b(AiModels|AiProviderGateway|AiConfigStore|AiConversationStore|AiProposalStore|AiIndexStore|AiUpkeepStore|AiUsageStore|AiReads|AiHttpApi|AiRpcs|AiUnavailable|AiEndpointPolicy|aiProviders|aiConversations|aiMessages|aiProposals|aiSettings|aiUsage|aiUserPreferences|embeddings|callAssistantApi|aiKeys|assistantWebFeature)\b/,
   },
 ]
 
-/** The one file that lists the features, with their adapters, APIs and routes. */
-const FEATURE_REGISTRATION = join(root, "apps/server/src/features.ts")
+/** The files that list the features: the server's, with their adapters, APIs and routes, and the web's. */
+const FEATURE_REGISTRATIONS = [
+  join(root, "apps/server/src/features.ts"),
+  join(root, "packages/web-core/src/built-in-features.ts"),
+]
 
 /**
  * Where core still names a feature's table until its data moves into the feature's component
@@ -555,7 +560,7 @@ const UNTIL_DATA_MOVES: Readonly<Record<string, RegExp>> = {
   "packages/db/src/schema/core.ts": /\b(icalTokenHash|ical_token_hash)\b/,
 }
 
-/** Server-side core; the web half (`packages/web-core`) follows when its features bring their own. */
+/** Core, on the server and the web logic every interface shares. */
 const CORE_DIRS = [
   "packages/domain/src",
   "packages/contracts/src",
@@ -563,6 +568,7 @@ const CORE_DIRS = [
   "packages/infrastructure/src",
   "packages/db/src",
   "apps/server/src",
+  "packages/web-core/src",
 ]
 
 /** `@audit/<package>/<path>` as the file it resolves to (`exports: { "./*": "./src/*.ts" }`). */
@@ -609,7 +615,11 @@ describe("built-in features stay out of core", () => {
     const violations: Array<string> = []
     for (const dir of CORE_DIRS) {
       for (const file of sourceFiles(join(root, dir))) {
-        if (isTestFile(file) || file === FEATURE_REGISTRATION || featureOf(file) !== undefined)
+        if (
+          isTestFile(file) ||
+          FEATURE_REGISTRATIONS.includes(file) ||
+          featureOf(file) !== undefined
+        )
           continue
         for (const rule of featureViolations(file, readFileSync(file, "utf8")))
           violations.push(`${relative(root, file)}: ${rule}`)

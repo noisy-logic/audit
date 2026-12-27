@@ -1,8 +1,8 @@
 /**
  * What realtime messages do to the query cache. Core holds no list of events: each part of the
- * app (the workspace core, tasks, docs, chat, calendar, the inbox, components) registers the
- * events it cares about with `registerRealtimeFeature`, and an installed component's interface can
- * register its own the same way.
+ * app (the workspace core, tasks, docs, chat, the inbox, components) registers the events it
+ * cares about with `registerRealtimeFeature`, a feature with `registerWebFeature` (`realtime`), and
+ * an installed component's interface can register its own the same way.
  */
 import type { DomainEvent } from "@audit/domain/events"
 import type { RealtimeMessage } from "@audit/domain/realtime"

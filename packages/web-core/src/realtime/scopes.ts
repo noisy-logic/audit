@@ -1,4 +1,5 @@
 import type { EntityRef } from "@audit/domain/docs/schema"
+import { itemRouteOf } from "../entity-links.ts"
 
 /**
  * Ref-counted set of scopes. Views register the scopes they display; any change restarts the
@@ -64,6 +65,6 @@ export const linkedEntityScope = (
     ? null
     : ref.type === "channel"
       ? `channel:${ref.id}`
-      : ref.type === "task" || ref.type === "event"
+      : ref.type === "task" || itemRouteOf(ref.type)?.live === true
         ? `entity:${ref.id}`
         : null

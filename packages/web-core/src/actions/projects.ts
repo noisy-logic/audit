@@ -4,7 +4,30 @@ import { callApi } from "../api.ts"
 import { invalidateProject } from "../projects/invalidate.ts"
 import { keys } from "../queries.ts"
 import { type ActionContext, absoluteHref, copyText, done, go, runAction } from "./run.ts"
-import type { ActionGroup, TargetOf } from "./types.ts"
+import type { ActionGroup, EntityAction, TargetOf } from "./types.ts"
+
+/** A view a feature adds to every project (`registerWebFeature`, `projectViews`). */
+export interface ProjectView {
+  /** The action's id, and the path under the project: `/p/<key>/<id>`. */
+  readonly id: string
+  /** Translated when called. */
+  readonly label: () => string
+  /** Listed right after the view with this id; before Settings without one. */
+  readonly after?: string
+}
+
+let featureViews: ReadonlyArray<ProjectView> = []
+
+/**
+ * Adds a feature's project views until the returned function is called.
+ * `registerWebFeature` calls it.
+ */
+export const registerProjectViews = (views: ReadonlyArray<ProjectView>): (() => void) => {
+  featureViews = [...featureViews, ...views]
+  return () => {
+    featureViews = featureViews.filter((view) => !views.includes(view))
+  }
+}
 
 export const projectActions = (
   context: ActionContext,
@@ -90,12 +113,24 @@ export const projectActions = (
           },
         ]
 
+  const views: Array<EntityAction> = [
+    { id: "board", label: t`Board`, run: () => go(context, `/p/${key}/board`) },
+    { id: "list", label: t`List`, run: () => go(context, `/p/${key}/list`) },
+    { id: "docs", label: t`Docs`, run: () => go(context, `/p/${key}/docs`) },
+  ]
+  for (const view of featureViews) {
+    const anchor = views.findIndex((other) => other.id === view.after)
+    const action = {
+      id: view.id,
+      label: view.label(),
+      run: () => go(context, `/p/${key}/${view.id}`),
+    }
+    views.splice(anchor === -1 ? views.length : anchor + 1, 0, action)
+  }
+
   return [
     [
-      { id: "board", label: t`Board`, run: () => go(context, `/p/${key}/board`) },
-      { id: "list", label: t`List`, run: () => go(context, `/p/${key}/list`) },
-      { id: "docs", label: t`Docs`, run: () => go(context, `/p/${key}/docs`) },
-      { id: "calendar", label: t`Calendar`, run: () => go(context, `/p/${key}/calendar`) },
+      ...views,
       { id: "settings", label: t`Settings`, run: () => go(context, `/p/${key}/settings`) },
     ],
     [

@@ -1,6 +1,6 @@
 import type { Notification } from "@audit/domain/notifications/schema"
+import { Temporal } from "temporal-polyfill"
 import { i18n } from "./i18n.ts"
-import { localDate } from "./calendar/calendar.ts"
 import { docHref, messageHref, taskHref } from "./entity-links.ts"
 import { componentHref } from "./extensions/text.ts"
 import type { InboxView } from "./inbox-views.ts"
@@ -17,15 +17,35 @@ const taskPath = (taskKey: string): string | null => {
   return taskHref(taskKey.slice(0, dash), taskKey.slice(dash + 1))
 }
 
-const EVENT_KINDS: Readonly<Record<string, true>> = {
-  event_invited: true,
-  event_changed: true,
-  event_reminder: true,
+/**
+ * Where a feature's notification kind opens (`registerWebFeature`, `notifications`): `text` reads
+ * a string field of the payload. `null` when it has no page to open.
+ */
+export type NotificationRoute = (
+  notification: Notification & { readonly entityId: string },
+  text: (key: string) => string | null,
+) => string | null
+
+const notificationRoutes = new Map<string, NotificationRoute>()
+
+/**
+ * Adds a feature's notification routes by kind until the returned function is called.
+ * `registerWebFeature` calls it.
+ */
+export const registerNotificationRoutes = (
+  routes: Readonly<Record<string, NotificationRoute>>,
+): (() => void) => {
+  const added = Object.entries(routes)
+  for (const [kind, route] of added) notificationRoutes.set(kind, route)
+  return () => {
+    for (const [kind, route] of added)
+      if (notificationRoutes.get(kind) === route) notificationRoutes.delete(kind)
+  }
 }
 
 /**
  * Where opening a notification goes: the exact message (as its thread), the task (at the comment
- * it is about, if any), the doc, the event on the calendar, the person who joined or a
+ * it is about, if any), the doc, where a feature's kind opens, the person who joined or a
  * component's page. `null` when the kind has no page to open.
  */
 export const inboxHref = (notification: Notification): string | null => {
@@ -64,13 +84,8 @@ export const inboxHref = (notification: Notification): string | null => {
     const messageId = text(payload, "messageId")
     return messageId === null ? `/c/${channelId}` : messageHref(channelId, messageId)
   }
-  if (EVENT_KINDS[kind] === true) {
-    const startsAt = text(payload, "startsAt")
-    const date = startsAt?.slice(0, 10)
-    return date === undefined
-      ? `/calendar?event=${entityId}`
-      : `/calendar?event=${entityId}&date=${date}`
-  }
+  const route = notificationRoutes.get(kind)
+  if (route !== undefined) return route({ ...notification, entityId }, (key) => text(payload, key))
   if (kind === "invite_accepted") return `/dm/${entityId}`
   return null
 }
@@ -147,6 +162,13 @@ export interface InboxDay {
   readonly date: string
   readonly groups: ReadonlyArray<InboxGroup>
 }
+
+/** Local calendar date (`YYYY-MM-DD`) of an instant in a time zone. */
+const localDate = (instant: Date, timeZone: string): string =>
+  Temporal.Instant.fromEpochMilliseconds(instant.getTime())
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDate()
+    .toString()
 
 /** Splits item groups (newest first) into days by their latest entry, in the reader's time zone. */
 export const groupByDay = (groups: ReadonlyArray<InboxGroup>, timeZone: string): InboxDay[] => {
