@@ -54,6 +54,8 @@ export type CommandPaletteProps = {
   busy?: boolean
   /** The item highlighted while the person has not moved the highlight (else the first). */
   preferred?: string
+  /** The search found more than it shows: said under the results, and read with their count. */
+  more?: boolean
 }
 
 const matches = (item: CommandItem, query: string) => {
@@ -84,6 +86,8 @@ export const CommandPalette = (props: CommandPaletteProps) => {
       .filter((group) => group.items.length > 0),
   )
   const flat = createMemo(() => groups().flatMap((group) => group.items))
+  const more = () =>
+    props.more === true && props.query.trim() !== "" && !props.busy && flat().length > 0
   const [active, setActive] = createSignal(0)
   const [moved, setMoved] = createSignal(false)
   const [waiting, setWaiting] = createSignal(false)
@@ -258,13 +262,18 @@ export const CommandPalette = (props: CommandPaletteProps) => {
               <Show when={props.query === "" && props.tips}>
                 <div class="px-2 pb-2">{props.tips}</div>
               </Show>
+              <Show when={more()}>
+                <p class="px-2 pt-1 pb-2 text-sm text-fg-subtle">{strings.moreResults}</p>
+              </Show>
               {/* How many results the query found, read once they are in. */}
               <p role="status" class="sr-only">
                 {props.query.trim() === "" || props.busy
                   ? ""
                   : flat().length === 0
                     ? strings.noResults
-                    : strings.results(flat().length)}
+                    : more()
+                      ? `${strings.results(flat().length)}. ${strings.moreResults}`
+                      : strings.results(flat().length)}
               </p>
             </div>
             <div class="flex h-11 shrink-0 items-center gap-4 px-4 text-xs text-fg-subtle max-sm:hidden">

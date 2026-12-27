@@ -16,6 +16,7 @@ export const kitStrings = (): KitStrings => ({
   moreOptions: t`More options`,
   noResults: t`No results`,
   results: (count) => plural(count, { one: "# result", other: "# results" }),
+  moreResults: t`More were found than shown. Type more to narrow them down.`,
   showOptions: t`Show options`,
   tryAgain: t`Try again`,
   dismiss: t`Dismiss`,

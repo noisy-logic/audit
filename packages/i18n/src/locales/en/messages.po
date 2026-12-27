@@ -6179,6 +6179,10 @@ msgstr "More options"
 #~ msgid "More places in the workspace"
 #~ msgstr "More places in the workspace"
 
+#: ../../apps/web/src/kit-strings.ts
+msgid "More were found than shown. Type more to narrow them down."
+msgstr "More were found than shown. Type more to narrow them down."
+
 #: ../../apps/web/src/board/column-dialog.tsx
 msgid "Most tasks at a time"
 msgstr "Most tasks at a time"

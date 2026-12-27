@@ -17,6 +17,7 @@ export const defaultStrings = {
   moreOptions: "More options",
   noResults: "No results",
   results: (count: number) => `${count} result${count === 1 ? "" : "s"}`,
+  moreResults: "More were found than shown. Type more to narrow them down.",
   showOptions: "Show options",
   tryAgain: "Try again",
   dismiss: "Dismiss",

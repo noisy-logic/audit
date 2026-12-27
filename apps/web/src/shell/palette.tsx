@@ -1,12 +1,18 @@
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { CommandPalette, type CommandGroup, type CommandItem } from "@audit/kit/command"
-import { matchesQuery, preferredRow, SEARCH_DELAY_MS } from "@audit/web-core/palette/match"
+import {
+  matchesQuery,
+  openProjectFirst,
+  preferredRow,
+  SEARCH_DELAY_MS,
+  taskKeyQuery,
+} from "@audit/web-core/palette/match"
 import { setCommandPaletteOpen } from "@audit/web-core/palette/store"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
-import { useNavigate, useRouter } from "@tanstack/solid-router"
+import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
 import CircleCheck from "lucide-solid/icons/circle-check"
 import FileText from "lucide-solid/icons/file-text"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
@@ -47,6 +53,7 @@ export interface PaletteProps {
 export const Palette = (props: PaletteProps) => {
   const open = usePaletteOpen()
   const router = useRouter()
+  const location = useLocation()
   const navigate = useNavigate()
   const [query, setQuery] = createSignal("")
   const [searched, setSearched] = createSignal("")
@@ -67,14 +74,30 @@ export const Palette = (props: PaletteProps) => {
     enabled: open() && searched() === "",
   }))
   const found = useQuery(() => ({
-    ...searchResultsQuery({ q: searched(), types, limit: 20 }),
+    ...searchResultsQuery({
+      // "eng 40" is the task ENG-40.
+      q: taskKeyQuery(
+        searched(),
+        props.projects().map((project) => project.key),
+      ),
+      types,
+      limit: 20,
+    }),
     enabled: open() && searched() !== "",
     staleTime: 15_000,
   }))
   const hits = () => (searched() === "" ? recents : found)
+  /** The project whose pages are open: its hits come first. */
+  const openProject = () => {
+    const key = /^\/p\/([^/]+)/.exec(location().pathname)?.[1]
+    return props.projects().find((project) => project.key === key)?.id
+  }
   const shownHits = createMemo((): ReadonlyArray<SearchHit> =>
-    (searched() === "" ? (recents.data ?? []) : (found.data?.hits ?? [])).filter((hit) =>
-      hasScreen(router, hit.url),
+    openProjectFirst(
+      (searched() === "" ? (recents.data ?? []) : (found.data?.hits ?? [])).filter((hit) =>
+        hasScreen(router, hit.url),
+      ),
+      searched() === "" ? undefined : openProject(),
     ),
   )
   const projectName = (hit: SearchHit) =>
@@ -163,6 +186,7 @@ export const Palette = (props: PaletteProps) => {
       groups={groups()}
       filter={false}
       busy={query().trim() !== "" && (searched() !== query().trim() || hits().isFetching)}
+      more={searched() !== "" && (found.data?.nextCursor ?? null) !== null}
       // A command named exactly, else the first row: what Enter runs is the row on top.
       preferred={preferredRow(
         query(),

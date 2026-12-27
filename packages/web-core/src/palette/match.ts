@@ -16,6 +16,30 @@ export const matchesQuery = (texts: ReadonlyArray<string>, query: string): boole
     .every((part) => words.some((word) => word.startsWith(part)))
 }
 
+/**
+ * A task named by its project's key and number, written loosely ("eng 40", "eng40"), as the key
+ * the search knows ("ENG-40"); any other query as it is.
+ */
+export const taskKeyQuery = (query: string, projectKeys: ReadonlyArray<string>): string => {
+  const match = /^([a-z][a-z0-9]*?)[\s-]*(\d+)$/i.exec(query.trim())
+  if (match === null) return query
+  const wanted = match[1]?.toLowerCase()
+  const key = projectKeys.find((candidate) => candidate.toLowerCase() === wanted)
+  return key === undefined ? query : `${key}-${match[2]}`
+}
+
+/** The open project's hits first, each part in the order the search ranked it. */
+export const openProjectFirst = <Hit extends { readonly projectId: string | null }>(
+  hits: ReadonlyArray<Hit>,
+  projectId: string | undefined,
+): ReadonlyArray<Hit> =>
+  projectId === undefined
+    ? hits
+    : [
+        ...hits.filter((hit) => hit.projectId === projectId),
+        ...hits.filter((hit) => hit.projectId !== projectId),
+      ]
+
 /** Keys with which the person moves the highlighted row themselves. */
 const MOVE_KEYS: Readonly<Record<string, true>> = {
   ArrowDown: true,

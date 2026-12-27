@@ -4,6 +4,27 @@ import { CommandPalette } from "../src/command.tsx"
 import { expectFocus, render, settle } from "./dom.ts"
 
 describe("CommandPalette", () => {
+  test("a search that found more than it shows says so, in view and with the count", async () => {
+    const { screen } = render(() => (
+      <CommandPalette
+        open
+        onOpenChange={() => {}}
+        label="Search"
+        placeholder="Search"
+        query="plan"
+        onQueryChange={() => {}}
+        filter={false}
+        more
+        groups={[{ label: "Results", items: [{ id: "a", label: "Plan A", onSelect: () => {} }] }]}
+      />
+    ))
+    await settle()
+    expect(screen.getByRole("status").textContent).toBe(
+      "1 result. More were found than shown. Type more to narrow them down.",
+    )
+    expect(screen.getAllByText(/^More were found than shown/)).toHaveLength(1)
+  })
+
   test("the input keeps focus; arrows move the active option, Enter runs it and closes", async () => {
     const [open, setOpen] = createSignal(true)
     const [query, setQuery] = createSignal("")
