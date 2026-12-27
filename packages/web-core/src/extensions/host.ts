@@ -174,7 +174,8 @@ export const featureOf = (
       entry.badge === true ? guarded(id, () => web.badges?.[entry.page]?.(context)) : undefined
     return {
       id: `component:${id}:${entry.page}`,
-      group: "components",
+      group: entry.group ?? "components",
+      ...(entry.after === undefined ? {} : { after: entry.after }),
       label: text(entry.label),
       icon: entry.icon,
       path: componentHref(id, entry.page),

@@ -52,7 +52,21 @@ are a store, so `update` changes only what changed and the component keeps its s
 | `signIn`       | `signIn`                                 | `SignInProps`        | a sign-in provider's screen                                                                             |
 
 The app draws a page's frame: the title (the manifest's page title, or what the page sets with
-`setTitle`), the breadcrumb back to the component's first page and the browser tab's name.
+`setTitle`), the breadcrumb back to the component's first page and the browser tab's name. A page
+with `layout: "full"` in its manifest fills the content area, its height too, and draws its own
+header, as a board does: one row with the title, the page's controls and its actions.
+
+```tsx
+import { PageHeader } from "@audit/kit/page"
+
+;<PageHeader
+  size="compact"
+  phoneTitle={false}
+  title="Calendar"
+  toolbar={<Nav />}
+  actions={<New />}
+/>
+```
 
 ### A page
 
@@ -127,6 +141,10 @@ linkCards: {
 sideViews: { graph: lazy(() => import("./web/local-graph.tsx")) },
 projectViews: { calendar: lazy(() => import("./web/project-calendar.tsx")) },
 ```
+
+A project view keeps what it shows in its address as a page does: it reads `props.search` and
+sets it with `props.setSearch(query, { replace: true })`, so a link or a reload shows the same
+view.
 
 ### A sign-in screen
 
@@ -275,13 +293,14 @@ scroll lock would fight), a context no provider fills. So each import is one of 
 **The app's own copy.** The builder turns each import into a read of the app's module; the app
 loads a module a component asks for once, and every component uses that one download:
 
-| Import                                                   | What it is                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `solid-js`, `solid-js/web`, `solid-js/store`             | the app's Solid: a component lives in the app's reactive graph and owner tree    |
-| `@audit/kit/<module>`, every module of the [kit](kit.md) | the app's kit, with its Kobalte: one stack of dialogs and menus, the app's words |
-| `@audit/web-core/i18n`                                   | the app's language                                                               |
-| `@audit/web-core/toast`                                  | the app's toaster; the same as `context.toast`                                   |
-| `@audit/web-core/announce`                               | the app's one polite live region for screen readers                              |
+| Import                                                   | What it is                                                                                          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `solid-js`, `solid-js/web`, `solid-js/store`             | the app's Solid: a component lives in the app's reactive graph and owner tree                       |
+| `@tanstack/query-core`                                   | the app's TanStack Query, the one `context.queryClient` is made of: observe it with `QueryObserver` |
+| `@audit/kit/<module>`, every module of the [kit](kit.md) | the app's kit, with its Kobalte: one stack of dialogs and menus, the app's words                    |
+| `@audit/web-core/i18n`                                   | the app's language                                                                                  |
+| `@audit/web-core/toast`                                  | the app's toaster; the same as `context.toast`                                                      |
+| `@audit/web-core/announce`                               | the app's one polite live region for screen readers                                                 |
 
 **Its own copy.** Helpers that keep nothing are bundled: `@audit/web-core/errors`,
 `@audit/web-core/format`, `@audit/web-core/links`, `@audit/web-core/list-navigation`,
@@ -314,8 +333,8 @@ own `web.js`; the kit it uses is the app's, about 37 KB the first time any scree
 needs those parts. With its own copy of the kit it would be 45 KB, downloaded again for each
 component.
 
-A bundle records the Solid version it was built against. When it loads, it compares it once with
-the app's: on another minor it refuses to run and says it needs a build for this version of
+A bundle records the versions of Solid and TanStack Query it was built against. When it loads, it
+compares them once with the app's: on another minor it refuses to run and says it needs a build for this version of
 Audit.
 
 ## Turning on, off and updating

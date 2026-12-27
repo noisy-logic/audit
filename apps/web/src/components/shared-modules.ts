@@ -11,6 +11,7 @@ export const sharedModules: Readonly<Record<SharedModule, () => Promise<object>>
   "solid-js": () => import("solid-js"),
   "solid-js/web": () => import("solid-js/web"),
   "solid-js/store": () => import("solid-js/store"),
+  "@tanstack/query-core": () => import("@tanstack/query-core"),
   "@audit/kit/attached.ts": () => import("@audit/kit/attached.ts"),
   "@audit/kit/avatar": () => import("@audit/kit/avatar"),
   "@audit/kit/badge": () => import("@audit/kit/badge"),

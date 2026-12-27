@@ -1,7 +1,15 @@
 import { Schema } from "effect"
 import { BoardId, ColumnId, EntityId, LabelId, ProjectId, UserId } from "../ids.ts"
 import { PrincipalType, ResourceRole } from "../roles.ts"
-import { ProjectSlug } from "./slug.ts"
+import { isSlug } from "./slug.ts"
+
+/** A project's address as made from its name (`slugify`). */
+export const ProjectSlug = Schema.String.check(
+  Schema.makeFilter<string>((text) =>
+    isSlug(text) ? undefined : "must be a project address as made from its name",
+  ),
+)
+export type ProjectSlug = typeof ProjectSlug.Type
 
 export const ProjectName = Schema.String.check(
   Schema.isTrimmed(),

@@ -9,7 +9,6 @@
  * - everything else becomes one `-`, none at either end;
  * - at most 60 characters; a name with no letter or digit gives `project`.
  */
-import { Schema } from "effect"
 
 export const SLUG_MAX = 60
 export const SLUG_FALLBACK = "project"
@@ -82,10 +81,3 @@ export const nextFreeSlug = (base: string, taken: (slug: string) => boolean): st
     if (!taken(candidate)) return candidate
   }
 }
-
-export const ProjectSlug = Schema.String.check(
-  Schema.makeFilter<string>((text) =>
-    isSlug(text) ? undefined : "must be a project address as made from its name",
-  ),
-)
-export type ProjectSlug = typeof ProjectSlug.Type

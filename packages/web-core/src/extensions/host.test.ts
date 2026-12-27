@@ -172,6 +172,46 @@ describe("component host", () => {
     expect(removed).toEqual(["fake"])
   })
 
+  test("its entry goes where its manifest says: after an entry of a group, or at the group's end", async () => {
+    const placed = component("placed", {
+      pages: [
+        { path: "/", title: "Placed" },
+        { path: "/b", title: "Placed too" },
+      ],
+      navigation: [
+        { page: "/", label: "After docs", icon: "calendar", group: "workspace", after: "docs" },
+        // An anchor of another group does not pull it out of its own.
+        {
+          page: "/b",
+          label: "Knowledge end",
+          icon: "calendar",
+          group: "knowledge",
+          after: "inbox",
+        },
+      ],
+    })
+    const page = () => ({ unmount: () => {} })
+    const { host } = hostWith({
+      [placed.web!]: () => ({ default: { pages: { "/": page, "/b": page } } }),
+    })
+    host.sync([placed])
+    await settled()
+    const listed = navigationEntries.get()
+    const workspace = listed.filter((entry) => entry.group === "workspace").map((e) => e.label())
+    expect(workspace.slice(workspace.indexOf("Docs"), workspace.indexOf("Docs") + 2)).toEqual([
+      "Docs",
+      "After docs",
+    ])
+    expect(
+      listed
+        .filter((entry) => entry.group === "knowledge")
+        .at(-1)
+        ?.label(),
+    ).toBe("Knowledge end")
+    expect(listed.some((entry) => entry.group === "components")).toBe(false)
+    host.dispose()
+  })
+
   test("a component that throws fails alone, readably, and loads again on retry", async () => {
     let broken = true
     const good = component("good", { pages: [{ path: "/", title: "Good" }] })

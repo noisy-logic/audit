@@ -30,7 +30,10 @@ const runtime: ComponentRuntime = {
     Object.hasOwn(loaders, spec)
       ? (loaders[spec]!() as Promise<Readonly<Record<string, unknown>>>)
       : undefined,
-  versions: { "solid-js": dependencies["solid-js"] },
+  versions: {
+    "solid-js": dependencies["solid-js"],
+    "@tanstack/query-core": dependencies["@tanstack/query-core"],
+  },
 }
 
 const publishRuntime = (): Promise<void> => {

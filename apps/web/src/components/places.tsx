@@ -5,7 +5,7 @@
  * and doc blocks for the editor and the read-only text (`createComponentBlockHost`). Each draws nothing while no component
  * fills it, so a screen never names a component.
  */
-import type { EmbedProps, LinkCardProps } from "@audit/component-sdk/web"
+import type { EmbedProps, LinkCardProps, ProjectViewProps } from "@audit/component-sdk/web"
 import {
   parseBlockLanguage,
   type ComponentBlockHost,
@@ -118,13 +118,24 @@ export const ComponentProjectView = (props: {
   readonly view: string
   readonly projectId: string
   readonly projectSlug: string
+  readonly search: string
+  readonly setSearch: ProjectViewProps["setSearch"]
 }) => (
-  <ComponentSlot
-    componentId={props.componentId}
-    size="lg"
-    pick={(state) => state.web.projectViews?.[props.view]}
-    props={{ projectId: props.projectId, projectSlug: props.projectSlug }}
-  />
+  // The view fills the content area, as a board does; on a short window the page scrolls instead.
+  <div class="flex min-h-0 flex-1 flex-col short:flex-none">
+    <ComponentSlot
+      componentId={props.componentId}
+      size="lg"
+      pick={(state) => state.web.projectViews?.[props.view]}
+      props={{
+        projectId: props.projectId,
+        projectSlug: props.projectSlug,
+        search: new URLSearchParams(props.search),
+        setSearch: props.setSearch,
+      }}
+      class="flex min-h-0 flex-1 flex-col"
+    />
+  </div>
 )
 
 /**

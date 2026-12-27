@@ -8,7 +8,7 @@
  * `engineering#34`); what this module writes is always the canonical form. Nothing else builds or
  * splits these strings.
  */
-import { Schema } from "effect"
+// No Effect here: components' browser halves read refs (`@audit/component-sdk/refs`).
 import { slugPart } from "./slug.ts"
 
 /** Task numbers as refs carry them: 1 to 9 digits, no leading zero. */
@@ -185,15 +185,3 @@ export const parseProjectScope = (query: string): ProjectScope | null => {
   if (slug === null) return null
   return { slug, kind: match[2] === "#" ? "task" : "item", rest: match[3]! }
 }
-
-export const TaskNumber = Schema.Int.check(
-  Schema.isBetween({ minimum: 1, maximum: TASK_NUMBER_MAX }),
-)
-
-/** A task's full name, `engineering#34`. */
-export const TaskRef = Schema.String.check(
-  Schema.makeFilter<string>((text) =>
-    parseTaskRef(text) === null ? "must be <project>#<number>" : undefined,
-  ),
-)
-export type TaskRef = typeof TaskRef.Type

@@ -262,6 +262,10 @@ export interface SideViewProps {
 export interface ProjectViewProps {
   readonly projectId: string
   readonly projectSlug: string
+  /** The view's address query (`?view=month`), so a link or a reload shows what was shown. */
+  readonly search: URLSearchParams
+  /** Sets the view's address query; `replace` changes this entry of the history, not a new one. */
+  readonly setSearch: (search: URLSearchParams, options?: { readonly replace?: boolean }) => void
 }
 
 /** What a notification of one of its kinds carries, to say where it opens. */
