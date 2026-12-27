@@ -57,6 +57,8 @@ export const unsavedTitleNotice = (title: string): Notice => ({
 /** A task while it loads: its title and property rows, in their places. */
 export const TaskSkeleton = () => (
   <div aria-busy="true" class="flex flex-col gap-5">
+    {/* The shapes say nothing to a screen reader; this does. */}
+    <p class="sr-only">{t`Loading task…`}</p>
     <Skeleton class="h-7 w-3/4" />
     <div class="flex flex-col gap-px">
       <For each={[0, 1, 2, 3, 4]}>{() => <Skeleton class="h-8.5" />}</For>

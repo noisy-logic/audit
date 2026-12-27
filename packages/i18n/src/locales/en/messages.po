@@ -5799,6 +5799,10 @@ msgstr "Loading"
 #~ msgid "Loading projects"
 #~ msgstr "Loading projects"
 
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Loading task…"
+msgstr "Loading task…"
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Loading teams"
 #~ msgstr "Loading teams"

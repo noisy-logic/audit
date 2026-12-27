@@ -5710,6 +5710,10 @@ msgstr ""
 #~ msgid "Loading projects"
 #~ msgstr ""
 
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Loading task…"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Loading teams"
 #~ msgstr ""

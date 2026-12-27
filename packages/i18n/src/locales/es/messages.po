@@ -4516,7 +4516,7 @@ msgstr "Buscar una persona"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Find a task by title or #number"
-msgstr "Busca una tarea por título o #número"
+msgstr "Busca una tarea por tï¿½tulo o #nï¿½mero"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 #~ msgid "Find a task by title or key"
@@ -5794,6 +5794,10 @@ msgstr "Cargando"
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "Loading projects"
 #~ msgstr "Cargando proyectos"
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Loading taskâ€¦"
+msgstr "Cargando la tareaâ€¦"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Loading teams"
