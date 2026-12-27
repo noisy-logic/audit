@@ -1,6 +1,6 @@
 import { isOnline } from "@audit/web-core/connection"
 import { setStoragePerson } from "@audit/web-core/person-storage"
-import { sessionQuery } from "@audit/web-core/queries"
+import { mayBeSignedIn, sessionQuery } from "@audit/web-core/queries"
 import { registerBuiltInRealtime } from "@audit/web-core/realtime/builtin"
 import { startRealtime } from "@audit/web-core/realtime/connection"
 import { loadShell } from "@audit/web-core/route-data"
@@ -32,16 +32,20 @@ const firstLoad = async (
   queryClient: QueryClient,
   location: { readonly pathname: string; readonly href: string },
 ) => {
+  const signIn = () =>
+    redirect({
+      to: "/sign-in",
+      search: location.pathname === "/" ? {} : { redirect: location.href },
+    })
+  // Nobody signed in in this browser: the session is asked alone first, so a link opened signed
+  // out asks nothing else the server would refuse. Once it is in, the sidebar reuses it.
+  if (!mayBeSignedIn() && (await queryClient.fetchQuery(sessionQuery).catch(() => null)) === null)
+    throw signIn()
   // The sidebar's lists, alongside the session: in before the shell first renders, so the
   // groups under them never move down when they arrive.
   const { session, sidebar } = loadShell(queryClient)
   const me = await session
-  if (me === null) {
-    throw redirect({
-      to: "/sign-in",
-      search: location.pathname === "/" ? {} : { redirect: location.href },
-    })
-  }
+  if (me === null) throw signIn()
   // Before anything renders: the stores read this person's pins and layout.
   setStoragePerson(me.userId)
   // Never longer than a moment after the session, and not at all offline.
