@@ -25,6 +25,7 @@ import {
   type JSX,
 } from "solid-js"
 import { applyChange, usePending } from "../settings/frame.tsx"
+import { ChannelPicker } from "./channel-picker.tsx"
 
 /**
  * The settings a component declares in its manifest for one scope, drawn by the host from the
@@ -172,6 +173,14 @@ export const SchemaSettingsForm = (props: {
                         value={(valueOf(field) as ReadonlyArray<string> | undefined) ?? []}
                         options={options()}
                         onChange={(value) => set(field.key, value)}
+                      />
+                    </Match>
+                    <Match when={field.type === "channel"}>
+                      <ChannelPicker
+                        label={text(field.label)}
+                        class="sm:w-72"
+                        value={(valueOf(field) as string | null | undefined) ?? undefined}
+                        onChange={(value) => set(field.key, value ?? null)}
                       />
                     </Match>
                     <Match when={field.type === "member" || field.type === "project"}>

@@ -119,4 +119,13 @@ test("turned off elsewhere, the page says so; purging names what goes", async ({
   const purge = page.getByRole("alertdialog", { name: "Purge Broken?" })
   await expect(purge.getByText(/its tables, its stored settings and secrets/)).toBeVisible()
   await purge.getByRole("button", { name: "Cancel" }).click()
+
+  // Its durable events: none waits, none failed.
+  await installed(page, "Probe").getByRole("button", { name: "More actions for Probe" }).click()
+  await page.getByRole("menuitem", { name: "Events" }).click()
+  const events = page.getByRole("dialog", { name: "Events of Probe" })
+  await expect(events.getByText("Nothing waits to be handled.")).toBeVisible()
+  await expect(events.getByText("No failed events")).toBeVisible()
+  await events.getByRole("button", { name: "Done" }).click()
+  await expect(events).toBeHidden()
 })

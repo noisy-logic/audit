@@ -31,6 +31,7 @@ import Upload from "lucide-solid/icons/upload"
 import { createEffect, createSignal, For, Show } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { applyChange, Allowed, LoadFailed, SettingsScreen, usePending } from "../settings/frame.tsx"
+import { ComponentEventsDialog } from "./component-events.tsx"
 import { SchemaSettingsForm } from "./schema-form.tsx"
 
 /** What a component adds to the app, in a few words each. */
@@ -98,6 +99,7 @@ export const StorePage = () => {
   const [uninstalling, setUninstalling] = createSignal<InstalledComponent | null>(null)
   const [purging, setPurging] = createSignal<InstalledComponent | null>(null)
   const [settingsOf, setSettingsOf] = createSignal<InstalledComponent | null>(null)
+  const [eventsOf, setEventsOf] = createSignal<InstalledComponent | null>(null)
   const [inspecting, inspectRun] = usePending()
   const [consent, setConsent] = createSignal<ComponentConsent | null>(null)
   const refresh = () =>
@@ -275,6 +277,7 @@ export const StorePage = () => {
                         placement="bottom-end"
                         entries={[
                           { label: t`Settings`, onSelect: () => setSettingsOf(component) },
+                          { label: t`Events`, onSelect: () => setEventsOf(component) },
                           { type: "separator" as const },
                           {
                             label: t`Uninstall`,
@@ -360,6 +363,7 @@ export const StorePage = () => {
             )}
           </Show>
         </Dialog>
+        <ComponentEventsDialog component={eventsOf()} onClose={() => setEventsOf(null)} />
         <ConfirmDialog
           open={uninstalling() !== null}
           onOpenChange={(open) => {
