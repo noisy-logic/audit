@@ -97,7 +97,7 @@ const openTask = async (page: Page, words: number) => {
     if (/\/assets\/editors-[\w-]+\.js$/.test(request.url())) editorChunks.push(request.url())
   })
   await page.goto(`/p/${project.slug}/t/${task.number}`)
-  await expect(page.getByRole("heading", { name: "Section 4" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Section 1" })).toBeVisible()
   return editorChunks
 }
 

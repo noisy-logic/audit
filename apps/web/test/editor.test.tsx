@@ -228,6 +228,7 @@ describe("opening and closing", () => {
 describe("the pickers", () => {
   test("# and a number offers the project's task by keyboard; [[slug#number lists the project and its task", async () => {
     const projectId = "018f0000-0000-7000-8000-000000000001"
+    let saves = 0
     const hit = {
       entityId: "018f0000-0000-7000-8000-000000000009",
       type: "task",
@@ -242,7 +243,9 @@ describe("the pickers", () => {
         value={null}
         label="Description"
         project={{ id: projectId, slug: "eng" }}
-        onSave={() => undefined}
+        onSave={() => {
+          saves += 1
+        }}
         onCancel={() => undefined}
       />
     ))
@@ -268,6 +271,10 @@ describe("the pickers", () => {
     expect(active()).toContain("Picked target")
     enter()
     await settle()
+    editor.commands.keyboardShortcut("Mod-Enter")
+    await settle()
+    // Saving right after a pick works: no picker is left holding the keys.
+    expect(saves).toBe(1)
     typeInto(editor, "and [[eng#2")
     await settle()
     await settle()

@@ -112,19 +112,20 @@ const Restricted = () => (
 
 /** A resolved target: its icon and name, linked when it has a page here. */
 const Resolved = (props: {
-  readonly ref: EntityRef
+  // Not `ref`: Solid reads a `ref` prop as an element ref, never as data.
+  readonly target: EntityRef
   readonly label: string
   readonly type: string
 }) => {
   const router = useRouter()
   const href = () => {
-    const path = entityHref(props.ref)
+    const path = entityHref(props.target)
     return path !== undefined && hasScreen(router, path) ? path : undefined
   }
   const content = () => (
     <>
       <Dynamic
-        component={ICONS[props.ref.type ?? props.type] ?? FileText}
+        component={ICONS[props.target.type ?? props.type] ?? FileText}
         size={12}
         aria-hidden="true"
         class="shrink-0 self-center"
@@ -178,7 +179,7 @@ export const MentionChip = (props: {
       <Match when={ref.data !== null && ref.data !== undefined && !ref.data.restricted && ref.data}>
         {(live) => (
           <Resolved
-            ref={live()}
+            target={live()}
             type={props.type}
             label={
               live().type === "user"
@@ -308,7 +309,7 @@ const ResolvedWikilink = (props: { readonly attrs: WikilinkAttrs }) => {
             when={href(target())}
             fallback={
               <Resolved
-                ref={{ ...target(), href: undefined }}
+                target={{ ...target(), href: undefined }}
                 type={props.attrs.targetType}
                 label={label(target())}
               />

@@ -91,9 +91,9 @@ test("# and the number links a task of the project, chosen by keyboard", async (
   await page.keyboard.press("Enter")
   await expect(tasks).toHaveCount(0)
 
-  await save(page)
-
-  await expect(page.locator(`.rich-text a[href="${href}"]`)).toHaveCount(1)
+  await expect(
+    page.getByRole("textbox", { name: "Description" }).locator(`a[href="${href}"]`).first(),
+  ).toBeVisible()
 })
 
 test("#tag typed in a description makes a tag; the # menu offers it again", async ({ page }) => {
