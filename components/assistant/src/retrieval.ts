@@ -5,7 +5,12 @@
  * person filters by what they may read in the query itself (`host.items.readableSql`), so text
  * they may not read never reaches a ranking, a tool result or the model.
  */
-import type { ItemText, RankedItem, ServerHost } from "@audit/component-sdk/server"
+import type {
+  ComponentQueries,
+  ItemText,
+  RankedItem,
+  ServerHost,
+} from "@audit/component-sdk/server"
 import type { Access } from "./access.ts"
 import type { Config, ProviderConfig } from "./config.ts"
 import { messageOf } from "./http.ts"
@@ -203,26 +208,59 @@ export const createRetrieval = (
     return answer.vectors
   }
 
-  const forget: Retrieval["forget"] = async (itemIds) => {
-    if (itemIds.length === 0) return
-    await host.db.query("delete from embeddings where entity_id = any($1::uuid[])", [[...itemIds]])
+  /**
+   * Takes the items' locks until the transaction ends, in one order so two runs never wait on
+   * each other in a circle. Whatever reads an item's text and writes its passages holds its lock
+   * across both: a run for the same item elsewhere (an earlier change's job on another instance,
+   * a purge) waits, and the last one reads the latest text, so an older text never replaces a
+   * newer one.
+   */
+  const lockItems = async (tx: ComponentQueries, itemIds: ReadonlyArray<string>) => {
+    await tx.query(
+      `select count(pg_advisory_xact_lock(hashtext(key))) from (
+         select distinct 'ai_index:' || id as key from unnest($1::text[]) as id order by key
+       ) ordered`,
+      [[...itemIds]],
+    )
   }
 
-  const indexBatch = async (itemIds: ReadonlyArray<string>, provider: ProviderConfig | null) => {
+  const forgetIn = async (tx: ComponentQueries, itemIds: ReadonlyArray<string>) => {
+    if (itemIds.length === 0) return
+    await tx.query("delete from embeddings where entity_id = any($1::uuid[])", [[...itemIds]])
+  }
+
+  const forget: Retrieval["forget"] = async (itemIds) => {
+    if (itemIds.length === 0) return
+    await host.db.transaction(async (tx) => {
+      await lockItems(tx, itemIds)
+      await forgetIn(tx, itemIds)
+    })
+  }
+
+  /** The items' passages in step with their text, read under their locks; what to embed. */
+  const writeBatch = async (
+    tx: ComponentQueries,
+    itemIds: ReadonlyArray<string>,
+    provider: ProviderConfig | null,
+  ) => {
+    await lockItems(tx, itemIds)
     const items = await host.items.text(itemIds)
     const found = new Set(items.map((item) => item.id))
-    await forget(itemIds.filter((id) => !found.has(id)))
+    await forgetIn(
+      tx,
+      itemIds.filter((id) => !found.has(id)),
+    )
     const pending: Array<{ id: string; text: string }> = []
     let unembedded = 0
     for (const item of items) {
       if (item.deleted) {
-        await forget([item.id])
+        await forgetIn(tx, [item.id])
         continue
       }
       const chunks = chunkItem(item)
       const kept = new Map(
         (
-          await host.db.query<{
+          await tx.query<{
             chunk: number
             content_hash: string
             model: string | null
@@ -234,41 +272,47 @@ export const createRetrieval = (
           )
         ).map((row) => [row.chunk, row]),
       )
-      await host.db.transaction(async (tx) => {
-        await tx.query("delete from embeddings where entity_id = $1 and chunk >= $2", [
-          item.id,
-          chunks.length,
-        ])
-        for (const chunk of chunks) {
-          const hash = hashOf(chunk.text)
-          const before = kept.get(chunk.chunk)
-          if (before?.content_hash === hash) {
-            // The same text under a heading whose id changed keeps its vector, with the new id.
-            if (before.anchor !== chunk.anchor || before.heading !== chunk.heading) {
-              await tx.query(
-                "update embeddings set anchor = $3, heading = $4 where entity_id = $1 and chunk = $2",
-                [item.id, chunk.chunk, chunk.anchor, chunk.heading],
-              )
-            }
-            if (provider !== null && before.model !== provider.embeddingModel) {
-              pending.push({ id: item.id, text: chunk.text })
-            }
-            continue
+      await tx.query("delete from embeddings where entity_id = $1 and chunk >= $2", [
+        item.id,
+        chunks.length,
+      ])
+      for (const chunk of chunks) {
+        const hash = hashOf(chunk.text)
+        const before = kept.get(chunk.chunk)
+        if (before?.content_hash === hash) {
+          // The same text under a heading whose id changed keeps its vector, with the new id.
+          if (before.anchor !== chunk.anchor || before.heading !== chunk.heading) {
+            await tx.query(
+              "update embeddings set anchor = $3, heading = $4 where entity_id = $1 and chunk = $2",
+              [item.id, chunk.chunk, chunk.anchor, chunk.heading],
+            )
           }
-          const id = crypto.randomUUID()
-          await tx.query(
-            `insert into embeddings (id, entity_id, chunk, text, anchor, heading, content_hash)
-             values ($1, $2, $3, $4, $5, $6, $7)
-             on conflict (entity_id, chunk) do update set text = excluded.text,
-               anchor = excluded.anchor, heading = excluded.heading,
-               content_hash = excluded.content_hash, vector = null, model = null`,
-            [id, item.id, chunk.chunk, chunk.text, chunk.anchor, chunk.heading, hash],
-          )
-          if (provider !== null) pending.push({ id: item.id, text: chunk.text })
-          else if ((before?.model ?? null) !== null) unembedded += 1
+          if (provider !== null && before.model !== provider.embeddingModel) {
+            pending.push({ id: item.id, text: chunk.text })
+          }
+          continue
         }
-      })
+        const id = crypto.randomUUID()
+        await tx.query(
+          `insert into embeddings (id, entity_id, chunk, text, anchor, heading, content_hash)
+           values ($1, $2, $3, $4, $5, $6, $7)
+           on conflict (entity_id, chunk) do update set text = excluded.text,
+             anchor = excluded.anchor, heading = excluded.heading,
+             content_hash = excluded.content_hash, vector = null, model = null`,
+          [id, item.id, chunk.chunk, chunk.text, chunk.anchor, chunk.heading, hash],
+        )
+        if (provider !== null) pending.push({ id: item.id, text: chunk.text })
+        else if ((before?.model ?? null) !== null) unembedded += 1
+      }
     }
+    return { pending, unembedded }
+  }
+
+  const indexBatch = async (itemIds: ReadonlyArray<string>, provider: ProviderConfig | null) => {
+    const { pending, unembedded } = await host.db.transaction((tx) =>
+      writeBatch(tx, itemIds, provider),
+    )
+    // Vectors after the commit, without the locks: the provider may take its time.
     if (provider === null) return unembedded
     for (let at = 0; at < pending.length; at += EMBED_BATCH) {
       const batch = pending.slice(at, at + EMBED_BATCH)

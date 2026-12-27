@@ -99,3 +99,66 @@ test("a passage the rebuild changed waits for its vector, and the admin is told"
     await world.host.sql`select vector is null as waiting from embeddings where entity_id = ${doc}`,
   ).toEqual([{ waiting: false }])
 })
+
+test("a run that read an older text and writes last does not put it back over a newer one", async () => {
+  const doc = await coreItem(world, {
+    type: "doc",
+    title: "Plan",
+    text: "Version one.",
+    createdBy: world.owner.id,
+  })
+  const waitingLocks = async (other: boolean) => {
+    const [row] = await world.host.sql<Array<{ n: number }>>`
+      select count(*)::int as n from pg_locks
+      where locktype = 'advisory' and not granted and (objid = 4243) = ${!other}`
+    return row!.n > 0
+  }
+  // The first run's write of the old text waits on a lock the test holds, after it read the text.
+  const held = await world.host.sql.reserve()
+  await held`select pg_advisory_lock(4243)`
+  await world.host.sql.unsafe(`
+    create function hold_old_text() returns trigger language plpgsql as $$
+      begin perform pg_advisory_xact_lock(4243); return new; end $$;
+    create trigger hold_old_text before insert or update on embeddings for each row
+      when (new.text like '%Version one%') execute function hold_old_text();`)
+  try {
+    await world.host.emit({
+      type: "ItemsIndexed",
+      entityId: null,
+      projectId: null,
+      actorId: null,
+      data: { items: [{ id: doc }], reason: "edited" },
+    })
+    const first = world.host.runJobs()
+    while (!(await waitingLocks(false))) await Bun.sleep(20)
+
+    // The doc changes and its own run starts: it ends, or waits for the first.
+    const item = world.host.itemStore.get(doc)
+    if (item === undefined) throw new Error("the doc is gone")
+    world.host.itemStore.set(doc, { ...item, text: "Version two." })
+    await world.host.emit({
+      type: "ItemsIndexed",
+      entityId: null,
+      projectId: null,
+      actorId: null,
+      data: { items: [{ id: doc }], reason: "edited" },
+    })
+    let secondDone = false
+    const second = world.host.runJobs().finally(() => {
+      secondDone = true
+    })
+    while (!secondDone && !(await waitingLocks(true))) await Bun.sleep(20)
+
+    await held`select pg_advisory_unlock(4243)`
+    expect([...(await first), ...(await second)]).toEqual([])
+  } finally {
+    await held`select pg_advisory_unlock_all()`
+    held.release()
+    await world.host.sql.unsafe(`
+      drop trigger hold_old_text on embeddings;
+      drop function hold_old_text();`)
+  }
+  expect(await world.host.sql`select text from embeddings where entity_id = ${doc}`).toEqual([
+    { text: "Plan\nVersion two." },
+  ])
+})
