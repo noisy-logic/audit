@@ -626,6 +626,24 @@ test("two projects of one name are told apart by their address, also when deleti
   await expect(confirm).toContainText(`/p/${second.slug} · 0 open tasks`)
 })
 
+test("a project's address and a slash in the palette offer the project itself first", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Slash first")
+  await createTask(page.request, board, unique("Slash task"))
+  await page.goto("/projects")
+  await expect(page.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible()
+  await page.locator("body").press("ControlOrMeta+k")
+  await page.getByRole("combobox", { name: "Search or run a command" }).fill(`${board.slug}/`)
+  const options = page.getByRole("option")
+  // Its tasks follow once the search answers; the project stays on top and is what Enter opens.
+  await expect(options.nth(1)).toBeVisible()
+  await expect(options.first()).toHaveAttribute("aria-selected", "true")
+  await expect(options.first()).toContainText("Project")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board$`))
+})
+
 test("the palette finds a task by its ref, and by its number inside its project", async ({
   page,
 }) => {

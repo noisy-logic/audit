@@ -132,14 +132,21 @@ export const Palette = (props: PaletteProps) => {
       keywords: project.slug === null ? [] : [project.slug],
       onSelect: () => void navigate({ href: `/p/${project.slug!}/board` }),
     }))
-    const keep = (item: CommandItem) => matchesQuery([item.label, ...(item.keywords ?? [])], words)
+    // `engineering/` or `engineering#` names a project before its tasks: the project comes first.
+    const named = /^([^\s/#]+)[/#]$/.exec(words.trim().toLowerCase())?.[1]
+    const namedItem = projectItems.find((_, index) => props.projects()[index]?.slug === named)
+    const keep = (item: CommandItem) =>
+      item !== namedItem && matchesQuery([item.label, ...(item.keywords ?? [])], words)
     return {
       /** What the page offers (inside a project: that project's actions). */
       page: pageSources()
         .flatMap((source) => source())
         .filter(keep),
       commands: props.commands().filter(keep),
-      places: [...props.places(), ...projectItems].filter(keep),
+      places: [
+        ...(namedItem === undefined ? [] : [namedItem]),
+        ...[...props.places(), ...projectItems].filter(keep),
+      ],
     }
   })
 
