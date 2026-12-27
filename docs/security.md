@@ -290,11 +290,9 @@ hostile:
   to items load with the reader's own access.
 - Text that leaves an answer (tool arguments for proposals, copies, inserts, exports, history sent
   to the model with the feature off) is the plain-Markdown text version.
-- No request goes to OpenUI or any other third party: only `@openuidev/react-lang` and
-  `@openuidev/lang-core` are used, their install script is not run (they are not trusted
-  dependencies), `OPENUI_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1` are set in the image, CI and the
-  dev shell and forced by the server at start, and the devtools widget is replaced by an empty
-  module in every build.
+- No request goes to OpenUI or any other third party: only `@openuidev/lang-core` is used, its
+  install script is not run (it is not a trusted dependency), and `OPENUI_TELEMETRY_DISABLED=1` and
+  `DO_NOT_TRACK=1` are set in the image, CI and the dev shell and forced by the server at start.
 
 ## Reporting
 

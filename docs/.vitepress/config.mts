@@ -82,6 +82,10 @@ export default defineConfig({
             text: "0004 Components: trusted packages",
             link: "/decisions/0004-components",
           },
+          {
+            text: "0005 The interface is rebuilt with SolidJS",
+            link: "/decisions/0005-interface-rebuild",
+          },
         ],
       },
     ],

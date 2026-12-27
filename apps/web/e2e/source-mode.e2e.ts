@@ -35,7 +35,7 @@ test("source mode edits the doc's Markdown and returns to live preview when the 
     await expect(page.locator(".ProseMirror").first()).toContainText("First bold line.")
     await chooseView(page, "Source")
 
-    const source = page.getByTestId("source-editor").locator(".cm-content")
+    const source = page.getByRole("textbox", { name: "Document Markdown", exact: true })
     await expect(source).toContainText("First **bold** line.")
     await source.click()
     await page.keyboard.press("ControlOrMeta+End")
@@ -68,7 +68,9 @@ test("source mode edits the doc's Markdown and returns to live preview when the 
     await chooseView(page, "Source")
     await expect(source).toContainText("Added in *source* mode")
     await setWorkspaceSourceMode(page.request, false)
-    await expect(page.getByTestId("source-editor")).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "Document Markdown", exact: true })).toHaveCount(
+      0,
+    )
     await page.getByRole("button", { name: /^View: / }).click()
     await expect(page.getByRole("menuitemradio", { name: "Source" })).toHaveCount(0)
     await page.keyboard.press("Escape")
@@ -98,7 +100,7 @@ test("edits that cannot be saved yet are kept across leaving source mode and sav
     await page.goto(`/docs/${doc.id}`)
     await expect(page.locator(".ProseMirror").first()).toContainText("Kept line.")
     await chooseView(page, "Source")
-    const source = page.getByTestId("source-editor").locator(".cm-content")
+    const source = page.getByRole("textbox", { name: "Document Markdown", exact: true })
     await expect(source).toContainText("Kept line.")
     await source.click()
     await page.keyboard.press("ControlOrMeta+End")
@@ -176,7 +178,7 @@ test("a table in source mode: edits around it leave it alone, edits to its Markd
     await page.goto(`/docs/${doc.id}`)
     await expect(page.locator(".ProseMirror").first()).toContainText("Intro line.")
     await chooseView(page, "Source")
-    const source = page.getByTestId("source-editor").locator(".cm-content")
+    const source = page.getByRole("textbox", { name: "Document Markdown", exact: true })
     await expect(source).toContainText("| 1 | 2 |")
 
     // Saved several times over: the table stays as it was.

@@ -5,7 +5,7 @@ describe("the version the pending changesets lead to", () => {
   test("is the largest bump of any @audit package, all moving together", () => {
     const bumps = [
       ...bumpsOf('---\n"@audit/server": minor\n---\n\nAdds a thing.'),
-      ...bumpsOf("---\n'@audit/ui': major\n\"@audit/web\": patch\n---\n\nBreaks a thing."),
+      ...bumpsOf("---\n'@audit/editor': major\n\"@audit/web\": patch\n---\n\nBreaks a thing."),
       ...bumpsOf("No front matter."),
     ]
     expect(bumps).toEqual(["minor", "major", "patch"])

@@ -7,7 +7,7 @@
  * source tree, so CI can run the suite against the image it is about to publish.
  */
 import { SQL } from "bun"
-import { chmod, cp, mkdtemp, symlink } from "node:fs/promises"
+import { chmod, cp, mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildComponent } from "../packages/component-sdk/src/build.ts"
@@ -82,11 +82,6 @@ const buildMail = async (out: string) => {
   const dir = await mkdtemp(join(tmpdir(), "audit-e2e-mail-"))
   await cp(join(mail, "audit-component.json"), join(dir, "audit-component.json"))
   await cp(join(mail, "migrations"), join(dir, "migrations"), { recursive: true })
-  await cp(join(mail, "src/web"), join(dir, "src/web"), { recursive: true })
-  await cp(join(mail, "src/web.tsx"), join(dir, "src/web.tsx"))
-  await cp(join(mail, "src/style.css"), join(dir, "src/style.css"))
-  // The copied web sources resolve their packages from the component's own folder.
-  await symlink(join(mail, "node_modules"), join(dir, "node_modules"))
   const cert = await Bun.file(join(mail, "test/fixtures/cert.pem")).text()
   await Bun.write(
     join(dir, "src/server.ts"),

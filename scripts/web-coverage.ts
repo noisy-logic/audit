@@ -1,7 +1,7 @@
 /**
- * Runs the web unit and component tests with coverage and fails when line or function coverage of
- * `apps/web/src/components` drops below the floor. Raise the floor when coverage grows; never
- * lower it to let a change pass.
+ * Runs the web tests with coverage and fails when line or function coverage of the browser logic
+ * every interface shares (`packages/web-core/src`) drops below the floor. Raise the floor when
+ * coverage grows; never lower it to let a change pass.
  *
  * Bun reports only the files the tests load, so a component no test imports is not counted.
  */
@@ -10,9 +10,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 /** Percentages, the measured values rounded down when the floor was last raised. */
-const FLOOR = { lines: 51, functions: 50 }
+const FLOOR = { lines: 66, functions: 60 }
 
-const SCOPE = "apps/web/src/components/"
+const SCOPE = "packages/web-core/src/"
 
 interface Tally {
   found: number
@@ -50,6 +50,7 @@ try {
       "--coverage",
       "--coverage-reporter=lcov",
       `--coverage-dir=${dir}`,
+      "packages/web-core",
       "apps/web/src",
     ],
     { stdout: "inherit", stderr: "inherit" },

@@ -1,11 +1,7 @@
 import { lingui } from "@lingui/vite-plugin"
-import { tanstackRouter } from "@tanstack/router-plugin/vite"
-import tailwindcss from "@tailwindcss/vite"
-import react from "@vitejs/plugin-react"
 import { fileURLToPath, URL } from "node:url"
 import { defineConfig, type Plugin, type ProxyOptions } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
-import { CHUNK_GROUPS, groupChunkModules, lucideIcons, splitRouteImports } from "./chunks.ts"
 import { heavyPageFiles, lazyLibraryFiles, type BuiltFile } from "./precache.ts"
 import { routePreload } from "./route-preload.ts"
 
@@ -60,14 +56,8 @@ const proxy = {
 
 export default defineConfig({
   plugins: [
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
-    react(),
-    tailwindcss(),
     ...lingui({ macroTransform: true, configPath: linguiConfigPath }),
     findLazyFiles,
-    groupChunkModules,
-    lucideIcons(),
-    splitRouteImports,
     routePreload(),
     VitePWA({
       strategies: "injectManifest",
@@ -96,19 +86,9 @@ export default defineConfig({
       },
     }),
   ],
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-      // OpenUI's devtools widget never loads, in development or in a build.
-      "@openuidev/devtools": fileURLToPath(
-        new URL("./src/components/ai/generated/devtools-stub.ts", import.meta.url),
-      ),
-    },
-  },
   build: {
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: CHUNK_GROUPS },
         // Catalogs keep their locale in the name: `check:bundle` budgets them on their own.
         chunkFileNames: ({ facadeModuleId }) => {
           const locale = facadeModuleId?.match(/\/locales\/([^/]+)\/messages\.ts$/)?.[1]

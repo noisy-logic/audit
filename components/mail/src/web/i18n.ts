@@ -3,9 +3,6 @@
  * reader's language (`host.locale`, English otherwise). `{name}` marks a value; texts with a count
  * have a `one` and an `other` form.
  */
-import { useHost } from "@audit/component-sdk/web"
-import { use, useMemo } from "react"
-
 interface Plural {
   readonly one: string
   readonly other: string
@@ -413,8 +410,6 @@ const LOADERS: Readonly<Record<"es" | "pt", () => Promise<{ readonly table: Tabl
   pt: () => import("./i18n-pt.ts"),
 }
 
-/** Tables by language once loaded; English is always there. */
-const ready = new Map<string, Table>([["en", en]])
 const loading = new Map<string, Promise<Table>>()
 
 const languageOf = (locale: string): "en" | "es" | "pt" => {
@@ -428,10 +423,7 @@ export const loadTable = (locale: string): Promise<Table> => {
   if (language === "en") return Promise.resolve(en)
   let table = loading.get(language)
   if (table === undefined) {
-    table = LOADERS[language]().then((module) => {
-      ready.set(language, module.table)
-      return module.table
-    })
+    table = LOADERS[language]().then((module) => module.table)
     loading.set(language, table)
   }
   return table
@@ -453,12 +445,6 @@ export const translator = (table: Table, locale: string): Translate => {
   }
 }
 
-/**
- * `t` in the reader's language, and that language for dates and numbers. The first page in Spanish
- * or Portuguese waits (suspends) for its table.
- */
-export const useT = (): { readonly t: Translate; readonly locale: string } => {
-  const { locale } = useHost()
-  const table = ready.get(languageOf(locale)) ?? use(loadTable(locale))
-  return useMemo(() => ({ t: translator(table, locale), locale }), [table, locale])
-}
+/** `t` in the reader's language, once its table has loaded. */
+export const translatorFor = async (locale: string): Promise<Translate> =>
+  translator(await loadTable(locale), locale)

@@ -2,30 +2,22 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "jsx": "react-jsx",
-    "types": ["vite/client", "bun"],
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+    "types": ["vite/client", "bun"]
   },
   "include": [
     "src",
-    "test",
-    "../../packages/ui/src",
     "../../packages/web-core/src",
     "../../packages/web-core/test",
     "../../packages/i18n/src",
-    "../../packages/component-sdk/src/web.ts",
-    "../../components/mail/src/web.tsx",
     "../../components/mail/src/web",
     "../../components/mail/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts",
     "vite.config.ts",
     "compress.ts",
     "compress.test.ts",
-    "chunks.ts",
+    "precache.ts",
+    "precache.test.ts",
     "route-preload.ts",
-    "chunks.test.ts",
     "route-preload.test.ts",
     "playwright.config.ts",
     "e2e"

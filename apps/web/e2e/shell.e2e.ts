@@ -9,7 +9,7 @@ interface ProjectDetail {
 
 /** The sidebar column; its width is the rail width when collapsed to icons. */
 const sidebarWidth = async (page: Page) => {
-  const box = await page.locator("[data-sidebar]").first().boundingBox()
+  const box = await page.getByRole("navigation", { name: "Primary", exact: true }).boundingBox()
   if (box === null) throw new Error("sidebar is not laid out")
   return box.width
 }

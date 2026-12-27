@@ -1,11 +1,6 @@
 /** Requests to the component's routes, their errors and the query cache keys. */
-import type { WebHost } from "@audit/component-sdk/web"
-import {
-  type InfiniteData,
-  type QueryClient,
-  useInfiniteQuery,
-  useQuery,
-} from "@tanstack/react-query"
+import type { InfiniteData, QueryClient } from "@tanstack/query-core"
+import type { MailHost } from "./host.ts"
 import type {
   Account,
   Draft,
@@ -33,7 +28,7 @@ interface ErrorBody {
   readonly error?: { readonly code?: string; readonly message?: string; readonly field?: string }
 }
 
-export const request = async <T>(host: WebHost, path: string, init?: RequestInit): Promise<T> => {
+export const request = async <T>(host: MailHost, path: string, init?: RequestInit): Promise<T> => {
   let response: Response
   try {
     response = await host.fetch(path, init)
@@ -55,7 +50,7 @@ export const request = async <T>(host: WebHost, path: string, init?: RequestInit
 }
 
 export const send = <T>(
-  host: WebHost,
+  host: MailHost,
   method: "POST" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
@@ -132,7 +127,7 @@ interface ListAnswer {
 }
 
 export const fetchList = async (
-  host: WebHost,
+  host: MailHost,
   source: ListSource,
   cursor: string | null,
 ): Promise<Page<ListRow>> => {
@@ -145,14 +140,18 @@ export const fetchList = async (
 
 export type ListData = InfiniteData<Page<ListRow>, string | null>
 
-export const useList = (host: WebHost, source: ListSource | null) =>
-  useInfiniteQuery({
-    queryKey: keys.list(source ?? { kind: "inboxes" }),
-    queryFn: ({ pageParam }) => fetchList(host, source!, pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextCursor,
-    enabled: source !== null && (source.kind !== "search" || source.text.trim() !== ""),
-  })
+/**
+ * The queries Mail's pages run, as options for the interface's query hooks: a list (paged by
+ * cursor), the accounts, folders, a message, a conversation, the drafts.
+ */
+export const listQuery = (host: MailHost, source: ListSource | null) => ({
+  queryKey: keys.list(source ?? { kind: "inboxes" }),
+  queryFn: ({ pageParam }: { readonly pageParam: string | null }) =>
+    fetchList(host, source!, pageParam),
+  initialPageParam: null as string | null,
+  getNextPageParam: (last: Page<ListRow>) => last.nextCursor,
+  enabled: source !== null && (source.kind !== "search" || source.text.trim() !== ""),
+})
 
 export interface Limits {
   readonly attachmentBytes: number
@@ -165,52 +164,72 @@ export interface AccountsAnswer {
   readonly limits: Limits
 }
 
-export const useAccounts = (host: WebHost) =>
-  useQuery({
-    queryKey: keys.accounts,
-    queryFn: () => request<AccountsAnswer>(host, "/accounts"),
-  })
+export const accountsQuery = (host: MailHost) => ({
+  queryKey: keys.accounts,
+  queryFn: () => request<AccountsAnswer>(host, "/accounts"),
+})
 
-export const useFolders = (host: WebHost, accountId: string) =>
-  useQuery({
-    queryKey: keys.folders(accountId),
-    queryFn: async () =>
-      (await request<{ folders: ReadonlyArray<Folder> }>(host, `/accounts/${accountId}/folders`))
-        .folders,
-    // No account yet (the first visit): nothing to ask for.
-    enabled: accountId !== "",
-  })
+export const foldersQuery = (host: MailHost, accountId: string) => ({
+  queryKey: keys.folders(accountId),
+  queryFn: async () =>
+    (await request<{ folders: ReadonlyArray<Folder> }>(host, `/accounts/${accountId}/folders`))
+      .folders,
+  // No account yet (the first visit): nothing to ask for.
+  enabled: accountId !== "",
+})
 
-export const useMessage = (host: WebHost, id: string, images: boolean) =>
-  useQuery({
-    queryKey: keys.message(id, images),
-    queryFn: async () =>
-      (await request<{ message: Message }>(host, `/messages/${id}${images ? "?images=allow" : ""}`))
-        .message,
-  })
+export const messageQuery = (host: MailHost, id: string, images: boolean) => ({
+  queryKey: keys.message(id, images),
+  queryFn: async () =>
+    (await request<{ message: Message }>(host, `/messages/${id}${images ? "?images=allow" : ""}`))
+      .message,
+})
 
-export const useThread = (host: WebHost, id: string) =>
-  useQuery({
-    queryKey: keys.thread(id),
-    queryFn: () => request<Thread>(host, `/threads/${id}`),
-    // A single message open in the reader has no conversation to load.
-    enabled: id !== "",
-  })
+export const threadQuery = (host: MailHost, id: string) => ({
+  queryKey: keys.thread(id),
+  queryFn: () => request<Thread>(host, `/threads/${id}`),
+  // A single message open in the reader has no conversation to load.
+  enabled: id !== "",
+})
 
-export const useDrafts = (host: WebHost) =>
-  useQuery({
-    queryKey: keys.drafts,
-    queryFn: async () => (await request<{ drafts: ReadonlyArray<Draft> }>(host, "/drafts")).drafts,
-  })
+export const draftsQuery = (host: MailHost) => ({
+  queryKey: keys.drafts,
+  queryFn: async () => (await request<{ drafts: ReadonlyArray<Draft> }>(host, "/drafts")).drafts,
+})
 
-export const useDraft = (host: WebHost, id: string) =>
-  useQuery({
-    queryKey: keys.draft(id),
-    queryFn: async () => (await request<{ draft: Draft }>(host, `/drafts/${id}`)).draft,
-  })
+export const draftQuery = (host: MailHost, id: string) => ({
+  queryKey: keys.draft(id),
+  queryFn: async () => (await request<{ draft: Draft }>(host, `/drafts/${id}`)).draft,
+})
 
-export const unreadCount = async (host: WebHost): Promise<number> =>
+export const unreadCount = async (host: MailHost): Promise<number> =>
   (await request<{ count: number }>(host, "/unread")).count
+
+/** Unread mail in every inbox, for the badge and "All inboxes". */
+export const unreadQuery = (host: MailHost) => ({
+  queryKey: keys.unread,
+  queryFn: () => unreadCount(host),
+})
+
+/** Someone mail was exchanged with, suggested in a recipient field. */
+export interface Contact {
+  readonly name: string
+  readonly address: string
+}
+
+/** Suggestions for what is typed in a recipient field (debounce `text` first). */
+export const contactsQuery = (host: MailHost, text: string) => ({
+  queryKey: keys.contacts(text),
+  queryFn: async () =>
+    (
+      await request<{ contacts: ReadonlyArray<Contact> }>(
+        host,
+        `/contacts?q=${encodeURIComponent(text)}&limit=8`,
+      )
+    ).contacts,
+  enabled: text.length > 0,
+  staleTime: 60_000,
+})
 
 /** Every cached list, with a function applied to each of its rows (`null` drops the row). */
 export const updateLists = (

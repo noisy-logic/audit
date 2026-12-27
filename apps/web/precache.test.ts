@@ -21,17 +21,17 @@ const css = (importedCss: string[], importedAssets: string[] = []) => ({
 const lib = (name: string) => `/repo/node_modules/.bun/${name}/node_modules/${name}/index.js`
 
 const files: BuiltFile[] = [
-  chunk("assets/index.js", "/repo/apps/web/src/main.tsx", {
+  chunk("assets/index.js", "/repo/apps/web/src/main.ts", {
     isEntry: true,
-    imports: ["assets/react.js"],
+    imports: ["assets/framework.js"],
     dynamicImports: ["assets/docs-page.js"],
     ...css(["assets/index.css"], ["assets/inter.woff2"]),
   }),
-  chunk("assets/react.js", lib("react")),
+  chunk("assets/framework.js", lib("solid-js")),
   // An app route loaded on demand: precached, with its own static imports.
   chunk("assets/docs-page.js", "/repo/apps/web/src/routes/docs.tsx", {
     isDynamicEntry: true,
-    imports: ["assets/react.js", "assets/shared-vendor.js"],
+    imports: ["assets/framework.js", "assets/shared-vendor.js"],
     dynamicImports: ["assets/katex.js", "assets/katex-css.js", "assets/mermaid.js"],
   }),
   chunk("assets/shared-vendor.js", lib("dayjs")),
@@ -78,8 +78,6 @@ describe("heavy pages", () => {
     [
       sized("assets/index.js", 500_000, { isEntry: true, imports: ["assets/vendor.js"] }),
       sized("assets/vendor.js", 300_000),
-      sized("assets/app-1.js", 400_000, { imports: ["assets/kit-1.js"] }),
-      sized("assets/kit-1.js", 150_000),
       sized("assets/rich-text.js", 640_000, { isDynamicEntry: true }),
       sized("assets/graph.js", 440_000, { isDynamicEntry: true }),
       sized("assets/calendar-page.js", 60_000, { isDynamicEntry: true }),

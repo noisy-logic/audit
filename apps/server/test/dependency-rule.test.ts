@@ -14,8 +14,8 @@
  * - `packages/editor`, `packages/genui` and `packages/i18n` are libraries shared by the web and the
  *   server: no `@audit/*` package and no runtime (`bun`, `node:*`, `Bun.`). Their own tests are not
  *   scanned.
- * - `packages/web-core` is the browser logic every interface shares: no interface framework (React,
- *   Solid, their bindings and the kits built on them), no app or kit package, no runtime. Its own
+ * - `packages/web-core` is the browser logic every interface shares: no interface framework
+ *   (Solid, its bindings and the kits built on them), no app or kit package, no runtime. Its own
  *   tests are not scanned.
  */
 import { describe, expect, test } from "bun:test"
@@ -116,19 +116,11 @@ const sharedLibrary = allowOnly(
 
 const isTestFile = (path: string): boolean => /\.test\.[cm]?[jt]sx?$/.test(path)
 
-/** A package named after an interface framework: `react-dom`, `@tanstack/solid-query`, `lucide-react`… */
-const FRAMEWORK_NAME = /(?:^|[/@-])(?:react|solid)(?:$|[/-])/
+/** A package named after the interface framework: `solid-js`, `@tanstack/solid-query`, `lucide-solid`… */
+const FRAMEWORK_NAME = /(?:^|[/@-])solid(?:$|[/-])/
 
-/** Interface packages whose names do not say so: kits, toasts, drag and drop, the app's own. */
-const INTERFACE_PACKAGES = [
-  "@audit/ui",
-  "@audit/web",
-  "@base-ui",
-  "@dnd-kit",
-  "@kobalte",
-  "cmdk",
-  "sonner",
-]
+/** Interface packages whose names do not say so: the kit, drag and drop, the app's own. */
+const INTERFACE_PACKAGES = ["@audit/kit", "@audit/web", "@dnd-kit", "@kobalte"]
 
 /** Browser logic shared by the interfaces: no framework, no interface package, no runtime. */
 const frameworkFree = (specifier: string, target: string | undefined): string | undefined =>
@@ -284,8 +276,11 @@ const withTypeImportsAsValues = (text: string): string =>
 /** `import("x")` in a type position (`typeof import("x")`), which no transpiler reports. */
 const IMPORT_CALL = /\bimport\s*\(\s*(["'`])([^"'`$\n]+)\1\s*\)/g
 
-/** `import(expr)` or `require(expr)` whose specifier is computed and so cannot be checked. */
-const COMPUTED_IMPORT = /\b(?:import|require)\s*\(\s*(?!(["'`])[^"'`$\n]*\1\s*\))/
+/**
+ * `import(expr)` or `require(expr)` whose specifier is computed and so cannot be checked. A word
+ * after a hyphen or a dot is not a call of its own ("re-import (.zip)" in a label, `x.require(`).
+ */
+const COMPUTED_IMPORT = /(?<![\w$.-])(?:import|require)\s*\(\s*(?!(["'`])[^"'`$\n]*\1\s*\))/
 
 /** Every specifier `text` imports: static, side-effect, re-export, type-only, `require`, dynamic. */
 const specifiersOf = (text: string, file: string): ReadonlyArray<string> => {
@@ -456,16 +451,14 @@ describe("layer dependency rule", () => {
   test("the shared web logic stays free of every interface framework", () => {
     const file = join(root, "packages/web-core/src/probe.ts")
     const source = [
-      `import { useEffect } from "react"`,
-      `import { createRoot } from "react-dom/client"`,
       `import { createSignal } from "solid-js"`,
-      `import { useQuery } from "@tanstack/react-query"`,
+      `import { render } from "solid-js/web"`,
       `import { createQuery } from "@tanstack/solid-query"`,
-      `import { useLingui } from "@lingui/react/macro"`,
-      `import { Button } from "@audit/ui/button.tsx"`,
-      `import { toast } from "sonner"`,
-      `import { Plus } from "lucide-react"`,
-      `import { DndContext } from "@dnd-kit/core"`,
+      `import { useLingui } from "@lingui/solid/macro"`,
+      `import { Button } from "@audit/kit/button.tsx"`,
+      `import { Dialog } from "@kobalte/core/dialog"`,
+      `import { Plus } from "lucide-solid"`,
+      `import { DragDropProvider } from "@dnd-kit/solid"`,
       `import { file } from "bun"`,
       `import { QueryClient } from "@tanstack/query-core"`,
       `import { t } from "@lingui/core/macro"`,
@@ -475,17 +468,15 @@ describe("layer dependency rule", () => {
       `import { store } from "./store.ts"`,
     ].join("\n")
     expect(violationsIn(scopeNamed("web-core"), file, source)).toEqual([
-      "@audit/ui/button.tsx",
-      "@dnd-kit/core",
-      "@lingui/react/macro",
-      "@tanstack/react-query",
+      "@audit/kit/button.tsx",
+      "@dnd-kit/solid",
+      "@kobalte/core/dialog",
+      "@lingui/solid/macro",
       "@tanstack/solid-query",
       "bun",
-      "lucide-react",
-      "react",
-      "react-dom/client",
+      "lucide-solid",
       "solid-js",
-      "sonner",
+      "solid-js/web",
     ])
   })
 })

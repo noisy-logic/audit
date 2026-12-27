@@ -24,7 +24,7 @@ test("a card dragged to another column stays there after reload", async ({ page 
   const card = todo.getByRole("button", { name: title, exact: true })
   // `has` locators resolve inside each candidate card, so anchor the title match at the page.
   const handle = todo
-    .locator("[id^='board-card-']")
+    .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: title, exact: true }) })
     .getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
   await expect(card).toBeVisible()
@@ -161,7 +161,7 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
   await add.press("Enter")
   const todo = page.getByRole("region", { name: "To do", exact: true })
   const card = todo
-    .locator("[id^='board-card-']")
+    .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: title, exact: true }) })
   const grip = card.getByRole("button", { name: /^Drag [A-Z]+-\d+$/ })
   const gripName = (await grip.getAttribute("aria-label")) ?? ""
@@ -200,7 +200,9 @@ test("a comment link opens the task at that comment, on its page and in the side
   const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
   await add.fill(unique("Discussed"))
   await add.press("Enter")
-  await expect(page.locator("[id^='board-card-']")).toHaveCount(1)
+  await expect(
+    page.getByRole("region", { name: "To do", exact: true }).getByRole("listitem"),
+  ).toHaveCount(1)
   const task = await api<{ readonly id: string }>(
     page.request,
     "GET",
@@ -277,7 +279,7 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   await expect(third).toBeVisible()
 
   // Only one card title and its own controls are in the tab order.
-  const cards = page.locator("[id^='board-card-']")
+  const cards = page.getByRole("main").getByRole("listitem")
   await expect(cards.locator('[data-card-title][tabindex="0"]')).toHaveCount(1)
   await expect(cards.locator('[data-grip][tabindex="0"]')).toHaveCount(1)
 

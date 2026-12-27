@@ -12,35 +12,9 @@
   "license": "Apache-2.0",
   "engines": { "audit": ">=2.1.0 <4" },
   "server": "dist/server.js",
-  "web": "web.js",
-  "style": "style.css",
   "migrations": "migrations",
   "permissions": ["network", "secrets", "notifications"],
   "contributes": {
-    "navigation": [
-      { "page": "/", "label": { "en": "Mail", "es": "Correo", "pt-BR": "E-mail" }, "icon": "mail" }
-    ],
-    "pages": [
-      {
-        "path": "/",
-        "title": { "en": "Mail", "es": "Correo", "pt-BR": "E-mail" },
-        "layout": "full"
-      },
-      {
-        "path": "/thread/:threadId",
-        "title": { "en": "Conversation", "es": "Conversación", "pt-BR": "Conversa" },
-        "layout": "full"
-      },
-      {
-        "path": "/compose/:draftId",
-        "title": { "en": "New message", "es": "Mensaje nuevo", "pt-BR": "Nova mensagem" },
-        "layout": "full"
-      },
-      {
-        "path": "/accounts",
-        "title": { "en": "Mail accounts", "es": "Cuentas de correo", "pt-BR": "Contas de e-mail" }
-      }
-    ],
     "search": { "title": { "en": "Mail", "es": "Correo", "pt-BR": "E-mail" } }
   }
 }

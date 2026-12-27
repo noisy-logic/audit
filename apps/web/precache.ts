@@ -82,9 +82,8 @@ export interface SizedChunk extends BuiltChunk {
 
 /**
  * Large chunks only some pages load (the editor engine, the source editor, the graph): left to the
- * worker's runtime cache, so a first visit does not download them all after the page. What every
- * screen loads (the entry and the `app`, `public` and `kit` groups, see `chunks.ts`) and their
- * imports stay precached, however large.
+ * worker's runtime cache, so a first visit does not download them all after the page. What the
+ * entry loads stays precached, however large.
  */
 export const heavyPageFiles = (
   bundle: Readonly<Record<string, BuiltFile>>,
@@ -99,7 +98,7 @@ export const heavyPageFiles = (
     for (const next of byName.get(name)?.imports ?? []) visit(next)
   }
   for (const chunk of chunks) {
-    if (chunk.isEntry || /^assets\/(?:app|public|kit)-/.test(chunk.fileName)) visit(chunk.fileName)
+    if (chunk.isEntry) visit(chunk.fileName)
   }
   return new Set(
     chunks

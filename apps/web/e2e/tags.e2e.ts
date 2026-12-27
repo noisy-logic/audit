@@ -72,7 +72,7 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
     await page.goto(`/tags?tag=${area}`)
     // Scoped to the page: the sidebar lists the doc under Recents too.
     await expect(
-      page.locator("#main").getByRole("link", { name: docTitle, exact: true }),
+      page.getByRole("main").getByRole("link", { name: docTitle, exact: true }),
     ).toBeVisible({
       timeout: 2000,
     })
@@ -83,7 +83,7 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
     "aria-current",
     "page",
   )
-  await page.locator("#main").getByRole("link", { name: docTitle, exact: true }).click()
+  await page.getByRole("main").getByRole("link", { name: docTitle, exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/docs/${doc.id}`))
 
   // The board's tag filter keeps only the tagged task, and stays in the URL.

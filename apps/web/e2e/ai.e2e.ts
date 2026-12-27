@@ -47,12 +47,12 @@ test("the assistant proposes a task and approving it adds the task to the board"
     // Configure the mock as the workspace's OpenAI-compatible provider.
     const providerName = unique("Mock provider")
     await page.goto("/admin/ai")
-    await page.locator("#aiProviderKind").click()
+    await page.getByRole("combobox", { name: "Kind", exact: true }).click()
     await page.getByRole("option", { name: "OpenAI-compatible", exact: true }).click()
-    await page.locator("#aiProviderName").fill(providerName)
-    await page.locator("#aiProviderBaseUrl").fill(`${mock.url}/v1`)
-    await page.locator("#aiProviderApiKey").fill(PROVIDER_KEY)
-    await page.locator("#aiProviderChatModel").fill("mock-chat")
+    await page.getByLabel("Name", { exact: true }).fill(providerName)
+    await page.getByLabel("Base URL (optional)", { exact: true }).fill(`${mock.url}/v1`)
+    await page.getByLabel("API key", { exact: true }).fill(PROVIDER_KEY)
+    await page.getByLabel("Chat model", { exact: true }).fill("mock-chat")
     await page.getByRole("button", { name: "Add provider", exact: true }).click()
     await expect(page.getByText("Provider added", { exact: true })).toBeVisible()
 
