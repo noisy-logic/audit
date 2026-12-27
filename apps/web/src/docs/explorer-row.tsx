@@ -83,7 +83,8 @@ export const ExplorerRow = (props: { index: number; context: RowContext }) => {
         style={{
           top: `${props.index * context.rowHeight()}px`,
           height: `${context.rowHeight()}px`,
-          "padding-inline-start": `${6 + current().depth * 14}px`,
+          // A narrow step, as in Obsidian: a name eight folders deep keeps room to be read.
+          "padding-inline-start": `${6 + current().depth * 10}px`,
         }}
         onFocus={(event) => {
           if (event.target !== event.currentTarget || context.selection().focus === id()) return
