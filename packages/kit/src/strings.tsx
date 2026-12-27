@@ -41,6 +41,8 @@ export const defaultStrings = {
   previousMonth: "Previous month",
   nextMonth: "Next month",
   invalidDate: (example: string) => `Enter a date like ${example}`,
+  invalidDateKept: (saved: string, example: string) =>
+    `Not a date, so it stays ${saved}. Enter a date like ${example}`,
   invalidTime: "Enter a time like 14:30",
   from: "From",
   to: "To",

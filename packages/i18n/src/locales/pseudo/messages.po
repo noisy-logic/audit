@@ -7042,6 +7042,10 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+#: ../../apps/web/src/kit-strings.ts
+msgid "Not a date, so it stays {saved}. Enter a date like {example}"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Not configured"

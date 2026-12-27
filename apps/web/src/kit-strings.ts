@@ -40,6 +40,8 @@ export const kitStrings = (): KitStrings => ({
   previousMonth: t`Previous month`,
   nextMonth: t`Next month`,
   invalidDate: (example) => t`Enter a date like ${example}`,
+  invalidDateKept: (saved, example) =>
+    t`Not a date, so it stays ${saved}. Enter a date like ${example}`,
   invalidTime: t`Enter a time like 14:30`,
   from: t`From`,
   to: t`To`,

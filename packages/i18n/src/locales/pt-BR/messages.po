@@ -7146,6 +7146,10 @@ msgstr "Ninguém encontrado."
 msgid "None"
 msgstr "Nenhum"
 
+#: ../../apps/web/src/kit-strings.ts
+msgid "Not a date, so it stays {saved}. Enter a date like {example}"
+msgstr "Não é uma data, então continua {saved}. Digite uma data como {example}"
+
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Not configured"

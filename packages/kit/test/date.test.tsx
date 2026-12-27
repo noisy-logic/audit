@@ -74,6 +74,32 @@ describe("parseDate", () => {
     expect(parseDate("Sat", "en", today)).toBe("2027-01-02")
     expect(parseDate("viernes", "es", today)).toBe("2027-01-01")
     expect(parseDate("sexta", "pt-BR", today)).toBe("2027-01-01")
+    expect(parseDate("next friday", "en", today)).toBe("2027-01-01")
+    expect(parseDate("this Fri", "en", today)).toBe("2027-01-01")
+    expect(parseDate("el próximo viernes", "es", today)).toBe("2027-01-01")
+    expect(parseDate("viernes que viene", "es", today)).toBe("2027-01-01")
+    expect(parseDate("na próxima sexta", "pt-BR", today)).toBe("2027-01-01")
+    expect(parseDate("next week", "en", today)).toBe("2027-01-02")
+    expect(parseDate("next month", "en", "2027-01-31")).toBe("2027-02-28")
+    expect(parseDate("next", "en", today)).toBeNull()
+  })
+
+  test("a two-digit year after a month's name is this century's", () => {
+    expect(parseDate("3 mar 25", "en")).toBe("2025-03-03")
+    expect(parseDate("Jan 30 27", "en-US")).toBe("2027-01-30")
+    expect(parseDate("3 mar. 27", "es")).toBe("2027-03-03")
+  })
+
+  test("a number over 12 can only be the day; otherwise numbers follow the reader's order", () => {
+    const today = "2026-12-26"
+    expect(parseDate("30/01/2027", "en", today)).toBe("2027-01-30")
+    expect(parseDate("30.1.27", "en-US", today)).toBe("2027-01-30")
+    expect(parseDate("1/30/2027", "pt-BR", today)).toBe("2027-01-30")
+    expect(parseDate("30/01", "en", today)).toBe("2027-01-30")
+    expect(parseDate("13/13/2027", "en", today)).toBeNull()
+    expect(parseDate("1.2.2027", "en", today, "de-DE")).toBe("2027-02-01")
+    expect(parseDate("1.2.2027", "en", today, "en-US")).toBe("2027-01-02")
+    expect(parseDate("2027.01.30", "en", today)).toBe("2027-01-30")
   })
 
   test("the example a refused date offers is today's, in the locale's numbers", () => {
@@ -161,6 +187,27 @@ describe("DateField and Calendar", () => {
     await user.tab()
     expect(validity).toEqual([false, true, false])
     expect(input.getAttribute("aria-invalid")).toBe("true")
+  })
+
+  test("text that is not a date says the saved date stays, as the field no longer shows it", async () => {
+    const [date, setDate] = createSignal("2027-01-22")
+    const { screen, user } = render(() => (
+      <DateField
+        label="Due date"
+        value={date()}
+        onChange={setDate}
+        display={(iso) => (iso === "2027-01-22" ? "January 22, 2027" : iso)}
+      />
+    ))
+    const input = screen.getByRole("textbox", { name: "Due date" })
+    await user.clear(input)
+    await user.type(input, "someday")
+    await user.tab()
+    expect(date()).toBe("2027-01-22")
+    expect(input.getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByText(/^Not a date, so it stays January 22, 2027\./).id).toBe(
+      input.getAttribute("aria-describedby") ?? "",
+    )
   })
 
   test("a range whose end comes first is an error on the end", () => {
