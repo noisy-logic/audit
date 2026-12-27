@@ -198,6 +198,42 @@ that existed before it was installed, so the handler must be idempotent.
 - `host.references.from` and `to`, and `host.tags.of`, read links and tags as a person may see
   them.
 
+### Read many items and links at once
+
+For a view over the whole workspace (a map of links, a report), these read core's and other
+components' items as one person may see them. An item they may not read is left out of every
+answer and counted nowhere, so no page, cap or error tells it apart from one that does not exist.
+
+- `host.items.types()` lists the item types registered now, core's and those of the components
+  that run, each with its `componentId` (`null` for core's) and whether it is a `container`,
+  `linkable` and `searchable`. A disabled component's types are not among them.
+- `host.items.list(userId, query)` pages through the live items of `types` (1 to 100) the person
+  may read, most recently changed first: `projectId`, `under` (a folder or another container, at
+  any depth), `tag` (with the tags under it), `updatedFrom` and `updatedTo` narrow it; `limit` is
+  1 to 5,000 (500 by default). Each item comes with its `href`, `startsAt` (an event's start) and
+  `updatedAt`. Pass the answer's `next` back as `after` for the next page; `null` means no more.
+- `host.items.describe(userId, itemIds)` reads up to 5,000 items the same way, by id.
+- `host.references.page(userId, { itemIds, among?, after?, limit? })` reads the links from or to
+  up to 5,000 items whose both ends the person may read, once per source, target and kind, up to
+  50,000 a page (10,000 by default), with `next` as above. Each end is checked once however many
+  links reach it, so 100,000 links of 5,000 items take two calls. With `among: true` it reads only
+  the links whose both ends are among `itemIds`, which only those are checked for: the edges of a
+  graph whose nodes you already have.
+- `host.tags.items(userId, paths, limit)` lists the items carrying exactly one of `paths` (at most
+  100), each once per tag, most recently changed first, at most `limit` (1 to 5,000).
+
+```ts
+const { items } = await host.items.list(userId, { types: ["doc", "task"], projectId, limit: 2000 })
+let after: string | null = null
+do {
+  const page = await host.references.page(userId, { itemIds: items.map((i) => i.id), after })
+  links.push(...page.references)
+  after = page.next
+} while (after !== null)
+```
+
+The [graph](graph.md) is built on these.
+
 Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByRef`, `list`,
 `columns`, `create`, `update`, `move`, `comment`, `link`), `host.docs` (`get`, `content`,
 `paragraph`, `create`, `rename`, `edit`, `editParagraph`, `comment`, `unlinkedMentions`,

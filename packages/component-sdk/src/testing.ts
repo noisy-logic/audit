@@ -929,6 +929,82 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
             projectId: null,
           }
     },
+    /** In memory: its own declared types, the only ones it holds items of. */
+    types: async () =>
+      io(async () =>
+        (contributes.itemTypes ?? []).map((type) => ({
+          type: type.name,
+          componentId: id,
+          container: type.container ?? false,
+          linkable: type.linkable ?? true,
+          searchable: type.searchable ?? false,
+        })),
+      ),
+    /** In memory: its own items the person reads, by `types`, `under` and change time. */
+    list: async (userId: string, query: Parameters<ServerHost["items"]["list"]>[1]) => {
+      const limit = query.limit ?? 500
+      const under = (item: TestItem): boolean => {
+        const parent = item.parentId === null ? undefined : itemStore.get(item.parentId)
+        return parent !== undefined && (parent.id === query.under || under(parent))
+      }
+      const readable = new Set(await items.readable(userId, [...itemStore.keys()]))
+      const [afterAt, afterId] = query.after?.split("_") ?? []
+      const matching = [...itemStore.values()]
+        .filter(
+          (item) =>
+            readable.has(item.id) &&
+            query.types.includes(item.type) &&
+            query.projectId === undefined &&
+            query.tag === undefined &&
+            (query.under === undefined || under(item)) &&
+            (query.updatedFrom === undefined || item.updatedAt >= query.updatedFrom) &&
+            (query.updatedTo === undefined || item.updatedAt < query.updatedTo) &&
+            (afterAt === undefined ||
+              item.updatedAt.toISOString() < afterAt ||
+              (item.updatedAt.toISOString() === afterAt && item.id < (afterId ?? ""))),
+        )
+        .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? 1 : -1))
+      const page = matching.slice(0, limit)
+      const last = page.at(-1)
+      return {
+        items: await items.describe(
+          userId,
+          page.map((item) => item.id),
+        ),
+        next:
+          matching.length > limit && last !== undefined
+            ? `${last.updatedAt.toISOString()}_${last.id}`
+            : null,
+      }
+    },
+    /** In memory: its own items the person reads, with the routes its item types give. */
+    describe: async (userId: string, itemIds: ReadonlyArray<string>) => {
+      const readable = await items.readable(userId, itemIds)
+      const found = readable.flatMap((itemId) => {
+        const item = itemStore.get(itemId)
+        return item === undefined ? [] : [item]
+      })
+      const routed = new Map<string, { href: string | null; startsAt?: Date | string }>()
+      for (const type of new Set(found.map((item) => item.type))) {
+        const impl = itemTypes.get(type)
+        if (impl === undefined) continue
+        const ids = found.filter((item) => item.type === type).map((item) => item.id)
+        for (const route of await impl.routes(ids)) routed.set(route.id, route)
+      }
+      return found.map((item) => {
+        const route = routed.get(item.id)
+        return {
+          id: item.id,
+          type: item.type,
+          title: item.title,
+          parentId: item.parentId,
+          projectId: null,
+          href: route?.href ?? null,
+          startsAt: route?.startsAt === undefined ? null : new Date(route.startsAt),
+          updatedAt: item.updatedAt,
+        }
+      })
+    },
     /** In memory: its creator, its grantees, and everyone unless it is restricted. */
     readable: async (userId: string, itemIds: ReadonlyArray<string>) =>
       io(async () =>
@@ -1804,9 +1880,18 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         ),
       to: async (userId, itemIds) =>
         io(async () => (record("references", "to", userId, [itemIds]), [] as Array<ItemReference>)),
+      page: async (userId, query) =>
+        io(
+          async () => (
+            record("references", "page", userId, [query]),
+            { references: [], next: null }
+          ),
+        ),
     },
     tags: {
       of: async (userId, itemIds) => io(async () => (record("tags", "of", userId, [itemIds]), {})),
+      items: async (userId, paths, limit) =>
+        io(async () => (record("tags", "items", userId, [paths, limit]), [])),
     },
     tasks,
     docs,

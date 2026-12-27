@@ -760,6 +760,54 @@ export interface ItemSummary {
   readonly projectId: string | null
 }
 
+/** An item as a person may see it, with where it opens: what `items.list` and `describe` answer. */
+export interface ItemDescription extends ItemSummary {
+  /** The app path it opens at; `null` when it has no page of its own. */
+  readonly href: string | null
+  /** When a dated item takes place (an event's start); `null` for anything else. */
+  readonly startsAt: Date | null
+  /** When it last changed. */
+  readonly updatedAt: Date
+}
+
+/** Which items `items.list` answers: the live ones matching every condition given. */
+export interface ItemQuery {
+  /** 1 to 100 types: core's (`doc`, `task`, …) and components' (`<id>:<name>`). */
+  readonly types: ReadonlyArray<string>
+  readonly projectId?: string
+  /** Under this item (a folder, a project), at any depth. */
+  readonly under?: string
+  /** Carrying this tag or one under it: `area` keeps `area/ops` too. Case and a `#` are ignored. */
+  readonly tag?: string
+  /** Changed in `[updatedFrom, updatedTo)`. */
+  readonly updatedFrom?: Date
+  readonly updatedTo?: Date
+  /** The `next` of the page before; `null` or absent for the first page. */
+  readonly after?: string | null
+  /** 1 to 5,000 per page; 500 when not given. */
+  readonly limit?: number
+}
+
+/** One page of `items.list`. */
+export interface ItemPage {
+  readonly items: ReadonlyArray<ItemDescription>
+  /** What to pass as `after` for the next page; `null` after the last. */
+  readonly next: string | null
+}
+
+/** A registered item type, core's or a running component's. */
+export interface ItemTypeInfo {
+  /** `doc`, `task`, …, or a component's `<id>:<name>` (or its bare name). */
+  readonly type: string
+  /** The component that owns it; `null` for core's. */
+  readonly componentId: string | null
+  /** Grants on it flow down to the items under it. */
+  readonly container: boolean
+  /** Links may point at it. */
+  readonly linkable: boolean
+  readonly searchable: boolean
+}
+
 /** An item's text as `host.items.text` reads it. */
 export interface ItemText {
   readonly id: string
@@ -794,6 +842,25 @@ export interface ItemTextSection {
 export interface ItemsService {
   /** The implementation of a declared item type (`contributes.itemTypes`), by its own name. */
   readonly define: (type: string, impl: ItemTypeImpl) => void
+  /**
+   * The item types registered now: core's and those of the components that run. A disabled
+   * component's types are not among them, and nobody sees their items meanwhile.
+   */
+  readonly types: () => Promise<ReadonlyArray<ItemTypeInfo>>
+  /**
+   * The live items the person may read that match `query` (any type, core's and components'),
+   * most recently changed first, a page at a time: pass `next` back as `after` until it is `null`.
+   * An item they may not read is not counted anywhere, so a page tells nothing of it.
+   */
+  readonly list: (userId: string, query: ItemQuery) => Promise<ItemPage>
+  /**
+   * The live items among `itemIds` (at most 5,000) the person may read, with where each opens;
+   * the others are left out, as if they did not exist.
+   */
+  readonly describe: (
+    userId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<ItemDescription>>
   /**
    * A new item of one of its types, under `parentId` (a project or one of its containers) or in a
    * project. Returns its id. Runs as `as`, who needs the right to create there. Search indexes
@@ -993,6 +1060,34 @@ export interface ReferencesService {
     userId: string,
     itemIds: ReadonlyArray<string>,
   ) => Promise<ReadonlyArray<ItemReference>>
+  /**
+   * References between items from or to any of `itemIds` (at most 5,000) whose both ends are live
+   * and the person may read, once per source, target and kind, a page at a time: up to `limit`
+   * (1 to 50,000, 10,000 when not given) by source, target and kind; pass `next` back as `after`
+   * until it is `null`. For reading many links at once (every link of a few thousand items).
+   * With `among`, only the links whose both ends are among `itemIds`: the links of a graph whose
+   * nodes are known, read faster.
+   */
+  readonly page: (
+    userId: string,
+    query: {
+      readonly itemIds: ReadonlyArray<string>
+      readonly among?: boolean
+      readonly after?: string | null
+      readonly limit?: number
+    },
+  ) => Promise<ItemReferencePage>
+}
+
+/** One page of `references.page`. */
+export interface ItemReferencePage {
+  readonly references: ReadonlyArray<{
+    readonly sourceId: string
+    readonly targetId: string
+    readonly kind: string
+  }>
+  /** What to pass as `after` for the next page; `null` after the last. */
+  readonly next: string | null
 }
 
 export interface TagsService {
@@ -1001,6 +1096,15 @@ export interface TagsService {
     userId: string,
     itemIds: ReadonlyArray<string>,
   ) => Promise<Readonly<Record<string, ReadonlyArray<string>>>>
+  /**
+   * Live items the person may read carrying exactly one of `paths` (at most 100), most recently
+   * changed first, at most `limit` (1 to 5,000): each item once per tag it carries.
+   */
+  readonly items: (
+    userId: string,
+    paths: ReadonlyArray<string>,
+    limit: number,
+  ) => Promise<ReadonlyArray<{ readonly itemId: string; readonly path: string }>>
 }
 
 export interface TaskSummary {

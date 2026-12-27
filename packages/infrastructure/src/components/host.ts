@@ -49,8 +49,11 @@ import {
   getProjectFor,
   getTask,
   grantDelegation,
+  itemDescriptions,
   itemDetailsOf,
   itemFor,
+  itemList,
+  itemReferencePage,
   itemReferences,
   itemScan,
   itemTexts,
@@ -66,6 +69,8 @@ import {
   postMessageFor,
   projectChannelFor,
   readableItems,
+  taggedItems,
+  visibleItemTypes,
   recentMessagesFor,
   renameDocFor,
   revokeDelegation,
@@ -619,6 +624,11 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       from: { readonly userId: string } | { readonly teamId: string },
     ) => exec(as(acting, revokeItem.execute({ itemId: itemId as EntityId, from: from as never }))),
     get: (userId: string, itemId: string) => exec(itemFor(userId, itemId)),
+    types: () => exec(visibleItemTypes),
+    list: (userId: string, query: Parameters<ServerHost["items"]["list"]>[1]) =>
+      exec(itemList(userId, query)),
+    describe: (userId: string, itemIds: ReadonlyArray<string>) =>
+      exec(itemDescriptions(userId, itemIds)),
     readable: (userId: string, itemIds: ReadonlyArray<string>) =>
       exec(readableItems(userId, itemIds)),
     text: async (itemIds: ReadonlyArray<string>) => {
@@ -1208,8 +1218,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       ...setReferences(direct),
       from: (userId, itemIds) => run(itemReferences(userId, itemIds, "from")),
       to: (userId, itemIds) => run(itemReferences(userId, itemIds, "to")),
+      page: (userId, query) => run(itemReferencePage(userId, query)),
     },
-    tags: { of: (userId, itemIds) => run(itemTags(userId, itemIds)) },
+    tags: {
+      of: (userId, itemIds) => run(itemTags(userId, itemIds)),
+      items: (userId, paths, limit) => run(taggedItems(userId, paths, limit)),
+    },
     tasks: tasksService(direct),
     docs: docsService(direct),
     chat: chatService(direct),
