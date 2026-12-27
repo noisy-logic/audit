@@ -27,6 +27,8 @@ export interface ComposerProps extends EditorContext {
   readonly onSend: (doc: RichDoc) => Promise<unknown> | void
   /** Where the unsent text is kept (`channel:<id>`, `thread:<id>`). */
   readonly draftKey?: string
+  /** The text it starts with when no draft is kept (a message edited in place). */
+  readonly initial?: RichDoc | null
   /** Someone is typing; called at most every two seconds. */
   readonly onTyping?: () => void
   /** Escape in an empty box (closing a thread, say). */
@@ -35,8 +37,25 @@ export interface ComposerProps extends EditorContext {
   readonly autofocus?: boolean
   /** More buttons beside Attach and Send. */
   readonly actions?: JSX.Element
-  /** The editor once it exists, for the screen's own commands (edit the last message…). */
+  /** The editor once it exists, for the screen's own commands. */
   readonly onReady?: (editor: Editor) => void
+  /**
+   * The screen's own keys (`ArrowUp` to edit the last message…), before the composer's; skipped
+   * while a picker is open. Return `true` when used.
+   */
+  readonly keys?: Readonly<Record<string, (editor: Editor) => boolean>>
+}
+
+type Keys = Readonly<Record<string, (editor: Editor) => boolean>>
+
+/** The composer's keys with the screen's tried first on the same key. */
+const withScreenKeys = (screen: Keys, own: Keys): Keys => {
+  const merged: Record<string, (editor: Editor) => boolean> = { ...own }
+  for (const [key, run] of Object.entries(screen)) {
+    const fallback = own[key]
+    merged[key] = (editor) => run(editor) || (fallback?.(editor) ?? false)
+  }
+  return merged
 }
 
 export const Composer = (props: ComposerProps) => {
@@ -48,6 +67,24 @@ export const Composer = (props: ComposerProps) => {
   let picker: HTMLInputElement | undefined
   let typedAt = 0
   onCleanup(() => saver.close())
+
+  const attach = (files: ReadonlyArray<File>) => {
+    const upload = props.upload
+    if (upload === undefined) return
+    for (const file of files) {
+      upload(file).then(
+        (ref) => {
+          if (editor !== undefined && !editor.isDestroyed) insertUploadedFile(editor, ref)
+        },
+        () =>
+          toast({
+            tone: "error",
+            title: t`The file could not be uploaded.`,
+            description: file.name,
+          }),
+      )
+    }
+  }
 
   const send = async () => {
     if (editor === undefined || sending() || props.disabled === true) return
@@ -66,16 +103,34 @@ export const Composer = (props: ComposerProps) => {
   }
 
   return (
-    <div class="flex items-end gap-1">
+    // Files dropped on the buttons join the message too; the text takes its own drops.
+    <div
+      class="flex items-end gap-1"
+      onDragOver={(event) => {
+        if (props.upload !== undefined && event.dataTransfer?.types.includes("Files") === true)
+          event.preventDefault()
+      }}
+      onDrop={(event) => {
+        if (event.defaultPrevented || props.upload === undefined || props.disabled === true) return
+        const files = [...(event.dataTransfer?.files ?? [])]
+        if (files.length === 0) return
+        event.preventDefault()
+        attach(files)
+      }}
+    >
       <div class="min-w-0 flex-1">
         <EditorSurface
           {...props}
           variant="compact"
-          content={draftKey === undefined ? null : (readDraft(draftKey) ?? null)}
+          content={
+            (draftKey === undefined ? undefined : readDraft(draftKey)) ??
+            untrack(() => props.initial) ??
+            null
+          }
           editable={props.disabled !== true}
           class="max-h-60 min-h-9 overflow-y-auto px-3 py-2"
           autofocus={props.autofocus === true ? "end" : false}
-          keys={{
+          keys={withScreenKeys(untrack(() => props.keys) ?? {}, {
             Enter: () => {
               void send()
               return true
@@ -89,7 +144,7 @@ export const Composer = (props: ComposerProps) => {
               props.onEscape()
               return true
             },
-          }}
+          })}
           onReady={(created) => {
             editor = created
             setBlank(created.isEmpty)
@@ -106,8 +161,8 @@ export const Composer = (props: ComposerProps) => {
           }}
         />
       </div>
-      <Show when={props.upload}>
-        {(upload) => (
+      <Show when={props.upload !== undefined}>
+        {
           <>
             <input
               ref={(element) => (picker = element)}
@@ -119,30 +174,17 @@ export const Composer = (props: ComposerProps) => {
               onChange={(event) => {
                 const files = [...(event.currentTarget.files ?? [])]
                 event.currentTarget.value = ""
-                for (const file of files) {
-                  upload()(file).then(
-                    (ref) => {
-                      if (editor !== undefined && !editor.isDestroyed)
-                        insertUploadedFile(editor, ref)
-                    },
-                    () =>
-                      toast({
-                        tone: "error",
-                        title: t`The file could not be uploaded.`,
-                        description: file.name,
-                      }),
-                  )
-                }
+                attach(files)
               }}
             />
             <IconButton
               icon={Paperclip}
-              label={t`Attach a file`}
+              label={t`Attach file`}
               disabled={props.disabled}
               onClick={() => picker?.click()}
             />
           </>
-        )}
+        }
       </Show>
       {props.actions}
       <IconButton
