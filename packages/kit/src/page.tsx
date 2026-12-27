@@ -278,11 +278,31 @@ const Switcher = (props: {
   })
   const isCurrent = (sibling: Sibling) =>
     sibling.label === props.current.label && sibling.code === props.current.code
+  const [open, setOpen] = createSignal(false)
+  let list: HTMLUListElement | undefined
+  // In the search: Enter opens the first project listed, Escape closes at once, typed text or
+  // not (ahead of the field's own Escape, which would only clear it).
+  const keys = (event: KeyboardEvent) => {
+    if (!(event.target instanceof HTMLInputElement)) return
+    if (event.key === "Enter") {
+      event.preventDefault()
+      list?.querySelector("a")?.click()
+    } else if (event.key === "Escape") {
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+    }
+  }
   return (
     <Popover
       placement="bottom-start"
       label={props.label}
       class="w-switcher p-1.5"
+      open={open()}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setQuery("")
+      }}
       trigger={(trigger) => (
         <button
           {...trigger}
@@ -294,14 +314,19 @@ const Switcher = (props: {
         </button>
       )}
     >
-      <SearchField
-        size="sm"
-        value={query()}
-        onValueChange={setQuery}
-        aria-label={strings.search}
-        placeholder={strings.search}
-      />
-      <ul class="mt-1.5 flex max-h-72 flex-col overflow-y-auto">
+      <div
+        ref={(element) => element.addEventListener("keydown", keys, { capture: true })}
+        class="contents"
+      >
+        <SearchField
+          size="sm"
+          value={query()}
+          onValueChange={setQuery}
+          aria-label={strings.search}
+          placeholder={strings.search}
+        />
+      </div>
+      <ul ref={list} class="mt-1.5 flex max-h-72 flex-col overflow-y-auto">
         <For
           each={shown()}
           fallback={<li class="px-2 py-1.5 text-base text-fg-subtle">{strings.noResults}</li>}
@@ -310,6 +335,7 @@ const Switcher = (props: {
             <li>
               <a
                 href={sibling.href}
+                onClick={() => setOpen(false)}
                 aria-label={
                   sibling.code === undefined ? undefined : `${sibling.code} ${sibling.label}`
                 }

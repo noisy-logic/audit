@@ -86,6 +86,42 @@ describe("Breadcrumbs", () => {
       "ENG Engineering",
     ])
   })
+
+  test("in the switcher, Enter opens the one project found and Escape closes with text typed", async () => {
+    const opened: Array<string> = []
+    const { screen, user } = render(() => (
+      <Breadcrumbs
+        type={{ label: "Projects", href: "#projects" }}
+        object="Engineering"
+        siblings={[
+          { id: "eng", label: "Engineering", href: "#eng" },
+          { id: "mkt", label: "Marketing", href: "#mkt" },
+        ]}
+        switchLabel="Switch project"
+      />
+    ))
+    const follow = (event: MouseEvent) => {
+      if (!(event.target instanceof HTMLAnchorElement)) return
+      event.preventDefault()
+      opened.push(event.target.getAttribute("href") ?? "")
+    }
+    document.addEventListener("click", follow)
+    const trigger = screen.getByRole("button", { name: "Switch project" })
+    await user.click(trigger)
+    await settle()
+    await user.keyboard("mark{Enter}")
+    expect(opened).toEqual(["#mkt"])
+    await settle()
+    expect(screen.queryByRole("dialog", { name: "Switch project" })).toBeNull()
+
+    await user.click(trigger)
+    await settle()
+    await user.keyboard("eng{Escape}")
+    await settle()
+    expect(screen.queryByRole("dialog", { name: "Switch project" })).toBeNull()
+    expectFocus(trigger)
+    document.removeEventListener("click", follow)
+  })
 })
 
 describe("Toast", () => {
