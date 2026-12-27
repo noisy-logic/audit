@@ -24,6 +24,7 @@ import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
 import { Route as AppAdminAccessRouteImport } from './routes/_app.admin.access'
 import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
 import { Route as AppAdminBrandingRouteImport } from './routes/_app.admin.branding'
+import { Route as AppAdminComponentsRouteImport } from './routes/_app.admin.components'
 import { Route as AppAdminEmailRouteImport } from './routes/_app.admin.email'
 import { Route as AppAdminInvitesRouteImport } from './routes/_app.admin.invites'
 import { Route as AppAdminMaintenanceRouteImport } from './routes/_app.admin.maintenance'
@@ -47,6 +48,7 @@ import { Route as AppTTaskIdRouteImport } from './routes/_app.t.$taskId'
 import { Route as AppAdminXComponentRouteImport } from './routes/_app.admin.x.$component'
 import { Route as AppPSlugBoardRouteImport } from './routes/_app.p.$slug.board'
 import { Route as AppPSlugListRouteImport } from './routes/_app.p.$slug.list'
+import { Route as AppPSlugSettingsRouteImport } from './routes/_app.p.$slug.settings'
 import { Route as AppSettingsXComponentRouteImport } from './routes/_app.settings.x.$component'
 import { Route as AppXComponentSplatRouteImport } from './routes/_app.x.$component.$'
 import { Route as AppPSlugTNumberRouteImport } from './routes/_app.p.$slug.t.$number'
@@ -124,6 +126,11 @@ const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
 const AppAdminBrandingRoute = AppAdminBrandingRouteImport.update({
   id: '/admin/branding',
   path: '/admin/branding',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminComponentsRoute = AppAdminComponentsRouteImport.update({
+  id: '/admin/components',
+  path: '/admin/components',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminEmailRoute = AppAdminEmailRouteImport.update({
@@ -242,6 +249,11 @@ const AppPSlugListRoute = AppPSlugListRouteImport.update({
   path: '/list',
   getParentRoute: () => AppPSlugRoute,
 } as any)
+const AppPSlugSettingsRoute = AppPSlugSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppPSlugRoute,
+} as any)
 const AppSettingsXComponentRoute = AppSettingsXComponentRouteImport.update({
   id: '/settings/x/$component',
   path: '/settings/x/$component',
@@ -277,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/admin/access': typeof AppAdminAccessRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/components': typeof AppAdminComponentsRoute
   '/admin/email': typeof AppAdminEmailRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/maintenance': typeof AppAdminMaintenanceRoute
@@ -301,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
+  '/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/settings/x/$component': typeof AppSettingsXComponentRoute
   '/x/$component/$': typeof AppXComponentSplatRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
@@ -320,6 +334,7 @@ export interface FileRoutesByTo {
   '/admin/access': typeof AppAdminAccessRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/components': typeof AppAdminComponentsRoute
   '/admin/email': typeof AppAdminEmailRoute
   '/admin/invites': typeof AppAdminInvitesRoute
   '/admin/maintenance': typeof AppAdminMaintenanceRoute
@@ -344,6 +359,7 @@ export interface FileRoutesByTo {
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
+  '/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/settings/x/$component': typeof AppSettingsXComponentRoute
   '/x/$component/$': typeof AppXComponentSplatRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
@@ -365,6 +381,7 @@ export interface FileRoutesById {
   '/_app/admin/access': typeof AppAdminAccessRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/branding': typeof AppAdminBrandingRoute
+  '/_app/admin/components': typeof AppAdminComponentsRoute
   '/_app/admin/email': typeof AppAdminEmailRoute
   '/_app/admin/invites': typeof AppAdminInvitesRoute
   '/_app/admin/maintenance': typeof AppAdminMaintenanceRoute
@@ -389,6 +406,7 @@ export interface FileRoutesById {
   '/_app/admin/x/$component': typeof AppAdminXComponentRoute
   '/_app/p/$slug/board': typeof AppPSlugBoardRoute
   '/_app/p/$slug/list': typeof AppPSlugListRoute
+  '/_app/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/_app/settings/x/$component': typeof AppSettingsXComponentRoute
   '/_app/x/$component/$': typeof AppXComponentSplatRoute
   '/_app/p/$slug/t/$number': typeof AppPSlugTNumberRoute
@@ -410,6 +428,7 @@ export interface FileRouteTypes {
     | '/admin/access'
     | '/admin/audit'
     | '/admin/branding'
+    | '/admin/components'
     | '/admin/email'
     | '/admin/invites'
     | '/admin/maintenance'
@@ -434,6 +453,7 @@ export interface FileRouteTypes {
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
+    | '/p/$slug/settings'
     | '/settings/x/$component'
     | '/x/$component/$'
     | '/p/$slug/t/$number'
@@ -453,6 +473,7 @@ export interface FileRouteTypes {
     | '/admin/access'
     | '/admin/audit'
     | '/admin/branding'
+    | '/admin/components'
     | '/admin/email'
     | '/admin/invites'
     | '/admin/maintenance'
@@ -477,6 +498,7 @@ export interface FileRouteTypes {
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
+    | '/p/$slug/settings'
     | '/settings/x/$component'
     | '/x/$component/$'
     | '/p/$slug/t/$number'
@@ -497,6 +519,7 @@ export interface FileRouteTypes {
     | '/_app/admin/access'
     | '/_app/admin/audit'
     | '/_app/admin/branding'
+    | '/_app/admin/components'
     | '/_app/admin/email'
     | '/_app/admin/invites'
     | '/_app/admin/maintenance'
@@ -521,6 +544,7 @@ export interface FileRouteTypes {
     | '/_app/admin/x/$component'
     | '/_app/p/$slug/board'
     | '/_app/p/$slug/list'
+    | '/_app/p/$slug/settings'
     | '/_app/settings/x/$component'
     | '/_app/x/$component/$'
     | '/_app/p/$slug/t/$number'
@@ -643,6 +667,13 @@ declare module '@tanstack/solid-router' {
       path: '/admin/branding'
       fullPath: '/admin/branding'
       preLoaderRoute: typeof AppAdminBrandingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/components': {
+      id: '/_app/admin/components'
+      path: '/admin/components'
+      fullPath: '/admin/components'
+      preLoaderRoute: typeof AppAdminComponentsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/admin/email': {
@@ -806,6 +837,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppPSlugListRouteImport
       parentRoute: typeof AppPSlugRoute
     }
+    '/_app/p/$slug/settings': {
+      id: '/_app/p/$slug/settings'
+      path: '/settings'
+      fullPath: '/p/$slug/settings'
+      preLoaderRoute: typeof AppPSlugSettingsRouteImport
+      parentRoute: typeof AppPSlugRoute
+    }
     '/_app/settings/x/$component': {
       id: '/_app/settings/x/$component'
       path: '/settings/x/$component'
@@ -840,6 +878,7 @@ declare module '@tanstack/solid-router' {
 interface AppPSlugRouteChildren {
   AppPSlugBoardRoute: typeof AppPSlugBoardRoute
   AppPSlugListRoute: typeof AppPSlugListRoute
+  AppPSlugSettingsRoute: typeof AppPSlugSettingsRoute
   AppPSlugTNumberRoute: typeof AppPSlugTNumberRoute
   AppPSlugXComponentViewRoute: typeof AppPSlugXComponentViewRoute
 }
@@ -847,6 +886,7 @@ interface AppPSlugRouteChildren {
 const AppPSlugRouteChildren: AppPSlugRouteChildren = {
   AppPSlugBoardRoute: AppPSlugBoardRoute,
   AppPSlugListRoute: AppPSlugListRoute,
+  AppPSlugSettingsRoute: AppPSlugSettingsRoute,
   AppPSlugTNumberRoute: AppPSlugTNumberRoute,
   AppPSlugXComponentViewRoute: AppPSlugXComponentViewRoute,
 }
@@ -862,6 +902,7 @@ interface AppRouteChildren {
   AppAdminAccessRoute: typeof AppAdminAccessRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminBrandingRoute: typeof AppAdminBrandingRoute
+  AppAdminComponentsRoute: typeof AppAdminComponentsRoute
   AppAdminEmailRoute: typeof AppAdminEmailRoute
   AppAdminInvitesRoute: typeof AppAdminInvitesRoute
   AppAdminMaintenanceRoute: typeof AppAdminMaintenanceRoute
@@ -895,6 +936,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminAccessRoute: AppAdminAccessRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminBrandingRoute: AppAdminBrandingRoute,
+  AppAdminComponentsRoute: AppAdminComponentsRoute,
   AppAdminEmailRoute: AppAdminEmailRoute,
   AppAdminInvitesRoute: AppAdminInvitesRoute,
   AppAdminMaintenanceRoute: AppAdminMaintenanceRoute,
