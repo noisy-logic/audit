@@ -209,6 +209,8 @@ export const MessageChanged = Schema.TaggedStruct("MessageChanged", {
   ...base,
   channelId: ChannelId,
   messageId: MessageId,
+  /** The thread the message replies in, so a timeline patches the root's reply count. */
+  threadRootId: Schema.optionalKey(Schema.NullOr(MessageId)),
   kind: Schema.Literals([
     "created",
     "edited",

@@ -883,6 +883,7 @@ const postMessageRun = (input: Schema.Schema.Type<typeof PostMessageInput>, chan
       version: 1,
       channelId,
       messageId,
+      threadRootId: root?.id ?? null,
       kind: root === null ? "created" : "thread_reply",
     })
     return yield* loadMessage(messageId, userId)
@@ -979,6 +980,7 @@ export const editMessage = Command.make("message.edit", {
         version,
         channelId: message.channelId as ChannelId,
         messageId: input.messageId,
+        threadRootId: message.threadRootId,
         kind: "edited",
       })
       return yield* loadMessage(input.messageId, userId)
@@ -1036,6 +1038,7 @@ export const deleteMessage = Command.make("message.delete", {
         version,
         channelId: message.channelId as ChannelId,
         messageId: input.messageId,
+        threadRootId: message.threadRootId,
         kind: "deleted",
       })
       return yield* loadMessage(input.messageId, userId)
@@ -1056,6 +1059,7 @@ const reactionEvent = (
     version: message.version,
     channelId: message.channelId as ChannelId,
     messageId,
+    threadRootId: message.threadRootId,
     kind: "reaction_changed",
   })
 
@@ -1146,6 +1150,7 @@ const pinOrUnpin = (messageId: MessageId, pin: boolean) =>
       version: message.version,
       channelId: message.channelId as ChannelId,
       messageId,
+      threadRootId: message.threadRootId,
       kind: pin ? "pinned" : "unpinned",
     })
     return yield* loadMessage(messageId, userId)
