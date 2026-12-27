@@ -16,12 +16,21 @@ export interface LiveDocumentsShape {
    * runs in a transaction of its own.
    */
   readonly updateLinks: (docId: DocId, edit: LiveEdit, actor: UserActor) => Effect.Effect<void>
+  /**
+   * Stores the live session's edits now instead of after the save delay, so a version taken next
+   * holds what its editors just typed. Call it outside a transaction: the store opens its own.
+   */
+  readonly flush: (docId: DocId) => Effect.Effect<void>
 }
 
 /** Docs open in the collaboration server. Without a collaboration server, none are open. */
 export const LiveDocuments = Context.Reference<LiveDocumentsShape>(
   "@audit/application/LiveDocuments",
   {
-    defaultValue: () => ({ isOpen: () => false, updateLinks: () => Effect.void }),
+    defaultValue: () => ({
+      isOpen: () => false,
+      updateLinks: () => Effect.void,
+      flush: () => Effect.void,
+    }),
   },
 )

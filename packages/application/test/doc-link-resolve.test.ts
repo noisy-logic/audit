@@ -194,6 +194,7 @@ describe("doc.link.resolve", () => {
     const calls: Array<{ docId: DocId; edit: LiveEdit; committed: boolean }> = []
     const live = {
       isOpen: (docId: DocId) => docId === notes,
+      flush: () => Effect.void,
       updateLinks: (docId: DocId, edit: LiveEdit) =>
         Effect.promise(async () => {
           // The command has committed: the stored doc already links the target.

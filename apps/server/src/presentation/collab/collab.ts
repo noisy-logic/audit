@@ -100,6 +100,8 @@ export interface Collab {
    * saves it as `actor`. Does nothing when the doc is not open.
    */
   readonly updateLinks: (docId: DocId, edit: LiveEdit, actor: UserActor) => Promise<void>
+  /** Stores the doc's live edits now, if it is open, and waits for every running store. */
+  readonly flush: (docId: DocId) => Promise<void>
 }
 
 /** Errors that mean this user's edits can never be saved, so retrying the store cannot help. */
@@ -494,5 +496,12 @@ export const createCollab = (options: CollabOptions): Collab => {
     documentsCount: () => hocuspocus.getDocumentsCount(),
     isOpen: (docId) => hocuspocus.documents.has(`doc:${docId}`),
     updateLinks: applyLinks,
+    async flush(docId) {
+      const debounced = `onStoreDocument-doc:${docId}`
+      if (hocuspocus.debouncer.isDebounced(debounced))
+        await Promise.allSettled([hocuspocus.debouncer.executeNow(debounced)])
+      // A store already running for it lands first too.
+      await Promise.allSettled(pendingStores)
+    },
   }
 }

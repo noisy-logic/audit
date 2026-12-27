@@ -284,6 +284,31 @@ describe("collab", () => {
   )
 
   test(
+    "a version named right after an edit holds the edit, before the store delay",
+    async () => {
+      const writer = connect(editorCookie)
+      const reader = connect(viewerCookie)
+      expect((await writer.outcome).ok).toBe(true)
+      expect((await reader.outcome).ok).toBe(true)
+      append(writer.doc, "typed-just-now")
+      // The server holds it once another session has it; the store waits 2 s more.
+      await waitFor(() => text(reader.doc).includes("typed-just-now"), "edit reaches the server")
+      const created = await fetch(`${origin}/api/docs/${docId}/versions`, {
+        method: "POST",
+        headers: { cookie: ownerCookie, origin, "content-type": "application/json" },
+        body: JSON.stringify({ label: "right after typing" }),
+      })
+      expect(created.status).toBe(200)
+      const version = (await created.json()) as { id: string }
+      const read = await fetch(`${origin}/api/docs/${docId}/versions/${version.id}`, {
+        headers: { cookie: ownerCookie, origin },
+      })
+      expect(JSON.stringify(await read.json())).toContain("typed-just-now")
+    },
+    TIMEOUT,
+  )
+
+  test(
     "an external image written through raw Yjs is dropped from live sessions and storage",
     async () => {
       const writer = connect(editorCookie)
@@ -497,6 +522,7 @@ describe("collab", () => {
           Effect.provideService(LiveDocuments, {
             isOpen: (open) => open !== id,
             updateLinks: () => Effect.void,
+            flush: () => Effect.void,
           }),
         ),
       )
