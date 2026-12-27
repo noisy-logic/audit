@@ -31,6 +31,7 @@ msgstr ""
 #~ msgid "(done)"
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "(edited)"
 msgstr ""
@@ -43,9 +44,9 @@ msgstr ""
 #~ msgid "(unread)"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
-#~ msgid "(you)"
-#~ msgstr ""
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "(you)"
+msgstr ""
 
 #. placeholder {0}: data().waiting
 #: ../../apps/web/src/store/component-events.tsx
@@ -102,7 +103,11 @@ msgstr ""
 msgid "{0, plural, one {# late} other {# late}}"
 msgstr ""
 
+#. placeholder {0}: data().members.length
+#. placeholder {0}: props.header.members.length
 #. placeholder {0}: props.members.length
+#: ../../apps/web/src/chat/admin-channel.tsx
+#: ../../apps/web/src/chat/conversation-header.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 msgid "{0, plural, one {# member} other {# members}}"
 msgstr ""
@@ -129,8 +134,8 @@ msgstr ""
 
 #. placeholder {0}: waiting.length
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "{0, plural, one {# new message} other {# new messages}}"
-#~ msgstr ""
+msgid "{0, plural, one {# new message} other {# new messages}}"
+msgstr ""
 
 #. placeholder {0}: props.unread
 #: ../../apps/web/src/home/home-rows.tsx
@@ -314,9 +319,9 @@ msgstr ""
 
 #. placeholder {0}: reaction.emoji
 #. placeholder {1}: reaction.count
-#: ../../apps/web/src/components/chat/message-item.tsx
-#~ msgid "{0} {1}"
-#~ msgstr ""
+#: ../../apps/web/src/chat/message-row.tsx
+msgid "{0} {1}"
+msgstr ""
 
 #. placeholder {0}: reaction.emoji
 #. placeholder {1}: reaction.count
@@ -445,17 +450,17 @@ msgstr ""
 #~ msgid "{0} members"
 #~ msgstr ""
 
-#. placeholder {0}: channel.mentions
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#~ msgid "{0} mentions"
-#~ msgstr ""
+#. placeholder {0}: props.channel.mentions
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "{0} mentions"
+msgstr ""
 
 #. placeholder {0}: below()
 #. placeholder {0}: thread.unreadReplies
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "{0} new"
-#~ msgstr ""
+msgid "{0} new"
+msgstr ""
 
 #. placeholder {0}: fresh.length
 #: ../../apps/web/src/components/chat/channel-view.tsx
@@ -558,14 +563,14 @@ msgstr ""
 #~ msgid "{0} removed"
 #~ msgstr ""
 
-#. placeholder {0}: message.replyCount
-#. placeholder {0}: replies.length
+#. placeholder {0}: props.message.replyCount
+#. placeholder {0}: replyCount()
 #. placeholder {0}: thread.root.replyCount
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#~ msgid "{0} replies"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-lists.tsx
+#: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "{0} replies"
+msgstr ""
 
 #. placeholder {0}: grant.restrictedChildren
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -621,8 +626,8 @@ msgstr ""
 
 #. placeholder {0}: props.channel.unread
 #: ../../apps/web/src/chat/channel-list.tsx
-#~ msgid "{0} unread"
-#~ msgstr ""
+msgid "{0} unread"
+msgstr ""
 
 #. placeholder {0}: channel.unread
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -631,8 +636,8 @@ msgstr ""
 
 #. placeholder {0}: threadsUnread.data ?? 0
 #: ../../apps/web/src/chat/channel-list.tsx
-#~ msgid "{0} unread replies"
-#~ msgstr ""
+msgid "{0} unread replies"
+msgstr ""
 
 #. placeholder {0}: keyOf(active)
 #. placeholder {1}: columnName(droppedRef.current)
@@ -700,8 +705,8 @@ msgstr ""
 
 #. placeholder {0}: props.name
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "{0}, not sent yet"
-#~ msgstr ""
+msgid "{0}, not sent yet"
+msgstr ""
 
 #. placeholder {0}: kindText(kind)
 #. placeholder {1}: channel.label
@@ -1104,8 +1109,8 @@ msgstr ""
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/chat/thread-panel.tsx
-#~ msgid "1 reply"
-#~ msgstr ""
+msgid "1 reply"
+msgstr ""
 
 #: ../../apps/web/src/components/graph/local-graph-pane.tsx
 #~ msgid "1 step"
@@ -1287,9 +1292,9 @@ msgstr ""
 msgid "A version could not be saved first, so your changes are not saved yet. They are kept; retrying…"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
-#~ msgid "About"
-#~ msgstr ""
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "About"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #~ msgid "Accent color"
@@ -1421,6 +1426,7 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/admin/teams-page.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/docs/doc-properties.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
@@ -1539,8 +1545,8 @@ msgid "Add passkey"
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Add people"
-#~ msgstr ""
+msgid "Add people"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Add people after creating it."
@@ -1558,9 +1564,9 @@ msgstr ""
 #~ msgid "Add provider"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#~ msgid "Add reaction"
-#~ msgstr ""
+#: ../../apps/web/src/chat/message-row.tsx
+msgid "Add reaction"
+msgstr ""
 
 #: ../../apps/web/src/components/task-panel/subtasks.tsx
 #~ msgid "Add subtask"
@@ -1766,6 +1772,7 @@ msgstr ""
 #~ msgid "All folders"
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "All messages"
 msgstr ""
@@ -1903,8 +1910,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Anyone in the workspace can find and join it."
-#~ msgstr ""
+msgid "Anyone in the workspace can find and join it."
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Anyone with the link"
@@ -1976,6 +1983,7 @@ msgstr ""
 #~ msgid "archive"
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/inbox/inbox-row.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../web-core/src/actions/chat.ts
@@ -1984,7 +1992,9 @@ msgstr ""
 msgid "Archive"
 msgstr ""
 
+#. placeholder {0}: channel().name
 #. placeholder {0}: channel.name
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Archive “{0}”?"
 msgstr ""
@@ -2002,9 +2012,9 @@ msgstr ""
 #~ msgid "Archive a notification with E to clear it from your inbox; it stays here."
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Archive channel"
-#~ msgstr ""
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "Archive channel"
+msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Archive or delete"
@@ -2428,6 +2438,7 @@ msgid "Blocks"
 msgstr ""
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/search/search-labels.ts
 #: ../../apps/web/src/shell/shortcuts-help.tsx
@@ -2499,6 +2510,9 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/chat/admin-channel.tsx
+#: ../../apps/web/src/chat/channel-screen.tsx
+#: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/components/component-page.tsx
 #: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/docs/docs-breadcrumb.tsx
@@ -2522,11 +2536,10 @@ msgstr ""
 #~ msgid "Broken at sequence {0}."
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#: ../../apps/web/src/routes/_app._chat.chat.index.tsx
-#~ msgid "Browse channels"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-list.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Browse channels"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #~ msgid "Browse projects"
@@ -2623,6 +2636,7 @@ msgstr ""
 #: ../../apps/web/src/board/board-dialogs.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/docs/comments/comments-view.tsx
 #: ../../apps/web/src/docs/doc-properties.tsx
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -2805,6 +2819,7 @@ msgstr ""
 msgid "Channel"
 msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Channel archived"
 msgstr ""
@@ -2822,22 +2837,27 @@ msgstr ""
 #~ msgid "Channel summary"
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Channel unarchived"
 msgstr ""
 
+#: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/search/search-labels.ts
 msgid "Channels"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Channels are where a team talks about one subject."
-#~ msgstr ""
+msgid "Channels are where a team talks about one subject."
+msgstr ""
 
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #~ msgid "Channels are where your team talks about a topic. Join one or start your own."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/channel-screen.tsx
+#: ../../apps/web/src/chat/chat-index.tsx
+#: ../../apps/web/src/chat/chat-lists.tsx
 #: ../web-core/src/navigation.ts
 msgid "Chat"
 msgstr ""
@@ -2943,9 +2963,9 @@ msgstr ""
 msgid "Choose .zip file"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Choose a board"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Choose a board"
+msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Choose a conversation"
@@ -2986,6 +3006,7 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "Choose a project"
 msgstr ""
 
@@ -3106,9 +3127,9 @@ msgstr ""
 #~ msgid "Close a thread or the details panel"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
-#~ msgid "Close details"
-#~ msgstr ""
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "Close details"
+msgstr ""
 
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Close find"
@@ -3139,9 +3160,9 @@ msgstr ""
 #~ msgid "Close the assistant"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#~ msgid "Close thread"
-#~ msgstr ""
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Close thread"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Closed"
@@ -3543,22 +3564,22 @@ msgstr ""
 msgid "Continue your description…"
 msgstr ""
 
-#: ../../apps/web/src/components/ai/assistant-panel.tsx
-#~ msgid "Conversation"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-screen.tsx
+msgid "Conversation"
+msgstr ""
 
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/conversation-header.tsx
-#~ msgid "Conversation actions"
-#~ msgstr ""
+msgid "Conversation actions"
+msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Conversation deleted."
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/channel-list.tsx
-#~ msgid "Conversations"
-#~ msgstr ""
+msgid "Conversations"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Conversations unused for longer than this are deleted, with their messages."
@@ -3889,11 +3910,9 @@ msgstr ""
 #~ msgid "Create calendar"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#: ../../apps/web/src/routes/_app._chat.chat.index.tsx
-#~ msgid "Create channel"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Create channel"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
@@ -3962,15 +3981,16 @@ msgstr ""
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Create task"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Create task from message"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Create task from message"
+msgstr ""
 
 #: ../../apps/web/src/admin/teams-page.tsx
 msgid "Create team"
@@ -4406,13 +4426,12 @@ msgid "Deselect"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "design-review"
-#~ msgstr ""
+msgid "design-review"
+msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
-#: ../../apps/web/src/routes/_app.admin.audit.tsx
-#~ msgid "Details"
-#~ msgstr ""
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "Details"
+msgstr ""
 
 #. placeholder {0}: event.action
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -4420,8 +4439,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Details saved"
-#~ msgstr ""
+msgid "Details saved"
+msgstr ""
 
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Device"
@@ -4459,6 +4478,7 @@ msgstr ""
 #~ msgid "Direct message: only the two of you can see it."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "Direct messages"
 msgstr ""
@@ -4467,6 +4487,7 @@ msgstr ""
 #~ msgid "Direct messages cannot be renamed."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "Discard"
@@ -4506,8 +4527,8 @@ msgid "Doc compaction"
 msgstr ""
 
 #: ../../apps/web/src/chat/thread-panel.tsx
-#~ msgid "Doc created"
-#~ msgstr ""
+msgid "Doc created"
+msgstr ""
 
 #: ../web-core/src/actions/docs.ts
 #~ msgid "Doc deleted"
@@ -4644,9 +4665,9 @@ msgstr ""
 msgid "Download your data"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#~ msgid "Draft"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "Draft"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #~ msgid "Draft a reply"
@@ -4689,9 +4710,9 @@ msgstr ""
 #~ msgid "Drop cancelled."
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/file-drop.tsx
-#~ msgid "Drop files to attach them to your message"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-screen.tsx
+msgid "Drop files to attach them to your message"
+msgstr ""
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #~ msgid "Drop to open below"
@@ -4808,9 +4829,9 @@ msgstr ""
 #~ msgid "Edit event"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#~ msgid "Edit message"
-#~ msgstr ""
+#: ../../apps/web/src/chat/message-row.tsx
+msgid "Edit message"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Edit provider"
@@ -5037,8 +5058,8 @@ msgid "Enter one of the backup codes you saved."
 msgstr ""
 
 #: ../../apps/web/src/chat/message-row.tsx
-#~ msgid "Enter saves · Escape cancels"
-#~ msgstr ""
+msgid "Enter saves · Escape cancels"
+msgstr ""
 
 #: ../../apps/web/src/routes/login.tsx
 #~ msgid "Enter the 6-digit code from your authenticator app, or a backup code."
@@ -5479,9 +5500,9 @@ msgstr ""
 #~ msgid "Filter by…"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#~ msgid "Filter conversations"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "Filter conversations"
+msgstr ""
 
 #: ../../apps/web/src/docs/explorer.tsx
 msgid "Filter documents"
@@ -5504,8 +5525,8 @@ msgid "Find"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Find a channel"
-#~ msgstr ""
+msgid "Find a channel"
+msgstr ""
 
 #: ../../apps/web/src/docs/quick-switcher.tsx
 msgid "Find a document"
@@ -5616,13 +5637,13 @@ msgstr ""
 msgid "Folders"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#~ msgid "Follow"
-#~ msgstr ""
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Follow"
+msgstr ""
 
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#~ msgid "Following"
-#~ msgstr ""
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Following"
+msgstr ""
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "For every member: whether they can sign in after the switch, and how."
@@ -5738,8 +5759,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Give the channel a name."
-#~ msgstr ""
+msgid "Give the channel a name."
+msgstr ""
 
 #: ../../apps/web/src/board/column-dialog.tsx
 msgid "Give the column a name."
@@ -5782,8 +5803,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "Go to Chat"
-#~ msgstr ""
+msgid "Go to Chat"
+msgstr ""
 
 #: ../../apps/web/src/docs/empty-pane.tsx
 msgid "Go to file"
@@ -6503,8 +6524,8 @@ msgid "It installed but did not start."
 msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "It is private and you are not in it, or it no longer exists."
-#~ msgstr ""
+msgid "It is private and you are not in it, or it no longer exists."
+msgstr ""
 
 #: ../../apps/web/src/components/docs/doc-editor-pane.tsx
 #~ msgid "It may be private, or it no longer exists."
@@ -6695,9 +6716,9 @@ msgstr ""
 msgid "Its web module opens notifications of kind \"{foreign}\", which its manifest does not declare."
 msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Join"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Join"
+msgstr ""
 
 #. placeholder {0}: preview.data.workspaceName
 #: ../../apps/web/src/sign-in.tsx
@@ -6705,17 +6726,17 @@ msgid "Join {0}"
 msgstr ""
 
 #. placeholder {0}: channel.name
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Join #{0}"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Join #{0}"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #~ msgid "Join a public channel to see its messages."
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-view.tsx
-#~ msgid "Join channel"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-screen.tsx
+msgid "Join channel"
+msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "Join the workspace"
@@ -6746,12 +6767,12 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "Jump to new messages"
-#~ msgstr ""
+msgid "Jump to new messages"
+msgstr ""
 
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "Jump to newest"
-#~ msgstr ""
+msgid "Jump to newest"
+msgstr ""
 
 #: ../../apps/web/src/components/docs/daily-note.tsx
 #~ msgid "Keep a shared project daily note"
@@ -6889,12 +6910,12 @@ msgstr ""
 msgid "Last error: {0}"
 msgstr ""
 
-#. placeholder {0}: formatMessageTime(message.lastReplyAt, i18n.locale, "short", timeZone)
-#. placeholder {0}: formatMessageTime(thread.lastReplyAt, i18n.locale, "short", timeZone)
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-#~ msgid "Last reply {0}"
-#~ msgstr ""
+#. placeholder {0}: formatMessageTime(at(), i18n.locale, "short", me()?.timezone ?? undefined)
+#. placeholder {0}: formatMessageTime(at(), i18n.locale, "short", props.timeZone)
+#: ../../apps/web/src/chat/chat-lists.tsx
+#: ../../apps/web/src/chat/message-row.tsx
+msgid "Last reply {0}"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #~ msgid "Last seen"
@@ -6913,18 +6934,21 @@ msgstr ""
 msgid "Lead"
 msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Leave"
 msgstr ""
 
+#. placeholder {0}: channel().name
 #. placeholder {0}: channel.name
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Leave “{0}”?"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Leave channel"
-#~ msgstr ""
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "Leave channel"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Leave empty for no limit. Counts input and output tokens across the workspace."
@@ -6951,6 +6975,7 @@ msgstr ""
 #~ msgid "Leave source mode"
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Left channel"
 msgstr ""
@@ -7185,8 +7210,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Loading channels…"
-#~ msgstr ""
+msgid "Loading channels…"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Loading invites"
@@ -7200,13 +7225,13 @@ msgstr ""
 msgid "Loading more tasks…"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-view.tsx
-#~ msgid "Loading older messages…"
-#~ msgstr ""
+#: ../../apps/web/src/chat/timeline.tsx
+msgid "Loading older messages…"
+msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Loading pinned messages…"
-#~ msgstr ""
+msgid "Loading pinned messages…"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "Loading projects"
@@ -7297,8 +7322,8 @@ msgstr ""
 
 #. placeholder {0}: channelName(name()) || "design-review"
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Lowercase, without spaces: {0}"
-#~ msgstr ""
+msgid "Lowercase, without spaces: {0}"
+msgstr ""
 
 #: ../../apps/web/src/admin/email-page.tsx
 msgid "Mail delivery for invites, password resets and notifications."
@@ -7323,8 +7348,8 @@ msgid "Make a copy"
 msgstr ""
 
 #: ../../apps/web/src/chat/thread-panel.tsx
-#~ msgid "Make a doc of this thread"
-#~ msgstr ""
+msgid "Make a doc of this thread"
+msgstr ""
 
 #: ../web-core/src/actions/members.ts
 msgid "Make admin"
@@ -7392,6 +7417,7 @@ msgstr ""
 #~ msgid "Manage who belongs to this team."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Manager"
 msgstr ""
@@ -7504,6 +7530,8 @@ msgstr ""
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/admin/overview-page.tsx
 #: ../../apps/web/src/admin/teams-page.tsx
+#: ../../apps/web/src/chat/admin-channel.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/navigation.ts
 msgid "Members"
 msgstr ""
@@ -7512,14 +7540,16 @@ msgstr ""
 msgid "Members can invite others"
 msgstr ""
 
+#. placeholder {0}: channelTitle(channel())
 #. placeholder {0}: props.team?.name ?? ""
 #: ../../apps/web/src/admin/teams-page.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
 msgid "Members of {0}"
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Membership"
-#~ msgstr ""
+msgid "Membership"
+msgstr ""
 
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/inbox/kind.ts
@@ -7564,6 +7594,7 @@ msgstr ""
 msgid "Mentions me"
 msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Mentions only"
 msgstr ""
@@ -7581,19 +7612,20 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
-#. placeholder {0}: member.name
-#: ../../apps/web/src/components/chat/channel-details.tsx
-#~ msgid "Message {0}"
-#~ msgstr ""
+#. placeholder {0}: title()
+#: ../../apps/web/src/chat/channel-screen.tsx
+msgid "Message {0}"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #~ msgid "Message {title}"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-#~ msgid "Message actions"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-screen.tsx
+#: ../../apps/web/src/chat/chat-lists.tsx
+#: ../../apps/web/src/chat/timeline.tsx
+msgid "Message actions"
+msgstr ""
 
 #: ../web-core/src/actions/chat.ts
 msgid "Message deleted"
@@ -7617,8 +7649,8 @@ msgstr ""
 
 #. placeholder {0}: props.title
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "Messages in {0}"
-#~ msgstr ""
+msgid "Messages in {0}"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #~ msgid "Messages in {title}"
@@ -7673,6 +7705,7 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+#: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "More actions"
 msgstr ""
@@ -7901,20 +7934,20 @@ msgid "Moving {key} was cancelled."
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Mute for {hours} hours"
-#~ msgstr ""
+msgid "Mute for {hours} hours"
+msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Mute for 1 hour"
-#~ msgstr ""
+msgid "Mute for 1 hour"
+msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#~ msgid "Muted"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "Muted"
+msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Muted for now"
-#~ msgstr ""
+msgid "Muted for now"
+msgstr ""
 
 #: ../../apps/web/src/home/home-page.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
@@ -7928,6 +7961,8 @@ msgstr ""
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/board/board-dialogs.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
@@ -8013,6 +8048,7 @@ msgstr ""
 msgid "Never signed in"
 msgstr ""
 
+#: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "New"
 msgstr ""
@@ -8045,10 +8081,10 @@ msgstr ""
 #~ msgid "New calendar"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "New channel"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-list.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "New channel"
+msgstr ""
 
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
@@ -8078,9 +8114,9 @@ msgstr ""
 #~ msgid "New conversations start with this page as context."
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#~ msgid "New direct message"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "New direct message"
+msgstr ""
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #: ../../apps/web/src/components/palette/command-palette.tsx
@@ -8145,19 +8181,19 @@ msgstr ""
 msgid "New mentions and assignments will show up here."
 msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "New message"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-list.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "New message"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
 msgid "notify.direct_message"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-view.tsx
-#~ msgid "New messages"
-#~ msgstr ""
+#: ../../apps/web/src/chat/timeline.tsx
+msgid "New messages"
+msgstr ""
 
 #: ../web-core/src/actions/folders.ts
 msgid "New note"
@@ -8324,8 +8360,8 @@ msgid "No changes to the text since the version before."
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "No channels to join"
-#~ msgstr ""
+msgid "No channels to join"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app._chat.chat.index.tsx
 #~ msgid "No channels yet"
@@ -8357,8 +8393,8 @@ msgstr ""
 
 #. placeholder {0}: filter().trim()
 #: ../../apps/web/src/chat/channel-list.tsx
-#~ msgid "No conversation matches “{0}”."
-#~ msgstr ""
+msgid "No conversation matches “{0}”."
+msgstr ""
 
 #. placeholder {0}: filter.trim()
 #: ../../apps/web/src/components/chat/chat-nav.tsx
@@ -8366,8 +8402,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-index.tsx
-#~ msgid "No conversations yet"
-#~ msgstr ""
+msgid "No conversations yet"
+msgstr ""
 
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "No description yet."
@@ -8648,8 +8684,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "No pinned messages"
-#~ msgstr ""
+msgid "No pinned messages"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #~ msgid "No pinned messages yet"
@@ -8661,6 +8697,10 @@ msgstr ""
 
 #: ../web-core/src/tasks/labels.ts
 msgid "No priority"
+msgstr ""
+
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "No private channels"
 msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -8797,8 +8837,8 @@ msgid "No teams yet."
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-lists.tsx
-#~ msgid "No threads yet"
-#~ msgstr ""
+msgid "No threads yet"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #~ msgid "No topic yet."
@@ -8942,8 +8982,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "Not sent."
-#~ msgstr ""
+msgid "Not sent."
+msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "Not you? Use another account"
@@ -8969,6 +9009,7 @@ msgstr ""
 #~ msgid "Notes, specs and handbooks live in docs, linked to tasks and chats."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Nothing"
 msgstr ""
@@ -9030,8 +9071,8 @@ msgid "Nothing recorded matches these filters."
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-lists.tsx
-#~ msgid "Nothing saved"
-#~ msgstr ""
+msgid "Nothing saved"
+msgstr ""
 
 #: ../../apps/web/src/components/calendar/agenda-list.tsx
 #~ msgid "Nothing scheduled"
@@ -9086,6 +9127,7 @@ msgstr ""
 msgid "Notification unarchived"
 msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/inbox/inbox-page.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/settings/notifications-page.tsx
@@ -9120,8 +9162,8 @@ msgid "Notifications: {0}"
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Notify me about"
-#~ msgstr ""
+msgid "Notify me about"
+msgstr ""
 
 #: ../../apps/web/src/docs/doc-properties.tsx
 msgid "Number"
@@ -9228,12 +9270,12 @@ msgid "One domain per line or comma separated."
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "One line under the name, for what the conversation is about."
-#~ msgstr ""
+msgid "One line under the name, for what the conversation is about."
+msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "One person starts a direct conversation; several start a group."
-#~ msgstr ""
+msgid "One person starts a direct conversation; several start a group."
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 #~ msgid "One record per line. The file can be large."
@@ -9278,8 +9320,8 @@ msgid "Only permissions you hold are offered."
 msgstr ""
 
 #: ../../apps/web/src/chat/admin-channel.tsx
-#~ msgid "Only private channels can be opened here, never direct messages."
-#~ msgstr ""
+msgid "Only private channels can be opened here, never direct messages."
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.p.$key.settings.tsx
 #~ msgid "Only project managers can change these settings."
@@ -9315,8 +9357,8 @@ msgid "Only the owner can sign in, with the one-time link the server prints for 
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Only the people added can see it."
-#~ msgstr ""
+msgid "Only the people added can see it."
+msgstr ""
 
 #: ../../apps/web/src/components/project-settings/access-section.tsx
 #~ msgid "Only the people and teams listed below can see a restricted project."
@@ -9339,6 +9381,7 @@ msgid "open"
 msgstr ""
 
 #: ../../apps/web/src/board/board-dialogs.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/docs/doc-access.tsx
 #: ../../apps/web/src/editor/link-preview.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
@@ -9362,8 +9405,8 @@ msgstr ""
 
 #. placeholder {0}: channel.name
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Open #{0}"
-#~ msgstr ""
+msgid "Open #{0}"
+msgstr ""
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Open a doc link in a new tab"
@@ -9450,8 +9493,8 @@ msgid "Open in authenticator app"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-lists.tsx
-#~ msgid "Open in conversation"
-#~ msgstr ""
+msgid "Open in conversation"
+msgstr ""
 
 #: ../../apps/web/src/docs/quick-switcher.tsx
 msgid "open in new tab"
@@ -9587,8 +9630,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "optional"
-#~ msgstr ""
+msgid "optional"
+msgstr ""
 
 #: ../../apps/web/src/admin/roles-page.tsx
 msgid "Optional"
@@ -9866,6 +9909,7 @@ msgstr ""
 
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/admin/workspace-page.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/search/search-labels.ts
@@ -9875,8 +9919,8 @@ msgid "People"
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "People added"
-#~ msgstr ""
+msgid "People added"
+msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "People and teams"
@@ -9932,8 +9976,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Person added"
-#~ msgstr ""
+msgid "Person added"
+msgstr ""
 
 #: ../../apps/web/src/admin/roles-page.tsx
 msgid "Person or team"
@@ -9997,8 +10041,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Pin a message from its menu to keep it here."
-#~ msgstr ""
+msgid "Pin a message from its menu to keep it here."
+msgstr ""
 
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 #~ msgid "Pin to sidebar"
@@ -10011,6 +10055,9 @@ msgstr ""
 msgid "Pin to the sidebar"
 msgstr ""
 
+#: ../../apps/web/src/chat/conversation-header.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
+#: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/home/home-page.tsx
 #: ../../apps/web/src/home/home-rows.tsx
 #: ../web-core/src/actions/chat.ts
@@ -10019,8 +10066,8 @@ msgstr ""
 
 #. placeholder {0}: props.header.pinCount
 #: ../../apps/web/src/chat/conversation-header.tsx
-#~ msgid "Pinned {0}"
-#~ msgstr ""
+msgid "Pinned {0}"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #: ../../apps/web/src/components/chat/dialogs.tsx
@@ -10118,22 +10165,26 @@ msgstr ""
 msgid "Privacy"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Private"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Private"
+msgstr ""
 
 #: ../../apps/web/src/chat/admin-channel.tsx
-#~ msgid "Private channel"
-#~ msgstr ""
+msgid "Private channel"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #~ msgid "Private channel: only its members can see it."
 #~ msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "Private channels"
-#~ msgstr ""
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "Private channels"
+msgstr ""
+
+#. placeholder {0}: props.member.displayName
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "Private channels {0} belongs to. Opening one is read-only and recorded in the audit log. Direct messages stay private."
+msgstr ""
 
 #. placeholder {0}: member.displayName
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -10157,6 +10208,7 @@ msgstr ""
 #: ../../apps/web/src/admin/access-page.tsx
 #: ../../apps/web/src/admin/audit-page.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/search/search-filters.tsx
@@ -10310,9 +10362,9 @@ msgstr ""
 #~ msgid "Providers"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Public"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Public"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #~ msgid "Public channel: anyone in the workspace can find and join it."
@@ -10436,8 +10488,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/message-row.tsx
-#~ msgid "Reactions"
-#~ msgstr ""
+msgid "Reactions"
+msgstr ""
 
 #: ../web-core/src/actions/members.ts
 msgid "Reactivate"
@@ -10717,23 +10769,24 @@ msgstr ""
 
 #: ../../apps/web/src/admin/roles-page.tsx
 #: ../../apps/web/src/admin/teams-page.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Remove"
 msgstr ""
 
 #. placeholder {0}: member.name
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Remove {0}"
-#~ msgstr ""
+msgid "Remove {0}"
+msgstr ""
 
 #. placeholder {0}: member.name
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Remove {0}?"
-#~ msgstr ""
+msgid "Remove {0}?"
+msgstr ""
 
 #: ../../apps/web/src/chat/message-row.tsx
-#~ msgid "Remove {emoji}"
-#~ msgstr ""
+msgid "Remove {emoji}"
+msgstr ""
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Remove {key}"
@@ -10832,8 +10885,8 @@ msgid "Remove this passkey?"
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Removed"
-#~ msgstr ""
+msgid "Removed"
+msgstr ""
 
 #: ../web-core/src/actions/chat.ts
 msgid "Removed from saved"
@@ -10967,6 +11020,7 @@ msgstr ""
 msgid "Replies to {0}"
 msgstr ""
 
+#: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/docs/comments/comments-view.tsx
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "Reply"
@@ -10982,6 +11036,7 @@ msgstr ""
 #~ msgid "Reply in a thread, or choose Follow in one, and it shows up here with its new replies."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/thread-panel.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Reply in thread"
 msgstr ""
@@ -10991,6 +11046,7 @@ msgstr ""
 msgid "Reply to {0}"
 msgstr ""
 
+#: ../../apps/web/src/chat/thread-panel.tsx
 #: ../../apps/web/src/docs/comments/comments-view.tsx
 msgid "Reply…"
 msgstr ""
@@ -11078,8 +11134,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/thread-panel.tsx
-#~ msgid "Resize thread"
-#~ msgstr ""
+msgid "Resize thread"
+msgstr ""
 
 #: ../../apps/web/src/docs/comments/comments-view.tsx
 #: ../../apps/web/src/tasks/task-text.tsx
@@ -11416,6 +11472,7 @@ msgstr ""
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/admin/workspace-page.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 #: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
@@ -11423,8 +11480,8 @@ msgid "Save"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-lists.tsx
-#~ msgid "Save a message from its menu to find it here later."
-#~ msgstr ""
+msgid "Save a message from its menu to find it here later."
+msgstr ""
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "Save a message to find it here later."
@@ -11492,6 +11549,8 @@ msgid "Save view"
 msgstr ""
 
 #: ../../apps/web/src/admin/workspace-shared.tsx
+#: ../../apps/web/src/chat/channel-list.tsx
+#: ../../apps/web/src/chat/chat-lists.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr ""
@@ -11505,8 +11564,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-lists.tsx
-#~ msgid "Saved messages didn’t load"
-#~ msgstr ""
+msgid "Saved messages didn’t load"
+msgstr ""
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Saved once the connection is back."
@@ -11850,8 +11909,8 @@ msgid "Send a test email"
 msgstr ""
 
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "Send again"
-#~ msgstr ""
+msgid "Send again"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.assistant.tsx
 #~ msgid "Send drafted messages without review"
@@ -11883,11 +11942,9 @@ msgstr ""
 msgid "Send the link"
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.email.tsx
-#: ../../apps/web/src/routes/forgot-password.tsx
-#: ../../apps/web/src/routes/signup.tsx
-#~ msgid "Sending…"
-#~ msgstr ""
+#: ../../apps/web/src/chat/timeline.tsx
+msgid "Sending…"
+msgstr ""
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Sends notifications"
@@ -12117,8 +12174,8 @@ msgid "Show diagram"
 msgstr ""
 
 #: ../../apps/web/src/chat/thread-panel.tsx
-#~ msgid "Show earlier replies"
-#~ msgstr ""
+msgid "Show earlier replies"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.inbox.tsx
 #~ msgid "Show everything"
@@ -12279,17 +12336,17 @@ msgstr ""
 #~ msgid "Sign out all other sessions?"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/shell/app-sidebar.tsx
-#~ msgid "Sign out and discard"
-#~ msgstr ""
+#: ../../apps/web/src/shell/user-menu.tsx
+msgid "Sign out and discard"
+msgstr ""
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #~ msgid "Sign out and discard unsent work?"
 #~ msgstr ""
 
 #: ../../apps/web/src/shell/user-menu.tsx
-#~ msgid "Sign out and lose them?"
-#~ msgstr ""
+msgid "Sign out and lose them?"
+msgstr ""
 
 #: ../web-core/src/actions/members.ts
 msgid "Sign out everywhere"
@@ -12540,30 +12597,30 @@ msgstr ""
 
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "Star"
-#~ msgstr ""
+msgid "Star"
+msgstr ""
 
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "Starred"
-#~ msgstr ""
+msgid "Starred"
+msgstr ""
 
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "Start"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-index.tsx
-#~ msgid "Start a channel for a subject, or a direct message with someone."
-#~ msgstr ""
+msgid "Start a channel for a subject, or a direct message with someone."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
 msgid "permission.channels.create_public.description"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Start conversation"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+msgid "Start conversation"
+msgstr ""
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
@@ -12719,8 +12776,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "Switch conversation"
-#~ msgstr ""
+msgid "Switch conversation"
+msgstr ""
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #~ msgid "Switch language"
@@ -12902,8 +12959,8 @@ msgid "Task changed"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Task created"
-#~ msgstr ""
+msgid "Task created"
+msgstr ""
 
 #: ../../apps/web/src/inbox/kind.ts
 #: ../../apps/web/src/settings/notifications-page.tsx
@@ -13213,8 +13270,13 @@ msgstr ""
 #~ msgid "The calendar and all of its events will be removed."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "The channel becomes read-only for everyone."
+msgstr ""
+
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "The channels could not be loaded."
 msgstr ""
 
 #: ../../apps/web/src/docs/comments/comments-view.tsx
@@ -13305,6 +13367,7 @@ msgstr ""
 #~ msgid "The event is removed from the calendar for everyone."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/channel-screen.tsx
 #: ../../apps/web/src/editor/composer.tsx
 #: ../../apps/web/src/editor/editor-surface.tsx
 msgid "The file could not be uploaded."
@@ -13684,8 +13747,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/shell/user-menu.tsx
-#~ msgid "They are kept only in this browser."
-#~ msgstr ""
+msgid "They are kept only in this browser."
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "They are not linked to anything any more."
@@ -13700,8 +13763,8 @@ msgid "They lose access until reactivated."
 msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#~ msgid "They stop seeing this channel's messages."
-#~ msgstr ""
+msgid "They stop seeing this channel's messages."
+msgstr ""
 
 #: ../web-core/src/actions/members.ts
 msgid "They will set up two-factor again on next sign-in."
@@ -13769,8 +13832,8 @@ msgid "This changed elsewhere. The explorer was refreshed."
 msgstr ""
 
 #: ../../apps/web/src/chat/admin-channel.tsx
-#~ msgid "This channel can’t be read"
-#~ msgstr ""
+msgid "This channel can’t be read"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #: ../../apps/web/src/components/chat/thread-panel.tsx
@@ -13778,16 +13841,16 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "This channel is archived. It can be read, not written in."
-#~ msgstr ""
+msgid "This channel is archived. It can be read, not written in."
+msgstr ""
 
 #: ../../apps/web/src/components/component-settings.tsx
 msgid "This component is not turned on, or has nothing to set here."
 msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "This conversation didn’t load"
-#~ msgstr ""
+msgid "This conversation didn’t load"
+msgstr ""
 
 #: ../../apps/web/src/settings/frame.tsx
 msgid "This could not load"
@@ -13848,8 +13911,8 @@ msgstr ""
 
 #. placeholder {0}: props.title
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "This is the very beginning of {0}."
-#~ msgstr ""
+msgid "This is the very beginning of {0}."
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #~ msgid "This is the very beginning of {title}."
@@ -13871,10 +13934,11 @@ msgstr ""
 msgid "This Markdown cannot be saved yet. Fix it to save your changes."
 msgstr ""
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-#~ msgid "This message was deleted."
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-lists.tsx
+#: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "This message was deleted."
+msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #: ../../apps/web/src/components/calendar/meeting-prep.tsx
@@ -13966,8 +14030,8 @@ msgid "This task was deleted."
 msgstr ""
 
 #: ../../apps/web/src/chat/thread-panel.tsx
-#~ msgid "This thread can’t be opened"
-#~ msgstr ""
+msgid "This thread can’t be opened"
+msgstr ""
 
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "This version could not be loaded."
@@ -14001,6 +14065,7 @@ msgstr ""
 msgid "Those details did not work. Check them and try again."
 msgstr ""
 
+#: ../../apps/web/src/chat/thread-panel.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 msgid "Thread"
 msgstr ""
@@ -14009,21 +14074,23 @@ msgstr ""
 msgid "Thread reply"
 msgstr ""
 
+#: ../../apps/web/src/chat/channel-list.tsx
+#: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 msgid "Threads"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-lists.tsx
-#~ msgid "Threads didn’t load"
-#~ msgstr ""
+msgid "Threads didn’t load"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "Threads you follow, newest reply first."
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-lists.tsx
-#~ msgid "Threads you start or reply in are followed, and gather here."
-#~ msgstr ""
+msgid "Threads you start or reply in are followed, and gather here."
+msgstr ""
 
 #: ../../apps/web/src/admin/access-page.tsx
 msgid "Through"
@@ -14061,6 +14128,7 @@ msgstr ""
 #~ msgid "Times in {timezone}"
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/settings/profile-page.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
@@ -14110,6 +14178,7 @@ msgid "to select"
 msgstr ""
 
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/home/home-rows.tsx
 #: ../../apps/web/src/inbox/inbox-rows.ts
 #: ../../apps/web/src/search/search-filters.tsx
@@ -14180,10 +14249,10 @@ msgstr ""
 msgid "Top level"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-details.tsx
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Topic"
-#~ msgstr ""
+#: ../../apps/web/src/chat/chat-dialogs.tsx
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "Topic"
+msgstr ""
 
 #: ../web-core/src/actions/members.ts
 msgid "Transfer"
@@ -14367,8 +14436,8 @@ msgid "Type a folder name or path…"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Type a name"
-#~ msgstr ""
+msgid "Type a name"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "Type a word or a task key such as ENG-12 to search."
@@ -14397,9 +14466,9 @@ msgstr ""
 msgid "Unarchive"
 msgstr ""
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#~ msgid "Unarchive channel"
-#~ msgstr ""
+#: ../../apps/web/src/chat/details-pane.tsx
+msgid "Unarchive channel"
+msgstr ""
 
 #: ../../apps/web/src/components/project-settings/lifecycle-section.tsx
 #~ msgid "Unarchive project"
@@ -14537,8 +14606,8 @@ msgid "Unsaved filters"
 msgstr ""
 
 #: ../../apps/web/src/chat/channel-list.tsx
-#~ msgid "Unstar"
-#~ msgstr ""
+msgid "Unstar"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Untested"
@@ -14889,8 +14958,8 @@ msgid "Waiting for approval"
 msgstr ""
 
 #: ../../apps/web/src/chat/timeline.tsx
-#~ msgid "Waiting for the connection; it sends by itself."
-#~ msgstr ""
+msgid "Waiting for the connection; it sends by itself."
+msgstr ""
 
 #: ../../apps/web/src/home/home-page.tsx
 msgid "Waiting for you"
@@ -15006,8 +15075,8 @@ msgid "Who"
 msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Who can find it"
-#~ msgstr ""
+msgid "Who can find it"
+msgstr ""
 
 #: ../../apps/web/src/admin/security-page.tsx
 msgid "Who can join and how people sign in."
@@ -15080,8 +15149,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/message-row.tsx
-#~ msgid "with the assistant"
-#~ msgstr ""
+msgid "with the assistant"
+msgstr ""
 
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Without a second factor, anyone with your password can sign in."
@@ -15092,8 +15161,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "Without one, the message's first line is the title."
-#~ msgstr ""
+msgid "Without one, the message's first line is the title."
+msgstr ""
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "word other"
@@ -15190,8 +15259,8 @@ msgid "Write a comment…"
 msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "Write a message…"
-#~ msgstr ""
+msgid "Write a message…"
+msgstr ""
 
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "Write a reply; @ mentions someone"
@@ -15225,6 +15294,7 @@ msgstr ""
 #~ msgid "Yes"
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/inbox/inbox-rows.ts
 msgid "Yesterday"
 msgstr ""
@@ -15249,21 +15319,25 @@ msgstr ""
 #~ msgid "You are offline. Changes will not save until the connection is back."
 #~ msgstr ""
 
+#: ../../apps/web/src/chat/channel-screen.tsx
+msgid "You are offline. Messages wait here and are sent when the connection is back."
+msgstr ""
+
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "You are offline. Your text is kept here; save again once you are back."
 msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-#~ msgid "You are reading this channel without being in it."
-#~ msgstr ""
+msgid "You are reading this channel without being in it."
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.docs.$docId.tsx
 #~ msgid "You are reading this personal note as an administrator. Access is logged."
 #~ msgstr ""
 
-#: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
-#~ msgid "You are reading this private channel as an administrator. Access is logged."
-#~ msgstr ""
+#: ../../apps/web/src/chat/admin-channel.tsx
+msgid "You are reading this private channel as an administrator. Access is logged."
+msgstr ""
 
 #. placeholder {0}: label()
 #: ../../apps/web/src/sign-in.tsx
@@ -15310,9 +15384,9 @@ msgstr ""
 msgid "You can view this board. Ask a project manager if you need to change it."
 msgstr ""
 
-#: ../../apps/web/src/components/chat/channel-view.tsx
-#~ msgid "You can’t open this conversation"
-#~ msgstr ""
+#: ../../apps/web/src/chat/channel-screen.tsx
+msgid "You can’t open this conversation"
+msgstr ""
 
 #: ../../apps/web/src/docs/doc-pane.tsx
 msgid "You can’t open this document"
@@ -15379,8 +15453,8 @@ msgid "notify.fallback"
 msgstr ""
 
 #: ../../apps/web/src/shell/user-menu.tsx
-#~ msgid "You have doc edits not saved yet."
-#~ msgstr ""
+msgid "You have doc edits not saved yet."
+msgstr ""
 
 #: ../../apps/web/src/components/settings/parts.tsx
 #~ msgid "You have unsaved changes."
@@ -15395,8 +15469,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/shell/user-menu.tsx
-#~ msgid "You have unsent chat messages."
-#~ msgstr ""
+msgid "You have unsent chat messages."
+msgstr ""
 
 #: ../../apps/web/src/components/shell/app-sidebar.tsx
 #~ msgid "You have unsent chat messages. They are kept only in this browser and are deleted when you sign out."
@@ -15415,8 +15489,8 @@ msgstr ""
 #. placeholder {0}: channel.name
 #: ../../apps/web/src/chat/channel-screen.tsx
 #: ../../apps/web/src/chat/chat-dialogs.tsx
-#~ msgid "You joined #{0}"
-#~ msgstr ""
+msgid "You joined #{0}"
+msgstr ""
 
 #: ../../apps/web/src/shell/reauth-dialog.tsx
 msgid "You leave this page for the sign-in provider and come back here to finish."
@@ -15448,6 +15522,7 @@ msgstr ""
 msgid "email.invite_subject"
 msgstr ""
 
+#: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "You will stop receiving messages from this channel."
 msgstr ""

@@ -2,19 +2,24 @@ import type { Member } from "@audit/domain/identity/schema"
 import { Badge } from "@audit/kit/badge"
 import { Button } from "@audit/kit/button"
 import { Dialog } from "@audit/kit/dialog"
+import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { Input } from "@audit/kit/field"
+import { SkeletonText } from "@audit/kit/skeleton"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
 import { entityActions } from "@audit/web-core/actions/entity"
 import { holds, pendingSignupsQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
+import { adminMemberChannelsQuery } from "@audit/web-core/chat/queries"
 import { formatDate } from "@audit/web-core/format"
 import { membersQuery, sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
-import { useNavigate } from "@tanstack/solid-router"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { Link, useNavigate } from "@tanstack/solid-router"
+import Hash from "lucide-solid/icons/hash"
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
+import { useTypedQuery } from "../lib/query-signal.ts"
 import { Allowed, applyChange, SettingsScreen } from "../settings/frame.tsx"
 import { roleName, LinkField } from "./people-shared.tsx"
 
@@ -30,6 +35,7 @@ export const AdminMembersPage = () => {
   }))
   const [search, setSearch] = createSignal("")
   const [link, setLink] = createSignal<string>()
+  const [channelsOf, setChannelsOf] = createSignal<Member>()
 
   const rows = createMemo(() => {
     const words = search().trim().toLowerCase()
@@ -45,7 +51,12 @@ export const AdminMembersPage = () => {
     actionEntries(
       entityActions(
         { queryClient, navigate: (href) => void navigate({ href }) },
-        { kind: "member", member, onResetLink: setLink },
+        {
+          kind: "member",
+          member,
+          onResetLink: setLink,
+          onOpenChannel: () => setChannelsOf(member),
+        },
         { me: session.data ?? undefined },
       ),
       (action) => action.run !== undefined || action.href !== undefined,
@@ -169,6 +180,11 @@ export const AdminMembersPage = () => {
           description={t`Send it to the person yourself. It works once and expires.`}
           onClose={() => setLink(undefined)}
         />
+        <Show when={channelsOf()}>
+          {(member) => (
+            <MemberChannels member={member()} onClose={() => setChannelsOf(undefined)} />
+          )}
+        </Show>
       </SettingsScreen>
     </Allowed>
   )
@@ -176,6 +192,70 @@ export const AdminMembersPage = () => {
 
 const roleTone = (role: Member["role"]) =>
   role === "owner" || role === "admin" ? ("info" as const) : ("neutral" as const)
+
+/**
+ * The member's private channels, exactly what the administrator's read opens; direct messages
+ * are never listed. Opening one shows it read-only, and the server logs it.
+ */
+const MemberChannels = (props: { member: Member; onClose: () => void }) => {
+  const queryClient = useQueryClient()
+  // Never suspends: a Suspense above would swap the whole members page for its fallback.
+  const channels = useTypedQuery(() => adminMemberChannelsQuery(props.member.userId))
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.onClose()
+      }}
+      title={t`Private channels`}
+      description={t`Private channels ${props.member.displayName} belongs to. Opening one is read-only and recorded in the audit log. Direct messages stay private.`}
+      size="md"
+    >
+      <Switch>
+        <Match when={channels.isError}>
+          <ErrorState
+            size="sm"
+            title={t`The channels could not be loaded.`}
+            onRetry={() =>
+              void queryClient.refetchQueries({
+                queryKey: adminMemberChannelsQuery(props.member.userId).queryKey,
+              })
+            }
+          />
+        </Match>
+        <Match when={channels.data === undefined}>
+          <SkeletonText lines={2} />
+        </Match>
+        <Match when={channels.data?.length === 0}>
+          <EmptyState icon={Hash} size="sm" title={t`No private channels`} />
+        </Match>
+        <Match when={channels.data}>
+          {(list) => (
+            <ul class="-mx-2 flex flex-col">
+              <For each={list()}>
+                {(channel) => (
+                  <li>
+                    <Link
+                      to="/admin/channels/$channelId"
+                      params={{ channelId: channel.id }}
+                      onClick={props.onClose}
+                      class="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm text-fg-strong hover:bg-fill pointer-coarse:min-h-11"
+                    >
+                      <Hash size={14} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                      <span class="truncate" dir="auto">
+                        {channel.name}
+                      </span>
+                    </Link>
+                  </li>
+                )}
+              </For>
+            </ul>
+          )}
+        </Match>
+      </Switch>
+    </Dialog>
+  )
+}
 
 /** A one-time link to hand over (an invite, a password reset), with a copy button. */
 const LinkDialog = (props: {

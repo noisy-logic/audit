@@ -7,6 +7,7 @@ import { i18n } from "@audit/web-core/i18n"
 import { changeLocaleMutation } from "@audit/web-core/locale"
 import { openShortcutsHelp } from "@audit/web-core/shortcuts/help-store"
 import { signOut } from "@audit/web-core/sign-out-flow"
+import { unsentWorkOf } from "@audit/web-core/person-storage"
 import type { ThemeMode } from "@audit/web-core/theme"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQueryClient } from "@tanstack/solid-query"
@@ -17,7 +18,29 @@ import LogOut from "lucide-solid/icons/log-out"
 import Settings from "lucide-solid/icons/settings"
 import SunMoon from "lucide-solid/icons/sun-moon"
 import type { Accessor } from "solid-js"
+import { askFirst } from "../actions/entity-menu.tsx"
 import { chooseTheme } from "./theme.ts"
+
+/** Signs out, first saying what only this browser holds and would be lost: drafts, unsaved edits. */
+const confirmSignOut = (userId: string) => {
+  const unsent = unsentWorkOf(userId)
+  if (unsent.drafts === 0 && unsent.docs === 0) {
+    void signOut(userId)
+    return
+  }
+  const lost = [
+    unsent.drafts > 0 ? t`You have unsent chat messages.` : "",
+    unsent.docs > 0 ? t`You have doc edits not saved yet.` : "",
+  ]
+  askFirst(
+    {
+      title: t`Sign out and lose them?`,
+      description: `${lost.filter(Boolean).join(" ")} ${t`They are kept only in this browser.`}`,
+      confirmLabel: t`Sign out and discard`,
+    },
+    () => void signOut(userId),
+  )
+}
 
 /** The person's menu at the end of the top bar: settings, theme, language, shortcuts, sign out. */
 export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
@@ -80,7 +103,7 @@ export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
           ],
         },
         { type: "separator" },
-        { label: t`Sign out`, icon: LogOut, onSelect: () => void signOut(props.me.userId) },
+        { label: t`Sign out`, icon: LogOut, onSelect: () => confirmSignOut(props.me.userId) },
       ]}
       trigger={(trigger) => (
         <button {...trigger} type="button" class={cx(iconButton("ghost", "base"), "rounded-full")}>
