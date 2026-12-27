@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { EntityId, ProjectId } from "@audit/domain/ids"
+import type { ProjectAddress } from "@audit/domain/projects/schema"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { parseWikilinkQuery } from "../docs/wikilink-query.ts"
 import {
@@ -12,6 +13,7 @@ import {
   projectRows,
   refLabel,
   scopedFilter,
+  scopeRow,
   tagRows,
   wikilinkRows,
 } from "./picker-rows.ts"
@@ -148,6 +150,22 @@ describe("naming a project first", () => {
     expect(plain).toEqual([{ kind: "create", title: "engineering/onb" }])
   })
 
+  test("the scope is the project the server found for the typed slug, named as the person knows it", () => {
+    const projects = [{ id: engineering.projectId, name: "Engineering" }]
+    const address = { projectId: engineering.projectId, slug: "engineering" } as ProjectAddress
+    expect(scopeRow(address, projects)).toEqual(engineering)
+    // Typed by an old slug, the project goes by its current one.
+    expect(scopeRow(address, [])).toEqual({ ...engineering, name: "engineering" })
+    expect(scopeRow(null, projects)).toBeNull()
+    const rows = wikilinkRows({
+      ...base,
+      parsed: parseWikilinkQuery("eng/Gu"),
+      scope: scopeRow(address, projects),
+      hits: [hit("f1", "folder", "Guides")],
+    })
+    expect(rows[0]).toEqual({ kind: "project", project: engineering })
+  })
+
   test("a project whose name the query starts is offered; Tab or / completes it", () => {
     const projects = [
       { id: "p1" as ProjectId, slug: "engineering", name: "Engineering" },
@@ -216,6 +234,14 @@ describe("naming a project first", () => {
     expect(refLabel(doc, "engineering")).toBe("Onboarding")
     expect(refLabel(doc, null)).toBe("engineering/Onboarding")
     expect(refLabel({ id: "x" as EntityId, restricted: true, deleted: false }, null)).toBeNull()
+    // A folder chip reads as a doc's does; a project's is its name wherever it shows.
+    const folder = { ...rest, type: "folder", title: "Guides" }
+    expect(refLabel(folder, "engineering")).toBe("Guides")
+    expect(refLabel(folder, "ops")).toBe("engineering/Guides")
+    const project = { ...rest, type: "project", title: "Engineering" }
+    expect(refLabel(project, "engineering")).toBe("Engineering")
+    expect(refLabel(project, null)).toBe("Engineering")
+    expect(refLabel({ ...project, deleted: true }, null)).toBeNull()
     expect(
       mentionRows([hit("t1", "task", "Fix", "/p/engineering/t/34")], "engineering")[0],
     ).toMatchObject({ detail: "#34" })

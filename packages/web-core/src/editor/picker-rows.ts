@@ -2,11 +2,11 @@
  * What the editor's caret pickers (`@` mentions, `[[` and `![[` links, `#` tags) list and how keys
  * move through them. The interface asks the queries these name and draws the rows.
  */
-import { taskRef } from "@audit/domain/projects/refs"
 import { isTagPath } from "@audit/editor/sanitize"
 import type { DocAnchor, DocSwitchHit, EntityRef } from "@audit/domain/docs/schema"
 import type { ProjectId } from "@audit/domain/ids"
 import { displayTaskRef, itemRef, type ProjectScope, readSlug } from "@audit/domain/projects/refs"
+import type { ProjectAddress } from "@audit/domain/projects/schema"
 import type { SearchHit, SearchQuery } from "@audit/domain/search/schema"
 import type { WikilinkTarget } from "@audit/editor/extensions"
 import type { EditorView } from "@tiptap/pm/view"
@@ -148,6 +148,24 @@ export const projectRows = (
       : [],
   )
 }
+
+/**
+ * The project a `[[engineering/` or `[[engineering#` query names, as `wikilinkRows` takes it
+ * (`scope`): `address` is the server's answer for the typed slug (`projectAtQuery`; an old slug
+ * leads to the renamed project), `null` when none. Its name comes from the person's projects, else
+ * its slug.
+ */
+export const scopeRow = (
+  address: ProjectAddress | null,
+  projects: ReadonlyArray<{ readonly id: ProjectId; readonly name: string | null }>,
+): ProjectRow | null =>
+  address === null
+    ? null
+    : {
+        projectId: address.projectId,
+        slug: address.slug,
+        name: projects.find((project) => project.id === address.projectId)?.name ?? address.slug,
+      }
 
 /**
  * Tab or `/` on a project's row completes the query to `engineering/`, which then asks only that
