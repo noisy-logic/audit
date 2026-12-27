@@ -1,7 +1,8 @@
 /**
- * Shared plumbing for `scripts/drill.ts` and `scripts/upgrade-test.ts`: throwaway databases,
- * CLI subprocesses, table counts, and a live `/readyz` probe. Needs `pg_dump`, `pg_restore`,
- * and `psql` (the server's major version) on PATH; the CLI shells out to them.
+ * Shared plumbing for `scripts/drill.ts`, `scripts/upgrade-test.ts` and the upgrade fixture:
+ * throwaway databases, CLI subprocesses, table counts, and a live `/readyz` probe. Needs
+ * `pg_dump`, `pg_restore`, and `psql` (the server's major version) on PATH; the CLI shells out to
+ * them. The throwaway databases live on the server of `TEST_DATABASE_URL`, else the dev database.
  */
 import { SQL } from "bun"
 import { mkdtemp, rm } from "node:fs/promises"
@@ -9,8 +10,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 export const root = join(import.meta.dir, "..")
-const cliEntry = join(root, "apps/server/src/cli.ts")
-const adminUrl = "postgres://audit:audit@127.0.0.1:5432/audit"
+/** The CLI of a checkout: this one, or a released version's for the upgrade fixture. */
+const cliOf = (checkout: string) => join(checkout, "apps/server/src/cli.ts")
+const adminUrl = process.env.TEST_DATABASE_URL ?? "postgres://audit:audit@127.0.0.1:5432/audit"
 const secretKey = "dev-only-secret-key-change-me-0123456789abcdef"
 
 export const step = (message: string) => console.log(`==> ${message}`)
@@ -18,7 +20,11 @@ export const step = (message: string) => console.log(`==> ${message}`)
 export const databaseName = (label: string) =>
   `audit_${label}_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
 
-export const databaseUrl = (name: string) => `postgres://audit:audit@127.0.0.1:5432/${name}`
+export const databaseUrl = (name: string) => {
+  const url = new URL(adminUrl)
+  url.pathname = `/${name}`
+  return url.href
+}
 
 export const createDatabase = async (name: string) => {
   const admin = new SQL(adminUrl)
@@ -46,6 +52,7 @@ export const freePort = () => {
   const probe = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") })
   const port = probe.port
   probe.stop(true)
+  if (port === undefined) throw new Error("no free port")
   return port
 }
 
@@ -75,10 +82,14 @@ export const appEnv = (options: {
 }
 
 /** Runs `audit <args>`; throws with the captured output when the exit code is not 0. */
-export const runCli = async (args: string[], env: Record<string, string>): Promise<string> => {
+export const runCli = async (
+  args: string[],
+  env: Record<string, string>,
+  checkout = root,
+): Promise<string> => {
   console.log(`$ audit ${args.join(" ")}`)
-  const proc = Bun.spawn(["bun", cliEntry, ...args], {
-    cwd: root,
+  const proc = Bun.spawn(["bun", cliOf(checkout), ...args], {
+    cwd: checkout,
     env,
     stdout: "pipe",
     stderr: "pipe",
@@ -118,24 +129,35 @@ export const tableCounts = async (url: string): Promise<Record<string, number>> 
   }
 }
 
-/** Starts `audit serve`, waits for `/readyz` to return 200, then stops the server. */
-export const serveUntilReady = async (env: Record<string, string>, url: string) => {
+export interface RunningServer {
+  /** Stops the server and waits for it to exit. */
+  readonly stop: () => Promise<void>
+}
+
+/** Starts `audit serve` and resolves once `/readyz` returns 200; the caller stops it. */
+export const startServer = async (
+  env: Record<string, string>,
+  url: string,
+  checkout = root,
+): Promise<RunningServer> => {
   console.log(`$ audit serve (${url})`)
-  const server = Bun.spawn(["bun", cliEntry, "serve"], {
-    cwd: root,
+  // Inherited, not piped: a server that runs through a whole fixture build would fill a pipe
+  // nobody reads and stall on its next log line.
+  const server = Bun.spawn(["bun", cliOf(checkout), "serve"], {
+    cwd: checkout,
     env,
-    stdout: "pipe",
-    stderr: "pipe",
+    stdout: "inherit",
+    stderr: "inherit",
   })
+  const stop = async () => {
+    server.kill()
+    await server.exited
+  }
   try {
     const deadline = Date.now() + 60_000
     let status = 0
     while (Date.now() < deadline) {
-      if (server.exitCode !== null) {
-        throw new Error(
-          `serve exited with code ${server.exitCode}: ${await new Response(server.stderr).text()}`,
-        )
-      }
+      if (server.exitCode !== null) throw new Error(`serve exited with code ${server.exitCode}`)
       try {
         status = (await fetch(`${url}/readyz`)).status
         if (status === 200) break
@@ -146,8 +168,15 @@ export const serveUntilReady = async (env: Record<string, string>, url: string) 
     }
     if (status !== 200) throw new Error(`/readyz returned ${status} within 60 s`)
     console.log(`/readyz: 200`)
-  } finally {
-    server.kill()
-    await server.exited
+    return { stop }
+  } catch (error) {
+    await stop()
+    throw error
   }
+}
+
+/** Starts `audit serve`, waits for `/readyz` to return 200, then stops the server. */
+export const serveUntilReady = async (env: Record<string, string>, url: string) => {
+  const server = await startServer(env, url)
+  await server.stop()
 }

@@ -4,7 +4,7 @@ The restore drill proves that a backup taken from a running database restores in
 
 ## Prerequisites
 
-- The dev database is up (`bun run db:up`); the scripts create and drop their own `audit_drill_*` and `audit_upgrade_*` databases on `postgres://audit:audit@127.0.0.1:5432`.
+- The dev database is up (`bun run db:up`); the scripts create and drop their own `audit_drill_*` and `audit_upgrade_*` databases on `postgres://audit:audit@127.0.0.1:5432`. Set `TEST_DATABASE_URL` to use another server; the scripts then create their databases there.
 - PostgreSQL client tools matching the server major version (18) are on `PATH`: `pg_dump`, `pg_restore`, and `psql`. The CLI calls them by bare name.
 - `tar` is on `PATH`.
 
@@ -31,9 +31,28 @@ It exits 0 when every step passes and 1 otherwise. Temporary databases and direc
 bun run test:upgrade
 ```
 
-This simulates restoring a backup taken by the previous release into this build. It copies `packages/db/drizzle` minus its newest migration folder, migrates and backs up the source with that copy (`MIGRATIONS_DIR` points at it), then restores into a fresh database with this build's migrations. It checks that the restore reports the older migration count, migrates forward, verifies the audit log, and reaches `/readyz`.
+It runs two upgrades and exits 0 when both pass.
 
-The previous migration set is derived at run time, so no fixture needs regenerating when migrations are added. Only the newest migration is dropped; if the restore format changes, update `scripts/upgrade-test.ts` and this page together.
+1. **Previous migration set.** It copies `packages/db/drizzle` minus its newest migration folder, migrates and backs up an empty source with that copy (`MIGRATIONS_DIR` points at it), then restores into a fresh database with this build's migrations. It checks that the restore reports the older migration count, migrates forward, verifies the audit log, and reaches `/readyz`. The previous set is derived at run time, so nothing needs regenerating when migrations are added.
+2. **Data from v2.1.0.** `scripts/upgrade-fixture/v2.1.0/` is a backup that release took of a workspace holding every kind of data: nested, ordered and restricted docs with grants to people, teams and roles, versions, comments, aliases, properties, daily notes, an imported vault with empty folders, attachments, public, restricted and archived projects, tasks with links, tags and due dates, public and private channels, direct messages, recurring events with a moved occurrence, attendees, reminders and an iCal feed, AI settings with a provider whose key is sealed, conversations, proposals and embeddings, notifications of every kind with preferences, resolved and unresolved links, embeds and links to events, members of every role including a deactivated one, and the audit log. The test restores it with this build, starts the server, and compares with what v2.1.0 answered (`expected.json`):
+   - row counts per kind of data;
+   - who sees what: for each person, which items show their title, which open, and which projects, channels, calendars, docs and events they list;
+   - every link with its source and target, and the backlinks of the probed items;
+   - the order of docs in every tree;
+   - the AI provider's sealed key still opens (a local mock provider answers only that key, on port 47821);
+   - the audit log verifies, through `audit trail verify` and the API.
+
+   A failure lists each difference. The checks live in `scripts/upgrade-fixture/assertions.ts`; a change that moves or converts data updates the queries and probes there, never `expected.json`.
+
+If the restore format changes, update `scripts/upgrade-test.ts` and this page together.
+
+### Regenerate the v2.1.0 fixture
+
+```sh
+bun scripts/upgrade-fixture/generate.ts
+```
+
+Only needed when the fixture must hold a kind of data it lacks. The script checks out the `v2.1.0` tag into a temporary worktree, runs that release's server against a throwaway database, fills it through the release's own API (and its job queue for the hourly and daily reminders), reads what everyone sees into `expected.json`, and keeps the release's `audit backup` in `scripts/upgrade-fixture/v2.1.0/`. It refuses to write a fixture in which any counted kind is empty. It takes about four minutes, most of it waiting for an event reminder and the debounced embedding jobs, and needs the `v2.1.0` tag locally (`git fetch --tags`).
 
 ## Backup and restore reference
 
@@ -77,6 +96,8 @@ audit reembed   # queues embedding for every item; the running server processes 
 ## CI
 
 The test job needs `pg_dump`, `pg_restore`, and `psql` for PostgreSQL 18 installed on the runner, because the backup and restore tests call them. The `pgvector/pgvector:pg18` service container does not provide them.
+
+The `upgrade` job installs them from the PostgreSQL apt repository and runs `bun run test:upgrade` on every pull request; it takes under a minute after the install.
 
 ## Refreshing the drill after a schema change
 
